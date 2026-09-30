@@ -833,11 +833,9 @@ après (contre-épreuve faite).
 - **Désactivation, désinstallation** : le pack reste dans la bibliothèque (la bibliothèque des packs n'a pas de retrait,
   question ouverte de G) ; annoncé à l'inspection et dans la fiche de l'extension.
 - **Provenance (LIV-20260930-1845-N, contrat de G accepté par la coordination, choix réversible)** : `packs.import({ path,
-  checksum, via: { extensionId, extensionVersion } })` par le dispatcher, sans importer le module de G. Tant que le
-  contrat intégré (assemblage `09cba6d`) n'accepte pas `via`, il n'est pas passé : détection sur le schéma du contrat
-  partagé (`packsParams['packs.import']`), jamais sur le module. Vérifié dans une copie de travail temporaire fusionnant
-  la branche de G (`9cd9273`) : provenance `{ kind: 'extension', extensionId, extensionVersion }` enregistrée, essais du
-  pack réussis ; tests communs après l'intégration commune.
+  checksum, via: { extensionId, extensionVersion } })` par le dispatcher, sans importer le module de G ; appel typé depuis
+  l'intégration du contrat de G (`6a5e0db`, MC10-N-1) ; provenance `{ kind: 'extension', extensionId, extensionVersion }`
+  vérifiée dans `extensions-packs.test.ts`.
 
 ### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
 
@@ -1962,9 +1960,10 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   macOS (recette).
 
 ### Suites de la revue du moment C de `4b82ae2` (LIV-20260930-1940-N) — 2026-09-30T19:12Z
-- **MC10-N-1** : l'appel typé avec `via` sans détection exige le contrat de G sur l'assemblage ; à cette heure,
-  `origin/claude/cool-curie-c6snmd` = `09cba6d` ne le contient pas (`5a2e380` non ancêtre) : la détection de `fed0721`
-  reste en place (choix réversible) et sera remplacée par l'appel typé dès que l'assemblage portera le contrat de G.
+- **MC10-N-1** : fait après la fusion de `6a5e0db` (contrat de G intégré) : appel typé `packs.import({ path, checksum,
+  via })`, sans détection ni contournement du typage ; provenance vérifiée dans `extensions-packs.test.ts`.
+- **LIV-20260930-2000-N** : `6a5e0db` fusionnée ; mes essais créent toute application par `env.makeApp`
+  (`extensions-station.test.ts`, `extensions.test.ts`).
 - **MC10-N-2** : fait (migration `extensions.0006_station_data`, colonne `extension_runs.node`) ; essai.
 - **MC10-N-3** : fait, essais (a) `data.apply` d'un autre poste → aucune application ici, (b) planification d'un autre
   poste → rien lancé, (c) panneau d'un autre poste → rien affiché, (d) erreur de `sync.node` → aucun accord, aucun

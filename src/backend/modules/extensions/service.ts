@@ -54,14 +54,7 @@ import type {
   IsolationStatus,
 } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
-import { packsParams, type PackFilePreview } from '../../../core/contracts/api/packs';
-
-/** Vrai si le contrat intégré de `packs.import` accepte la provenance `via` (contrat de G pour N, mission 4). */
-const PACK_IMPORT_ACCEPTS_VIA = packsParams['packs.import'].safeParse({
-  path: '/x.json',
-  checksum: '0'.repeat(64),
-  via: { extensionId: 'x', extensionVersion: '1.0.0' },
-}).success;
+import type { PackFilePreview } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
@@ -744,12 +737,13 @@ export class ExtensionService {
           );
           if (c.kind === 'pack') {
             // Import par la fonction de G (dispatcher), jamais sous une autre clé (aucun `targetKey`) ; conflit : refus du
-            // module. Provenance `via` (contrat de G accepté par la coordination, LIV-20260930-1845-N) passée dès que le
-            // contrat intégré l'accepte (détection sur le schéma du contrat, jamais sur le module de G).
+            // module. Provenance `via` (contrat de G, intégré ; MC10-N-1).
             const preview = a.elementPacks.get(c.id)!;
-            const base = { path: a.files.get(c.id)!, checksum: preview.pack.checksum };
-            const withVia = { ...base, via: { extensionId: manifest.id, extensionVersion: manifest.version } };
-            const r = await this.app.call('packs.import', (PACK_IMPORT_ACCEPTS_VIA ? withVia : base) as typeof base);
+            const r = await this.app.call('packs.import', {
+              path: a.files.get(c.id)!,
+              checksum: preview.pack.checksum,
+              via: { extensionId: manifest.id, extensionVersion: manifest.version },
+            });
             if (r.created) added++;
             else unchanged++;
             if (!done) this.insertContribution(manifest, c, r.created ? 'added' : 'identical', null, null, { key: r.detail.key, version: r.detail.version });

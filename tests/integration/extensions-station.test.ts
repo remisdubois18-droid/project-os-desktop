@@ -6,13 +6,11 @@
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation, aucun code exécuté).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { grantOnStation, stationProblem } from '../../src/backend/modules/extensions/station';
@@ -20,33 +18,30 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const ID = 'exemple.lecture';
 let root = '';
-const apps: BackendApp[] = [];
+let env: TestEnv | null = null;
 const servers: Server[] = [];
+/** Environnement de l'essai : toute application est créée par `env.makeApp` (fermée au nettoyage). */
+const newEnv = () => {
+  env = testEnv();
+  root = env.root;
+  return env;
+};
 afterEach(async () => {
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
-  for (const a of apps.splice(0)) a.dispose();
-  if (root) rmSync(root, { recursive: true, force: true });
+  env?.cleanup();
+  env = null;
 });
 
 function app(name: string, secrets = new MemorySecretStore()): { app: BackendApp; host: FakeHost } {
-  const a = new BackendApp({
-    settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
-    defaultWorkspacesDir: join(root, 'espaces'),
-    defaultUserName: name,
-    secrets,
-  });
-  apps.push(a);
+  const a = env!.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets });
   const host = new FakeHost();
   host.program = async (ctx) => ctx.call('projects.get', { projectId: (ctx.request.input as { projectId: string }).projectId });
   registerExtensionHost(a, host);
@@ -75,7 +70,7 @@ describe('règle des accords par poste (unitaire)', () => {
 
 describe('accords propres au poste avec un point réel (EC-46)', () => {
   it('poste inscrit : accord de l’espace inerte, accord lié au nœud ; poste qui rejoint : aucun accord ; ligne d’un autre nœud inerte', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-ext-station-'));
+    newEnv();
     const A = app('Camille');
     const a = A.app;
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
@@ -143,7 +138,7 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
   });
 
   it('coffre du poste indisponible en mode équipe : aucun accord en vigueur, aucun accord donné, aucun repli', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-ext-station-'));
+    newEnv();
     const A = app('Camille', new MemorySecretStore(false));
     const a = A.app;
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
@@ -184,18 +179,8 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     );
   };
   async function setupStation() {
-    root = mkdtempSync(join(tmpdir(), 'pos-ext-station-'));
-    const a = new BackendApp({
-      settingsDir: join(root, 'reglages'),
-      appName: 'Project OS',
-      appVersion: '0.0.0-test',
-      platform: process.platform,
-      desktop: false,
-      defaultWorkspacesDir: join(root, 'espaces'),
-      defaultUserName: 'Camille',
-      modules: await modules(),
-    });
-    apps.push(a);
+    newEnv();
+    const a = env!.makeApp({ settingsDir: join(root, 'reglages'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille', modules: await modules() });
     const host = new FakeHost();
     registerExtensionHost(a, host);
     nodeResult = () => ({ state: 'registered', node: 'N-ICI', since: null });
