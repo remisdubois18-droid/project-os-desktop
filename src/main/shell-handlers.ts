@@ -3,16 +3,11 @@ import { dialog, shell, type BrowserWindow, type MessageBoxOptions, type Message
 import { existsSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
+import type { SaveTarget } from '../core/contracts/api/shell';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { isWithinDirectory } from '../backend/util/paths';
 
-/** Destination choisie pour un export (EC-51) ; type à reprendre du contrat `shell.chooseSaveTarget` (demande R-6). */
-export interface SaveTargetChoice {
-  path: string;
-  /** Vrai si un fichier existe à cet emplacement et que la personne a confirmé son remplacement. */
-  replaceConfirmed: boolean;
-}
 
 /** Partie de `dialog` utilisée : remplaçable dans les tests. */
 export interface SaveDialogs {
@@ -23,24 +18,29 @@ export interface SaveDialogs {
 }
 
 /**
- * Choix de la destination d'un export (décision R-41, mécanisme commun V7-08 ; lot R3 du chantier R). La fenêtre
- * d'enregistrement de Windows et de macOS demande elle-même « remplacer ? » avant de rendre un nom existant : la
- * confirmation est alors acquise. Ailleurs (Linux : la fenêtre GTK ou le portail ne le garantissent pas), l'application
- * demande elle-même avant de rendre la destination ; « Annuler » équivaut à renoncer (`null`). Aucun fichier n'est
- * écrit ici : le service contrôle et écrit par `src/backend/util/export-target.ts`.
+ * Choix de la destination d'un export (décision R-41, mécanisme commun V7-08, LIV-20260930-1540-R ; lot R3 du
+ * chantier R). Windows et macOS demandent d'eux-mêmes « remplacer ? » avant de rendre un nom existant ; sous Linux, la
+ * question est demandée à la fenêtre (`showOverwriteConfirmation`). Sur toute autre plateforme, l'application demande
+ * elle-même avant de rendre la destination ; « Annuler » équivaut à renoncer (`null`). Aucun fichier n'est écrit
+ * ici : le service contrôle et écrit par `src/backend/util/export-target.ts`.
  */
 export async function chooseSaveTarget(
   dialogs: SaveDialogs,
   window: BrowserWindow | undefined,
   p: { title?: string | undefined; defaultPath?: string | undefined; filters?: { name: string; extensions: string[] }[] | undefined } | undefined,
   platform: NodeJS.Platform = process.platform,
-): Promise<SaveTargetChoice | null> {
-  const opts: SaveDialogOptions = { title: p?.title ?? 'Enregistrer sous', ...(p?.defaultPath ? { defaultPath: p.defaultPath } : {}), ...(p?.filters ? { filters: p.filters } : {}) };
+): Promise<SaveTarget | null> {
+  const opts: SaveDialogOptions = {
+    title: p?.title ?? 'Enregistrer sous',
+    ...(p?.defaultPath ? { defaultPath: p.defaultPath } : {}),
+    ...(p?.filters ? { filters: p.filters } : {}),
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  };
   const r = window ? await dialogs.showSaveDialog(window, opts) : await dialogs.showSaveDialog(opts);
   if (r.canceled || !r.filePath) return null;
   const path = r.filePath;
   if (!existsSync(path) || statSync(path).isDirectory()) return { path, replaceConfirmed: false };
-  if (platform === 'win32' || platform === 'darwin') return { path, replaceConfirmed: true };
+  if (platform === 'win32' || platform === 'darwin' || platform === 'linux') return { path, replaceConfirmed: true };
   const box: MessageBoxOptions = {
     type: 'question',
     buttons: ['Remplacer', 'Annuler'],
@@ -79,6 +79,7 @@ export function createShellHandlers(
         const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
         return r.canceled ? null : (r.filePath ?? null);
       }),
+    'shell.chooseSaveTarget': (p) => withWindow((w) => chooseSaveTarget(dialog, w, p)),
     'shell.openPath': async (p) => {
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
