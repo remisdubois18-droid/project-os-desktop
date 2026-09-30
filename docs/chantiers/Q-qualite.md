@@ -93,6 +93,20 @@
 - Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à M ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
+### Q-5 — Anomalie QA-05 : « Détecté : Windows-1252 » affiché à côté du refus UTF-16
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé ab8496e — 2026-09-30T19:55Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-05 (docs/qualite/ANOMALIES.md), reste de QA-01 et QA-02 après la correction de R, et la livrez-vous à R (lot R6) ? »
+- Contexte : après `746a050`, un fichier UTF-16 BE avec BOM ou LE sans BOM est refusé avec une explication juste, mais l'écran affiche encore « Détecté : Windows-1252 » et un nombre de lignes lu dans cet encodage ; preuve `tests/qualite/import-utf16.spec.ts` (QA-05, deux cas) ; gravité mineure. QA-01 et QA-02 : critère principal satisfait, marques retirées.
+- Options : (a) livrer à R (lot R6) ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
@@ -134,3 +148,7 @@
 - 2026-09-30T19:12Z : **LIV-20260930-1940-Q reçu** (revue du moment C de `f766319` : levée). Aperçu sur `84952df` (R,
   arbre temporaire, rien fusionné) : QA-02 réussit (marque à retourner), QA-01 : fichier refusé avec explication, mais
   « Détecté : Windows-1252 » reste affiché ; ajustement fait après la fusion de l'assemblage poussé.
+- 2026-09-30T19:55Z : **passage 5** : assemblage `47b597b` fusionné (`ab8496e`, R intégré en `746a050`). Suite Q
+  rejouée : QA-02 réussit (marque retirée) ; QA-01 réussit sur son critère principal (refus expliqué ; marque retirée) ;
+  reste « Détecté : Windows-1252 » affiché → **QA-05** (deux cas, `test.fail()`), demande Q-5 ; QA-03 et QA-04 toujours
+  présentes (corrections non encore intégrées). Autres parcours réussis.

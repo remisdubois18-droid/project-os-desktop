@@ -32,6 +32,8 @@ inexact).
 - **Responsable selon le registre** : `UC06.lecture-conversion` → H (clos) ; « vérification de l'UTF-16 de bout en
   bout » attribuée au chantier R, lot R6 (`docs/chantiers/R-noyau.md`).
 - **Gravité** : mineure (résultat visiblement illisible, aucune écriture sans action humaine).
+- **Rejeu du 2026-09-30 sur `ab8496e`** (assemblage avec R, `746a050`) : le fichier est refusé avec une explication
+  qui nomme l'UTF-16 ; critère principal satisfait, marque `test.fail()` retirée. Reste : QA-05.
 
 ## QA-02 — Fichier UTF-16 LE sans BOM lu comme du Windows-1252, sans explication (UC-06)
 
@@ -44,6 +46,7 @@ inexact).
 - **Preuve** : `tests/qualite/import-utf16.spec.ts`, test « QA-02 … ».
 - **Responsable selon le registre** : comme QA-01.
 - **Gravité** : mineure.
+- **Rejeu du 2026-09-30 sur `ab8496e`** : refusé avec explication ; marque retirée. Reste : QA-05.
 
 ## QA-03 — L'écran « Formats pris en charge » annonce « UTF-16 refusé » pour l'import CSV, qui l'accepte (UC-06)
 
@@ -81,3 +84,19 @@ inexact).
 - **Preuve** : `tests/qualite/parcours3-reunion-assistee.spec.ts`, tests « QA-04 … » et « témoin QA-04 … ».
 - **Responsable selon le registre** : `UC41.assistants-ia` → M.
 - **Gravité** : mineure (l'action est créée et visible dans toutes les vues ; seul le lien à la réunion manque).
+
+## QA-05 — Fichier UTF-16 refusé, mais « Détecté : Windows-1252 » affiché à côté du refus (UC-06)
+
+- **Commit testé** : `ab8496e` (assemblage de la coordination `47b597b` avec la correction UTF-16 de R, `746a050`),
+  Linux.
+- **Étapes** : comme QA-01 (UTF-16 BE avec BOM) et QA-02 (UTF-16 LE sans BOM) : « Analyser le fichier ».
+- **Attendu** : un écran cohérent : si le fichier est reconnu comme UTF-16 et refusé, l'encodage affiché ne dit pas
+  « Windows-1252 » (et le nombre de lignes de données ne vient pas d'une lecture que le refus déclare fausse).
+- **Obtenu** (BE avec BOM) : alerte « Ce fichier semble encodé en UTF-16 sans marque d'ordre des octets ou en UTF-16
+  « big-endian », qui ne sont pas lus : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur. »,
+  et au-dessus « Encodage : Automatique (Windows-1252) — Détecté : Windows-1252 », « 5 ligne(s) de données ». Même
+  affichage pour UTF-16 LE sans BOM.
+- **Preuve** : `tests/qualite/import-utf16.spec.ts`, deux tests « QA-05 … » (`QA_PREUVE=1 … -g QA-05`).
+- **Responsable selon le registre** : `UC06.lecture-conversion` et `UC06.assistant` → H (clos) ; correction UTF-16 du
+  lot R6 → R (fichiers `src/renderer/features/imports/**` attribués au lot R6).
+- **Gravité** : mineure (import bloqué, message juste ; seul l'affichage de l'encodage le contredit).
