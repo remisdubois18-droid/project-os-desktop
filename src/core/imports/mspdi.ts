@@ -80,16 +80,21 @@ export function parseMspdi(xml: string): MspdiProject {
     out.issues.push({ line: 0, message: 'XML de projet refusé : structure anormale (imbrication ou nombre d’éléments excessif).' });
     return out;
   }
-  let root: XmlElement;
   try {
-    root = rootElement(parseXml(xml));
+    readProject(rootElement(parseXml(xml)), out);
   } catch (e) {
-    out.issues.push({ line: 0, message: `XML de projet illisible : ${e instanceof XmlError ? e.message : String(e)}.` });
-    return out;
+    // Structure illisible (`XmlError`) ou valeur impossible à décoder (entité numérique hors d'Unicode : `RangeError`,
+    // revue MC10-R-1) : erreur lisible, jamais une exception.
+    const detail = e instanceof XmlError ? e.message : e instanceof RangeError ? 'caractère codé hors d’Unicode (entité numérique invalide)' : String(e);
+    return { name: '', title: '', tasks: [], resources: [], issues: [{ line: 0, message: `XML de projet illisible : ${detail}.` }] };
   }
+  return out;
+}
+
+function readProject(root: XmlElement, out: MspdiProject): void {
   if (root.name !== 'Project') {
     out.issues.push({ line: 0, message: `Ce fichier XML n’est pas un XML de projet (racine « ${root.name} »).` });
-    return out;
+    return;
   }
   out.name = text(root, 'Name');
   out.title = text(root, 'Title');
@@ -136,7 +141,6 @@ export function parseMspdi(xml: string): MspdiProject {
       resourceNames: assigned.get(uid) ?? [],
     });
   }
-  return out;
 }
 
 export const MSPDI_TASK_HEADERS = [

@@ -59,8 +59,10 @@ vérifié ».
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
 
-Statut : **proposée** (2026-09-30, chantier R). Aucun code avant la revue de cette ADR et le contrat écrit par la
-coordination (demande R-4). Choix techniques réversibles ; rien ici n'est une règle métier d'une organisation.
+Statut : **acceptée** telle quelle par la coordination (R-4, LIV-20260930-1845-R) ; réalisée le 2026-09-30 (voir le
+journal). Écart de réalisation (choix réversible, à revoir) : attribution stockée dans une colonne JSON
+`projects.role_assignments` (migration `core.0009_project_roles`) plutôt qu'une table nouvelle, pour ne pas modifier
+les déclarations de réplication (coordination) ; `phases.roles` remplacé par le champ `roles` de `phases.overview`. Choix techniques réversibles ; rien ici n'est une règle métier d'une organisation.
 
 **Contexte.** UC-09 : « composer phases, activités, livrables, jalons et rôles ». Existant vérifié : les rôles
 d'espace de K (`access.*`, préréglage « valideur » avec `phases.decide`) ; aucun rôle déclaré par une méthode.
@@ -254,6 +256,24 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### R-7 — Export de `publishWithoutReplace` (`src/backend/util/files.ts`) pour `writeExportFile` (revue MC10, mineur)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-09-30T19:31Z (heure réelle, `date -u`)
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination exporte-t-elle `publishWithoutReplace(temp, target)` de `src/backend/util/files.ts`
+  (fonction privée utilisée par `copyFileAtomic`), pour que `writeExportFile` publie sans jamais remplacer quand le
+  remplacement n'est pas confirmé ? »
+- Contexte : revue du moment C (mineur) : entre le contrôle d'existence et le renommage de `writeFileAtomic`, un fichier
+  apparu par un autre programme serait remplacé. Le fermer sans cette fonction exigerait d'en recopier la logique (seconde
+  implémentation). La fenêtre reste documentée dans `export-target.ts`.
+- Options : (a) export de la fonction (recommandé) ; (b) option `noReplace` dans `writeFileAtomic`.
+- Bloqué : la fermeture de cette fenêtre.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -357,3 +377,98 @@ mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.m
   vérifié** : fenêtres natives réelles (Windows, macOS, GTK). Journal de `CONTRACTS.md` : coordination.
 - 2026-09-30T18:00Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1925 réussis, 8 ignorés ; e2e 77 réussis,
   1 ignoré ; aucun chevauchement).
+- 2026-09-30T18:45Z — **LIV-20260930-1845-R reçu** : R-1, R-2, R-3 (a, contrats par R), R-4 (ADR-R7 acceptée, en
+  dernier), R-5 (b : `cockpit.ts` confié pour le seul comparateur), R-6 (a), anomalies QA-01 et QA-02 (UTF-16).
+- 2026-09-30T19:05Z — **R-5 appliquée** : `src/core/domain/cockpit.ts`, seul changement : `Intl.Collator('fr',
+  { numeric: true })` créé une fois pour `byDateThenRef` (ordre identique ; tests existants verts). **QA-01, QA-02
+  corrigées** : `decodeBytes` reconnaît le BOM UTF-16 BE (`FE FF`) et l'UTF-16 LE ou BE sans BOM quand le motif
+  d'octets nuls est net (`detectUtf16WithoutBom`, détection automatique seulement) ; `ImportEncoding` += `utf-16be`
+  (contrat `imports.ts`, ajout seul) ; octets nuls restants (motif ambigu, encodage imposé contre le motif, binaire) :
+  problème bloquant nommant les octets nuls (`hasNulBytes`), jamais une lecture de travers ; libellé « UTF-16
+  (big-endian) » dans l'assistant. Vérifié : `tests/unit/imports-utf16-detection.test.ts` (3),
+  `tests/integration/imports-utf16.test.ts` (3), tests de Q `tests/qualite/import-utf16.spec.ts` rejoués sur cet
+  assemblage (copie temporaire) : UTF-16 LE, QA-01, QA-02 réussis ; QA-03 échoue toujours (limite « UTF-16 refusé »
+  de `src/core/imports/formats.ts` : coordination, correction de la matrice, NOUVEAU-V7-09). **À signaler à M** :
+  `src/backend/modules/connectors/files.ts:107` refuse l'UTF-16 par `=== 'utf-16le'` ; un fichier UTF-16 BE y est
+  désormais lu correctement au lieu d'être refusé (test à élargir : `encoding.startsWith('utf-16')`).
+- 2026-09-30T19:40Z — **R1 terminé** : contrat `history.list.includeIncomingLinks` (ajout, `core.ts`) ;
+  `ProjectHistory.tsx` : ligne « Dépendance entrante » (création, suppression ; projet aval nommé ; ouvre l'élément
+  amont). Vérifié : `tests/integration/history-amont.test.ts` (4, dont l'espace d'équipe : dépendance venue d'un projet
+  non lisible masquée), e2e `tests/e2e/history-amont.spec.ts`. **R5 terminé** : `BaselineComparison.budgetCaptured` et
+  `budget` (contrat `entities.ts`, types déplacés tels quels et réexportés par `budget.ts`) ; `baselines.compare` les
+  renvoie ; onglet « Références » : tableau « Coût prévu (budget) » (prévu, engagé, réalisé, enveloppe ; « non
+  configuré » plutôt qu'un montant ; devise changée sans écart ; référence antérieure signalée seulement si la méthode
+  configure un budget). Vérifié : `tests/integration/baselines-cost.test.ts` (5), e2e `tests/e2e/baselines-cost.spec.ts`,
+  `baselines.spec.ts` inchangé et vert.
+- 2026-09-30T20:05Z — **R6 branché** : contrat `ImportSource.format` += `vcf`, `mpx`, `mspdi` (ajout, `imports.ts`) ;
+  service de l'import (`loadSpecialText`) : reconnaissance à l'extension ou au contenu, lectures communes rendues au
+  format CSV (mêmes correspondances, contrôles, plan, traces) ; MPX et MSPDI : table « Tâches » ou « Ressources » par
+  les champs existants `sheets`/`sheet` ; problèmes bloquants pour un fichier illisible, vide ou une table inconnue ;
+  assistant : filtre « Contacts (vCard) et planification (MPX, XML de projet) », format et table affichés, choix de la
+  table, séparateur masqué hors CSV ; libellé « Fichier à importer (CSV ou XLSX) » inchangé (sélecteurs e2e de Q et de
+  l'import). Déclarations `formats-extra.ts` passées à `covered` avec preuve (`vcf`, `mpp` : preview et import) ; limite
+  UTF-16 réécrite pour la matrice. Vérifié : `tests/integration/imports-formats-extra.test.ts` (4, marques
+  `formats:vcf:preview`, `formats:vcf:import`, `formats:mpp:preview`, `formats:mpp:import`), unitaires (11), e2e
+  `tests/e2e/imports-formats-extra.spec.ts`, `imports.spec.ts` inchangé et vert. **Reste à la coordination** :
+  brancher `IMPORTS_FORMATS_EXTRA` dans la liste agrégée, régénérer la matrice, corriger la limite UTF-16 de
+  `formats.ts` (QA-03). **Limite** : prédécesseurs importés comme texte, pas comme liens ; `.mpp` binaire non lu.
+- 2026-09-30T20:50Z — **R7 réalisé** (ADR-R7 acceptée, R-4) : contrat `ProjectRoleSchema`,
+  `MethodDefinition.projectRoles`, `PhaseDef.ownerRole`, `MilestoneDef.deciderRole` (`method.ts`),
+  `ProjectRoleView` et `PhaseOverview.roles` (`entities.ts`), `phases.assignRole` (`core.ts`) ; migration
+  `core.0009_project_roles` (colonne `projects.role_assignments`, table déjà répliquée : aucune déclaration de
+  réplication modifiée) ; service (`phases.ts` : rôles de la méthode et rôles encore attribués absents de la version,
+  attribution tracée, décision de jalon par une autre personne que le décideur attendu acceptée et tracée
+  `expectedDecider`) ; contrôles additifs (`method-validation.ts` : rôle en double, rôle inconnu d'une phase, d'un jalon,
+  de la clôture) ; simulation (`project_role` : rôle jamais cité, phase sans pilote) ; Studio (`ViewsPhasesEditor.tsx` :
+  rôles de projet, pilote et décideur par phase, retrait refusé d'un rôle cité) ; projet (`PhasesTab.tsx` : « Rôles du
+  projet », rappel pilote et décideur dans la phase en cours). **Lignes hors des fichiers de R, rendues nécessaires par
+  les types (à accepter par la coordination)** : `src/backend/modules/core/handlers.ts` (une ligne `phases.assignRole`),
+  `src/renderer/features/studio/SimulationPanel.tsx` (libellé `project_role`), `src/backend/modules/core/migrations.ts`
+  (migration autorisée par R-4). Vérifié : `tests/unit/phase-roles.test.ts` (4, dont « méthodes sans rôle inchangées »),
+  `tests/integration/phase-roles.test.ts` (4), e2e `tests/e2e/phase-roles.spec.ts`. **Reste** : entrée du catalogue des
+  droits de `phases.assignRole` (K ; règle par défaut en attendant) ; tests de G (packs) rejoués par la vérification
+  complète ci-dessous.
+- 2026-09-30T21:00Z — **Vérifié** : fusion de la coordination à jour (`09cba6d`, rien de nouveau) ; `npm run verify`
+  sortie 0 (typecheck, frontières, chevauchements « aucun chevauchement trouvé » ; Vitest 1942 réussis, 8 ignorés, tests
+  de G, M, N compris ; e2e 81 réussis, 1 ignoré). Aucune dépendance nouvelle (`npm run licenses` sans objet).
+
+## Compte rendu final des lots R1 à R7 (2026-09-30T21:00Z)
+
+| Lot | UC | État | Preuves |
+|---|---|---|---|
+| R1 EC-14 | UC-21 | fait : dépendance entrante dans l'historique du projet amont, filtrée par les droits | `tests/integration/history-amont.test.ts`, `tests/e2e/history-amont.spec.ts` |
+| R2 CH-12, CH-15 | transversal | fait : `stripAccents`, `foldText`, libellés de sections uniques | `tests/unit/text-normalisation.test.ts` (équivalence) |
+| R3 EC-51 | UC-25, UC-27, UC-03 | fait côté R : `shell.chooseSaveTarget`, aide `export-target.ts`, note d'usage ; migration des exports : leurs responsables | `tests/unit/save-dialog-*.test.ts`, `tests/e2e/save-dialog.spec.ts` |
+| R4 EC-19 | UC-21 | fait : synthèse gardée sans changement (2 à 7 ms), comparateur unique (R-5) ; à froid encore au-dessus de 200 ms sur les gros jeux générés | `tests/integration/portfolio-bench.test.ts`, mesures du journal |
+| R5 EC-55 | UC-19, UC-18 | fait : coût prévu capturé et comparé, onglet « Références » | `tests/integration/baselines-cost.test.ts`, `tests/e2e/baselines-cost.spec.ts` |
+| R6 EC-45 | UC-06 | fait : UTF-16 LE/BE avec ou sans BOM (QA-01, QA-02), vCard, MPX, MSPDI branchés, déclarations couvertes | `tests/integration/imports-utf16.test.ts`, `imports-formats-extra.test.ts`, `tests/unit/imports-*.test.ts`, `tests/e2e/imports-formats-extra.spec.ts` |
+| R7 UC09.roles | UC-09 | fait : rôles de projet (Studio, projet, trace de la décision), information seulement | `tests/unit/phase-roles.test.ts`, `tests/integration/phase-roles.test.ts`, `tests/e2e/phase-roles.spec.ts` |
+
+**Limites** : rien n'est vérifié sous Windows (fenêtres natives d'enregistrement, mesure du portefeuille :
+`node scripts/bench/portfolio-electron.mjs`) ; R4 : seuil de 200 ms dépassé après une écriture sur les jeux générés
+(pistes restantes hors de R : alertes et prochaine action inutiles au portefeuille dans `cockpit.ts`, lecture des objets) ;
+R6 : prédécesseurs importés comme texte, `.mpp` binaire non lu ; R7 : aucun droit attaché aux rôles (décision du
+propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'est prononcée par R.
+**Reste à la coordination** : branchement de `IMPORTS_FORMATS_EXTRA`, régénération de la matrice et limite UTF-16 de
+`formats.ts` (QA-03) ; journal de `CONTRACTS.md` (contrats ajoutés par R : `history.list.includeIncomingLinks`,
+`BaselineComparison.budgetCaptured/budget`, `ImportSource.format`, `ImportEncoding` += `utf-16be`,
+`shell.chooseSaveTarget`, rôles de projet et `phases.assignRole`) ; acceptation des lignes hors fichiers
+(`shell/index.ts`, `core/handlers.ts`, `SimulationPanel.tsx`) ; catalogue des droits par K (`shell.chooseSaveTarget`,
+`phases.assignRole`) ; signaler à M `connectors/files.ts:107` (UTF-16 BE). **Questions ouvertes** : aucune de R.
+- 2026-09-30T19:25Z (heure réelle) — **LIV-20260930-1940-R reçu** : revue du moment C de `84952df` levée sous réserves.
+- 2026-09-30T19:31Z — **Correction MC10-R-3 (horodatage)** : plusieurs heures de ce journal ont été estimées au lieu d'être
+  lues (`date -u`) ; seules les heures des commits font foi : `7f3abd9` 15:15Z (accusé), `766a6a7` R1 service,
+  `4f52046` R2, `8151ee2` R5 capture, `1156497` R6 UTF-16, `aa0cdaa` R6 lectures, puis R4, R3 (`9fe9bd7` 15:55Z,
+  `2f39ff3` 16:02Z, `84952df` 16:12Z), `89711af` 18:50Z (R-5, QA-01/02 ; titre du commit « R5-cockpit » : lire R4),
+  `298428d` 18:52Z (R1), `d6262f8` 18:54Z (R5), `63ec851` 19:04Z (R6), `d103f53` 19:25Z (R7). Les lignes datées
+  « 17:35Z » à « 21:00Z » ci-dessus ont été écrites avant ces commits et leurs heures sont fausses ; leur contenu
+  (fait, vérifié) reste exact, prouvé par les commits cités. Désormais : heure lue par `date -u` au moment d'écrire.
+- 2026-09-30T19:31Z — **Réserves MC10 traitées** : **R-1** `parseMspdi` : entité numérique hors d'Unicode → erreur
+  lisible « XML de projet illisible : caractère codé hors d'Unicode », plus d'exception (test) ; **R-2** lecture vCard
+  linéaire (morceaux joints une fois, nature quoted-printable établie une fois), texte borné à 20 Mo (refus lisible) ;
+  test de temps sur plus de 2 Mo (< 2 s ; l'ancienne lecture, mesurée sur le même texte : 62 s) ; **R-6**
+  `baselines.compare` : budget rendu seulement si l'appel imbriqué `finance.budget` est permis au compte (dispatcher),
+  sinon `budget: null`, `budgetCaptured` inchangé (gestionnaire `src/backend/modules/core/handlers.ts`, fichier de la
+  coordination, annoncé) ; test en espace d'équipe ; **R-3** ci-dessus ; **mineurs** : test « mesure non configurée
+  capturée comme `null`, jamais 0 » (mutation M12) ; fenêtre de `writeExportFile` documentée, demande R-7.
+- 2026-09-30T19:37Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1945 réussis, 8 ignorés ; e2e 81 réussis ; aucun chevauchement).

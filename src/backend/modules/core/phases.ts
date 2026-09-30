@@ -12,6 +12,7 @@ import type {
   PhaseState,
   PhaseStatus,
   Project,
+  ProjectRoleView,
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
@@ -51,6 +52,14 @@ const KIND_LABELS: Record<MilestoneDecisionKind, string> = {
   rejected: 'refusé',
   derogation: 'passage par dérogation',
 };
+
+/** Attribution d'un rôle de projet (colonne JSON `projects.role_assignments`, ADR-R7). */
+interface RoleAssignment {
+  person: string;
+  accountId: string | null;
+  /** Libellé au moment de l'attribution : le rôle reste lisible s'il disparaît d'une version de la méthode. */
+  label: string;
+}
 
 const toDecision = (r: DecisionRow): MilestoneDecision => ({
   id: r.id,
@@ -138,7 +147,73 @@ export class PhaseService {
       canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok),
       derogable: current?.exit?.derogable ?? false,
       decisions: this.decisions(projectId).filter((d) => d.phaseKey !== null),
+      roles: this.roleViews(projectId, def),
     };
+  }
+
+  private assignments(projectId: string): Record<string, RoleAssignment> {
+    const row = this.s.db.get<{ role_assignments: string | null }>('SELECT role_assignments FROM projects WHERE id = ?', projectId);
+    return parseJson<Record<string, RoleAssignment>>(row?.role_assignments ?? null, {});
+  }
+
+  /**
+   * Rôles de projet (ADR-R7) : rôles de la méthode, puis rôles encore attribués mais absents de la version (jamais
+   * effacés, `inMethod: false`).
+   */
+  private roleViews(projectId: string, def: MethodDefinition): ProjectRoleView[] {
+    const assigned = this.assignments(projectId);
+    const usedBy = (key: string) => [
+      ...def.phases.filter((p) => p.ownerRole === key).map((p) => ({ key: p.key, label: p.label, as: 'owner' as const })),
+      ...def.phases.filter((p) => p.exit?.deciderRole === key).map((p) => ({ key: p.key, label: p.label, as: 'decider' as const })),
+    ];
+    const declared = (def.projectRoles ?? []).map((r) => ({
+      key: r.key,
+      label: r.label,
+      description: r.description ?? null,
+      person: assigned[r.key]?.person ?? null,
+      accountId: assigned[r.key]?.accountId ?? null,
+      inMethod: true,
+      phases: usedBy(r.key),
+    }));
+    const orphans = Object.entries(assigned)
+      .filter(([key]) => !declared.some((d) => d.key === key))
+      .map(([key, a]) => ({ key, label: a.label, description: null, person: a.person, accountId: a.accountId, inMethod: false, phases: [] }));
+    return [...declared, ...orphans];
+  }
+
+  /**
+   * Attribue (ou retire avec `person: null`) un rôle de projet (ADR-R7) : information seulement, aucun droit ; tracé.
+   * Un rôle absent de la méthode ne peut qu'être retiré (attribution d'une version précédente).
+   */
+  assignRole(params: { projectId: string; roleKey: string; person: string | null; accountId?: string | null | undefined }): PhaseOverview {
+    this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('update', 'phases.assignRole', { projectId: project.id });
+      const def = this.s.projects.methodOf(project);
+      const role = (def.projectRoles ?? []).find((r) => r.key === params.roleKey);
+      const assigned = this.assignments(project.id);
+      const before = assigned[params.roleKey] ?? null;
+      const person = params.person?.trim() || null;
+      if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
+      const label = role?.label ?? before!.label;
+      if (person === null) delete assigned[params.roleKey];
+      else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label };
+      if ((before?.person ?? null) === person && (before?.accountId ?? null) === (person ? (params.accountId ?? null) : null)) return;
+      this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(assigned).length ? JSON.stringify(assigned) : null, project.id);
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'role_assigned',
+        changes: [{ field: `roles.${params.roleKey}`, before: before?.person ?? null, after: person }],
+        data: {
+          roleKey: params.roleKey,
+          summary: person === null ? `Rôle « ${label} » : attribution retirée${before ? ` (${before.person})` : ''}` : `Rôle « ${label} » attribué à ${person}${before ? ` (au lieu de ${before.person})` : ''}`,
+        },
+      });
+    });
+    return this.overview(params.projectId);
   }
 
   /**
@@ -255,6 +330,11 @@ export class PhaseService {
       const reserves = params.reserves?.trim() || null;
       this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
       const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
+      // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée.
+      const deciderKey = phase.exit?.deciderRole;
+      const expected = deciderKey ? this.assignments(project.id)[deciderKey] : undefined;
+      const expectedDecider =
+        deciderKey && expected && expected.person !== this.s.actor.name ? { roleKey: deciderKey, label: expected.label, person: expected.person } : null;
       const now = this.s.now();
       const next = def.phases[index + 1] ?? null;
       if (params.kind !== 'rejected') {
@@ -283,7 +363,10 @@ export class PhaseService {
           comment,
           reserves,
           unmet: checks.filter((c) => !c.ok).map((c) => c.message),
-          summary: `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}`,
+          ...(expectedDecider ? { expectedDecider } : {}),
+          summary:
+            `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
+            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
         },
       });
     });
