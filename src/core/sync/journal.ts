@@ -71,7 +71,7 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
   'multi-transaction': 'opération en plusieurs transactions (non rejouée en C3)',
   interrupted: 'appel interrompu entre deux transactions',
   stopped: 'poste arrêté pendant l’appel',
-  'old-node': 'saisie sous un ancien nœud (poste réinscrit) : jamais renvoyée en silence',
+  'old-node': 'saisie sous un autre nœud (poste réinscrit, ou copie de cet espace dans un autre dossier) : jamais renvoyée en silence',
   'too-large': 'opération trop volumineuse pour un envoi au point',
   'not-registered': 'poste non inscrit au point au moment de l’écriture',
   'in-point-state': 'déjà dans l’état initial du point (inscription concordante) : rien à renvoyer',

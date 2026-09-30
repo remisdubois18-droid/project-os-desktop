@@ -33,6 +33,20 @@ describe('précisions de la mission 3', () => {
       // N, mission 3 (N-8) : panneaux d'extension, portée du projet du panneau ou de l'espace.
       'extensions.panels': ['read', 'optionalProject', false, undefined],
       'extensions.panelAction': ['write', 'optionalProject', false, undefined],
+      // L (vague 7, L-9) et R (R-6) : vérifiées quand les méthodes sont dans l'assemblage.
+      'documents.converterStatus': ['read', 'workspace', true, undefined],
+      'documents.exportPdf': ['read', 'item', false, undefined],
+      'documents.previewFile': ['read', 'item', false, undefined],
+      'documents.previewPdf': ['read', 'item', false, undefined],
+      // O (vague 7, O-1) : point lancé sur ce poste.
+      'hosting.localStatus': ['read', 'workspace', true, undefined],
+      'hosting.createLocal': ['admin', 'workspace', false, undefined],
+      'hosting.startLocal': ['admin', 'workspace', false, undefined],
+      'hosting.stopLocal': ['admin', 'workspace', false, undefined],
+      'hosting.renewBootstrapToken': ['admin', 'workspace', false, undefined],
+      'hosting.forgetLocal': ['admin', 'workspace', false, undefined],
+      'hosting.backupPoint': ['admin', 'workspace', false, undefined],
+      'hosting.restorePoint': ['admin', 'workspace', false, ['path']],
       // K, mission 3 (revue M3-K-5) : inscription permise au titulaire d'un jeton de compte.
       'sync.register': ['write', 'workspace', false, undefined],
     };
@@ -65,5 +79,16 @@ describe('K24 : cible d’une proposition (P36-2), niveau pur', () => {
     expect(resolveTarget(rule, { id: 'prop-u' }, lookup)).toEqual({ projectId: 'p1', typeKey: 'action', objectId: 'objet', subject: { title: 'Objet', state: 'ouvert', fields: {} } });
     expect(resolveTarget(rule, { id: 'prop-c' }, lookup)).toEqual({ projectId: 'p1', typeKey: 'decision', subject: { title: 'À créer', state: null, fields: { a: 'x' } } });
     expect(resolveTarget(rule, { id: 'inconnue' }, lookup)).toMatchObject({ projectId: null, unresolved: 'inconnue' });
+  });
+});
+
+describe('précisions préparées pour des méthodes pas encore dans l’assemblage (vague 7 : O-1, L-9, R-6)', () => {
+  it('écrites au catalogue, sans rien casser si la méthode manque ; shell.chooseSaveTarget comme shell.chooseSaveFile', async () => {
+    const { CAPABILITY_PRECISIONS } = await import('../../src/core/access/catalog');
+    for (const m of ['hosting.localStatus', 'hosting.restorePoint', 'documents.converterStatus', 'documents.exportPdf', 'documents.previewFile', 'documents.previewPdf', 'shell.chooseSaveTarget']) {
+      expect(CAPABILITY_PRECISIONS[m], m).toBeDefined();
+    }
+    expect(CAPABILITY_PRECISIONS['shell.chooseSaveTarget']).toMatchObject({ nature: CAPABILITY_PRECISIONS['shell.chooseSaveFile']!.nature, always: CAPABILITY_PRECISIONS['shell.chooseSaveFile']!.always });
+    expect(CAPABILITY_PRECISIONS['documents.exportPdf']!.target).toEqual(CAPABILITY_PRECISIONS['documents.pathToOpen']!.target);
   });
 });

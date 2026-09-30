@@ -10,6 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { ConflictsSection } from './ConflictsSection';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -40,6 +41,7 @@ export function SyncPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
+  const [version, setVersion] = useState(0);
   const s = status.data;
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -48,6 +50,7 @@ export function SyncPage() {
       await fn();
       status.reload();
       journal.reload();
+      setVersion((v) => v + 1);
       return true;
     } catch (e) {
       setError(toApiError(e));
@@ -210,6 +213,7 @@ export function SyncPage() {
                   )}
                 </section>
               )}
+              {s.available && <ConflictsSection run={run} busy={busy} version={version} />}
               <section className="card" aria-label="Journal de ce poste">
                 <h2>Journal de ce poste</h2>
                 {journal.data && (

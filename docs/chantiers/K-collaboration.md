@@ -3,7 +3,10 @@
 - **Branche** : `claude/chantier-k-collaboration` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-36 (« Administrateur : gérer comptes, rôles et droits. Un utilisateur n'accède qu'aux opérations
   autorisées ; le mode local individuel n'exige pas un annuaire ») ; préparation d'UC-42 (décisions techniques de la
-  synchronisation, **sans** réplication dans cette mission) ; UC-37 pour l'audit des droits (journal existant)
+  synchronisation, **sans** réplication dans cette mission) ; UC-42 (réplication C3, conflits C4, fichiers C5, changement de
+  point C7 (d)(e), missions 3 et vague 7). **UC-37 : contribution seulement, non responsable** (LIV-20260930-1845-K) : K
+  écrit dans le journal du noyau (COORD) les événements des comptes et des droits (`access.*`, refus tracés) ; l'écran
+  du journal est à A ; aucune fonction d'UC-37 n'est au nom de K au registre.
 - **Décisions du propriétaire** (lire les rapports) : R-01 (application finie avec droits d'équipe), R-03
   (`REP-20260927-2150-R-03`, `-2200-R-03`, `-2203-R-03` : comptes et rôles, même espace depuis plusieurs ordinateurs,
   hébergement local ou cloud au choix, aucun obligatoire, hors ligne conservé), **R-21**
@@ -405,7 +408,7 @@ des responsables, en lecture seule.
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination (M pour sa partie de l'ADR commune ; propriétaire pour Q1 à Q5)
 - Pris en charge par : aucune
-- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (voir le journal du 2026-09-30, LIV-20260930-1040-K) — 2026-09-30
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit `f678c97` (révision 3 ; révision 4, alignement : voir le journal du 2026-09-30, LIV-20260930-1520-K) — 2026-09-30
 - Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
 - Question exacte (mise à jour après REP-20260930-1255-R-35) : « L'ADR-K8, révision 3, conçue selon les choix du
   propriétaire (Q1 à Q5), est prête pour la nouvelle revue. Retenez-vous l'ajout de contrat unique et additif proposé en
@@ -914,12 +917,18 @@ aucune règle de partage des enregistrements n'est décidée ici (décision du p
     du code seulement).
   - verrou persistant au premier démarrage du point ou pendant `sync.join` (LK5-5) : l'audio de l'archive peut rester
     dans le dossier masqué de préparation jusqu'au prochain essai réussi ; il n'est **jamais servi** ; le démarrage (ou
-    `sync.join`) est refusé avec le message « un fichier est verrouillé par un autre programme … Rien n'a été créé ;
-    réessayez » (LK5-2) ; après un échec de `sync.join`, l'espace ouvert auparavant est rouvert ;
-  - deux copies du même espace sur un même poste (LK5-1) partagent la clé du nœud dans le coffre : la dernière
-    inscription l'emporte ; les opérations « à envoyer » saisies sous un autre nœud passent « ancien nœud »
-    (renvoyables sur demande, jamais envoyées en silence) ; les deux copies envoient ensuite sous le même nœud (ordre
-    des horodatages entre elles non garanti ; identifiants toujours distincts). Aucun écran n'expose `sync.join`.
+    `sync.join`) est refusé avec un message qui nomme l'étape (restauration, retrait, renommage, nettoyage d'une
+    préparation interrompue) et dit « Rien n'a été créé dans le dossier choisi » ; un dossier choisi vide est rendu tel
+    quel (LK6-b4) ;
+  - `sync.join` (LK6-b1, LK6-4) : un échec jusqu'à l'ouverture de l'espace rejoint rouvre l'espace ouvert auparavant (et
+    dit où l'espace rejoint a été créé s'il n'a pas pu être ouvert) ; un échec de la réouverture elle-même est dit, jamais
+    absorbé (non testé : difficile à provoquer) ; un échec de l'inscription laisse l'espace rejoint ouvert, non inscrit,
+    et le message le dit ;
+  - **copies d'un même espace sur un poste (LK6-1, choix réversible, à revoir)** : chaque copie a son identifiant (tiré à
+    l'ouverture, lié à son dossier, `sync_state`), donc **son jeton et son nœud** dans le coffre ; `sync.forget` dans une
+    copie ne touche pas l'autre. Conséquence : **déplacer ou renommer le dossier d'un espace inscrit** en fait une autre
+    copie : jeton à saisir de nouveau, inscription à refaire, opérations en attente passées « ancien nœud »
+    (renvoyables). Les inscriptions faites avant cette version (clés sans identifiant de copie) sont à refaire.
 
 ### ADR-K8 — Partage de l'audio et des transcriptions au choix de l'utilisateur (proposée, révision 3 du 2026-09-30 ; R-35, EC-52, `UC42.partage-enregistrements`)
 
@@ -1053,6 +1062,125 @@ purge et sur le contrôle de lecture ; **e2e sur deux postes avec un vrai proces
 K — lecture générique de la déclaration, canal du texte, file d'émission, point, journaux, retrait à la perte du droit,
 tests d'assemblage ; M — tables, méthodes `recordingShares.*`, réglage d'autorisation, citation, file, écrans,
 conservation, accords.
+
+**Révision 4 (vague 7, 2026-09-30, alignée le 2026-09-30 vers 18:45Z) — alignement avec M** (revue
+`2026-09-30-revue-ADR-K8-r3.md`, ADK9-1, ADK9-2, ADK9-8, ADK9-9 ; conception seulement, aucun code de partage).
+Répartition retenue : **noms de M** (M possède méthodes et tables), **forme de contrat de K** (file lue par `sync`).
+**Table d'alignement reproduite à l'identique de la fiche de M** (`docs/chantiers/M-fournisseurs.md`, branche
+`claude/chantier-m-fournisseurs`, `7574d01`) ; elle remplace la table que K avait écrite (`recordingsTeam.*`,
+abandonné par M et par K) :
+
+### Table d'alignement (à reproduire à l'identique dans la fiche de K, ADK9-1)
+
+| Élément | Nom retenu | Forme, droits, répliqué ou propre au poste |
+|---|---|---|
+| Espace de méthodes | `recordingShares.*` (distinct de `recordings.*`, qui reste non capté) | nouvelle clé de l'index de l'API et nouveau fichier de contrat attribué à M, préparés par la coordination (ADK9-3) ; précisions d'accès au catalogue de K |
+| Autoriser (Q1) | `recordingShares.setAuthorization { future: bool, past: bool }` | administration de l'espace ; ligne unique répliquée `recording_share_authorizations` (future, past, date d'effet de chaque portée, compte, date) |
+| Demander / accorder un enregistrement choisi | `recordingShares.requestGrant { recordingId, projectId, meetingTitle, meetingDate }` ; `recordingShares.decideGrant { grantId, accepted }` | demande : auteur du partage (compte, ADK9-4) ; décision : administration ; table répliquée `recording_share_grants` (sans texte) |
+| Partager (Q1) | `recordingShares.publish { shareId, recordingId, projectId, kind: 'transcript', version, sizeBytes, textSha256, meetingTitle, meetingDate, recordingCreatedAt, authorAccountId, retention }` | compte = auteur déclaré (`created_by_account_id`, ADK9-4) ; une portée active couvre l'enregistrement ; pas d'« accord retiré » ; ligne répliquée `recording_shares` (métadonnées seulement) |
+| Mettre à jour | nouveau `publish`, puis `stop` de l'ancien partage (forme de K) | l'écran le fait en un geste (« partager la nouvelle version ») |
+| Arrêter (Q4) | `recordingShares.stop { shareId }` ; `recordingShares.stopAsManager { shareId }` | `stop` : écriture sur le projet, le gestionnaire vérifie « auteur » ; `stopAsManager` : administration (ADK9-10) ; copies gardées et signalées |
+| Faire supprimer partout (Q4) | `recordingShares.purge { shareId }` ; `recordingShares.purgeAsManager { shareId }` | mêmes droits ; copies supprimées, poste hors ligne à la reconnexion |
+| Retrait d'accord (Q5) | `recordingShares.flagConsentWithdrawn { shareId }` | émis depuis la file ; admis au rejeu pour l'auteur déclaré de la ligne (ADK9-9) |
+| Copie échue (R-31) | `recordingShares.retire { shareId }` | admis au rejeu, quel que soit le compte, **seulement** quand l'échéance portée par la ligne répliquée est atteinte (ADK9-7) |
+| Publier les actions extraites (EC-54) | `recordingShares.publishProposals { … }` | droit de proposer sur le type visé ; voir EC-54 |
+| Contenus reçus ou publiés | `recording_share_contents` (share_id, project_id, author_account_id, kind, sha256, size, content, received_at, state) | **propre au poste** ; `sharedContent.contentTable` |
+| File durable | `recording_share_outbox` (id, method, params, account_id, account_name, created_at) | **propre au poste** ; `sharedContent.outboxTable` ; méthodes admises : `flagConsentWithdrawn`, `purge`, `retire` (`outboxMethods`, ADK9-9) |
+| Citation (Q3) | `recording_excerpts` (proposal_id, excerpt, recording_id, created_at) | **propre au poste**, dans tous les modes (ADK9-6) |
+| Contrat | `ReplicationDeclaration.sharedContent` de K, corrigé par ADK9-2 (méthodes en listes pour `stop`/`purge`, `outboxMethods`) | décidé et écrit par la coordination seule |
+
+Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`, `recording_share_policy`,
+`recording_received_copies`, `recording_share_retractions`, `ctx.capture.enqueue` et le geste « mettre à jour la copie ».
+
+### Partie de M (écrans, tables, conservation, identité, citation)
+
+**Écart restant, noté par K** : la borne de taille. M écrit « refus avant l'envoi au-delà de la limite du canal de K
+(aujourd'hui 64 Kio…), valeur lue dans le contrat commun ». K fixe cette valeur dans le contrat commun :
+`SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, 4 Mio), avec une route `/v1/contents` bornée à part des 64 Kio
+des autres routes (ADK9-8). M lit la constante ; aucune autre divergence connue de K. Les deux fiches concordent pour le
+reste : la coordination peut publier le lot de contrat unique.
+
+**Réponses du point sur `/v1/contents` et action du poste (ADK9-8)** : codes d'erreur propres ; taille bornée par
+une seule constante `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, K), employée par la vérification de M avant
+l'envoi et par le serveur (route à part de la borne de 64 Kio).
+
+| Réponse | Action du poste |
+|---|---|
+| `no_read_access` (403) | copie retirée, annonce « droit de lecture perdu » |
+| compte désactivé (403) | copie retirée, annonce exacte |
+| jeton refusé (403 « Jeton refusé ») | copies **masquées** jusqu'à un jeton valable, annonce exacte (jamais retirées pour cette cause : un nouveau jeton révoque l'ancien) |
+| `share_stopped` (410) | copie gardée, signalée « partage arrêté » |
+| `share_purged` (410) | copie supprimée, annonce |
+| `unknown_share` (404) | copie masquée, présentée |
+| 5xx, réseau coupé | inchangée, nouvel essai à la synchronisation suivante |
+
+Limite : le retrait se fait à la prochaine synchronisation ; un poste qui ne se reconnecte plus garde sa copie (le
+chiffrement local, ADR-K5, n'est pas fait).
+
+**File des opérations nées hors d'un appel (ADK9-9)** : pour chaque élément, `sync` appose le **compte du jeton**,
+valide les paramètres par les schémas de l'API, n'accepte que les méthodes déclarées dans `outboxMethods`, et présente
+sans l'envoyer tout élément refusé. Droits au rejeu : `retire` admis quel que soit le compte quand l'échéance portée par
+la ligne répliquée est atteinte ; `flagConsentWithdrawn` admis pour l'auteur déclaré de la ligne. Tests : ouverture
+qui applique la conservation puis synchronisation ; réinscription intercalée ; poste non inscrit ; méthode non déclarée
+dans la file.
+
+### ADR-K9 — Conflits de synchronisation (C4) (proposée et appliquée, vague 7, 2026-09-30 ; R-40)
+
+Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversible, à revoir »), dans le cadre de
+`COLLABORATION.md` §6 et d'ADR-0013 ; aucune décision du propriétaire n'est prise ici.
+
+- **Où se décide un conflit** : **au point**, seul arbitre de l'ordre (ADR-K3). Une opération porte désormais, en plus
+  de ses révisions de base, les **changements** que son auteur a faits (clé, valeur avant, valeur après), lus dans
+  l'événement d'historique écrit dans la même transaction (`sync_ops.changes`, migration `sync.0005_conflicts`).
+- **Modification d'un objet déjà modifié ailleurs** (`items.update`, révision dépassée) : le point compare, clé par
+  clé (titre, phase, champs **fournis par l'auteur**), la valeur actuelle à la valeur de base :
+  - aucune clé touchée des deux côtés → **fusion automatique** : l'opération est rejouée, réduite aux clés changées,
+    sur la révision actuelle ; tracée au journal du point (« fusion automatique ») et distribuée réduite ;
+  - une clé changée des deux côtés avec des valeurs différentes → **conflit `same-field`** : refus avec les trois
+    valeurs (base, sienne, celle du point) ; rien n'est appliqué au point ;
+  - une clé changée des deux côtés vers la même valeur → pas de conflit.
+- **Transition devenue invalide** (`items.transition`, révision dépassée) : rejouée sur la révision actuelle si l'état de
+  départ n'a pas changé ; sinon, ou si le workflow la refuse, **conflit `transition-invalid`** avec sa cause.
+- **Suppression d'un côté, modification de l'autre** : modification d'un objet supprimé au point, ou suppression d'un
+  objet modifié depuis la lecture → **conflit `deleted-modified`** (restauration possible).
+- **Droit retiré pendant un travail hors ligne** : refus du rejeu `FORBIDDEN` → **conflit `right-removed`** (garder la
+  décision du point seulement).
+- **Code de projet en double** : **conflit `project-code`**, arbitrage par un nouveau code saisi (renvoi de la création).
+- **Références lisibles** : les écarts déjà détectés (M3-K-1) sont présentés comme **conflits `reference`** (information,
+  « garder celle du point » les acquitte) ; la numérotation définitive reste la question ouverte de l'ADR-K4.
+- **Versions de documents** : non synchronisées en C3 (modules non déclarés) : **limite écrite**, sorte
+  `document-version` réservée pour C5.
+- **Réalignement à la réception** : l'état du point fait foi. Une opération reçue que le poste ne peut pas appliquer à
+  cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la révision
+  locale (après restauration locale si besoin) : le poste rejoint l'état du point ; sa propre valeur reste dans le
+  conflit.
+- **Corrections de la revue du moment C (MC10-K-1 à K-4)** : la concurrence est détectée sur l'**objet touché**,
+  quelle que soit la méthode (objets écrits par chaque opération appliquée, lus dans ses événements : `proposals.accept`
+  compris ; migration `sync.0006_conflict_memory`) ; un conflit présente **toute** l'opération (clés en conflit et
+  autres clés changées), jamais une moitié appliquée en silence ; l'issue d'un refus (conflit compris) est mémorisée au
+  point et rendue à l'identique à une reprise (doublon) ; « garder celle du point » n'est offert que s'il réaligne ce
+  poste : pour un droit retiré, un écart de référence, un code en double ou une version de document, le choix est
+  « prendre acte » (la valeur de ce poste y reste, non synchronisée, et c'est dit).
+- **Arbitrage** (`sync.resolveConflict`, écran « Conflits » de la page du point) : « garder la mienne » (nouvelle écriture
+  sur l'état actuel, envoyée à la synchronisation suivante : les deux valeurs restent dans l'historique), « garder celle
+  du point » (rien à écrire : déjà appliquée ici), « saisir » (valeurs choisies). Tracé (qui, quand, choix). Seuls les
+  conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le poste). Chaque
+  écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
+
+### ADR-K10 — Changement de point et sortie d'un poste (C7 (d), (e)) (appliquée, vague 7, 2026-09-30 ; choix réversibles, à revoir)
+
+- **Déménagement du point** (même dossier du point recopié ailleurs, même numéro d'ordre) : le point a une identité
+  (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/health` **sans jeton** rend seulement le
+  protocole et cette identité (aucune donnée de l'espace), pour qu'un poste vérifie la nouvelle adresse **avant** d'y
+  envoyer son jeton. Le poste garde l'identité vue à l'inscription (`sync_state`). `sync.movePoint { url, profile? }` :
+  identité lue à la nouvelle adresse ; égale → adresse changée, jeton et nœud **reliés de nouveau** à la nouvelle
+  origine dans le coffre (sans réinscription, file conservée) ; différente ou absente → refus avec le motif exact.
+- **Nouveau point depuis une archive** (numéro remis à 0, autre identité) : pas de déménagement ; chaque poste rejoint de
+  nouveau (`sync.join`) ; les opérations non envoyées restent présentées et renvoyables (« ancien nœud »). Limite.
+- **Sortie d'un poste inscrit** : `sync.leave { confirm: true }` : le point détache le nœud du poste (ses opérations
+  suivantes sont refusées « nœud non attribué »), le poste efface son nœud, son jeton et l'adresse du point ; ses
+  opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues ; le retour au mode individuel
+  (`access.disableTeam`) redevient possible. Le point garde l'historique des opérations reçues de ce poste.
 
 ## Journal
 
@@ -2187,3 +2315,132 @@ Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contra
 - **Fichiers modifiés** : `docs/chantiers/K-collaboration.md` seulement. Aucun code, contrat ni migration.
 - **Vérifié** : `npm run verify` vert (commit `f678c97`, base `c35d348`) : vitest **1879 réussis**, 7 ignorés ;
   Playwright **74 réussis**. **Ouvert** : K-14 (nouvelle revue, ajout de contrat), partie commune de M, EC-54.
+
+### 2026-09-30T15:16Z — LIV-20260930-1520-K reçu (relance LK5 levée ; mission de la vague 7 : conflits C4 d'abord)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`7644a5a`). À lire : levées LK5 (et « bis »), revue ADR-K8 r3, moment A
+  de la vague 7 (§4, §8), `AUTOMATISATION.md` (R-42), découpage C4-C7 (§3.3).
+
+### 2026-09-30T15:53Z — Vague 7 (LIV-20260930-1520-K) : compte rendu
+
+UC couverts : UC-42 (C4 conflits, C7 (d) préparé), UC-30, UC-31 ; EC-52 (conception).
+
+1. **LK6-1 (prioritaire)** — *fait, testé* : identifiant de copie tiré à l'ouverture, lié au dossier (`sync_state`),
+   jeton et nœud propres à chaque copie (clés `sync/point-<espace>-<copie>`, `sync/node-<espace>-<copie>`) ;
+   `sync.forget` d'une copie ne touche pas l'autre. Tests E9 (chaque copie garde son nœud, synchronisation sans lecture
+   préalable du journal), **E9f** (seconde copie rejointe avec le jeton de Camille : la première garde le jeton et le
+   compte de Lou, opération appliquée sous Lou), copie de dossier (ni jeton ni nœud repris, opérations « ancien nœud »).
+   Condition de l'assistant « Rejoindre une équipe » de P : remplie de ce côté. Limite écrite : déplacer ou renommer le
+   dossier d'un espace inscrit oblige à ressaisir le jeton et à réinscrire ; inscriptions faites avant cette version à
+   refaire.
+2. **LK6-2, LK6-b1 à LK6-b4, LK6-3, LK6-4, LK6-5** — *faits, testés* : journal en lecture seule, méthodes du poste
+   jamais présentées ; message de synchronisation « N saisie(s) sous un autre nœud » et libellé « autre nœud (poste
+   réinscrit, ou copie de cet espace dans un autre dossier) » ; réouverture de l'espace précédent aussi après un échec
+   d'ouverture de l'espace rejoint (emplacement dit) ; échec de la réouverture dit, jamais absorbé ; échec de
+   l'inscription dans `sync.join` dit ; étape nommée dans les messages ; « Rien n'a été créé dans le dossier choisi » ;
+   dossier vide choisi rendu. Tests E3d (S5, S6), 7 refus `EPERM` puis succès (Q7b, Q7c), R1, R5.
+3. **Contrat seul (poussé tôt, `3bce140`)** : `SyncConflict`, `sync.conflicts`, `sync.resolveConflict`,
+   `certificateSha256` (refusé explicitement tant que l'épinglage n'est pas livré), `pointId` de `/v1/health`
+   (identité gardée dans le dossier du point), routes `/v1/contents` décrites. Additif.
+4. **C4 (conflits) entier** — *fait, testé* (ADR-K9) : détection au point sur base causale (`baseSeq`) et changements
+   de l'auteur ; fusion automatique par clés (opération réduite) ; conflits `same-field`, `deleted-modified`,
+   `transition-invalid`, `right-removed`, `project-code`, `reference` ; réalignement à la réception ; arbitrage
+   (« garder la mienne », « garder celle du point », « saisir ») tracé ; section « Conflits de synchronisation » de
+   l'écran. Tests : tableau §6 (10 scénarios d'intégration, deux postes et un point), analyse pure (8), e2e dans
+   l'application (conflit réel présenté et arbitré). Mutations vérifiées à la main : 12 détectées sur 13 (C1 à C11,
+   L2 ; L1, filtre défensif du journal sans cas atteignable, non détectée).
+5. **ADR-K8 révision 4** — *conception* : table d'alignement avec M (noms de M, forme de contrat de K), réponses du point
+   et actions (ADK9-8), constante `SHARED_CONTENT_MAX_BYTES` (`protocol.ts`), règles de la file (ADK9-9). K-14 cite
+   `f678c97`.
+6. **Précisions d'accès `hosting.*`** (demande O-1) — *fait, testé* : `localStatus` en lecture ; les sept autres en
+   administration (`restorePoint` : source `path`). Choix réversible, à revoir.
+7. **Non fait (limite)** : texte de l'écran du point et ADR-K3 après l'intégration de P (V7-05) ; versions de documents
+   (C5) ; code du partage des enregistrements (après la revue de la révision 4 et le lot de contrat).
+
+**Limites de C4** : l'analyse porte sur `items.update`, `items.transition`, `items.delete`, `items.restore` ;
+`projects.update`, liens, propositions (`proposals.accept` : l'objet visé n'est pas `params.id`) gardent le refus
+simple (révision dépassée), présenté au journal ; une transition reçue qu'un poste ne peut pas appliquer (statut local
+différent, refusé au point) reste « reçue non appliquée » jusqu'à l'arbitrage (« garder celle du point » réaligne si
+le workflow le permet) ; dans le conteneur de test (sans trousseau), l'e2e ne peut pas envoyer depuis l'écran :
+l'envoi est prouvé par les tests d'intégration.
+
+**Fichiers modifiés (vague 7)** : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts`,
+`src/backend/modules/sync/service.ts`, `src/backend/modules/sync/station.ts`, `src/backend/sync-server/authority.ts`,
+`src/backend/sync-server/server.ts`, `src/core/access/catalog.ts`, `src/core/contracts/api/sync.ts`,
+`src/core/sync/conflicts.ts` (nouveau), `src/core/sync/index.ts`, `src/core/sync/journal.ts`,
+`src/core/sync/operations.ts`, `src/core/sync/protocol.ts`, `src/renderer/features/sync/ConflictsSection.tsx`
+(nouveau), `src/renderer/features/sync/SyncPage.tsx`, `tests/e2e/sync-conflicts.spec.ts` (nouveau),
+`tests/integration/sync-conflicts.test.ts` (nouveau), `tests/integration/sync-relance-lk3.test.ts`,
+`tests/integration/sync-station-verrou.test.ts`, `tests/unit/access-precisions-mission3.test.ts`,
+`tests/unit/access.test.ts` (plafond des méthodes toujours permises : 33), `tests/unit/sync-conflicts.test.ts`
+(nouveau). Migration nouvelle : `sync.0005_conflicts`.
+
+**Vérifié** : `npm run verify` vert (commit `4f77b42`, base `7644a5a`) : typecheck, `lint:boundaries`,
+`lint:overlaps` ; vitest **1911 réussis**, 7 ignorés (159 fichiers) ; Playwright **77 réussis** (dont
+`sync-conflicts.spec.ts`). **Non vérifié** : Windows. **Ouvert** : K-14 (revue de l'ADR-K8 révision 4 et lot de contrat),
+V7-05 (après P), C5.
+
+### 2026-09-30T18:40Z — LIV-20260930-1845-K reçu (catalogue O-1, L-9, R-6 ; V7-05 à P ; alignement ADR-K8 avec M ; UC-37 ; C4, C5, C7 (d)(e))
+
+### 2026-09-30T19:01Z — LIV-20260930-1845-K : compte rendu (fait, vérifié, reste)
+
+- **Catalogue** — *fait, testé* : O-1 (`hosting.*`, déjà fait), L-9 (`documents.converterStatus` lecture espace ;
+  `exportPdf`, `previewFile`, `previewPdf` lecture `item('documentId')`), R-6 (`shell.chooseSaveTarget` comme
+  `shell.chooseSaveFile`) ; entrées sans effet tant que les méthodes manquent (test dédié) ; plafond des méthodes
+  toujours permises relevé à 34 pour l'intégration de R.
+- **V7-05** : revient à P (non fait par K, conformément à la livraison).
+- **ADR-K8** : table d'alignement de M reproduite à l'identique (`7574d01`) ; un écart noté (borne de taille :
+  `SHARED_CONTENT_MAX_BYTES`, 4 Mio, route à part). Aucun code de partage.
+- **UC-37** : contribution seulement (écrit en tête de fiche).
+- **C4 terminé** — *fait, testé* : le treizième cas (L1 : journal lu pendant qu'une synchronisation attend le point)
+  est testé ; mutations 13 sur 13 détectées.
+- **C5 partie protocole** — *fait, testé* : contenus du point (`PUT`/`GET`/`HEAD /v1/contents/<sha256>`), magasin à
+  part hors de l'espace du point, dépôt par un compte qui écrit dans le projet, lecture par un compte qui lit le projet
+  **au moment de la demande**, empreinte vérifiée des deux côtés, remises tracées, codes d'erreur exacts ; client du
+  poste (`putContent`, `getContent`). **Reste (limite)** : fichiers des modules (documents, pièces) synchronisés par ce
+  canal : attend le lot de contrat de C5 de la coordination (`FileRef`, `ModuleContext.files`, `CONTENTS_DIR`,
+  `managedFiles`) ; retrait (410) avec le partage des enregistrements.
+- **C7 (d), (e)** — *fait, testé* (ADR-K10) : `/v1/identity` sans jeton (protocole et identité) ; `sync.movePoint`
+  (même point déménagé : suivi sans réinscription, file envoyée ; autre point : refus, aucun jeton envoyé) ;
+  `sync.leave` (nœud détaché au point, file gardée, retour au mode individuel possible). **Reste (limite)** : aucun
+  écran pour ces deux méthodes (API seulement ; écrans de mise en place : chantier P).
+- **Fichiers modifiés (ce tour)** : `docs/chantiers/K-collaboration.md`, `src/core/access/catalog.ts`,
+  `src/backend/modules/access/service.ts`, `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`,
+  `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+  `src/backend/sync-server/server.ts`, `src/backend/sync-server/contents.ts` (nouveau),
+  `tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-contents.test.ts` (nouveau),
+  `tests/integration/sync-move-leave.test.ts` (nouveau), `tests/unit/access.test.ts`,
+  `tests/unit/access-precisions-mission3.test.ts`. Aucune migration nouvelle.
+
+### 2026-09-30T19:10Z — LIV-20260930-1930-K reçu (moment C : à corriger avant intégration ; MC10-K-1 bloquant, MC10-K-2 à K-4)
+
+### 2026-09-30T19:12Z — LIV-20260930-1930-K : compte rendu (corrections de la revue du moment C)
+
+- **MC10-K-1 (bloquant)** — *corrigé, testé* : concurrence détectée sur l'objet touché, toutes méthodes (`entities` du
+  journal du point, lues dans les événements de la transaction) ; tests K3 (proposition acceptée sur A, même champ
+  modifié hors ligne sur B : conflit, rien d'écrasé) et K3b (autre champ : fusion, valeur acceptée gardée).
+- **MC10-K-2** — *corrigé, testé* (K1, K1b) : toute l'opération est présentée ; « garder la mienne » envoie toutes ses
+  clés ; aucune divergence silencieuse.
+- **MC10-K-3** — *corrigé, testé* (K2, relais qui perd la réponse) : le point mémorise l'issue (`conflict`) et la rend
+  dans le doublon (code, message, conflit) ; le poste présente le conflit.
+- **MC10-K-4** — *corrigé, testé* (K4) : choix « prendre acte » (`acknowledge`, ajout additif au contrat de K) au lieu
+  de « garder celle du point » quand rien ne peut être réaligné ; « garder celle du point » refusé avec un message exact.
+- **Mineurs** — *faits* : tests des messages LK6-b2 (libellé et message « autre nœud ») et LK6-4 (inscription impossible
+  à la fin de `sync.join`). Mutations de C4 décrites (vérifiées à la main, fichiers restaurés) : C1 fusion refusée
+  (conflit dès que la valeur du point diffère de la sienne) ; C2 opération non réduite à la fusion ; C3 base causale
+  ignorée ; C4 réalignement absent ; C5 restauration locale absente ; C6 conflit non enregistré ; C7 conflits de tous les
+  comptes présentés ; C8 changements explicites de l'arbitrage ignorés ; C9 renvoi sous le même identifiant ; C10 droit
+  retiré non classé ; C11 choix non contrôlé ; L1 filtre du journal ; L2 copie non renouvelée : **13 sur 13
+  détectées**. Mutations de cette relance : MC1 (objets touchés ignorés), MC2 (seulement les clés en conflit), MC3
+  (doublon sans conflit), MC4 (« garder celle du point » offert pour un droit retiré) : **4 sur 4 détectées**.
+- **Fichiers modifiés** : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts` (migration
+  `sync.0006_conflict_memory`), `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+  `src/core/contracts/api/sync.ts`, `src/core/sync/conflicts.ts`, `src/core/sync/protocol.ts`,
+  `src/renderer/features/sync/ConflictsSection.tsx`, `tests/integration/sync-conflicts.test.ts`,
+  `tests/integration/sync-relance-lk3.test.ts`.
+
+### 2026-09-30T20:30Z — LIV-20260930-2000-K reçu (information : `env.makeApp` pour toute nouvelle instance de test)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`6a5e0db`). Règle notée : toute nouvelle instance `BackendApp` des tests de K
+  sera créée par `env.makeApp` (`tests/helpers/backend.ts`). Les tests existants de K (`sync-*`) ferment déjà leurs
+  instances au nettoyage (`dispose` dans `afterEach`) ; ils passeront à `env.makeApp` à leur prochaine modification.

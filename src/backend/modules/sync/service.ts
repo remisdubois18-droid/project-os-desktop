@@ -4,12 +4,14 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
+import { createHash, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
-import type { SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -23,14 +25,20 @@ import {
   JOURNAL_REASON_LABELS,
   JOURNAL_STATE_LABELS,
   parseHlc,
+  CONTENT_ROUTE_PREFIX,
   MAX_PUSH_OPS,
+  SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
   pushResponseSchema,
+  identityResponseSchema,
   receive,
   registerResponseSchema,
   SYNC_PROTOCOL,
   tick,
   tokenResponseSchema,
+  CONFLICT_KIND_LABELS,
+  type ConflictDetail,
+  type FieldChange,
   type JournalReason,
   type JournalState,
   type SyncOperation,
@@ -164,12 +172,46 @@ export class SyncService {
   private nodeCacheKey = '';
 
   private get nodeKey(): string {
-    return `sync/node-${this.s.info.id}`;
+    return `sync/node-${this.s.info.id}-${this.copyId()}`;
   }
 
-  /** Clé du jeton de ce poste pour cet espace (coffre du poste, vue `sync/…`). */
+  /**
+   * Clé du jeton de ce poste pour cette **copie** de l'espace (coffre du poste, vue `sync/…`). Revue LK6-1 : deux copies
+   * du même espace sur un poste (`sync.join` répété, restauration, dossier copié) ont chacune leur jeton et leur nœud ;
+   * `sync.forget` dans l'une ne touche pas l'autre.
+   */
   private get secretKey(): string {
-    return `sync/point-${this.s.info.id}`;
+    return `sync/point-${this.s.info.id}-${this.copyId()}`;
+  }
+
+  /**
+   * Identifiant de cette copie de l'espace sur ce poste (`sync_state`, table propre au poste), lié à son dossier : une
+   * copie dans un autre dossier (copie de fichiers, restauration, `sync.join`) reçoit un nouvel identifiant, donc un
+   * jeton et un nœud à saisir de nouveau. Fixé à l'ouverture de l'espace (`ensureCopy`), hors de tout appel.
+   */
+  private copyId(): string {
+    return this.stateGet('copy_id') ?? 'sans-copie';
+  }
+
+  /** À l'ouverture de l'espace : identifiant de copie créé ou renouvelé si le dossier a changé (LK6-1). */
+  ensureCopy(): void {
+    try {
+      const dir = this.s.info.directory;
+      if (this.stateGet('copy_id') && this.stateGet('copy_dir') === dir) return;
+      const previous = this.stateGet('copy_id');
+      this.s.tx(() => {
+        this.stateSet('copy_id', randomUUID());
+        this.stateSet('copy_dir', dir);
+        // Copie d'un espace inscrit ailleurs (autre dossier) : jamais son nœud ni son jeton ; ses opérations en attente
+        // passent « ancien nœud » (renvoyables après inscription de cette copie).
+        if (previous) {
+          this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
+          this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_account'`);
+        }
+      });
+    } catch {
+      /* espace en lecture seule ou module non migré : clés par défaut */
+    }
   }
 
   /** Espace d'équipe : lu dans les réglages du module `access` (même responsable) ; sinon rien n'est activé. */
@@ -419,8 +461,8 @@ export class SyncService {
       return;
     }
     this.s.db.run(
-      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?)`,
+      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, base_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?, ?)`,
       tx.operationId,
       tx.method,
       tx.params === null || tx.params === undefined ? null : JSON.stringify(tx.params),
@@ -430,7 +472,28 @@ export class SyncService {
       tx.actor.name,
       tx.at,
       new Date().toISOString(),
+      this.changesOf(tx),
+      Number(this.stateGet('last_seq') ?? '0'),
     );
+  }
+
+  /**
+   * Changements faits par l'auteur (C4, ADR-K9), lus dans l'événement d'historique écrit par cette transaction sur l'objet
+   * visé (`params.id`) : clé, valeur avant (lue par l'auteur), valeur après. `null` si l'appel ne vise pas un objet.
+   */
+  private changesOf(tx: CaptureTransaction): string | null {
+    const p = tx.params as { id?: unknown } | null;
+    if (!p || typeof p.id !== 'string') return null;
+    const notice = tx.notices.find((n) => n.entityId === p.id);
+    if (!notice) return null;
+    const ev = this.s.db.get<{ changes: string }>('SELECT changes FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', p.id, notice.action);
+    if (!ev) return null;
+    try {
+      const list = JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[];
+      return JSON.stringify(list.map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })));
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -509,6 +572,15 @@ export class SyncService {
         pointRef,
         new Date().toISOString(),
       );
+      // Présenté aussi comme conflit « référence » (C4), visible de tous sur ce poste, acquitté par « garder celle du point ».
+      const projectId = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', entityId)?.project_id ?? null;
+      this.recordConflict(opId, null, `Référence ${local ?? '(aucune)'} sur ce poste, ${pointRef} au point : la référence du point fait foi (numérotation définitive : ADR-K4).`, {
+        kind: 'reference',
+        entityKind: 'item',
+        entityId,
+        projectId,
+        fields: [{ key: 'ref', base: null, mine: local, theirs: pointRef }],
+      });
     }
   }
 
@@ -614,6 +686,7 @@ export class SyncService {
     this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since }), originOf(p.url)!));
     this.nodeCache = null;
     this.s.tx(() => {
+      if (r.pointId) this.stateSet('point_id', r.pointId);
       if (lastSeq === null) this.stateSet('last_seq', String(r.seq));
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
@@ -672,7 +745,7 @@ export class SyncService {
       return { ok: false, message: node.state === 'unreadable' ? 'Coffre du poste illisible : le poste est traité comme non inscrit (file conservée, non envoyée). Réinscrivez ce poste.' : 'Poste non inscrit au point.', sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: null };
     }
     const token = this.tokenFor();
-    this.retireOtherNodes(node.node);
+    const retired = this.retireOtherNodes(node.node);
     const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
@@ -730,6 +803,8 @@ export class SyncService {
         hlc: r.hlc ?? formatHlc(initialHlc(node.node!)),
         at: r.at,
         node: node.node!,
+        ...(r.changes ? { changes: JSON.parse(r.changes) as FieldChange[] } : {}),
+        ...(r.base_seq !== null ? { baseSeq: r.base_seq } : {}),
       });
       const batches: OpRow[][] = [];
       let batch: OpRow[] = [];
@@ -781,8 +856,10 @@ export class SyncService {
               this.recordDivergences(r.id, r.refs);
             } else {
               refused += 1;
-              const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: 'CONFLICT', message: 'Opération déjà refusée par le point.' };
+              // Refus d'origine rendu à l'identique à une reprise (doublon), conflit compris (revue MC10-K-3).
+              const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
+              if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) this.recordConflict(r.id, op.account_id, error.message, r.conflict);
             }
           }
         });
@@ -815,6 +892,10 @@ export class SyncService {
               r = this.replay
                 ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
                 : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
+              // Réalignement (C4, ADR-K9) : l'état du point fait foi. Une opération reçue que ce poste ne peut pas appliquer
+              // à cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la
+              // révision locale, après restauration locale si besoin ; la valeur de ce poste reste dans le conflit.
+              if (!r.ok && this.replay) r = await this.realign(op, r);
             } finally {
               this.receiving.delete(op.id);
             }
@@ -858,6 +939,8 @@ export class SyncService {
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
+    if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
       const offset = this.clockOffset();
       parts.push(`${waiting} gardée(s) à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
@@ -871,23 +954,267 @@ export class SyncService {
    * sur un poste partagent la clé du nœud ; la dernière inscription l'emporte) : passées « ancien nœud », renvoyables
    * sur demande, jamais envoyées en silence sous un autre nœud ni laissées en attente sans motif.
    */
-  private retireOtherNodes(current: string): void {
-    this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current));
+  private retireOtherNodes(current: string): number {
+    return this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current).changes);
+  }
+
+  /** Réalignement d'une opération reçue sur un objet du noyau (C4) ; rend le résultat du nouvel essai, ou le premier. */
+  private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
+    if (first.ok || !this.replay) return first;
+    const p = op.params as { id?: unknown; rev?: unknown } | null;
+    const code = first.error.code;
+    if (!['items.update', 'items.transition', 'items.delete', 'items.restore'].includes(op.method) || !p || typeof p.id !== 'string') return first;
+    if (code !== 'CONFLICT' && code !== 'IMMUTABLE') return first;
+    const local = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', p.id);
+    if (!local) return first;
+    let rev = local.rev;
+    if (local.deleted_at && op.method !== 'items.delete' && op.method !== 'items.restore') {
+      // Supprimé ici seulement (suppression de ce poste non retenue par le point) : restauré localement d'abord.
+      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at });
+      if (!restored.ok) return first;
+      rev = this.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', p.id)!.rev;
+    }
+    if (typeof p.rev === 'number' && p.rev === rev) return first;
+    // Même statut déjà atteint ici (transition identique des deux côtés) : rien à rejouer, l'état concorde.
+    const to = (op.params as { to?: unknown }).to;
+    if (op.method === 'items.transition' && this.s.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', p.id)?.state === to) {
+      return { ok: true, data: null } as ApiResponse;
+    }
+    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+  }
+
+  /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
+  private async identityAt(url: string): Promise<string | null> {
+    const target = `${url}/v1/identity`;
+    const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+    try {
+      const res = await boundedFetch(via, { method: 'GET', url: target, headers: { accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 4096 });
+      if (res.status !== 200) return null;
+      const body = identityResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
+      return body.success && body.data.protocol === SYNC_PROTOCOL ? body.data.pointId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Point déménagé (C7 (d), ADR-K10) : l'identité du point est lue à la nouvelle adresse **sans jeton** ; égale à celle
+   * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
+   * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
+   */
+  async movePoint(url: string, profile?: SyncHostingProfile): Promise<SyncStatus> {
+    this.requireTeam();
+    const current = this.point();
+    if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
+    const check = checkPointEndpoint(url);
+    if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
+    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url));
+    if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
+    const found = await this.identityAt(check.url);
+    if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
+    if (found !== known) {
+      throw new PosError('VALIDATION', 'La nouvelle adresse est un autre point (identité différente) : rien n’est changé, aucun jeton n’y est envoyé. Pour un point créé depuis une archive, rejoignez l’espace de nouveau.');
+    }
+    const oldOrigin = originOf(current.url);
+    const newOrigin = originOf(check.url)!;
+    const token = this.readSecret(this.secretKey);
+    const node = this.readSecret(this.nodeKey);
+    this.configure(check.url, profile ?? current.profile);
+    // Jeton et nœud reliés à la nouvelle origine (même point : vérifié ci-dessus).
+    for (const [key, stored] of [[this.secretKey, token], [this.nodeKey, node]] as const) {
+      if (typeof stored !== 'string') continue;
+      const bound = readBoundSecret(stored, oldOrigin);
+      if (bound.state === 'ok') this.secrets.set(key, bindSecret(bound.secret, newOrigin));
+    }
+    this.s.tx(() => this.stateSet('point_id', found));
+    this.nodeCache = null;
+    return this.status();
+  }
+
+  /**
+   * Sortie de ce poste (C7 (e), ADR-K10) : le point détache le nœud (s'il répond), puis nœud, jeton et adresse sont
+   * effacés ici ; les opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues.
+   */
+  async leave(): Promise<{ status: SyncStatus; message: string }> {
+    this.requireTeam();
+    const node = this.node();
+    let told = 'aucun nœud à détacher';
+    if (node.state === 'registered' && node.node) {
+      try {
+        const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
+        told = res.status === 200 ? 'nœud détaché au point' : `le point n’a pas détaché le nœud (HTTP ${res.status})`;
+      } catch (e) {
+        told = `le point n’a pas été prévenu (${PosError.is(e) ? e.message : 'erreur de connexion'}) : son administrateur peut révoquer le jeton de ce compte`;
+      }
+    }
+    const waiting = this.s.tx(() => {
+      const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id')`);
+      return n;
+    });
+    this.forget();
+    return { status: this.status(), message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal.` };
+  }
+
+  /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
+  private recordConflict(opId: string, accountId: string | null, message: string, d: ConflictDetail): void {
+    this.s.db.run(
+      `INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (op_id, kind, entity_id) DO NOTHING`,
+      newId(),
+      opId,
+      d.kind,
+      message,
+      d.entityKind,
+      d.entityId,
+      d.projectId,
+      JSON.stringify(d.fields),
+      accountId,
+      new Date().toISOString(),
+    );
+  }
+
+  /**
+   * Conflits de synchronisation de ce poste (C4) : ceux du compte choisi, et les écarts de références (visibles de tous
+   * sur ce poste), les plus récents d'abord.
+   */
+  conflicts(state: 'open' | 'resolved', limit: number): SyncConflict[] {
+    return this.s.db
+      .all<ConflictRow>('SELECT * FROM sync_conflicts WHERE state = ? AND (account_id IS NULL OR account_id = ?) ORDER BY detected_at DESC, id LIMIT ?', state, this.s.actor.id, limit)
+      .map(toConflict);
+  }
+
+  /** Conflit ouvert du compte choisi (ou écart de référence), avec ses choix d'arbitrage. */
+  conflict(id: string): SyncConflict {
+    const row = this.s.db.get<ConflictRow>('SELECT * FROM sync_conflicts WHERE id = ?', id);
+    if (!row || (row.account_id !== null && row.account_id !== this.s.actor.id)) throw new PosError('NOT_FOUND', 'Conflit introuvable pour le compte choisi sur ce poste.');
+    return toConflict(row);
+  }
+
+  /** Arbitrage enregistré (qui, quand, choix) ; les écritures éventuelles ont déjà été faites et journalisées. */
+  markResolved(id: string, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge'): SyncConflict {
+    this.s.tx(() =>
+      this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND state = 'open'`, choice, this.s.actor.name, new Date().toISOString(), id),
+    );
+    return this.conflict(id);
+  }
+
+  /**
+   * Écriture d'arbitrage faite par un appel imbriqué (non capté : méthode du poste) : journalisée ici comme une opération
+   * de l'auteur, à envoyer, avec ses changements lus dans l'historique (C4). Le point la contrôle comme toute opération.
+   */
+  journalResolution(method: string, params: Record<string, unknown>, entityId: string, explicit?: FieldChange[]): void {
+    const node = this.node();
+    const ev = this.s.db.get<{ changes: string; action: string }>('SELECT changes, action FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', entityId);
+    // Changements de l'arbitrage donnés explicitement (valeur du point → valeur choisie) : l'écriture locale peut n'avoir
+    // rien changé ici (valeur déjà présente), mais elle doit s'appliquer au point.
+    const changes = explicit
+      ? JSON.stringify(explicit)
+      : ev
+        ? JSON.stringify((JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[]).map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })))
+        : null;
+    const registered = node.state === 'registered' && !!node.node;
+    this.s.tx(() =>
+      this.s.db.run(
+        `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, reason, transactions, updated_at, changes, node, hlc, base_seq)
+         VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+        newId(),
+        method,
+        JSON.stringify(params),
+        JSON.stringify(baseRevsOf(params)),
+        this.s.actor.id,
+        this.s.actor.name,
+        this.s.now(),
+        registered ? 'pending' : 'local',
+        registered ? null : 'not-registered',
+        new Date().toISOString(),
+        changes,
+        registered ? node.node : null,
+        registered ? this.nextHlc(node.node!) : null,
+        Number(this.stateGet('last_seq') ?? '0'),
+      ),
+    );
+  }
+
+  /**
+   * Contenus (C5 partie protocole) : dépôt d'octets au point, rattachés à un projet (empreinte calculée ici, vérifiée
+   * par le point). Sera utilisé par le port des fichiers des modules (contrat de C5, coordination) et par le partage des
+   * enregistrements (ADR-K8) ; aucune donnée n'est jamais mise dans le journal des opérations.
+   */
+  async putContent(bytes: Uint8Array, projectId: string): Promise<{ sha256: string; size: number }> {
+    if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const res = await this.contentRequest('PUT', sha256, projectId, bytes);
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    return { sha256, size: bytes.length };
+  }
+
+  /** Lecture d'un contenu au point (droit de lecture du projet vérifié par le point) ; empreinte vérifiée ici. */
+  async getContent(sha256: string, projectId?: string): Promise<Uint8Array> {
+    const res = await this.contentRequest('GET', sha256, projectId ?? null, undefined);
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    if (createHash('sha256').update(res.body).digest('hex') !== sha256) throw new PosError('VALIDATION', 'Contenu reçu altéré (empreinte différente) : écarté.');
+    return res.body;
+  }
+
+  private async contentRequest(method: 'PUT' | 'GET', sha256: string, projectId: string | null, body: Uint8Array | undefined) {
+    const p = this.point();
+    if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
+    const check = checkPointEndpoint(p.url);
+    if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
+    const token = this.tokenFor();
+    const url = `${check.url}${CONTENT_ROUTE_PREFIX}${sha256}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`;
+    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    try {
+      return await boundedFetch(
+        via,
+        { method, url, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) }, ...(body ? { body } : {}) },
+        { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
+      );
+    } catch (e) {
+      throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
+    }
+  }
+
+  /** Opération refusée de ce poste remise « à envoyer » avec des paramètres corrigés (code de projet, C4). */
+  resendWith(opId: string, patch: Record<string, unknown>): void {
+    const row = this.s.db.get<OpRow>(`SELECT * FROM sync_ops WHERE id = ? AND state = 'refused'`, opId);
+    if (!row) throw new PosError('NOT_FOUND', 'Opération refusée introuvable sur ce poste.');
+    const node = this.node();
+    if (node.state !== 'registered' || !node.node) throw new PosError('VALIDATION', 'Poste non inscrit au point : inscrivez-le avant de renvoyer.');
+    const params = { ...(JSON.parse(row.params ?? '{}') as Record<string, unknown>), ...patch };
+    // Nouvelle opération (nouvel identifiant : le point garde le refus de l'ancienne, idempotence P31-10) ; l'ancienne
+    // reste refusée, présentée.
+    this.s.tx(() =>
+      this.s.db.run(
+        `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, node, hlc, base_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, NULL, ?, ?, ?)`,
+        newId(),
+        row.method,
+        JSON.stringify(params),
+        row.created_ids,
+        row.base_revs,
+        row.account_id,
+        row.account_name,
+        this.s.now(),
+        new Date().toISOString(),
+        node.node,
+        this.nextHlc(node.node!),
+        Number(this.stateGet('last_seq') ?? '0'),
+      ),
+    );
   }
 
   /** Journal de ce poste, pour la présentation (« écrit localement, non synchronisé », refus, interruptions). */
   journal(limit = 200): SyncJournal {
-    const node = this.node();
-    if (node.state === 'registered' && node.node) {
-      try {
-        this.retireOtherNodes(node.node);
-      } catch {
-        /* espace en lecture seule : présentation telle quelle */
-      }
-    }
+    // Lecture seule (revue LK6-3) : aucun retrait ici ; les méthodes du poste (dont cet appel) ne sont jamais présentées.
+    const station = (m: string) => matchesMethodPattern(m, STATION_METHOD_PATTERNS);
     const counts = { open: 0, pending: 0, applied: 0, refused: 0, local: 0, interrupted: 0 } as SyncJournal['counts'];
-    for (const r of this.s.db.all<{ state: JournalState; n: number }>('SELECT state, COUNT(*) AS n FROM sync_ops GROUP BY state')) counts[r.state] = r.n;
-    const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit);
+    for (const r of this.s.db.all<{ state: JournalState; method: string }>('SELECT state, method FROM sync_ops')) if (!station(r.method)) counts[r.state] += 1;
+    const rows = this.s.db
+      .all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit + 20)
+      .filter((r) => !station(r.method))
+      .slice(0, limit);
     const entries: SyncJournalEntry[] = rows.map((r) => {
       const reason = r.reason as JournalReason;
       return {
@@ -956,6 +1283,55 @@ export function transportMessage(e: unknown, secrets: readonly string[]): string
 
 const UNREADABLE = Symbol('coffre illisible');
 
+interface ConflictRow {
+  id: string;
+  op_id: string;
+  kind: SyncConflictKind;
+  message: string;
+  entity_kind: string;
+  entity_id: string;
+  project_id: string | null;
+  fields: string;
+  account_id: string | null;
+  detected_at: string;
+  state: 'open' | 'resolved';
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+}
+
+/** Choix d'arbitrage offerts par sorte (C4, ADR-K9). */
+const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
+  'same-field': ['mine', 'theirs', 'manual'],
+  'deleted-modified': ['mine', 'theirs'],
+  'transition-invalid': ['mine', 'theirs'],
+  // Aucun réalignement possible depuis ce poste (revue MC10-K-4) : « prendre acte », jamais « garder celle du point ».
+  reference: ['acknowledge'],
+  'project-code': ['manual', 'acknowledge'],
+  'document-version': ['acknowledge'],
+  'right-removed': ['acknowledge'],
+};
+
+function toConflict(r: ConflictRow): SyncConflict {
+  return {
+    id: r.id,
+    opId: r.op_id,
+    kind: r.kind,
+    kindLabel: CONFLICT_KIND_LABELS[r.kind],
+    message: r.message,
+    entityKind: r.entity_kind,
+    entityId: r.entity_id,
+    projectId: r.project_id,
+    fields: JSON.parse(r.fields) as SyncConflict['fields'],
+    detectedAt: r.detected_at,
+    state: r.state,
+    resolution: r.resolution,
+    resolvedBy: r.resolved_by,
+    resolvedAt: r.resolved_at,
+    choices: CONFLICT_CHOICES[r.kind],
+  };
+}
+
 interface OpRow {
   local_seq: number;
   id: string;
@@ -974,4 +1350,6 @@ interface OpRow {
   error: string | null;
   point_seq: number | null;
   origin_at: string | null;
+  changes: string | null;
+  base_seq: number | null;
 }

@@ -5,7 +5,7 @@
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
  */
-import { existsSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -117,12 +117,15 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
   }
 }
 
-/** Message exact d'un échec du retrait (revue LK5-2) : fichier verrouillé, rien de créé, nouvel essai possible. */
+/**
+ * Message exact d'un échec (revues LK5-2, LK6-5) : étape nommée, fichier verrouillé, rien de créé **dans le dossier
+ * choisi**, nouvel essai possible.
+ */
 function lockedError(e: unknown, what: string): PosError {
   const detail = (e as { path?: string }).path ? ` (${basename((e as { path: string }).path)})` : '';
   return new PosError(
     'UNSUPPORTED',
-    `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n'a été créé ; réessayez dans un moment.`,
+    `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n'a été créé dans le dossier choisi ; réessayez dans un moment.`,
   );
 }
 
@@ -140,9 +143,13 @@ export async function restoreWithoutStationData(app: BackendApp, archive: string
   } catch (e) {
     throw LOCKED.has(codeOf(e)) ? lockedError(e, 'Nettoyage d’une préparation interrompue') : e;
   }
+  let step = 'Restauration de l’état';
+  const hadEmptyTarget = existsSync(target);
   try {
     await app.call('backup.restore', { path: archive, directory: prep });
+    step = 'Retrait des données propres au poste';
     const removed = removeStationData(prep, modules);
+    step = 'Renommage de l’espace préparé';
     if (existsSync(target)) rmdirSync(target); // vide, vérifié par l'appelant ; échoue s'il ne l'est plus
     await renameWithRetry(prep, target);
     return removed;
@@ -152,6 +159,8 @@ export async function restoreWithoutStationData(app: BackendApp, archive: string
     } catch {
       /* préparation retirée au prochain essai ; jamais servie (LK5-5) */
     }
-    throw !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, 'Retrait des données propres au poste') : e;
+    // Le dossier vide choisi par la personne est rendu tel quel (revue LK6-b4).
+    if (hadEmptyTarget && !existsSync(target)) mkdirSync(target, { recursive: true });
+    throw !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e;
   }
 }

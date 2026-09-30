@@ -1,0 +1,85 @@
+/**
+ * Magasin des contenus du point (C5 partie protocole, ADR-K8 (b3), ADK9-8, ADK9-11) : octets adressés par leur
+ * empreinte SHA-256, rattachés à un projet, rangés **hors de l'espace du point** (base à part dans le dossier du point,
+ * effacement sécurisé actif) : jamais dans l'état initial (`/v1/snapshot`) ni dans une sauvegarde de l'espace du point.
+ * Remises tracées (compte, heure), sans contenu.
+ */
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { SqliteDb } from '../db/sqlite';
+
+export interface StoredContent {
+  sha256: string;
+  size: number;
+  projectId: string;
+}
+
+export class ContentStore {
+  private readonly db: SqliteDb;
+
+  constructor(dataDir: string) {
+    this.db = new SqliteDb(join(dataDir, 'contenus-du-point.sqlite'));
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS contents (
+        sha256 TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        account_id TEXT NOT NULL,
+        uploaded_at TEXT NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (sha256, project_id)
+      );
+      CREATE TABLE IF NOT EXISTS deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sha256 TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        account_id TEXT NOT NULL,
+        delivered_at TEXT NOT NULL
+      );
+    `);
+  }
+
+  static digest(bytes: Uint8Array): string {
+    return createHash('sha256').update(bytes).digest('hex');
+  }
+
+  put(sha256: string, projectId: string, accountId: string, bytes: Uint8Array): StoredContent {
+    this.db.run(
+      `INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at, data) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (sha256, project_id) DO NOTHING`,
+      sha256,
+      projectId,
+      bytes.length,
+      accountId,
+      new Date().toISOString(),
+      bytes,
+    );
+    return { sha256, size: bytes.length, projectId };
+  }
+
+  /** Projets auxquels ce contenu est rattaché (un même contenu peut l'être à plusieurs projets). */
+  projectsOf(sha256: string): string[] {
+    return this.db.all<{ project_id: string }>('SELECT project_id FROM contents WHERE sha256 = ?', sha256).map((r) => r.project_id);
+  }
+
+  get(sha256: string, projectId: string): { size: number; data: Uint8Array } | null {
+    return this.db.get<{ size: number; data: Uint8Array }>('SELECT size, data FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId) ?? null;
+  }
+
+  recordDelivery(sha256: string, projectId: string, accountId: string): void {
+    this.db.run('INSERT INTO deliveries (sha256, project_id, account_id, delivered_at) VALUES (?, ?, ?, ?)', sha256, projectId, accountId, new Date().toISOString());
+  }
+
+  deliveries(sha256: string): number {
+    return this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ?', sha256)?.n ?? 0;
+  }
+
+  /** Retrait d'un contenu (arrêt ou purge d'un partage, fichier supprimé) ; sans effet s'il est refait. */
+  remove(sha256: string, projectId: string): boolean {
+    return this.db.run('DELETE FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId).changes > 0;
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}
