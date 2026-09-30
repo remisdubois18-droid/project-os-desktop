@@ -2,13 +2,14 @@
 
 Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+| Fonction | État (source : `STATUS.md`, commit `7ecc59a`) |
 |---|---|
-| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) ; `STATUS.md` : « hors rôles » |
-| Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
+| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) ; coût consolidé dans les références : non fait (écart EC-55) |
+| Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
+| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
 | Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses phases,
@@ -30,8 +31,8 @@ jamais l’appliquer d’office : **Utiliser la date suggérée…**, puis modif
 
 ## Rôles de projet — information seulement
 
-> Intégré le 2026-09-30, pas encore décrit dans `STATUS.md` (qui dit encore UC-09 « hors rôles » ; demande S-2).
-> Aucun parcours e2e ne produit de capture pour cette fonction.
+> `STATUS.md` : UC-09 « vérifié (Linux) hors rôles ; rôles de projet intégrés (Linux) ». Aucun parcours e2e ne produit
+> de capture pour cette fonction.
 
 Dans le Studio, onglet **Phases** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
 de projet », « Sponsor »). Chaque phase peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
