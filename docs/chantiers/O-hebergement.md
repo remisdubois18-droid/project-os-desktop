@@ -174,7 +174,9 @@ Format du protocole `docs/coordination/README.md`.
   `TMPDIR`), MC12-O-2 (test : création échouée ⇒ `réglages/hosting` vide), MC12-O-4 (bouton « Copier » retiré, même
   choix que P-8 ; jeton sélectionné au clic ; choix réversible, à revoir si une méthode `shell.*` de copie arrive),
   MC12-O-5 (message générique hors du code 2 du point ; test : jamais « Node.js v… »), MC12-O-3 (point 9 de la liste
-  de recette Windows).
+  de recette Windows). Vérifié à 23:39Z (`date -u`) sur `7ecc59a` + O (`9d314d5`), **depuis un clone placé sous
+  `/tmp`** : `npm run verify` **vert** (194 fichiers, 2 162 réussis, 29 ignorés ; e2e 89 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu.
 
 ## Compte rendu (mission de la vague 7)
 
