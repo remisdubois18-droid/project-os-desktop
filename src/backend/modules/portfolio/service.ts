@@ -111,7 +111,21 @@ class ReadCache {
 }
 
 export class PortfolioService {
+  /** Dernière synthèse calculée et l'état de la base qui l'a produite (EC-19, lot R4). */
+  private overviewCache: { key: string; value: PortfolioOverview } | null = null;
+
   constructor(private readonly s: WorkspaceSession) {}
+
+  /**
+   * Marque de l'état de la base : `total_changes()` compte toute ligne écrite par cette connexion (même dans une
+   * transaction annulée : l'invalidation est alors seulement superflue) ; `PRAGMA data_version` change dès qu'une autre
+   * connexion a validé une écriture. Marque identique = aucune donnée changée depuis le calcul précédent.
+   */
+  private dbStamp(): string {
+    const changes = this.s.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
+    const version = this.s.db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
+    return `${changes}:${version}`;
+  }
 
   private selected(cache: ReadCache, includeClosed: boolean): ProjectSummary[] {
     return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -135,7 +149,21 @@ export class PortfolioService {
     return action;
   }
 
+  /**
+   * Synthèse du portefeuille. Optimisation EC-19 (lot R4) : tant que la base n'a pas changé (même marque, même date du
+   * jour, même filtre), la synthèse précédente est rendue (copie) sans être recalculée ; toute écriture, locale ou d'une
+   * autre connexion, la fait recalculer. Le résultat est identique au calcul complet (banc `portfolio-bench.test.ts`).
+   */
   overview(today: string, includeClosed: boolean): PortfolioOverview {
+    const key = `${this.dbStamp()}|${today}|${includeClosed}`;
+    if (this.overviewCache?.key === key) return structuredClone(this.overviewCache.value);
+    const value = this.computeOverview(today, includeClosed);
+    // Marque relue après le calcul : une écriture pendant le calcul (impossible dans le même fil, mais sans coût) invalide.
+    if (`${this.dbStamp()}|${today}|${includeClosed}` === key) this.overviewCache = { key, value: structuredClone(value) };
+    return value;
+  }
+
+  private computeOverview(today: string, includeClosed: boolean): PortfolioOverview {
     const cache = new ReadCache(this.s);
     const selected = this.selected(cache, includeClosed);
     const edges = buildEdges(this.ownedLinks(selected.map((p) => p.id)), cache, today);

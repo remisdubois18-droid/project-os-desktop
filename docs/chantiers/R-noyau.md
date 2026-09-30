@@ -190,6 +190,33 @@ réservée au propriétaire.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### R-5 — Tri du tableau de bord et variante « portefeuille » de `computeCockpit` (EC-19, lot R4)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R4) — 2026-09-30T16:50Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination applique-t-elle dans `src/core/domain/cockpit.ts` (fichier de la coordination)
+  le remplacement de `a.ref.localeCompare(b.ref, 'fr', { numeric: true })` par un comparateur créé une fois
+  (`const REF_ORDER = new Intl.Collator('fr', { numeric: true })`, `REF_ORDER.compare(a.ref, b.ref)`), ou confie-t-elle
+  ce fichier à R le temps du lot R4 ? »
+- Contexte : profil CPU de `portfolio.overview` (30 projets × 400 objets, 10 appels) : `computeCockpit` ≈ 40 % du
+  temps, dont `byDateThenRef` seul ≈ 55 ms par appel (un comparateur `Intl` recréé à chaque comparaison). Mesuré avec
+  ce correctif appliqué localement puis retiré (jamais commité) : après une écriture, 261 → 225 ms (30 × 400) et
+  705 → 549 ms (60 × 500) ; `tests/unit/cockpit*` et `portfolio.test.ts` verts. Ordre identique par définition
+  (`localeCompare` avec les mêmes paramètres régionaux et options équivaut à `Intl.Collator#compare`). Autres pistes
+  mesurées, dans des fichiers qui ne sont pas à R : éviter pour le portefeuille le calcul des alertes (`evaluateRules`)
+  et de la prochaine action, inutilisés par `computeProjectRow` (paramètre facultatif de `computeCockpit`) ; lecture des
+  phases sans évaluation des prérequis de chaque jalon (`phases.overview` ≈ 34 ms, `src/backend/modules/core/phases.ts`,
+  fichier de R au lot R7 seulement) ; conversion des lignes d'objets (`toItem`, `core/items.ts`).
+- Options : (a) la coordination applique le correctif d'une ligne (recommandé) ; (b) `cockpit.ts` confié à R
+  (CH-40 étendu) avec équivalence prouvée par les tests existants ; (c) rien : le seuil de 200 ms reste dépassé à froid
+  sur les gros jeux générés.
+- Bloqué : la baisse du temps « à froid » (après une écriture).
+- Peut continuer : tout le reste ; le cache du lot R4 couvre déjà le cas sans changement.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -229,3 +256,23 @@ réservée au propriétaire.
   importées par aucun code construit, l'e2e n'en dépend pas. Aucune dépendance ajoutée (`npm run licenses` sans objet).
   **Reste à faire** : R4 (mesure et optimisation) ; interfaces de R1 et R5, branchement de R6 et code de R7 après les
   réponses R-1 à R-4.
+- 2026-09-30T16:55Z — **R4 (EC-19)** : banc nouveau `tests/integration/portfolio-bench.test.ts` (équivalence toujours
+  exécutée : `portfolio.overview` identique à la composition directe des fonctions pures ; mesure sous
+  `PORTFOLIO_BENCH=1`), jeu de données `scripts/bench/portfolio-data.ts`, lanceur Electron
+  `scripts/bench/portfolio-electron.mjs` ; banc de F inchangé. Profil CPU : `computeCockpit` (tri `localeCompare`),
+  lecture des objets, `phases.overview` — hors des fichiers de R (demande R-5). Optimisation dans les fichiers de R
+  (`portfolio/service.ts`) : **synthèse gardée tant que la base ne change pas** (marque `total_changes()` +
+  `PRAGMA data_version`, date du jour, filtre ; copie rendue), invalidée par toute écriture locale ou d'une autre
+  connexion (testé). **Mesures** (conteneur Linux, jeux générés, médiane de 7) :
+
+  | Jeu | Moteur | Sans changement | Après une écriture |
+  |---|---|---:|---:|
+  | 30 × 400 (12 000 objets) | Node 24 (Vitest) | 5,1 ms (avant : 266 ms) | 261 ms |
+  | 60 × 500 (30 000 objets) | Node 24 (Vitest) | 7,1 ms | 705 ms |
+  | 30 × 400 | Electron 44.4.5 (Node 24.21.0) | 2,3 ms | 243 ms |
+  | 60 × 500 | Electron 44.4.5 | 6,8 ms | 672 ms |
+
+  **Limites** : le seuil de 200 ms reste dépassé **après une écriture** sur ces jeux générés (le calcul complet est
+  refait) ; correctif mesuré du tri (−14 % et −22 %) proposé à la coordination (R-5) ; mesure sous Windows : non
+  vérifiée (propriétaire, même lanceur). `indicators.ts` non modifié : aucun gain possible sans seconde implémentation
+  des règles du tableau de bord. **Choix réversible, à revoir** : cache en mémoire par session, une seule entrée.
