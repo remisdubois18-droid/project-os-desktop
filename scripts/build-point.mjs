@@ -4,15 +4,22 @@
 // Ne supprime rien d'autre que dist/point ; indépendant de scripts/build.mjs (à appeler après lui, demande O-2).
 // Lancement : `node dist/point/point.js` (Node >= 22.13) ou l'exécutable de l'application avec ELECTRON_RUN_AS_NODE=1.
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-// Cible : dist/point par défaut ; un autre dossier seulement sous dist/ (revue MC10-O-8 : le dossier est vidé).
+// Cible : dist/point par défaut (appel de scripts/build.mjs, O-2). Autre cible (revues MC10-O-8, MC11-O-8) : un
+// sous-dossier de dist/ (vidé puis reconstruit), ou, pour les essais, un dossier **absent ou vide** sous le dossier
+// temporaire du système (rien n'y est supprimé ; jamais empaqueté par electron-builder).
 const out = process.argv[2] ?? join('dist', 'point');
-const rel = relative(resolve('dist'), resolve(out));
-if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-  console.error(`Cible refusée : ${out} (un dossier sous dist/ est attendu).`);
+const under = (root) => {
+  const rel = relative(resolve(root), resolve(out));
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+};
+const inTmp = under(tmpdir()) && (!existsSync(out) || readdirSync(out).length === 0);
+if (!under('dist') && !inTmp) {
+  console.error(`Cible refusée : ${out} (un dossier sous dist/, ou un dossier temporaire absent ou vide, est attendu).`);
   process.exit(64);
 }
 
