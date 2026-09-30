@@ -5,10 +5,16 @@
 // Lancement : `node dist/point/point.js` (Node >= 22.13) ou l'exécutable de l'application avec ELECTRON_RUN_AS_NODE=1.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+// Cible : dist/point par défaut ; un autre dossier seulement sous dist/ (revue MC10-O-8 : le dossier est vidé).
 const out = process.argv[2] ?? join('dist', 'point');
+const rel = relative(resolve('dist'), resolve(out));
+if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+  console.error(`Cible refusée : ${out} (un dossier sous dist/ est attendu).`);
+  process.exit(64);
+}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
