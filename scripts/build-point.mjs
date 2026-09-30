@@ -9,17 +9,22 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-// Cible : dist/point par défaut (appel de scripts/build.mjs, O-2). Autre cible (revues MC10-O-8, MC11-O-8) : un
-// sous-dossier de dist/ (vidé puis reconstruit), ou, pour les essais, un dossier **absent ou vide** sous le dossier
-// temporaire du système (rien n'y est supprimé ; jamais empaqueté par electron-builder).
+// Cible : dist/point par défaut (appel de scripts/build.mjs, O-2). Autre cible (revues MC10-O-8, MC11-O-8, MC12-O-1) :
+// - dans le dépôt : seulement un sous-dossier strict de dist/ (vidé puis reconstruit) ; jamais dist lui-même ;
+// - hors du dépôt : seulement, pour les essais, un dossier absent ou vide sous le dossier temporaire du système (rien
+//   n'y est supprimé ; jamais empaqueté). Un dépôt lui-même placé sous le dossier temporaire reste régi par la
+//   première règle.
 const out = process.argv[2] ?? join('dist', 'point');
-const under = (root) => {
+const within = (root) => {
   const rel = relative(resolve(root), resolve(out));
-  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
-const inTmp = under(tmpdir()) && (!existsSync(out) || readdirSync(out).length === 0);
-if (!under('dist') && !inTmp) {
-  console.error(`Cible refusée : ${out} (un dossier sous dist/, ou un dossier temporaire absent ou vide, est attendu).`);
+const strictlyWithin = (root) => within(root) && resolve(root) !== resolve(out);
+const accepted = within('.')
+  ? strictlyWithin('dist')
+  : strictlyWithin(tmpdir()) && (!existsSync(out) || readdirSync(out).length === 0);
+if (!accepted) {
+  console.error(`Cible refusée : ${out} (un sous-dossier de dist/, ou hors du dépôt un dossier temporaire absent ou vide, est attendu).`);
   process.exit(64);
 }
 
