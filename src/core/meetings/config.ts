@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import {
   MINUTES_SECTION_KINDS,
+  type MinutesSectionKind,
   type MeetingsConfig,
   type MeetingsConfigState,
   type MeetingTypeConfig,
@@ -15,6 +16,18 @@ import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type MethodDefinition } from '../contracts/method';
 
 export const MEETINGS_MODULE_ID = 'meetings';
+
+/** Libellés des natures de section de compte rendu (CH-15 : une seule table, lue par le Studio et le module). */
+export const MINUTES_KIND_LABELS: Record<MinutesSectionKind, string> = {
+  participants: 'Participants',
+  agenda: 'Ordre du jour',
+  facts: 'Faits et échanges',
+  validated: 'Décisions et actions validées',
+  pending: 'Propositions en attente',
+  rejected: 'Propositions écartées',
+  uncertain: 'Points incertains',
+  free: 'Texte libre',
+};
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
 const labelSchema = z.string().trim().min(1, 'Libellé obligatoire.').max(120);

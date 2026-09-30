@@ -197,6 +197,32 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - **Points ouverts** : format cible des binaires (OOXML proposé, ODF possible) ; conservation de l'original ;
   automatisation de Microsoft Office ; emplacement du réglage du chemin du convertisseur.
 
+## Mission 4 (UC-23 à UC-28, UC-40) — lancée le 2026-09-30 (LIV-20260930-1520-L, vague 7, R-39)
+
+Dans l'ordre du coût : **FMT-4** (export PDF, aperçu fidèle), **FMT-5** (dont `.rtf` ; binaires anciens par conversion),
+puis la **part de L dans FMT-6** (`.odg`/`.fodg`, `.odf`, `.msg`/`.eml`, aperçu et export XML de `.mpp`/`.mpx` en
+réutilisant la lecture unique de R, `src/core/imports/{mpx,mspdi}.ts`, lecture seule ; `.vsdx`, `.one`, `.pub`). Aucune
+conversion prétendue sans preuve : convertisseur réel (LibreOffice) seulement s'il est présent, sinon limite écrite ;
+licence de tout composant nouveau revue avant adoption. Ce qui n'est pas fini à l'échéance : limite écrite. Règle R-42 :
+une question technique n'arrête jamais le travail ; choix réversible le plus sûr noté « choix réversible, à revoir ».
+
+Choix réversibles, à revoir :
+- Convertisseur désigné par la variable `PROJECT_OS_CONVERTER` (chemin, ou `none`), sinon `PATH` et chemins usuels ;
+  un réglage à l'écran pourra la remplacer (point ouvert de l'ADR-L3-2).
+- État « couvert Fn avec convertisseur » : extension du type de déclaration (`converter: true`,
+  `src/core/formats/types.ts`) ; déclarations des conversions à part des adaptateurs (`src/core/formats/conversions.ts`).
+- Export PDF d'une **version** de document (dernière par défaut), jamais de la copie de travail ; fichier dérivé, pas une
+  nouvelle version.
+- Binaires anciens (FMT-5) convertis vers l'OOXML de la même famille à l'import (modèle, version, document) ; l'original
+  n'est pas conservé dans l'espace ; `templateExtensions()` (packs, extensions de N) **exclut** les formats importés
+  par conversion, l'écran d'import les accepte (`convertedTemplateExtensions()`).
+- `.rtf` lu et écrit nativement (moteur `src/core/documents/rtf.ts`) : valeurs repérées par des signets RTF `pos:…`,
+  liste répétée par ligne de tableau (`\trowd` … `\row`) ; modèle attaché (`\*\template`) traité comme une
+  métadonnée identifiante (non comme un contenu actif).
+- FMT-6 (part de L) : formats « importés comme pièce » lus par des **lecteurs en lecture seule**
+  (`src/backend/modules/documents/readers.ts`), sans adaptateur ni modèle ; nouvelle méthode `documents.previewFile`
+  (aperçu du texte de toute version de document, F1) ; déclarations à part (`src/core/formats/pieces.ts`).
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/documents.ts` (méthodes `documents.*` ; transfert)
@@ -349,6 +375,42 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
+
+### L-9 — Mission 4 : précisions d'accès des méthodes neuves (FMT-4)
+- Statut : en attente d'une réponse
+- Répondant attendu : chantier K (catalogue des capacités), par la coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace ; `documents.previewFile` et `documents.previewPdf` — lecture, groupe `documents`, `item('documentId')`. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
+- Contexte : ADR-L3-2 (7) ; méthodes ajoutées par la mission 4 (`src/core/contracts/api/documents.ts`).
+- Options : précisions ci-dessus (recommandé) ; règle par défaut (plus stricte, sans risque).
+- Bloqué : rien.
+- Peut continuer : tout.
+
+### L-10 — Mission 4 : report de la matrice, du contrat et du registre à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion ; (5) FMT-6 (part de L) : `.xml` Word 2003, `.eml` et `.msg` (clé `msg`), `.odg`/`.otg`/`.fodg`, `.odf`, `.vsdx` importés comme pièce (import F1, aperçu F1) ; contrat : `documents.previewFile` ; registre : `src/backend/modules/documents/readers.ts`, `src/core/documents/{mail,msg,cfb,rtf}.ts`, `src/core/formats/pieces.ts`, `src/renderer/features/documents/PreviewFileAction.tsx`. »
+- Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
+- Options : report à l'intégration (recommandé) ; report différé.
+- Bloqué : rien.
+- Peut continuer : tout.
+
+### L-11 — Mission 4 : ouverture directe de l'aperçu fidèle (PDF hors de l'espace)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`src/main/shell-handlers.ts`), avis de K (EC-32)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « `documents.previewPdf` écrit l'aperçu fidèle d'une version dans `<dossier temporaire du système>/project-os-apercus/<document>-v<n>.pdf` (jamais dans l'espace). `shell.openPath` refuse tout fichier hors de l'espace (EC-32) : l'interface montre donc le PDF dans son dossier (`shell.showItemInFolder`). Faut-il permettre l'ouverture directe de ce seul dossier d'aperçus (option a), ou afficher le PDF dans une fenêtre de l'application (option b, réglage de la fenêtre Electron), ou garder l'affichage du dossier (option c, en place) ? »
+- Contexte : ADR-L3-2 (4) ; LIV-20260930-1520-L (FMT-4).
+- Options : (a) exception limitée au dossier d'aperçus (recommandé : simple, aucun fichier de l'espace concerné) ; (b) visionneuse intégrée ; (c) statu quo.
+- Bloqué : rien (option c en place, choix réversible).
+- Peut continuer : tout.
 
 ## Journal
 
@@ -1270,11 +1332,13 @@ Mesures de la revue de la relance 4 : à la charge 7 à 10, un ralentissement du
 MS20) **n'est pas détecté** (bombes de 22,0 à 26,6 s sous MS20, pour des bornes de 27,5 à 38,4 s) ; un travail
 supplémentaire d'environ 20 s au nominal qui suit la charge (MC20i) **est détecté** 6 fois sur 6, un travail d'environ
 8 s (MC8i) ne l'est pas. Le retrait du plan reste détecté pour les trois moteurs par le manque de mémoire (tas plafonné à
-384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut 15 s (facteur
-1,00 à 1,13 mesuré par L).
+384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut de 15 à 17 s
+(facteur 1,00 à 1,13 mesuré par L). Chiffres de MC20i relevés à la charge de la revue de la relance 4 (5 fois sur 6 à la
+charge 11 à 15, revue suivante, LL6-3). Le plafond de la mesure d'après (LL5-2) limite aussi le suivi d'une charge qui
+monte pendant la bombe : elle n'est suivie que jusqu'à 1,5 fois ; la borne garde le plancher de 15 s (LL6-1).
 
 
-### 2026-09-30T10:51Z — Suites de la relance 4 : compte rendu
+### 2026-09-30T10:50Z — Suites de la relance 4 : compte rendu
 
 **Commit `bdc5e68`** (fixture, test, fiche), compte rendu ensuite. Aucun code du produit, aucune migration, dépendances
 inchangées ; matrice identique à sa régénération.
@@ -1292,3 +1356,82 @@ chevauchement trouvé », 155 fichiers (1 ignoré), **1 870 tests** (7 ignorés)
 **Limites** : le plafond de 1,5 laisse un produit qui garde de la mémoire agrandir la borne de 1,5 fois au plus ; la
 limite LL5-1 reste (compromis accepté). LL5-4 (`verify` de l'assemblage) : coordination. LL3-8, noms `_pos.…` :
 recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC-51 (coordination).
+
+## Mission 4 — journal
+
+### 2026-09-30T15:16Z — LIV-20260930-1520-L reçu
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `7644a5a`). LL6-1 à LL6-3 repris ci-dessus (intertitre 10:50Z, borne
+  « de 15 à 17 s », phrase du plafond).
+- FMT-4 poussé (`213e962`) : convertisseur facultatif, export PDF ; `npm run verify` : sortie 0.
+- FMT-5 : binaires anciens par conversion, `.rtf` natif ; `npm run verify` : sortie 0 (1 926 tests, 8 ignorés ; e2e 77).
+- FMT-6 (part de L) : lecteurs en lecture seule (XML Word 2003, `.eml`, dessin et formule ODF, `.vsdx`) et
+  `documents.previewFile`.
+- `.msg` (Outlook) lu par un lecteur de fichier composé OLE (`src/core/documents/{cfb,msg}.ts`).
+- **LIV-20260930-1540-L reçu** (15:27Z) : vérification réelle avec LibreOffice (`UC23.verif-libreoffice`,
+  `tests/integration/formats-libreoffice.test.ts`) ; fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`, contient `7aa9666`).
+
+### 2026-09-30T16:24Z — Mission 4 : compte rendu d'étape
+
+**UC** : UC-23 à UC-28, UC-40. Commits : `213e962` (FMT-4), `7f21fd8` (FMT-5), `bb3174b` et le présent commit (FMT-6).
+Aucune migration (colonne `format` libre) ; aucune dépendance nouvelle ; LibreOffice appelé comme programme séparé
+déjà installé, jamais fourni (aucune obligation de licence sur le code du produit).
+
+- **FMT-4** : convertisseur facultatif (`converter.ts` : détection par `PROJECT_OS_CONVERTER`, `PATH`, chemins usuels ;
+  conversion témoin par famille ; exécution isolée : copie, profil jetable sans macros, délai 120 s, taille bornée,
+  dossier temporaire supprimé) ; `documents.converterStatus`, `documents.exportPdf` (version de document → PDF hors de
+  l'espace, en-tête contrôlé) ; écran « Formats pris en charge » : état du convertisseur ; action « Exporter en PDF… ».
+  Matrice : état « couvert Fn avec convertisseur ». Constaté ici : LibreOffice 24.2.7.2 trouvé, **incomplet** (conversion
+  témoin en échec pour les trois familles : Writer, Calc, Impress absents).
+- **FMT-5** : `.rtf` lu et écrit **nativement** (moteur `core/documents/rtf.ts`, import F3, aperçu F1, génération F3,
+  export F3, relecture par signets) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par
+  conversion en OOXML (modèle, version, document ; trace « Converti depuis … »).
+- **FMT-6 (part de L)** : lecteurs en lecture seule (`readers.ts`) : XML Word 2003, `.eml` et `.msg`, dessin ODF
+  (`.odg`, `.otg`, `.fodg`), formule ODF, `.vsdx` : importés comme pièce, texte cherchable, aperçu (import F1, aperçu
+  F1) ; `documents.previewFile` et action « Aperçu du texte » de toute version.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 163 fichiers (1 ignoré), **1 942 tests** (8 ignorés), e2e **78** (1 ignoré). Essais : `formats-conversion`,
+`formats-rtf`, `formats-pieces` (unitaires) ; `formats-pdf`, `formats-binaires`, `formats-rtf`, `formats-pieces`
+(API) ; e2e `documents-pdf`, `documents-pieces`, `formats`.
+
+**Limites** :
+- Conversion réelle (PDF, binaires anciens) non vérifiée ici : chaîne prouvée avec un convertisseur simulé et sans
+  convertisseur ; effet des réglages du profil jetable (macros, liens) non vérifié ; recette avec un LibreOffice complet.
+- Aperçu fidèle par PDF (FMT-4) : `documents.previewPdf` (PDF dans le dossier temporaire du système), montré dans son
+  dossier (ouverture directe : demande L-11) ; export vers les formats binaires d'origine : à faire ; original d'un
+  binaire converti non gardé.
+- `.rtf` : zones de texte et formes non lues ; conservation des signets `pos:…` par Word et LibreOffice : recette.
+- `.mpp`/`.mpx` (aperçu, export XML) : en attente de l'intégration de la lecture unique de R (`src/core/imports/{mpx,mspdi}.ts`,
+  présente seulement sur la branche de R) ; `.one`, `.pub`, `.vsd`, export `.odg`, aperçu fidèle et export du graphe en
+  `.vsdx` : à faire.
+- Variantes `fileRef` des documents : après les contrats de C5 (coordination).
+- Ouverture réelle dans Word, Excel, PowerPoint, Outlook, Visio, LibreOffice : recette Windows.
+
+**Questions** : L-9 (précisions d'accès, K), L-10 (reports à l'intégration) ; EC-51 (coordination).
+
+### 2026-09-30T16:44Z — Vérification avec LibreOffice sous Linux : compte rendu
+
+LibreOffice 24.2.7 complet (Writer, Calc, Impress) installé dans le conteneur de L par `apt-get` (outil de
+vérification du poste de développement, jamais une dépendance du produit). `tests/integration/formats-libreoffice.test.ts`
+(ignoré proprement si LibreOffice est absent ou incomplet) : profil jetable, délai de 120 s, aucun réseau.
+- **Sens 1** : documents produits par Project OS (DOCX, ODT, RTF, FODT, XLSX, ODS, PPTX, ODP) convertis en PDF et vers le
+  format voisin par LibreOffice, relus par Project OS avec les valeurs générées ; textes en `.txt` (Writer) : valeurs
+  présentes, aucun `{` ; aucun message de fichier endommagé.
+- **Sens 2** : modèles du corpus enregistrés par LibreOffice (DOCX, ODT, RTF, FODT, XLSX, ODS, PPTX, ODP) et un fichier
+  texte converti (DOCX, ODT) : inspectés sans erreur, emplacements retrouvés, génération faite.
+- **Chaîne du produit avec le convertisseur réel** : état « disponible » ; `documents.exportPdf` réel ; `.doc` écrit par
+  LibreOffice importé par conversion réelle. Les essais réels jusque-là ignorés (`formats-conversion`, `formats-plat`) passent.
+
+**Défauts trouvés et corrigés** (fichiers de L) :
+1. **Présentations ODF générées illisibles par Impress** : LibreOffice Impress 24.2 refuse d'ouvrir une présentation
+   dont un paragraphe porte un signet `text:bookmark` (« source file could not be loaded » ; isolé : même un seul signet).
+   Correction : aucun signet dans les présentations ODF (`OdfRenderer`, option ; `.odp`, `.otp`, `.fodp`) ; relecture des
+   divergences dite indisponible, comme pour `.pptx` (limite écrite dans la matrice).
+2. **RTF écrit par LibreOffice** : un emplacement à mise en forme changeante est écrit sur deux groupes RTF ; le moteur le
+   refusait. Correction : emplacement remplaçable même réparti sur plusieurs groupes (valeur à la mise en forme du début,
+   structure gardée après elle, comme le moteur DOCX).
+
+**Limite** : une conversion réussie par LibreOffice sous Linux **ne vaut pas recette** dans Word, Excel, PowerPoint ou
+LibreOffice sous Windows ; aucune ligne de la matrice n'est passée à « vérifié » sur ce seul essai (« ouvert par
+LibreOffice sous Linux »).
+

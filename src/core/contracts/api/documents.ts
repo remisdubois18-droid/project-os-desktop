@@ -97,12 +97,29 @@ export interface BindingIssue {
  * (ajouts) : documents ODF à plat `fodt` (.fodt), `fods` (.fods), `fodp` (.fodp) ; variantes avec macros `docm` (.docm,
  * .dotm), `xlsm` (.xlsm, .xltm), `pptm` (.pptm, .potm). Colonne `format` libre en base : aucune migration.
  */
-export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm'] as const;
+export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm', 'rtf'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Formats de l'export d'une vue de la méthode (mission 3 de L, point 4). */
 export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv'] as const;
 export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
+
+/** Familles que le convertisseur facultatif du poste sait traiter (mission 4 de L, FMT-4 et FMT-5 ; ADR-L3-2). */
+export type ConverterFamily = 'text' | 'spreadsheet' | 'presentation';
+
+/**
+ * État du convertisseur facultatif (LibreOffice déjà installé, jamais obligatoire) : `available` si la conversion
+ * témoin réussit pour les trois familles, `incomplete` si elle échoue pour au moins une (composant absent), `absent`
+ * sans convertisseur. `detail` est la phrase affichée telle quelle.
+ */
+export interface ConverterStatus {
+  state: 'available' | 'incomplete' | 'absent';
+  name: string | null;
+  version: string | null;
+  path: string | null;
+  families: Record<ConverterFamily, boolean>;
+  detail: string;
+}
 
 /** Emplacement détecté dans un fichier modèle. */
 /**
@@ -495,6 +512,22 @@ export const documentsParams = {
       })
       .optional(),
   }),
+  /**
+   * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
+   * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
+   */
+  'documents.converterStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
+  /**
+   * Export PDF d'une version de document (FMT-4) par le convertisseur facultatif : fichier dérivé écrit hors de l'espace,
+   * jamais une nouvelle version ; dernière version par défaut. Un fichier existant n'est jamais remplacé. Sans
+   * convertisseur capable de traiter la famille du document : refus expliqué, rien d'écrit.
+   */
+  'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
+  /**
+   * Aperçu fidèle d'une version de document (FMT-4) : PDF produit par le convertisseur facultatif dans le dossier
+   * temporaire du système (jamais dans l'espace), à montrer dans son dossier ; rend son chemin.
+   */
+  'documents.previewPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -588,6 +621,11 @@ export const documentsParams = {
   'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema }), z.strictObject({ documentId: idSchema })]),
   /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
   'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * Aperçu du texte d'une version de document (mission 4 de L ; dernière version par défaut) : paragraphes lus par
+   * l'adaptateur du format ou par un lecteur en lecture seule (formats importés comme pièce, FMT-6). Lecture seule.
+   */
+  'documents.previewFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
@@ -604,7 +642,8 @@ export interface DocumentsResults {
   /** `notices` : textes de `remarks`, dans le même ordre. */
   /** `review` : aide à la relecture du contenu visible (EC-33). */
   /** `unreadable` : parties illisibles (relance 2 de L, ajout) ; `identifying` ne contient que des métadonnées lues. */
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview };
+  /** `convertedFrom` (mission 4, FMT-5) : phrase de trace quand le fichier est un format binaire ancien converti avant l'inspection. */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview; convertedFrom?: string };
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
@@ -613,6 +652,10 @@ export interface DocumentsResults {
    * raccourcies à 32 767 caractères, limite d'une cellule de classeur (`.xlsx`, `.ods` ; 0 pour le CSV, écrit en entier).
    */
   'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string };
+  'documents.converterStatus': ConverterStatus;
+  /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
+  'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string };
+  'documents.previewPdf': { path: string; version: number; converter: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;
@@ -633,6 +676,7 @@ export interface DocumentsResults {
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
   'documents.pathToOpen': { path: string; readOnly: boolean };
+  'documents.previewFile': { version: number; fileName: string; paragraphs: string[] };
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;

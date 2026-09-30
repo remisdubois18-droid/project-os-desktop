@@ -120,7 +120,7 @@ describe('présentation PowerPoint (.pptx, .potx, .ppsx)', () => {
 });
 
 describe('présentation ODF (.odp, .otp)', () => {
-  it('parcours .odp : modèle → publication → aperçu → génération → modification → divergences par les signets (formats:odp:import, formats:odp:preview, formats:odp:generate)', async () => {
+  it('parcours .odp : modèle → publication → aperçu → génération (sans signet) → divergences indisponibles (formats:odp:import, formats:odp:preview, formats:odp:generate)', async () => {
     const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('note.odp') });
     expect(inspected.format).toBe('odp');
     expect(inspected.slots).toHaveLength(8);
@@ -134,14 +134,12 @@ describe('présentation ODF (.odp, .otp)', () => {
     expect(g.version.absolutePath).toMatch(/\.odp$/);
     expect(readZipPart(g.version.absolutePath, 'mimetype')).toBe('application/vnd.oasis.opendocument.presentation');
     const content = readZipPart(g.version.absolutePath, 'content.xml');
-    expect(content).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet<text:bookmark-end text:name="pos:objectif"/>');
+    // Aucun signet dans une présentation (LibreOffice Impress refuse de l'ouvrir sinon ; mission 4) : pas de relecture.
+    expect(content).toContain('Objectif : Moderniser l’intranet');
+    expect(content).not.toContain('text:bookmark');
     expect(content).toContain('Recenser les besoins');
-
-    editZip(g.document.workingPath!, (x, name) => (name === 'content.xml' ? setBookmarkText(x, 'pos:objectif', 'Objectif revu') : x));
-    await app.call('documents.syncExternal', { projectId });
     const div = await app.call('documents.divergences', { documentId: g.document.item.id });
-    expect(div.unavailable).toBeNull();
-    expect(div.divergences.find((d) => d.key === 'objectif')).toMatchObject({ kind: 'document_changed', documentValue: 'Objectif revu' });
+    expect(div.unavailable).toContain('La relecture des valeurs d’un document .odp n’est pas prise en charge');
   });
 
   it('modèle .otp : produit une présentation .odp ; export anonymisé (formats:odp:import, formats:odp:generate, formats:odp:export)', async () => {

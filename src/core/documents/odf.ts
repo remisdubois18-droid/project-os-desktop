@@ -476,8 +476,21 @@ export class OdfRenderer {
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
+    /**
+     * Signets `pos:…` autour des valeurs (relecture des divergences). Faux pour les présentations (mission 4 de L,
+     * vérification avec LibreOffice) : LibreOffice Impress 24.2 refuse d'ouvrir une présentation dont un paragraphe porte
+     * un signet (« source file could not be loaded »).
+     */
+    private readonly bookmarks = true,
   ) {
     this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
+  }
+
+  /** Valeur encadrée par un signet `pos:…`, ou seule (présentations). */
+  private marked(tag: string, nodes: XmlNode[]): XmlNode[] {
+    if (!this.bookmarks) return nodes;
+    const name = this.bookmarkName(tag);
+    return [el('text:bookmark-start', { 'text:name': name }), ...nodes, el('text:bookmark-end', { 'text:name': name })];
   }
 
   private bookmarkName(tag: string): string {
@@ -495,12 +508,7 @@ export class OdfRenderer {
     } else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     const value = absent ? missingMarker(cell.label) : cell.text!;
     const text = odfTextNodes(value);
-    const name = this.bookmarkName(tag);
-    const out = [
-      el('text:bookmark-start', { 'text:name': name }),
-      ...(absent ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text),
-      el('text:bookmark-end', { 'text:name': name }),
-    ];
+    const out = this.marked(tag, absent ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text);
     this.budget.spend(value.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
     return out;
   }
@@ -535,8 +543,7 @@ export class OdfRenderer {
       const clone = fill(cloneNode(tr), () => {
         if (!first) return [];
         first = false;
-        const name = this.bookmarkName(emptyListTag(slot));
-        return [el('text:bookmark-start', { 'text:name': name }), ...odfTextNodes(EMPTY_LIST_TEXT), el('text:bookmark-end', { 'text:name': name })];
+        return this.marked(emptyListTag(slot), odfTextNodes(EMPTY_LIST_TEXT));
       });
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];

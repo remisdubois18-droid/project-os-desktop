@@ -8,7 +8,7 @@
 import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ACCESS_RULES } from '../../src/backend/modules/access/service';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
@@ -30,7 +30,7 @@ const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
 
 async function setup() {
   env = testEnv();
-  const app = new BackendApp({
+  const app = env.makeApp({
     settingsDir: env.settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',

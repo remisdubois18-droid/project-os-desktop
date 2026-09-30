@@ -97,6 +97,8 @@ function runHarness(opts: { noSandbox: boolean; user?: string }): Report {
   let report: Report;
   try {
     report = JSON.parse(readFileSync(out, 'utf8')) as Report;
+    // Preuves du plan de vérification X4 (facultatif) : compte rendu brut gardé hors du dépôt.
+    if (process.env.POS_X4_REPORT) copyFileSync(out, `${process.env.POS_X4_REPORT}.${opts.user ? 'non-root' : opts.noSandbox ? 'no-sandbox' : 'sandbox'}.json`);
   } catch {
     throw new Error(`Compte rendu absent (statut ${r.status}) :\n${(r.stderr ?? '').slice(-3000)}`);
   } finally {

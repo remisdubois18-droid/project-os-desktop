@@ -48,6 +48,8 @@ export interface ExtensionSpec {
   sigText?: string;
   /** Hôtes réseau déclarés (`network.hosts`, mission 2). */
   network?: { hosts: { url: string; local?: boolean }[] };
+  /** Packs d'éléments (mission 4) : texte du fichier (`project-os/element-pack`), nom d'entrée `packs/<nom>.json`. */
+  elementPacks?: { name: string; text: string }[];
   /** Remplace le manifeste APRÈS la signature (altération du manifeste signé). */
   tamperManifest?: (manifest: Record<string, unknown>) => void;
 }
@@ -72,6 +74,12 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     const name = t.file ?? `templates/modele-${i + 1}.docx`;
     files.push({ name, data });
     contributions.push({ id: `modele-${i + 1}`, kind: 'template', file: name, sha256: sha256(data), name: t.name, description: 'Modèle générique de test.' });
+  });
+  (spec.elementPacks ?? []).forEach((p, i) => {
+    const data = Buffer.from(p.text, 'utf8');
+    const name = `packs/pack-${i + 1}.json`;
+    files.push({ name, data });
+    contributions.push({ id: `pack-${i + 1}`, kind: 'pack', file: name, sha256: sha256(data), name: p.name, description: 'Pack d’éléments de test.' });
   });
   if (spec.code !== undefined) {
     const data = Buffer.from(spec.code, 'utf8');

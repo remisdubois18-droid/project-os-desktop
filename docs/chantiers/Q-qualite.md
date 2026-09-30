@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/chantier-q-qualite` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : transversal (UC-01 à UC-42, lecture seule du produit) ; décision R-39
-- **État** : prévu (moment A de la vague 7 : `docs/chantiers/controle/revue-2026-09-30-moment-A-vague7.md`)
+- **État** : actif (lancé le 2026-09-30, LIV-20260930-LANCE-Q ; session `session_01AnCeahGEKvboAU4veQxuVu`)
 - **Dépend de** (lecture seule) : tout le produit ; aides e2e `tests/e2e/app.ts`, `tests/helpers/**`.
 
 ## Principes (décidés)
@@ -37,6 +37,90 @@
 
 (les fiches d'anomalies ; aucune autre)
 
+### Q-1 — Anomalie QA-01 : import d'un fichier UTF-16 BE lu comme Windows-1252
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-01 (docs/qualite/ANOMALIES.md) et à qui la livrez-vous ? »
+- Contexte : fichier UTF-16 BE avec BOM lu comme Windows-1252, colonnes illisibles sans explication ; preuve `tests/qualite/import-utf16.spec.ts` (QA-01) ; gravité mineure.
+- Options : (a) livrer au responsable (`UC06.lecture-conversion` : H clos ; vérification UTF-16 : R, lot R6) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
+- Peut continuer : tout le reste de la chasse aux anomalies.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### Q-2 — Anomalie QA-02 : import d'un fichier UTF-16 LE sans BOM lu comme Windows-1252
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-02 (docs/qualite/ANOMALIES.md) et à qui la livrez-vous ? »
+- Contexte : fichier UTF-16 LE sans BOM lu comme Windows-1252, une colonne illisible sans explication ; preuve `tests/qualite/import-utf16.spec.ts` (QA-02) ; gravité mineure.
+- Options : (a) livrer au responsable (comme Q-1) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
+- Peut continuer : tout le reste de la chasse aux anomalies.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### Q-3 — Anomalie QA-03 : « UTF-16 refusé » affiché pour l'import CSV, qui l'accepte
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-03 (docs/qualite/ANOMALIES.md), déjà connue comme NOUVEAU-V7-09, et la rattachez-vous à cette correction ? »
+- Contexte : limite de `src/core/imports/formats.ts` affichée par l'écran « Formats pris en charge » ; l'import lit l'UTF-16 LE avec BOM (prouvé par le premier test de `import-utf16.spec.ts`) ; preuve QA-03 ; gravité mineure.
+- Options : (a) livrer au responsable (coordination, NOUVEAU-V7-09) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
+- Peut continuer : tout le reste de la chasse aux anomalies.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### Q-4 — Anomalie QA-04 : action issue de l'assistant non reliée à la réunion (parcours 3)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7aa9666 — 2026-09-30T15:37Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-04 (docs/qualite/ANOMALIES.md) et la livrez-vous à M ? »
+- Contexte : l'écran « Assistants » n'envoie jamais `sourceItemId` ; l'action validée à partir des notes d'une réunion n'apparaît pas dans « Éléments produits par cette réunion » ; le service le permet (témoin par l'API) ; preuve `tests/qualite/parcours3-reunion-assistee.spec.ts` (QA-04 et témoin) ; gravité mineure.
+- Options : (a) livrer à M (`UC41.assistants-ia`) : choix de la réunion source dans l'écran « Assistants » ou lancement depuis la réunion ; (b) consigner comme limite écrite du parcours 3 ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
+- 2026-09-30T15:14Z : **LIV-20260930-LANCE-Q reçu**. Branche `claude/chantier-q-qualite` créée depuis
+  `origin/claude/cool-curie-c6snmd` (`7644a5a`) ; base vérifiée : `npm ci`, `node scripts/build.mjs`, e2e
+  `tranche1.spec.ts` (3 réussis) sous Linux.
+- 2026-09-30T15:26Z : **passage 1** (`docs/qualite/passage-2026-09-30.md`). Fait : configuration
+  `tests/qualite/playwright.config.ts`, aides `tests/qualite/aides.ts` (réutilise `tests/e2e/app.ts` ; `QA_PREUVE=1`
+  rejoue l'échec réel d'une anomalie), générateur de paramètres valides depuis le contrat (`tests/qualite/params.ts`),
+  parcours `import-utf16.spec.ts` et `droits-balayage.spec.ts` ; registre `docs/qualite/ANOMALIES.md` (QA-01 à QA-03) ;
+  demandes Q-1 à Q-3. Vérifié : `npm run typecheck` ; passage Q : 6 tests réussis dont 3 échecs attendus ; balayage des
+  droits sans anomalie (231 refus pour un compte sans attribution ; aucune fuite vers un projet non permis). Choix
+  réversibles (à revoir) : `testDir` = `tests/qualite`, sorties dans `test-results/qualite` ; gravité en trois niveaux
+  (bloquante, majeure, mineure). Reste à faire : parcours 3 et 5 de `STATUS.md`, droits vus depuis l'interface, autres
+  familles.
+- 2026-09-30T15:28Z : **LIV-20260930-1540-Q reçu** (vérification Linux à deux instances et un point réel,
+  `UC42.verif-deux-instances`, fichiers `tests/qualite/**`). Base `7aa9666` fusionnée (`d6390a8`).
+- 2026-09-30T15:37Z : **passage 2**. Fait : parcours 3 (`parcours3-reunion-assistee.spec.ts`) et 5
+  (`parcours5-extension.spec.ts`) ; QA-04 et son témoin ; demande Q-4. Vérifié : passage Q sur `7aa9666` (parcours 3 et
+  5 réussis ; QA-04 relu avec `QA_PREUVE=1`). Constat d'environnement : le coffre du poste est indisponible sous Linux
+  sans trousseau ; un vrai trousseau (gnome-keyring dans une session D-Bus) fonctionne dans ce conteneur (essai
+  `secret-tool`) : piste retenue pour les deux instances (choix réversible, à revoir). Reste à faire : deux instances.
+  Correction : les heures du passage 1 et des demandes Q-1 à Q-3 poussées en `037ba00` (« 16:00Z ») étaient fausses ;
+  heures relevées sur l’horloge du conteneur.
+- 2026-09-30T15:48Z : **passage 3** (`UC42.verif-deux-instances`). Fait : `equipe-deux-instances.spec.ts`,
+  `avec-trousseau.sh` (trousseau jetable, dossier neuf à chaque passage), `launchAvecCoffre` (lancement sans le chargeur
+  de Playwright, qui impose `--password-store=basic`). Vérifié : 3 passages sur 3 réussis sous Linux avec trousseau ;
+  ignoré avec motif sans trousseau. Résultat : inscription, envoi, réception, droits (lecteur refusé), révocation
+  conformes ; concurrence sur un même champ : aucune perte, postes divergents, sans arbitrage = limite C4 (pas une
+  anomalie). Aucune nouvelle anomalie. Choix réversibles (à revoir) : point construit par esbuild dans le dossier du
+  test ; seconde voie de lancement propre à Q (une option de `tests/e2e/app.ts` l'éviterait).

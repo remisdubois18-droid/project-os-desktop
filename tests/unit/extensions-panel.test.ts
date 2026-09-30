@@ -141,7 +141,16 @@ describe('E8 (LN5-2) : compte rendu rendu avec la navigation', () => {
     expect(withNav).toContain('(état changé)');
     const withoutNav = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied }));
     expect(withoutNav).not.toContain('Voir l’historique du projet');
-    const dated = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied, when: '30/09/2026 10:00' }));
+    const dated = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied, when: '30/09/2026 10:00', live: false }));
     expect(dated).toContain('par l’exécution du 30/09/2026 10:00');
+    // Activité : conteneur non vivant (LN6-4) ; après « Exécuter » : région vivante.
+    expect(dated).toContain('role="group"');
+    expect(withoutNav).toContain('role="status"');
+    // Liste bornée à 20 objets (LN6-3), nombre d'écritures entier.
+    const many = { count: 30, items: Array.from({ length: 25 }, (_, n) => ({ itemId: `x${n}`, projectId: 'p1', kind: 'create', kinds: ['create'] })), networkOrigins: [] };
+    const bounded = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied: many }));
+    expect(bounded.match(/<li>/g)).toHaveLength(20);
+    expect(bounded).toContain('30 écritures appliquées sans confirmation');
+    expect(bounded).toContain('et 5 autres objets (voir l’historique du projet)');
   });
 });

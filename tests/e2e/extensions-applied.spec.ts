@@ -5,8 +5,8 @@
  *
  * Dans le Cloud (root, `--no-sandbox`), l'application assemblée n'exécute aucun code d'extension : l'espace est donc
  * préparé AVANT le lancement par le backend réel avec le DOUBLE DE TEST de l'hôte (`FakeHost`, aucune isolation), puis
- * ouvert dans l'application. Le compte rendu affiché juste après « Exécuter » est vérifié par le rendu React réel
- * (`tests/unit/extensions-panel.test.ts`).
+ * ouvert dans l'application. Le bandeau affiché juste après « Exécuter » ou une action de panneau est vérifié plus bas,
+ * par le harnais d'interface (`CodePanel` et `PanelFrame` rendus dans Electron, pont simulé).
  */
 import { _electron as electron, expect, test } from '@playwright/test';
 import { build } from 'esbuild';
@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { launch, sandbox, shot } from './app';
@@ -39,7 +40,7 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   const ext = buildCodeExtension(join(s.root, 'appliquer.posext'), 'return 1;', {
     id: 'exemple.appliquer',
     name: 'Application réseau',
-    permissions: ['data.write', 'data.apply', 'data.read', 'network.hosts'],
+    permissions: ['data.write', 'data.apply', 'data.read', 'network.hosts', 'schedule'],
     network: { hosts: [{ url: 'https://api.exemple.org' }] },
   });
   const i = await backend.call('extensions.inspect', { path: ext });
@@ -53,6 +54,7 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
       { permission: 'data.apply', scope },
       { permission: 'data.read', scope },
       { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] },
+      { permission: 'schedule', scope: { kind: 'workspace' }, schedule: { everyMinutes: 60 } },
     ],
   });
   host.program = async (ctx) => {
@@ -64,6 +66,15 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   host.program = async () => null;
   const quiet = await backend.call('extensions.run', { id: 'exemple.appliquer' });
   expect(quiet.run.appliedWrites).toBeNull();
+  // Exécution planifiée qui applique (LN6-2) : la personne n'est pas devant l'écran au moment de l'écriture.
+  host.program = async (ctx) => {
+    await ctx.call('items.get', { id: action });
+    return ctx.call('proposals.create', { kind: 'update', itemId: action, baseRev: 2, title: 'Action replanifiée par l’extension' });
+  };
+  const granted = (await backend.call('extensions.get', { id: 'exemple.appliquer' })).grants.find((g) => g.permission === 'schedule')!;
+  expect((await runScheduledTick(backend, new Date(Date.parse(granted.grantedAt) + 60 * 60_000).toISOString())).started).toEqual(['exemple.appliquer']);
+  const scheduled = (await backend.call('extensions.activity', { id: 'exemple.appliquer' })).runs[0]!;
+  expect(scheduled).toMatchObject({ trigger: 'schedule', appliedWrites: { count: 1 } });
   backend.dispose();
 
   const { app, page } = await launch(s);
@@ -73,23 +84,33 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   await page.getByRole('button', { name: 'Détails de Application réseau' }).click();
   const activity = page.getByRole('table', { name: 'Activité de l’extension' });
   const rows = activity.getByRole('row');
-  // En-tête, puis la plus récente (rien appliqué) et celle qui a appliqué.
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(1)).not.toContainText('sans confirmation');
-  await expect(rows.nth(2)).toContainText('1 appliquée(s) sans confirmation — accès au réseau');
+  // En-tête, puis la planifiée (la plus récente), celle qui n'a rien appliqué et la manuelle qui a appliqué.
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(2)).not.toContainText('sans confirmation');
+  await expect(rows.nth(3)).toContainText('1 appliquée(s) sans confirmation — accès au réseau');
+  // Dans l'activité, conteneur non vivant (LN6-4) : aucune région `status`.
+  await expect(activity.getByRole('status')).toHaveCount(0);
+  // Exécution planifiée (LN6-2) : compte rendu complet, daté, dans sa ligne.
+  await expect(rows.nth(1)).toContainText('(planifiée)');
+  const planned = rows.nth(1).getByRole('group', { name: 'Écritures appliquées sans confirmation' });
+  await expect(planned).toContainText('1 écriture appliquée sans confirmation');
+  await expect(planned).toContainText('par l’exécution du');
+  await expect(planned).toContainText('Action replanifiée par l’extension');
   // Compte rendu complet dans la ligne de l'activité (LN5-1) : objet (référence et titre lus sous le compte), rappel avec
   // l'origine, lien vers l'historique du projet ; aucun pour l'exécution qui n'a rien appliqué.
-  await expect(rows.nth(1).getByRole('status')).toHaveCount(0);
-  const notice = rows.nth(2).getByRole('status', { name: 'Écritures appliquées sans confirmation' });
+  await expect(rows.nth(2).getByRole('group')).toHaveCount(0);
+  const notice = rows.nth(3).getByRole('group', { name: 'Écritures appliquées sans confirmation' });
   await expect(notice).toContainText('1 écriture appliquée sans confirmation');
-  await expect(notice).toContainText('Action reformulée par l’extension');
+  // Titre lu sous le compte à l'ouverture : l'objet porte aujourd'hui le titre de la planifiée.
+  await expect(notice).toContainText('Action replanifiée par l’extension');
   await expect(notice).toContainText('(modifié)');
   await expect(notice).toContainText('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
   await shot(page, 'extensions-applied-01-activite');
-  // Le lien mène à l'historique du projet, où figure la modification.
-  await notice.getByRole('button', { name: 'Voir l’historique du projet' }).click();
+  // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
+  await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
   await expect(page.getByRole('heading', { name: 'Projet appliqué' }).first()).toBeVisible();
-  await expect(page.getByText('Action reformulée par l’extension').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Action replanifiée par l’extension').first()).toBeVisible();
   await app.close();
 });
 

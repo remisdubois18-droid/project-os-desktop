@@ -1257,3 +1257,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Base : `7aa9666`. Textes : `scratchpad/gen/mc9/liv-*.txt` de la session de coordination.
 - M : revues LM5 (levée) et TW5 (trousse à corriger, TW5-1 bloquant) ; mission 4. L : vérification LibreOffice. Q : deux instances et point réel (UC-42). R : mécanisme commun des exports (V7-08), R3 débloqué.
 - Déclencheurs tirés, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés : M `trig_01R2UNyfzSnTPnDiH4CC8hAQ` (15:27:00Z), L `trig_0199vUq2NR1nCT7a41wLwf6R` (15:27:01Z), Q `trig_01BovuvQrkfQVSwKBzyvEete` (15:27:01Z), R `trig_01MBt4LHjGLPwyxaQKKfFdXT` (15:27:02Z).
+
+### LIV-20260930-1845 à -1950 — Relance des dix chantiers, suites des revues du moment C de la vague 7 (journal réduit, R-42)
+- **1845-K à -S** : réponses aux demandes, texte dans `REP-20260930-1845-VAGUE7`. Base `09cba6d`, tirées vers 18:39Z.
+- **1905-P** : e2e `team-setup` à rendre juste avec la section `hosting` de O.
+- **1910-O** : MC10-O-1 à O-8.
+- **1920-M** : MC10-M-1 et M-2, trousse levée, TW6-1 et TW6-2.
+- **1930-K** : MC10-K-1 à K-4.
+- **1940-R, -N, -G, -S, -Q** : suites des revues.
+- **1950-L** : MC10-L-1 à L-5.
+- Tous les déclencheurs ont été tirés, avec `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
+- **Remise au propriétaire** : trousse de mesure `trousse-7574d01.zip`, SHA-256 `61f03825…e172272`, avec sa note de remise. Envoyée dans la conversation vers 19:07Z.

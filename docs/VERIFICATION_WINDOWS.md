@@ -57,7 +57,7 @@ créé ou modifié par une version plus récente du logiciel… ») ; une sauveg
 d'abord la **section 0** avant d'installer. Conseil : recette sur un **espace neuf** « Recette 0.7 » (sections 1 à 7 et
 9 à 11) et sur une **copie** d'un espace 0.6.0 (section 8), jamais sur l'original. L'installateur 0.6.0 et les
 précédents sont périmés : ne pas les utiliser pour cette recette.
-**Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
+**Les vérifications humaines ci-dessous restent à réaliser ; les résultats automatisés sont consignés dans l'option B.**
 
 Fichiers : les morceaux `Project-OS-Setup-0.7.0.exe.part1` à `.part4`, `assembler-installateur.cmd`, et
 `exemple-methode-documentaire.json` (aussi dans le dépôt : `docs/exemples/`). Il vous faut Microsoft Word et Excel
@@ -240,6 +240,30 @@ Excel et simulent l'espace à mettre à jour.
 
 L'application reste installée après le script ; désinstallation par *Paramètres → Applications → Project OS*.
 Les données de test sont créées dans des dossiers temporaires et n'affectent pas vos espaces.
+
+### Résultat rapporté par le propriétaire (2026-09-30)
+
+Source : rapport du propriétaire, exécuté sur son poste ; **non rejoué par la coordination**.
+- **Poste** : Windows 10 Famille 10.0.19045, Node.js v24.21.0, npm 11.19.0, dans une copie isolée du dépôt.
+- **Base** : `09cba6d`, version 0.7.0, **avec des corrections locales**. Patch publié sur la branche `claude/recette-windows` (`3f70b1d`, `rapports/2026-09-30-09cba6d-correctifs-windows.patch`), puis intégré par la coordination le 2026-09-30 : il s'applique sans conflit sur `cdcdb77` ; la section de résultats du patch est remplacée par celle-ci.
+- **Option B complète** : sortie 0, huit étapes réussies :
+  - `npm ci`, contrôle des types, frontières ;
+  - tests : 1 843 réussis, 9 ignorés ;
+  - e2e sur les sources : 76 réussis, 1 ignoré (scénario Linux en root) ;
+  - installateur construit ;
+  - installation silencieuse ;
+  - e2e sur l'application installée : 76 réussis, 1 ignoré.
+- **Installateur** : `Project-OS-Setup-0.7.0.exe`, 112 039 889 octets, non signé, SHA-256 `EE765D4450BADBF8F1F1150236AFCFFC2A953DB83C762E0D1051675326544FB8`.
+- **Corrections locales annoncées** :
+  - tests : fermeture enregistrée des instances `BackendApp` supplémentaires, avec trois tentatives de nettoyage des verrous SQLite ;
+  - fermeture de la base avant de relancer une erreur d'initialisation ;
+  - script : outils de Git for Windows (OpenSSL, unzip) et npm ajoutés au PATH de la seule session ;
+  - `.gitattributes` : fins de ligne LF pour la matrice et les modèles LibreOffice plats ;
+  - assertion d'un test de simulation Linux sur un volume Windows ;
+  - Vitest limité à quatre processus sous Windows ;
+  - installation silencieuse avec fenêtre masquée.
+- **Reste à faire** : une nouvelle exécution de l'option B sur la tête courante, avec ces corrections et les apports de R, Q, N, G et L, qui ne sont pas encore vérifiés sous Windows.
+- **Recette humaine** : sections 0 à 11 de l'option A, **non faite**. L'option B ne la remplace pas.
 
 ## Construire l'installateur dans une session Cloud
 
