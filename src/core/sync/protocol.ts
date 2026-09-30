@@ -13,7 +13,8 @@
  *   dans le projet, empreinte et taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi
  *   seulement à un compte qui lit le projet au moment de la demande ; remise tracée), `HEAD` (état sans contenu).
  *   Erreurs : `invalid_key`, `project_required`, `unknown_project`, `no_write_access`, `sha_mismatch`, `too_large`,
- *   `unknown_content`, `no_read_access` ; retrait (410) avec le partage des enregistrements.
+ *   `unknown_content` (contenu inconnu **ou** d'aucun projet lisible par ce compte : son existence n'est pas révélée,
+ *   revue MC11-K-6) ; retrait (410) avec le partage des enregistrements.
  */
 import { z } from 'zod';
 

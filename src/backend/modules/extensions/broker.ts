@@ -751,6 +751,15 @@ export class RunBroker {
     }
   }
 
+  /**
+   * Requêtes du processus isolé coupées par l'isolation (session de l'hôte) pendant l'exécution (X4-3, critère
+   * « tentative tracée » du plan §4) : une ligne au journal des appels, refusée, code `isolation_blocked`.
+   */
+  traceIsolationBlocked(count: number): void {
+    if (count <= 0) return;
+    this.journal('isolation', 'requêtes du processus isolé', false, 'isolation_blocked', `${count} requête(s) du processus isolé coupée(s) par l’isolation (session de l’hôte) : rien n’est sorti.`);
+  }
+
   /** Trace d'un appel (numérotation propre au journal : un `seq` rejoué ou fabriqué ne peut rien écraser). */
   private journal(capability: string, target: string, allowed: boolean, code: string | null, message: string): boolean {
     const seq = ++this.journalSeq;

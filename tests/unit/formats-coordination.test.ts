@@ -29,7 +29,7 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     }
   });
 
-  it('import CSV et XLSX, aperçu, export du journal : couverts ; les autres formats du module Imports restent « à faire »', () => {
+  it('import CSV et XLSX, aperçu, export du journal : couverts ; aucun autre format déclaré par ces fichiers de la coordination', () => {
     const cell = (format: string, module: string, op: 'import' | 'preview' | 'export') =>
       rows.find((r) => r.format.key === format && r.module === module)?.cells[op].state;
     expect(cell('csv', 'imports', 'import')).toBe('covered');
@@ -39,5 +39,15 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     expect(cell('csv', 'audit', 'export')).toBe('covered');
     const importRows = rows.filter((r) => r.module === 'imports' && !['csv', 'xlsx'].includes(r.format.key));
     for (const r of importRows) expect(r.cells.import.state, r.format.key).toBe('todo');
+  });
+
+  it('matrice du produit : vCard, MPX et XML de projet couverts par le lot R6 (chantier R, branché par L), jamais déclarés deux fois (MC12-L-1)', () => {
+    const real = buildMatrix(FORMAT_INVENTORY, FORMAT_DECLARATIONS);
+    for (const key of ['vcf', 'mpp']) {
+      const row = real.find((r) => r.format.key === key && r.module === 'imports');
+      expect(row?.cells.import.state, key).toBe('covered');
+      expect(row?.cells.preview.state, key).toBe('covered');
+      expect(FORMAT_DECLARATIONS.filter((d) => d.format === key && d.module === 'imports')).toHaveLength(1);
+    }
   });
 });

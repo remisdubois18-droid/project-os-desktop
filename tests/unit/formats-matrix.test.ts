@@ -175,7 +175,11 @@ describe('calcul de la matrice (formats:matrice)', () => {
     const cell = (format: string, module: string, op: FormatOperation) => rows.find((r) => r.format.key === format && r.module === module)!.cells[op];
     expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');
     expect(cellLabel(cell('csv', 'audit', 'export'))).toBe('couvert F2');
-    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('à faire (cible F2)');
+    // Lot R6 (chantier R) branché par L (LIV-20260930-2210-L) : contacts et planification importés, avec aperçu.
+    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('couvert F2');
+    expect(cellLabel(cell('mpp', 'imports', 'preview'))).toBe('couvert F1');
+    expect(cellLabel(cell('vcf', 'imports', 'import'))).toBe('couvert F2');
+    expect(cellLabel(cell('vcf', 'imports', 'preview'))).toBe('couvert F1');
     expect(cellLabel(cell('xlsx', 'connectors', 'export'))).toBe('couvert F2');
     expect(cellLabel(cell('ics', 'connectors', 'export'))).toBe('couvert F2');
     expect(rows.filter((r) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'undeclared'))).toEqual([]);

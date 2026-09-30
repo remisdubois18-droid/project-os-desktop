@@ -23,7 +23,8 @@ export const extensionsModule: BackendModule = {
   migrations: extensionsMigrations,
   /**
    * Réplication (EC-46, D3-1, D3-2 ; mission 4, MC10-N-4, choix réversible de la coordination) : accords et état des
-   * planifications propres au poste (`stationTables` : jamais copiés vers le point ni vers un poste qui rejoint ; le
+   * planifications propres au poste (`stationTables` : lignes jamais copiées vers le point ni vers un poste qui rejoint ;
+   * leur trace reste dans l'historique commun, limite MC11-N-3 ; le
    * déclencheur qui l'empêchait est retiré par `extensions.0006_station_data`) ; aucune méthode `extensions.*` n'est
    * captée. Défense en plus : une ligne d'accord d'un autre nœud (sauvegarde restaurée ailleurs) reste inerte
    * (`station.ts`).
