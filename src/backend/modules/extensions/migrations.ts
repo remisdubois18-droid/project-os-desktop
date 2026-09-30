@@ -170,12 +170,46 @@ export const extensionsMigrations: Migration[] = [
   },
   {
     id: 'extensions.0005_station_grants',
-    description: 'Extensions à code, mission 4 : accords propres au poste (EC-46, D3-1)',
+    description: 'Extensions, mission 4 : accords propres au poste (EC-46, D3-1) ; packs d’éléments apportés',
     up(db) {
       db.exec(`
         -- Nœud du poste qui a donné l'accord (lu par sync.node) ; NULL : accord de l'espace, donné en mode individuel ou
         -- avant l'inscription du poste. Un accord d'un autre nœud est inerte sur ce poste.
         ALTER TABLE extension_grants ADD COLUMN node TEXT;
+        -- Pack d'éléments apporté par une extension (mission 4) : nature « pack », clé et version dans la bibliothèque
+        -- des packs. La contrainte de nature (migration figée 0001) ne se modifie pas en place : table reconstruite à
+        -- l'identique (colonnes, clés, index, déclencheur « aucune suppression »), lignes recopiées telles quelles.
+        CREATE TABLE extension_contributions_0005 (
+          extension_id TEXT NOT NULL,
+          version TEXT NOT NULL,
+          contribution_id TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('method', 'template', 'pack')),
+          name TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('added', 'identical')),
+          method_key TEXT,
+          method_version TEXT,
+          template_id TEXT,
+          disabled_by_extension INTEGER NOT NULL DEFAULT 0,
+          installed_at TEXT NOT NULL,
+          pack_key TEXT,
+          pack_version TEXT,
+          PRIMARY KEY (extension_id, version, contribution_id),
+          FOREIGN KEY (extension_id, version) REFERENCES extension_versions(extension_id, version)
+        );
+        INSERT INTO extension_contributions_0005
+          (extension_id, version, contribution_id, kind, name, sha256, outcome, method_key, method_version, template_id, disabled_by_extension, installed_at)
+          SELECT extension_id, version, contribution_id, kind, name, sha256, outcome, method_key, method_version, template_id, disabled_by_extension, installed_at
+          FROM extension_contributions;
+        -- DROP TABLE n'exécute pas les déclencheurs de suppression ; il retire aussi les index et le déclencheur.
+        DROP TABLE extension_contributions;
+        ALTER TABLE extension_contributions_0005 RENAME TO extension_contributions;
+        CREATE INDEX extension_contributions_method ON extension_contributions (method_key, method_version);
+        CREATE INDEX extension_contributions_template ON extension_contributions (template_id);
+        CREATE INDEX extension_contributions_pack ON extension_contributions (pack_key, pack_version);
+        CREATE TRIGGER extension_contributions_no_delete BEFORE DELETE ON extension_contributions BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: une contribution installée ne se supprime pas');
+        END;
       `);
     },
   },

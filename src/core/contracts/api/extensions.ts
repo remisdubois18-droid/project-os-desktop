@@ -52,8 +52,11 @@ const grantInputSchema = z.strictObject({
   schedule: z.strictObject({ everyMinutes: z.number().int().min(15).max(10_080) }).optional(),
 });
 
-/** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
-export const EXTENSION_CONTRIBUTION_KINDS = ['method', 'template'] as const;
+/**
+ * Nature d'une contribution de contenu. Toute autre nature est refusée à l'inspection. `pack` (mission 4, ajout) : pack
+ * d'éléments (`project-os/element-pack`), importé par la fonction d'import des packs (G), jamais réécrite ici.
+ */
+export const EXTENSION_CONTRIBUTION_KINDS = ['method', 'template', 'pack'] as const;
 export type ExtensionContributionKind = (typeof EXTENSION_CONTRIBUTION_KINDS)[number];
 
 /** Gravité d'un constat d'inspection : `blocking` empêche l'installation. */
@@ -313,6 +316,8 @@ export interface InspectedContribution extends ExtensionContributionDecl {
   } | null;
   /** Modèle : emplacements détectés et métadonnées identifiantes qui seront retirées. */
   template: { slots: number; identifying: string[] } | null;
+  /** Pack d'éléments (`packs.read`) : clé, version, nom et contenu compté (ajout, mission 4 ; absent ou `null` sinon). */
+  pack?: { key: string; version: string; name: string; counts: { workflows: number; forms: number; templates: number } } | null;
 }
 
 /** Situation de l'extension inspectée par rapport à l'espace. */
@@ -374,6 +379,11 @@ export interface InstalledContribution {
   outcome: 'added' | 'identical';
   method: { key: string; version: string; status: MethodStatus | 'missing'; projectCount: number } | null;
   template: { templateId: string; name: string; archived: boolean; exists: boolean } | null;
+  /**
+   * Pack d'éléments apporté (ajout, mission 4) : clé, version et présence dans la bibliothèque. Un pack n'est ni mis
+   * hors service ni retiré par l'extension (la bibliothèque des packs n'a pas de retrait) ; absent ou `null` sinon.
+   */
+  pack?: { key: string; version: string; exists: boolean } | null;
   /** Mise hors service par la désactivation de l'extension (sera remise en service à la réactivation). */
   disabledByExtension: boolean;
 }
