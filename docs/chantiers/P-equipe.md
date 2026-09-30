@@ -51,7 +51,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:29Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « L'étape « Jetons des comptes » de l'assistant doit-elle aussi proposer la révocation (`sync.revokeAccountToken`), ou cet écran revient-il à K ? »
 - Contexte : le titre de la fiche cite C7 (a) à (c), la mission ne cite que l'émission ; NOUVEAU-V7-05 demande de préciser qui a l'écran « révoquer un jeton ».
@@ -65,7 +65,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:29Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « La coordination pré-câble-t-elle un emplacement d'accueil (par exemple `welcomeActions` dans `FeatureModule`, rendu par `Welcome.tsx`) pour y placer `JoinWizard` ? »
 - Contexte : un second poste n'a souvent aucun espace ouvert ; aujourd'hui l'assistant n'est que dans la section « Mise en place de l'équipe » (espace ouvert requis). `JoinWizard` ne dépend d'aucun espace ouvert (il appelle seulement `sync.profiles`, `shell.chooseDirectory` et `sync.join`) : il peut être rendu tel quel dans un tel emplacement. À vérifier : `sync.join` sans espace ouvert (le code du module le prévoit, `previous = null`).
@@ -79,7 +79,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:29Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « Confirmez-vous que l'écran de O sera la section de clé `hosting`, et que O affiche lui-même le jeton d'amorçage au démarrage (la personne le saisit ensuite à l'étape 4 de l'assistant) ? »
 - Contexte : choix réversible pris (ADR-P1 point 3) : l'assistant affiche « Ouvrir l'hébergement du point » seulement si une section `hosting` est déclarée au registre ; sinon il dit que le lancement sur ce poste n'est pas encore disponible. Le contrat `hosting.*` est vide à `7644a5a`.
@@ -93,12 +93,40 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit e9f569c — 2026-09-30T19:05Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit e9f569c — 2026-09-30T18:49Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « K peut-il faire rendre à `sync.revokeAccountToken` la valeur `revoked` du point, au lieu de `true` en dur ? »
 - Contexte : `src/backend/modules/sync/service.ts:932` (K) rend `{ accountId, revoked: true }` ; le point rend `revoked: false` quand aucun jeton actif n'existait (`src/backend/sync-server/authority.ts:324-333`). Constaté par l'e2e de P : une seconde révocation affiche « révoqué » alors que rien ne l'était. L'interface de P affiche déjà les deux cas selon la valeur rendue.
 - Options : (1) K lit le corps de la réponse du point ; (2) rien (message toujours « révoqué »).
 - Bloqué : rien (la révocation elle-même fonctionne : le point refuse le jeton ensuite, vérifié par l'e2e).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### P-8 — Presse-papiers refusé par le shell : méthode `shell.*` pour copier et effacer un secret ?
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (commit de la relance MC11, voir journal) — 2026-09-30T21:51Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « La coordination ajoute-t-elle au contrat `shell` une copie d'un texte dans le presse-papiers et son effacement conditionnel (effacer seulement si le presse-papiers contient encore ce texte), par le module `clipboard` d'Electron ? »
+- Contexte : dans l'application, `navigator.clipboard.writeText` et `readText` sont refusés (« Write permission denied », vérifié le 2026-09-30 par un e2e jetable : la politique de permissions n'accorde que le micro). Le bouton « Copier le jeton » de P ne copiait donc rien ; il est retiré (choix réversible, à revoir) : sélection du jeton en un clic et copie au clavier, avertissement sur le presse-papiers (MC10-P-6). Même appel chez O (`src/renderer/features/hosting/HostingPage.tsx:45`), probablement sans effet lui aussi.
+- Options : (1) `shell.copySecret({ text })` et `shell.clearClipboardIf({ text })` ; (2) autoriser `clipboard-sanitized-write` dans la politique de permissions ; (3) rien (copie au clavier).
+- Bloqué : le bouton de copie et l'effacement à la fermeture.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### P-9 — `sync.join` : échec de `setToken` après l'ouverture de l'espace rejoint, message incomplet (fichier de K)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (commit de la relance MC11, voir journal) — 2026-09-30T21:51Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « K peut-il placer `s.configure` / `s.setToken` dans le bloc qui complète le message (« l'espace rejoint a été créé et ouvert … mais ce poste n'est pas inscrit ») ? »
+- Contexte : `src/backend/modules/sync/index.ts` (K) : seul `register` est dans ce bloc. Constaté par l'e2e de P depuis l'accueil : sans coffre, `sync.join` échoue avec le seul message du chiffrement des secrets, alors que l'espace rejoint est ouvert et qu'aucun compte n'est choisi. P notifie le message (il reste lisible après le changement d'espace) mais ne peut pas le compléter sans recopier une règle.
+- Options : (1) K étend le bloc ; (2) rien.
+- Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
@@ -129,6 +157,13 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    l'accueil, P-2). Nom par défaut du dossier : « Espace d'équipe » dans le dossier choisi.
 6. **Sauvegarde** : nom proposé `<espace>-avant-equipe-<date>.posbackup` ; filtre de fichier recopié (une ligne) faute
    de pouvoir importer `features/backup` (frontières).
+8. **Accueil** (MC11-P-2) : `welcomeActions: [{ key: 'team-join', order: 10 }]` rend `JoinWizard where="welcome"` ;
+   texte sans la phrase sur l'espace ouvert. Libellé « Dossier où placer l'espace rejoint » : ne contient pas
+   « Dossier de l'espace » de l'accueil (sélecteurs e2e par sous-chaîne, 78 usages). Un échec de `sync.join` est aussi
+   notifié (il reste lisible quand l'espace rejoint remplace l'écran).
+9. **Presse-papiers** (MC10-P-6, P-8) : aucun bouton de copie (accès refusé par le shell) ; jeton sélectionnable en un
+   clic, avertissement écrit.
+10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
 
@@ -137,7 +172,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
 - 2026-09-30T15:14Z : **LIV-20260930-LANCE-P reçu** (session de P). Base vérifiée : branche `claude/chantier-p-equipe`
   créée depuis `origin/claude/cool-curie-c6snmd` = `7644a5a` (tête vérifiée par `git log`).
-- 2026-09-30T15:55Z : **fait** — section « Mise en place de l'équipe » (`src/renderer/features/team-setup/**` :
+- 2026-09-30T15:29Z : **fait** — section « Mise en place de l'équipe » (`src/renderer/features/team-setup/**` :
   `TeamSetupPage.tsx`, `PromoteWizard.tsx`, `JoinWizard.tsx`, `validation.ts`, `team-setup.css`, `index.tsx`) ;
   e2e `tests/e2e/team-setup.spec.ts` (point réel lancé par le test en mode autorité, état initial = sauvegarde faite
   par l'assistant). ADR-P1 proposée ; questions P-1 (révocation), P-2 (accueil), P-3 (écran de O).
@@ -156,7 +191,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   **Pour la coordination** : `STATUS.md` (UC-42, C7 (a) à (c)) à corriger à l'intégration ; texte de l'écran du point
   de K (« émettre un jeton ne se fait que par l'API ») devenu inexact (moment B de K, NOUVEAU-V7-05).
   **Reste à faire** : suites de P-1 à P-3 ; fusion de la dernière coordination et compte rendu final.
-- 2026-09-30T16:25Z : fusion de `origin/claude/cool-curie-c6snmd` (`7aa9666`) dans la branche (commit `4c1eab9`), sans
+- 2026-09-30T15:38Z : fusion de `origin/claude/cool-curie-c6snmd` (`7aa9666`) dans la branche (commit `4c1eab9`), sans
   conflit ; `npm run verify` relancé sur l'assemblage : **vert** (vitest 156 fichiers réussis, 1 ignoré ; 1 886 tests
   réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré, dont `team-setup.spec.ts`).
 
@@ -175,20 +210,36 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   sans espace ouvert non fait (P-2) ; lancement d'un point sur ce poste : renvoi à O, écran absent (P-3) ; fichiers non
   synchronisés (limite affichée par l'assistant).
 - **Questions ouvertes** : P-1, P-2, P-3.
-- 2026-09-30T18:45Z : **LIV-20260930-1845-P reçu** (déclencheur de la coordination, reçu à 18:39:20Z). Réponses P-1 à
+- 2026-09-30T18:49Z : **LIV-20260930-1845-P reçu** (déclencheur de la coordination, reçu à 18:39:20Z). Réponses P-1 à
   P-3 consignées ; fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`) sans conflit ; `welcomeActions` pas encore
   présent à `09cba6d` : P-2 attend l'assemblage suivant.
-- 2026-09-30T19:10Z : **fait** — révocation des jetons de compte (P-1) dans l'étape 4 ; e2e complété (annulation sans
+- 2026-09-30T18:49Z : **fait** — révocation des jetons de compte (P-1) dans l'étape 4 ; e2e complété (annulation sans
   effet, révocation confirmée, le point refuse ensuite le jeton de Bob sur `/v1/health`, nouveau jeton émis).
   Constat P-4 (fichier de K). **Vérifié** : e2e `team-setup.spec.ts` réussi ; `npm run verify` : voir la ligne suivante.
   **Reste** : P-2 (après l'assemblage avec `welcomeActions`, et vérification de `sync.join` sans espace ouvert), LK6-1.
-- 2026-09-30T19:15Z : `npm run verify` sur l'assemblage (`09cba6d` + P) : **vert** (vitest 156 fichiers réussis, 1 ignoré ;
+- 2026-09-30T18:49Z : `npm run verify` sur l'assemblage (`09cba6d` + P) : **vert** (vitest 156 fichiers réussis, 1 ignoré ;
   1 886 tests réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré).
   **Compte rendu de tour** — fait : révocation (P-1), fusion `09cba6d` ; vérifié : `verify` vert, e2e de P réussi ;
   reste : P-2 (après `welcomeActions`), P-4 (K), intégration de « Rejoindre » après LK6-1, Windows non vérifié.
-- 2026-09-30T19:40Z : **LIV-20260930-1905-P reçu** (déclencheur reçu à 18:55:09Z). **Fait** : l'e2e `team-setup.spec.ts`
+- 2026-09-30T19:03Z : **LIV-20260930-1905-P reçu** (déclencheur reçu à 18:55:09Z). **Fait** : l'e2e `team-setup.spec.ts`
   choisit son cas selon l'entrée de O dans le menu (« Point sur ce poste ») : présente → aucun message d'attente, le
   renvoi « Ouvrir l'hébergement du point » mène à la section de O ; absente → message d'attente, aucun renvoi.
   **Vérifié** : e2e réussi sur ma branche (cas « absente ») et dans un worktree jetable fusionnant
   `origin/claude/chantier-o-hebergement` (`2331c66`, cas « présente », fusion non poussée, worktree retiré) ;
   `npm run verify` sur ma branche : vert (1 886 tests réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré).
+- 2026-09-30T21:51Z : **LIV-20260930-2130-P reçu** (déclencheur à 21:38:22Z) ; assemblage `c893e7b` fusionné (avance rapide).
+  **Fait** : MC11-P-2 (« Rejoindre une équipe » dans `welcomeActions`, accueil sans espace ouvert), MC10-P-3 (texte
+  de « Rejoindre » selon l'emplacement et l'étape qui échoue), MC10-P-5 (types `password` et sous-dossier proposé par
+  « Choisir… » vérifiés par l'e2e), MC10-P-6 (bouton de copie retiré : presse-papiers refusé par le shell, P-8), MC10-P-7
+  (bornes tirées du refus de zod), MC11-P-1 (heures corrigées : 15:50Z, 15:55Z, 16:25Z, 18:45Z, 19:05Z, 19:10Z, 19:15Z,
+  19:40Z remplacées par l'heure réelle des commits qui les contiennent, 15:29Z, 15:38Z, 18:49Z, 19:03Z ; les heures
+  d'origine étaient estimées, pas lues par `date -u` : erreur de restitution). Questions P-8, P-9.
+  **Vérifié** (heures lues par `date -u`) : e2e `team-setup.spec.ts` réussi, dont « Rejoindre » depuis l'accueil
+  d'un second profil : refus du jeton révoqué, puis état téléchargé, restauré et ouvert (espace « Équipe »), échec
+  suivant du coffre notifié ; `npm run verify` terminé à 21:51Z : **vert** (vitest 2 120 tests réussis, 29 ignorés ;
+  e2e 89 réussis) ; `node scripts/controle/check-overlaps.mjs --chantier P` (après `git fetch --all --prune`) :
+  0 bloquant nouveau, 0 connu ; 3 « à examiner » (ligne `TECH.precablage-vague7` sur `team-setup/index.tsx`, cédé à
+  P selon NOUVEAU-V7-15 ; UC-36 et UC-42 partagés sans découpage au registre) ; verdict « vérification incomplète »
+  (chantiers clos sans base commune).
+  **Limites** : coffre indisponible (inscription après « Rejoindre » non exercée) ; Windows non vérifié.
+  **Reste** : P-4 (K), P-8, P-9.
