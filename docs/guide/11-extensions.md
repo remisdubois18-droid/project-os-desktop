@@ -1,0 +1,89 @@
+# 11. Extensions
+
+Cas d’usage : UC-38. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
+| Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
+| Extensions qui exécutent du code : inspection, signature, accords de permissions | Intégré sous Linux (e2e `extensions-code.spec.ts`, `extensions-x3.spec.ts`, `extensions-schedule.spec.ts`, `extensions-apply.spec.ts`) |
+| Exécution isolée du code | Intégré sous Linux (vérifié hors de l’écran, en utilisateur non root) ; **non activée sous Windows** (refus explicite) |
+| Avertissement au moment des écritures d’une extension (R-36) | **Conçu, non disponible** (« à faire » dans `STATUS.md`) |
+
+Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
+
+## Installer une extension de contenu
+
+Une extension de contenu apporte des méthodes et des modèles de documents, sans code.
+
+1. Section **Extensions** du menu latéral, **Installer une extension…**, puis **Parcourir…** (fichier `.posext`).
+2. L’application inspecte le fichier **sans rien écrire** et affiche un **Rapport d’inspection** : nom, version,
+   « Permissions demandées : aucune », « Code exécutable : aucun signalé », contenu ajouté.
+
+![Rapport d’inspection](images/extensions-02-inspection.webp)
+
+3. **Installer l’extension**. Elle apparaît « Active » ; ses méthodes portent la mention « Issue de l’extension … ».
+
+![Extension installée](images/extensions-03-installee.webp)
+
+Une extension de contenu qui contiendrait du code, un script ou un modèle à macros est **refusée dès l’inspection** :
+le bouton d’installation reste désactivé.
+
+![Extension de contenu refusée : code signalé](images/extensions-01-refus-code.webp)
+
+La méthode apportée se choisit ensuite dans l’assistant **Nouveau projet**, comme les autres.
+
+## Désactiver ou désinstaller
+
+Dans **Détails de …** :
+
+- **Désactiver…** (avec un **Motif**) : la méthode n’est plus proposée pour les nouveaux projets ; les projets
+  existants restent intacts. La désactivation est réversible.
+- **Désinstaller…** : « Aucune méthode, version, modèle ni donnée n’est retiré ». Les éléments restent disponibles.
+
+![Extension désinstallée, éléments conservés](images/extensions-04-desinstallee.webp)
+
+Chaque opération est inscrite au **Journal**.
+
+## Créer une extension depuis l’espace
+
+**Créer une extension…** : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
+**Identifiant** et un **Fichier de destination**, puis **Créer le fichier**. Les métadonnées identifiantes des modèles
+sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application vous invite à relire le contenu visible
+(texte, en-têtes, images) avant de partager.
+
+## Extensions qui exécutent du code
+
+> **Intégré sous Linux, non activé sous Windows.** Sur un poste où aucun environnement isolé n’est vérifié,
+> l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous viennent d’un environnement de test
+> où c’est le cas.
+
+À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
+**permissions demandées**. Vous accordez chaque permission une à une, avec sa **Portée** (tout l’espace, un projet, un
+type d’objet) ; l’installation reste impossible tant que la portée n’est pas choisie. Une extension non signée exige
+une case d’acceptation supplémentaire.
+
+![Accord des permissions](images/extensions-code-01-accord.webp)
+
+Permissions possibles, telles que les écrans les présentent :
+
+- **Lire des données** (dans la portée accordée) ;
+- **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
+- **Lire un fichier choisi** : chaque fichier est choisi par vous ;
+- **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
+- **Planification** : exécutions à intervalle (30 minutes au moins dans le parcours testé) ;
+- **Appliquer sans confirmation** (`data.apply`) : un avertissement rappelle que tout ce que l’extension reçoit du
+  réseau, y compris la réponse d’un assistant (IA), pourrait être appliqué sans confirmation.
+
+![Avertissement avant l’accord data.apply](images/extensions-apply-01-avertissement.webp)
+
+Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé dans l’« Activité de l’extension ».
+
+![Exécution refusée sans environnement isolé](images/extensions-code-02-echec-explicite.webp)
+
+La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
+
+![Politique de l’espace](images/extensions-x3-02-politique.webp)
+
+Lors d’une mise à jour, les accords à reconduire sont listés ; un accord `data.apply` est retiré si la nouvelle
+version relaie une IA.

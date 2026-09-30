@@ -1,0 +1,63 @@
+# 2. Espace de travail et sauvegarde
+
+Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
+| Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
+| Mise à jour d’un ancien espace avec sauvegarde de sécurité — UC-03 | Vérifié sous Linux (e2e `opening-progress.spec.ts`) |
+| Sauvegarder, vérifier, restaurer à l’identique ou comme copie — UC-03 | Vérifié sous Linux (e2e `resilience.spec.ts`) |
+| Nom de fichier réservé par Windows dans une sauvegarde | Refus expliqué sous Windows : **Windows non vérifié** |
+
+## L’espace de travail
+
+Un **espace** est un dossier de votre PC qui contient tous vos projets, méthodes, documents et l’historique. Il
+fonctionne sans réseau.
+
+- À chaque démarrage, l’application **rouvre le dernier espace utilisé**.
+- **Changer d’espace** (menu latéral) affiche les **Espaces récents** et permet d’ouvrir un autre dossier (**Chemin
+  d’un espace existant**, puis **Ouvrir**). Un dossier qui ne contient pas d’espace est refusé avec un message.
+- Un espace s’utilise **par une seule personne à la fois**. S’il est resté ouvert sur un autre poste (par exemple
+  après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
+  de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans
+  blocage.
+
+![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
+
+- Quand une nouvelle version de l’application doit **mettre à jour** un espace ancien, elle crée d’abord une
+  **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’espace »). Vous pouvez **Annuler
+  l’ouverture** : rien n’est modifié.
+
+![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
+
+## Sauvegarder
+
+Menu **Sauvegarde et restauration**, **Créer une sauvegarde…**, choisissez l’emplacement (hors du dossier de
+l’espace). L’application vérifie la sauvegarde aussitôt : « Sauvegarde créée et vérifiée ».
+
+![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
+
+**Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Un fichier qui n’est pas
+une sauvegarde Project OS, tronqué ou altéré est refusé sans rien laisser. Les sauvegardes ne sont **jamais purgées**
+automatiquement.
+
+## Restaurer
+
+Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
+**Parcourir…**, puis choisissez le **Dossier du nouvel espace** et le mode :
+
+- **Comme copie** (proposé par défaut) : nouvel identifiant d’espace et nom distinct (par exemple « … (copie) ») ;
+  l’historique est conservé et la restauration est inscrite au journal ;
+- **À l’identique** : l’espace est restitué tel qu’il était.
+
+![Restaurer une sauvegarde](images/a-02-restauration.webp)
+
+**Ouvrir l’espace restauré** : projets, versions, relations et historique sont présents.
+
+![Restauration comme copie tracée au journal](images/a-04-restauration-copie.webp)
+
+## Exporter
+
+L’export lisible (JSON) de l’espace et l’export du journal en CSV sont décrits dans `STATUS.md` (UC-03, UC-37) ; le
+journal est présenté au [chapitre 14](14-historique.md).
