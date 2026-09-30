@@ -159,6 +159,23 @@ export const syncChoicesSchema = z.strictObject({
 });
 export type SyncChoices = z.infer<typeof syncChoicesSchema>;
 
+/** Serveur de messagerie : jamais de mot de passe ici (coffre du poste). */
+export const MAIL_SECURITIES = ['tls', 'starttls', 'none'] as const;
+const mailServerSchema = z.strictObject({
+  host: z.string().trim().min(1).max(255),
+  port: z.number().int().min(1).max(65535),
+  security: z.enum(MAIL_SECURITIES),
+  username: z.string().trim().max(320),
+  /** Accord explicite pour une liaison en clair vers un autre poste. */
+  allowInsecure: z.boolean().optional(),
+});
+const mailSendInput = {
+  id: idSchema,
+  to: z.array(z.string().trim().min(3).max(320)).min(1).max(50),
+  subject: z.string().trim().min(1).max(500),
+  body: z.string().min(1).max(200_000),
+};
+
 export const connectorsParams = {
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
   'connectors.list': z.strictObject({ projectId: idSchema.optional(), includeArchived: z.boolean().optional() }).optional(),
@@ -219,6 +236,29 @@ export const connectorsParams = {
   'connectors.syncs': z.strictObject({ connectionId: idSchema }),
   /** Détail d'une synchronisation : lignes, changements, conflits et choix, erreurs. */
   'connectors.getSync': z.strictObject({ id: idSchema }),
+
+  /* Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, messages → propositions à valider, envoi confirmé. */
+  'connectors.mailAccounts': z.strictObject({ projectId: idSchema.optional() }).optional(),
+  'connectors.mailCreate': z.strictObject({
+    projectId: idSchema,
+    label: z.string().trim().min(1).max(200),
+    imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }),
+    smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
+  }),
+  'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
+  /** Mot de passe (d'application) du compte, commun à IMAP et SMTP, dans le coffre du poste ; refus sans chiffrement. */
+  'connectors.mailSetSecret': z.strictObject({ id: idSchema, secret: z.string().min(1).max(4000) }),
+  /** Test explicite : liaison, identification, boîte ouverte en lecture seule, présentation SMTP. Rien n'est lu ni envoyé. */
+  'connectors.mailTest': z.strictObject({ id: idSchema }),
+  /** Derniers messages de la boîte (lecture seule : rien n'est marqué lu, déplacé ni supprimé). */
+  'connectors.mailMessages': z.strictObject({ id: idSchema, limit: z.number().int().min(1).max(200).optional() }),
+  /** Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. */
+  'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional() }),
+  /** Aperçu exact de l'envoi (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.mailSend`. */
+  'connectors.mailPreviewSend': z.strictObject(mailSendInput),
+  /** Envoi confirmé : accord explicite et empreinte de l'aperçu ; trace sans le texte (empreinte et taille). */
+  'connectors.mailSend': z.strictObject({ ...mailSendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  'connectors.mailSends': z.strictObject({ id: idSchema }),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -480,6 +520,84 @@ export interface ConnectorsResults {
   'connectors.apply': ConnectorSyncDetail;
   'connectors.syncs': ConnectorSync[];
   'connectors.getSync': ConnectorSyncDetail;
+  'connectors.mailAccounts': MailAccount[];
+  'connectors.mailCreate': MailAccount;
+  'connectors.mailArchive': MailAccount;
+  'connectors.mailSetSecret': MailAccount;
+  'connectors.mailTest': ConnectorRemoteTest;
+  'connectors.mailMessages': MailListing;
+  'connectors.mailPropose': MailProposalResult;
+  'connectors.mailPreviewSend': MailSendPreview;
+  'connectors.mailSend': MailSendTrace;
+  'connectors.mailSends': MailSendTrace[];
+}
+
+export interface MailServerSummary {
+  host: string;
+  port: number;
+  security: (typeof MAIL_SECURITIES)[number];
+  username: string;
+  allowInsecure: boolean;
+}
+
+export interface MailAccount {
+  id: string;
+  projectId: string;
+  label: string;
+  imap: MailServerSummary & { mailbox: string };
+  smtp: (MailServerSummary & { from: string }) | null;
+  hasSecret: boolean;
+  rev: number;
+  createdAt: string;
+  createdBy: string;
+  archivedAt: string | null;
+}
+
+export interface MailMessageSummary {
+  /** Clé stable du message (`<uidvalidity>/<uid>`). */
+  key: string;
+  from: string;
+  subject: string;
+  date: string | null;
+  size: number;
+  /** Début du texte (au plus 600 caractères), jamais conservé par Project OS sauf dans une proposition validée. */
+  snippet: string;
+  /** Proposition déjà créée à partir de ce message. */
+  proposalId: string | null;
+}
+
+export interface MailListing {
+  mailbox: string;
+  messages: MailMessageSummary[];
+}
+
+export interface MailProposalResult {
+  proposalId: string;
+  key: string;
+}
+
+export interface MailSendPreview {
+  destination: string;
+  from: string;
+  to: string[];
+  subject: string;
+  /** Message exact tel qu'il serait remis au serveur (en-têtes et texte encodé). */
+  message: string;
+  size: number;
+  fingerprint: string;
+}
+
+export interface MailSendTrace {
+  id: string;
+  accountId: string;
+  at: string;
+  by: string;
+  recipients: string[];
+  subject: string;
+  bodySha256: string;
+  size: number;
+  outcome: 'sent' | 'failed';
+  error: string | null;
 }
 
 export type ConnectorsApi = ModuleApi<typeof connectorsParams, ConnectorsResults>;

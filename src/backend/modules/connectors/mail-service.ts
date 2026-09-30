@@ -1,0 +1,330 @@
+/**
+ * Connecteur de messagerie IMAP/SMTP (mission 4 (b) ; catalogue `imap-smtp`) : compte de messagerie d'un projet.
+ *
+ * - **Lecture seule** (IMAP) : les derniers messages de la boîte choisie sont lus à la demande (`EXAMINE`,
+ *   `BODY.PEEK`) : rien n'est marqué lu, déplacé ni supprimé ; leur texte n'est jamais conservé par Project OS.
+ * - **Message → proposition** : un message devient une proposition d'objet (action, décision…) **à valider par un
+ *   humain** (D-08), au nom du compte qui la demande ; la source reprend l'expéditeur, l'objet, la date et le début du
+ *   texte ; un message n'est proposé qu'une fois (clé `<uidvalidity>/<uid>`).
+ * - **Envoi confirmé** (SMTP) : aperçu exact (message tel qu'il sera remis), puis envoi avec accord explicite et
+ *   empreinte de l'aperçu ; trace immuable sans le texte (destinataires, objet, empreinte, taille).
+ * - Mot de passe (d'application) commun aux deux serveurs, dans le coffre du poste, lié aux serveurs et à
+ *   l'identifiant ; jamais dans l'espace ni dans un message d'erreur.
+ */
+import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
+import { findType } from '../../../core/domain/method-model';
+import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret } from '../../../core/providers/secret-binding';
+import { scrubSecrets } from '../../../core/providers/transport';
+import type { SecretStore } from '../../app/secrets';
+import { checksumOf, sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { requireRev } from '../core/errors';
+import { buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+
+export const MAIL_ENTITY = 'mail_account';
+const secretKey = (id: string) => `connectors/mail-${id}`;
+
+type ImapConfig = MailServer & { mailbox: string };
+type SmtpConfig = MailServer & { from: string };
+
+interface AccountRow {
+  id: string;
+  project_id: string;
+  label: string;
+  imap: string;
+  smtp: string | null;
+  rev: number;
+  created_at: string;
+  created_by: string;
+  archived_at: string | null;
+}
+
+interface SendRow {
+  id: string;
+  account_id: string;
+  at: string;
+  by_name: string;
+  recipients: string;
+  subject: string;
+  body_sha256: string;
+  size: number;
+  outcome: 'sent' | 'failed';
+  error: string | null;
+}
+
+const originOf = (imap: ImapConfig, smtp: SmtpConfig | null) => `mail:${imap.host}:${imap.port}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
+
+export class MailService {
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly secrets: SecretStore,
+  ) {}
+
+  private row(id: string): AccountRow {
+    const r = this.s.db.get<AccountRow>('SELECT * FROM connector_mail_accounts WHERE id = ?', id);
+    if (!r) throw new PosError('NOT_FOUND', 'Compte de messagerie introuvable.');
+    return r;
+  }
+
+  private imapOf(r: AccountRow): ImapConfig {
+    return parseJson<ImapConfig>(r.imap, { host: '', port: 0, security: 'tls', username: '', mailbox: 'INBOX' });
+  }
+
+  private smtpOf(r: AccountRow): SmtpConfig | null {
+    return parseJson<SmtpConfig | null>(r.smtp ?? 'null', null);
+  }
+
+  private stored(id: string): string | null {
+    try {
+      return this.secrets.get(secretKey(id));
+    } catch {
+      return null;
+    }
+  }
+
+  private secretOf(r: AccountRow): string | null {
+    const b = readBoundSecret(this.stored(r.id), originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username);
+    if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return b.secret;
+  }
+
+  private scrub(id: string, text: string): string {
+    return scrubSecrets(text, [rawSecret(this.stored(id))]);
+  }
+
+  private toAccount(r: AccountRow): MailAccount {
+    const i = this.imapOf(r);
+    const sm = this.smtpOf(r);
+    const server = (x: MailServer) => ({ host: x.host, port: x.port, security: x.security, username: x.username, allowInsecure: !!x.allowInsecure });
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      label: r.label,
+      imap: { ...server(i), mailbox: i.mailbox },
+      smtp: sm ? { ...server(sm), from: sm.from } : null,
+      hasSecret: readBoundSecret(this.stored(r.id), originOf(i, sm), i.username).state === 'ok',
+      rev: Number(r.rev),
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      archivedAt: r.archived_at,
+    };
+  }
+
+  private record(r: AccountRow, action: string, summary: string, data: Record<string, unknown> = {}): void {
+    this.s.record({ projectId: r.project_id, entityKind: MAIL_ENTITY, entityId: r.id, action, data: { ref: 'Messagerie', title: r.label, summary, ...data } });
+  }
+
+  list(p: { projectId?: string | undefined } = {}): MailAccount[] {
+    const rows = p.projectId
+      ? this.s.db.all<AccountRow>('SELECT * FROM connector_mail_accounts WHERE project_id = ? ORDER BY created_at', p.projectId)
+      : this.s.db.all<AccountRow>('SELECT * FROM connector_mail_accounts ORDER BY created_at');
+    return rows.map((r) => this.toAccount(r));
+  }
+
+  create(p: { projectId: string; label: string; imap: ImapConfig; smtp?: SmtpConfig | undefined }): MailAccount {
+    const imap: ImapConfig = { ...p.imap, host: p.imap.host.trim(), username: p.imap.username.trim(), mailbox: p.imap.mailbox.trim() };
+    const smtp: SmtpConfig | null = p.smtp ? { ...p.smtp, host: p.smtp.host.trim(), username: p.smtp.username.trim(), from: p.smtp.from.trim() } : null;
+    const issues = [...mailServerProblems(imap, 'IMAP'), ...(smtp ? mailServerProblems(smtp, 'SMTP') : [])];
+    if (/[\r\n"]/.test(imap.mailbox)) issues.push('IMAP : nom de boîte invalide.');
+    if (smtp && !validAddress(smtp.from)) issues.push('SMTP : adresse d’expéditeur invalide.');
+    if (issues.length) throw new PosError('VALIDATION', 'Le compte de messagerie est incomplet ou invalide.', issues.map((message) => ({ message })));
+    const id = newId();
+    this.s.tx(() => {
+      const project = this.s.projects.get(p.projectId);
+      this.s.projects.assertWritable(project);
+      const now = this.s.now();
+      this.s.db.run(
+        'INSERT INTO connector_mail_accounts (id, project_id, label, imap, smtp, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
+        id,
+        p.projectId,
+        p.label.trim(),
+        JSON.stringify(imap),
+        smtp ? JSON.stringify(smtp) : null,
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+      );
+      this.record(this.row(id), 'created', `Compte de messagerie « ${p.label.trim()} » (${imap.host}, boîte « ${imap.mailbox} »${smtp ? `, envoi par ${smtp.host}` : ''}) : lecture seule, aucun message lu`);
+    });
+    return this.toAccount(this.row(id));
+  }
+
+  archive(p: { id: string; rev: number }): MailAccount {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est déjà retiré.');
+      this.s.db.run('UPDATE connector_mail_accounts SET archived_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, r.id);
+      this.record(r, 'archived', `Compte de messagerie « ${r.label} » retiré (mot de passe effacé du coffre du poste ; trace conservée)`);
+    });
+    try {
+      this.secrets.delete(secretKey(p.id));
+    } catch {
+      /* coffre illisible : le compte reste retiré, le secret ne sert plus */
+    }
+    return this.toAccount(this.row(p.id));
+  }
+
+  setSecret(p: { id: string; secret: string }): MailAccount {
+    const r = this.row(p.id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est retiré.');
+    // Refus explicite si le poste ne chiffre pas : jamais écrit en clair ; lié aux serveurs et à l'identifiant.
+    this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username));
+    this.s.tx(() => this.record(r, 'secret_set', `Mot de passe du compte « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)`));
+    return this.toAccount(r);
+  }
+
+  private active(id: string): AccountRow {
+    const r = this.row(id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est retiré.');
+    return r;
+  }
+
+  async test(id: string): Promise<ConnectorRemoteTest> {
+    const r = this.active(id);
+    const at = this.s.now();
+    const steps: ConnectorRemoteTest['steps'] = [];
+    const imap = this.imapOf(r);
+    const smtp = this.smtpOf(r);
+    try {
+      const secret = this.secretOf(r);
+      if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
+      const { count } = await imapProbe(imap, secret, imap.mailbox);
+      steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${count} message(s)) ; aucun message lu.` });
+      if (smtp) {
+        await smtpProbe(smtp, smtp.username ? secret : null);
+        steps.push({ label: 'SMTP', ok: true, detail: 'Serveur d’envoi joint et identification acceptée ; aucun message envoyé.' });
+      }
+    } catch (e) {
+      steps.push({ label: steps.length ? 'SMTP' : 'IMAP', ok: false, detail: this.scrub(r.id, errorMessages(e).join(' ')) });
+    }
+    const failed = steps.find((x) => !x.ok);
+    return { ok: !failed, at, steps, error: failed ? failed.detail : null };
+  }
+
+  async messages(p: { id: string; limit?: number | undefined }): Promise<MailListing> {
+    const r = this.active(p.id);
+    const imap = this.imapOf(r);
+    const secret = this.secretOf(r);
+    if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
+    let listed;
+    try {
+      listed = await imapList(imap, secret, imap.mailbox, p.limit ?? 30);
+    } catch (e) {
+      throw PosError.is(e) ? new PosError(e.code, this.scrub(r.id, e.message)) : e;
+    }
+    const proposed = new Map(this.s.db.all<{ message_key: string; proposal_id: string }>('SELECT message_key, proposal_id FROM connector_mail_proposals WHERE account_id = ?', r.id).map((x) => [x.message_key, x.proposal_id]));
+    return {
+      mailbox: imap.mailbox,
+      messages: listed.messages.map((m) => {
+        const key = `${listed.uidValidity}/${m.uid}`;
+        return { key, from: m.from, subject: m.subject, date: m.date, size: m.size, snippet: m.snippet, proposalId: proposed.get(key) ?? null };
+      }),
+    };
+  }
+
+  async propose(p: { id: string; key: string; targetTypeKey: string; title?: string | undefined }): Promise<MailProposalResult> {
+    const r = this.active(p.id);
+    if (this.s.db.get('SELECT 1 FROM connector_mail_proposals WHERE account_id = ? AND message_key = ?', r.id, p.key)) {
+      throw new PosError('CONFLICT', 'Ce message a déjà été proposé : voyez l’onglet « Propositions » du projet.');
+    }
+    // Relecture du message au moment de la demande : jamais une copie gardée.
+    const listing = await this.messages({ id: p.id, limit: 200 });
+    const m = listing.messages.find((x) => x.key === p.key);
+    if (!m) throw new PosError('NOT_FOUND', 'Message introuvable dans la boîte (retiré, ou boîte réinitialisée) : relisez la liste.');
+    const project = this.s.projects.get(r.project_id);
+    this.s.projects.assertWritable(project);
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, p.targetTypeKey);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${p.targetTypeKey} » n’existe pas dans la méthode du projet.`);
+    const title = (p.title ?? m.subject).trim() || '(message sans objet)';
+    const actor = this.s.actor;
+    const opId = newId();
+    let proposalId = '';
+    this.s.runServiceOperation({ kind: 'connector', operationId: opId, accountId: actor.id, accountName: actor.name, label: `Messagerie « ${r.label} »` }, () =>
+      this.s.tx(() => {
+        const created = this.s.proposals.create({
+          projectId: r.project_id,
+          sourceKind: 'mail',
+          sourceId: null,
+          sourceExcerpt: `Message de ${m.from || '(expéditeur inconnu)'}${m.date ? ` du ${m.date.slice(0, 10)}` : ''}, objet « ${m.subject || '(sans objet)'} »${m.snippet ? ` — « ${m.snippet.slice(0, 300)} »` : ''}`,
+          targetTypeKey: type.key,
+          payload: { title, fields: {} },
+        });
+        proposalId = created.id;
+        this.s.db.run('INSERT INTO connector_mail_proposals (account_id, message_key, proposal_id, at, by_name) VALUES (?, ?, ?, ?, ?)', r.id, p.key, created.id, this.s.now(), actor.name);
+        this.record(r, 'proposed', `Message « ${m.subject || '(sans objet)'} » proposé comme « ${title} » (${type.label}) : à valider, aucun objet créé`, { proposalId: created.id });
+      }),
+    );
+    return { proposalId, key: p.key };
+  }
+
+  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string }, stamp: { date: string; messageId: string }): { smtp: SmtpConfig; mail: OutgoingMail } {
+    const smtp = this.smtpOf(r);
+    if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
+    const to = p.to.map((x) => x.trim());
+    const bad = to.filter((x) => !validAddress(x));
+    if (bad.length) throw new PosError('VALIDATION', `Adresse(s) invalide(s) : ${bad.join(', ')}. Rien n’a été envoyé.`);
+    if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
+    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId } };
+  }
+
+  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string }): { date: string; messageId: string } {
+    // Horodatage et identifiant stables pour un même contenu dans la minute : l'aperçu et l'envoi remettent le même message.
+    const minute = this.s.now().slice(0, 16) + ':00.000Z';
+    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute }).slice(0, 24);
+    const domain = (this.smtpOf(r)?.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
+    return { date: minute, messageId: `<${h}@${domain}>` };
+  }
+
+  previewSend(p: { id: string; to: string[]; subject: string; body: string }): MailSendPreview {
+    const r = this.active(p.id);
+    const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
+    const message = buildMessage(mail);
+    return {
+      destination: `${smtp.host}:${smtp.port}`,
+      from: mail.from,
+      to: mail.to,
+      subject: mail.subject,
+      message,
+      size: Buffer.byteLength(message, 'utf8'),
+      fingerprint: checksumOf({ account: [r.id, r.rev], smtp, message }),
+    };
+  }
+
+  async send(p: { id: string; to: string[]; subject: string; body: string; fingerprint: string; consent: true }): Promise<MailSendTrace> {
+    const preview = this.previewSend(p);
+    if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
+    const r = this.active(p.id);
+    const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
+    const secret = smtp.username ? this.secretOf(r) : null;
+    const id = newId();
+    const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
+    try {
+      await smtpSend(smtp, secret, mail);
+    } catch (e) {
+      const error = this.scrub(r.id, errorMessages(e).join(' '));
+      this.s.tx(() => {
+        this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'failed', error }));
+        this.record(r, 'send_failed', `Envoi « ${mail.subject} » à ${mail.to.length} destinataire(s) : échec (${error})`, { sendId: id });
+      });
+      throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
+    }
+    this.s.tx(() => {
+      this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'sent', error: null }));
+      this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, { sendId: id });
+    });
+    return this.sends(r.id).find((x) => x.id === id)!;
+  }
+
+  sends(id: string): MailSendTrace[] {
+    this.row(id);
+    return this.s.db
+      .all<SendRow>('SELECT * FROM connector_mail_sends WHERE account_id = ? ORDER BY at DESC, id DESC', id)
+      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error }));
+  }
+}
