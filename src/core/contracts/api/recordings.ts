@@ -160,8 +160,8 @@ export const recordingsParams = {
   /**
    * Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau.
    * Capture en cours : micro réarmé avant l'écriture. Capture en pause : morceau livré en retard par l'enregistreur (audio
-   * d'avant la pause) accepté sans réarmer le micro, **dans les 5 s qui suivent la pause** ; refusé au-delà (la capture
-   * reste en pause).
+   * d'avant la pause) accepté sans réarmer le micro : **tout morceau reçu dans les 5 s qui suivent la pause** (horloge du
+   * poste ; un écart négatif est refusé) ; refusé au-delà (la capture reste en pause).
    */
   'recordings.appendCapture': z.strictObject({
     captureId: idSchema,
