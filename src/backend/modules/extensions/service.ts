@@ -189,6 +189,8 @@ interface RunRow {
   refused: number;
   isolation: string | null;
   trigger: 'manual' | 'schedule' | 'panel';
+  /** Nœud du poste au lancement (MC10-N-2, migration `extensions.0006_station_data`) ; NULL hors inscription. */
+  node?: string | null;
 }
 
 interface CallRow {
@@ -1609,8 +1611,8 @@ export class ExtensionService {
     if (trigger === 'schedule') scheduled!.runId = runId;
     this.s.tx(() =>
       this.s.db.run(
-        "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger) VALUES (?, ?, ?, ?, ?, 'running', ?)",
-        runId, id, r.current_version, this.s.now(), who, trigger,
+        "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger, node) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
+        runId, id, r.current_version, this.s.now(), who, trigger, grantNodeFor(this.station),
       ),
     );
     // Politique de signature réappliquée à chaque exécution (elle a pu changer depuis l'installation).
@@ -1923,7 +1925,8 @@ export class ExtensionService {
     if (rows.length === 0) return null;
     const end = r.ended_at ?? this.s.now();
     const origins = this.grantRows(r.extension_id)
-      .filter((g) => g.permission === 'network.hosts' && grantOnStation(g.node, this.station) && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
+      // Accords du poste de l'exécution (son nœud enregistré), pas du poste courant (MC10-N-2).
+      .filter((g) => g.permission === 'network.hosts' && (g.node ?? null) === (r.node ?? null) && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
       .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
     for (const x of rows) {
