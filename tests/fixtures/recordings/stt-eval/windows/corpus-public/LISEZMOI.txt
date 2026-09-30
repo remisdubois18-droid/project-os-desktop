@@ -1,0 +1,3 @@
+Corpus public de réunions en français (facultatif, TW4-2) : fichiers audio (WAV, FLAC, OGG, MP3) et, pour chacun, sa
+transcription de référence (.txt, même nom). À n'utiliser que si la licence du corpus le permet (vérifiée par le
+chantier M à la source). Ce dossier n'est jamais versionné ni envoyé.
