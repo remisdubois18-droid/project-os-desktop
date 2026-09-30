@@ -269,3 +269,82 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
   };
 }
+
+/* ------------------------------------------------ Coût prévu dans les références (EC-55, UC-19) */
+
+/**
+ * Budget capturé dans une référence : totaux des seules mesures disponibles (les autres valent `null`, jamais 0) et
+ * enveloppe du projet si la méthode en déclare une. Aucun montant n'est calculé ni supposé au-delà de `computeBudget`.
+ * Types destinés au contrat (`BaselineComparison`, demande R-2 à la coordination) ; ils vivent ici en attendant.
+ */
+export interface BaselineBudgetSnapshot {
+  currency: string;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  envelope: { label: string; value: number | null } | null;
+}
+
+/** Écart d'une mesure entre la référence et l'état actuel ; `delta` seulement quand les deux montants existent. */
+export interface BaselineBudgetChange {
+  measure: BudgetMeasure | 'envelope';
+  label: string;
+  baseline: number | null;
+  current: number | null;
+  delta?: number;
+}
+
+/**
+ * Comparaison du budget. `baseline` vaut `null` si le budget n'était pas configuré à la capture ; `current` vaut `null`
+ * s'il ne l'est plus. Devises différentes : montants montés côte à côte, aucun écart calculé (`currencyChanged`).
+ */
+export interface BaselineBudgetComparison {
+  baseline: BaselineBudgetSnapshot | null;
+  current: BaselineBudgetSnapshot | null;
+  currencyChanged: boolean;
+  changes: BaselineBudgetChange[];
+}
+
+/** Budget à capturer : `null` quand la méthode du projet ne configure pas de budget (rien n'est inventé). */
+export function snapshotBudget(summary: BudgetSummary): BaselineBudgetSnapshot | null {
+  if (!summary.configured) return null;
+  const has = (k: BudgetMeasure) => summary.measures.find((m) => m.key === k)?.available ?? false;
+  return {
+    currency: summary.currency,
+    planned: has('planned') ? summary.totals.planned : null,
+    committed: has('committed') ? summary.totals.committed : null,
+    actual: has('actual') ? summary.totals.actual : null,
+    envelope: summary.envelope ? { label: summary.envelope.label, value: summary.envelope.value } : null,
+  };
+}
+
+/** Lecture tolérante d'un budget capturé (instantané JSON) : forme inattendue → `null`, jamais un montant supposé. */
+export function readBudgetSnapshot(value: unknown): BaselineBudgetSnapshot | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const amount = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  if (typeof v.currency !== 'string') return null;
+  const env = v.envelope as Record<string, unknown> | null | undefined;
+  return {
+    currency: v.currency,
+    planned: amount(v.planned),
+    committed: amount(v.committed),
+    actual: amount(v.actual),
+    envelope: env && typeof env === 'object' && typeof env.label === 'string' ? { label: env.label, value: amount(env.value) } : null,
+  };
+}
+
+/** Écarts de budget entre une référence et l'état actuel (mesures présentes d'un côté au moins). */
+export function compareBudgetSnapshots(baseline: BaselineBudgetSnapshot | null, current: BaselineBudgetSnapshot | null): BaselineBudgetComparison {
+  const currencyChanged = !!baseline && !!current && baseline.currency !== current.currency;
+  const changes: BaselineBudgetChange[] = [];
+  const push = (measure: BaselineBudgetChange['measure'], label: string, b: number | null, c: number | null) => {
+    if (b === c) return;
+    changes.push({ measure, label, baseline: b, current: c, ...(b !== null && c !== null && !currencyChanged ? { delta: roundAmount(c - b) } : {}) });
+  };
+  for (const m of ['planned', 'committed', 'actual'] as const) {
+    push(m, `Total ${MEASURE_NAME[m]}`, baseline?.[m] ?? null, current?.[m] ?? null);
+  }
+  push('envelope', current?.envelope?.label ?? baseline?.envelope?.label ?? 'Enveloppe', baseline?.envelope?.value ?? null, current?.envelope?.value ?? null);
+  return { baseline, current, currencyChanged, changes };
+}
