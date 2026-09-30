@@ -561,3 +561,11 @@ N ; aucun parcours e2e d'extension n'apporte encore de pack d'éléments (il vie
 
 Fichiers modifiés : `src/core/contracts/api/packs.ts`, `src/backend/modules/packs/{migrations,service}.ts`,
 `src/renderer/features/packs/LibraryPage.tsx`, `tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, cette fiche.
+
+## Compte rendu du tour LIV-20260930-1845-G (2026-09-30)
+
+- Fait : contrat pour N réalisé côté packs (`via`, provenance, migration `packs.0002_source`, trace, tests) et LG6-1
+  (MG29, MG30) — déjà livrés au tour précédent (`5a2e380`) ; LG6-3 : commits exacts dans le journal.
+- Vérifié : `npm run verify` vert sur `1cb3ba4` (156 fichiers / 1888 tests Vitest, 76 parcours e2e).
+- Reste : l'appel depuis l'installation des extensions (part de N) et un parcours e2e d'extension apportant un pack
+  d'éléments ; Windows non vérifié.
