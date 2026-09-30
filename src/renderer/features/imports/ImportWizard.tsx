@@ -33,7 +33,7 @@ export const STATUS_LABELS: Record<ImportRowStatus, string> = {
 };
 const STATUS_TONES: Record<ImportRowStatus, string> = { create: 'success', update: 'info', unchanged: 'neutral', skip: 'neutral', error: 'warning' };
 const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', update: 'Mettre à jour', skip: 'Ignorer' };
-const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16' };
+const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16 (big-endian)' };
 const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
