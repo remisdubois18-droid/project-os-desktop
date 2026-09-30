@@ -1,11 +1,9 @@
 /**
- * Déclarations des formats du lot R6 (chantier R, EC-45) — fichier NOUVEAU, non branché dans la liste agrégée (NOUVEAU-V7-09) : ni
- * `formats.ts` ni la liste agrégée (`core/formats/declarations.ts`, chantier L) ni `docs/formats/MATRICE.md` ne sont
- * modifiés par R. Le branchement, la régénération de la matrice et la correction de sa limite UTF-16 sont faits par la
- * coordination.
+ * Déclarations des formats du lot R6 (chantier R, EC-45) — fichier propre à R, **branché** dans la liste agrégée
+ * (`core/formats/declarations.ts`) par le chantier L (`6415555`) ; la matrice est régénérée par L et la coordination.
  *
- * État : branché dans l'import (`imports.preview`, `imports.execute` ; contrat `ImportSource.format`, LIV-20260930-1845-R)
- * et prouvé par `tests/integration/imports-formats-extra.test.ts` (marques `formats:vcf:*`, `formats:mpp:*`).
+ * État : lu par l'import (`imports.preview`, `imports.execute` ; contrat `ImportSource.format`, LIV-20260930-1845-R) et
+ * prouvé par `tests/integration/imports-formats-extra.test.ts` (marques `formats:vcf:*`, `formats:mpp:*`).
  *
  * Clés de l'inventaire (`core/formats/inventory.ts`) : `vcf` (contacts) et `mpp` (planification, extensions `.mpp` et
  * `.mpx`, « et XML de projet »). Le `.mpp` binaire reste hors mission (convertisseur et licence).
