@@ -21,7 +21,7 @@ export const IMPORTS_FORMATS: readonly FormatDeclaration[] = [
       import: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable.' },
       preview: { state: 'covered', fidelity: 1, proofs: [PROOF], detail: 'Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne.' },
     },
-    limits: ['Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).'],
+    limits: ['Une seule table par fichier ; UTF-16 lu avec marque d’ordre des octets (« Texte Unicode ») ou sans marque quand le motif est net ; octets nuls ambigus : fichier refusé (enregistrer en CSV UTF-8).'],
   },
   {
     format: 'xlsx',
