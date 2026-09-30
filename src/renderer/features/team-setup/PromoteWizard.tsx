@@ -79,6 +79,8 @@ export function PromoteWizard() {
   const [ownToken, setOwnToken] = useState('');
   const [bootstrap, setBootstrap] = useState('');
   const [issued, setIssued] = useState<{ accountName: string; token: string } | null>(null);
+  const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
+  const [revoked, setRevoked] = useState<{ name: string; revoked: boolean } | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -146,6 +148,17 @@ export function PromoteWizard() {
     void run(async () => {
       const r = await call('sync.issueAccountToken', params);
       setIssued({ accountName: r.accountName, token: r.token });
+    });
+  };
+
+  const revoke = (account: { id: string; name: string }) => {
+    const params = { accountId: account.id, bootstrapToken: bootstrap };
+    const p = contractProblems('sync.revokeAccountToken', params);
+    setRevoking(null);
+    if (p) return setProblems(p);
+    void run(async () => {
+      const r = await call('sync.revokeAccountToken', params);
+      setRevoked({ name: account.name, revoked: r.revoked });
     });
   };
 
@@ -260,14 +273,26 @@ export function PromoteWizard() {
                         {me?.id === x.id ? ' (ce poste)' : ''}
                       </td>
                       <td>
-                        <Button size="sm" disabled={busy} onClick={() => issue(x.id)} aria-label={`Émettre le jeton de ${x.name}`}>
-                          Émettre le jeton…
-                        </Button>
+                        <div className="row">
+                          <Button size="sm" disabled={busy} onClick={() => issue(x.id)} aria-label={`Émettre le jeton de ${x.name}`}>
+                            Émettre le jeton…
+                          </Button>
+                          <Button size="sm" variant="danger" disabled={busy} onClick={() => setRevoking({ id: x.id, name: x.name })} aria-label={`Révoquer le jeton de ${x.name}`}>
+                            Révoquer…
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            )}
+            {revoked && (
+              <p className="small" role="status" data-testid="team-revoked">
+                {revoked.revoked
+                  ? `Jeton de ${revoked.name} révoqué : le point refuse désormais ce jeton. Émettez-en un nouveau si le compte doit continuer à synchroniser.`
+                  : `Aucun jeton actif pour ${revoked.name} : rien n’a été révoqué.`}
+              </p>
             )}
           </>
         )}
@@ -312,6 +337,26 @@ export function PromoteWizard() {
           ne le sont pas encore. Les autres postes ne reçoivent pas ces fichiers.
         </p>
       </Step>
+
+      {revoking && (
+        <Modal
+          title={`Révoquer le jeton de ${revoking.name}`}
+          onClose={() => setRevoking(null)}
+          footer={
+            <>
+              <Button onClick={() => setRevoking(null)}>Annuler</Button>
+              <Button variant="danger" onClick={() => revoke(revoking)}>
+                Révoquer le jeton
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Le point refusera le jeton actuel de ce compte : les postes qui l’utilisent ne pourront plus envoyer ni recevoir d’opérations. Le compte, ses droits et
+            l’historique ne sont pas modifiés ; un nouveau jeton peut être émis ensuite.
+          </p>
+        </Modal>
+      )}
 
       {issued && (
         <Modal
