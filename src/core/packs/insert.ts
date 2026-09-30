@@ -150,6 +150,12 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     const stillCited = workflowFieldKeys(wf, element.fields);
     const plan: FieldPlan = { ...planFields(fieldClosure(stillCited, element.fields), type, typeKeys), skipped: first.skipped };
     notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
+    // Champ du pack cité par aucune transition gardée (ni nécessaire à leurs formules) : ignoré, et dit, comme pour un
+    // formulaire (revue LG5-2) ; un champ écarté n'a que la note de son écart.
+    const neededWf = new Set(fieldClosure(stillCited, element.fields).map((f) => f.key));
+    for (const f of element.fields) {
+      if (!neededWf.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » du pack cité par aucune transition gardée : ignoré.`);
+    }
     wf = remapWorkflow(wf, plan.map);
     if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {
       notes.push(`Attention : des conditions testent la catégorie de l’état, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
