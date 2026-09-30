@@ -10,7 +10,7 @@ import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, previewPdf, withImportableSource } from './conversions';
+import { conversionNote, exportPdf, PreviewStore, previewPdf, withImportableSource } from './conversions';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -31,7 +31,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportView': (p) => exportView(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
-    'documents.previewPdf': (p) => previewPdf(d(), p),
+    'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.importTemplateVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),

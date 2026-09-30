@@ -92,18 +92,29 @@ export function writeFormula(path: string): string {
 const VISIO_NS = 'http://schemas.microsoft.com/office/visio/2012/main';
 
 export function writeVsdx(path: string): string {
+  const REL = 'http://schemas.microsoft.com/visio/2010/relationships';
   const page = (shapes: string[]) =>
-    `<?xml version="1.0" encoding="UTF-8"?><PageContents xmlns="${VISIO_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><Shapes>${shapes
-      .map((t, k) => `<Shape ID="${k + 1}" Type="Shape"><Cell N="PinX" V="1"/><Text><cp IX="0"/>${t}</Text></Shape>`)
+    `<?xml version="1.0" encoding="UTF-8"?><PageContents xmlns="${VISIO_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xml:space="preserve"><Shapes>${shapes
+      .map(
+        (t, k) =>
+          `<Shape ID="${k + 1}" Type="Shape"><Cell N="PinX" V="${2 + k * 3}"/><Cell N="PinY" V="4"/><Cell N="Width" V="2"/><Cell N="Height" V="1"/><Cell N="LocPinX" V="1" F="Width*0.5"/><Cell N="LocPinY" V="0.5" F="Height*0.5"/><Section N="Geometry" IX="0"><Row T="MoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="2"><Cell N="X" V="2"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="3"><Cell N="X" V="2"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row></Section><Text><cp IX="0"/>${t}</Text></Shape>`,
+      )
       .join('')}</Shapes></PageContents>`;
+  const rels = (items: [string, string, string][]) =>
+    `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type}" Target="${target}"/>`).join('')}</Relationships>`;
+  const pageSheet = (id: number, name: string) => `<Page ID="${id}" NameU="${name}" Name="${name}"><PageSheet><Cell N="PageWidth" V="11"/><Cell N="PageHeight" V="8.5"/></PageSheet><Rel r:id="rId${id + 1}"/></Page>`;
   return writeZip(path, [
     {
       name: '[Content_Types].xml',
       data: Buffer.from(
-        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/pages/page2.xml" ContentType="application/vnd.ms-visio.page+xml"/></Types>',
+        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/pages.xml" ContentType="application/vnd.ms-visio.pages+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/pages/page2.xml" ContentType="application/vnd.ms-visio.page+xml"/></Types>',
       ),
     },
-    { name: 'visio/document.xml', data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><VisioDocument xmlns="${VISIO_NS}"/>`) },
+    { name: '_rels/.rels', data: Buffer.from(rels([['rId1', `${REL}/document`, 'visio/document.xml']])) },
+    { name: 'visio/document.xml', data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><VisioDocument xmlns="${VISIO_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><DocumentSettings/></VisioDocument>`) },
+    { name: 'visio/_rels/document.xml.rels', data: Buffer.from(rels([['rId1', `${REL}/pages`, 'pages/pages.xml']])) },
+    { name: 'visio/pages/pages.xml', data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><Pages xmlns="${VISIO_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pageSheet(0, 'Page-1')}${pageSheet(1, 'Page-2')}</Pages>`) },
+    { name: 'visio/pages/_rels/pages.xml.rels', data: Buffer.from(rels([['rId1', `${REL}/page`, 'page1.xml'], ['rId2', `${REL}/page`, 'page2.xml']])) },
     { name: 'visio/pages/page1.xml', data: Buffer.from(page(['Demande', 'Analyse &amp; cadrage'])) },
     { name: 'visio/pages/page2.xml', data: Buffer.from(page(['Mise en service'])) },
   ]);
