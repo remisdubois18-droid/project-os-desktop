@@ -412,6 +412,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien (option c en place, choix réversible).
 - Peut continuer : tout.
 
+### L-12 — Purge des aperçus fidèles à la fermeture de l'espace (MC10-L-1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`src/backend/workspace/session.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Les aperçus fidèles sont écrits dans un dossier privé par session (`PreviewStore`, service `documents.previews` de la session). `WorkspaceSession.close()` ne libère pas les services : faut-il y appeler `dispose()` de chaque service qui en a une (changement générique, sans nom de module), pour vider ce dossier à la fermeture de l'espace ? En attendant, il est vidé à la sortie du processus. »
+- Contexte : LIV-20260930-1950-L, MC10-L-1.
+- Options : (a) appel générique de `dispose()` à la fermeture (recommandé) ; (b) crochet de module `onSessionClose` ; (c) statu quo (sortie du processus).
+- Bloqué : rien.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1446,4 +1458,22 @@ LibreOffice sous Linux »).
   `npm run verify` : sortie 0 (1 968 tests, 4 ignorés ; e2e 78).
 - **Reste** : `.pub` réel non disponible pour l'essai (ouverture par Draw non vérifiée) ; `.mpp`/`.mpx` (lecture de R non
   intégrée) ; `.one` ; texte de `.vsd` et `.pub` ; export du graphe des dépendances en `.vsdx` ; recette Windows.
+- **LIV-20260930-1950-L reçu** (19:18Z) : moment C de `9b1f0b3` levé sous réserves ; MC10-L-1 à MC10-L-5.
+
+### 2026-09-30 — Suites du moment C (MC10-L-1 à MC10-L-5) : compte rendu
+
+- **MC10-L-1** : aperçus fidèles dans un dossier **privé par session** (`mkdtemp`, 0700), fichiers 0600 ; lien déjà présent
+  sous le nom d'un aperçu retiré, jamais suivi ; dossier devenu un lien, appartenant à un autre compte ou ouvert à d'autres
+  comptes : refus, rien d'écrit ; purge à la sortie du processus (à la fermeture de l'espace : demande L-12). Essais : droits,
+  lien préparé, dossier remplacé par un lien, dossier ouvert, purge.
+- **MC10-L-2** : arrêt au délai de tout l'arbre de processus (groupe sous Linux et macOS, `taskkill /T /F` sous Windows) ;
+  un échec de nettoyage ne masque plus le message « délai » ; **non vérifié sous Windows**.
+- **MC10-L-3** : réglage des liens de Writer corrigé (0 = jamais ; la valeur 2 voulait dire « toujours ») ; essai réel
+  « aucun réseau » : image liée par HTTP vers un serveur local, 2 requêtes ou plus sans le profil du produit, **0 avec**.
+- **MC10-L-4** : limites mises à jour : « ouvert par LibreOffice sous Linux » (jamais « vérifié » pour Windows).
+- **MC10-L-5** : essai du nettoyage des dossiers temporaires à l'import d'un `.doc`, `.xls`, `.ppt` (réussi et refusé) ;
+  mutation « nettoyage retiré » détectée.
+- **Information du relecteur**, telle quelle : le LibreOffice du conteneur de la revue n'a que le noyau (essai ignoré :
+  1 réussi, 18 ignorés) ; avec un LibreOffice 24.2.7 complet, 19/19. Chez L (LibreOffice 24.2.7 complet) : 21/21
+  après l'ajout des essais « dessins » et « aucun réseau ».
 
