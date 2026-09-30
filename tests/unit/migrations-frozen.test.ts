@@ -97,6 +97,9 @@ const INTEGRATED: Record<string, string> = {
   'extensions.0004_schedule': '872c489474142bd0bb930aa9e865f4956a20a5b14c8649ea7382e55231ae501d',
   // Moment C de la relance LK4 du chantier K (2026-09-30 ; heure d'origine gardée, LK4-7).
   'sync.0004_origin_at': '041084f2f6ab9d5ac67f625027378c5fda1bb220bd31a074c41ce0ab959c30cb',
+  // Moment C de la vague 7 (2026-09-30) : accords propres au poste (N, EC-46) ; provenance d'un pack (G).
+  'extensions.0005_station_grants': 'a061e9db259a3e4e8a988df8586a474ba235db6fd5d40df008cee89d0793bd29',
+  'packs.0002_source': '365fb130f2e51bc4cdd723bfdb2e523578562188f48f49d1e2b114cb3d0c455e',
 };
 
 describe('migrations livrées figées', () => {
