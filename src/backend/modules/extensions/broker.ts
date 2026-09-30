@@ -171,8 +171,9 @@ export class RunBroker {
   private draft: PanelDescription | null = null;
   /**
    * Révisions d'objets remises au code pendant l'exécution (`items.get`, `items.list`), clé `objet:révision` : une
-   * proposition de modification ou de changement d'état n'est appliquée par politique que si sa révision de base en fait
-   * partie (M3-N-3) ; sinon, elle attend une personne.
+   * proposition de modification ou de changement d'état n'est **créée** que si sa révision de base en fait partie
+   * (LN3-1) ; sinon, réponse unique, aucun appel au noyau. L'application par politique la revérifie (défense en
+   * profondeur, M3-N-3).
    */
   private readonly served = new Set<string>();
 

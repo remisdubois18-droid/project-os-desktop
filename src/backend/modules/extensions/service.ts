@@ -36,6 +36,7 @@ import type {
   ExtensionFinding,
   ExtensionInspection,
   ExtensionCallRecord,
+  ExtensionAppliedWrites,
   ExtensionGrant,
   ExtensionGrantHost,
   ExtensionPanelPlacement,
@@ -1765,22 +1766,45 @@ export class ExtensionService {
       const column = this.s.db.get<{ trigger: string }>('SELECT trigger FROM extension_runs WHERE id = ?', runId)?.trigger;
       const trigger = column === 'schedule' || column === 'panel' ? column : 'manual';
       const scheduled = trigger === 'schedule';
+      const applied = this.s.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM proposals WHERE decision_mode = 'policy' AND decision_operation = ? AND status = 'accepted'", runId)?.n ?? 0;
       this.s.record({
         projectId: null,
         entityKind: EXTENSION_ENTITY,
         entityId: r.id,
         action: o.outcome === 'completed' ? 'extensions.run_completed' : 'extensions.run_failed',
         data: {
-          summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
+          summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${applied ? `, ${applied} écriture(s) appliquée(s) sans confirmation` : ''}${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
           runId,
           outcome: o.outcome,
           trigger,
+          appliedWrites: applied,
           calls: counts.calls,
           refused: counts.refused,
         },
       });
     });
     return this.runRecord(this.s.db.get<RunRow>('SELECT * FROM extension_runs WHERE id = ?', runId)!);
+  }
+
+  /**
+   * Écritures appliquées par politique pendant l'exécution (R-36) : propositions acceptées en mode `policy` dans
+   * l'opération de service de l'exécution (`decision_operation` = identifiant de l'exécution) ; origines réseau dont
+   * l'accord était en vigueur pendant l'exécution.
+   */
+  private appliedWrites(r: RunRow): ExtensionAppliedWrites | null {
+    if (this.s.isClosed || !r.started_at) return null;
+    const rows = this.s.db.all<{ result_item_id: string; project_id: string; kind: string }>(
+      "SELECT result_item_id, project_id, kind FROM proposals WHERE decision_mode = 'policy' AND decision_operation = ? AND status = 'accepted' AND result_item_id IS NOT NULL ORDER BY decided_at, id",
+      r.id,
+    );
+    if (rows.length === 0) return null;
+    const end = r.ended_at ?? this.s.now();
+    const origins = this.grantRows(r.extension_id)
+      .filter((g) => g.permission === 'network.hosts' && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
+      .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
+    const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
+    for (const x of rows) if (!items.has(x.result_item_id)) items.set(x.result_item_id, { itemId: x.result_item_id, projectId: x.project_id, kind: x.kind === 'update' || x.kind === 'transition' ? x.kind : 'create' });
+    return { count: rows.length, items: [...items.values()], networkOrigins: [...new Set(origins)].sort() };
   }
 
   private runRecord(r: RunRow): ExtensionRunRecord {
@@ -1797,6 +1821,7 @@ export class ExtensionService {
       calls: r.calls,
       refused: r.refused,
       isolation: r.isolation ? parseJson<IsolationReport | null>(r.isolation, null) : null,
+      appliedWrites: this.appliedWrites(r),
     };
   }
 
