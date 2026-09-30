@@ -1654,6 +1654,8 @@ export class ExtensionService {
     } catch (e) {
       outcome = { outcome: 'failed', message: `L’hôte isolé a échoué : ${message(e)}`, isolation: null };
     } finally {
+      // Tentatives coupées par l'isolation : tracées au journal de l'exécution (X4-3).
+      if (outcome! && (outcome.blockedRequests ?? 0) > 0) broker.traceIsolationBlocked(outcome.blockedRequests!);
       clearInterval(watch);
       broker.close('fin de l’exécution');
       this.active.delete(runId);
