@@ -51,7 +51,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « L'étape « Jetons des comptes » de l'assistant doit-elle aussi proposer la révocation (`sync.revokeAccountToken`), ou cet écran revient-il à K ? »
 - Contexte : le titre de la fiche cite C7 (a) à (c), la mission ne cite que l'émission ; NOUVEAU-V7-05 demande de préciser qui a l'écran « révoquer un jeton ».
@@ -65,7 +65,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « La coordination pré-câble-t-elle un emplacement d'accueil (par exemple `welcomeActions` dans `FeatureModule`, rendu par `Welcome.tsx`) pour y placer `JoinWizard` ? »
 - Contexte : un second poste n'a souvent aucun espace ouvert ; aujourd'hui l'assistant n'est que dans la section « Mise en place de l'équipe » (espace ouvert requis). `JoinWizard` ne dépend d'aucun espace ouvert (il appelle seulement `sync.profiles`, `shell.chooseDirectory` et `sync.join`) : il peut être rendu tel quel dans un tel emplacement. À vérifier : `sync.join` sans espace ouvert (le code du module le prévoit, `previous = null`).
@@ -79,7 +79,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « Confirmez-vous que l'écran de O sera la section de clé `hosting`, et que O affiche lui-même le jeton d'amorçage au démarrage (la personne le saisit ensuite à l'étape 4 de l'assistant) ? »
 - Contexte : choix réversible pris (ADR-P1 point 3) : l'assistant affiche « Ouvrir l'hébergement du point » seulement si une section `hosting` est déclarée au registre ; sinon il dit que le lancement sur ce poste n'est pas encore disponible. Le contrat `hosting.*` est vide à `7644a5a`.
@@ -140,3 +140,22 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   **Pour la coordination** : `STATUS.md` (UC-42, C7 (a) à (c)) à corriger à l'intégration ; texte de l'écran du point
   de K (« émettre un jeton ne se fait que par l'API ») devenu inexact (moment B de K, NOUVEAU-V7-05).
   **Reste à faire** : suites de P-1 à P-3 ; fusion de la dernière coordination et compte rendu final.
+- 2026-09-30T16:25Z : fusion de `origin/claude/cool-curie-c6snmd` (`7aa9666`) dans la branche (commit `4c1eab9`), sans
+  conflit ; `npm run verify` relancé sur l'assemblage : **vert** (vitest 156 fichiers réussis, 1 ignoré ; 1 886 tests
+  réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré, dont `team-setup.spec.ts`).
+
+## Compte rendu (2026-09-30, étape livrée ; mission non close : P-1 à P-3 et LK6-1 en attente)
+
+- **UC** : UC-42 (C7 (a) promotion par renvoi à K, (b) rejoindre, (c) jetons : émission seulement) ; UC-36 (lecture de
+  `access.status`, `access.accounts` ; création des comptes chez K).
+- **Fichiers** : `src/renderer/features/team-setup/{index.tsx,TeamSetupPage.tsx,PromoteWizard.tsx,JoinWizard.tsx,validation.ts,team-setup.css}`,
+  `tests/e2e/team-setup.spec.ts`, cette fiche. Aucun fichier hors attribution ; aucune dépendance nouvelle.
+- **Commandes et résultats** : `node scripts/run-e2e.mjs tests/e2e/team-setup.spec.ts` : 1 réussi ; `npm run verify`
+  (base `7644a5a`, puis assemblage avec `7aa9666`) : vert les deux fois.
+- **Décision confirmée** : aucune nouvelle. **Choix réversibles** : ADR-P1. **Hypothèse** : section de O de clé
+  `hosting` (P-3).
+- **Limites** : coffre indisponible dans l'Electron du conteneur (jeton de ce poste, inscription, « Rejoindre » complet
+  non exercés) ; Windows non vérifié ; « Rejoindre » à n'intégrer qu'après LK6-1 ; révocation non faite (P-1) ; accueil
+  sans espace ouvert non fait (P-2) ; lancement d'un point sur ce poste : renvoi à O, écran absent (P-3) ; fichiers non
+  synchronisés (limite affichée par l'assistant).
+- **Questions ouvertes** : P-1, P-2, P-3.
