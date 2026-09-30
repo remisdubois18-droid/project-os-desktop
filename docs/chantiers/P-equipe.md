@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/chantier-p-equipe` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-42 (lot C7 de `docs/conception/COLLABORATION.md` : promotion d'un espace individuel en espace d'équipe,
-  rejoindre, jetons des comptes) ; UC-36 (comptes, lecture) ; décisions R-03, R-21, R-22, R-39
+  rejoindre, jetons des comptes) ; UC-36 (appels aux méthodes publiques des comptes) ; décisions R-03, R-21, R-22, R-39
 - **État** : prévu (moment A de la vague 7 : `docs/chantiers/controle/revue-2026-09-30-moment-A-vague7.md`)
 - **Dépend de** (lecture seule) : méthodes publiques `access.*` (K), `sync.*` (K), `backup.*` (coordination),
   `hosting.*` (chantier O) ; écran du point de K (`src/renderer/features/sync/**`, K) ; module d'interface
@@ -19,13 +19,21 @@
 
 ## Mission (vague 7)
 
-1. **Assistant « Passer en équipe »** : sauvegarde proposée, promotion (`access.*`), inscription du poste au point
-   (`sync.*`), création des comptes et jetons d'amorçage (rendus une seule fois).
+1. **Assistant « Passer en équipe »** : sauvegarde proposée ; pour la promotion et la création des comptes,
+   **renvoi à l'écran « Membres et rôles » de K** (aucun second dialogue de passage en équipe ni de conséquences
+   recopiées, NOUVEAU-V7-01) ; puis inscription du poste au point (`sync.*`, paramètres validés par les schémas du
+   contrat) et jetons de compte (rendus une seule fois). L'étape qui démarre un point sur ce poste attend le contrat
+   `hosting.*` de O et renvoie à son écran (NOUVEAU-V7-03).
 2. **Assistant « Rejoindre une équipe »** sur un second poste : adresse du point, jeton, dossier nouveau ou vide.
-3. Tests : e2e de l'assistant ; intégration par l'API du parcours complet (promotion, point en processus séparé,
-   second poste qui rejoint).
+3. Tests : e2e de l'assistant (limite écrite : coffre indisponible dans l'Electron du conteneur) ; pas de second test
+   du parcours d'API déjà couvert par K (NOUVEAU-V7-02). Entrée « Rejoindre » dans la section du module ; une entrée
+   sur l'accueil sans espace ouvert attend un emplacement pré-câblé par la coordination (NOUVEAU-V7-04).
 
 **Critères** : `npm run verify` vert ; parcours prouvé de bout en bout sous Linux ; Windows non vérifié.
+
+**Condition d'intégration de l'assistant « Rejoindre une équipe »** : correction par K de LK6-1 (jeton et nœud partagés
+entre deux copies d'un même espace sur un poste ; `revues/2026-09-30-levee-relance-LK5-K.md`). Commencer par
+« Passer en équipe ».
 
 **Hors mission** : changement de point et sortie d'équipe (C7 (d), (e) : K) ; écran d'arbitrage des conflits (C4 : K,
 ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement (O).
