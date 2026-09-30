@@ -2,6 +2,7 @@
  * Lot R6 du chantier R (EC-45) : lectures vCard, MPX et XML de projet (MSPDI), écrites une seule fois et réutilisées
  * en lecture seule par L (aperçu) et M (CardDAV) (NOUVEAU-V7-10). Déclarations non branchées (NOUVEAU-V7-09).
  */
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { decodeBytes } from '../../src/core/imports/encoding';
@@ -228,11 +229,14 @@ describe('XML de projet MSPDI (lecture commune, R6)', () => {
   });
 });
 
-describe('déclarations non branchées (NOUVEAU-V7-09)', () => {
-  it('visent des clés de l’inventaire, sans aucune case « couverte » tant que l’import ne les appelle pas', () => {
+describe('déclarations à brancher par la coordination (NOUVEAU-V7-09)', () => {
+  it('visent des clés de l’inventaire ; chaque case couverte cite un test d’intégration existant', () => {
     for (const d of IMPORTS_FORMATS_EXTRA) {
       expect(FORMAT_INVENTORY.some((f) => f.key === d.format)).toBe(true);
-      for (const op of Object.values(d.operations)) expect(op.state).toBe('untested');
+      for (const op of Object.values(d.operations)) {
+        expect(op.state).toBe('covered');
+        if (op.state === 'covered') for (const proof of op.proofs) expect(existsSync(proof)).toBe(true);
+      }
     }
   });
 });
