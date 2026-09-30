@@ -16,6 +16,18 @@ const FLAT_BENCH = 'tests/unit/formats-plat.test.ts';
 const FLAT_FLOW = 'tests/integration/formats-plat.test.ts';
 /** Mission 3 de L : variantes avec macros (banc commun `BENCH`, corpus `note.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`). */
 const MACRO_FLOW = 'tests/integration/formats-macros.test.ts';
+/** Mission 4 de L : texte enrichi (.rtf), moteur RTF natif. */
+const RTF_BENCH = 'tests/unit/formats-rtf.test.ts';
+const RTF_FLOW = 'tests/integration/formats-rtf.test.ts';
+
+/** Texte enrichi (mission 4, FMT-5) : lu et écrit nativement. */
+const RTF_LIMITS = [
+  'Texte enrichi lu et écrit nativement (moteur RTF du noyau, `core/documents/rtf.ts`, sans convertisseur) : texte du corps, des en-têtes, pieds de page et notes ; pages de code à un octet (`\\ansicpg`, `\\fcharset`), pages usuelles à plusieurs octets et `\\uN` ; imbrication de 256 groupes et 20 000 000 de caractères visibles au plus ; le reste du fichier est repris octet pour octet.',
+  'Un emplacement est remplaçable si ses caractères sont dans un même groupe RTF, hors résultat de champ ; les mots de contrôle qu’il contient (mise en forme, identifiants de révision) sont gardés après la valeur ; sinon, problème signalé (« coupé par une mise en forme », « champ »).',
+  'Une liste occupe une ligne de tableau (`\\trowd` … `\\row`), répétée pour chaque élément (index de ligne `\\irow` et marque `\\lastrow` repris tels quels) ; zones de texte et formes (`\\shp`) non lues : un emplacement qui s’y trouve n’est pas détecté.',
+  'Valeurs repérées par des signets RTF (`pos:…`) : leur conservation après modification dans Word ou LibreOffice reste à vérifier en recette ; le marqueur de valeur absente n’est pas surligné.',
+  'Contenu actif : objets incorporés ou liés (`\\objemb`, `\\objlink`, `\\objautlink`…), champs qui chargent une ressource à l’ouverture (INCLUDEPICTURE, INCLUDETEXT, LINK, DDE, DDEAUTO, IMPORT) et MACROBUTTON signalés, jamais exécutés ; métadonnées identifiantes du bloc `\\info` (auteur, dernier auteur, société, responsable), modèle attaché (`\\*\\template`) et base des liens retirés d’une copie à la demande.',
+];
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
@@ -134,4 +146,6 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
   wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
   wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),
   wordProcessing('fodp', FLAT_FLOW, 'une présentation .fodp (à plat)', [SLIDES_PREVIEW, ...FLAT_LIMITS, 'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.', ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives', FLAT_BENCH),
+  // Mission 4 : texte enrichi.
+  wordProcessing('rtf', RTF_FLOW, 'un document .rtf', [PREVIEW_LIMIT, ...RTF_LIMITS, OPENING], true, 'paragraphes', RTF_BENCH),
 ];

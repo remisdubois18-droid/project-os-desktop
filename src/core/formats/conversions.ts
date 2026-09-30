@@ -7,6 +7,7 @@
 import type { FormatDeclaration } from './types';
 
 const PDF_FLOW = 'tests/integration/formats-pdf.test.ts';
+const LEGACY_FLOW = 'tests/integration/formats-binaires.test.ts';
 
 /** Limites communes des conversions. */
 export const CONVERSION_LIMITS = [
@@ -30,4 +31,30 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     },
     limits: [...CONVERSION_LIMITS, 'Aperçu fidèle par le PDF (lecteur PDF de Chromium) : à faire.'],
   },
+  legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
+  legacy('xls', 'classeur Excel 97-2003 (.xls, .xlt)', 'xlsx', 'Excel', true),
+  legacy('xlsb', 'classeur Excel binaire (.xlsb)', 'xlsx', 'Excel', false),
+  legacy('ppt', 'présentation PowerPoint 97-2003 (.ppt, .pot, .pps)', 'pptx', 'PowerPoint', true),
 ];
+
+/**
+ * Format binaire ancien (FMT-5) : importé par conversion vers le format OOXML de la même famille ; le modèle ou le
+ * document conservé est le fichier converti (aperçu et génération : ceux de l'adaptateur OOXML).
+ */
+function legacy(format: string, label: string, target: string, suite: string, generate: boolean): FormatDeclaration {
+  const common = { state: 'covered' as const, converter: true as const, proofs: [LEGACY_FLOW] };
+  return {
+    format,
+    module: 'documents',
+    operations: {
+      import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
+      preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
+      ...(generate ? { generate: { ...common, fidelity: 2, detail: `génération d’un document .${target} à partir du modèle converti (jamais un fichier binaire ${suite})` } } : {}),
+    },
+    limits: [
+      ...CONVERSION_LIMITS,
+      `Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.`,
+      'Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).',
+    ],
+  };
+}

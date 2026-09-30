@@ -213,6 +213,12 @@ Choix réversibles, à revoir :
   `src/core/formats/types.ts`) ; déclarations des conversions à part des adaptateurs (`src/core/formats/conversions.ts`).
 - Export PDF d'une **version** de document (dernière par défaut), jamais de la copie de travail ; fichier dérivé, pas une
   nouvelle version.
+- Binaires anciens (FMT-5) convertis vers l'OOXML de la même famille à l'import (modèle, version, document) ; l'original
+  n'est pas conservé dans l'espace ; `templateExtensions()` (packs, extensions de N) **exclut** les formats importés
+  par conversion, l'écran d'import les accepte (`convertedTemplateExtensions()`).
+- `.rtf` lu et écrit nativement (moteur `src/core/documents/rtf.ts`) : valeurs repérées par des signets RTF `pos:…`,
+  liste répétée par ligne de tableau (`\trowd` … `\row`) ; modèle attaché (`\*\template`) traité comme une
+  métadonnée identifiante (non comme un contenu actif).
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -385,7 +391,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx`. »
+- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion. »
 - Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
 - Options : report à l'intégration (recommandé) ; report différé.
 - Bloqué : rien.
@@ -1341,4 +1347,6 @@ recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC
 ### 2026-09-30T15:16Z — LIV-20260930-1520-L reçu
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `7644a5a`). LL6-1 à LL6-3 repris ci-dessus (intertitre 10:50Z, borne
   « de 15 à 17 s », phrase du plafond).
+- FMT-4 poussé (`213e962`) : convertisseur facultatif, export PDF ; `npm run verify` : sortie 0.
+- FMT-5 : binaires anciens par conversion, `.rtf` natif ; `npm run verify` : sortie 0 (1 926 tests, 8 ignorés ; e2e 77).
 
