@@ -20,6 +20,7 @@ import type { IsolationCheck, IsolationReport, IsolationStatus } from '../../cor
 import { MAX_CONCURRENT_RUNS } from '../../core/extensions';
 import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest, RunClock } from '../../backend/modules/extensions/host-port';
 import { PausableDeadline } from './deadline';
+import { SlidingWindowRate } from './rate';
 import { MECHANISM, WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
 import { CHANNEL_FROM_SANDBOX, CHANNEL_TO_SANDBOX, PRELOAD_SOURCE, bootstrapUrl } from './sandbox-page';
 
@@ -168,8 +169,8 @@ export class ElectronExtensionHost implements ExtensionHost {
       let done = false;
       let started = false;
       let pendingCalls = 0;
-      let windowStart = Date.now();
-      let windowCount = 0;
+      // Débit par fenêtre glissante (X4-4).
+      const rate = new SlidingWindowRate(limits.maxMessagesPerSecond, 1000);
       const timers: NodeJS.Timeout[] = [];
       // Durée maximale : suspendue pendant l'attente d'une personne, le calcul du processus restant compté (M2-N-4).
       const deadline = new PausableDeadline(
@@ -204,7 +205,11 @@ export class ElectronExtensionHost implements ExtensionHost {
         }
         this.runs.delete(request.runId);
         const pid = running.pid;
+        // Requêtes du processus isolé coupées par l'isolation (session) : nombre remis avec l'issue, tracé au journal
+        // de l'exécution (X4-3).
+        const blockedRequests = pid !== null ? (this.blocked.get(pid) ?? 0) : 0;
         if (pid !== null) this.blocked.delete(pid);
+        o = { ...o, blockedRequests };
         // Session partagée par les exécutions (en mémoire, origines opaques, stockage retiré du Worker) : vidée à chaque
         // fin, pour qu'aucune donnée d'une exécution ne subsiste pour la suivante (R1-N-6).
         void ses.clearStorageData().catch(() => undefined);
@@ -243,12 +248,7 @@ export class ElectronExtensionHost implements ExtensionHost {
       wc.ipc.on(CHANNEL_FROM_SANDBOX, (_event, text: unknown) => {
         if (done) return;
         // Débit et taille, avant toute analyse.
-        const now = Date.now();
-        if (now - windowStart >= 1000) {
-          windowStart = now;
-          windowCount = 0;
-        }
-        if (++windowCount > limits.maxMessagesPerSecond) {
+        if (!rate.hit(Date.now())) {
           finish({ outcome: 'limit', message: `Plus de ${limits.maxMessagesPerSecond} messages par seconde : processus arrêté.`, isolation });
           return;
         }
@@ -342,7 +342,11 @@ export class ElectronExtensionHost implements ExtensionHost {
     if (running.pid === null) return;
     const metric = app.getAppMetrics().find((m) => m.pid === running.pid);
     const bytes = (metric?.memory.workingSetSize ?? 0) * 1024;
-    if (bytes > max) running.finish({ outcome: 'limit', message: `Mémoire maximale dépassée (${Math.round(max / 1024 / 1024)} Mio) : processus arrêté.`, isolation });
+    // Mesure au sondage (toutes les 200 ms) : la valeur mesurée est écrite (X4-2) ; le dépassement réel peut être plus
+    // grand entre deux sondages (limite écrite dans la fiche).
+    if (bytes > max) {
+      running.finish({ outcome: 'limit', message: `Mémoire maximale dépassée (${Math.round(max / 1024 / 1024)} Mio ; ${Math.round(bytes / 1024 / 1024)} Mio mesurés au sondage) : processus arrêté.`, isolation });
+    }
   }
 
   stop(runId: string, reason: string): boolean {
