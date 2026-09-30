@@ -3,7 +3,7 @@
  * Camille, B : Lou) et un point réels, en processus, travail hors ligne simulé par l'ordre des synchronisations.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -234,5 +234,46 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'manual', values: { code: 'BEB' } });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
     expect(s.p.requireSession().db.get<{ code: string }>('SELECT code FROM projects WHERE id = ?', onB.id)!.code).toBe('BEB');
+  });
+
+  it('C4 (L1) : journal lu pendant qu’une synchronisation attend le point : aucune opération « en cours » de la méthode du poste', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Envoyée' });
+    // Relais qui retarde la lecture des opérations : la synchronisation de A attend pendant qu'on lit son journal.
+    const pointUrl = (await s.a.call('sync.status')).point!.url;
+    const up = new URL(pointUrl);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    const relay = createServer((req, res) => {
+      const go = () => {
+        const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+          res.writeHead(r.statusCode ?? 500, r.headers);
+          r.pipe(res);
+        });
+        req.pipe(u);
+      };
+      if (req.method === 'GET' && req.url?.startsWith('/v1/ops')) void held.then(go);
+      else go();
+    });
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    try {
+      const url = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+      const camille = s.camille;
+      await s.a.call('sync.configure', { url, profile: 'poste' });
+      await s.a.call('sync.setToken', { token: (await s.a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+      await s.a.call('sync.register', { confirm: true });
+      await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Envoyée 2' });
+      const running = s.a.call('sync.syncNow');
+      await new Promise((r) => setTimeout(r, 150));
+      const j = await s.a.call('sync.journal');
+      expect(j.counts.open).toBe(0);
+      expect(j.entries.filter((e) => e.method.startsWith('sync.'))).toEqual([]);
+      release();
+      expect(await running).toMatchObject({ ok: true });
+    } finally {
+      release();
+      relay.closeAllConnections?.();
+      await new Promise<void>((r) => relay.close(() => r()));
+    }
   });
 });

@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
 
@@ -174,7 +174,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       return;
     }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
-    const limit = path === '/v1/ops' ? maxOpsBody : maxBody;
+    const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? SHARED_CONTENT_MAX_BYTES : maxBody;
     const chunks: Buffer[] = [];
     let size = 0;
     let tooLarge = false;
@@ -195,6 +195,27 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
       }
       const a = opts.authority;
+      // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; corps en octets bruts.
+      if (a && path.startsWith(CONTENT_ROUTE_PREFIX)) {
+        if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' });
+        const m = req.method ?? 'GET';
+        if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+        const projectId = new URLSearchParams(query ?? '').get('projectId');
+        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, m === 'PUT' ? Buffer.concat(chunks) : null).then(
+          (r) => {
+            if (r.bytes) {
+              res.writeHead(r.status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': r.bytes.length, ...(r.headers ?? {}) });
+              return void res.end(r.bytes);
+            }
+            if (!r.json) {
+              res.writeHead(r.status, { 'cache-control': 'no-store', ...(r.headers ?? {}) });
+              return void res.end();
+            }
+            send(res, r.status, r.json);
+          },
+          () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }),
+        );
+      }
       const route = a ? routeOf(req.method ?? 'GET', path) : null;
       if (!a || !route) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
       if (route.method !== req.method) return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
