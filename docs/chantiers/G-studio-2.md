@@ -339,14 +339,16 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - 2026-09-30 — G : suites LG5-1 à LG5-4 traitées ; `npm run verify` vert sur la base `561a63e` (155 fichiers / 1871 tests
   Vitest, 74 parcours e2e), `npm run licenses` vert ; fusion ensuite de `dec0a14` et `d551381` (documentation seule).
 - 2026-09-30 12:59 (heure réelle, `date -u`) — G : **LIV-20260930-1300-G reçu** (information : réponse du propriétaire à R-38,
-  `REP-20260930-1255-R-38.md` lue). Les suites LG5-1 à LG5-4 étaient déjà poussées (`c74e415` et suivants, vérifiées :
-  `npm run verify` et `npm run licenses` verts) ; fusion de `c35d348` (documentation seule). Rien d'autre à faire côté G
+  `REP-20260930-1255-R-38.md` lue). Les suites LG5-1 à LG5-4 étaient déjà poussées (`5866338`, `39d8861`, `12eb961`, `a0df17f` ; précision LG6-3, vérifiées :
+  `npm run verify` et `npm run licenses` verts) ; fusion `0745169` de `1675b8b`, enfant de `c35d348` (documentation seule ; précision LG6-3). Rien d'autre à faire côté G
   en attendant la vérification et l'intégration par la coordination.
 - 2026-09-30 15:16 — G : **LIV-20260930-1520-G reçu** (mission 2 close ; mission 3). Fusion de
   `origin/claude/cool-curie-c6snmd` (`ae80dbc`). Contrat de l'import par extension écrit ci-dessus et poussé pour N.
 - 2026-09-30 — G : mission 3 livrée (LG6-1 ; import par une extension, `via`, migration `packs.0002_source`) ; `npm run verify`
   vert sur l'assemblage après fusion de `7aa9666` (merge `6c1282f` : 156 fichiers / 1888 tests Vitest, 76 parcours e2e),
   `npm run licenses` vert.
+- 2026-09-30 18:40 — G : LIV-20260930-1845-G reçu ; contrat pour N et LG6-1 déjà réalisés (`5a2e380`, voir le compte rendu
+  de la mission 3) ; LG6-3 corrigé dans le journal ; fusion `1cb3ba4` de `09cba6d` (documentation seule).
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
