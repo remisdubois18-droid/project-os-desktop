@@ -48,6 +48,7 @@ interface Report {
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
+  transmission: { found: boolean; outcome: string; journal: { capability: string; allowed: boolean; code: string | null; message: string }[] };
   blockedTotal: number;
 }
 
@@ -163,6 +164,10 @@ function expectIsolatedSuite(report: Report): void {
   // Coupure par la session elle-même (au-delà du retrait des API) : requête annulée et comptée, rien reçu.
   expect(report.sessionFetch).toMatch(/^refus/);
   expect(report.sessionBlocked).toBeGreaterThan(0);
+  // X4-3, MC12-N-2 : requête émise au nom de la fenêtre isolée pendant une exécution : coupée par la session, comptée
+  // par l'hôte réel pour ce processus, remise avec l'issue et tracée au journal de l'exécution ; rien n'est reçu.
+  expect(report.transmission, JSON.stringify(report.transmission)).toMatchObject({ found: true, outcome: 'completed' });
+  expect(report.transmission.journal).toContainEqual(expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringMatching(/^[1-9]\d* requête\(s\) du processus isolé coupée\(s\)/) }));
   expect(report.hits).toEqual([]);
   // Plafond global : sur 5 exécutions simultanées, au moins une arrêtée à la limite, au plus 4 terminées.
   const done = report.parallel.filter((p) => p.outcome === 'completed').length;
