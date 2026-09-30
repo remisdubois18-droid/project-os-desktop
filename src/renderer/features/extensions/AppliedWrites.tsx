@@ -13,7 +13,16 @@ import { NavigationContext } from '../../shell/navigation';
 
 const KIND_LABELS: Record<ExtensionAppliedWrites['items'][number]['kind'], string> = { create: 'créé', update: 'modifié', transition: 'état changé' };
 
-export function AppliedWritesNotice({ applied, openItem }: { applied: ExtensionAppliedWrites | null; openItem?: (projectId: string, itemId: string) => void }) {
+export function AppliedWritesNotice({
+  applied,
+  openItem,
+  when,
+}: {
+  applied: ExtensionAppliedWrites | null;
+  openItem?: (projectId: string, itemId: string) => void;
+  /** Date de l'exécution, affichée dans l'activité (exécutions passées, planifiées comprises ; LN5-1). */
+  when?: string;
+}) {
   const nav = useContext(NavigationContext);
   if (!applied || applied.count === 0) return null;
   const open = openItem ?? (nav ? (projectId: string, itemId: string) => nav.navigate({ kind: 'project', projectId, itemId }) : null);
@@ -24,11 +33,12 @@ export function AppliedWritesNotice({ applied, openItem }: { applied: ExtensionA
         <strong>
           {applied.count} écriture{applied.count > 1 ? 's' : ''} appliquée{applied.count > 1 ? 's' : ''} sans confirmation
         </strong>{' '}
-        par cette exécution (politique « Appliquer sans confirmation ») ; chacune est tracée dans l’historique.
+        {when ? `par l’exécution du ${when}` : 'par cette exécution'} (politique « Appliquer sans confirmation ») ; chacune est tracée dans
+        l’historique.
       </p>
       <ul>
         {applied.items.map((i) => (
-          <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={KIND_LABELS[i.kind]} open={open} />
+          <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
         ))}
       </ul>
       {nav &&

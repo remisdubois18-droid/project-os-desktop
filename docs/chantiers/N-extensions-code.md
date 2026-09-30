@@ -758,8 +758,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   appliquées en mode `policy` dans l'opération de service de l'exécution (`decision_operation`), nombre, objets touchés,
   origines réseau accordées pendant l'exécution ; `null` si rien n'a été appliqué. Affiché après « Exécuter » (bandeau
   « Écritures appliquées sans confirmation » : nombre, objets — référence et titre lus sous le compte —, « Voir
-  l'historique du projet », rappel réseau), dans l'activité de l'extension (toute exécution, planifiée comprise) et au
-  panneau après une action ; résumé de l'événement `extensions.run_completed` (« N écriture(s) appliquée(s) sans
+  l'historique du projet », rappel réseau), **dans la ligne de l'activité de toute exécution qui a appliqué, planifiée
+  comprise, avec le même compte rendu complet et sa date (LN5-1)**, et au panneau après une action ; genres réunis par
+  objet (`kinds`, ajout au contrat ; « modifié, état changé », LN5-3) ; résumé de l'événement `extensions.run_completed` (« N écriture(s) appliquée(s) sans
   confirmation », `appliedWrites`). Rien n'est bloqué. Sans migration (lu dans les propositions et les accords).
 - **Validation humaine** : onglet « Suivi › Propositions » (noyau) ; aucun écran de validation dans le module.
 - **Limites** : en mode équipe, la règle d'accès de `proposals.create` pour une modification ou une transition reste à
@@ -788,6 +789,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
+- Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-30T10:42Z — LIV-20260930-1040-N reçu (relance 3 levée sous réserves, relance 4)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `561a63e` fusionnée ; revue `revues/2026-09-30-levee-relance3-mission3-N.md`
@@ -1772,4 +1776,45 @@ autre responsable modifié.
 
 ### En attente
 - Point 5 : après l'inscription d'un poste par K. EC-53 : se ferme à l'intégration (R-36).
+
+## Mission 3 — relance 4 (LIV-20260930-1040-N) — compte rendu — 2026-09-30T10:54Z
+
+Base : `561a63e` fusionnée. Aucune dépendance, aucune migration ; ni `main.ts`, ni `src/preload/**`, ni fichier d'un
+autre responsable modifié.
+
+### Fait
+- **LN5-1 (réserve)** : le compte rendu complet (nombre, objets avec référence et titre lus sous le compte, rappel avec
+  les origines, « Voir l'historique du projet ») est rendu dans la ligne de l'activité de toute exécution qui a appliqué,
+  planifiée comprise, avec sa date ; rien pour une exécution qui n'a rien appliqué.
+- **LN5-2** : essais E2 (exécution planifiée), E4 (fenêtre des accords réseau), E5 (même objet deux fois), E8 (rendu avec
+  `NavigationContext`) repris ; `CodePanel` et `PanelFrame` rendus dans une fenêtre Electron par un harnais d'interface
+  (`tests/fixtures/extensions/ui-harness/entry.jsx`, construit par esbuild ; pont simulé, `NavigationContext` réel) :
+  bandeau présent après « Exécuter » et « Afficher » quand l'exécution a appliqué, absent sinon ; liens vérifiés.
+- **LN5-3** : genres réunis par objet (`kinds`, ajout au contrat `ExtensionAppliedWrites.items` ; « modifié, état changé »).
+
+### Fichiers
+- `src/backend/modules/extensions/service.ts` ; `src/core/contracts/api/extensions.ts` ;
+  `src/renderer/features/extensions/AppliedWrites.tsx`, `CodePanel.tsx` ;
+  `tests/integration/extensions-writes.test.ts` (27, +3) ; `tests/unit/extensions-panel.test.ts` (+1) ;
+  `tests/e2e/extensions-applied.spec.ts` (3, +2 et 1 étendu) ; `tests/fixtures/extensions/ui-harness/entry.jsx`
+  (nouveau) ; cette fiche.
+
+### Vérifié
+- E2e `extensions-applied.spec.ts` : dans l'application assemblée, la ligne de l'exécution qui a appliqué affiche l'objet
+  (« Action reformulée par l'extension », « (modifié) »), le rappel avec l'origine, et « Voir l'historique du projet »
+  ouvre le projet où figure la modification ; aucune pour l'autre exécution. Harnais : 2 bandeaux (exécution et panneau)
+  avec « 3 écritures », « (modifié, état changé) », rappel, un lien par projet ; navigation vers l'historique et l'objet ;
+  aucun bandeau sans application. Retirer l'un ou l'autre bandeau (NR2, NR3) fait échouer l'essai (vérifié, puis
+  restauré).
+- `npm run verify` : sortie 0 ; **1873 tests réussis, 7 ignorés** (155 fichiers, 1 ignoré) ; **76 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis. `check-overlaps --chantier N` : 0 bloquant.
+  Aucun dossier `/tmp/pos-host-*` ni `/tmp/pos-ui-harness-*` restant.
+
+### Limites
+- Le harnais d'interface est en JavaScript (JSX) : la configuration Node du typage des tests n'a pas le DOM ; il est
+  construit par esbuild à chaque essai.
+- Le compte rendu est recalculé à chaque lecture de l'activité (une requête par exécution, LN5-5).
+
+### En attente
+- Point 5 : après l'inscription d'un poste par K. EC-53 : se ferme à l'intégration.
 
