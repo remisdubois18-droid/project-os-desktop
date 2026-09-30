@@ -17,6 +17,7 @@ export const shellModule: BackendModule = {
     'shell.chooseDirectory': unsupported,
     'shell.chooseFile': unsupported,
     'shell.chooseSaveFile': unsupported,
+    'shell.chooseSaveTarget': unsupported,
     'shell.openPath': unsupported,
     'shell.showItemInFolder': unsupported,
   }),

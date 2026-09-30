@@ -6,7 +6,7 @@
 import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, win32 } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { isWithinDirectory, relativeWithin } from '../../src/backend/util/paths';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -24,7 +24,7 @@ const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
 
 async function setup(team = true) {
   env = testEnv();
-  const app = new BackendApp({
+  const app = env.makeApp({
     settingsDir: env.settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',

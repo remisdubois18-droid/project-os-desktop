@@ -30,7 +30,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
    * contenu visible n'est pas modifié (contrôle R-16 : l'écran invite à le relire).
    */
   const [anonymize, setAnonymize] = useState(true);
-  const [found, setFound] = useState<{ identifying: string[]; unreadable: string[]; blocking: boolean; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview } | null>(null);
+  const [found, setFound] = useState<{ identifying: string[]; unreadable: string[]; blocking: boolean; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview; convertedFrom?: string } | null>(null);
   // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
   const [acceptActive, setAcceptActive] = useState(false);
   const { run, error, busy } = useRunner();
@@ -56,6 +56,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             activeContent: r.activeContent,
             images: r.remarks.filter((x) => x.code === 'images').map((x) => x.message),
             review: r.review,
+            ...(r.convertedFrom ? { convertedFrom: r.convertedFrom } : {}),
           }),
         () => undefined,
       );
@@ -156,6 +157,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         </p>
         {found && (
           <div className="documents-note small" role="status" data-import-inspection="true">
+            {found.convertedFrom && <strong data-converted-from="true">{found.convertedFrom} </strong>}
             {found.slots} emplacement(s) détecté(s).{' '}
             {found.blocking && (destination === 'library' || anonymize)
               ? 'Retrait des métadonnées impossible : une partie du fichier est illisible (détail ci-dessous) ; l’import avec retrait sera refusé. Conservez les métadonnées ou corrigez le fichier.'

@@ -2,13 +2,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
 
 export interface TestEnv {
   root: string;
   settingsDir: string;
   workspacesDir: string;
-  makeApp(): BackendApp;
+  makeApp(overrides?: Partial<BackendAppOptions>): BackendApp;
   cleanup(): void;
 }
 
@@ -19,7 +19,7 @@ export function testEnv(): TestEnv {
     root,
     settingsDir: join(root, 'settings'),
     workspacesDir: join(root, 'workspaces'),
-    makeApp() {
+    makeApp(overrides = {}) {
       const app = new BackendApp({
         settingsDir: join(root, 'settings'),
         appName: 'Project OS',
@@ -28,13 +28,14 @@ export function testEnv(): TestEnv {
         desktop: false,
         defaultWorkspacesDir: join(root, 'workspaces'),
         defaultUserName: 'Testeur',
+        ...overrides,
       });
       apps.push(app);
       return app;
     },
     cleanup() {
       for (const a of apps) a.dispose();
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 3 });
     },
   };
 }

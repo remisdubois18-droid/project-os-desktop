@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { PosError } from '../../src/core/contracts/errors';
@@ -18,7 +18,7 @@ afterEach(() => env?.cleanup());
 function appWith(guard: BackendModule['guardApi']): BackendApp {
   env = testEnv();
   const probe: BackendModule = { id: 'essai', migrations: [], guardApi: guard };
-  const app = new BackendApp({
+  const app = env.makeApp({
     settingsDir: env.settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',
@@ -111,7 +111,7 @@ describe('contrôle d’accès des appels d’API (crochet guardApi)', () => {
         return (result as { name: string }[]).filter((p) => p.name !== 'Caché');
       },
     };
-    const app = new BackendApp({
+    const app = env.makeApp({
       settingsDir: env.settingsDir,
       appName: 'Project OS',
       appVersion: '0.0.0-test',
