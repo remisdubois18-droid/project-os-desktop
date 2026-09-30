@@ -63,7 +63,9 @@ export interface ExportWritten {
 
 /**
  * Écrit le contenu à la destination contrôlée : création, ou remplacement atomique confirmé. Si un fichier est apparu
- * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`).
+ * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`). Limite (revue
+ * MC10, mineur) : un fichier créé par un autre programme entre ce contrôle et le renommage final serait remplacé ;
+ * fermeture demandée à la coordination (R-7 : publication sans remplacement de `files.ts`).
  */
 export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): ExportWritten {
   const exists = existsSync(target.path);

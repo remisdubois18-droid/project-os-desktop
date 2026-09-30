@@ -112,3 +112,38 @@ describe('comparaison du budget (fonctions pures)', () => {
     });
   });
 });
+
+describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
+  it('MC10-R-6 : en équipe, le budget n’est rendu qu’au compte qui peut lire le budget du projet', async () => {
+    const project = await app.call('projects.create', { name: 'Confidentiel', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    expect((await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).budget).not.toBeNull();
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', {
+      name: 'Références seulement',
+      permissions: [{ grant: { kind: 'capability', method: 'baselines.compare' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(app.call('finance.budget', { projectId: project.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const cmp = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
+    expect(cmp).toMatchObject({ budgetCaptured: true, budget: null });
+    void owner;
+  });
+
+  it('mesure non configurée : capturée comme absente (null), jamais comme 0 (mutation M12)', async () => {
+    const def = pilotageSimpleMethod();
+    const finance = def.modules!.finance as { budget: { types: { actualField?: string; committedField?: string }[] } };
+    for (const t of finance.budget.types) {
+      delete t.actualField;
+      delete t.committedField;
+    }
+    await app.call('methods.importDefinition', { definition: { ...def, key: 'exemple.prevu_seul', name: 'Prévu seul' } });
+    const project = await app.call('projects.create', { name: 'Prévu seul', methodKey: 'exemple.prevu_seul', methodVersion: '1.0.0' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    expect(snapshotOf(baseline.id).budget).toMatchObject({ planned: 1000, committed: null, actual: null });
+  });
+});

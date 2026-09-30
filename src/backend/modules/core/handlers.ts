@@ -1,5 +1,6 @@
 /** Gestionnaires de l'API du noyau : traduction directe vers les services. */
 import type { CoreApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../types';
 
 export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
@@ -47,7 +48,19 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.unarchive': (p) => s().phases.unarchive(p),
     'baselines.list': (p) => s().baselines.list(p.projectId),
     'baselines.capture': (p) => s().baselines.capture(p),
-    'baselines.compare': (p) => s().baselines.compare(p.projectId, p.baselineId),
+    // Coût prévu (EC-55) : rendu seulement si le compte peut lire le budget du projet (appel imbriqué contrôlé par le
+    // dispatcher, revue MC10-R-6) ; sinon `budget: null`, `budgetCaptured` inchangé.
+    'baselines.compare': async (p) => {
+      const r = s().baselines.compare(p.projectId, p.baselineId);
+      if (!r.budget) return r;
+      try {
+        await ctx.app.call('finance.budget', { projectId: p.projectId });
+        return r;
+      } catch (e) {
+        if (PosError.is(e) && e.code === 'FORBIDDEN') return { ...r, budget: null };
+        throw e;
+      }
+    },
     'phases.overview': (p) => s().phases.overview(p.projectId),
     'phases.decide': (p) => s().phases.decide(p),
     'phases.plan': (p) => s().phases.plan(p),

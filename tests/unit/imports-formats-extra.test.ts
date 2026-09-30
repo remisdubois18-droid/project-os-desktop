@@ -9,7 +9,7 @@ import { decodeBytes } from '../../src/core/imports/encoding';
 import { IMPORTS_FORMATS_EXTRA } from '../../src/core/imports/formats-extra';
 import { isMpx, mpxDate, parseMpx } from '../../src/core/imports/mpx';
 import { isMspdi, isoDurationHours, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../src/core/imports/mspdi';
-import { parseVCards, unescapeVCard, vcardContact, vcardParts, vcardTable, VCARD_TABLE_HEADERS } from '../../src/core/imports/vcard';
+import { MAX_VCARD_TEXT, parseVCards, unescapeVCard, vcardContact, vcardParts, vcardTable, VCARD_TABLE_HEADERS } from '../../src/core/imports/vcard';
 
 describe('vCard (lecture commune, R6)', () => {
   const V4 = [
@@ -112,6 +112,23 @@ describe('vCard (lecture commune, R6)', () => {
     expect(table.rows[1]!.issue).toContain('sans nom');
     expect(unescapeVCard('a\\,b\\;c\\nd\\\\e')).toBe('a,b;c\nd\\e');
     expect(vcardParts({ line: 1, group: null, name: 'N', params: {}, value: 'A\\;B;C' })).toEqual(['A;B', 'C']);
+  });
+});
+
+describe('vCard : taille et temps de lecture (revue MC10-R-2)', () => {
+  it('2 Mo de quoted-printable à retours doux lus en temps linéaire ; texte trop volumineux refusé sans lecture', () => {
+    const line = 'NOTE;ENCODING=QUOTED-PRINTABLE:' + 'Caf=C3=A9 cr=C3=A8me ='.repeat(1);
+    const soft = Array.from({ length: 90_000 }, () => 'Caf=C3=A9 cr=C3=A8me =').join('\r\n');
+    const text = ['BEGIN:VCARD', 'VERSION:2.1', 'FN:Long', `${line}\r\n${soft}`, 'fin', 'END:VCARD'].join('\r\n');
+    expect(text.length).toBeGreaterThan(2 * 1024 * 1024);
+    const start = performance.now();
+    const r = parseVCards(text);
+    const ms = performance.now() - start;
+    expect(r.issues).toEqual([]);
+    expect(vcardContact(r.cards[0]!).note.startsWith('Café crème Café crème')).toBe(true);
+    expect(ms).toBeLessThan(2000);
+    const huge = parseVCards('x'.repeat(MAX_VCARD_TEXT + 1));
+    expect(huge).toMatchObject({ cards: [], issues: [{ message: expect.stringContaining('trop volumineux') }] });
   });
 });
 
@@ -219,6 +236,11 @@ describe('XML de projet MSPDI (lecture commune, R6)', () => {
     expect(parseMspdi('<!DOCTYPE p [<!ENTITY x "y">]><Project/>').issues[0]!.message).toContain('illisible');
     expect(parseMspdi(`${'<a>'.repeat(300)}${'</a>'.repeat(300)}`).issues[0]!.message).toContain('structure anormale');
     expect(isMspdi('<Project/>')).toBe(false);
+    // Entité numérique hors d'Unicode (revue MC10-R-1) : erreur lisible, aucune exception.
+    const bad = parseMspdi('<Project xmlns="http://schemas.microsoft.com/project"><Name>&#x110000;</Name></Project>');
+    expect(bad.issues[0]!.message).toContain('hors d’Unicode');
+    const badTask = parseMspdi('<Project><Tasks><Task><UID>1</UID><Name>a&#99999999;</Name></Task></Tasks></Project>');
+    expect(badTask).toMatchObject({ tasks: [], issues: [{ message: expect.stringContaining('illisible') }] });
   });
 
   it('durées ISO 8601 en heures', () => {
