@@ -265,6 +265,11 @@ export const coreParams = {
       entityId: z.string().optional(),
       limit: z.number().int().min(1).max(1000).optional(),
       beforeSeq: z.number().int().optional(),
+      /**
+       * Avec `projectId` : ajoute les événements des liens d'autres projets qui visent ce projet (dépendances
+       * entrantes, EC-14) ; lus depuis l'événement unique du projet aval, qui garde son `projectId`.
+       */
+      includeIncomingLinks: z.boolean().optional(),
     })
     .optional(),
 } as const;
