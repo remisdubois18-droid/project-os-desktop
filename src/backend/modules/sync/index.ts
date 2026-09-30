@@ -136,6 +136,16 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0006_conflict_memory',
+    description: 'Journal du point : objets touchés par chaque opération appliquée et conflit mémorisé (revue MC10-K-1, MC10-K-3)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE sync_authority_log ADD COLUMN entities TEXT;
+        ALTER TABLE sync_authority_log ADD COLUMN conflict TEXT;
+      `);
+    },
+  },
 ];
 
 /**
@@ -269,10 +279,11 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
  * contrôles d'accès de l'objet visé s'appliquent), journalisées comme opérations de l'auteur et envoyées à la
  * synchronisation suivante ; les deux valeurs restent dans l'historique.
  */
-async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, choice: 'mine' | 'theirs' | 'manual', values: Record<string, unknown>) {
+async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge', values: Record<string, unknown>) {
   const c = s.conflict(id);
   if (c.state !== 'open') throw new PosError('VALIDATION', 'Ce conflit est déjà arbitré.');
   if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
+  if (choice === 'acknowledge') return s.markResolved(id, choice);
   if (choice === 'theirs') {
     // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné sur le statut du
     // point si le workflow le permet (écriture locale, non envoyée : le point a déjà ce statut).
