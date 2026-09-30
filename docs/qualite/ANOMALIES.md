@@ -59,3 +59,25 @@ inexact).
   `docs/chantiers/R-noyau.md` lot R6). Inscrit ici pour la preuve rejouable seulement.
 - **Responsable selon le registre** : coordination (`src/core/imports/formats.ts`, déclarations de l'import, EC-45).
 - **Gravité** : mineure (texte inexact).
+
+## QA-04 — Parcours 3 : l'action validée depuis l'assistant n'est pas reliée à la réunion (UC-33, UC-41)
+
+- **Commit testé** : `7aa9666` (tête de la coordination fusionnée), Linux.
+- **Étapes** : projet (méthode simple) ; onglet « Réunions » : planifier R-1, étape « Tenue », saisir et enregistrer
+  les notes générales ; « Fournisseurs » : régler Ollama (local) vers un serveur simulé local, tester, activer avec
+  accord ; onglet de projet « Assistants » : coller les notes de R-1, « Voir les données envoyées », envoyer ;
+  valider la proposition « Envoyer le compte rendu aux participants » ; revenir à R-1, étape « Propositions ».
+- **Attendu** : parcours 3 de `docs/USE_CASES.md` (« préparer → noter → proposer éléments → valider humainement → même
+  action dans toutes les vues ») : l'action proposée par l'assistant à partir des notes d'une réunion est reliée à
+  cette réunion (« Éléments produits par cette réunion », provenance), comme une proposition faite depuis les notes.
+  Le contrat le prévoit : `providers.run` accepte `sourceItemId`, « objet source facultatif (ex. la réunion), relié
+  aux objets créés par validation » (`src/core/contracts/api/providers.ts`).
+- **Obtenu** : « Éléments produits par cette réunion (0) — Aucun élément accepté pour l'instant. » L'écran
+  « Assistants » n'offre aucun choix de réunion source et n'envoie jamais `sourceItemId`
+  (`src/renderer/features/providers/AssistantsTab.tsx`, `input` sans `sourceItemId`) ; l'assistant ne se lance pas
+  depuis la réunion.
+- **Témoin** : le même envoi fait par l'API avec `sourceItemId` = R-1 relie bien l'action validée à la réunion (test
+  « témoin QA-04 », réussi) : seul l'écran manque.
+- **Preuve** : `tests/qualite/parcours3-reunion-assistee.spec.ts`, tests « QA-04 … » et « témoin QA-04 … ».
+- **Responsable selon le registre** : `UC41.assistants-ia` → M.
+- **Gravité** : mineure (l'action est créée et visible dans toutes les vues ; seul le lien à la réunion manque).
