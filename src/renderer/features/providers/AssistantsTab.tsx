@@ -56,6 +56,14 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const runs = useQuery(() => call('providers.runs', { projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
   const enabled = (configs.data ?? []).filter((c) => c.enabled);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
+  // Réunion source (QA-04) : l'action validée est reliée à la réunion dont les notes ont été envoyées.
+  const meetingTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key);
+  const meetings = useQuery(
+    () => (meetingTypes.length ? call('items.list', { projectId, typeKeys: meetingTypes }) : Promise.resolve([])),
+    [projectId, meetingTypes.join(',')],
+    (n) => n.some((x) => x.entityKind === 'item'),
+  );
+  const [sourceItemId, setSourceItemId] = useState('');
   const [configId, setConfigId] = useState('');
   const [typeKey, setTypeKey] = useState('');
   const [text, setText] = useState('');
@@ -65,7 +73,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const [error, setError] = useState<ApiError | null>(null);
   const chosenConfig = configId || enabled[0]?.id || '';
   const chosenType = typeKey || actionTypes[0]?.key || '';
-  const input = { configId: chosenConfig, projectId, assistant: 'meeting-actions' as const, targetTypeKey: chosenType, text };
+  const input = { configId: chosenConfig, projectId, assistant: 'meeting-actions' as const, targetTypeKey: chosenType, text, ...(sourceItemId ? { sourceItemId } : {}) };
   const pending = (proposals.data ?? []).filter((p) => p.status === 'pending');
 
   const run = async (fn: () => Promise<void>) => {
@@ -127,6 +135,36 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                 </select>
               </FormField>
             </div>
+            <FormField
+              label="Réunion source (facultatif)"
+              htmlFor={`${uid}-source`}
+              hint="Les actions validées seront reliées à cette réunion (« Éléments produits par cette réunion »). Ses notes générales remplissent le texte s’il est vide ; rien n’est envoyé avant votre confirmation."
+            >
+              <select
+                id={`${uid}-source`}
+                value={sourceItemId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSourceItemId(id);
+                  setPreview(null);
+                  if (id && !text.trim()) {
+                    void run(async () => {
+                      const d = await call('meetings.get', { meetingId: id });
+                      setText((t) => (t.trim() ? t : d.generalNotes));
+                    });
+                  }
+                }}
+              >
+                <option value="">Aucune</option>
+                {(meetings.data ?? [])
+                  .filter((m) => !m.deletedAt)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.ref} — {m.title}
+                    </option>
+                  ))}
+              </select>
+            </FormField>
             <FormField label="Compte rendu (texte envoyé)" htmlFor={`${uid}-text`} hint="Seul ce texte et des consignes fixes sont envoyés ; aucune autre donnée du projet.">
               <textarea
                 id={`${uid}-text`}

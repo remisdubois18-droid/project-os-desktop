@@ -2036,3 +2036,13 @@ compte réel, R-26) :
   **1 899 tests réussis**, 7 ignorés ; e2e **77 réussis** (dont `recordings-micro.spec.ts`). Aucune dépendance ajoutée.
 - Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`dc749da`**, après nouvelle
   vérification ciblée. Questions : M-9 (`en attente d'une réponse`).
+
+### 2026-09-30T18:40Z — QA-04, IMAP/SMTP
+- **LIV-20260930-1845-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`).
+  M-9 : (a) accepté par la coordination.
+- **QA-04 (chantier Q) corrigée** : onglet « Assistants » (`src/renderer/features/providers/AssistantsTab.tsx`) : choix
+  « Réunion source (facultatif) » (objets de trait réunion du projet) ; ses notes générales remplissent le texte s'il est
+  vide ; `sourceItemId` transmis à `providers.preview` et `providers.run`. **Essai** : e2e
+  `tests/e2e/providers-meeting-source.spec.ts` (réunion choisie, notes reprises, envoi au fournisseur local simulé,
+  validation, action dans « Éléments produits par cette réunion », seul le texte affiché envoyé) : réussi ; mutation
+  (réunion non transmise) : détectée. Le test `test.fail` de Q devra choisir la réunion dans l'écran (retour par Q).
