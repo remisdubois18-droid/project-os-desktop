@@ -85,6 +85,16 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(await s.b.call('sync.conflicts')).toEqual([]);
   });
 
+  it('fusion : un correctif complet (toutes les clés renvoyées) n’écrase pas une clé changée ailleurs (opération réduite)', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { description: 'Changée par A' } });
+    // B renvoie toutes les clés lues, dont la description inchangée pour lui.
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { description: 'Base', priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 1, refused: 0 });
+    expect(JSON.parse(s.pointItem(s.item.id).fields)).toMatchObject({ description: 'Changée par A', priorite: 'haute' });
+  });
+
   it('même champ : conflit présenté ; réalignement sur le point ; « garder la mienne » : les deux valeurs dans l’historique', async () => {
     const s = await setup();
     const onA = await s.get(s.a, s.item.id);
@@ -98,8 +108,12 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect((await s.get(s.b, s.item.id)).fields.description).toBe('Version de A');
     const [c] = await s.b.call('sync.conflicts');
     expect(c).toMatchObject({ kind: 'same-field', entityId: s.item.id, state: 'open', choices: ['mine', 'theirs', 'manual'], fields: [{ key: 'fields.description', base: 'Base', mine: 'Version de B', theirs: 'Version de A' }] });
-    // Camille ne voit pas le conflit de Lou.
+    // Camille ne voit pas le conflit de Lou, ni sur son poste ni sur celui de Lou.
     expect(await s.a.call('sync.conflicts')).toEqual([]);
+    await s.b.call('access.selectAccount', { accountId: s.camille.id });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await s.b.call('access.selectAccount', { accountId: s.lou.id });
     const resolved = await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
     expect(resolved).toMatchObject({ state: 'resolved', resolution: 'mine', resolvedBy: 'Lou' });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
@@ -188,7 +202,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
     const [c] = await s.b.call('sync.conflicts');
     expect(c).toMatchObject({ kind: 'right-removed', choices: ['theirs'] });
-    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « mine » non offert/) });
     expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toBeTruthy();
   });
 

@@ -33,6 +33,15 @@ describe('précisions de la mission 3', () => {
       // N, mission 3 (N-8) : panneaux d'extension, portée du projet du panneau ou de l'espace.
       'extensions.panels': ['read', 'optionalProject', false, undefined],
       'extensions.panelAction': ['write', 'optionalProject', false, undefined],
+      // O (vague 7, O-1) : point lancé sur ce poste.
+      'hosting.localStatus': ['read', 'workspace', true, undefined],
+      'hosting.createLocal': ['admin', 'workspace', false, undefined],
+      'hosting.startLocal': ['admin', 'workspace', false, undefined],
+      'hosting.stopLocal': ['admin', 'workspace', false, undefined],
+      'hosting.renewBootstrapToken': ['admin', 'workspace', false, undefined],
+      'hosting.forgetLocal': ['admin', 'workspace', false, undefined],
+      'hosting.backupPoint': ['admin', 'workspace', false, undefined],
+      'hosting.restorePoint': ['admin', 'workspace', false, ['path']],
       // K, mission 3 (revue M3-K-5) : inscription permise au titulaire d'un jeton de compte.
       'sync.register': ['write', 'workspace', false, undefined],
     };
