@@ -93,7 +93,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30T19:10Z) — 2026-09-30T19:05Z
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit e9f569c — 2026-09-30T19:05Z
 - Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
 - Question exacte : « K peut-il faire rendre à `sync.revokeAccountToken` la valeur `revoked` du point, au lieu de `true` en dur ? »
 - Contexte : `src/backend/modules/sync/service.ts:932` (K) rend `{ accountId, revoked: true }` ; le point rend `revoked: false` quand aucun jeton actif n'existait (`src/backend/sync-server/authority.ts:324-333`). Constaté par l'e2e de P : une seconde révocation affiche « révoqué » alors que rien ne l'était. L'interface de P affiche déjà les deux cas selon la valeur rendue.
