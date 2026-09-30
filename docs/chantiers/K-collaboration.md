@@ -2374,3 +2374,33 @@ l'envoi est prouvé par les tests d'intégration.
 V7-05 (après P), C5.
 
 ### 2026-09-30T18:40Z — LIV-20260930-1845-K reçu (catalogue O-1, L-9, R-6 ; V7-05 à P ; alignement ADR-K8 avec M ; UC-37 ; C4, C5, C7 (d)(e))
+
+### 2026-09-30T19:01Z — LIV-20260930-1845-K : compte rendu (fait, vérifié, reste)
+
+- **Catalogue** — *fait, testé* : O-1 (`hosting.*`, déjà fait), L-9 (`documents.converterStatus` lecture espace ;
+  `exportPdf`, `previewFile`, `previewPdf` lecture `item('documentId')`), R-6 (`shell.chooseSaveTarget` comme
+  `shell.chooseSaveFile`) ; entrées sans effet tant que les méthodes manquent (test dédié) ; plafond des méthodes
+  toujours permises relevé à 34 pour l'intégration de R.
+- **V7-05** : revient à P (non fait par K, conformément à la livraison).
+- **ADR-K8** : table d'alignement de M reproduite à l'identique (`7574d01`) ; un écart noté (borne de taille :
+  `SHARED_CONTENT_MAX_BYTES`, 4 Mio, route à part). Aucun code de partage.
+- **UC-37** : contribution seulement (écrit en tête de fiche).
+- **C4 terminé** — *fait, testé* : le treizième cas (L1 : journal lu pendant qu'une synchronisation attend le point)
+  est testé ; mutations 13 sur 13 détectées.
+- **C5 partie protocole** — *fait, testé* : contenus du point (`PUT`/`GET`/`HEAD /v1/contents/<sha256>`), magasin à
+  part hors de l'espace du point, dépôt par un compte qui écrit dans le projet, lecture par un compte qui lit le projet
+  **au moment de la demande**, empreinte vérifiée des deux côtés, remises tracées, codes d'erreur exacts ; client du
+  poste (`putContent`, `getContent`). **Reste (limite)** : fichiers des modules (documents, pièces) synchronisés par ce
+  canal : attend le lot de contrat de C5 de la coordination (`FileRef`, `ModuleContext.files`, `CONTENTS_DIR`,
+  `managedFiles`) ; retrait (410) avec le partage des enregistrements.
+- **C7 (d), (e)** — *fait, testé* (ADR-K10) : `/v1/identity` sans jeton (protocole et identité) ; `sync.movePoint`
+  (même point déménagé : suivi sans réinscription, file envoyée ; autre point : refus, aucun jeton envoyé) ;
+  `sync.leave` (nœud détaché au point, file gardée, retour au mode individuel possible). **Reste (limite)** : aucun
+  écran pour ces deux méthodes (API seulement ; écrans de mise en place : chantier P).
+- **Fichiers modifiés (ce tour)** : `docs/chantiers/K-collaboration.md`, `src/core/access/catalog.ts`,
+  `src/backend/modules/access/service.ts`, `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`,
+  `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+  `src/backend/sync-server/server.ts`, `src/backend/sync-server/contents.ts` (nouveau),
+  `tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-contents.test.ts` (nouveau),
+  `tests/integration/sync-move-leave.test.ts` (nouveau), `tests/unit/access.test.ts`,
+  `tests/unit/access-precisions-mission3.test.ts`. Aucune migration nouvelle.

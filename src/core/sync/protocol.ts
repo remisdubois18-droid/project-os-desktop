@@ -31,6 +31,15 @@ export const healthResponseSchema = z.strictObject({
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
+/**
+ * `GET /v1/identity` **sans jeton** (C7 (d), ADR-K10) : protocole et identité du point seulement, aucune donnée de
+ * l'espace ; un poste vérifie la nouvelle adresse d'un point déménagé **avant** d'y envoyer son jeton.
+ */
+export const identityResponseSchema = z.strictObject({ protocol: z.string(), pointId: z.string().max(64) });
+
+/** `POST /v1/leave` (C7 (e)) : le nœud du poste qui quitte l'équipe est détaché de son compte. */
+export const leaveRequestSchema = z.strictObject({ node: id });
+
 /** Routes de contenus (C5 partie protocole, ADR-K8). */
 export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
 export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
@@ -130,6 +139,8 @@ export const registerResponseSchema = z.strictObject({
   accountName: z.string(),
   lastEventId: z.string().max(64).nullable(),
   replicated: z.record(z.string().max(120), z.string().max(128)),
+  /** Identité du point (C7 (d)) : gardée par le poste pour reconnaître le point déménagé. */
+  pointId: z.string().max(64).optional(),
 });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 

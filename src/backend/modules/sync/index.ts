@@ -186,6 +186,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
+    'sync.movePoint': (p) => svc().movePoint(p.url, p.profile),
+    'sync.leave': () => svc().leave(),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
     'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),

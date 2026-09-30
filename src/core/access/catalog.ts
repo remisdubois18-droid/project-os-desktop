@@ -412,6 +412,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.profiles': r('Lire les profils d’hébergement', 'sync', WS, { anyScope: true }),
   'sync.configure': a('Configurer le point de synchronisation', 'sync'),
   'sync.forget': a('Oublier le point de synchronisation', 'sync'),
+  // C7 (d), (e) (ADR-K10) : même capacité que configurer ou oublier le point.
+  'sync.movePoint': a('Suivre le point déménagé à une nouvelle adresse', 'sync'),
+  'sync.leave': a('Faire quitter l’équipe à ce poste', 'sync'),
   'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
   'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
