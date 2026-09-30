@@ -54,12 +54,14 @@ import type {
   IsolationStatus,
 } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
+import type { PackFilePreview } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { intersectScope, scopeCovers, scopeText } from '../../../core/access';
 import { originOf } from '../../../core/providers/endpoint';
+import { INDIVIDUAL_STATION, grantNodeFor, grantOnStation, stationProblem, type StationView } from './station';
 import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
@@ -90,6 +92,7 @@ import {
   permissionDef,
   isUnscopedPermission,
   buildInstallPlan,
+  type PackFacts,
   checkPlannedEntries,
   deprecationReason,
   uniqueContributionIds,
@@ -161,6 +164,8 @@ interface GrantRow {
   hosts: string | null;
   schedule: string | null;
   granted_by_id: string | null;
+  /** Nœud du poste qui a donné l'accord (EC-46) ; `NULL` : accord de l'espace. */
+  node: string | null;
 }
 
 interface RunRow {
@@ -218,6 +223,9 @@ interface ContributionRow {
   template_id: string | null;
   disabled_by_extension: number;
   installed_at: string;
+  /** Pack d'éléments apporté (mission 4, migration `extensions.0005_station_grants`). */
+  pack_key: string | null;
+  pack_version: string | null;
 }
 
 /** Résultat interne d'une analyse : inspection et fichiers extraits (dossier temporaire à supprimer). */
@@ -231,6 +239,8 @@ interface Analysis {
   files: Map<string, string>;
   previews: Map<string, PackPreview>;
   existingTemplates: Map<string, string>;
+  /** Aperçus des packs d'éléments (`packs.read`, mission 4). */
+  elementPacks: Map<string, PackFilePreview>;
 }
 
 /** Exécution en cours (une au plus par extension). */
@@ -389,8 +399,24 @@ export class ExtensionService {
       const methods: MethodFacts[] = [];
       const templates: TemplateFacts[] = [];
       const existingTemplates = new Map<string, string>();
+      const packs: PackFacts[] = [];
+      const elementPacks = new Map<string, PackFilePreview>();
       for (const c of manifest.contributions) {
         const file = files.get(c.id);
+        if (c.kind === 'pack') {
+          // Pack d'éléments (mission 4) : lu par la fonction de G (`packs.read`), sans rien modifier.
+          const facts: PackFacts = { contributionId: c.id, preview: null, readError: file ? null : 'fichier absent ou altéré' };
+          if (file) {
+            try {
+              facts.preview = await this.app.call('packs.read', { path: file });
+              elementPacks.set(c.id, facts.preview);
+            } catch (e) {
+              facts.readError = message(e);
+            }
+          }
+          packs.push(facts);
+          continue;
+        }
         if (c.kind === 'method') {
           const facts: MethodFacts = { contributionId: c.id, preview: null, readError: file ? null : 'fichier absent ou altéré', ownVersions: [] };
           if (file) {
@@ -425,7 +451,7 @@ export class ExtensionService {
           templates.push(facts);
         }
       }
-      const plan = buildInstallPlan({ manifest, installed: installed ? { ...installed, disabledContributions: disabledCount } : null, methods, templates });
+      const plan = buildInstallPlan({ manifest, installed: installed ? { ...installed, disabledContributions: disabledCount } : null, methods, templates, packs });
       const signature = this.checkSignature(archive.entries, row ?? null, manifest.execution !== undefined);
       // Même version, contenu différent (R1-N-3) : pour une extension à code, refus nommé ; l'ancienne version reste en
       // service et rien n'est annoncé qui n'ait eu lieu.
@@ -441,7 +467,7 @@ export class ExtensionService {
         }
       }
       // Accords en vigueur, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire.
-      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null && g.onThisStation) : [];
       if (!manifest.execution && existingGrants.length > 0) {
         findings.push({
           severity: 'warning',
@@ -503,7 +529,7 @@ export class ExtensionService {
         existingGrants,
         grantsNeedReconfirmation,
       };
-      return { inspection, identityShared: identicalPackage || sameKey, bytes: archive.bytes, tmp, files, previews, existingTemplates };
+      return { inspection, identityShared: identicalPackage || sameKey, bytes: archive.bytes, tmp, files, previews, existingTemplates, elementPacks };
     } catch (e) {
       rmSync(tmp, { recursive: true, force: true });
       throw e;
@@ -550,7 +576,7 @@ export class ExtensionService {
   /** Permissions demandées par une extension à code, pour l'accord (aucune élévation silencieuse, R-29). */
   private permissionRequests(manifest: ExtensionManifest, installed: ExtensionRow | null): { requests: ExtensionPermissionRequest[]; findings: ExtensionFinding[] } {
     if (!manifest.execution) return { requests: [], findings: [] };
-    const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => g.revoked_at === null).map((g) => g.permission) : []);
+    const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => this.grantHere(g)).map((g) => g.permission) : []);
     const requests = manifest.permissions.flatMap((p) => {
       const def = permissionDef(p);
       return def ? [{ permission: p, label: def.label, description: def.description, available: def.available, granted: granted.has(p) }] : [];
@@ -706,6 +732,16 @@ export class ExtensionService {
             'SELECT * FROM extension_contributions WHERE extension_id = ? AND version = ? AND contribution_id = ?',
             manifest.id, manifest.version, c.id,
           );
+          if (c.kind === 'pack') {
+            // Import par la fonction de G, jamais sous une autre clé (aucun `targetKey`) ; conflit : refus du module.
+            // Choix réversible, à revoir : la provenance (`via`) sera passée dès l'intégration du contrat de G.
+            const preview = a.elementPacks.get(c.id)!;
+            const r = await this.app.call('packs.import', { path: a.files.get(c.id)!, checksum: preview.pack.checksum });
+            if (r.created) added++;
+            else unchanged++;
+            if (!done) this.insertContribution(manifest, c, r.created ? 'added' : 'identical', null, null, { key: r.detail.key, version: r.detail.version });
+            continue;
+          }
           if (c.kind === 'method') {
             const preview = a.previews.get(c.id)!;
             const r = await this.app.call('studio.importPack', { path: a.files.get(c.id)!, checksum: preview.checksum });
@@ -853,13 +889,14 @@ export class ExtensionService {
     outcome: 'added' | 'identical',
     method: { key: string; version: string } | null,
     templateId: string | null,
+    pack: { key: string; version: string } | null = null,
   ): void {
     this.s.tx(() =>
       this.s.db.run(
-        `INSERT INTO extension_contributions (extension_id, version, contribution_id, kind, name, sha256, outcome, method_key, method_version, template_id, disabled_by_extension, installed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-        manifest.id, manifest.version, c.id, c.kind, c.name || (method ? `${method.key} ${method.version}` : c.id), c.sha256, outcome,
-        method?.key ?? null, method?.version ?? null, templateId, this.s.now(),
+        `INSERT INTO extension_contributions (extension_id, version, contribution_id, kind, name, sha256, outcome, method_key, method_version, template_id, disabled_by_extension, installed_at, pack_key, pack_version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        manifest.id, manifest.version, c.id, c.kind, c.name || (method ? `${method.key} ${method.version}` : pack ? `${pack.key} ${pack.version}` : c.id), c.sha256, outcome,
+        method?.key ?? null, method?.version ?? null, templateId, this.s.now(), pack?.key ?? null, pack?.version ?? null,
       ),
     );
   }
@@ -899,7 +936,7 @@ export class ExtensionService {
     const latest = versions.find((v) => v.version === r.current_version);
     const manifest = latest ? parseJson<ExtensionManifest | null>(latest.manifest, null) : null;
     const distinct = (kind: ExtensionContributionKind) =>
-      new Set(contributions.filter((c) => c.kind === kind).map((c) => (kind === 'method' ? `${c.method_key}@${c.method_version}` : c.template_id))).size;
+      new Set(contributions.filter((c) => c.kind === kind).map((c) => (kind === 'method' ? `${c.method_key}@${c.method_version}` : kind === 'pack' ? `${c.pack_key}@${c.pack_version}` : c.template_id))).size;
     return {
       id: r.id,
       name: r.name,
@@ -910,7 +947,7 @@ export class ExtensionService {
       state: r.state,
       permissions: manifest?.permissions ?? [],
       compatibility: manifest?.compatibility ?? { minAppVersion: '0.0.0', formats: {} },
-      capabilities: { method: distinct('method'), template: distinct('template') },
+      capabilities: { method: distinct('method'), template: distinct('template'), pack: distinct('pack') },
       incomplete: versions.some((v) => v.complete === 0),
       installedAt: r.installed_at,
       installedBy: r.installed_by,
@@ -938,6 +975,7 @@ export class ExtensionService {
     const rows = this.contributionRows(id);
     const methods = await this.currentMethods();
     const templates = await this.currentTemplates();
+    const packs = await this.currentPacks(rows);
     const contributions: InstalledContribution[] = rows.map((c) => {
       const m = c.kind === 'method' ? methods.get(`${c.method_key}@${c.method_version}`) : undefined;
       const t = c.template_id ? templates.get(c.template_id) : undefined;
@@ -950,6 +988,7 @@ export class ExtensionService {
         outcome: c.outcome,
         method: c.kind === 'method' ? { key: c.method_key!, version: c.method_version!, status: m?.status ?? 'missing', projectCount: m?.projectCount ?? 0 } : null,
         template: c.kind === 'template' ? { templateId: c.template_id!, name: t?.name ?? c.name, archived: t?.archived ?? false, exists: !!t } : null,
+        pack: c.kind === 'pack' ? { key: c.pack_key!, version: c.pack_version!, exists: packs.has(`${c.pack_key}@${c.pack_version}`) } : null,
         disabledByExtension: c.disabled_by_extension === 1,
       };
     });
@@ -969,12 +1008,27 @@ export class ExtensionService {
     };
   }
 
+  /** Packs d'éléments présents dans la bibliothèque (clé@version), lus par `packs.get` pour les packs apportés. */
+  private async currentPacks(rows: ContributionRow[]): Promise<Set<string>> {
+    const out = new Set<string>();
+    for (const c of rows) {
+      if (c.kind !== 'pack' || !c.pack_key || !c.pack_version) continue;
+      try {
+        await this.app.call('packs.get', { key: c.pack_key, version: c.pack_version });
+        out.add(`${c.pack_key}@${c.pack_version}`);
+      } catch (e) {
+        if (!(PosError.is(e) && e.code === 'NOT_FOUND')) throw e;
+      }
+    }
+    return out;
+  }
+
   /** Contributions apportées par l'extension (une seule ligne par méthode ou modèle, toutes versions confondues). */
   private addedContributions(id: string): ContributionRow[] {
     const seen = new Set<string>();
     return this.contributionRows(id).filter((c) => {
       if (c.outcome !== 'added') return false;
-      const k = c.kind === 'method' ? `m:${c.method_key}@${c.method_version}` : `t:${c.template_id}`;
+      const k = c.kind === 'method' ? `m:${c.method_key}@${c.method_version}` : c.kind === 'pack' ? `p:${c.pack_key}@${c.pack_version}` : `t:${c.template_id}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
@@ -1004,6 +1058,9 @@ export class ExtensionService {
     let count = 0;
     try {
       for (const c of this.addedContributions(id)) {
+        // Pack d'éléments : la bibliothèque des packs n'a ni mise hors service ni retrait ; il reste (annoncé à
+        // l'installation et dans la fiche de l'extension).
+        if (c.kind === 'pack') continue;
         if (c.kind === 'method') {
           // Seules les versions en service sont dépréciées ; une version déjà dépréciée par l'utilisateur reste telle quelle.
           if (methods.get(`${c.method_key}@${c.method_version}`)?.status !== 'published') continue;
@@ -1045,6 +1102,7 @@ export class ExtensionService {
     const templates = await this.currentTemplates();
     let count = 0;
     for (const c of this.contributionRows(id).filter((x) => x.disabled_by_extension === 1)) {
+      if (c.kind === 'pack') continue;
       if (c.kind === 'method') {
         const key = `${c.method_key}@${c.method_version}`;
         if (methods.get(key)?.status === 'deprecated') {
@@ -1129,6 +1187,29 @@ export class ExtensionService {
 
   /* ------------------------------------------------------------ Extensions à code : accords (R-29) */
 
+  /** Nœud de ce poste (EC-46), relu par `refreshStation` avant chaque appel `extensions.*` et chaque échéance. */
+  private station: StationView = INDIVIDUAL_STATION;
+
+  async refreshStation(): Promise<StationView> {
+    try {
+      const n = await this.app.call('sync.node');
+      this.station = { state: n.state, node: n.node };
+    } catch {
+      // Nœud illisible : aucun accord en vigueur (A3L-4), jamais un repli sur l'accord de l'espace.
+      this.station = { state: 'unavailable', node: null };
+    }
+    return this.station;
+  }
+
+  async refreshStationIfGranted(): Promise<void> {
+    if (this.s.db.get('SELECT 1 AS x FROM extension_grants LIMIT 1')) await this.refreshStation();
+  }
+
+  /** Accord en vigueur SUR CE POSTE (non retiré, de l'espace ou de ce nœud selon l'inscription, EC-46). */
+  private grantHere(g: GrantRow): boolean {
+    return g.revoked_at === null && grantOnStation(g.node, this.station);
+  }
+
   private grantRows(extensionId: string): GrantRow[] {
     // Ordre stable (M2-N-2) : deux accords donnés dans la même milliseconde restent dans l'ordre des permissions.
     return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, permission, id', extensionId);
@@ -1176,12 +1257,16 @@ export class ExtensionService {
         revokedAt: g.revoked_at,
         revokedBy: g.revoked_by,
         revokeReason: g.revoke_reason,
+        node: g.node,
+        onThisStation: grantOnStation(g.node, this.station),
       };
     });
   }
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
   private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<CheckedGrant> {
+    const problem = stationProblem(await this.refreshStation());
+    if (problem) throw new PosError('UNSUPPORTED', problem);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
     const def = permissionDef(g.permission);
     if (!manifest.permissions.includes(g.permission)) {
@@ -1249,13 +1334,14 @@ export class ExtensionService {
     const scope = JSON.stringify(canonicalScope(g.scope));
     const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
     const schedule = g.schedule ? JSON.stringify({ everyMinutes: g.schedule.everyMinutes }) : null;
-    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
+    const node = grantNodeFor(this.station);
+    const same = this.grantRows(extensionId).find((x) => this.grantHere(x) && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
     if (same) return;
     const id = newId();
     const now = this.s.now();
     this.s.db.run(
-      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id,
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id, node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id, node,
     );
     // Première échéance : un intervalle après l'accord (jamais d'exécution immédiate à l'accord).
     if (g.schedule) this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
@@ -1272,6 +1358,8 @@ export class ExtensionService {
         ...(g.hosts ? { hosts: g.hosts } : {}),
         ...(g.schedule ? { schedule: g.schedule, account: { id: this.s.actor.id, name: this.s.actor.name } } : {}),
         version,
+        // Accord propre au poste (EC-46) : nœud du poste inscrit, sinon accord de l'espace.
+        node,
       },
     });
   }
@@ -1383,6 +1471,7 @@ export class ExtensionService {
     if (this.ticking || this.s.isClosed) return out;
     this.ticking = true;
     try {
+      await this.refreshStation();
       const rows = this.s.db.all<GrantRow & { next_due_at: string | null }>(
         `SELECT g.*, st.next_due_at FROM extension_grants g LEFT JOIN extension_schedule_state st ON st.grant_id = g.id
          WHERE g.permission = 'schedule' AND g.revoked_at IS NULL ORDER BY g.granted_at, g.id`,
@@ -1390,6 +1479,8 @@ export class ExtensionService {
       const ceiling = this.policy().ceiling;
       const launches: Promise<void>[] = [];
       for (const g of rows) {
+        // Planification d'un autre poste, ou nœud illisible : rien ici (EC-46).
+        if (!grantOnStation(g.node, this.station)) continue;
         const sched = this.grantSchedule(g);
         if (!sched) continue;
         const due = g.next_due_at ?? addMinutes(g.granted_at, sched.everyMinutes);
@@ -1519,7 +1610,7 @@ export class ExtensionService {
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
     const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, station: this.station, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
@@ -1604,7 +1695,7 @@ export class ExtensionService {
   private panelGrantCovers(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null): boolean {
     const ceiling = this.policy().ceiling;
     return this.grantRows(extensionId).some((g) => {
-      if (g.revoked_at !== null || g.permission !== 'ui.panel') return false;
+      if (!this.grantHere(g) || g.permission !== 'ui.panel') return false;
       const scope = parseJson<AccessScope | null>(g.scope, null);
       if (!scope || !withinCeiling(this.s, ceiling, 'ui.panel', scope)) return false;
       return scope.kind === 'workspace' || (placement === 'project' && scope.kind === 'project' && scope.projectId === projectId);
@@ -1627,7 +1718,7 @@ export class ExtensionService {
   private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
     if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
     const reads = this.grantRows(r.id).flatMap((g) => {
-      if (g.revoked_at !== null || g.permission !== 'data.read') return [];
+      if (!this.grantHere(g) || g.permission !== 'data.read') return [];
       const scope = parseJson<AccessScope | null>(g.scope, null);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [intersectScope({ kind: 'workspace' }, scope)!] : [];
     });
@@ -1668,7 +1759,7 @@ export class ExtensionService {
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
-    const network = this.grantRows(r.id).filter((g) => g.revoked_at === null && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
+    const network = this.grantRows(r.id).filter((g) => this.grantHere(g) && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     return {
       extensionId: r.id,
       name: r.name,
@@ -1800,7 +1891,7 @@ export class ExtensionService {
     if (rows.length === 0) return null;
     const end = r.ended_at ?? this.s.now();
     const origins = this.grantRows(r.extension_id)
-      .filter((g) => g.permission === 'network.hosts' && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
+      .filter((g) => g.permission === 'network.hosts' && grantOnStation(g.node, this.station) && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
       .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
     for (const x of rows) {
