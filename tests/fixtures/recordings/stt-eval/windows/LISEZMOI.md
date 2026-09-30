@@ -19,7 +19,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
   l'utilisateur ou de vos fichiers. Un contrôle refuse d'écrire les résultats si une suite de 4 mots d'une référence ou
   d'un texte produit s'y trouvait (partout, sauf la description du poste). **Relisez-le avant de le transmettre.**
 - **N'ouvrez que `travail\resultats`** (et ne faites ouvrir que lui à une session Claude Code qui tournerait sur ce
-  poste) : jamais `enregistrements` ni `travail\prive`. Aucun texte transcrit n'est affiché dans la fenêtre.
+  poste, voir « Mesure lancée par une session Claude Code ») : jamais `enregistrements`, `corpus-public` ni
+  `travail\prive`. Aucun texte transcrit n'est affiché dans la fenêtre.
 - **Aucune protection de Windows n'est désactivée ni contournée** (voir « Avant de commencer »).
 - La préparation se fait **en ligne, une seule fois** ; la mesure se fait **réseau coupé**. Pour le vérifier, la trousse
   regarde, avant la mesure et avant chaque exécution : s'il existe une **route par défaut** (décisif : Wi-Fi coupé et
@@ -42,7 +43,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
 - **Environ 8 Go d'espace disque libre** ; préparation : 3,5 Go à télécharger (15 à 45 min selon la connexion), puis
   5 à 10 min de préparation du corpus.
 - Idéalement **de vrais enregistrements de réunions en français** (voir plus bas) : 1 à 3 heures au total, avec
-  l'accord des personnes enregistrées (qui relève de vous). Les fichiers longs sont lus en flux : leur durée ne pèse pas
+  l'accord des personnes enregistrées (qui relève de vous) ; **un seul enregistrement d'environ 30 min** avec sa
+  référence est accepté (choix du 2026-09-30), complété par un corpus public et les voix de synthèse. Les fichiers longs sont lus en flux : leur durée ne pèse pas
   sur la mémoire.
 - Du temps : **environ une journée par configuration** avec 2 heures d'enregistrements (la durée estimée s'affiche au
   début). Deux configurations sont demandées (voir plus bas).
@@ -80,6 +82,9 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    OGG, MP3. Un enregistrement WebM de Project OS doit d'abord être converti (par exemple exporté en WAV depuis un
    logiciel audio que vous avez déjà) ; sans référence, un enregistrement sert seulement à la vitesse et à la mémoire.
    Si vous en ajoutez ou en changez plus tard, les mesures déjà faites sont **refaites automatiquement**.
+   **Corpus public (facultatif)** : si le chantier M vous indique un corpus public dont la licence le permet, déposez
+   ses fichiers audio et leurs références (`.txt`, même nom) dans `windows\corpus-public` ; un fichier sans référence
+   y est ignoré. Tous les candidats sont mesurés sur le même corpus.
 3. **Préparer (accès direct à Internet)** : la préparation a besoin d'un accès **direct** à Internet, **sans mandataire**
    (par exemple le réseau domestique ou un partage de connexion) ; le téléchargement de
    Python (`curl.exe`) ne lit pas les réglages de mandataire de Windows. Double-cliquez sur `windows\1-preparer.cmd`. Il télécharge Python (paquet officiel
@@ -107,6 +112,36 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    `manuel-….json`). Relisez-les ; transmettez-les si vous le souhaitez.
 8. **Effacer** : supprimez le dossier (ou au moins `windows\travail` et `windows\enregistrements`) quand vous n'en avez
    plus besoin.
+
+## Mesure lancée par une session Claude Code
+
+Choix du 2026-09-30 : une session Claude Code **sur ce poste** peut lancer la préparation et la mesure, puis résumer
+les résultats, **sans jamais ouvrir vos enregistrements ni `travail\prive`**.
+
+- **Installation** : à votre main (Claude Code et, pour son outil de commandes, Git pour Windows), selon la
+  documentation officielle ; la trousse n'installe rien.
+- **Où la démarrer** : dans le dossier **`windows\session`** (Explorateur : ouvrir ce dossier, taper `cmd` dans la barre
+  d'adresse, Entrée, puis `claude`). Ce dossier ne contient que ses consignes (`CLAUDE.md`), ses réglages
+  (`.claude\settings.json`) et deux lanceurs ; le seul autre dossier qui lui est ouvert est `travail\resultats`, en
+  lecture. Au premier lancement, Claude Code demande si vous faites confiance à ce dossier : **acceptez une fois**
+  (sinon ses autorisations ne s'appliquent pas et chaque commande vous est demandée).
+- **Réglages de refus** (`.claude\settings.json`) : lecture et écriture refusées dans `enregistrements`,
+  `corpus-public` et `travail\prive` ; écriture refusée dans `travail\resultats` ; outils de recherche de fichiers
+  refusés ; seules commandes permises sans vous demander : les deux lanceurs de ce dossier.
+- **Déroulement** : la session lance `session-preparer.cmd` (réseau actif), puis vous demande les réponses aux
+  questions (configuration, bureautique ouverte, Project OS ouvert, mode d'alimentation) et lance
+  `session-mesurer.cmd` avec ces réponses. La mesure s'ouvre dans **une fenêtre à part** et **attend que vous coupiez le
+  réseau** (au plus 2 h) : coupez alors le Wi-Fi et débranchez le câble ; ne touchez à rien jusqu'au message « vous
+  pouvez reprendre le poste ». La session, privée de réseau, reste en attente. Quand la fenêtre de mesure affiche
+  « Terminé », rebranchez le réseau et demandez à la session le résumé : elle lit **seulement** `travail\resultats`.
+  Le relevé manuel (`3-essai-manuel.cmd`) se lance **vous-même** (il vous pose des questions).
+- **Refusez toute autre demande** d'autorisation de la session (lecture ailleurs, autre commande, envoi) : elles ne
+  font pas partie de ce mode d'emploi. Relire et transmettre les résultats reste à vous.
+- **Limites** : ces règles ont été essayées sous Linux seulement (lecture et commande `cat` refusées dans les dossiers
+  protégés, recherche `grep` dans le dossier de la session sans accès à eux, lecture des résultats permise) ; **pas
+  sous Windows** (outil PowerShell, séparateurs de chemin, lanceurs `.cmd`). Une commande qui sort du dossier de la
+  session vous est **demandée** : c'est votre refus qui la bloque. Les règles protègent contre une erreur de la
+  session, pas contre une personne qui les modifierait.
 
 ## Configurations demandées
 
@@ -158,6 +193,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
 | `trousse\essai_manuel.py` | relevé manuel de 5 minutes |
 | `..\reechantillonnage.py` | lecture en flux et rééchantillonnage filtré vers 16 kHz |
 | `CONSIGNES-TRANSCRIPTION.md` | comment écrire les transcriptions de référence |
+| `session\` | consignes, réglages de refus et lanceurs d'une session Claude Code sur le poste |
+| `enregistrements\`, `corpus-public\` | vos enregistrements et un corpus public (jamais versionnés ni envoyés) |
 
 Protocole complet : fiche du chantier M (`docs/chantiers/M-fournisseurs.md`, section « Protocole de l'évaluation
 Windows »).

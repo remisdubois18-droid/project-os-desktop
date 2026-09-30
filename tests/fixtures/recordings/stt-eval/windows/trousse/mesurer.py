@@ -18,7 +18,8 @@ priorité, réseau coupé, version de `sources.json`) et si elle est valide ; si
 `--refaire parakeet-v3`.
 
 Usage : python mesurer.py [--config tel-quel|8go|vm|autre] [--candidats a,b] [--passages 2] [--fils N] [--rapide]
-        [--refaire a,b] [--sans-questions] [--reseau-autorise]
+        [--refaire a,b] [--sans-questions] [--bureautique o|n] [--project-os o|n] [--alimentation 1-4]
+        [--attendre-reseau-coupe MINUTES] [--reseau-autorise]
 """
 import argparse
 import glob
@@ -41,6 +42,7 @@ import uuid
 from pathlib import Path
 
 from commun import (
+    CORPUS_PUBLIC,
     ENREGISTREMENTS,
     KIT,
     PRIVE,
@@ -187,9 +189,7 @@ def ecrire_segment(nom: str, x: np.ndarray) -> dict:
 
 
 def signature_fichiers() -> list:
-    if not ENREGISTREMENTS.exists():
-        return []
-    return sorted([p.name, p.stat().st_size, int(p.stat().st_mtime)] for p in ENREGISTREMENTS.glob("*") if p.is_file())
+    return sorted([d.name, p.name, p.stat().st_size, int(p.stat().st_mtime)] for d in (ENREGISTREMENTS, CORPUS_PUBLIC) if d.exists() for p in d.glob("*") if p.is_file())
 
 
 def preparer_extraits() -> dict:
@@ -237,24 +237,32 @@ def preparer_extraits() -> dict:
     rng = np.random.default_rng(20260929)
     ajouter("silence-30s", "silence", "", [np.zeros(30 * SR, dtype=np.float32)], False)
     ajouter("bruit-30s", "bruit-seul", "", [(rng.standard_normal(30 * SR) * 10 ** (-45 / 20)).astype(np.float32)], False)
-    k = 0
-    for p in sorted(ENREGISTREMENTS.glob("*")) if ENREGISTREMENTS.exists() else []:
-        if p.suffix.lower() not in FORMATS:
-            continue
-        k += 1
-        ref_p = p.with_suffix(".txt")
-        ref, codage = lire_reference(ref_p) if ref_p.exists() else (None, None)
-        if codage == "windows-1252":
-            avertissements.append(f"enregistrement-{k} : référence lue en Windows-1252 (UTF-8 attendu)")
-        try:
-            sec = ajouter(f"enregistrement-{k}", "reunion-reelle" if ref is not None else "reunion-sans-reference", ref, blocs_16k(str(p)), True, {"codage_reference": codage})
-        except MemoryError:
-            dire(f"  enregistrement {k} : mémoire insuffisante pour le lire ; découpez-le en fichiers plus courts. Ignoré.")
-            continue
-        except (RuntimeError, OSError, sf.LibsndfileError) as e:  # format non lu par libsndfile
-            dire(f"  enregistrement {k} illisible ({type(e).__name__}) : ignoré ; voir le mode d'emploi (formats).")
-            continue
-        dire(f"  enregistrement {k} : {sec / 60:.1f} min, {'avec' if ref is not None else 'sans'} référence")
+    # Enregistrements du propriétaire, puis corpus public (TW4-2) : même traitement, mêmes extraits pour tous les candidats.
+    for dossier_audio, prefixe, cond_ref, cond_sans in (
+        (ENREGISTREMENTS, "enregistrement", "reunion-reelle", "reunion-sans-reference"),
+        (CORPUS_PUBLIC, "public", "corpus-public", None),
+    ):
+        k = 0
+        for p in sorted(dossier_audio.glob("*")) if dossier_audio.exists() else []:
+            if p.suffix.lower() not in FORMATS:
+                continue
+            k += 1
+            ref_p = p.with_suffix(".txt")
+            ref, codage = lire_reference(ref_p) if ref_p.exists() else (None, None)
+            if ref is None and cond_sans is None:
+                dire(f"  {prefixe} {k} sans référence : ignoré (un corpus public ne sert qu'avec sa transcription).")
+                continue
+            if codage == "windows-1252":
+                avertissements.append(f"{prefixe}-{k} : référence lue en Windows-1252 (UTF-8 attendu)")
+            try:
+                sec = ajouter(f"{prefixe}-{k}", cond_ref if ref is not None else cond_sans, ref, blocs_16k(str(p)), True, {"codage_reference": codage})
+            except MemoryError:
+                dire(f"  {prefixe} {k} : mémoire insuffisante pour le lire ; découpez-le en fichiers plus courts. Ignoré.")
+                continue
+            except (RuntimeError, OSError, sf.LibsndfileError) as e:  # format non lu par libsndfile
+                dire(f"  {prefixe} {k} illisible ({type(e).__name__}) : ignoré ; voir le mode d'emploi (formats).")
+                continue
+            dire(f"  {prefixe} {k} : {sec / 60:.1f} min, {'avec' if ref is not None else 'sans'} référence")
     lin = sources()["corpus_linux"]
     empreinte_extraits = hashlib.sha256(json.dumps([[s["id"], s["seconds"], os.path.getsize(s["path"])] for s in segs] + [[it["id"], it["cond"], hashlib.sha256((it["ref"] or "").encode()).hexdigest()] for it in items]).encode()).hexdigest()
     data = {
@@ -466,9 +474,9 @@ def qualite_de(items: list[dict], hyps: dict) -> dict:
         if cond in ("silence", "bruit-seul"):
             out[cond] = {"mots_inventes": sum(qualite.mots_inventes(h) for _, h in paires), "secondes": sum(it["seconds"] for it, _ in paires)}
             continue
-        long = cond in ("long", "reunion-reelle")
+        long = cond in ("long", "reunion-reelle", "corpus-public")
         out[cond] = qualite.evaluer([(it["ref"], h) for it, h in paires], long=long)
-        if cond == "reunion-reelle":
+        if cond in ("reunion-reelle", "corpus-public"):
             out[cond]["par_enregistrement"] = {it["id"]: qualite.evaluer([(it["ref"], h)], long=True) for it, h in paires}
     return out
 
@@ -543,6 +551,13 @@ def main() -> None:
     ap.add_argument("--rapide", action="store_true", help="un passage, sous-ensemble du corpus (essai de la trousse)")
     ap.add_argument("--refaire", default="", help="candidats dont les mesures déjà faites sont effacées puis refaites")
     ap.add_argument("--sans-questions", action="store_true")
+    # Réponses données d'avance (session Claude Code sur le poste, qui ne peut pas répondre aux questions, TW4-1).
+    ap.add_argument("--bureautique", choices=["o", "n"])
+    ap.add_argument("--project-os", choices=["o", "n"])
+    ap.add_argument("--alimentation", choices=["1", "2", "3", "4"])
+    # Session Claude Code (TW4-1) : elle lance la mesure réseau actif, puis le propriétaire coupe le réseau ; la mesure
+    # attend la coupure (contrôle toutes les 30 s) au lieu de s'arrêter.
+    ap.add_argument("--attendre-reseau-coupe", type=float, metavar="MINUTES", help="attendre au plus MINUTES que le réseau soit coupé")
     ap.add_argument("--reseau-autorise", action="store_true", help="essai seulement : la preuve hors ligne manquera")
     a = ap.parse_args()
     choisis = [c for c in a.candidats.split(",") if c]
@@ -556,11 +571,24 @@ def main() -> None:
 
     # Réseau d'abord (TW-14) : inutile de répondre aux questions si la mesure ne peut pas commencer.
     reseau = etat_reseau()
+    if not reseau["coupe"] and not a.reseau_autorise and a.attendre_reseau_coupe:
+        fin = time.time() + a.attendre_reseau_coupe * 60
+        dire(f"En attente de la coupure du réseau (au plus {a.attendre_reseau_coupe:g} min) : coupez le Wi-Fi et débranchez le câble.")
+        while not reseau["coupe"] and time.time() < fin:
+            time.sleep(30)
+            reseau = etat_reseau()
     if not reseau["coupe"] and not a.reseau_autorise:
         dire("Le réseau semble actif (" + ", ".join(reseau["reussis"]) + ")" + (f" ; carte réseau qui porte la route : « {reseau['interface']} »" if reseau.get("interface") else "") + ". Coupez-le, puis relancez « 2-mesurer ».")
         sys.exit(2)
     dire(f"Réseau : {'coupé' if reseau['coupe'] else 'ACTIF (essai : la preuve hors ligne manque)'}")
     reponses = {"configuration": a.config or "autre"}
+    alim = {"1": "économie / efficacité", "2": "équilibré", "3": "performances", "4": "inconnu"}
+    if a.bureautique:
+        reponses["bureautique_ouverte"] = a.bureautique == "o"
+    if a.project_os:
+        reponses["project_os_ouvert"] = a.project_os == "o"
+    if a.alimentation:
+        reponses["mode_alimentation"] = alim[a.alimentation]
     if not a.sans_questions:
         if not a.config:
             reponses["configuration"] = {"1": "tel-quel", "2": "8go", "3": "vm", "4": "autre"}[
@@ -587,7 +615,7 @@ def main() -> None:
     ex = preparer_extraits()
     items, segs = ex["items"], {s["id"]: s for s in ex["segments"]}
     if a.rapide:
-        garder = {"long", "reel-common-voice", "silence", "bruit-seul", "reunion-reelle", "reunion-sans-reference"}
+        garder = {"long", "reel-common-voice", "silence", "bruit-seul", "reunion-reelle", "reunion-sans-reference", "corpus-public"}
         items = [it for it in items if it["cond"] in garder or it["id"].endswith(("-00", "-00-bruit", "-01", "-01-bruit"))]
     passages = 1 if a.rapide else max(2, a.passages)
     seg_a = [segs[s] for it in items for s in it["segments"]]
