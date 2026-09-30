@@ -281,12 +281,18 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
 
 function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
   const s = preview.source;
+  // Fichier non lu (refus au chargement, QA-05) : aucun résumé de lignes qui contredirait le refus.
+  const unread = s.headerLine === 0 && s.dataRows === 0 && preview.problems.length > 0;
   return (
     <div className="imports-source">
       <p>
         <strong>{s.fileName}</strong>
-        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' ? ` (${FORMAT_LABELS.vcf})` : ''} — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
-        {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''}) — projet « {preview.project.name} »
+        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' ? ` (${FORMAT_LABELS.vcf})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
+          <>
+            {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
+            {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''})
+          </>
+        )} — projet « {preview.project.name} »
         {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
       </p>
       <div className="imports-grid imports-grid-3">

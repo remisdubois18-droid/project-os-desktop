@@ -489,3 +489,18 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   aucun) ; `node scripts/controle/check-overlaps.mjs --chantier R` sortie 0, « aucun chevauchement trouvé » (0 bloquant ;
   7 `UC_PARTAGE` à découper au registre par la coordination ; 21 informations CH-40), après ajout à cette fiche de la
   ligne des fichiers R3 (registre `UC25.remplacer-export`), qui levait 3 `FICHIER_HORS_ATTRIBUTION`.
+- 2026-09-30T23:29Z — **LIV-20260930-2345-R reçu** ; assemblage `7ecc59a` fusionné.
+- 2026-09-30T23:32Z — **Relance MC12** : **R-1** test refait : trois consultations de `baselines.compare` par un compte sans droit sur le
+  budget, **sans appel préalable** à `finance.budget`, puis comptage de **toutes** les lignes de `events` (aucune
+  ajoutée) ; témoin : un vrai refus de `finance.budget` en ajoute une. Mutation RM1 (ancien appel imbriqué) rejouée :
+  **détectée**. **R-2** test « droit sur le budget du projet A seulement » : budget rendu sur A, masqué sur B ; mutation
+  RM2 (`access.myPermissions` sans `projectId`) : **détectée**. **R-3** (QA-05) : refus au chargement → seul le refus
+  dans `problems` (plus « fichier vide » ni « Associez une colonne au titre ») ; assistant : « aucune ligne lue (voir le
+  problème signalé) » au lieu de « 0 ligne(s) de données (en-tête ligne 0) » ; essai de Q
+  `QA_PREUVE=1 … tests/qualite/import-utf16.spec.ts` : **5 réussis sur 5** (QA-05 compris). **R-4** test M20 (entité
+  hors d'Unicode après une tâche valable : aucun projet partiel) ; mutation M20 rejouée : **détectée**. **Correction** :
+  la phrase « M20 déjà couvert » de l'entrée précédente était fausse (le test d'alors ne l'aurait pas détectée). M3
+  (`authorizeServiceWrite` retiré d'`assignRole`) et M23 (comparateur) : **non couverts par un test de R** (limite).
+  **En-tête** de `formats-extra.ts` : la liste est branchée par L (`6415555`). `core/handlers.ts` : bloc
+  `baselines.compare` seul (CH-40 accepté), non modifié dans cette relance.
+- 2026-09-30T23:42Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2158 réussis, 29 ignorés ; e2e 89 réussis ; chevauchements statiques : aucun). `check-overlaps --chantier R` : lancé **après** la poussée, résultat consigné dans l'entrée suivante (MC12-R-5).
