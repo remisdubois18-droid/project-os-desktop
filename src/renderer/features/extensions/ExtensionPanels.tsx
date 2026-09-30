@@ -7,12 +7,13 @@
  * `className`, `id`, `data-*`, `aria-*`, `title`, `placeholder`, `alt`, `value`). Aucun rendu automatique : « Afficher » ou « Actualiser » lance une exécution.
  */
 import { useState } from 'react';
-import type { ExtensionPanelView } from '../../../core/contracts/api/extensions';
+import type { ExtensionAppliedWrites, ExtensionPanelView } from '../../../core/contracts/api/extensions';
 import { panelDescriptionSchema, panelTextProblem, type PanelBlock, type PanelDescription } from '../../../core/extensions/panel';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
+import { AppliedWritesNotice } from './AppliedWrites';
 import { RUN_OUTCOME_LABELS } from './labels';
 
 /** Nom d'extension affiché dans le cadre : caractères interdits d'un texte de panneau remplacés par « ? » (ADRN8-6). */
@@ -38,15 +39,18 @@ export function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  // Écritures appliquées sans confirmation par la dernière exécution lancée d'ici (R-36).
+  const [applied, setApplied] = useState<ExtensionAppliedWrites | null>(null);
   // Revalidation par l'interface (ADRN8-13) : une description hors schéma n'est jamais rendue.
   const parsed = view.description === null ? null : panelDescriptionSchema.safeParse(view.description);
   const description: PanelDescription | null = parsed?.success ? parsed.data : null;
   const act = async (action: string | null) => {
     setBusy(true);
     setError(null);
+    setApplied(null);
     try {
       const own = description?.fields?.map((f) => f.id) ?? [];
-      await call('extensions.panelAction', {
+      const r = await call('extensions.panelAction', {
         id: view.extensionId,
         placement: ctx.placement,
         projectId: ctx.projectId,
@@ -54,6 +58,7 @@ export function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; 
         action,
         ...(action ? { values: Object.fromEntries(Object.entries(values).filter(([k]) => own.includes(k))) } : {}),
       });
+      setApplied(r.run.appliedWrites);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -83,6 +88,7 @@ export function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; 
       </header>
       {view.running && <p className="small muted">Exécution en cours…</p>}
       <ErrorBanner error={error} />
+      <AppliedWritesNotice applied={applied} openItem={ctx.openItem} />
       {view.lastIssue && !description && (
         <p className="small muted">
           Rien n’est affiché : exécution {RUN_OUTCOME_LABELS[view.lastIssue.outcome]} — <bdi>{view.lastIssue.message}</bdi>

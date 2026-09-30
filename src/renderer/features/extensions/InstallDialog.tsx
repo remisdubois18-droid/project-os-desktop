@@ -153,11 +153,17 @@ function PermissionConsent({
             Ce paquet n’a aucune identité commune avec la version installée (paquet non signé, ou première signature d’une extension installée non signée). Les accords existants ne sont repris que si vous les
             reconduisez ; les autres seront retirés.
           </p>
-          {inspection.existingGrants.map((g) => (
-            <label key={g.id} className="extension-unsigned">
-              <input type="checkbox" checked={keep.has(g.id)} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » — {grantText(g)}
-            </label>
-          ))}
+          {inspection.existingGrants.map((g) => {
+            // EC-53, LN4-2 : version qui déclare relayer une IA → « Appliquer sans confirmation » retiré quoi qu'il arrive.
+            const dropped = g.permission === 'data.apply' && inspection.manifest?.relaysAiOutput === true;
+            return (
+              <label key={g.id} className="extension-unsigned">
+                <input type="checkbox" checked={!dropped && keep.has(g.id)} disabled={dropped} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » —{' '}
+                {grantText(g)}
+                {dropped && <span className="text-warning"> — sera retiré (sortie d’IA relayée)</span>}
+              </label>
+            );
+          })}
         </div>
       )}
       {inspection.requiresUnsignedConsent && (
