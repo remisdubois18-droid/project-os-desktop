@@ -22,15 +22,13 @@ export const extensionsModule: BackendModule = {
   id: 'extensions',
   migrations: extensionsMigrations,
   /**
-   * Réplication (EC-46, D3-1, D3-2 ; mission 4) : aucune méthode `extensions.*` n'est captée (installations, accords,
-   * exécutions et journaux restent ceux du poste). Les accords ne sont PAS déclarés `stationTables` : un accord ne se
-   * supprime jamais (déclencheur de la migration figée `extensions.0002_code`), et le retrait générique des données
-   * propres au poste les supprime. Ils sont rendus propres au poste par leur nœud (`station.ts`) : une copie arrivée sur
-   * un autre poste (état initial du point, espace rejoint, sauvegarde restaurée) y est inerte, puisqu'un poste qui
-   * rejoint est inscrit sous un autre nœud. Choix réversible, à revoir (déclaration `stationTables` avec un retrait qui
-   * respecte le déclencheur, en accord avec K).
+   * Réplication (EC-46, D3-1, D3-2 ; mission 4, MC10-N-4, choix réversible de la coordination) : accords et état des
+   * planifications propres au poste (`stationTables` : jamais copiés vers le point ni vers un poste qui rejoint ; le
+   * déclencheur qui l'empêchait est retiré par `extensions.0006_station_data`) ; aucune méthode `extensions.*` n'est
+   * captée. Défense en plus : une ligne d'accord d'un autre nœud (sauvegarde restaurée ailleurs) reste inerte
+   * (`station.ts`).
    */
-  replication: { uncapturedMethods: ['extensions.*'] },
+  replication: { stationTables: ['extension_grants', 'extension_schedule_state'], uncapturedMethods: ['extensions.*'] },
   onSessionOpen: (session) => {
     closeStaleRuns(session);
   },

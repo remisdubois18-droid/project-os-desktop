@@ -791,11 +791,13 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   aucun accord donné (`UNSUPPORTED`), **aucun repli** sur l'accord de l'espace (A3L-4). Appliquée par le courtier
   (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
 - **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
-  (à redonner ; l'écran le dit) ; (b) les accords ne sont pas déclarés `stationTables` : le déclencheur de la migration
-  figée `extensions.0002_code` interdit de supprimer un accord, et le retrait générique des données propres au poste
-  les supprime (essai : l'ouverture de l'état initial du point échoue) ; ils sont rendus propres au poste par leur nœud,
-  une copie ailleurs y étant inerte ; (c) aucune méthode `extensions.*` n'est captée (`uncapturedMethods`), les
-  installations restent celles du poste.
+  (à redonner ; l'écran le dit) ; (b) **accords et état des planifications déclarés `stationTables`** (MC10-N-4, choix
+  de la coordination) : jamais copiés vers le point ni vers un poste qui rejoint ; le déclencheur « aucune suppression »
+  de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
+  jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
+  (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
+  (`uncapturedMethods`), les installations restent celles du poste ; (d) chaque exécution garde son nœud
+  (`extension_runs.node`, MC10-N-2) : le rappel réseau R-36 d'une exécution passée ne dépend pas du poste courant.
 - **Contrat** (ajout) : `ExtensionGrant.node`, `ExtensionGrant.onThisStation`.
 - **Interface** : chaque accord en vigueur dit « Propre à ce poste », « Accord de l'espace », ou, s'il est inerte ici,
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
@@ -889,6 +891,8 @@ coordination reste possible. Windows et macOS : **non vérifiables sous Linux** 
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T19:10Z — LIV-20260930-1940-N reçu (revue de `4b82ae2` levée sous réserves ; MC10-N-1 à MC10-N-6)
 
 ### 2026-09-30T18:40Z — LIV-20260930-1845-N reçu (`09cba6d` fusionnée ; `via` de G ; relecture X4 par un agent distinct)
 
@@ -1956,4 +1960,22 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   `extensions-host.spec.ts` : 2 réussis.
 - **Reste** : RX-2 (plafond de mémoire dans le moteur) ; tests communs du pack après l'intégration de G ; Windows et
   macOS (recette).
+
+### Suites de la revue du moment C de `4b82ae2` (LIV-20260930-1940-N) — 2026-09-30T19:12Z
+- **MC10-N-1** : l'appel typé avec `via` sans détection exige le contrat de G sur l'assemblage ; à cette heure,
+  `origin/claude/cool-curie-c6snmd` = `09cba6d` ne le contient pas (`5a2e380` non ancêtre) : la détection de `fed0721`
+  reste en place (choix réversible) et sera remplacée par l'appel typé dès que l'assemblage portera le contrat de G.
+- **MC10-N-2** : fait (migration `extensions.0006_station_data`, colonne `extension_runs.node`) ; essai.
+- **MC10-N-3** : fait, essais (a) `data.apply` d'un autre poste → aucune application ici, (b) planification d'un autre
+  poste → rien lancé, (c) panneau d'un autre poste → rien affiché, (d) erreur de `sync.node` → aucun accord, aucun
+  accord donné (jamais le mode individuel) — `extensions-station.test.ts` (7 essais).
+- **MC10-N-4** : fait (`stationTables`, déclencheur retiré par `0006`) ; essai avec un point réel : aucun accord au point
+  ni sur le poste qui rejoint.
+- **MC10-N-5 (limite écrite)** : la fiche d'une extension qui apporte un pack lit ce pack (`packs.get`) sous le compte :
+  en mode équipe, un compte sans droit de lecture des packs ne peut pas ouvrir cette fiche (refus du contrôle d'accès
+  de K). Non assoupli : afficher « présent » sans ce droit révélerait la bibliothèque des packs.
+- **MC10-N-6 (note)** : le parcours non root et la relecture X4 de `37c2eeb` sont faits sur ce poste (utilisateur
+  `tester`, uid 1001) ; le relecteur de la coordination n'a pas pu les rejouer (utilisateur absent de son poste).
+- Migration `extensions.0005_station_grants` inchangée depuis `4b82ae2` (figée par la coordination) ; `0006`
+  nouvelle, non figée.
 
