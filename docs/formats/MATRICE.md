@@ -102,7 +102,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Planification de projet (et XML de projet) — import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents) | `.mpp`, `.mpx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
-| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
+| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | **couvert F1** | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Diagrammes (produit à part)
 
@@ -537,7 +537,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la sortie de l’application (à la fermeture de l’espace : demande L-12).
+- Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’espace (L-12) et, au plus tard, à la sortie de l’application.
 
 ### Planification de projet (et XML de projet) (.mpp, .mpx) — Import de projets
 
@@ -546,6 +546,12 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : .mpp binaire non lu (convertisseur et licence, hors mission) : enregistrer en XML depuis l’outil de planification.
 - Limite : Aucun calendrier appliqué : durées en heures telles que le fichier les donne ; prédécesseurs importés comme texte, pas encore comme liens.
 - Limite : MPX : dates selon l’ordre déclaré par le fichier (enregistrement 12) ; année sur deux chiffres lue 2000 à 2069 ou 1970 à 1999.
+
+### Planification de projet (et XML de projet) (.mpp, .mpx) — Documents
+
+- Prévisualiser : couvert F1 — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+- Limite : `.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 

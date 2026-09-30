@@ -33,6 +33,8 @@ const CASES = [
   { format: 'odg', file: 'plan.fodg', query: 'Salle A', first: 'Page « Plan »' },
   { format: 'odf', file: 'formule.odf', query: 'm c^2', first: 'E = m c^2' },
   { format: 'vsdx', file: 'processus.vsdx', query: 'Mise en service', first: 'Page 1' },
+  { format: 'mpp', file: 'planning.mpx', query: 'Étude préalable', first: 'Projet : Refonte intranet' },
+  { format: 'mpp', file: 'planning-projet.xml', query: 'Étude préalable', first: 'Projet : Refonte intranet' },
 ] as const;
 
 describe.each(CASES)('$file importé comme pièce', (k) => {
