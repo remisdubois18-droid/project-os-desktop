@@ -106,6 +106,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0003_messagerie': '9864f7af6fe33b56c92c10ee7698a6616acd6c2ef51ca86c7187b1f9fd8fe929',
   'hosting.0001_point_du_poste': '39d8a7dcdb87fe6d44eb5c5c5f9a9513a1241c1289cae7baed0016e86665f580',
   'core.0009_project_roles': 'dadba74cf10472c99c772ef5033c1e5d16a71f14bfd2226e50a9e2d3d0334706',
+  // Moment C du 2026-09-30 soir (N) : planifications propres au poste.
+  'extensions.0006_station_data': 'e27f4181a056d6cc45bd0410bd501800a46dd5efb341c83191ac5967ce4a70b7',
 };
 
 describe('migrations livrées figées', () => {
