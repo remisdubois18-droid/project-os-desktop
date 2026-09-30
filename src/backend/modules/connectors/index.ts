@@ -11,9 +11,11 @@ import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { connectorsMigrations } from './migrations';
+import { MailService } from './mail-service';
 import { connectorCatalog, ConnectorService } from './service';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
+const mail = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors.mail', (x) => new MailService(x, secrets));
 
 export const connectorsModule: BackendModule = {
   id: 'connectors',
@@ -40,6 +42,17 @@ export const connectorsModule: BackendModule = {
       'connectors.testRemote': (p) => svc().testRemote(p.id),
       'connectors.setPolicy': (p) => svc().setPolicy(p),
       'connectors.run': (p) => svc().run(p.id),
+      // Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, propositions à valider, envoi confirmé.
+      'connectors.mailAccounts': (p) => mail(ctx.requireSession(), ctx.secrets).list(p ?? {}),
+      'connectors.mailCreate': (p) => mail(ctx.requireSession(), ctx.secrets).create(p),
+      'connectors.mailArchive': (p) => mail(ctx.requireSession(), ctx.secrets).archive(p),
+      'connectors.mailSetSecret': (p) => mail(ctx.requireSession(), ctx.secrets).setSecret(p),
+      'connectors.mailTest': (p) => mail(ctx.requireSession(), ctx.secrets).test(p.id),
+      'connectors.mailMessages': (p) => mail(ctx.requireSession(), ctx.secrets).messages(p),
+      'connectors.mailPropose': (p) => mail(ctx.requireSession(), ctx.secrets).propose(p),
+      'connectors.mailPreviewSend': (p) => mail(ctx.requireSession(), ctx.secrets).previewSend(p),
+      'connectors.mailSend': (p) => mail(ctx.requireSession(), ctx.secrets).send(p),
+      'connectors.mailSends': (p) => mail(ctx.requireSession(), ctx.secrets).sends(p.id),
     };
   },
 };

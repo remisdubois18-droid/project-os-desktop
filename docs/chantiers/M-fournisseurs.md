@@ -332,6 +332,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### M-10 — Messagerie IMAP/SMTP : précisions d'accès des méthodes `connectors.mail*` et migration `connectors.0003_messagerie` à figer
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (avec K pour le catalogue d'accès)
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (mission 4 (b), messagerie)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les nouvelles méthodes `connectors.mailAccounts`, `mailCreate`, `mailArchive`, `mailSetSecret`, `mailTest`, `mailMessages`, `mailPropose`, `mailPreviewSend`, `mailSend`, `mailSends` relèvent aujourd'hui de la règle d'accès par défaut (`src/core/access/catalog.ts`, fichier de K). Proposition de M, alignée sur les connexions : lecture pour `mailAccounts`, `mailSends` ; écriture sur le projet pour `mailCreate`, `mailArchive`, `mailTest`, `mailMessages`, `mailPropose`, `mailPreviewSend`, `mailSend` ; administration (comme `connectors.setSecret`) pour `mailSetSecret`. Pouvez-vous faire poser ces précisions, et figer à l'intégration la nouvelle migration `connectors.0003_messagerie` (règle 11) ? »
+- Contexte : LIV-20260930-1845-M ; espace `connectors.*` non capté (aucune déclaration de réplication du module) : comptes, propositions et envois restent sur le poste ; les propositions créées passent par le noyau (règle des écritures de service, opération `connector`).
+- Options : (a) précisions ci-dessus (recommandé) ; (b) règle par défaut conservée.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -2048,3 +2062,26 @@ compte réel, R-26) :
   (réunion non transmise) : détectée. Le test `test.fail` de Q devra choisir la réunion dans l'écran (retour par Q).
 - **Vérifié** (commit `cae13ed`, après fusion de `09cba6d`) : `npm run verify` → **code 0** : aucun chevauchement ;
   **1 899 tests réussis**, 7 ignorés ; e2e **78 réussis**.
+- **Mission 4 (b), messagerie IMAP/SMTP** (connecteur `imap-smtp` : « testé sur serveur simulé », jamais « vérifié »
+  sans compte réel, R-26) :
+  - Clients sans dépendance `src/backend/modules/connectors/mail-wire.ts` : IMAP en **lecture seule** (`EXAMINE`,
+    `UID SEARCH`, `UID FETCH … BODY.PEEK`, rien marqué lu, déplacé ni supprimé ; littéraux ; en-têtes RFC 2047 ; début
+    du texte : texte brut, premier `text/plain` d'un message en plusieurs parties, base64, quoted-printable) ; SMTP
+    (`EHLO`, `STARTTLS`, `AUTH PLAIN`, `MAIL`, `RCPT`, `DATA` en base64 UTF-8, points doublés) ; TLS, STARTTLS, ou en
+    clair vers ce poste seulement (sauf accord) ; certificats vérifiés ; délai de 30 s ; retours à la ligne refusés
+    (injection).
+  - Service `mail-service.ts` et méthodes `connectors.mail*` (contrat `src/core/contracts/api/connectors.ts`) ;
+    migration **`connectors.0003_messagerie`** (comptes, messages proposés, trace immuable des envois sans le texte) ;
+    mot de passe dans le coffre du poste (clé `connectors/mail-<id>`), lié aux serveurs et à l'identifiant ;
+    **message → proposition à valider** (source `mail`, expéditeur, date, objet, début du texte ; une seule fois) ;
+    **envoi** : aperçu exact, empreinte, accord explicite ; trace : destinataires, objet, empreinte et taille.
+  - Écran : section « Messagerie » de la page « Connecteurs » (`MailPanel.tsx`).
+  - Tests : `tests/integration/connectors-mail.test.ts` (serveurs simulés `tests/helpers/simulated/mail-server.ts`) :
+    **6 réussis** ; mutations **10 sur 10 détectées** (SELECT au lieu d'EXAMINE, BODY sans PEEK, quoted-printable et
+    mots encodés non décodés, liaison en clair acceptée, refus du destinataire ignoré, empreinte non contrôlée, texte
+    conservé dans la trace, mot de passe non masqué, adresse non contrôlée) ; e2e `tests/e2e/connectors-mail.spec.ts`
+    (création depuis l'écran, mot de passe refusé sans coffre, rien envoyé aux serveurs) : réussi.
+  - **Limites** : TLS et STARTTLS non essayés (serveurs simulés en clair, aucun certificat) ; pièces jointes non
+    reprises ; OAuth non fait ; un seul mot de passe pour IMAP et SMTP ; horodatage de l'envoi arrondi à la minute
+    (aperçu valable dans la minute) ; aucun serveur réel essayé. Précisions d'accès et migration à figer : **M-10**.
+

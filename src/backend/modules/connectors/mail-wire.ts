@@ -1,0 +1,491 @@
+/**
+ * Clients IMAP (RFC 9051, lecture seule) et SMTP (RFC 5321, envoi) du connecteur de messagerie (mission 4 (b)), sans
+ * dépendance (`node:net`, `node:tls`).
+ *
+ * - IMAP : `LOGIN`, `EXAMINE` (boîte ouverte **en lecture seule** : aucun indicateur modifié, aucun message déplacé ni
+ *   supprimé), `UID SEARCH`, `UID FETCH` avec `BODY.PEEK` (le message n'est pas marqué lu), `LOGOUT`.
+ * - SMTP : `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
+ *   doublés), `QUIT`.
+ * - Liaison : TLS directe, STARTTLS, ou en clair **seulement vers ce poste** (127.0.0.1, ::1, localhost) ou avec
+ *   l'accord explicite de la connexion. Certificats vérifiés (jamais désactivé). Délai sur tout l'échange ; réponses
+ *   bornées ; aucun secret dans les messages d'erreur.
+ * - Refus avant tout envoi d'un retour à la ligne dans un identifiant, un mot de passe, une adresse ou un objet
+ *   (injection de commandes).
+ */
+import { connect as netConnect, type Socket } from 'node:net';
+import { connect as tlsConnect, type TLSSocket } from 'node:tls';
+import { PosError } from '../../../core/contracts/errors';
+
+export type MailSecurity = 'tls' | 'starttls' | 'none';
+
+export interface MailServer {
+  host: string;
+  port: number;
+  security: MailSecurity;
+  username: string;
+  /** Accord explicite pour une liaison en clair vers un autre poste. */
+  allowInsecure?: boolean;
+}
+
+export const MAIL_TIMEOUT_MS = 30_000;
+/** Taille maximale des réponses lues pendant un échange. */
+export const MAIL_MAX_BYTES = 8 * 1024 * 1024;
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
+
+/** Contrôles d'un serveur de messagerie (sans secret). */
+export function mailServerProblems(s: MailServer, what: string): string[] {
+  const out: string[] = [];
+  if (!/^[A-Za-z0-9.-]+$|^\[?[0-9a-fA-F:]+\]?$/.test(s.host.trim())) out.push(`${what} : nom de serveur invalide.`);
+  if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535) out.push(`${what} : port invalide.`);
+  if (s.security === 'none' && !LOOPBACK.has(s.host.trim().toLowerCase()) && !s.allowInsecure) {
+    out.push(`${what} : liaison en clair vers un autre poste : choisissez TLS ou STARTTLS, ou acceptez explicitement une liaison non chiffrée.`);
+  }
+  if (/[\r\n]/.test(s.username)) out.push(`${what} : identifiant invalide (retour à la ligne).`);
+  return out;
+}
+
+/** Lecteur de réponses : lignes CRLF et littéraux IMAP `{n}`, borné. */
+class Wire {
+  private buf = Buffer.alloc(0);
+  private waiters: (() => void)[] = [];
+  private ended: Error | null = null;
+  private total = 0;
+
+  constructor(public socket: Socket | TLSSocket) {
+    this.attach(socket);
+  }
+
+  attach(socket: Socket | TLSSocket): void {
+    this.socket = socket;
+    socket.on('data', (d: Buffer) => {
+      this.total += d.length;
+      if (this.total > MAIL_MAX_BYTES) {
+        this.ended = new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
+        socket.destroy();
+      } else this.buf = Buffer.concat([this.buf, d]);
+      this.wake();
+    });
+    socket.on('error', (e) => {
+      this.ended ??= e;
+      this.wake();
+    });
+    socket.on('close', () => {
+      this.ended ??= new Error('connexion fermée par le serveur');
+      this.wake();
+    });
+  }
+
+  /** Nouvelle liaison (STARTTLS) : les octets déjà reçus en clair sont abandonnés. */
+  reset(socket: TLSSocket): void {
+    this.buf = Buffer.alloc(0);
+    this.ended = null;
+    this.attach(socket);
+  }
+
+  private wake(): void {
+    const w = this.waiters;
+    this.waiters = [];
+    for (const f of w) f();
+  }
+
+  private async more(): Promise<void> {
+    if (this.ended) throw this.ended;
+    await new Promise<void>((r) => this.waiters.push(r));
+  }
+
+  async line(): Promise<string> {
+    for (;;) {
+      const i = this.buf.indexOf('\r\n');
+      if (i >= 0) {
+        const l = this.buf.subarray(0, i).toString('utf8');
+        this.buf = this.buf.subarray(i + 2);
+        return l;
+      }
+      await this.more();
+    }
+  }
+
+  async bytes(n: number): Promise<Buffer> {
+    while (this.buf.length < n) await this.more();
+    const b = this.buf.subarray(0, n);
+    this.buf = this.buf.subarray(n);
+    return Buffer.from(b);
+  }
+
+  write(s: string | Buffer): void {
+    this.socket.write(s);
+  }
+}
+
+async function open(s: MailServer, deadline: number): Promise<Wire> {
+  const host = s.host.trim().replace(/^\[|\]$/g, '');
+  const socket = await new Promise<Socket | TLSSocket>((resolve, reject) => {
+    const sock = s.security === 'tls' ? tlsConnect({ host, port: s.port, servername: host }) : netConnect({ host, port: s.port });
+    sock.once(s.security === 'tls' ? 'secureConnect' : 'connect', () => resolve(sock));
+    sock.once('error', reject);
+    sock.setTimeout(Math.max(1, deadline - Date.now()), () => sock.destroy(new Error('délai dépassé')));
+  });
+  return new Wire(socket);
+}
+
+async function upgrade(wire: Wire, s: MailServer): Promise<void> {
+  const host = s.host.trim().replace(/^\[|\]$/g, '');
+  const tls = await new Promise<TLSSocket>((resolve, reject) => {
+    const t = tlsConnect({ socket: wire.socket as Socket, servername: host });
+    t.once('secureConnect', () => resolve(t));
+    t.once('error', reject);
+  });
+  wire.reset(tls);
+}
+
+/** Échange complet sous délai ; toute erreur réseau devient une cause lisible (jamais de secret). */
+async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: number) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let wire: Wire | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      (async () => {
+        wire = await open(s, deadline);
+        return fn(wire, deadline);
+      })(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('délai dépassé')), timeoutMs);
+      }),
+    ]);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    const m = e instanceof Error ? e.message : String(e);
+    const code = (e as { code?: string }).code;
+    throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}. Rien n’a été modifié.`);
+  } finally {
+    clearTimeout(timer);
+    (wire as Wire | null)?.socket.destroy();
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ IMAP */
+
+/** Chaîne IMAP entre guillemets (échappement de `\` et `"`). */
+function quoted(v: string): string {
+  if (/[\r\n\0]/.test(v)) throw new PosError('VALIDATION', 'Valeur invalide (retour à la ligne) : rien n’a été envoyé.');
+  return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+interface ImapResponse {
+  /** Texte de la réponse, littéraux remplacés par `\u0000<n>\u0000`. */
+  text: string;
+  literals: Buffer[];
+}
+
+class Imap {
+  private n = 0;
+  constructor(private w: Wire) {}
+
+  async greeting(): Promise<void> {
+    const l = await this.w.line();
+    if (!/^\* (OK|PREAUTH)\b/i.test(l)) throw new PosError('CONFLICT', 'Le serveur ne répond pas comme un serveur IMAP.');
+  }
+
+  private async response(): Promise<ImapResponse> {
+    let text = '';
+    const literals: Buffer[] = [];
+    for (;;) {
+      const l = await this.w.line();
+      const m = /\{(\d{1,9})\}$/.exec(l);
+      if (!m) return { text: text + l, literals };
+      text += l.slice(0, m.index) + `\u0000${literals.length}\u0000`;
+      literals.push(await this.w.bytes(Number(m[1])));
+    }
+  }
+
+  /** Commande étiquetée : réponses non étiquetées et état final (`OK`, sinon erreur lisible). */
+  async cmd(command: string, what: string): Promise<ImapResponse[]> {
+    const tag = `A${++this.n}`;
+    this.w.write(`${tag} ${command}\r\n`);
+    const out: ImapResponse[] = [];
+    for (;;) {
+      const r = await this.response();
+      if (r.text.startsWith(`${tag} `)) {
+        const status = r.text.slice(tag.length + 1);
+        if (/^OK\b/i.test(status)) return out;
+        const detail = status.replace(/^(NO|BAD)\s*/i, '').replace(/\[[^\]]*\]\s*/, '').slice(0, 200);
+        throw new PosError('CONFLICT', `${what} : refusé par le serveur IMAP${detail ? ` (« ${detail} »)` : ''}.`);
+      }
+      out.push(r);
+    }
+  }
+}
+
+export interface MailHeader {
+  uid: number;
+  size: number;
+  from: string;
+  subject: string;
+  date: string | null;
+  messageId: string | null;
+  snippet: string;
+}
+
+/** Mots encodés d'un en-tête (RFC 2047, B et Q ; UTF-8, ISO-8859-1, Windows-1252). */
+export function decodeWords(v: string): string {
+  return v
+    .replace(/(=\?[^?]+\?[BbQq]\?[^?]*\?=)\s+(?==\?)/g, '$1')
+    .replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (all, cs: string, enc: string, data: string) => {
+      const charset = cs.toLowerCase().replace(/\*.*$/, '');
+      const bytes = enc.toUpperCase() === 'B' ? Buffer.from(data, 'base64') : Buffer.from(data.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))), 'latin1');
+      try {
+        return new TextDecoder(charset === 'utf8' ? 'utf-8' : charset).decode(bytes);
+      } catch {
+        return all;
+      }
+    });
+}
+
+/** En-têtes dépliés → dictionnaire (noms en minuscules, première occurrence). */
+export function parseHeaders(raw: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const l of raw.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+    const i = l.indexOf(':');
+    if (i > 0) {
+      const k = l.slice(0, i).trim().toLowerCase();
+      if (!out.has(k)) out.set(k, l.slice(i + 1).trim());
+    }
+  }
+  return out;
+}
+
+function decodeTransfer(body: Buffer, cte: string | undefined, charset: string | undefined): string {
+  const enc = (cte ?? '').toLowerCase();
+  let bytes = body;
+  if (enc === 'base64') bytes = Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64');
+  else if (enc === 'quoted-printable') {
+    bytes = Buffer.from(
+      body
+        .toString('latin1')
+        .replace(/=\r?\n/g, '')
+        .replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))),
+      'latin1',
+    );
+  }
+  try {
+    return new TextDecoder((charset ?? 'utf-8').toLowerCase(), { fatal: false }).decode(bytes);
+  } catch {
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+}
+
+const param = (v: string | undefined, name: string) => (v ? new RegExp(`${name}\\s*=\\s*"?([^";]+)"?`, 'i').exec(v)?.[1] : undefined);
+
+/**
+ * Extrait lisible du début d'un message (texte brut ; premier `text/plain` d'un message en plusieurs parties ;
+ * base64 et quoted-printable décodés ; au plus `max` caractères). Le reste du message n'est jamais lu.
+ */
+export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600): string {
+  const ctype = headers.get('content-type') ?? 'text/plain';
+  let text = '';
+  if (/^multipart\//i.test(ctype)) {
+    const boundary = param(ctype, 'boundary');
+    if (boundary) {
+      for (const part of body.toString('latin1').split(`--${boundary}`)) {
+        const sep = part.search(/\r?\n\r?\n/);
+        if (sep < 0) continue;
+        const h = parseHeaders(part.slice(0, sep));
+        const pt = h.get('content-type') ?? 'text/plain';
+        if (!/^text\/plain/i.test(pt)) continue;
+        text = decodeTransfer(Buffer.from(part.slice(sep).replace(/^\r?\n\r?\n/, ''), 'latin1'), h.get('content-transfer-encoding'), param(pt, 'charset'));
+        break;
+      }
+    }
+  } else if (/^text\//i.test(ctype)) {
+    text = decodeTransfer(body, headers.get('content-transfer-encoding'), param(ctype, 'charset'));
+    if (/^text\/html/i.test(ctype)) text = text.replace(/<[^>]*>/g, ' ');
+  }
+  return text.replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/**
+ * Lecture seule des derniers messages d'une boîte : `EXAMINE` puis `UID FETCH … BODY.PEEK` (rien n'est marqué lu).
+ * `uidValidity` permet de former une clé stable de message (`<uidvalidity>/<uid>`).
+ */
+export async function imapList(s: MailServer, password: string, mailbox: string, limit: number): Promise<{ uidValidity: string; messages: MailHeader[] }> {
+  if (/[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide (retour à la ligne) : rien n’a été envoyé.');
+  return session(s, 'Serveur IMAP', async (w) => {
+    const imap = new Imap(w);
+    await imap.greeting();
+    if (s.security === 'starttls') {
+      await imap.cmd('STARTTLS', 'Passage en liaison chiffrée (STARTTLS)');
+      await upgrade(w, s);
+    }
+    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification');
+    const ex = await imap.cmd(`EXAMINE ${quoted(mailbox)}`, `Ouverture de la boîte « ${mailbox} »`);
+    const uidValidity = ex.map((r) => /\[UIDVALIDITY (\d+)\]/i.exec(r.text)?.[1]).find(Boolean) ?? '0';
+    const search = await imap.cmd('UID SEARCH ALL', 'Recherche des messages');
+    const uids = search
+      .flatMap((r) => (/^\* SEARCH\b/i.test(r.text) ? r.text.replace(/^\* SEARCH/i, '').trim().split(/\s+/).filter(Boolean).map(Number) : []))
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .sort((a, b) => a - b)
+      .slice(-limit);
+    const messages: MailHeader[] = [];
+    if (uids.length) {
+      const rows = await imap.cmd(
+        `UID FETCH ${uids.join(',')} (UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.16384>)`,
+        'Lecture des messages',
+      );
+      for (const r of rows) {
+        if (!/^\* \d+ FETCH\b/i.test(r.text)) continue;
+        const uid = Number(/\bUID (\d+)/i.exec(r.text)?.[1] ?? 0);
+        const size = Number(/\bRFC822\.SIZE (\d+)/i.exec(r.text)?.[1] ?? 0);
+        const lit = (re: RegExp) => {
+          const m = re.exec(r.text);
+          return m ? r.literals[Number(m[1])] ?? null : null;
+        };
+        const head = lit(/BODY\[HEADER\.FIELDS[^\]]*\]\s*\u0000(\d+)\u0000/i);
+        const body = lit(/BODY\[TEXT\](?:<\d+>)?\s*\u0000(\d+)\u0000/i);
+        const h = parseHeaders(head ? head.toString('utf8') : '');
+        messages.push({
+          uid,
+          size,
+          from: decodeWords(h.get('from') ?? ''),
+          subject: decodeWords(h.get('subject') ?? ''),
+          date: (() => {
+            const d = h.get('date');
+            const t = d ? Date.parse(d) : NaN;
+            return Number.isNaN(t) ? null : new Date(t).toISOString();
+          })(),
+          messageId: h.get('message-id') ?? null,
+          snippet: body ? snippetOf(h, body) : '',
+        });
+      }
+    }
+    await imap.cmd('LOGOUT', 'Fin de session').catch(() => undefined);
+    return { uidValidity, messages: messages.sort((a, b) => b.uid - a.uid) };
+  });
+}
+
+/** Test : liaison, identification, ouverture de la boîte en lecture seule ; aucun message lu. */
+export async function imapProbe(s: MailServer, password: string, mailbox: string): Promise<{ count: number }> {
+  return session(s, 'Serveur IMAP', async (w) => {
+    const imap = new Imap(w);
+    await imap.greeting();
+    if (s.security === 'starttls') {
+      await imap.cmd('STARTTLS', 'Passage en liaison chiffrée (STARTTLS)');
+      await upgrade(w, s);
+    }
+    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification');
+    const ex = await imap.cmd(`EXAMINE ${quoted(mailbox)}`, `Ouverture de la boîte « ${mailbox} »`);
+    const count = Number(ex.map((r) => /^\* (\d+) EXISTS/i.exec(r.text)?.[1]).find(Boolean) ?? 0);
+    await imap.cmd('LOGOUT', 'Fin de session').catch(() => undefined);
+    return { count };
+  });
+}
+
+/* ------------------------------------------------------------------------------------------------ SMTP */
+
+async function smtpReply(w: Wire): Promise<{ code: number; lines: string[] }> {
+  const lines: string[] = [];
+  for (;;) {
+    const l = await w.line();
+    lines.push(l.slice(4));
+    if (!/^\d{3}-/.test(l)) return { code: Number(l.slice(0, 3)) || 0, lines };
+  }
+}
+
+async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string): Promise<string[]> {
+  if (cmd !== null) w.write(`${cmd}\r\n`);
+  const r = await smtpReply(w);
+  if (!ok.includes(r.code)) {
+    // Après le texte du message, le refus final vaut non-envoi (RFC 5321 : pas de remise sans 250).
+    throw new PosError('CONFLICT', `${what} : refusé par le serveur SMTP (${r.code}${r.lines[0] ? ` « ${r.lines[0].slice(0, 160)} »` : ''}). Rien n’a été envoyé.`);
+  }
+  return r.lines;
+}
+
+/** Adresse électronique simple (`nom@domaine`), sans retour à la ligne ni chevron. */
+export function validAddress(a: string): boolean {
+  return /^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/.test(a.trim());
+}
+
+/** En-tête encodé si nécessaire (RFC 2047, UTF-8, base64). */
+function encodeHeader(v: string): string {
+  return /^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffer.from(v, 'utf8').toString('base64')}?=`;
+}
+
+export interface OutgoingMail {
+  from: string;
+  to: string[];
+  subject: string;
+  body: string;
+  date: string;
+  messageId: string;
+}
+
+/** Message complet (RFC 5322) : texte UTF-8 en base64, lignes de 76 caractères. */
+export function buildMessage(m: OutgoingMail): string {
+  const b64 = Buffer.from(m.body.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
+  return [
+    `From: ${m.from}`,
+    `To: ${m.to.join(', ')}`,
+    `Subject: ${encodeHeader(m.subject)}`,
+    `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
+    `Message-ID: ${m.messageId}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+    'X-Mailer: Project OS',
+    '',
+    b64,
+  ].join('\r\n');
+}
+
+/** Envoi d'un message ; rend la réponse finale du serveur (identifiant de file s'il en donne un). */
+export async function smtpSend(s: MailServer, password: string | null, m: OutgoingMail): Promise<string> {
+  for (const v of [m.from, m.subject, ...m.to]) if (/[\r\n]/.test(v)) throw new PosError('VALIDATION', 'Adresse ou objet invalide (retour à la ligne) : rien n’a été envoyé.');
+  if (password !== null && /[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide : rien n’a été envoyé.');
+  return session(s, 'Serveur SMTP', async (w) => {
+    await smtpExpect(w, null, [220], 'Accueil du serveur');
+    let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+    if (s.security === 'starttls') {
+      if (!ehlo.some((l) => /^STARTTLS\b/i.test(l))) throw new PosError('CONFLICT', 'Le serveur SMTP ne propose pas STARTTLS : rien n’a été envoyé.');
+      await smtpExpect(w, 'STARTTLS', [220], 'Passage en liaison chiffrée (STARTTLS)');
+      await upgrade(w, s);
+      ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+    }
+    if (s.username) {
+      if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste : rien n’a été envoyé.');
+      const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
+      await smtpExpect(w, `AUTH PLAIN ${plain}`, [235], 'Identification');
+    }
+    await smtpExpect(w, `MAIL FROM:<${m.from}>`, [250], 'Expéditeur');
+    for (const to of m.to) await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
+    await smtpExpect(w, 'DATA', [354], 'Début du message');
+    const data = buildMessage(m)
+      .split('\r\n')
+      .map((l) => (l.startsWith('.') ? `.${l}` : l))
+      .join('\r\n');
+    w.write(`${data}\r\n.\r\n`);
+    const done = await smtpExpect(w, null, [250], 'Fin du message');
+    w.write('QUIT\r\n');
+    return done[0] ?? '';
+  });
+}
+
+/** Test : liaison, présentation, identification ; aucun message envoyé. */
+export async function smtpProbe(s: MailServer, password: string | null): Promise<void> {
+  await session(s, 'Serveur SMTP', async (w) => {
+    await smtpExpect(w, null, [220], 'Accueil du serveur');
+    const ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+    if (s.security === 'starttls') {
+      if (!ehlo.some((l) => /^STARTTLS\b/i.test(l))) throw new PosError('CONFLICT', 'Le serveur SMTP ne propose pas STARTTLS.');
+      await smtpExpect(w, 'STARTTLS', [220], 'Passage en liaison chiffrée (STARTTLS)');
+      await upgrade(w, s);
+      await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+    }
+    if (s.username) {
+      if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste.');
+      await smtpExpect(w, `AUTH PLAIN ${Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')}`, [235], 'Identification');
+    }
+    w.write('QUIT\r\n');
+  });
+}
