@@ -8,7 +8,8 @@
  *   l'entrée si c'est déjà une archive (un fichier OOXML renommé en `.doc`, `.xls`, `.ppt` simule le binaire ancien) ;
  * - `text-only` : seuls les textes (`.fodt`, `.odt`, `.docx`, `.doc`, `.rtf`…) sont convertis ;
  * - `fail` : rien de produit, message d'erreur de LibreOffice ;
- * - `hang` : ne se termine jamais (délai) ;
+ * - `hang` : ne se termine jamais (délai) ; `hang-child` : lance en plus un petit-enfant qui ne se termine jamais
+ *   (identifiant écrit dans `FAKE_CONVERTER_PID`), comme `soffice` lance `soffice.bin` ;
  * - `not-pdf` : produit un fichier qui n'est pas un PDF ;
  * - `huge` : produit un fichier de 2 Mo.
  * Chaque lancement ajoute une ligne JSON à `FAKE_CONVERTER_LOG` (arguments, entrées, profil lu).
@@ -39,6 +40,12 @@ try {
 } catch {}
 if (log) fs.appendFileSync(log, JSON.stringify({ args, inputs, profile, mode }) + '\n');
 if (mode === 'hang') setInterval(() => {}, 1000);
+else if (mode === 'hang-child') {
+  // Petit-enfant (comme soffice.bin lancé par soffice) : son identifiant est écrit pour l'essai de l'arrêt du groupe.
+  const kid = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  if (process.env.FAKE_CONVERTER_PID) fs.writeFileSync(process.env.FAKE_CONVERTER_PID, String(kid.pid));
+  setInterval(() => {}, 1000);
+}
 else {
   const TEXT = /\.(fodt|odt|ott|docx|dotx|docm|dotm|doc|dot|rtf)$/i;
   for (const input of inputs) {

@@ -6,7 +6,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -79,6 +79,8 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await expect(page.locator('tr[data-format="pdf"] td[data-operation="export"]')).toHaveText('couvert F3 avec convertisseur');
     await expect(page.locator('tr[data-format="pdf"] td[data-operation="preview"]')).toHaveText('couvert F3 avec convertisseur');
     await app.close();
+    // Purge à la sortie de l'application (écouteur `exit`, MC11-L-2) : dossier privé des aperçus retiré.
+    expect(existsSync(dirname(opened!))).toBe(false);
 
     // Sans convertisseur : état « aucun », refus affiché, rien d'écrit.
     process.env['PROJECT_OS_CONVERTER'] = 'none';

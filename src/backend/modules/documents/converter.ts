@@ -96,7 +96,12 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
     // `taskkill /T /F` sous Windows (MC10-L-2 ; arrêt sous Windows non vérifié : recette).
     const kill = () => {
       try {
-        if (process.platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        if (process.platform === 'win32' && child.pid) {
+          // Chemin absolu (jamais le `PATH`) ; un échec du lancement de `taskkill` n'est jamais une exception non
+          // rattrapée (MC11-L-1) : repli sur l'arrêt du seul processus lancé.
+          const taskkill = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+          spawn(taskkill, ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
+        }
         else if (child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
       } catch {
