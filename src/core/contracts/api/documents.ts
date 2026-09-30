@@ -105,11 +105,11 @@ export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv'] as const;
 export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
 
 /** Familles que le convertisseur facultatif du poste sait traiter (mission 4 de L, FMT-4 et FMT-5 ; ADR-L3-2). */
-export type ConverterFamily = 'text' | 'spreadsheet' | 'presentation';
+export type ConverterFamily = 'text' | 'spreadsheet' | 'presentation' | 'drawing';
 
 /**
  * État du convertisseur facultatif (LibreOffice déjà installé, jamais obligatoire) : `available` si la conversion
- * témoin réussit pour les trois familles, `incomplete` si elle échoue pour au moins une (composant absent), `absent`
+ * témoin réussit pour les quatre familles (dessins : mission 4, FMT-6), `incomplete` si elle échoue pour au moins une (composant absent), `absent`
  * sans convertisseur. `detail` est la phrase affichée telle quelle.
  */
 export interface ConverterStatus {
