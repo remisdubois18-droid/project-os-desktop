@@ -5,7 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, lstatSync, mkdtempSync, openSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -20,12 +20,67 @@ import type { DocumentService } from './service';
 const WHAT = 'Export PDF';
 
 /**
- * Dossier des aperçus fidèles (PDF produits pour être montrés dans leur dossier, puis ouverts dans la visionneuse du
- * poste ; mission 4, FMT-4) : dans le
- * dossier temporaire du système, jamais dans l'espace ; un aperçu de la même version remplace le précédent. Choix
- * réversible, à revoir (ouverture directe : `shell.openPath` limité à l'espace, EC-32 ; demande L-11).
+ * Aperçus fidèles (PDF produits pour être montrés dans leur dossier, puis ouverts dans la visionneuse du poste ; mission
+ * 4, FMT-4 ; MC10-L-1) : un dossier **privé par session** dans le dossier temporaire du système (`mkdtemp`, droits 0700),
+ * jamais dans l'espace ; fichiers 0600 ; un dossier devenu un lien symbolique ou appartenant à un autre compte est
+ * refusé ; un aperçu de la même version remplace le précédent (jamais en suivant un lien). Le dossier est vidé quand la
+ * session de l'espace est libérée (`dispose`, demande L-12) et, au plus tard, à la sortie du processus.
  */
-export const PREVIEW_DIR = 'project-os-apercus';
+export const PREVIEW_PREFIX = 'project-os-apercus-';
+
+export class PreviewStore {
+  private dir: string | null = null;
+  private readonly onExit = () => this.dispose();
+
+  /** Dossier privé, créé à la première écriture, contrôlé à chaque écriture. */
+  private privateDir(): string {
+    if (!this.dir) {
+      this.dir = mkdtempSync(join(tmpdir(), PREVIEW_PREFIX));
+      chmodSync(this.dir, 0o700);
+      process.once('exit', this.onExit);
+    }
+    const st = lstatSync(this.dir);
+    const uid = typeof process.getuid === 'function' ? process.getuid() : null;
+    if (!st.isDirectory() || st.isSymbolicLink() || (uid !== null && st.uid !== uid) || (process.platform !== 'win32' && (st.mode & 0o077) !== 0)) {
+      throw new PosError('VALIDATION', 'Aperçu fidèle : le dossier privé des aperçus a été remplacé ou ouvert à d’autres comptes ; rien n’y a été écrit.', { dir: this.dir });
+    }
+    return this.dir;
+  }
+
+  /** Écrit un aperçu (0600) ; un fichier ou un lien déjà présent sous ce nom est retiré d'abord, jamais suivi. */
+  write(name: string, data: Uint8Array): string {
+    const target = join(this.privateDir(), name);
+    try {
+      if (lstatSync(target, { throwIfNoEntry: false })) unlinkSync(target);
+      const fd = openSync(target, 'wx', 0o600);
+      try {
+        writeSync(fd, data);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (e) {
+      throw new PosError('INTERNAL', 'L’aperçu PDF n’a pas pu être écrit dans le dossier temporaire.', { message: e instanceof Error ? e.message : String(e) });
+    }
+    return target;
+  }
+
+  /** Dossier des aperçus de la session (essais) ; `null` avant le premier aperçu. */
+  get directory(): string | null {
+    return this.dir;
+  }
+
+  /** Vide et retire le dossier des aperçus. */
+  dispose(): void {
+    process.removeListener('exit', this.onExit);
+    if (!this.dir) return;
+    try {
+      rmSync(this.dir, { recursive: true, force: true });
+    } catch {
+      /* laissé au nettoyage du dossier temporaire du système */
+    }
+    this.dir = null;
+  }
+}
 
 export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
   const session = ctx.requireSession();
@@ -45,7 +100,7 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
 }
 
 /** Aperçu fidèle d'une version de document : PDF écrit dans le dossier temporaire du système, chemin rendu. */
-export async function previewPdf(d: DocumentService, p: ApiParams<'documents.previewPdf'>): Promise<ApiResult<'documents.previewPdf'>> {
+export async function previewPdf(d: DocumentService, store: PreviewStore, p: ApiParams<'documents.previewPdf'>): Promise<ApiResult<'documents.previewPdf'>> {
   const what = 'Aperçu fidèle';
   const v = d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
@@ -53,8 +108,7 @@ export async function previewPdf(d: DocumentService, p: ApiParams<'documents.pre
   const converter = await requireConverter(family, what);
   const pdf = await convertFile(converter.path, v.path, 'pdf', what);
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
-  const target = join(tmpdir(), PREVIEW_DIR, `${p.documentId}-v${v.version}.pdf`);
-  writeFileAtomic(target, pdf, { replaceReadOnly: true, failure: 'L’aperçu PDF n’a pas pu être écrit dans le dossier temporaire.' });
+  const target = store.write(`${p.documentId}-v${v.version}.pdf`, pdf);
   return { path: target, version: v.version, converter: converter.title };
 }
 

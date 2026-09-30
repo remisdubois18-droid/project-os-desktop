@@ -12,8 +12,8 @@ const LEGACY_FLOW = 'tests/integration/formats-binaires.test.ts';
 /** Limites communes des conversions. */
 export const CONVERSION_LIMITS = [
   'Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.',
-  'Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.',
-  'Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.',
+  'Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.',
+  'Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.',
 ];
 
 export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
@@ -36,7 +36,22 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
         detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
       },
     },
-    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.'],
+    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la sortie de l’application (à la fermeture de l’espace : demande L-12).'],
+  },
+  {
+    // Mission 4 (FMT-6) : publication importée comme pièce (fichier conservé), aperçu fidèle et export en PDF par le
+    // module Draw du convertisseur facultatif.
+    format: 'pub',
+    module: 'documents',
+    operations: {
+      preview: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier' },
+      export: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace' },
+    },
+    limits: [
+      ...CONVERSION_LIMITS,
+      'Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.',
+      'Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).',
+    ],
   },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
   legacy('xls', 'classeur Excel 97-2003 (.xls, .xlt)', 'xlsx', 'Excel', true),

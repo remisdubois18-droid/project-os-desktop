@@ -120,7 +120,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-6 |
+| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-6 |
 
 ## Preuves et limites des formats déclarés
 
@@ -199,8 +199,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .docx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:doc:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .docx à partir du modèle converti (jamais un fichier binaire Word) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:doc:generate`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
-- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
-- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
@@ -330,8 +330,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F2 avec convertisseur — classeur Excel binaire (.xlsb) importé comme modèle ou document par conversion en .xlsx (copie isolée ; le fichier converti est contrôlé par l’adaptateur .xlsx comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xlsb:import`)
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .xlsx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xlsb:preview`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
-- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
-- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
@@ -341,8 +341,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .xlsx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xls:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .xlsx à partir du modèle converti (jamais un fichier binaire Excel) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xls:generate`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
-- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
-- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
@@ -461,8 +461,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .pptx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:ppt:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .pptx à partir du modèle converti (jamais un fichier binaire PowerPoint) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:ppt:generate`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
-- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
-- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
@@ -503,7 +503,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:import`)
 - Prévisualiser : couvert F1 — texte de chaque page (cadres, formes, tableaux) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : Export (copie, PDF) : à faire.
+- Limite : Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.
 
 ### Formule ODF (.odf) — Documents
 
@@ -528,13 +528,23 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:preview`)
 - Exporter : couvert F3 avec convertisseur — export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
-- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
-- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
-- Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
+- Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la sortie de l’application (à la fermeture de l’espace : demande L-12).
 
 ### Diagramme (.vsdx, .vsd) — Documents
 
 - Importer : couvert F1 — diagramme Visio `.vsdx` importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:import`)
 - Prévisualiser : couvert F1 — texte des formes de chaque page — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.vsd` (binaire) : à faire ; aperçu fidèle et export du graphe des dépendances : à faire.
+- Limite : `.vsd` (binaire) : texte à faire ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.
+
+### Publication (.pub) — Documents
+
+- Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:preview`)
+- Exporter : couvert F3 avec convertisseur — export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:export`)
+- Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
+- Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
+- Limite : Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.
+- Limite : Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).

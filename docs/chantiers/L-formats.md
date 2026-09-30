@@ -363,7 +363,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : LIV-20260929-1615-L
 
 ### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : reports faits par la coordination à l'intégration)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
@@ -377,7 +377,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : aucune
 
 ### L-9 — Mission 4 : précisions d'accès des méthodes neuves (FMT-4)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : acceptée telle que proposée, transmise à K pour le catalogue)
 - Répondant attendu : chantier K (catalogue des capacités), par la coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -389,7 +389,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-10 — Mission 4 : report de la matrice, du contrat et du registre à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : reports faits par la coordination à l'intégration ; matrice régénérée après la fusion commune)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -401,7 +401,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-11 — Mission 4 : ouverture directe de l'aperçu fidèle (PDF hors de l'espace)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : option (c) retenue pour l'instant, dossier affiché ; à revoir)
 - Répondant attendu : coordination (`src/main/shell-handlers.ts`), avis de K (EC-32)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -410,6 +410,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Contexte : ADR-L3-2 (4) ; LIV-20260930-1520-L (FMT-4).
 - Options : (a) exception limitée au dossier d'aperçus (recommandé : simple, aucun fichier de l'espace concerné) ; (b) visionneuse intégrée ; (c) statu quo.
 - Bloqué : rien (option c en place, choix réversible).
+- Peut continuer : tout.
+
+### L-12 — Purge des aperçus fidèles à la fermeture de l'espace (MC10-L-1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`src/backend/workspace/session.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Les aperçus fidèles sont écrits dans un dossier privé par session (`PreviewStore`, service `documents.previews` de la session). `WorkspaceSession.close()` ne libère pas les services : faut-il y appeler `dispose()` de chaque service qui en a une (changement générique, sans nom de module), pour vider ce dossier à la fermeture de l'espace ? En attendant, il est vidé à la sortie du processus. »
+- Contexte : LIV-20260930-1950-L, MC10-L-1.
+- Options : (a) appel générique de `dispose()` à la fermeture (recommandé) ; (b) crochet de module `onSessionClose` ; (c) statu quo (sortie du processus).
+- Bloqué : rien.
 - Peut continuer : tout.
 
 ## Journal
@@ -1434,4 +1446,34 @@ vérification du poste de développement, jamais une dépendance du produit). `t
 **Limite** : une conversion réussie par LibreOffice sous Linux **ne vaut pas recette** dans Word, Excel, PowerPoint ou
 LibreOffice sous Windows ; aucune ligne de la matrice n'est passée à « vérifié » sur ce seul essai (« ouvert par
 LibreOffice sous Linux »).
+- **LIV-20260930-1845-L reçu** (18:39Z) : L-8 à L-11 répondues ; mission 4 continuée ; base `09cba6d` déjà fusionnée.
+
+### 2026-09-30 — Mission 4 (suite) : dessins, diagrammes et publications par le module Draw
+
+- **Fait** : famille « dessins, diagrammes et publications » du convertisseur facultatif (conversion témoin `.fodg` ;
+  `.odg`, `.otg`, `.fodg`, `.vsdx`, `.vsd`, `.pub`) : aperçu fidèle et export PDF de ces pièces ; matrice : `.pub`
+  aperçu F3 et export F3 « avec convertisseur » ; `.vsdx` d'essai complété (relations OPC) pour être un vrai paquet Visio.
+- **Vérifié** : convertisseur simulé (`formats-pdf`) ; **LibreOffice réel sous Linux** (`formats-libreoffice`) : `.odg`
+  et `.vsdx` exportés en PDF par l'API, `.vsdx` enregistré en `.odg` par LibreOffice et relu par Project OS ;
+  `npm run verify` : sortie 0 (1 968 tests, 4 ignorés ; e2e 78).
+- **Reste** : `.pub` réel non disponible pour l'essai (ouverture par Draw non vérifiée) ; `.mpp`/`.mpx` (lecture de R non
+  intégrée) ; `.one` ; texte de `.vsd` et `.pub` ; export du graphe des dépendances en `.vsdx` ; recette Windows.
+- **LIV-20260930-1950-L reçu** (19:18Z) : moment C de `9b1f0b3` levé sous réserves ; MC10-L-1 à MC10-L-5.
+
+### 2026-09-30 — Suites du moment C (MC10-L-1 à MC10-L-5) : compte rendu
+
+- **MC10-L-1** : aperçus fidèles dans un dossier **privé par session** (`mkdtemp`, 0700), fichiers 0600 ; lien déjà présent
+  sous le nom d'un aperçu retiré, jamais suivi ; dossier devenu un lien, appartenant à un autre compte ou ouvert à d'autres
+  comptes : refus, rien d'écrit ; purge à la sortie du processus (à la fermeture de l'espace : demande L-12). Essais : droits,
+  lien préparé, dossier remplacé par un lien, dossier ouvert, purge.
+- **MC10-L-2** : arrêt au délai de tout l'arbre de processus (groupe sous Linux et macOS, `taskkill /T /F` sous Windows) ;
+  un échec de nettoyage ne masque plus le message « délai » ; **non vérifié sous Windows**.
+- **MC10-L-3** : réglage des liens de Writer corrigé (0 = jamais ; la valeur 2 voulait dire « toujours ») ; essai réel
+  « aucun réseau » : image liée par HTTP vers un serveur local, 2 requêtes ou plus sans le profil du produit, **0 avec**.
+- **MC10-L-4** : limites mises à jour : « ouvert par LibreOffice sous Linux » (jamais « vérifié » pour Windows).
+- **MC10-L-5** : essai du nettoyage des dossiers temporaires à l'import d'un `.doc`, `.xls`, `.ppt` (réussi et refusé) ;
+  mutation « nettoyage retiré » détectée.
+- **Information du relecteur**, telle quelle : le LibreOffice du conteneur de la revue n'a que le noyau (essai ignoré :
+  1 réussi, 18 ignorés) ; avec un LibreOffice 24.2.7 complet, 19/19. Chez L (LibreOffice 24.2.7 complet) : 21/21
+  après l'ajout des essais « dessins » et « aucun réseau ».
 
