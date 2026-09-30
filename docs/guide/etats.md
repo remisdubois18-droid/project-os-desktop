@@ -11,7 +11,7 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | Vérifié sous Linux | [2](02-espace-sauvegarde.md) |
 | UC-04 | Choisir une méthode | vérifié (Linux) | Vérifié sous Linux | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | Vérifié sous Linux (aide contextuelle minimale) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
-| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux ; UTF-16 avec BOM lu (test d’intégration), BE ou sans BOM refusé (QA-01, QA-02) | [10](10-import.md) |
+| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux ; UTF-16 lu (avec BOM, ou sans BOM au motif net), prouvé hors e2e | [10](10-import.md) |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux, sauf la visibilité selon les droits | [3](03-methodes-studio.md), [4](04-projets-vues.md) |
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), hors rôles | Vérifié sous Linux, sauf les rôles | [5](05-phases-jalons.md) |
@@ -78,7 +78,7 @@ parcours e2e et les limites des fiches (demande S-2).
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
 commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis cette version. Le point 10 (UTF-16) :
-lot R6 intégré (`6a5e0db`), UTF-16 avec BOM lu ; BE ou sans BOM toujours refusé ; le guide le dit ainsi. Liste conservée pour la traçabilité.
+voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
 S-1 de la fiche `docs/chantiers/S-guide.md`). Elles recoupent l’inventaire du moment A de la vague 7 (§7, NOUVEAU-V7-13),
@@ -103,4 +103,4 @@ que la coordination corrige.
 9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `09cba6d` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
-    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide : UTF-16 avec BOM lu (lot R6, test d’intégration) ; BE ou sans BOM refusé à l’aperçu (QA-01, QA-02).
+    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » en cours de correction (QA-03).
