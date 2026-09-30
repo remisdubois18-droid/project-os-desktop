@@ -741,6 +741,10 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
 - **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_share_contents`, le montre
   « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
   fixent le texte de l'annonce.
+  Réponses du point retenues par M (table de K, ADK9-8) : `no_read_access` (403) → copie retirée, annoncée ; compte
+  désactivé (403) → retirée ; jeton refusé (403) → copies masquées ; `share_stopped` (410) → gardée, signalée ;
+  `share_purged` (410) → supprimée ; **`unknown_content` / `unknown_share` (404) pour une copie détenue → copie retirée**
+  (MC12-K-6, K met à jour sa table ; choix réversible, à revoir) ; 5xx, réseau coupé → inchangée.
 - **(c) Conservation (R-31, ADK9-7)** : la copie porte sa règle **complète** : sorte, durée, justification, échéance et
   « application automatique active » au moment du partage. Chez le destinataire : **retrait automatique seulement si la
   règle portée est automatique** ; sinon la copie est présentée « copie échue » et retirée par une application
@@ -2145,7 +2149,8 @@ compte réel, R-26) :
   texte ; accord obligatoire ; identifiant dans une adresse CalDAV refusé ; entité hors plage (test direct de
   `parseMultistatus`, MC11-M-4). Message : « certificat du serveur non reconnu (…) : rien n'a été envoyé ».
   **Mutations rejouées : 15 sur 15 détectées** (MA4, MA6, MB4, MB6, MB7, MB8, MB9, MB9b, MB10, MB11, MB12, MB13,
-  MC11-M-1, MC11-R-2, message du certificat).
+  MC11-M-1, MC11-R-2, message du certificat) — **inexact pour MB4** (MC12-M-1) : ma mutation MB4 visait `smtpProbe`
+  (test) ; celle du relecteur, `smtpSend` (envoi réel), n'était pas détectée. Corrigé le 2026-09-30 à 23:29Z (voir MC12).
 - **MC11-M-1** : un accord ne sert qu'une fois (même message déjà envoyé dans la minute de l'aperçu → refus) ; test.
   **MC11-M-2** : à l'étape d'identification (IMAP et SMTP), le texte du serveur n'est plus repris ; le nettoyage masque
   aussi la forme `AUTH PLAIN` ; test. **MC11-M-8** : commentaire du contrat corrigé.
@@ -2161,3 +2166,19 @@ compte réel, R-26) :
   registre : coordination) ; verdict « incomplète » dû aux branches A à H sans base commune avec l'assemblage (hors M).
 - **Reste** : CardDAV (lecture vCard de R) ; assistants « Projet » et « Administration » (facultatifs). Aucune question
   en attente.
+
+### 2026-09-30T23:29Z — moment C MC12
+- **LIV-20260930-2345-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `7ecc59a`.
+
+## Relance du 2026-09-30 nuit (LIV-20260930-2345-M, moment C MC12) — compte rendu
+
+- **MC12-M-1** : test de l'envoi réel (`smtpSend`) vers un serveur SMTP qui n'annonce pas STARTTLS : refus, ni `AUTH`,
+  ni `MAIL`, ni message ; mention « 15 sur 15 » corrigée ci-dessus. Mutation MB4 sur `smtpSend` : **détectée**.
+- **MC12-M-2** : l'accord est **réservé avant l'envoi** (ensemble en mémoire du processus, `mail-service.ts`) ; deux
+  envois simultanés de la même empreinte → un seul message, l'autre refusé (`CONFLICT`) ; test ; mutation (réservation
+  retirée) **détectée**. `connectors.0003` inchangée. Limite : réservation propre au processus (un seul processus
+  d'application par poste).
+- **MC12-M-3** : connecteurs de fichiers : tout fichier à **octets nuls** refusé avant le décodage (`hasNulBytes`, comme
+  l'import) ; test (UTF-16 LE sans marque à majorité cyrillique, fichier binaire) ; mutation **détectée**.
+- **MC12-K-6** : ligne « 404 → copie retirée » ajoutée aux réponses du point dans (b2) de l'ADR-K8.
+
