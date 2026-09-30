@@ -21,8 +21,9 @@ import { providersParams, type ProvidersApi } from './providers';
 import { syncParams, type SyncApi } from './sync';
 import { recordingsParams, type RecordingsApi } from './recordings';
 import { packsParams, type PacksApi } from './packs';
+import { hostingParams, type HostingApi } from './hosting';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -49,10 +50,11 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   sync: syncParams,
   recordings: recordingsParams,
   packs: packsParams,
+  hosting: hostingParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi };

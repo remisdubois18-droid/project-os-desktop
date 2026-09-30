@@ -15,6 +15,8 @@ import { providersFeature } from './providers';
 import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
 import { packsFeature } from './packs';
+import { hostingFeature } from './hosting';
+import { teamSetupFeature } from './team-setup';
 import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -31,6 +33,8 @@ export const FEATURES: FeatureModule[] = [
   recordingsFeature,
   extensionsFeature,
   syncFeature,
+  hostingFeature,
+  teamSetupFeature,
   accessFeature,
   historyFeature,
   backupFeature,
