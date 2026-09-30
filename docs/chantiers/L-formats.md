@@ -1273,3 +1273,22 @@ supplémentaire d'environ 20 s au nominal qui suit la charge (MC20i) **est déte
 384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut 15 s (facteur
 1,00 à 1,13 mesuré par L).
 
+
+### 2026-09-30T10:51Z — Suites de la relance 4 : compte rendu
+
+**Commit `bdc5e68`** (fixture, test, fiche), compte rendu ensuite. Aucun code du produit, aucune migration, dépendances
+inchangées ; matrice identique à sa régénération.
+- **LL5-1** : limite chiffrée ci-dessus (section « Limite chiffrée … »).
+- **LL5-2** : `allocFactor` plafonne la mesure « d'après » à 1,5 fois celle d'avant (`AFTER_CAP`) ; cas de la revue
+  (114 ms avant, 230 ms après) : facteur ramené de 3,07 à 2,28. En-tête de `timing-alloc.ts` corrigé (le code est
+  indépendant du produit, pas l'état du tas). Test unitaire du plafond ; mutation (plafond retiré) détectée.
+- **LL5-3** : intertitre corrigé en « 23:59Z ».
+
+**Fichiers** : `tests/fixtures/formats/timing-alloc.ts`, `tests/unit/formats-mission3-relance2.test.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` (aucune différence) ; `npm run verify` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 155 fichiers (1 ignoré), **1 870 tests** (7 ignorés), e2e **74** (1 ignoré) ; 0 dossier `bombe-*`.
+
+**Limites** : le plafond de 1,5 laisse un produit qui garde de la mémoire agrandir la borne de 1,5 fois au plus ; la
+limite LL5-1 reste (compromis accepté). LL5-4 (`verify` de l'assemblage) : coordination. LL3-8, noms `_pos.…` :
+recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC-51 (coordination).
