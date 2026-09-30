@@ -3,10 +3,11 @@
  * Détection (variable, `PATH`), bornes (taille), arguments d'isolement ; essai avec le **vrai** LibreOffice seulement
  * s'il sait convertir les textes (sinon ignoré : conversion réelle non vérifiée ici).
  */
-import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { PreviewStore } from '../../src/backend/modules/documents/conversions';
 import { conversionArgs, convertFile, CONVERTER_ENV, converterFamilyOf, converterLimits, converterStatus, locateConverter, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
@@ -73,6 +74,43 @@ describe('bornes de la conversion', () => {
     const before = readdirSync(tmpdir()).filter((x) => x.startsWith('project-os-conversion-')).length;
     expect(await errorOf(convertFile(fake, join(dir, 'absent.docx'), 'pdf', 'Essai'))).toBeDefined();
     expect(readdirSync(tmpdir()).filter((x) => x.startsWith('project-os-conversion-')).length).toBe(before);
+  });
+});
+
+describe('aperçus fidèles : dossier privé de la session (MC10-L-1)', () => {
+  it('dossier 0700 et fichiers 0600 ; lien préparé sous le nom d’un aperçu retiré, jamais suivi ; dossier remplacé par un lien ou ouvert : refus ; purge', () => {
+    const store = new PreviewStore();
+    const first = store.write('d-v1.pdf', Buffer.from('%PDF-1'));
+    const privateDir = store.directory!;
+    expect(lstatSync(privateDir).mode & 0o777).toBe(0o700);
+    expect(lstatSync(first).mode & 0o777).toBe(0o600);
+    // Lien préparé à la place d'un aperçu : retiré, la cible n'est jamais écrite.
+    const victim = join(dir, 'victime.txt');
+    writeFileSync(victim, 'intact');
+    const planted = join(privateDir, 'd-v2.pdf');
+    symlinkSync(victim, planted);
+    store.write('d-v2.pdf', Buffer.from('%PDF-2'));
+    expect(readFileSync(victim, 'utf8')).toBe('intact');
+    expect(lstatSync(planted).isSymbolicLink()).toBe(false);
+    // Dossier ouvert à d'autres comptes : refus, rien d'écrit.
+    chmodSync(privateDir, 0o755);
+    expect(() => store.write('d-v3.pdf', Buffer.from('%PDF-3'))).toThrow(/dossier privé des aperçus a été remplacé ou ouvert/);
+    expect(existsSync(join(privateDir, 'd-v3.pdf'))).toBe(false);
+    chmodSync(privateDir, 0o700);
+    // Dossier remplacé par un lien vers un autre dossier : refus, rien d'écrit.
+    const moved = `${privateDir}-deplace`;
+    renameSync(privateDir, moved);
+    const elsewhere = join(dir, 'ailleurs');
+    mkdirSync(elsewhere);
+    symlinkSync(elsewhere, privateDir);
+    expect(() => store.write('d-v4.pdf', Buffer.from('%PDF-4'))).toThrow(/dossier privé des aperçus a été remplacé ou ouvert/);
+    expect(readdirSync(elsewhere)).toEqual([]);
+    rmSync(privateDir);
+    renameSync(moved, privateDir);
+    // Purge.
+    store.dispose();
+    expect(existsSync(privateDir)).toBe(false);
+    expect(store.directory).toBeNull();
   });
 });
 
