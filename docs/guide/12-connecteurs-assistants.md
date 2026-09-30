@@ -39,6 +39,8 @@ Lors des synchronisations suivantes, l’analyse présente :
 
 ![Analyse avec conflit](images/j02-analyse-conflit.webp)
 
+Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ».
+
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
 ![Échec sans modification](images/j02b-echec.webp)

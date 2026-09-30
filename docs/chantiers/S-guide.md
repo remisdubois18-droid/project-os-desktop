@@ -135,3 +135,10 @@
   (2 761 530 octets)**. **Vérifié** : `npm run verify` sur `c893e7b` + guide, code 0 (2120 tests, 29 ignorés ; 89 e2e,
   1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides ; `check-overlaps --chantier S` : 0
   bloquant. **Reste** : réponse à S-2 ; relecture finale sur la dernière intégration.
+- 2026-09-30T22:07Z : **LIV-20260930-2150-S reçu** (rectificatif UTF-16). Vérifié dans `src/core/imports/encoding.ts`
+  (BOM LE ou BE lu ; sans BOM lu si le motif est net ; motif ambigu refusé) et `src/backend/modules/connectors/files.ts`
+  (tableur d'échange : UTF-16 refusé). **Fait** : chapitre 10, annexe et chapitre 12 corrigés ; preuves citées hors e2e
+  (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`) ; limite de l'écran « Formats pris en charge » dite en
+  cours de correction (QA-03), à recopier de `docs/formats/MATRICE.md` après sa fusion. **Vérifié** : `npm run verify`
+  code 0 (2120 tests, 29 ignorés ; 89 e2e, 1 ignoré) ; `verifier-guide.mjs` OK (100 images, 2,63 Mio) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : S-2 ; recopie de la matrice après QA-03 ; relecture finale.
