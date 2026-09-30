@@ -164,17 +164,23 @@ export class ImportService {
     const isZip = content.length >= 4 && content[0] === 0x50 && content[1] === 0x4b && content[2] === 0x03 && content[3] === 0x04;
     if (extname(sourcePath).toLowerCase() === '.xlsx' || isZip) return this.loadWorkbook(sourcePath, settings);
     const decoded = decodeBytes(content, settings.encoding ?? 'auto');
+    // Octets nuls hors UTF-16 reconnu (motif ambigu, encodage imposé, fichier binaire) : refus avant toute lecture, sans
+    // encodage « détecté » ni lignes affichées qui contrediraient le refus (QA-01, QA-02, QA-05).
+    if (!decoded.encoding.startsWith('utf-16') && hasNulBytes(content)) {
+      return {
+        table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
+        problems: [
+          'Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui n’est pas du texte. Il n’est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur.',
+        ],
+        source: { format: 'csv', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: [], sheet: null },
+      };
+    }
     const special = this.loadSpecialText(sourcePath, decoded, settings);
     if (special) return special;
     const detected = settings.delimiter && settings.delimiter !== 'auto' ? null : detectDelimiter(decoded.text);
     const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
     const problems: string[] = [];
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
-    // Octets nuls hors UTF-16 reconnu (motif ambigu, encodage imposé, fichier binaire) : jamais lu en silence de
-    // travers (lot R6, QA-01, QA-02).
-    if (!decoded.encoding.startsWith('utf-16') && hasNulBytes(content)) {
-      problems.push('Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui n’est pas du texte. Il n’est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur.');
-    }
     if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
     return {
       table: readTable(decoded.text, delimiter),
@@ -227,7 +233,11 @@ export class ImportService {
       const project = parseMspdi(text);
       table = sheet === 'Ressources' ? mspdiResourceTable(project) : mspdiTaskTable(project);
       const fatal = project.issues.find((i) => i.line === 0);
-      if (fatal) problems.push(fatal.message);
+      if (fatal) {
+        problems.push(fatal.message);
+        // Message fatal repris une seule fois (revue MC11-R-5).
+        table = { ...table, issues: table.issues.filter((i) => i !== fatal) };
+      }
     }
     return { table, problems, source: { format, ...base, sheets: TABLES, sheet } };
   }

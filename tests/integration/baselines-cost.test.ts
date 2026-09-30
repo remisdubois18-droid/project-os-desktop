@@ -76,6 +76,8 @@ describe('coût prévu dans les références (EC-55)', () => {
     db.exec('DROP TRIGGER project_baselines_no_update');
     db.run('UPDATE project_baselines SET snapshot = ? WHERE id = ?', JSON.stringify(snap), baseline.id);
     expect(compareBudget(project.id, baseline.id)).toEqual({ captured: false, comparison: null });
+    // Même réponse par l'API (mutation M21).
+    expect(await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).toMatchObject({ budgetCaptured: false, budget: null });
     // La comparaison existante (périmètre, dates) reste inchangée.
     expect((await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).changed).toEqual([]);
   });
@@ -128,8 +130,12 @@ describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
     await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
     await app.call('access.selectAccount', { accountId: lou.id });
     await expect(app.call('finance.budget', { projectId: project.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const denialsBefore = app.currentSession!.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action LIKE '%denied%'")!.n;
     const cmp = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
     expect(cmp).toMatchObject({ budgetCaptured: true, budget: null });
+    // MC11-R-1 : la lecture des références n'écrit aucune trace de refus (la personne n'a rien demandé d'autre).
+    const denialsAfter = app.currentSession!.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action LIKE '%denied%'")!.n;
+    expect(denialsAfter).toBe(denialsBefore);
     void owner;
   });
 

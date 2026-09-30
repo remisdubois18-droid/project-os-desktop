@@ -120,6 +120,11 @@ describe('formats d’import du lot R6 (EC-45)', () => {
   });
 
   it('fichier illisible ou vide : problème bloquant, rien n’est écrit', async () => {
+    const cut = join(env.root, 'tronque.xml');
+    writeFileSync(cut, MSPDI.slice(0, 200));
+    const pc = await preview(cut);
+    // Message fatal une seule fois (MC11-R-5).
+    expect(pc.problems.filter((m) => m.startsWith('XML de projet illisible'))).toHaveLength(1);
     const bad = join(env.root, 'faux.mpx');
     writeFileSync(bad, 'pas un fichier MPX');
     expect((await preview(bad)).problems).toContainEqual(expect.stringContaining('en-tête MPX'));
