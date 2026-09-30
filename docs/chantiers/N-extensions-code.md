@@ -801,6 +801,24 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
   la permission redevient à accorder.
 
+### ADR-N11 — Pack d'éléments apporté par une extension (mission 4, côté manifeste et installation) — implémentée
+
+- **Manifeste** : nature de contribution `pack` (contrat, ajout), fichier `packs/<nom>.json` au format
+  `project-os/element-pack` (format connu ajouté à la compatibilité) ; empreinte vérifiée comme toute contribution.
+- **Inspection** : `packs.read` (fonction de G) sur le fichier extrait ; illisible → bloquant `element_pack` ; même clé
+  et version présentes avec un autre contenu → bloquant `element_pack_conflict` (jamais remplacé, jamais copié sous une
+  autre clé) ; présent à l'identique → « déjà présent » ; modèles référencés → information.
+- **Installation** : `packs.import` (fonction de G, sans `targetKey`) ; contribution enregistrée avec `pack_key` et
+  `pack_version` (migration `extensions.0005_station_grants`, non figée, qui reconstruit la table des contributions : la
+  contrainte de nature de la migration figée 0001 ne se modifie pas en place ; lignes, index et déclencheur conservés,
+  essai de migration sur données existantes).
+- **Désactivation, désinstallation** : le pack reste dans la bibliothèque (la bibliothèque des packs n'a pas de retrait,
+  question ouverte de G) ; annoncé à l'inspection et dans la fiche de l'extension.
+- **Choix réversible, à revoir** : la provenance `via: { extensionId, extensionVersion }` de `packs.import` (branche de G,
+  commit `5a2e380`, non intégré sur l'assemblage `7644a5a`) n'est pas encore passée : le paramètre serait refusé par le
+  contrat intégré ; à brancher dès l'intégration de G (une ligne dans `service.ts`). La provenance est déjà tracée côté
+  extensions (contribution et événement `extensions.installed`).
+
 ### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
 
 Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_E2E_SANDBOX_USER=tester node
@@ -852,6 +870,9 @@ ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution n
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T15:46Z — LIV-20260930-1520-N (mission 4) : étapes 1 à 4 faites
+- `7644a5a` fusionnée ; voir « Mission 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-30T10:42Z — LIV-20260930-1040-N reçu (relance 3 levée sous réserves, relance 4)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `561a63e` fusionnée ; revue `revues/2026-09-30-levee-relance3-mission3-N.md`
@@ -1877,4 +1898,33 @@ autre responsable modifié.
 
 ### En attente
 - Point 5 : après l'inscription d'un poste par K. EC-53 : se ferme à l'intégration.
+
+## Mission 4 (LIV-20260930-1520-N) — compte rendu — 2026-09-30T15:46Z
+
+Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_station_grants` (non figée) ; ni `main.ts`, ni
+`src/preload/**`, ni fichier d'un autre responsable modifié. Poussées : `02b5373`/`8673f61` (étapes 1, 2), `26ca554`
+(étape 3), puis l'étape 4.
+
+### Fait
+1. **LN6-2 à LN6-5** : exécution planifiée préparée dans l'e2e (`runScheduledTick`) : « (planifiée) », « par l'exécution
+   du », objet, lien vers l'onglet « Historique » (`aria-selected`) ; objets listés bornés à 20 (« et N autres objets »),
+   nombre entier ; conteneur non vivant (`role="group"`) dans l'activité, `role="status"` après « Exécuter » ; en-tête
+   d'e2e à jour ; type exporté `ExtensionAppliedWriteKind` nommé ici (LN6-1).
+2. **EC-46** : accords propres au poste (ADR-N10), avec un point de synchronisation réel.
+3. **X4 sous Linux** : plan §4 exécuté, chaque ligne consignée (section « X4 sous Linux ») ; deux essais ajoutés
+   (redirection non suivie, désactivation sans écriture partielle).
+4. **Pack apporté par une extension** (ADR-N11).
+
+### Vérifié
+- `npm run verify` avant chaque poussée : sortie 0 ; dernier passage : **1894 tests réussis, 7 ignorés** (158 fichiers, 1
+  ignoré) ; **76 e2e réussis, 1 ignoré**. `check-overlaps --chantier N` : 0 bloquant.
+- `extensions-station.test.ts` (3), `extensions-packs.test.ts` (3), e2e `extensions-applied.spec.ts` (planifiée).
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis (uid 1001, bac à sable actif).
+
+### Limites
+- X4 : essai d'évasion par du code natif non faisable ; revue indépendante d'ensemble à faire par un agent distinct ;
+  Windows et macOS : recette.
+- EC-46 : accord de l'espace à redonner sur un poste inscrit ; accords non déclarés `stationTables` (déclencheur de la
+  migration figée) ; choix réversibles.
+- Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
 
