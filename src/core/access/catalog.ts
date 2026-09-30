@@ -434,6 +434,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'sync',
     'Présente à la personne sur ce poste ses opérations refusées, interrompues ou non synchronisées, même après un retrait de droits (jamais perdues) ; méthode, compte, état et message seulement, aucune donnée d’un projet.',
   ),
+  // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
+  // l'objet visé à chaque écriture).
+  'sync.conflicts': r('Lire ses conflits de synchronisation', 'sync', WS, { anyScope: true }),
+  'sync.resolveConflict': w('Arbitrer ses conflits de synchronisation', 'sync', WS, { anyScope: true }),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
   'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 

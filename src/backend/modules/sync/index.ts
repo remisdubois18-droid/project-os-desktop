@@ -148,18 +148,24 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   return {
     'sync.status': () => svc().status(),
     'sync.profiles': () => HOSTING_PROFILES.map((p) => ({ ...p })),
-    'sync.configure': (p) => svc().configure(p.url, p.profile),
+    'sync.configure': (p) => {
+      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
+      return svc().configure(p.url, p.profile);
+    },
     'sync.forget': () => svc().forget(),
     'sync.setToken': (p) => svc().setToken(p.token),
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
+    'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
+    'sync.resolveConflict': (p) => svc().resolveConflict(p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
     'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
     'sync.join': async (p) => {
+      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
       const url = `${check.url}/v1/snapshot`;
@@ -179,6 +185,18 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       }
       const tmp = mkdtempSync(join(tmpdir(), 'pos-sync-join-'));
       const previous = ctx.app.currentSession?.info.directory ?? null;
+      /** Espace précédent rouvert après un échec ; un échec de la réouverture est dit (revues LK5-2, LK6-4). */
+      const reopen = async (e: unknown, where: string): Promise<never> => {
+        let reopened = '';
+        if (previous && !ctx.app.currentSession) {
+          reopened = await ctx.app.call('workspace.open', { directory: previous }).then(
+            () => ` L’espace ouvert auparavant a été rouvert.`,
+            () => ` L’espace ouvert auparavant (${previous}) n’a pas pu être rouvert : ouvrez-le de nouveau.`,
+          );
+        }
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');
+        throw new PosError(err.code, `${err.message}${where}${reopened}`, err.details);
+      };
       try {
         const archive = join(tmp, 'etat-du-point.zip');
         writeFileSync(archive, res.body);
@@ -187,23 +205,36 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
         await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
       } catch (e) {
-        // Revue LK5-2 : l'espace ouvert avant la tentative est rouvert (la personne n'est jamais laissée sans espace).
-        if (previous && !ctx.app.currentSession) await ctx.app.call('workspace.open', { directory: previous }).catch(() => undefined);
-        throw e;
+        await reopen(e, '');
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
-      const info = await ctx.app.call('workspace.open', { directory: p.directory });
+      // Ouverture de l'espace rejoint : un échec rouvre aussi l'espace précédent et dit où est l'espace rejoint (LK6-b1).
+      let info: Awaited<ReturnType<typeof ctx.app.call<'workspace.open'>>>;
+      try {
+        info = await ctx.app.call('workspace.open', { directory: p.directory });
+      } catch (e) {
+        return reopen(e, ` L’espace rejoint a été créé dans ${p.directory} mais n’a pas pu être ouvert.`);
+      }
       const s = svc();
       s.prepareJoined(seq);
       s.configure(p.url, p.profile);
       s.setToken(p.token);
-      // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace).
-      await s.register({ confirm: true });
+      // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace). Un
+      // échec ici laisse l'espace rejoint ouvert, non inscrit : c'est dit (LK6-4).
+      try {
+        await s.register({ confirm: true });
+      } catch (e) {
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');
+        throw new PosError(err.code, `${err.message} L’espace rejoint a été créé et ouvert (${p.directory}) mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation ».`, err.details);
+      }
       return { directory: p.directory, workspaceId: info.id, seq, node: s.node().node ?? '' };
     },
   };
 }
+
+/** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
+const CERTIFICATE_PINNING_UNAVAILABLE = 'Épinglage du certificat du point pas encore disponible dans cette version : l’empreinte fournie ne peut pas être vérifiée, adresse non enregistrée.';
 
 export const syncModule: BackendModule = {
   id: 'sync',
@@ -211,7 +242,9 @@ export const syncModule: BackendModule = {
   createHandlers: createSyncHandlers,
   onSessionOpen(session) {
     // Opération restée ouverte (poste arrêté pendant l'appel) : interrompue, jamais envoyée (revue P31-6).
-    new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] }).markStopped();
+    const s = new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] });
+    s.markStopped();
+    s.ensureCopy();
   },
   /**
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du

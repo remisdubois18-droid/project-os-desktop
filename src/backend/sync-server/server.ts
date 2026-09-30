@@ -192,7 +192,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       if (path === '/v1/health') {
         if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
         // Aucune donnée métier : protocole, état du point et heure du point (horodatage logique, ADR-K3).
-        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now() });
+        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
       }
       const a = opts.authority;
       const route = a ? routeOf(req.method ?? 'GET', path) : null;

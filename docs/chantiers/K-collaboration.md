@@ -914,12 +914,18 @@ aucune règle de partage des enregistrements n'est décidée ici (décision du p
     du code seulement).
   - verrou persistant au premier démarrage du point ou pendant `sync.join` (LK5-5) : l'audio de l'archive peut rester
     dans le dossier masqué de préparation jusqu'au prochain essai réussi ; il n'est **jamais servi** ; le démarrage (ou
-    `sync.join`) est refusé avec le message « un fichier est verrouillé par un autre programme … Rien n'a été créé ;
-    réessayez » (LK5-2) ; après un échec de `sync.join`, l'espace ouvert auparavant est rouvert ;
-  - deux copies du même espace sur un même poste (LK5-1) partagent la clé du nœud dans le coffre : la dernière
-    inscription l'emporte ; les opérations « à envoyer » saisies sous un autre nœud passent « ancien nœud »
-    (renvoyables sur demande, jamais envoyées en silence) ; les deux copies envoient ensuite sous le même nœud (ordre
-    des horodatages entre elles non garanti ; identifiants toujours distincts). Aucun écran n'expose `sync.join`.
+    `sync.join`) est refusé avec un message qui nomme l'étape (restauration, retrait, renommage, nettoyage d'une
+    préparation interrompue) et dit « Rien n'a été créé dans le dossier choisi » ; un dossier choisi vide est rendu tel
+    quel (LK6-b4) ;
+  - `sync.join` (LK6-b1, LK6-4) : un échec jusqu'à l'ouverture de l'espace rejoint rouvre l'espace ouvert auparavant (et
+    dit où l'espace rejoint a été créé s'il n'a pas pu être ouvert) ; un échec de la réouverture elle-même est dit, jamais
+    absorbé (non testé : difficile à provoquer) ; un échec de l'inscription laisse l'espace rejoint ouvert, non inscrit,
+    et le message le dit ;
+  - **copies d'un même espace sur un poste (LK6-1, choix réversible, à revoir)** : chaque copie a son identifiant (tiré à
+    l'ouverture, lié à son dossier, `sync_state`), donc **son jeton et son nœud** dans le coffre ; `sync.forget` dans une
+    copie ne touche pas l'autre. Conséquence : **déplacer ou renommer le dossier d'un espace inscrit** en fait une autre
+    copie : jeton à saisir de nouveau, inscription à refaire, opérations en attente passées « ancien nœud »
+    (renvoyables). Les inscriptions faites avant cette version (clés sans identifiant de copie) sont à refaire.
 
 ### ADR-K8 — Partage de l'audio et des transcriptions au choix de l'utilisateur (proposée, révision 3 du 2026-09-30 ; R-35, EC-52, `UC42.partage-enregistrements`)
 
@@ -1053,6 +1059,42 @@ purge et sur le contrôle de lecture ; **e2e sur deux postes avec un vrai proces
 K — lecture générique de la déclaration, canal du texte, file d'émission, point, journaux, retrait à la perte du droit,
 tests d'assemblage ; M — tables, méthodes `recordingShares.*`, réglage d'autorisation, citation, file, écrans,
 conservation, accords.
+
+### ADR-K9 — Conflits de synchronisation (C4) (proposée et appliquée, vague 7, 2026-09-30 ; R-40)
+
+Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversible, à revoir »), dans le cadre de
+`COLLABORATION.md` §6 et d'ADR-0013 ; aucune décision du propriétaire n'est prise ici.
+
+- **Où se décide un conflit** : **au point**, seul arbitre de l'ordre (ADR-K3). Une opération porte désormais, en plus
+  de ses révisions de base, les **changements** que son auteur a faits (clé, valeur avant, valeur après), lus dans
+  l'événement d'historique écrit dans la même transaction (`sync_ops.changes`, migration `sync.0005_conflicts`).
+- **Modification d'un objet déjà modifié ailleurs** (`items.update`, révision dépassée) : le point compare, clé par
+  clé (titre, phase, champs **fournis par l'auteur**), la valeur actuelle à la valeur de base :
+  - aucune clé touchée des deux côtés → **fusion automatique** : l'opération est rejouée, réduite aux clés changées,
+    sur la révision actuelle ; tracée au journal du point (« fusion automatique ») et distribuée réduite ;
+  - une clé changée des deux côtés avec des valeurs différentes → **conflit `same-field`** : refus avec les trois
+    valeurs (base, sienne, celle du point) ; rien n'est appliqué au point ;
+  - une clé changée des deux côtés vers la même valeur → pas de conflit.
+- **Transition devenue invalide** (`items.transition`, révision dépassée) : rejouée sur la révision actuelle si l'état de
+  départ n'a pas changé ; sinon, ou si le workflow la refuse, **conflit `transition-invalid`** avec sa cause.
+- **Suppression d'un côté, modification de l'autre** : modification d'un objet supprimé au point, ou suppression d'un
+  objet modifié depuis la lecture → **conflit `deleted-modified`** (restauration possible).
+- **Droit retiré pendant un travail hors ligne** : refus du rejeu `FORBIDDEN` → **conflit `right-removed`** (garder la
+  décision du point seulement).
+- **Code de projet en double** : **conflit `project-code`**, arbitrage par un nouveau code saisi (renvoi de la création).
+- **Références lisibles** : les écarts déjà détectés (M3-K-1) sont présentés comme **conflits `reference`** (information,
+  « garder celle du point » les acquitte) ; la numérotation définitive reste la question ouverte de l'ADR-K4.
+- **Versions de documents** : non synchronisées en C3 (modules non déclarés) : **limite écrite**, sorte
+  `document-version` réservée pour C5.
+- **Réalignement à la réception** : l'état du point fait foi. Une opération reçue que le poste ne peut pas appliquer à
+  cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la révision
+  locale (après restauration locale si besoin) : le poste rejoint l'état du point ; sa propre valeur reste dans le
+  conflit.
+- **Arbitrage** (`sync.resolveConflict`, écran « Conflits » de la page du point) : « garder la mienne » (nouvelle écriture
+  sur l'état actuel, envoyée à la synchronisation suivante : les deux valeurs restent dans l'historique), « garder celle
+  du point » (rien à écrire : déjà appliquée ici), « saisir » (valeurs choisies). Tracé (qui, quand, choix). Seuls les
+  conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le poste). Chaque
+  écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
 
 ## Journal
 
@@ -2187,3 +2229,8 @@ Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contra
 - **Fichiers modifiés** : `docs/chantiers/K-collaboration.md` seulement. Aucun code, contrat ni migration.
 - **Vérifié** : `npm run verify` vert (commit `f678c97`, base `c35d348`) : vitest **1879 réussis**, 7 ignorés ;
   Playwright **74 réussis**. **Ouvert** : K-14 (nouvelle revue, ajout de contrat), partie commune de M, EC-54.
+
+### 2026-09-30T15:16Z — LIV-20260930-1520-K reçu (relance LK5 levée ; mission de la vague 7 : conflits C4 d'abord)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`7644a5a`). À lire : levées LK5 (et « bis »), revue ADR-K8 r3, moment A
+  de la vague 7 (§4, §8), `AUTOMATISATION.md` (R-42), découpage C4-C7 (§3.3).

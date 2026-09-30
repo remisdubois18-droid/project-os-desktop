@@ -4,9 +4,10 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
+import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
-import type { SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
@@ -164,12 +165,46 @@ export class SyncService {
   private nodeCacheKey = '';
 
   private get nodeKey(): string {
-    return `sync/node-${this.s.info.id}`;
+    return `sync/node-${this.s.info.id}-${this.copyId()}`;
   }
 
-  /** Clé du jeton de ce poste pour cet espace (coffre du poste, vue `sync/…`). */
+  /**
+   * Clé du jeton de ce poste pour cette **copie** de l'espace (coffre du poste, vue `sync/…`). Revue LK6-1 : deux copies
+   * du même espace sur un poste (`sync.join` répété, restauration, dossier copié) ont chacune leur jeton et leur nœud ;
+   * `sync.forget` dans l'une ne touche pas l'autre.
+   */
   private get secretKey(): string {
-    return `sync/point-${this.s.info.id}`;
+    return `sync/point-${this.s.info.id}-${this.copyId()}`;
+  }
+
+  /**
+   * Identifiant de cette copie de l'espace sur ce poste (`sync_state`, table propre au poste), lié à son dossier : une
+   * copie dans un autre dossier (copie de fichiers, restauration, `sync.join`) reçoit un nouvel identifiant, donc un
+   * jeton et un nœud à saisir de nouveau. Fixé à l'ouverture de l'espace (`ensureCopy`), hors de tout appel.
+   */
+  private copyId(): string {
+    return this.stateGet('copy_id') ?? 'sans-copie';
+  }
+
+  /** À l'ouverture de l'espace : identifiant de copie créé ou renouvelé si le dossier a changé (LK6-1). */
+  ensureCopy(): void {
+    try {
+      const dir = this.s.info.directory;
+      if (this.stateGet('copy_id') && this.stateGet('copy_dir') === dir) return;
+      const previous = this.stateGet('copy_id');
+      this.s.tx(() => {
+        this.stateSet('copy_id', randomUUID());
+        this.stateSet('copy_dir', dir);
+        // Copie d'un espace inscrit ailleurs (autre dossier) : jamais son nœud ni son jeton ; ses opérations en attente
+        // passent « ancien nœud » (renvoyables après inscription de cette copie).
+        if (previous) {
+          this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
+          this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_account'`);
+        }
+      });
+    } catch {
+      /* espace en lecture seule ou module non migré : clés par défaut */
+    }
   }
 
   /** Espace d'équipe : lu dans les réglages du module `access` (même responsable) ; sinon rien n'est activé. */
@@ -672,7 +707,7 @@ export class SyncService {
       return { ok: false, message: node.state === 'unreadable' ? 'Coffre du poste illisible : le poste est traité comme non inscrit (file conservée, non envoyée). Réinscrivez ce poste.' : 'Poste non inscrit au point.', sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: null };
     }
     const token = this.tokenFor();
-    this.retireOtherNodes(node.node);
+    const retired = this.retireOtherNodes(node.node);
     const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
@@ -858,6 +893,8 @@ export class SyncService {
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
+    if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
       const offset = this.clockOffset();
       parts.push(`${waiting} gardée(s) à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
@@ -871,23 +908,29 @@ export class SyncService {
    * sur un poste partagent la clé du nœud ; la dernière inscription l'emporte) : passées « ancien nœud », renvoyables
    * sur demande, jamais envoyées en silence sous un autre nœud ni laissées en attente sans motif.
    */
-  private retireOtherNodes(current: string): void {
-    this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current));
+  private retireOtherNodes(current: string): number {
+    return this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current).changes);
+  }
+
+  /** Conflits de synchronisation de ce poste (C4). Contrat publié ; détection livrée avec C4. */
+  conflicts(_state: 'open' | 'resolved', _limit: number): SyncConflict[] {
+    return [];
+  }
+
+  resolveConflict(_id: string, _choice: 'mine' | 'theirs' | 'manual', _values: Record<string, unknown>): SyncConflict {
+    throw new PosError('NOT_FOUND', 'Conflit introuvable.');
   }
 
   /** Journal de ce poste, pour la présentation (« écrit localement, non synchronisé », refus, interruptions). */
   journal(limit = 200): SyncJournal {
-    const node = this.node();
-    if (node.state === 'registered' && node.node) {
-      try {
-        this.retireOtherNodes(node.node);
-      } catch {
-        /* espace en lecture seule : présentation telle quelle */
-      }
-    }
+    // Lecture seule (revue LK6-3) : aucun retrait ici ; les méthodes du poste (dont cet appel) ne sont jamais présentées.
+    const station = (m: string) => matchesMethodPattern(m, STATION_METHOD_PATTERNS);
     const counts = { open: 0, pending: 0, applied: 0, refused: 0, local: 0, interrupted: 0 } as SyncJournal['counts'];
-    for (const r of this.s.db.all<{ state: JournalState; n: number }>('SELECT state, COUNT(*) AS n FROM sync_ops GROUP BY state')) counts[r.state] = r.n;
-    const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit);
+    for (const r of this.s.db.all<{ state: JournalState; method: string }>('SELECT state, method FROM sync_ops')) if (!station(r.method)) counts[r.state] += 1;
+    const rows = this.s.db
+      .all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit + 20)
+      .filter((r) => !station(r.method))
+      .slice(0, limit);
     const entries: SyncJournalEntry[] = rows.map((r) => {
       const reason = r.reason as JournalReason;
       return {
