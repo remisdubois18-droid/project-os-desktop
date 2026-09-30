@@ -9,10 +9,13 @@ import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { useToast } from '../../components/toast';
 import { contractProblems } from './validation';
 
-export function JoinWizard() {
+/** `where` : accueil sans espace ouvert (`welcome`) ou section d'un espace ouvert (`workspace`). */
+export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   const id = useId();
+  const toast = useToast();
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [url, setUrl] = useState('');
   const [profile, setProfile] = useState<SyncHostingProfile>('serveur-local');
@@ -38,7 +41,11 @@ export function JoinWizard() {
       await call('sync.join', params);
       // L'espace rejoint est ouvert par `sync.join` : l'application bascule d'elle-même sur cet espace.
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      setError(err);
+      // Un échec après l'ouverture de l'espace rejoint (jeton, inscription) remplace cet écran : le message est aussi
+      // notifié, pour rester lisible après le changement d'espace.
+      toast.error('Rejoindre une équipe', [err.message]);
     } finally {
       setBusy(false);
     }
@@ -49,7 +56,10 @@ export function JoinWizard() {
       <h2>Rejoindre une équipe depuis ce poste</h2>
       <p className="small">
         Sur un second poste : l’état de l’espace d’équipe est téléchargé depuis le point, placé dans un dossier <strong>nouveau ou vide</strong>, puis ouvert ; ce
-        poste est inscrit au point. L’espace ouvert actuellement est fermé (il reste intact sur ce poste) ; il est rouvert si l’opération échoue.
+        poste est ensuite inscrit au point.
+        {where === 'workspace' &&
+          ' L’espace ouvert actuellement est fermé pendant l’opération (il reste intact sur ce poste) ; il est rouvert si le téléchargement, la préparation ou l’ouverture de l’espace rejoint échoue.'}{' '}
+        Si l’enregistrement du jeton ou l’inscription de ce poste échoue, l’espace rejoint reste ouvert, non inscrit, et le message le dit.
       </p>
       <ErrorBanner error={error} />
       {problems && (
@@ -74,7 +84,7 @@ export function JoinWizard() {
       <FormField label="Jeton de votre compte" htmlFor={`${id}-token`} hint="Remis une seule fois par l’administrateur ; gardé dans le coffre de ce poste.">
         <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
       </FormField>
-      <FormField label="Dossier de l’espace rejoint" htmlFor={`${id}-dir`} hint="Un dossier nouveau ou vide.">
+      <FormField label="Dossier où placer l’espace rejoint" htmlFor={`${id}-dir`} hint="Un dossier nouveau ou vide.">
         <div className="row">
           <input id={`${id}-dir`} value={directory} onChange={(e) => setDirectory(e.target.value)} />
           <Button onClick={() => void choose()}>Choisir…</Button>

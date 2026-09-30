@@ -28,7 +28,7 @@ export function TeamSetupPage() {
         active={tab}
         onChange={setTab}
       />
-      {tab === 'promote' ? <PromoteWizard /> : <JoinWizard />}
+      {tab === 'promote' ? <PromoteWizard /> : <JoinWizard where="workspace" />}
     </div>
   );
 }
