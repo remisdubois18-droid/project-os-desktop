@@ -2,7 +2,7 @@
  * EC-51 (décision R-41, mécanisme commun V7-08 ; lot R3 du chantier R) : destination d'un export — jamais dans
  * l'espace, remplacement seulement confirmé, atomique, fichier protégé jamais remplacé, droits gardés.
  */
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -22,7 +22,7 @@ beforeEach(() => {
   mkdirSync(out);
 });
 afterEach(() => {
-  for (const f of readdirSync(out)) chmodSync(join(out, f), 0o644);
+  for (const f of readdirSync(out)) if (existsSync(join(out, f))) chmodSync(join(out, f), 0o644);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -122,5 +122,15 @@ describe('destination d’un export (EC-51)', () => {
     const final = readFileSync(join(out, 'z.bin'));
     expect(final.equals(a) || final.equals(b)).toBe(true);
     expect(readdirSync(out)).toEqual(['z.bin']);
+  });
+
+  it('R-7 : sans remplacement confirmé, une entrée apparue au dernier moment n’est jamais remplacée', () => {
+    // Lien symbolique cassé : invisible pour le contrôle d'existence, présent au moment de publier.
+    const target = prepareExportTarget(join(out, 'course.csv'), opts());
+    expect(target.replacing).toBe(false);
+    symlinkSync(join(root, 'nulle-part.csv'), join(out, 'course.csv'));
+    expect(() => writeExportFile(target, 'export', 'échec')).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readlinkSync(join(out, 'course.csv'))).toBe(join(root, 'nulle-part.csv'));
+    expect(readdirSync(out)).toEqual(['course.csv']);
   });
 });
