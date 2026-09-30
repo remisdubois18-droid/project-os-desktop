@@ -1,0 +1,111 @@
+/**
+ * EC-55 (lot R5 du chantier R) : une référence capture aussi le coût prévu quand la méthode configure un budget
+ * (module Finance) ; comparaison du budget avec l'état actuel ; aucun montant inventé.
+ *
+ * La comparaison passe par le service (`BaselineService.compareBudget`) : son exposition dans `baselines.compare`
+ * attend le contrat (demande R-2 à la coordination).
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+});
+afterEach(() => env.cleanup());
+
+const snapshotOf = (baselineId: string) =>
+  JSON.parse(app.currentSession!.db.get<{ snapshot: string }>('SELECT snapshot FROM project_baselines WHERE id = ?', baselineId)!.snapshot) as Record<string, unknown>;
+const compareBudget = (projectId: string, baselineId: string) => app.currentSession!.baselines.compareBudget(projectId, baselineId);
+
+describe('coût prévu dans les références (EC-55)', () => {
+  it('capture les totaux du budget et l’enveloppe, puis compare avec l’état actuel', async () => {
+    let project = await app.call('projects.create', { name: 'Refonte', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    project = await app.call('projects.update', { id: project.id, rev: project.rev, fields: { enveloppe_budgetaire: 50000 } });
+    const l1 = await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 12000, montant_engage: 8000 } });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 3000.5 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Référence initiale' });
+
+    expect(snapshotOf(baseline.id).budget).toEqual({
+      currency: '€',
+      planned: 15000.5,
+      committed: 8000,
+      actual: 0, // la mesure « réalisé » est configurée : total réel 0, pas un montant supposé
+      envelope: { label: 'Enveloppe budgétaire', value: 50000 },
+    });
+    // Aucun changement : comparaison capturée, aucun écart.
+    expect(compareBudget(project.id, baseline.id)).toMatchObject({ captured: true, comparison: { currencyChanged: false, changes: [] } });
+
+    await app.call('items.update', { id: l1.id, rev: l1.rev, fields: { montant_prevu: 14000 } });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Formation', fields: { montant_prevu: 1000 } });
+    const cmp = compareBudget(project.id, baseline.id);
+    expect(cmp.captured).toBe(true);
+    expect(cmp.comparison!.changes).toEqual([{ measure: 'planned', label: 'Total prévu', baseline: 15000.5, current: 18000.5, delta: 3000 }]);
+    expect(cmp.comparison!.current).toMatchObject({ planned: 18000.5, committed: 8000 });
+    // L'instantané est immuable : la référence garde ses montants.
+    expect((snapshotOf(baseline.id).budget as { planned: number }).planned).toBe(15000.5);
+  });
+
+  it('sans budget configuré : rien de capturé ni d’inventé', async () => {
+    const project = await app.call('projects.create', { name: 'Sans budget', methodKey: 'builtin.simple' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'A' });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    expect(snapshotOf(baseline.id).budget).toBeNull();
+    expect(compareBudget(project.id, baseline.id)).toEqual({ captured: true, comparison: null });
+  });
+
+  it('référence antérieure au lot R5 : budget non capturé, aucune comparaison supposée', async () => {
+    const project = await app.call('projects.create', { name: 'Ancien', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    // Simule un instantané écrit avant EC-55 (les références sont immuables : triggers levés le temps du test).
+    const db = app.currentSession!.db;
+    const snap = snapshotOf(baseline.id);
+    delete snap.budget;
+    db.exec('DROP TRIGGER project_baselines_no_update');
+    db.run('UPDATE project_baselines SET snapshot = ? WHERE id = ?', JSON.stringify(snap), baseline.id);
+    expect(compareBudget(project.id, baseline.id)).toEqual({ captured: false, comparison: null });
+    // La comparaison existante (périmètre, dates) reste inchangée.
+    expect((await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).changed).toEqual([]);
+  });
+
+  it('refuse une référence d’un autre projet', async () => {
+    const a = await app.call('projects.create', { name: 'A', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    const b = await app.call('projects.create', { name: 'B', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    const baseline = await app.call('baselines.capture', { projectId: a.id, label: 'Réf.' });
+    expect(() => compareBudget(b.id, baseline.id)).toThrow();
+  });
+});
+
+describe('comparaison du budget (fonctions pures)', () => {
+  it('devise changée : montants côte à côte, aucun écart calculé ; lecture tolérante des instantanés', async () => {
+    const { compareBudgetSnapshots, readBudgetSnapshot } = await import('../../src/core/finance');
+    const eur = { currency: '€', planned: 100, committed: null, actual: null, envelope: null };
+    const usd = { currency: '$', planned: 120, committed: null, actual: null, envelope: null };
+    expect(compareBudgetSnapshots(eur, usd)).toEqual({
+      baseline: eur,
+      current: usd,
+      currencyChanged: true,
+      changes: [{ measure: 'planned', label: 'Total prévu', baseline: 100, current: 120 }],
+    });
+    // Budget retiré de la méthode depuis la référence : écart sans montant supposé.
+    expect(compareBudgetSnapshots(eur, null).changes).toEqual([{ measure: 'planned', label: 'Total prévu', baseline: 100, current: null }]);
+    expect(readBudgetSnapshot(null)).toBeNull();
+    expect(readBudgetSnapshot({ planned: 5 })).toBeNull();
+    expect(readBudgetSnapshot({ currency: '€', planned: 'x', committed: 3, envelope: { label: 'E', value: 'y' } })).toEqual({
+      currency: '€',
+      planned: null,
+      committed: 3,
+      actual: null,
+      envelope: { label: 'E', value: null },
+    });
+  });
+});
