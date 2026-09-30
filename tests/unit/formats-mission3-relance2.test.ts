@@ -98,5 +98,33 @@ describe('LL3-5 (relance 3) : type de la partie principale donné par un Default
     const plain = writeZip(join(dir, 'defaut-sans.xlsm'), withDefault('application/xml'));
     expect(errorOf(() => adapterFor(plain).inspect(plain))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('(application/xml) ne correspond pas à son extension') });
   });
+
+  it('LL4-4 (relance 4) : extension du Default comparée sans la casse (`Extension="XML"`) ; deux Default de la même extension : le premier fait foi', () => {
+    const MACRO = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+    const withDefaults = (defaults: string) =>
+      zipEntries(join(CORPUS_DIR, 'tableur/note.xlsm')).map((e) => ({
+        name: e.name,
+        data:
+          e.name === '[Content_Types].xml'
+            ? Buffer.from(
+                e.data
+                  .toString('utf8')
+                  .replace(/<Override PartName="\/xl\/workbook\.xml"[^>]*\/>/, '')
+                  .replace('<Default Extension="xml" ContentType="application/xml"/>', defaults),
+              )
+            : e.data,
+      }));
+    const invalid = invalidPackage('un essai');
+    const upper = withDefaults(`<Default Extension="XML" ContentType="${MACRO}"/>`);
+    expect(overrideType(upper, 'xl/workbook.xml', invalid)).toBe(MACRO);
+    const upperFile = writeZip(join(dir, 'defaut-majuscules.xlsm'), upper);
+    expect(errorOf(() => adapterFor(upperFile).inspect(upperFile))).toBeUndefined();
+    const macroFirst = withDefaults(`<Default Extension="xml" ContentType="${MACRO}"/><Default Extension="xml" ContentType="application/xml"/>`);
+    expect(overrideType(macroFirst, 'xl/workbook.xml', invalid)).toBe(MACRO);
+    const plainFirst = withDefaults(`<Default Extension="xml" ContentType="application/xml"/><Default Extension="xml" ContentType="${MACRO}"/>`);
+    expect(overrideType(plainFirst, 'xl/workbook.xml', invalid)).toBe('application/xml');
+    const plainFirstFile = writeZip(join(dir, 'defaut-deux.xlsm'), plainFirst);
+    expect(errorOf(() => adapterFor(plainFirstFile).inspect(plainFirstFile))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('(application/xml) ne correspond pas à son extension') });
+  });
 });
 
