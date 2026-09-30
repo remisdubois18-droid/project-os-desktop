@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
@@ -69,6 +69,8 @@ export interface SyncAuthority {
   /** Contenus (C5, ADR-K8) : dépôt, lecture ou état, décidés pour le compte du jeton au moment de la demande. */
   content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply>;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
+  /** Arrêt du point : ressources propres fermées (magasin des contenus, revue MC11-K-11). */
+  close?(): void;
 }
 
 export class PointAuthority implements SyncAuthority {
@@ -251,7 +253,9 @@ export class PointAuthority implements SyncAuthority {
             const r = await port.replay({ id: op.id, method: op.method, params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at });
             if (!r.ok) {
               refused = { code: r.error.code, message: r.error.message };
-              conflict = this.conflictOfRefusal(op, r.error.code);
+              const dependent = this.dependentRefusal(req.node, op, r.error.code);
+              if (dependent) ({ refused, conflict } = dependent);
+              else conflict = this.conflictOfRefusal(op, r.error.code);
             }
           } finally {
             this.pending.delete(op.id);
@@ -336,6 +340,61 @@ export class PointAuthority implements SyncAuthority {
     return null;
   }
 
+  /**
+   * Refus causé par une opération précédente **refusée** de ce même poste (revue MC11-K-2) : l'objet visé devait être créé
+   * par elle (ex. `proposals.accept` d'une proposition dont la création a été refusée pour révision dépassée). Jamais
+   * classé « droit retiré » : motif réel dit ; une proposition acceptée sur ce poste est présentée comme un conflit sur
+   * ses champs (valeurs acceptées contre valeurs du point) ou sur le statut.
+   */
+  private dependentRefusal(node: string, op: SyncOperation, code: string): { refused: { code: string; message: string }; conflict: ConflictDetail | null } | null {
+    if (code !== 'FORBIDDEN' && code !== 'NOT_FOUND') return null;
+    const params = (op.params ?? {}) as Record<string, unknown>;
+    const ids = Object.values(params).filter((v): v is string => typeof v === 'string');
+    let origin: { op: string; message: string | null } | undefined;
+    for (const id of ids) {
+      origin = this.db.get<{ op: string; message: string | null }>(
+        `SELECT op, message FROM sync_authority_log WHERE node = ? AND status = 'refused'
+           AND EXISTS (SELECT 1 FROM json_each(json_extract(op, '$.createdIds')) WHERE value = ?) ORDER BY rowid DESC LIMIT 1`,
+        node,
+        id,
+      );
+      if (origin) break;
+    }
+    if (!origin) return null;
+    const first = JSON.parse(origin.op) as SyncOperation;
+    const created = (first.params ?? {}) as { kind?: unknown; itemId?: unknown; payload?: { title?: unknown; fields?: Record<string, unknown> }; to?: unknown };
+    const why = `l’opération « ${first.method} » de ce poste qui devait créer l’objet visé a été refusée au point (${origin.message ?? 'refusée'})`;
+    const itemId = typeof created.itemId === 'string' ? created.itemId : null;
+    const item = itemId ? this.db.get<{ title: string; phase: string | null; state: string; fields: string; project_id: string }>('SELECT title, phase, state, fields, project_id FROM items WHERE id = ?', itemId) : undefined;
+    if (op.method === 'proposals.accept' && first.method === 'proposals.create' && itemId && item) {
+      const overrides = (params.overrides ?? {}) as { title?: unknown; fields?: Record<string, unknown> };
+      if (created.kind === 'update') {
+        const values: Record<string, unknown> = {};
+        const title = overrides.title ?? created.payload?.title;
+        if (title !== undefined) values.title = title;
+        for (const [k, v] of Object.entries({ ...(created.payload?.fields ?? {}), ...(overrides.fields ?? {}) })) values[`fields.${k}`] = v;
+        const current = JSON.parse(item.fields) as Record<string, unknown>;
+        const theirsOf = (key: string) => (key === 'title' ? item.title : (current[key.slice('fields.'.length)] ?? null));
+        const fields = Object.entries(values)
+          .filter(([key, v]) => !sameValue(v, theirsOf(key)))
+          .map(([key, v]) => ({ key, base: null, mine: v ?? null, theirs: theirsOf(key) }));
+        if (fields.length) {
+          return {
+            refused: { code: 'CONFLICT', message: `Conflit : proposition acceptée sur ce poste, non appliquée au point (${why}) ; ${fields.map((f) => f.key).join(', ')} modifié(s) sur un autre poste depuis ; rien n’est appliqué au point, arbitrage à faire sur ce poste.` },
+            conflict: { kind: 'same-field', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields },
+          };
+        }
+      }
+      if (created.kind === 'transition' && typeof created.to === 'string' && created.to !== item.state) {
+        return {
+          refused: { code: 'CONFLICT', message: `Conflit : changement de statut accepté sur ce poste, non appliqué au point (${why}).` },
+          conflict: { kind: 'transition-invalid', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields: [{ key: 'state', base: null, mine: created.to, theirs: item.state }] },
+        };
+      }
+    }
+    return { refused: { code, message: `Refusée : ${why} ; aucun droit n’est en cause.` }, conflict: null };
+  }
+
   private logRow(id: string) {
     return this.db.get<{ seq: number; status: 'applied' | 'refused'; code: string | null; message: string | null; refs: string | null; conflict: string | null }>(
       'SELECT seq, status, code, message, refs, conflict FROM sync_authority_log WHERE id = ?',
@@ -347,10 +406,18 @@ export class PointAuthority implements SyncAuthority {
   private journalInReplay(tx: CaptureTransaction): void {
     if (!tx.operationId) return;
     const p = this.pending.get(tx.operationId);
-    if (!p || tx.session.db.get('SELECT 1 AS x FROM sync_authority_log WHERE id = ?', tx.operationId)) return;
+    if (!p) return;
     // Objets touchés par l'opération (toutes méthodes : `proposals.accept` modifie l'objet visé, par exemple), lus dans
     // les événements de sa transaction : base de la détection de concurrence (revue MC10-K-1).
     const entities = [...new Set(tx.notices.map((n) => n.entityId))];
+    const seen = tx.session.db.get<{ entities: string | null }>('SELECT entities FROM sync_authority_log WHERE id = ?', tx.operationId);
+    if (seen) {
+      // Transaction suivante de la même opération (revue MC11-K-7) : ses objets touchés s'ajoutent à ceux déjà notés, et
+      // les références des objets créés depuis sont lues de nouveau.
+      const merged = [...new Set([...(JSON.parse(seen.entities ?? '[]') as string[]), ...entities])];
+      tx.session.db.run('UPDATE sync_authority_log SET entities = ?, refs = ? WHERE id = ?', JSON.stringify(merged), JSON.stringify(refsOf(tx.session.db, p.createdIds)), tx.operationId);
+      return;
+    }
     tx.session.db.run(
       `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs, entities) VALUES (?, ?, ?, 'applied', NULL, ?, ?, ?, ?)`,
       tx.operationId,
@@ -421,7 +488,8 @@ export class PointAuthority implements SyncAuthority {
       const projects = projectId ? this.contents.projectsOf(sha256).filter((p) => p === projectId) : this.contents.projectsOf(sha256);
       if (!projects.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
       const readable = projects.find((p) => access.accountReadsProject(account.accountId, p));
-      if (!readable) return reply(403, 'no_read_access', `Le compte « ${account.accountName} » ne lit pas le projet de ce contenu.`);
+      // Aucun projet du contenu lisible : même réponse qu'un contenu inconnu, son existence n'est pas révélée (MC11-K-6).
+      if (!readable) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
       const stored = this.contents.get(sha256, readable)!;
       if (method === 'HEAD') return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': readable } };
       this.contents.recordDelivery(sha256, readable, account.accountId);
@@ -459,6 +527,18 @@ export class PointAuthority implements SyncAuthority {
       return { accountId, accountName: a.accountName, token };
     });
   }
+
+  /**
+   * Arrêt du point (revue MC11-K-11) : le magasin des contenus est fermé (fichier jamais laissé verrouillé : retrait ou
+   * restauration du dossier du point possibles ensuite, sous Windows compris). Sans effet s'il est refait.
+   */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.contents.close();
+  }
+
+  private closed = false;
 
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }> {
     return this.exclusive(() => {

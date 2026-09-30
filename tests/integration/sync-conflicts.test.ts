@@ -2,20 +2,19 @@
  * Conflits de synchronisation (C4, ADR-K9 ; tableau de `docs/conception/COLLABORATION.md` §6) : deux postes (A :
  * Camille, B : Lou) et un point réels, en processus, travail hors ligne simulé par l'ordre des synchronisations.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let env: TestEnv;
 let root: string;
-const apps: BackendApp[] = [];
 let server: Server | null = null;
 afterEach(async () => {
   if (server) {
@@ -23,18 +22,17 @@ afterEach(async () => {
     await new Promise<void>((r) => server!.close(() => r()));
   }
   server = null;
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
+/** Application de test (revue MC11-K-9 : toujours par `env.makeApp`). */
 function app(name: string): BackendApp {
-  const a = new BackendApp({ settingsDir: join(root, `reglages-${name}`), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
-  apps.push(a);
-  return a;
+  return env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
 }
 
 async function setup() {
-  root = mkdtempSync(join(tmpdir(), 'pos-c4-'));
+  env = testEnv();
+  root = env.root;
   const a = app('Camille');
   await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
   const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
@@ -54,7 +52,8 @@ async function setup() {
   await a.call('backup.create', { destination: archive });
   const p = app('Point');
   await openPointWorkspace(p, join(root, 'point'), archive);
-  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(root, 'point')) });
+  const authority = new PointAuthority(p, join(root, 'point'));
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
   server.keepAliveTimeout = 120_000;
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
   const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
@@ -66,7 +65,7 @@ async function setup() {
   await b.call('access.selectAccount', { accountId: lou.id });
   const get = async (x: BackendApp, id: string) => x.call('items.get', { id });
   const pointItem = (id: string) => p.requireSession().db.get<{ title: string; fields: string; state: string; deleted_at: string | null }>('SELECT title, fields, state, deleted_at FROM items WHERE id = ?', id)!;
-  return { a, b, p, alpha, item, decision, camille, lou, assignment, get, pointItem };
+  return { a, b, p, authority, alpha, item, decision, camille, lou, assignment, get, pointItem };
 }
 
 describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
@@ -126,7 +125,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(await s.b.call('sync.conflicts', { state: 'resolved' })).toHaveLength(1);
   });
 
-  it('même champ, « garder celle du point » : rien à écrire ; « saisir » : valeur choisie envoyée', async () => {
+  it('même champ, « garder celle du point » : réaligné, rien d’envoyé ; « saisir » : valeur choisie envoyée', async () => {
     const s = await setup();
     for (const [x, v] of [[s.a, 'A1'], [s.b, 'B1']] as const) await x.call('items.update', { id: s.item.id, rev: (await s.get(x, s.item.id)).rev, title: v });
     await s.a.call('sync.syncNow');
@@ -364,5 +363,109 @@ describe('revue du moment C (MC10-K-1 à MC10-K-4)', () => {
     const [c] = await s.b.call('sync.conflicts');
     await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « theirs » non offert/) });
     expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved', resolution: 'acknowledge', resolvedBy: 'Lou' });
+  });
+});
+
+describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
+  it('MC11-K-1 (E2) : « garder celle du point » réaligne toutes les clés du conflit, sans rien envoyer', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c!.fields.map((f) => [f.key, f.mine, f.theirs])).toEqual(expect.arrayContaining([['title', 'Titre de B', 'Titre de A'], ['fields.priorite', 'haute', 'normale']]));
+    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).toMatchObject({ state: 'resolved', resolution: 'theirs' });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'normale' }) });
+    // Écriture locale seulement : rien à envoyer, point et A inchangés.
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 0 });
+    expect(s.pointItem(s.item.id)).toMatchObject({ title: 'Titre de A' });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).priorite).toBe('normale');
+    await s.a.call('sync.syncNow');
+    expect(await s.get(s.a, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'normale' }) });
+  });
+
+  it('MC11-K-1 (E1) : proposition acceptée sur A (titre), titre changé hors ligne sur B : « garder celle du point » donne à B la valeur acceptée', async () => {
+    const s = await setup();
+    const prop = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.a, s.item.id)).rev, payload: { title: 'Titre accepté sur A' } });
+    await s.a.call('proposals.accept', { id: prop.id });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B hors ligne' });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'same-field', fields: [{ key: 'title', mine: 'Titre de B hors ligne', theirs: 'Titre accepté sur A' }] });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    expect((await s.get(s.b, s.item.id)).title).toBe('Titre accepté sur A');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
+    expect(s.pointItem(s.item.id).title).toBe('Titre accepté sur A');
+  });
+
+  it('MC11-K-1 : valeur changée ici depuis le constat : gardée (jamais réécrite par une valeur plus ancienne du point)', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'A1' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'B1', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    // Nouvelle saisie de B sur la priorité, après le constat : elle n'est pas écrasée par l'arbitrage.
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { priorite: 'basse' } });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'A1', fields: expect.objectContaining({ priorite: 'basse' }) });
+  });
+
+  it('MC11-K-2 (E3) : proposition acceptée hors ligne, champ modifié ailleurs : conflit sur le champ, jamais « droit retiré »', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { description: 'Par A' } });
+    const prop = await s.b.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.b, s.item.id)).rev, payload: { fields: { description: 'Acceptée par Lou hors ligne' } } });
+    await s.b.call('proposals.accept', { id: prop.id });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 2 });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Par A');
+    const conflicts = await s.b.call('sync.conflicts');
+    expect(conflicts.map((c) => c.kind)).toEqual(['same-field']);
+    expect(conflicts[0]).toMatchObject({
+      entityId: s.item.id,
+      message: expect.stringMatching(/proposition acceptée sur ce poste, non appliquée au point/),
+      fields: [{ key: 'fields.description', mine: 'Acceptée par Lou hors ligne', theirs: 'Par A' }],
+      choices: ['mine', 'theirs', 'manual'],
+    });
+    // Journal : le vrai motif, jamais un droit en cause.
+    const refused = (await s.b.call('sync.journal')).entries.filter((e) => e.state === 'refused');
+    expect(refused.map((e) => e.method).sort()).toEqual(['proposals.accept', 'proposals.create']);
+    expect(refused.find((e) => e.method === 'proposals.accept')!.error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/proposition acceptée sur ce poste, non appliquée au point/) });
+    // « Garder la mienne » : la valeur acceptée est envoyée et appliquée au point.
+    await s.b.call('sync.resolveConflict', { id: conflicts[0]!.id, choice: 'mine' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 1, refused: 0 });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Acceptée par Lou hors ligne');
+  });
+
+  it('MC11-K-2 : refus dû à une opération précédente refusée (hors proposition de modification) : motif réel, aucun conflit « droit retiré »', async () => {
+    const s = await setup();
+    // Proposition de création sur B, acceptée hors ligne ; le droit de Lou est retiré entre-temps : la création est
+    // refusée au point (droit retiré, présenté), et l'acceptation l'est à cause d'elle.
+    const prop = await s.b.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée sur B' } });
+    await s.b.call('proposals.accept', { id: prop.id });
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const log = s.p.requireSession().db.all<{ method: string; code: string; message: string }>(`SELECT json_extract(op, '$.method') AS method, code, message FROM sync_authority_log WHERE status = 'refused' ORDER BY rowid`);
+    // Création refusée (droit retiré) ; acceptation refusée à cause d'elle : motif réel, pas un second « droit retiré ».
+    expect(log.map((l) => l.method)).toEqual(['proposals.create', 'proposals.accept']);
+    expect(log[1]!.message).toMatch(/l’opération « proposals\.create » de ce poste qui devait créer l’objet visé a été refusée au point/);
+    const kinds = (await s.b.call('sync.conflicts')).map((c) => c.kind);
+    expect(kinds).toEqual(['right-removed']);
+  });
+
+  it('MC11-K-7 : objets touchés de toutes les transactions d’une opération, fusionnés au journal du point', async () => {
+    const s = await setup();
+    const auth = s.authority as unknown as { pending: Map<string, unknown>; journalInReplay(tx: unknown): void };
+    const session = s.p.requireSession();
+    auth.pending.set('op-deux-transactions', { node: 'noeud-essai', stored: JSON.stringify({ id: 'op-deux-transactions', method: 'essai.multiple', params: {}, createdIds: [] }), createdIds: [], note: null });
+    session.tx(() => auth.journalInReplay({ operationId: 'op-deux-transactions', session, notices: [{ entityId: 'objet-1' }, { entityId: 'objet-2' }] }));
+    session.tx(() => auth.journalInReplay({ operationId: 'op-deux-transactions', session, notices: [{ entityId: 'objet-2' }, { entityId: s.item.id }] }));
+    auth.pending.delete('op-deux-transactions');
+    const row = session.db.get<{ entities: string; n: number }>(`SELECT entities, (SELECT COUNT(*) FROM sync_authority_log WHERE id = 'op-deux-transactions') AS n FROM sync_authority_log WHERE id = 'op-deux-transactions'`)!;
+    expect(row.n).toBe(1);
+    expect((JSON.parse(row.entities) as string[]).sort()).toEqual(['objet-1', 'objet-2', s.item.id].sort());
   });
 });
