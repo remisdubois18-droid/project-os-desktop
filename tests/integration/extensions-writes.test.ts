@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import type { AccessScope } from '../../src/core/contracts/api/access';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
@@ -539,8 +540,8 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
     expect(done.run.appliedWrites).toEqual({
       count: 2,
       items: [
-        { itemId: action1, projectId: p1, kind: 'update' },
-        { itemId: created, projectId: p1, kind: 'create' },
+        { itemId: action1, projectId: p1, kind: 'update', kinds: ['update'] },
+        { itemId: created, projectId: p1, kind: 'create', kinds: ['create'] },
       ],
       networkOrigins: [],
     });
@@ -575,6 +576,59 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
     expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
     expect(done.run.appliedWrites).toMatchObject({ count: 2, networkOrigins: ['https://api.exemple.org'] });
     expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée');
+  });
+
+  it('E2 (LN5-2) : exécution planifiée qui applique — compte rendu complet, événement « planifiée »', async () => {
+    const r0 = await install([...apply(), { permission: 'schedule', scope: { kind: 'workspace' }, schedule: { everyMinutes: 60 } } as never], [...all, 'schedule']);
+    const g = r0.extension.grants.find((x) => x.permission === 'schedule')!;
+    host.program = writeRead;
+    const tick = await runScheduledTick(app, new Date(Date.parse(g.grantedAt) + 60 * 60_000).toISOString());
+    expect(tick.started).toEqual([ID]);
+    const run = (await app.call('extensions.activity', { id: ID })).runs[0]!;
+    expect(run.trigger).toBe('schedule');
+    expect(run.appliedWrites).toEqual({
+      count: 2,
+      items: [
+        { itemId: action1, projectId: p1, kind: 'update', kinds: ['update'] },
+        { itemId: expect.any(String), projectId: p1, kind: 'create', kinds: ['create'] },
+      ],
+      networkOrigins: [],
+    });
+    const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid DESC")!;
+    expect(JSON.parse(ev.data)).toMatchObject({ trigger: 'schedule', appliedWrites: 2, summary: expect.stringMatching(/^Exécution planifiée .*2 écriture\(s\) appliquée\(s\) sans confirmation/) });
+  });
+
+  it('E4 (LN5-2) : rappel réseau limité aux accords en vigueur pendant l’exécution (déclaré non accordé, accordé, retiré)', async () => {
+    const path = buildCodeExtension(file('net.posext'), 'return 1;', { permissions: [...all, 'network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } });
+    const i = await app.call('extensions.inspect', { path });
+    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: apply() });
+    let rev = 1;
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      return { u: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: rev, title: `v${rev}` }) };
+    };
+    const origins = async () => (await app.call('extensions.run', { id: ID })).run.appliedWrites!.networkOrigins;
+    expect(await origins()).toEqual([]);
+    rev = 2;
+    const granted = await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] } });
+    expect(await origins()).toEqual(['https://api.exemple.org']);
+    rev = 3;
+    await app.call('extensions.revoke', { id: ID, grantId: granted.grants.find((g) => g.permission === 'network.hosts' && g.revokedAt === null)!.id });
+    expect(await origins()).toEqual([]);
+    const runs = (await app.call('extensions.activity', { id: ID })).runs;
+    expect(runs.map((r) => r.appliedWrites!.networkOrigins)).toEqual([[], ['https://api.exemple.org'], []]);
+  });
+
+  it('E5 (LN5-2, LN5-3) : même objet modifié puis changé d’état — 2 écritures, un objet, genres réunis', async () => {
+    await install(apply(), all);
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'Modifiée' });
+      await ctx.call('items.get', { id: action1 });
+      return ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 2, to: 'en_cours' });
+    };
+    const done = await app.call('extensions.run', { id: ID });
+    expect(done.run.appliedWrites).toEqual({ count: 2, items: [{ itemId: action1, projectId: p1, kind: 'update', kinds: ['update', 'transition'] }], networkOrigins: [] });
   });
 
   it('exécution lancée depuis un panneau : le compte rendu est rendu avec l’exécution', async () => {
