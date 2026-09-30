@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { TEMP_SUFFIX, copyFileAtomic, writeFileAtomic } from '../../src/backend/util/files';
+import { TEMP_SUFFIX, copyFileAtomic, publishWithoutReplace, writeFileAtomic } from '../../src/backend/util/files';
 import { sha256, sha256File } from '../../src/backend/util/hash';
 
 const roots: string[] = [];
@@ -204,5 +204,27 @@ describe('copie atomique en flux (A2b-M-1)', () => {
     await expect(copy).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(target, 'utf8')).toBe('arrivé entre-temps');
     expect(readdirSync(r).sort()).toEqual(['audio.wav', 'source.wav']);
+  });
+});
+
+describe('publication sans remplacement (demande R-7)', () => {
+  it('publie le temporaire sous le nom cible et le retire', () => {
+    const r = root();
+    const temp = join(r, `export.csv${TEMP_SUFFIX}`);
+    const target = join(r, 'export.csv');
+    writeFileSync(temp, 'contenu');
+    publishWithoutReplace(temp, target);
+    expect(readFileSync(target, 'utf8')).toBe('contenu');
+    expect(existsSync(temp)).toBe(false);
+  });
+
+  it('un fichier apparu entre-temps n’est jamais remplacé : refus CONFLICT, fichier intact', () => {
+    const r = root();
+    const temp = join(r, `export.csv${TEMP_SUFFIX}`);
+    const target = join(r, 'export.csv');
+    writeFileSync(temp, 'nouveau');
+    writeFileSync(target, 'fichier d’un autre programme');
+    expect(() => publishWithoutReplace(temp, target)).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readFileSync(target, 'utf8')).toBe('fichier d’un autre programme');
   });
 });
