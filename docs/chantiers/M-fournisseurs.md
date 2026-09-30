@@ -2182,3 +2182,7 @@ compte réel, R-26) :
   l'import) ; test (UTF-16 LE sans marque à majorité cyrillique, fichier binaire) ; mutation **détectée**.
 - **MC12-K-6** : ligne « 404 → copie retirée » ajoutée aux réponses du point dans (b2) de l'ADR-K8.
 
+- **Vérifié** (commit `b39e6f0`) : `npm run verify` (23:39Z) → **code 0** : aucun chevauchement ; **2 160 tests réussis**,
+  29 ignorés ; e2e **89 réussis**. `node scripts/controle/check-overlaps.mjs --chantier M` (23:39Z) : **0 bloquant** ;
+  points « à examiner » et verdict « incomplète » comme au tour précédent (UC cités par plusieurs fiches ; branches A à H
+  sans base commune). Aucune question en attente.
