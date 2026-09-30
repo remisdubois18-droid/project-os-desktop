@@ -30,6 +30,13 @@
    mettre à jour, certificat autosigné et empreinte ; profils d'hébergement (faits tenus par K ; texte proposé à K).
 4. Tests : unitaires, intégration (point en processus séparé, sauvegarde et restauration), e2e de l'écran.
 
+**D'abord** (revue du moment A, NOUVEAU-V7-03, V7-06, V7-07, V7-15) : un commit **« contrat seul »** de `hosting.*`
+(signatures ; l'écran de O reçoit et affiche le jeton d'amorçage ; P renvoie vers cet écran), poussé tôt ; le point est
+construit par `scripts/build-point.mjs` (aucune modification de `scripts/build.mjs` ni d'`electron-builder.yml` :
+demande au coordinateur) ; la sauvegarde du dossier du point réutilise `backup.create` ou `stream-zip.ts` (aucun
+troisième moteur ZIP) et restaure le dossier tel quel ; O déclare `uncapturedMethods` et ses tables propres au poste ;
+la sauvegarde et la restauration du dossier du point sont à O, réutilisées par K pour le changement de point.
+
 **Critères** : `npm run verify` vert ; tout ce qui n'est vérifiable que sous Windows, dans un conteneur réel ou chez un
 exploitant est écrit « non vérifié » ; aucune promesse de compatibilité sans test (R-22).
 
