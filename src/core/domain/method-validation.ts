@@ -178,6 +178,18 @@ function crossCheck(def: MethodDefinition): Issue[] {
   for (const d of duplicates(def.objectTypes.map((t) => t.refPrefix))) issues.push({ path: 'objectTypes', message: `Préfixe de référence en double : ${d}.` });
   for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Workflow en double : ${d}.` });
   for (const d of duplicates(def.phases.map((x) => x.key))) issues.push({ path: 'phases', message: `Phase en double : ${d}.` });
+  // Rôles de projet (ADR-R7, chantier R) : contrôles additifs, sans effet sur une méthode qui n'en déclare pas.
+  const projectRoles = def.projectRoles ?? [];
+  for (const d of duplicates(projectRoles.map((r) => r.key))) issues.push({ path: 'projectRoles', message: `Rôle de projet en double : ${d}.` });
+  const roleKeys = new Set(projectRoles.map((r) => r.key));
+  def.phases.forEach((ph, i) => {
+    if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `La phase « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
+    const decider = ph.exit?.deciderRole;
+    if (decider && !roleKeys.has(decider)) issues.push({ path: `phases[${i}].exit.deciderRole`, message: `Le jalon de « ${ph.label} » cite un rôle de projet inconnu : ${decider}.` });
+  });
+  if (def.closure?.deciderRole && !roleKeys.has(def.closure.deciderRole)) {
+    issues.push({ path: 'closure.deciderRole', message: `Le jalon de clôture cite un rôle de projet inconnu : ${def.closure.deciderRole}.` });
+  }
   for (const d of duplicates(def.views.map((v) => v.key))) issues.push({ path: 'views', message: `Vue en double : ${d}.` });
 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);

@@ -279,4 +279,11 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0009_project_roles',
+    description: 'Attribution des rôles de projet déclarés par la méthode (UC-09, ADR-R7, chantier R) : information seulement',
+    up(db) {
+      db.exec(`ALTER TABLE projects ADD COLUMN role_assignments TEXT;`);
+    },
+  },
 ];

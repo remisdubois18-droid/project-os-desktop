@@ -4,9 +4,11 @@
  * précédentes ne sont jamais écrasées et chacune peut être comparée à l'état actuel.
  */
 import { useState } from 'react';
-import type { Baseline, BaselineComparison } from '../../../core/contracts/entities';
+import type { Baseline, BaselineBudgetComparison, BaselineComparison } from '../../../core/contracts/entities';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { formatAmount } from '../../../core/finance/format';
+import { resolveFinanceConfig } from '../../../core/finance/config';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -35,8 +37,65 @@ function gap(days: number | undefined): string {
   return `${days > 0 ? '+' : '−'}${Math.abs(days)} jour${Math.abs(days) > 1 ? 's' : ''}`;
 }
 
+/**
+ * Coût prévu (EC-55) : totaux du budget à la référence et aujourd'hui ; aucun montant supposé (mesure absente d'un
+ * côté affichée « non configuré »), devises différentes montrées sans écart calculé.
+ */
+function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCaptured: boolean; budget: BaselineBudgetComparison | null; hasBudget: boolean }) {
+  if (!budgetCaptured) {
+    if (!hasBudget) return null;
+    return (
+      <p className="small muted" data-baseline="budget-non-capture">
+        Cette référence est antérieure à la capture du coût prévu : l’écart de budget ne peut pas être calculé.
+      </p>
+    );
+  }
+  if (!budget) return null;
+  const money = (v: number | null, currency: string | undefined) => (v === null || currency === undefined ? 'non configuré' : `${formatAmount(v)} ${currency}`);
+  const delta = (d: number | undefined, currency: string | undefined) => (d === undefined || d === 0 || !currency ? '' : `${d > 0 ? '+' : '−'}${formatAmount(Math.abs(d))} ${currency}`);
+  const rows = (['planned', 'committed', 'actual'] as const).map((m) => ({ key: m, label: m === 'planned' ? 'Total prévu' : m === 'committed' ? 'Total engagé' : 'Total réalisé' }));
+  const envelopeLabel = budget.current?.envelope?.label ?? budget.baseline?.envelope?.label ?? null;
+  const change = (m: string) => budget.changes.find((c) => c.measure === m);
+  return (
+    <div className="table-wrap" data-baseline="budget">
+      {!budget.baseline && <p className="small muted">Aucun budget n’était configuré lors de cette référence.</p>}
+      {!budget.current && <p className="small muted">La méthode du projet ne configure plus de budget.</p>}
+      {budget.currencyChanged && <p className="small text-warning">La devise a changé depuis la référence : aucun écart n’est calculé.</p>}
+      <table className="table baseline-compare">
+        <caption>Coût prévu (budget)</caption>
+        <thead>
+          <tr>
+            <th scope="col">Mesure</th>
+            <th scope="col">Référence</th>
+            <th scope="col">Actuel</th>
+            <th scope="col">Écart</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} data-measure={r.key}>
+              <td>{r.label}</td>
+              <td>{money(budget.baseline?.[r.key] ?? null, budget.baseline?.currency)}</td>
+              <td>{money(budget.current?.[r.key] ?? null, budget.current?.currency)}</td>
+              <td className={(change(r.key)?.delta ?? 0) > 0 ? 'text-warning' : undefined}>{delta(change(r.key)?.delta, budget.current?.currency)}</td>
+            </tr>
+          ))}
+          {envelopeLabel && (
+            <tr data-measure="envelope">
+              <td>{envelopeLabel}</td>
+              <td>{money(budget.baseline?.envelope?.value ?? null, budget.baseline?.currency)}</td>
+              <td>{money(budget.current?.envelope?.value ?? null, budget.current?.currency)}</td>
+              <td>{delta(change('envelope')?.delta, budget.current?.currency)}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: ProjectContext }) {
-  const { baseline, added, removed, changed, milestones, milestonesCaptured } = comparison;
+  const { baseline, added, removed, changed, milestones, milestonesCaptured, budgetCaptured, budget } = comparison;
   const hasPhases = ctx.method.definition.phases.length > 0;
   const open = (id: string, ref: string, title: string) =>
     ctx.items.some((i) => i.id === id) ? (
@@ -48,7 +107,7 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
         <span className="ref">{ref}</span> {title}
       </span>
     );
-  const none = added.length === 0 && removed.length === 0 && changed.length === 0 && milestones.length === 0;
+  const none = added.length === 0 && removed.length === 0 && changed.length === 0 && milestones.length === 0 && (budget?.changes.length ?? 0) === 0;
   return (
     <section className="card" aria-labelledby="baseline-compare-title">
       <h2 id="baseline-compare-title">
@@ -62,6 +121,7 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
           Cette référence est antérieure à la capture des dates prévues des jalons : leurs écarts ne peuvent pas être calculés.
         </p>
       )}
+      <BudgetComparison budgetCaptured={budgetCaptured} budget={budget} hasBudget={!!resolveFinanceConfig(ctx.method.definition).config?.budget} />
       {none ? (
         <p className="muted">L’état actuel du projet est identique à cette référence.</p>
       ) : (
