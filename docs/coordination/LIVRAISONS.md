@@ -1247,3 +1247,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_01JHNL5j8M6qRjMReDNGTs2F`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T13:14:14.432682286Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260930-LANCE-O à -S et LIV-20260930-1520-K, -N, -L, -G — Vague 7 (R-39 ; journal réduit, R-42)
+- Lancements : `create_session` O, P, Q, R, S (15:14:32Z à 15:14:38Z), base `7644a5a` ; messages : `scratchpad/gen/mc7/launch/*.txt` de la session de coordination.
+- Suites livrées par déclencheurs tirés et supprimés : K `trig_01B1rXts8KxJr7kyWpeZPwCN` (15:15:26Z), N `trig_01Uwiycyyp5jiuU2qJ5ka8Bk` (15:15:26Z), L `trig_01RH638BoF95rYsWyg2TYXxA` (15:15:27Z), G `trig_014vZVyvWoLwrP8pQhdEGpUN` (15:15:28Z) ; `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre.
+
+
+### LIV-20260930-1540-M, -L, -Q, -R — Suites du moment C de M ; vérifications Linux R-42 ; déblocage de R3 (journal réduit, R-42)
+- Base : `7aa9666`. Textes : `scratchpad/gen/mc9/liv-*.txt` de la session de coordination.
+- M : revues LM5 (levée) et TW5 (trousse à corriger, TW5-1 bloquant) ; mission 4. L : vérification LibreOffice. Q : deux instances et point réel (UC-42). R : mécanisme commun des exports (V7-08), R3 débloqué.
+- Déclencheurs tirés, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés : M `trig_01R2UNyfzSnTPnDiH4CC8hAQ` (15:27:00Z), L `trig_0199vUq2NR1nCT7a41wLwf6R` (15:27:01Z), Q `trig_01BovuvQrkfQVSwKBzyvEete` (15:27:01Z), R `trig_01MBt4LHjGLPwyxaQKKfFdXT` (15:27:02Z).
