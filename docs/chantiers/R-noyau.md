@@ -504,3 +504,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   **En-tête** de `formats-extra.ts` : la liste est branchée par L (`6415555`). `core/handlers.ts` : bloc
   `baselines.compare` seul (CH-40 accepté), non modifié dans cette relance.
 - 2026-09-30T23:42Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2158 réussis, 29 ignorés ; e2e 89 réussis ; chevauchements statiques : aucun). `check-overlaps --chantier R` : lancé **après** la poussée, résultat consigné dans l'entrée suivante (MC12-R-5).
+- 2026-09-30T23:42Z — **check-overlaps après poussée** (MC12-R-5) : `node scripts/controle/check-overlaps.mjs --chantier R` sur la tête distante `0b3ec32` (vérifiée par `git fetch` : identique à la tête locale) : **sortie 0**, « aucun chevauchement trouvé » ; 0 bloquant nouveau, 0 bloquant connu ; 7 `UC_PARTAGE` à découper au registre (coordination) ; 21 informations CH-40. Ce commit ne change que cette fiche.
