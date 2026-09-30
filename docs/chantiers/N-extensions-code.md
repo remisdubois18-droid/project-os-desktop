@@ -814,10 +814,12 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   essai de migration sur données existantes).
 - **Désactivation, désinstallation** : le pack reste dans la bibliothèque (la bibliothèque des packs n'a pas de retrait,
   question ouverte de G) ; annoncé à l'inspection et dans la fiche de l'extension.
-- **Choix réversible, à revoir** : la provenance `via: { extensionId, extensionVersion }` de `packs.import` (branche de G,
-  commit `5a2e380`, non intégré sur l'assemblage `7644a5a`) n'est pas encore passée : le paramètre serait refusé par le
-  contrat intégré ; à brancher dès l'intégration de G (une ligne dans `service.ts`). La provenance est déjà tracée côté
-  extensions (contribution et événement `extensions.installed`).
+- **Provenance (LIV-20260930-1845-N, contrat de G accepté par la coordination, choix réversible)** : `packs.import({ path,
+  checksum, via: { extensionId, extensionVersion } })` par le dispatcher, sans importer le module de G. Tant que le
+  contrat intégré (assemblage `09cba6d`) n'accepte pas `via`, il n'est pas passé : détection sur le schéma du contrat
+  partagé (`packsParams['packs.import']`), jamais sur le module. Vérifié dans une copie de travail temporaire fusionnant
+  la branche de G (`9cd9273`) : provenance `{ kind: 'extension', extensionId, extensionVersion }` enregistrée, essais du
+  pack réussis ; tests communs après l'intégration commune.
 
 ### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
 
@@ -870,6 +872,8 @@ ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution n
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T18:40Z — LIV-20260930-1845-N reçu (`09cba6d` fusionnée ; `via` de G ; relecture X4 par un agent distinct)
 
 ### 2026-09-30T15:46Z — LIV-20260930-1520-N (mission 4) : étapes 1 à 4 faites
 - `7644a5a` fusionnée ; voir « Mission 4 — compte rendu » en fin de fiche.
