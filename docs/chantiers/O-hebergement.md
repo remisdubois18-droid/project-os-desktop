@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/chantier-o-hebergement` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-42 (lot C6 de `docs/conception/COLLABORATION.md` : hébergements) ; décisions R-03, R-22, R-39
-- **État** : prévu (moment A de la vague 7 : `docs/chantiers/controle/revue-2026-09-30-moment-A-vague7.md`)
+- **État** : actif, lancé le 2026-09-30 à 15:14Z (LIV-20260930-LANCE-O ; session `session_01Frw6mfgnPLzaryA3Mekiuv`)
 - **Dépend de** (lecture seule) : serveur du point et protocole du chantier K (`src/backend/sync-server/**`,
   `src/core/sync/**`, `src/backend/modules/sync/**`, `src/core/contracts/api/sync.ts`), variables d'environnement du
   `main.ts` du point (contrat de lancement, K), `scripts/build.mjs` (coordination), module `hosting` pré-câblé vide
@@ -55,8 +55,56 @@ choix d'un exploitant (propriétaire).
 
 ## Demandes au coordinateur
 
-(aucune)
+Format du protocole `docs/coordination/README.md`.
+
+### O-1 — Précisions d'accès des méthodes `hosting.*` (catalogue de K)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:25Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous transmettre à K l'ajout des précisions d'accès des huit méthodes `hosting.*` dans `src/core/access/catalog.ts` ? »
+- Contexte : sans précision, les méthodes tombent sous la règle par défaut (écriture sur l'espace, RC-03). Proposition : `hosting.localStatus` en lecture (`r`, espace, `anyScope`) ; `hosting.createLocal`, `startLocal`, `stopLocal`, `renewBootstrapToken`, `forgetLocal`, `backupPoint`, `restorePoint` en administration (`a`, groupe `sync`) : ils lancent un processus sur ce poste et produisent le jeton du premier administrateur du point. Toutes sont non captées (`uncapturedMethods: ['hosting.*']`).
+- Options : (a) la proposition ; (b) `hosting.*` réservées à qui peut `sync.configure` ; (c) règle par défaut conservée.
+- Bloqué : rien (la règle par défaut est prudente).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### O-2 — Construction du point dans l'application et l'installateur (NOUVEAU-V7-06)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:25Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous appeler `scripts/build-point.mjs` à la fin de `scripts/build.mjs` (après `rmSync('dist')`) et inclure `dist/point/**` dans les fichiers d'`electron-builder.yml` ? »
+- Contexte : `scripts/build-point.mjs` (O) construit `dist/point/point.js` (point de K enveloppé par le lanceur de O) et `dist/point/point-admin.js` (sauvegarde et restauration hors de l'application). Le module `hosting` cherche l'entrée à côté du bundle principal (`dist/point/point.js`). Arrêt à la fermeture de l'application : **aucun crochet demandé** (choix réversible, à revoir) : le lanceur de O arrête proprement le point quand l'entrée standard se ferme, ce qui arrive quand l'application se termine.
+- Options : (a) appel de `build-point.mjs` depuis `build.mjs` ; (b) script `build` du `package.json` enchaîné (`node scripts/build.mjs && node scripts/build-point.mjs`).
+- Bloqué : le point dans l'installateur et dans `npm run dev` (en attendant, l'e2e de O construit lui-même `dist/point`).
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+## ADR proposées (choix réversibles, à revoir ; règle R-42)
+
+- **ADR-O1 — Jeton d'amorçage** : produit par O (32 octets aléatoires, base64url), gardé dans le coffre du poste
+  (`hosting/bootstrap-<pointId>`) pour relancer le point, rendu une seule fois (création, renouvellement). Sans
+  chiffrement réel du coffre, la création est refusée (même règle que le coffre).
+- **ADR-O2 — État du point du poste** : table propre au poste `hosting_local_point` dans l'espace ouvert
+  (`stationTables`), méthodes non captées (`hosting.*`) ; un point par espace et par poste.
+- **ADR-O3 — Lancement** : processus séparé (Node : `process.execPath` ; Electron : même exécutable avec
+  `ELECTRON_RUN_AS_NODE=1`), entrée `dist/point/point.js` ; arrêt par la fermeture de l'entrée standard ou la ligne
+  `STOP`, arrêt forcé après délai ; fichier `point-admin.lock` (pid) dans le dossier du point, exclu des sauvegardes.
+- **ADR-O4 — Sauvegarde du dossier du point** : ZIP par `stream-zip.ts` (écriture) ; restauration dans un dossier vide,
+  tel quel, empreintes vérifiées.
 
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
+- 2026-09-30 15:14Z : **LIV-20260930-LANCE-O reçu**. Base vérifiée : `origin/claude/cool-curie-c6snmd` à `7644a5a`
+  (branche créée depuis ce commit).
+- 2026-09-30 15:25Z : **commit « contrat seul »** de `hosting.*` (NOUVEAU-V7-03) : `src/core/contracts/api/hosting.ts`
+  (8 méthodes, types d'état, jeton d'amorçage rendu une seule fois), `src/backend/modules/hosting/index.ts`
+  (gestionnaires « non disponible », `uncapturedMethods: ['hosting.*']`). Vérifié : `npm run typecheck`,
+  `npm run lint:boundaries`, `npx vitest run tests/unit` (76 fichiers, 1 055 réussis, 4 ignorés). Demandes O-1, O-2.
+  Reste : implémentation (étapes 1 à 3).
