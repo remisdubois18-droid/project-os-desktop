@@ -68,10 +68,15 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
             {inspection.contributions.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <strong>{c.method ? `${c.method.name} ${c.method.version}` : c.name}</strong>
+                  <strong>{c.method ? `${c.method.name} ${c.method.version}` : c.pack ? `${c.pack.name} ${c.pack.version}` : c.name}</strong>
                   {c.method && (
                     <div className="small muted">
                       Clé <code>{c.method.key}</code> · types : {c.method.summary.objectTypes.join(', ') || 'aucun'}
+                    </div>
+                  )}
+                  {c.pack && (
+                    <div className="small muted">
+                      Clé <code>{c.pack.key}</code> · {c.pack.counts.workflows} workflow(s), {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
                     </div>
                   )}
                 </td>

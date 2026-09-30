@@ -276,7 +276,8 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
   const [error, setError] = useState<ApiError | null>(null);
   const manifest = ext.versions.find((v) => v.version === ext.version)?.manifest;
   const activeGrants = ext.grants.filter((g) => g.revokedAt === null);
-  const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p));
+  // Accord d'un autre poste (ou de l'espace sur un poste inscrit) : inerte ici, la permission reste à accorder (EC-46).
+  const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p && g.onThisStation));
 
   const run = async () => {
     setRunning(true);
@@ -337,6 +338,19 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}
+                    {g.revokedAt === null && (
+                      <div>
+                        {g.onThisStation ? (
+                          g.node ? (
+                            'Propre à ce poste'
+                          ) : (
+                            'Accord de l’espace'
+                          )
+                        ) : (
+                          <Badge tone="warning">{g.node ? 'Donnée sur un autre poste : sans effet ici' : 'Accord de l’espace : sans effet sur ce poste inscrit, à redonner'}</Badge>
+                        )}
+                      </div>
+                    )}
                     {g.revokedAt && (
                       <div>
                         Retirée le {formatDateTime(g.revokedAt)} par {g.revokedBy}
@@ -455,7 +469,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td className="small">
                     {r.message}
                     {/* Compte rendu complet de toute exécution qui a appliqué, planifiée comprise (R-36, LN5-1). */}
-                    <AppliedWritesNotice applied={r.appliedWrites} when={formatDateTime(r.startedAt)} />
+                    <AppliedWritesNotice applied={r.appliedWrites} when={formatDateTime(r.startedAt)} live={false} />
                     {r.isolation && (
                       <ul>
                         {r.isolation.checks.map((c) => (
