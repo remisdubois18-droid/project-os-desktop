@@ -547,3 +547,116 @@ describe('messages de transport (LK4-9 : M23)', () => {
     expect(transportMessage(new Error('autre'), [])).toBe('Point injoignable : erreur de connexion.');
   });
 });
+
+/* ------------------------------------------------------------------ Relance LK5 (LIV-20260930-1040-K) */
+
+/**
+ * Relais devant le point : compte les appels par route et coupe net la connexion selon `cut` : `before` (le point ne
+ * reçoit rien) ou `after` (le point traite la requête, la réponse ne revient jamais).
+ */
+async function relay(pointUrl: string, cut: (method: string, path: string, n: number) => 'before' | 'after' | null) {
+  const target = new URL(pointUrl);
+  const calls: Record<string, number> = {};
+  const srv = createServer((req, res) => {
+    const key = `${req.method} ${(req.url ?? '').split('?')[0]}`;
+    calls[key] = (calls[key] ?? 0) + 1;
+    const mode = cut(req.method ?? '', (req.url ?? '').split('?')[0]!, calls[key]!);
+    if (mode === 'before') return void req.socket.destroy();
+    const up = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+      if (mode === 'after') {
+        r.resume();
+        r.on('end', () => req.socket.destroy());
+        return;
+      }
+      res.writeHead(r.statusCode ?? 500, r.headers);
+      r.pipe(res);
+    });
+    req.pipe(up);
+  });
+  servers.push(srv);
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+  return { port: (srv.address() as AddressInfo).port, calls };
+}
+
+/** A passe par le relais (adresse `host`), jeton de Camille lié à cette adresse, réinscription confirmée. */
+async function viaRelay(s: Setup, port: number, host = '127.0.0.1', register = true) {
+  await s.a.call('sync.configure', { url: `http://${host}:${port}`, profile: 'poste' });
+  await s.a.call('sync.setToken', { token: (await s.a.call('sync.issueAccountToken', { accountId: s.camilleId, bootstrapToken: BOOT })).token });
+  if (register) await s.a.call('sync.register', { confirm: true });
+}
+
+const nodesOf = () => (JSON.parse(readFileSync(join(root, 'point', 'jetons-des-comptes.json'), 'utf8')) as { nodes: unknown[] }).nodes.length;
+
+describe('reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b)', () => {
+  it('E5a : envoi traité par le point puis coupé : une reprise, aucun doublon appliqué', async () => {
+    const s = await setup({ withB: false });
+    const r = await relay(s.url, (m, p, n) => (m === 'POST' && p === '/v1/ops' && n === 1 ? 'after' : null));
+    await viaRelay(s, r.port);
+    for (let i = 0; i < 3; i++) await s.a.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: `E5a ${i}` });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 3 });
+    expect(r.calls['POST /v1/ops']).toBe(2);
+    expect(s.p.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM items WHERE title LIKE 'E5a %'`)!.n).toBe(3);
+    expect(count(s.p, 'sync_authority_log')).toBe(3);
+  });
+
+  it('E5b : inscription coupée après traitement : jamais reprise (un seul nœud attribué), message exact', async () => {
+    const s = await setup({ withB: false });
+    const r = await relay(s.url, (m, p) => (m === 'POST' && p === '/v1/register' ? 'after' : null));
+    await viaRelay(s, r.port, '127.0.0.1', false);
+    const before = nodesOf();
+    await expect(s.a.call('sync.register', { confirm: true })).rejects.toMatchObject({ message: expect.stringMatching(/^Point injoignable/) });
+    expect(r.calls['POST /v1/register']).toBe(1);
+    expect(nodesOf()).toBe(before + 1);
+  });
+
+  it('E5c : émission d’un jeton coupée : jamais reprise', async () => {
+    const s = await setup({ withB: false });
+    const r = await relay(s.url, (m, p) => (m === 'POST' && p === '/v1/tokens' ? 'before' : null));
+    await s.a.call('sync.configure', { url: `http://127.0.0.1:${r.port}`, profile: 'poste' });
+    await expect(s.a.call('sync.issueAccountToken', { accountId: s.louId, bootstrapToken: BOOT })).rejects.toMatchObject({ message: expect.stringMatching(/^Point injoignable/) });
+    expect(r.calls['POST /v1/tokens']).toBe(1);
+  });
+
+  it('E5d : lecture coupée deux fois : exactement deux appels, puis message ; la synchronisation suivante reçoit tout', async () => {
+    const s = await setup();
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'E5d' });
+    await s.b.call('sync.syncNow');
+    const r = await relay(s.url, (m, p, n) => (m === 'GET' && p === '/v1/ops' && n <= 2 ? 'before' : null));
+    await viaRelay(s, r.port);
+    const run = await s.a.call('sync.syncNow');
+    expect(run.ok).toBe(false);
+    expect(run.message).toMatch(/^Point injoignable/);
+    expect(r.calls['GET /v1/ops']).toBe(2);
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
+  });
+
+  it('E5e : adresse `localhost` (transport `node:http`, `ECONNRESET`) : une reprise, reçue', async () => {
+    const s = await setup();
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'E5e' });
+    await s.b.call('sync.syncNow');
+    const r = await relay(s.url, (m, p, n) => (m === 'GET' && p === '/v1/ops' && n === 1 ? 'before' : null));
+    await viaRelay(s, r.port, 'localhost');
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
+    expect(r.calls['GET /v1/ops']).toBe(2); // coupée, puis reprise (réception complète en une réponse)
+  });
+});
+
+describe('deux copies du même espace sur un poste (LK5-1, E9)', () => {
+  it('opérations d’un autre nœud : « ancien nœud », renvoyables, jamais envoyées sous le nouveau nœud', async () => {
+    const s = await setup();
+    const dirB = s.b.requireSession().info.directory;
+    const nodeB1 = (await s.b.call('sync.node')).node!;
+    const pending = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Sous N1' });
+    // Le poste rejoint une seconde copie (nouveau nœud N2, même clé du coffre), puis rouvre B.
+    const b2 = await s.b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'B2') });
+    expect(b2.node).not.toBe(nodeB1);
+    await s.b.call('workspace.close');
+    await s.b.call('workspace.open', { directory: dirB });
+    await s.b.call('access.selectAccount', { accountId: s.louId });
+    const j = await s.b.call('sync.journal');
+    expect(j.entries.find((e) => e.state === 'local' && e.reason === 'old-node')).toMatchObject({ resendable: true });
+    expect(j.counts.pending).toBe(0);
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
+    expect(s.p.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', pending.id)).toBeUndefined();
+  });
+});
