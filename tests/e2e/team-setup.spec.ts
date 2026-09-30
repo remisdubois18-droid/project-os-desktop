@@ -125,7 +125,11 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   const tokens = step(page, 4);
   await tokens.getByLabel('Jeton d’amorçage du point').fill('court');
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
-  await expect(page.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton d’amorçage du point : de 24 à 4 096 caractères');
+  await expect(page.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton d’amorçage du point : au moins 24 caractères');
+  // Champs de jeton jamais affichés en clair (MC10-P-5).
+  await expect(tokens.getByLabel('Jeton d’amorçage du point')).toHaveAttribute('type', 'password');
+  const own = step(page, 5).getByLabel('Jeton du compte de ce poste');
+  if ((await own.count()) > 0) await expect(own).toHaveAttribute('type', 'password');
   await tokens.getByLabel('Jeton d’amorçage du point').fill(BOOTSTRAP);
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const dialog = page.getByRole('dialog', { name: 'Jeton du compte Bob' });
@@ -133,6 +137,10 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   const bobToken = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
   expect(bobToken.length).toBeGreaterThanOrEqual(24);
   await shot(page, 'team-setup-02-jeton');
+  // Presse-papiers (MC10-P-6) : l'application n'y accède pas (permission refusée par le shell) ; aucun bouton de copie,
+  // avertissement affiché.
+  await expect(dialog.getByRole('button', { name: 'Copier le jeton' })).toHaveCount(0);
+  await expect(page.getByTestId('team-clipboard-note')).toContainText('reste dans le presse-papiers du système');
   await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
   await expect(page.getByTestId('issued-token')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(bobToken);
@@ -164,16 +172,47 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await join_.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
   await join_.getByLabel('Jeton de votre compte').fill('court');
   await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
-  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton : de 24 à 4 096 caractères');
-  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Dossier de l’espace : obligatoire');
+  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton : au moins 24 caractères');
+  await expect(join_.getByLabel('Jeton de votre compte')).toHaveAttribute('type', 'password');
+  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Dossier où placer l’espace : obligatoire');
   const busy = join(s.root, 'dossier-occupe');
   mkdirSync(busy);
   writeFileSync(join(busy, 'fichier.txt'), 'x');
   await join_.getByLabel('Jeton de votre compte').fill(bobToken2);
-  await join_.getByLabel('Dossier de l’espace rejoint').fill(busy);
+  // « Choisir… » propose un sous-dossier nouveau du dossier choisi (MC10-P-5, P-M8).
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, s.root);
+  await join_.getByRole('button', { name: 'Choisir…' }).click();
+  await expect(join_.getByLabel('Dossier où placer l’espace rejoint')).toHaveValue(join(s.root, 'Espace d’équipe'));
+  await join_.getByLabel('Dossier où placer l’espace rejoint').fill(busy);
   await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
   await expect(join_.getByRole('alert')).toContainText('existe déjà et n’est pas vide');
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe');
   await shot(page, 'team-setup-03-rejoindre');
   await app.close();
+
+  // Accueil sans espace ouvert (MC11-P-2) : une nouvelle personne rejoint sans créer d'espace.
+  const s2 = sandbox();
+  const second = await launch(s2);
+  const welcome = second.page.getByRole('region', { name: 'Rejoindre une équipe' });
+  await expect(second.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
+  await expect(welcome).not.toContainText('L’espace ouvert actuellement est fermé');
+  await welcome.getByLabel('Adresse du point à rejoindre').fill(`http://127.0.0.1:${port}`);
+  await welcome.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
+  await welcome.getByLabel('Jeton de votre compte').fill(bobToken);
+  await welcome.getByLabel('Dossier où placer l’espace rejoint').fill(join(s2.workspaces, 'Rejoint'));
+  await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  // Jeton révoqué plus haut : le point refuse, l'accueil reste affiché.
+  await expect(welcome.getByRole('alert')).toContainText('Le point refuse de fournir son état');
+  await welcome.getByLabel('Jeton de votre compte').fill(bobToken2);
+  await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  // État téléchargé, restauré et ouvert : l'espace d'équipe « Équipe » s'affiche. Dans le conteneur, le coffre est
+  // indisponible : l'enregistrement du jeton et l'inscription échouent ensuite (limite écrite en tête), l'espace reste
+  // ouvert.
+  await expect(second.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe', { timeout: 30_000 });
+  // Le message de l'échec qui suit l'ouverture reste lisible après le changement d'espace (notification).
+  await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText(/chiffrement des secrets|coffre|inscri/i);
+  await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
+  await second.app.close();
 });
