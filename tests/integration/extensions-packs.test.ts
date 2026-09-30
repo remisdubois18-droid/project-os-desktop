@@ -44,6 +44,8 @@ describe('pack d’éléments apporté par une extension (mission 4)', () => {
     expect(r.extension.capabilities).toMatchObject({ pack: 1 });
     expect(r.extension.contributions.find((x) => x.kind === 'pack')).toMatchObject({ outcome: 'added', pack: { key: 'suivi_actions', version: '1.0.0', exists: true } });
     expect((await app.call('packs.list')).map((p) => [p.key, p.version, p.origin])).toEqual([['suivi_actions', '1.0.0', 'imported']]);
+    // Provenance tracée par le module des packs (contrat de G, MC10-N-1).
+    expect((await app.call('packs.list'))[0]!.source).toEqual({ kind: 'extension', extensionId: EXT, extensionVersion: '1.0.0' });
     // Réinstallation : déjà présent à l'identique, aucun doublon.
     const again = await app.call('extensions.inspect', { path });
     expect(again.contributions.find((x) => x.kind === 'pack')!.action).toBe('unchanged');

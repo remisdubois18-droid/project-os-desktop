@@ -6,13 +6,11 @@
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation, aucun code exécuté).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { grantOnStation, stationProblem } from '../../src/backend/modules/extensions/station';
@@ -20,33 +18,30 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const ID = 'exemple.lecture';
 let root = '';
-const apps: BackendApp[] = [];
+let env: TestEnv | null = null;
 const servers: Server[] = [];
+/** Environnement de l'essai : toute application est créée par `env.makeApp` (fermée au nettoyage). */
+const newEnv = () => {
+  env = testEnv();
+  root = env.root;
+  return env;
+};
 afterEach(async () => {
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
-  for (const a of apps.splice(0)) a.dispose();
-  if (root) rmSync(root, { recursive: true, force: true });
+  env?.cleanup();
+  env = null;
 });
 
 function app(name: string, secrets = new MemorySecretStore()): { app: BackendApp; host: FakeHost } {
-  const a = new BackendApp({
-    settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
-    defaultWorkspacesDir: join(root, 'espaces'),
-    defaultUserName: name,
-    secrets,
-  });
-  apps.push(a);
+  const a = env!.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets });
   const host = new FakeHost();
   host.program = async (ctx) => ctx.call('projects.get', { projectId: (ctx.request.input as { projectId: string }).projectId });
   registerExtensionHost(a, host);
@@ -75,7 +70,7 @@ describe('règle des accords par poste (unitaire)', () => {
 
 describe('accords propres au poste avec un point réel (EC-46)', () => {
   it('poste inscrit : accord de l’espace inerte, accord lié au nœud ; poste qui rejoint : aucun accord ; ligne d’un autre nœud inerte', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-ext-station-'));
+    newEnv();
     const A = app('Camille');
     const a = A.app;
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
@@ -118,20 +113,22 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     expect(ops.every((o) => o.state === 'local' && o.reason === 'declared')).toBe(true);
 
     // Poste B qui rejoint (état initial du point : copie de l'espace d'avant l'inscription) : l'extension installée est
-    // là ; l'accord de l'espace copié y est inerte (B est inscrit sous son propre nœud).
+    // là ; AUCUN accord n'est copié (tables propres au poste retirées, MC10-N-4), ni au point.
     const B = app('Poste-B');
     const b = B.app;
     await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
     await b.call('access.selectAccount', { accountId: camilleId });
     const nodeB = (await b.call('sync.node')).node!;
     expect(nodeB).not.toBe(nodeA);
-    expect((await grantsOf(b)).map((g) => [g.node, g.onThisStation])).toEqual([[null, false]]);
+    expect((await b.call('extensions.get', { id: ID })).grants).toEqual([]);
+    expect(b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_grants')!.n).toBe(0);
+    expect(P.app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_grants')!.n).toBe(0);
     expect(await run(b, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     // Ligne d'accord du nœud A copiée sur B (sauvegarde de A restaurée ailleurs) : inerte sur B.
     const rowA = a.requireSession().db.get<Record<string, unknown>>('SELECT * FROM extension_grants WHERE node = ?', nodeA)!;
     const cols = Object.keys(rowA);
     b.requireSession().db.run(`INSERT INTO extension_grants (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => rowA[c] as never));
-    expect((await grantsOf(b)).map((g) => [g.node, g.onThisStation])).toEqual([[null, false], [nodeA, false]]);
+    expect((await grantsOf(b)).map((g) => [g.node, g.onThisStation])).toEqual([[nodeA, false]]);
     expect(await run(b, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     // Accord donné sur B : lié au nœud B, sans effet sur A.
     await b.call('extensions.grant', { id: ID, grant: readGrant });
@@ -141,7 +138,7 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
   });
 
   it('coffre du poste indisponible en mode équipe : aucun accord en vigueur, aucun accord donné, aucun repli', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-ext-station-'));
+    newEnv();
     const A = app('Camille', new MemorySecretStore(false));
     const a = A.app;
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
@@ -154,5 +151,126 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     expect((await grantsOf(a))[0]).toMatchObject({ node: null, onThisStation: false });
     expect(await run(a, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     await expect(a.call('extensions.grant', { id: ID, grant: readGrant })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('aucun repli') });
+  });
+});
+
+/**
+ * MC10-N-3 : garde de chaque usage d'un accord d'un autre poste. Le nœud de ce poste est simulé par la méthode
+ * `sync.node` (remplacée dans le module `sync` de l'essai : « inscrit » sous `N-ICI`, ou en erreur).
+ */
+describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
+  const OTHER = 'N-AUTRE';
+  let nodeResult: (() => unknown) | null = null;
+  const modules = async () => {
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    return BACKEND_MODULES.map((m) =>
+      m.id === 'sync'
+        ? {
+            ...m,
+            createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({
+              ...m.createHandlers!(ctx),
+              'sync.node': () => {
+                if (!nodeResult) throw new Error('coffre du poste : lecture impossible (essai)');
+                return nodeResult();
+              },
+            }),
+          }
+        : m,
+    );
+  };
+  async function setupStation() {
+    newEnv();
+    const a = env!.makeApp({ settingsDir: join(root, 'reglages'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille', modules: await modules() });
+    const host = new FakeHost();
+    registerExtensionHost(a, host);
+    nodeResult = () => ({ state: 'registered', node: 'N-ICI', since: null });
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Poste' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const itemId = (await a.call('items.create', { projectId, typeKey: 'action', title: 'Action' })).id;
+    return { a, host, projectId, itemId };
+  }
+  /** Copie d'un accord de ce poste, donnée sur un autre nœud (ligne restaurée d'ailleurs). */
+  const cloneToOtherNode = (a: BackendApp, permission: string, extra: Record<string, unknown> = {}) => {
+    const db = a.requireSession().db;
+    const row = db.get<Record<string, unknown>>("SELECT * FROM extension_grants WHERE extension_id = ? AND permission = 'data.read' AND revoked_at IS NULL", ID)!;
+    const values: Record<string, unknown> = { ...row, id: `autre-${permission}`, permission, node: OTHER, ...extra };
+    const cols = Object.keys(values);
+    db.run(`INSERT INTO extension_grants (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => values[c] as never));
+    return values.id as string;
+  };
+
+  it('(a) data.apply donné sur un autre poste : aucune écriture appliquée sans confirmation ici ; donné ici : appliquée', async () => {
+    const { a, host, projectId, itemId } = await setupStation();
+    const path = buildCodeExtension(join(root, 'w.posext'), 'return 1;', { permissions: ['data.read', 'data.write', 'data.apply'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant, { permission: 'data.write', scope: WS }] });
+    cloneToOtherNode(a, 'data.apply');
+    let rev = 1;
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: itemId });
+      return ctx.call('proposals.create', { kind: 'update', itemId, baseRev: rev, title: `v${rev}` });
+    };
+    const first = await a.call('extensions.run', { id: ID, input: { projectId } });
+    expect(first.result).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect((first.result as { data: Record<string, unknown> }).data).not.toHaveProperty('pendingReason');
+    expect(first.run.appliedWrites).toBeNull();
+    expect((await a.call('items.get', { id: itemId })).title).toBe('Action');
+    await a.call('extensions.grant', { id: ID, grant: { permission: 'data.apply', scope: WS } });
+    const second = await a.call('extensions.run', { id: ID, input: { projectId } });
+    expect(second.result).toMatchObject({ ok: true, data: { status: 'accepted' } });
+  });
+
+  it('(b) planification d’un autre poste : rien n’est lancé ici ; (c) panneau d’un autre poste : rien d’affiché ici', async () => {
+    const { a, host } = await setupStation();
+    const path = buildCodeExtension(join(root, 'p.posext'), 'return 1;', { permissions: ['data.read', 'schedule', 'ui.panel'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    const scheduleId = cloneToOtherNode(a, 'schedule', { schedule: JSON.stringify({ everyMinutes: 60 }), scope: JSON.stringify(WS) });
+    a.requireSession().db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', scheduleId, '2000-01-01T00:00:00.000Z');
+    cloneToOtherNode(a, 'ui.panel', { scope: JSON.stringify(WS) });
+    const { runScheduledTick } = await import('../../src/backend/modules/extensions/scheduler');
+    expect(await runScheduledTick(a, new Date().toISOString())).toEqual({ started: [], skipped: [] });
+    expect(host.requests).toEqual([]);
+    expect(await a.call('extensions.panels', { placement: 'workspace', projectId: null })).toEqual([]);
+    await expect(a.call('extensions.panelAction', { id: ID, placement: 'workspace', projectId: null })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('MC10-N-2 : rappel réseau d’une exécution passée gardé après l’inscription du poste', async () => {
+    const { a, host, projectId, itemId } = await setupStation();
+    nodeResult = () => ({ state: 'individual', node: null, since: null });
+    const path = buildCodeExtension(join(root, 'n.posext'), 'return 1;', {
+      permissions: ['data.read', 'data.write', 'data.apply', 'network.hosts'],
+      network: { hosts: [{ url: 'https://api.exemple.org' }] },
+    });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      acceptUnsigned: true,
+      grants: [readGrant, { permission: 'data.write', scope: WS }, { permission: 'data.apply', scope: WS }, { permission: 'network.hosts', scope: WS, hosts: ['https://api.exemple.org'] }],
+    });
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: itemId });
+      return ctx.call('proposals.create', { kind: 'update', itemId, baseRev: 1, title: 'Appliquée' });
+    };
+    const done = await a.call('extensions.run', { id: ID, input: { projectId } });
+    expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: ['https://api.exemple.org'] });
+    nodeResult = () => ({ state: 'registered', node: 'N-ICI', since: null });
+    const runs = (await a.call('extensions.activity', { id: ID })).runs;
+    expect(runs[0]!.appliedWrites).toMatchObject({ count: 1, networkOrigins: ['https://api.exemple.org'] });
+  });
+
+  it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {
+    const { a, host, projectId } = await setupStation();
+    nodeResult = () => ({ state: 'individual', node: null, since: null });
+    const path = buildCodeExtension(join(root, 'r.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    host.program = async (ctx) => ctx.call('projects.get', { projectId });
+    expect((await a.call('extensions.run', { id: ID, input: { projectId } })).result).toMatchObject({ ok: true });
+    nodeResult = null; // sync.node échoue désormais
+    expect((await grantsOf(a))[0]).toMatchObject({ node: null, onThisStation: false });
+    expect((await a.call('extensions.run', { id: ID, input: { projectId } })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+    await expect(a.call('extensions.grant', { id: ID, grant: { permission: 'data.read', scope: { kind: 'project', projectId } } })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('aucun repli') });
   });
 });
