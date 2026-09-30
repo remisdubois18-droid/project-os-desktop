@@ -5,7 +5,7 @@
  * écrits ; les modèles documentaires sont lus par l'API `documents.*` (lecture seule), jamais leurs tables.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
 import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSource, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
@@ -200,7 +200,8 @@ export class PacksService {
         entityKind: PACK_ENTITY,
         entityId: `${d.key}@${d.version}`,
         action: 'exported',
-        data: { path, checksum: pack.checksum, summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (${path})` },
+        // Nom du fichier seul : aucun chemin local du poste dans l'historique, qui part avec les sauvegardes (MC11-G-2).
+        data: { file: basename(path), checksum: pack.checksum, summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (fichier « ${basename(path)} »)` },
       }),
     );
     return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
@@ -283,7 +284,7 @@ export class PacksService {
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
     const source: PackSource | null = p.via ? { kind: 'extension', extensionId: p.via.extensionId, extensionVersion: p.via.extensionVersion } : null;
-    const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion}` : `depuis ${abs}`;
+    const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion}` : `depuis le fichier « ${basename(abs)} »`;
     return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
   }
 
