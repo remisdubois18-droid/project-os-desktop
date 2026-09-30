@@ -955,5 +955,39 @@ describe('relance 5 : messages exacts', () => {
     expect(r.notes).toContain('Champ « Libre » du pack cité par aucune transition gardée : ignoré.');
     expect(r.notes.filter((n) => n.includes('Livrable lié') && n.includes('ignoré'))).toEqual([]);
   });
+
+  it('LG6-1 (MG29, MG30) — workflow : entrée d’une formule citée ajoutée sans « ignoré » ; champ cité seulement par une transition retirée : « ignoré »', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'active' as const },
+      { key: 'c', label: 'C', category: 'done' as const },
+    ];
+    const el = {
+      workflow: {
+        key: 'w',
+        label: 'W',
+        initial: 'a',
+        states,
+        transitions: [
+          { from: ['a'], to: 'b', conditions: [{ op: 'gte' as const, field: 'total', value: 1 }] },
+          { from: ['b'], to: 'c', conditions: [{ op: 'filled' as const, field: 'livrable' }, { op: 'filled' as const, field: 'commentaire' }] },
+        ],
+      },
+      fields: [
+        { key: 'entree', label: 'Entrée', type: 'number' as const },
+        { key: 'total', label: 'Total', type: 'number' as const, formula: { op: 'mul' as const, args: [{ field: 'entree' }, { value: 2 }] } },
+        { key: 'commentaire', label: 'Commentaire', type: 'text' as const },
+        livrable,
+      ],
+    };
+    const r = insertWorkflow(cible([]), el, { label: 'W', typeKey: 'cible' });
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['entree', 'total']);
+    const ignored = r.notes.filter((n) => n.includes('ignoré'));
+    // MG29 : l'entrée « Entrée » de la formule citée est ajoutée, donc jamais dite ignorée.
+    expect(ignored.some((n) => n.includes('Entrée'))).toBe(false);
+    // MG30 : « Commentaire », cité seulement par la transition retirée, est dit ignoré (l'omission n'est pas silencieuse).
+    expect(ignored).toEqual(['Champ « Commentaire » du pack cité par aucune transition gardée : ignoré.']);
+  });
 });
 
