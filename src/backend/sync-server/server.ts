@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
 
@@ -114,7 +114,7 @@ export function pruneFailures(failures: Map<string, number[]>, now: number, wind
   }
 }
 
-type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken';
+type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken' | 'leave';
 const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'account' | 'bootstrap' }[] = [
   { path: '/v1/register', method: 'POST', name: 'register', who: 'account' },
   { path: '/v1/ops', method: 'POST', name: 'push', who: 'account' },
@@ -122,6 +122,7 @@ const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'acc
   { path: '/v1/snapshot', method: 'GET', name: 'snapshot', who: 'account' },
   { path: '/v1/tokens', method: 'POST', name: 'issueToken', who: 'bootstrap' },
   { path: '/v1/tokens/revoke', method: 'POST', name: 'revokeToken', who: 'bootstrap' },
+  { path: '/v1/leave', method: 'POST', name: 'leave', who: 'account' },
 ];
 
 /** Route du protocole (méthode exacte si elle existe, sinon la première du chemin, pour répondre 405). */
@@ -152,6 +153,13 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       send(res, 429, { error: 'too_many_attempts', message: 'Trop d’essais d’authentification refusés : réessayez plus tard.' });
       return;
     }
+    // Identité du point, sans jeton (C7 (d), ADR-K10) : protocole et identité seulement, aucune donnée ; jamais comptée
+    // comme un essai d'authentification.
+    if ((req.url ?? '/').split('?')[0] === '/v1/identity') {
+      if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+      if (!opts.authority) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
+      return send(res, 200, { protocol: SYNC_PROTOCOL, pointId: opts.authority.pointId });
+    }
     const auth = req.headers.authorization ?? '';
     const m = /^Bearer (.+)$/.exec(auth);
     if (!m) {
@@ -174,7 +182,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       return;
     }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
-    const limit = path === '/v1/ops' ? maxOpsBody : maxBody;
+    const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? SHARED_CONTENT_MAX_BYTES : maxBody;
     const chunks: Buffer[] = [];
     let size = 0;
     let tooLarge = false;
@@ -192,9 +200,30 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       if (path === '/v1/health') {
         if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
         // Aucune donnée métier : protocole, état du point et heure du point (horodatage logique, ADR-K3).
-        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now() });
+        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
       }
       const a = opts.authority;
+      // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; corps en octets bruts.
+      if (a && path.startsWith(CONTENT_ROUTE_PREFIX)) {
+        if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' });
+        const m = req.method ?? 'GET';
+        if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+        const projectId = new URLSearchParams(query ?? '').get('projectId');
+        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, m === 'PUT' ? Buffer.concat(chunks) : null).then(
+          (r) => {
+            if (r.bytes) {
+              res.writeHead(r.status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': r.bytes.length, ...(r.headers ?? {}) });
+              return void res.end(r.bytes);
+            }
+            if (!r.json) {
+              res.writeHead(r.status, { 'cache-control': 'no-store', ...(r.headers ?? {}) });
+              return void res.end();
+            }
+            send(res, r.status, r.json);
+          },
+          () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }),
+        );
+      }
       const route = a ? routeOf(req.method ?? 'GET', path) : null;
       if (!a || !route) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
       if (route.method !== req.method) return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
@@ -243,6 +272,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return void reply(a.issueToken(body));
         case 'revokeToken':
           return void reply(a.revokeToken(body));
+        case 'leave':
+          return void reply(a.leave(account!, body));
       }
     });
   };

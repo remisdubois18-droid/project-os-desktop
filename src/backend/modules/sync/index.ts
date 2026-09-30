@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
+import type { FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -108,6 +109,43 @@ export const syncMigrations: Migration[] = [
       db.exec('ALTER TABLE sync_ops ADD COLUMN origin_at TEXT');
     },
   },
+  {
+    id: 'sync.0005_conflicts',
+    description: 'Conflits de synchronisation (C4, ADR-K9) : changements de l’auteur par opération, conflits présentés et arbitrés',
+    up(db) {
+      db.exec(`
+        ALTER TABLE sync_ops ADD COLUMN changes TEXT;
+        ALTER TABLE sync_ops ADD COLUMN base_seq INTEGER;
+        CREATE TABLE sync_conflicts (
+          id TEXT PRIMARY KEY,
+          op_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          message TEXT NOT NULL,
+          entity_kind TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          project_id TEXT,
+          fields TEXT NOT NULL,
+          account_id TEXT,
+          detected_at TEXT NOT NULL,
+          state TEXT NOT NULL DEFAULT 'open',
+          resolution TEXT,
+          resolved_by TEXT,
+          resolved_at TEXT,
+          UNIQUE (op_id, kind, entity_id)
+        );
+      `);
+    },
+  },
+  {
+    id: 'sync.0006_conflict_memory',
+    description: 'Journal du point : objets touchés par chaque opération appliquée et conflit mémorisé (revue MC10-K-1, MC10-K-3)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE sync_authority_log ADD COLUMN entities TEXT;
+        ALTER TABLE sync_authority_log ADD COLUMN conflict TEXT;
+      `);
+    },
+  },
 ];
 
 /**
@@ -148,18 +186,26 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   return {
     'sync.status': () => svc().status(),
     'sync.profiles': () => HOSTING_PROFILES.map((p) => ({ ...p })),
-    'sync.configure': (p) => svc().configure(p.url, p.profile),
+    'sync.configure': (p) => {
+      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
+      return svc().configure(p.url, p.profile);
+    },
     'sync.forget': () => svc().forget(),
     'sync.setToken': (p) => svc().setToken(p.token),
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
+    'sync.movePoint': (p) => svc().movePoint(p.url, p.profile),
+    'sync.leave': () => svc().leave(),
+    'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
+    'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
     'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
     'sync.join': async (p) => {
+      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
       const url = `${check.url}/v1/snapshot`;
@@ -179,6 +225,18 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       }
       const tmp = mkdtempSync(join(tmpdir(), 'pos-sync-join-'));
       const previous = ctx.app.currentSession?.info.directory ?? null;
+      /** Espace précédent rouvert après un échec ; un échec de la réouverture est dit (revues LK5-2, LK6-4). */
+      const reopen = async (e: unknown, where: string): Promise<never> => {
+        let reopened = '';
+        if (previous && !ctx.app.currentSession) {
+          reopened = await ctx.app.call('workspace.open', { directory: previous }).then(
+            () => ` L’espace ouvert auparavant a été rouvert.`,
+            () => ` L’espace ouvert auparavant (${previous}) n’a pas pu être rouvert : ouvrez-le de nouveau.`,
+          );
+        }
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');
+        throw new PosError(err.code, `${err.message}${where}${reopened}`, err.details);
+      };
       try {
         const archive = join(tmp, 'etat-du-point.zip');
         writeFileSync(archive, res.body);
@@ -187,23 +245,101 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
         await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
       } catch (e) {
-        // Revue LK5-2 : l'espace ouvert avant la tentative est rouvert (la personne n'est jamais laissée sans espace).
-        if (previous && !ctx.app.currentSession) await ctx.app.call('workspace.open', { directory: previous }).catch(() => undefined);
-        throw e;
+        await reopen(e, '');
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
-      const info = await ctx.app.call('workspace.open', { directory: p.directory });
+      // Ouverture de l'espace rejoint : un échec rouvre aussi l'espace précédent et dit où est l'espace rejoint (LK6-b1).
+      let info: Awaited<ReturnType<typeof ctx.app.call<'workspace.open'>>>;
+      try {
+        info = await ctx.app.call('workspace.open', { directory: p.directory });
+      } catch (e) {
+        return reopen(e, ` L’espace rejoint a été créé dans ${p.directory} mais n’a pas pu être ouvert.`);
+      }
       const s = svc();
       s.prepareJoined(seq);
       s.configure(p.url, p.profile);
       s.setToken(p.token);
-      // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace).
-      await s.register({ confirm: true });
+      // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace). Un
+      // échec ici laisse l'espace rejoint ouvert, non inscrit : c'est dit (LK6-4).
+      try {
+        await s.register({ confirm: true });
+      } catch (e) {
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');
+        throw new PosError(err.code, `${err.message} L’espace rejoint a été créé et ouvert (${p.directory}) mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation ».`, err.details);
+      }
       return { directory: p.directory, workspaceId: info.id, seq, node: s.node().node ?? '' };
     },
   };
 }
+
+/**
+ * Arbitrage d'un conflit (C4, ADR-K9). « Garder celle du point » : rien à écrire (l'état du point est déjà appliqué ici
+ * par le réalignement). « Garder la mienne » ou « saisir » : écritures ordinaires faites par des appels imbriqués (les
+ * contrôles d'accès de l'objet visé s'appliquent), journalisées comme opérations de l'auteur et envoyées à la
+ * synchronisation suivante ; les deux valeurs restent dans l'historique.
+ */
+async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge', values: Record<string, unknown>) {
+  const c = s.conflict(id);
+  if (c.state !== 'open') throw new PosError('VALIDATION', 'Ce conflit est déjà arbitré.');
+  if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
+  if (choice === 'acknowledge') return s.markResolved(id, choice);
+  if (choice === 'theirs') {
+    // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné sur le statut du
+    // point si le workflow le permet (écriture locale, non envoyée : le point a déjà ce statut).
+    const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
+    const local = ctx.requireSession().db.get<{ state: string; rev: number }>('SELECT state, rev FROM items WHERE id = ?', c.entityId);
+    if (c.kind === 'transition-invalid' && typeof theirs === 'string' && local && local.state !== theirs) {
+      await ctx.app.call('items.transition', { id: c.entityId, rev: local.rev, to: theirs, comment: 'Réalignement sur le point (conflit de synchronisation)' });
+    }
+    return s.markResolved(id, choice);
+  }
+  const rev = () => (ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', c.entityId)?.rev ?? 0);
+  const write = async (method: 'items.update' | 'items.restore' | 'items.delete' | 'items.transition', params: Record<string, unknown>, changes?: FieldChange[]) => {
+    await ctx.app.call(method, params as never);
+    s.journalResolution(method, params, c.entityId, changes);
+  };
+  if (c.kind === 'project-code') {
+    const code = values.code;
+    if (typeof code !== 'string' || !code.trim()) throw new PosError('VALIDATION', 'Saisissez un nouveau code de projet.', [{ path: 'values.code', message: 'Code exigé.' }]);
+    const project = ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM projects WHERE id = ?', c.entityId);
+    if (project) await ctx.app.call('projects.update', { id: c.entityId, rev: project.rev, code: code.trim() });
+    s.resendWith(c.opId, { code: code.trim() });
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'same-field' || (c.kind === 'deleted-modified' && !c.fields.some((f) => f.key === 'deleted'))) {
+    const chosen: Record<string, unknown> = {};
+    for (const f of c.fields) {
+      if (choice === 'manual' && !(f.key in values)) throw new PosError('VALIDATION', `Valeur à saisir pour « ${f.key} ».`, [{ path: `values.${f.key}`, message: 'Valeur exigée.' }]);
+      chosen[f.key] = choice === 'manual' ? values[f.key] : f.mine;
+    }
+    // Objet supprimé au point (réaligné ici) : restauré d'abord, puis ses valeurs.
+    if (ctx.requireSession().db.get<{ d: string | null }>('SELECT deleted_at AS d FROM items WHERE id = ?', c.entityId)?.d) await write('items.restore', { id: c.entityId, rev: rev() });
+    const params: Record<string, unknown> = { id: c.entityId, rev: rev() };
+    const fields: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(chosen)) {
+      if (k === 'title' || k === 'phase') params[k] = v;
+      else if (k.startsWith('fields.')) fields[k.slice('fields.'.length)] = v;
+    }
+    if (Object.keys(fields).length) params.fields = fields;
+    if (Object.keys(params).length > 2) await write('items.update', params, Object.entries(chosen).map(([key, after]) => ({ key, before: c.fields.find((f) => f.key === key)?.theirs ?? null, after })));
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'deleted-modified') {
+    await write('items.delete', { id: c.entityId, rev: rev() });
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'transition-invalid') {
+    const to = c.fields.find((f) => f.key === 'state')?.mine;
+    if (typeof to !== 'string') throw new PosError('VALIDATION', 'Statut visé inconnu : arbitrez en gardant celui du point.');
+    await write('items.transition', { id: c.entityId, rev: rev(), to });
+    return s.markResolved(id, choice);
+  }
+  throw new PosError('VALIDATION', 'Arbitrage non disponible pour ce conflit.');
+}
+
+/** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
+const CERTIFICATE_PINNING_UNAVAILABLE = 'Épinglage du certificat du point pas encore disponible dans cette version : l’empreinte fournie ne peut pas être vérifiée, adresse non enregistrée.';
 
 export const syncModule: BackendModule = {
   id: 'sync',
@@ -211,11 +347,13 @@ export const syncModule: BackendModule = {
   createHandlers: createSyncHandlers,
   onSessionOpen(session) {
     // Opération restée ouverte (poste arrêté pendant l'appel) : interrompue, jamais envoyée (revue P31-6).
-    new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] }).markStopped();
+    const s = new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] });
+    s.markStopped();
+    s.ensureCopy();
   },
   /**
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
    * poste, D3-2).
    */
-  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences'] },
+  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'] },
 };
