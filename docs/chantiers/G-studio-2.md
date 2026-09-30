@@ -1,7 +1,7 @@
 # Chantier G — Studio 2 : formulaires, formules, blocs de modules, impact documentaire
 
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relances 1 et 2 intégrées, relance 3 en cours)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
+- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relances 1 à 5 intégrées (la dernière par `561a63e`), clôture proposée au propriétaire par la coordination le 2026-09-30, décision en attente ; Windows non vérifié)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
   EC-39, R-15), UC-10, UC-08 ; mission 1 (close le 2026-09-27) : UC-08 (édition de la mise en page des formulaires),
   UC-11 (saisie des formules), UC-13 (publication éclairée : impact documentaire), demandes E-3 et D-3, maintenance du
   Studio v1 (UC-07, UC-09, UC-10, UC-12), blocs de modules (UC-17, UC-18). Les fichiers du Studio sont repris par la
@@ -302,11 +302,20 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   `origin/claude/cool-curie-c6snmd` (`95d065a`), revue `revues/2026-09-29-levee-relance4-mission2-G.md` lue.
 - 2026-09-29 — G : relance 5 — LG4-1, LG4-2, LG4-4 traités ; `npm run verify` vert sur la base `95d065a` (155 fichiers /
   1842 tests Vitest, 72 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c1e08b1` (documentation seule).
+- 2026-09-30 10:42 (heure réelle, `date -u`) — G : **LIV-20260930-1040-G reçu** (relance 5 intégrée ; clôture de la mission 2
+  proposée au propriétaire ; suites mineures LG5-1 à LG5-4). Fusion de `origin/claude/cool-curie-c6snmd` (`561a63e`).
+- 2026-09-30 — G : suites LG5-1 à LG5-4 traitées ; `npm run verify` vert sur la base `561a63e` (155 fichiers / 1871 tests
+  Vitest, 74 parcours e2e), `npm run licenses` vert ; fusion ensuite de `dec0a14` et `d551381` (documentation seule).
+- 2026-09-30 12:59 (heure réelle, `date -u`) — G : **LIV-20260930-1300-G reçu** (information : réponse du propriétaire à R-38,
+  `REP-20260930-1255-R-38.md` lue). Les suites LG5-1 à LG5-4 étaient déjà poussées (`c74e415` et suivants, vérifiées :
+  `npm run verify` et `npm run licenses` verts) ; fusion de `c35d348` (documentation seule). Rien d'autre à faire côté G
+  en attendant la vérification et l'intégration par la coordination.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
-Statut : **intégré sur la branche `claude/chantier-g-studio-2`** (coordination `d8daedc` fusionnée, tests verts).
-Pas encore intégré dans la coordination ni vérifié sur Windows.
+Statut au 2026-09-30 (mis à jour, revue LG5-4) : **intégré dans la coordination** (mission 2 par `66c9be8`, relances 1 à
+5 ensuite, la dernière par `561a63e`), `npm run verify` vert sur l'assemblage selon la coordination ; **Windows non
+vérifié**. Clôture de la mission 2 proposée au propriétaire par la coordination (R-38) : décision à lui.
 
 ### UC couverts
 
@@ -367,6 +376,8 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
   gardée (workflow), avec les champs dont dépendent leurs formules : aucune copie orpheline.
   Un champ du pack ni placé ni nécessaire à une formule placée (pack modifié à la main) est ignoré, avec une note
   (LG4-4) ; une section non créée dit si ses champs sont déjà placés, non insérés, ou les deux (LG4-1).
+- (LG5-2) Nouveau workflow : un champ du pack cité par aucune transition gardée (pack modifié à la main) est ignoré,
+  avec une note, comme pour un formulaire ; un champ écarté n'a que la note de son écart.
 - (LG4-3, information) Compléter un workflow : le réessai des transitions retirées double environ le coût (de l'ordre
   d'une seconde pour 120 transitions toutes en désaccord sur 10 types) ; le calcul est refait à chaque choix dans
   l'écran d'insertion.
@@ -479,6 +490,18 @@ Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cet
 
 Mutations rejouées par script : MG20, message de la section mixte (LG4-1), note du champ non placé (LG4-4) :
 **détectées**.
+
+Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
+
+## Compte rendu des suites de la relance 5 (2026-09-30)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| LG5-1 | Levé : test LG4-4 complété (entrée non placée d'une formule placée ajoutée sans note « ignoré » ; champ écarté non placé avec la seule note de l'écart) ; MG25 et MG26 **détectées** | `packs.test.ts` « LG5-1 » |
+| LG5-2 | Fait (facultatif) : nouveau workflow, note « Champ « … » du pack cité par aucune transition gardée : ignoré. » ; limite écrite | `packs.test.ts` « LG5-2 » ; mutation détectée |
+| LG5-3 | Levé : accusé de réception noté à l'heure réelle (10:42 UTC) et poussé avant le travail | journal, commit d'accusé |
+| LG5-4 | Levé : statut de la fiche (ligne 4 et compte rendu de la mission 2) : intégré dans la coordination, Windows non vérifié, clôture proposée | cette fiche |
+| LG5-5 | Information (assemblage de la coordination) : rien pour G | — |
 
 Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
 
