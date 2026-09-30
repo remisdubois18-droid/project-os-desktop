@@ -1803,7 +1803,14 @@ export class ExtensionService {
       .filter((g) => g.permission === 'network.hosts' && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
       .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
-    for (const x of rows) if (!items.has(x.result_item_id)) items.set(x.result_item_id, { itemId: x.result_item_id, projectId: x.project_id, kind: x.kind === 'update' || x.kind === 'transition' ? x.kind : 'create' });
+    for (const x of rows) {
+      const kind = x.kind === 'update' || x.kind === 'transition' ? x.kind : 'create';
+      const seen = items.get(x.result_item_id);
+      // Genres réunis par objet (LN5-3) : « modifié, état changé ».
+      if (seen) {
+        if (!seen.kinds.includes(kind)) seen.kinds.push(kind);
+      } else items.set(x.result_item_id, { itemId: x.result_item_id, projectId: x.project_id, kind, kinds: [kind] });
+    }
     return { count: rows.length, items: [...items.values()], networkOrigins: [...new Set(origins)].sort() };
   }
 
