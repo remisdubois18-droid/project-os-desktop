@@ -120,7 +120,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-6 |
+| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-6 |
 
 ## Preuves et limites des formats déclarés
 
@@ -503,7 +503,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:import`)
 - Prévisualiser : couvert F1 — texte de chaque page (cadres, formes, tableaux) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : Export (copie, PDF) : à faire.
+- Limite : Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.
 
 ### Formule ODF (.odf) — Documents
 
@@ -537,4 +537,14 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — diagramme Visio `.vsdx` importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:import`)
 - Prévisualiser : couvert F1 — texte des formes de chaque page — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.vsd` (binaire) : à faire ; aperçu fidèle et export du graphe des dépendances : à faire.
+- Limite : `.vsd` (binaire) : texte à faire ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.
+
+### Publication (.pub) — Documents
+
+- Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:preview`)
+- Exporter : couvert F3 avec convertisseur — export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:export`)
+- Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
+- Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
+- Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
+- Limite : Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.
+- Limite : Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).

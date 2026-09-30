@@ -145,6 +145,22 @@ describe('FMT-4 : aperçu fidèle', () => {
   });
 });
 
+describe('FMT-6 : dessins, diagrammes et publications par le module Draw (convertisseur simulé)', () => {
+  it('publication .pub, diagramme .vsdx, dessin .odg importés comme pièce : aperçu fidèle et export PDF (formats:pub:preview, formats:pub:export)', async () => {
+    const pub = join(env.root, 'plaquette.pub');
+    writeFileSync(pub, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    for (const source of [pub, join(CORPUS_DIR, 'pieces/processus.vsdx'), join(CORPUS_DIR, 'pieces/organisation.odg')]) {
+      const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: source, title: 'Pièce' });
+      const preview = await app.call('documents.previewPdf', { documentId: d.item.id });
+      expect(readFileSync(preview.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      const target = join(env.root, `${d.item.id}.pdf`);
+      await app.call('documents.exportPdf', { documentId: d.item.id, targetPath: target });
+      expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    }
+    expect((await app.call('documents.converterStatus', {})).families.drawing).toBe(true);
+  });
+});
+
 describe('FMT-4 : sans convertisseur, ou convertisseur incomplet', () => {
   it('aucun convertisseur : état « absent », export refusé avec l’explication, rien d’écrit', async () => {
     const documentId = await importDoc('texte/note.docx', 'Note');
@@ -162,7 +178,7 @@ describe('FMT-4 : sans convertisseur, ou convertisseur incomplet', () => {
     process.env['FAKE_CONVERTER_MODE'] = 'text-only';
     const s = await app.call('documents.converterStatus', { refresh: true });
     expect(s).toMatchObject({ state: 'incomplete', name: 'LibreOffice', version: '24.8.0.1', families: { text: true, spreadsheet: false, presentation: false } });
-    expect(s.detail).toMatch(/la conversion témoin a échoué pour les classeurs, présentations \(réussie pour les textes\)/u);
+    expect(s.detail).toMatch(/la conversion témoin a échoué pour les classeurs, présentations, dessins, diagrammes et publications \(réussie pour les textes\)/u);
     const text = await importDoc('texte/note.docx', 'Texte');
     await app.call('documents.exportPdf', { documentId: text, targetPath: join(env.root, 'texte.pdf') });
     const slides = await importDoc('presentation/note.pptx', 'Diapositives');

@@ -20,6 +20,7 @@ import { basename, extname, join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
+import { readerFor } from '../../src/backend/modules/documents/readers';
 import { conversionArgs, CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { RenderModel } from '../../src/core/documents/wordml';
@@ -151,7 +152,7 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
   });
 
   it('état « disponible » ; document généré exporté en PDF par l’API ; binaire .doc écrit par LibreOffice importé par conversion réelle', async () => {
-    expect(await app.call('documents.converterStatus', { refresh: true })).toMatchObject({ state: 'available', families: { text: true, spreadsheet: true, presentation: true } });
+    expect(await app.call('documents.converterStatus', { refresh: true })).toMatchObject({ state: 'available', families: { text: true, spreadsheet: true, presentation: true, drawing: true } });
     const t0 = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.docx'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
     await app.call('documents.setBindings', { versionId: t0.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
     const t = await app.call('documents.publishTemplateVersion', { versionId: t0.versions[0]!.id });
@@ -168,6 +169,17 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     expect(imported.description).toMatch(/^Converti depuis « ancien\.doc » par LibreOffice \d/);
     expect(imported.versions[0]!.slots.map((s) => s.slot)).toEqual(expect.arrayContaining(['objectif', 'projet']));
     expect(existsSync(legacy)).toBe(true);
+  }, 300_000);
+
+  it('dessin .odg et diagramme .vsdx (module Draw) : exportés en PDF par l’API ; .vsdx enregistré en .odg par LibreOffice, texte retrouvé', async () => {
+    expect((await app.call('documents.converterStatus', { refresh: true })).families.drawing).toBe(true);
+    for (const name of ['organisation.odg', 'processus.vsdx']) {
+      const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'pieces', name), title: name });
+      const pdf = await app.call('documents.exportPdf', { documentId: d.item.id, targetPath: join(env.root, `${name}.pdf`) });
+      expect(readFileSync(pdf.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    }
+    const odg = lo(join(CORPUS_DIR, 'pieces/processus.vsdx'), 'odg').out;
+    expect(readerFor(odg)!.paragraphs(odg)).toEqual(expect.arrayContaining(['Demande', 'Mise en service']));
   }, 300_000);
 });
 

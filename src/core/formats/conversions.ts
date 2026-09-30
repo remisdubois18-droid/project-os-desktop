@@ -38,6 +38,21 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     },
     limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.'],
   },
+  {
+    // Mission 4 (FMT-6) : publication importée comme pièce (fichier conservé), aperçu fidèle et export en PDF par le
+    // module Draw du convertisseur facultatif.
+    format: 'pub',
+    module: 'documents',
+    operations: {
+      preview: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier' },
+      export: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace' },
+    },
+    limits: [
+      ...CONVERSION_LIMITS,
+      'Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.',
+      'Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).',
+    ],
+  },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
   legacy('xls', 'classeur Excel 97-2003 (.xls, .xlt)', 'xlsx', 'Excel', true),
   legacy('xlsb', 'classeur Excel binaire (.xlsb)', 'xlsx', 'Excel', false),
