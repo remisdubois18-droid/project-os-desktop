@@ -16,7 +16,7 @@ import {
   type WorkflowDef,
 } from '../contracts/method';
 import { COMPUTABLE_TYPES } from '../domain/expressions';
-import { slugify } from '../domain/text';
+import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
@@ -37,9 +37,7 @@ export function uniqueFieldKey(label: string, fields: readonly FieldDef[]): stri
 
 /** Préfixe de référence unique (`Risque` → `R`, puis `RI`, `RIS`…, sinon `R2`…). */
 export function uniqueRefPrefix(label: string, existing: readonly string[]): string {
-  const letters = label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  const letters = stripAccents(label)
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
   const base = /^[A-Z]/.test(letters) ? letters : `X${letters}`;

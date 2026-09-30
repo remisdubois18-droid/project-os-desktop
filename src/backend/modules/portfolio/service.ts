@@ -16,6 +16,7 @@ import type { HistoryEvent, Item, Link, Project, ProjectStatus, ProjectSummary }
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { formatAmount } from '../../../core/finance/format';
+import { foldText } from '../../../core/domain/text';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -57,11 +58,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 const ACTIVE: ProjectStatus[] = ['active'];
 
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+const normalize = foldText;
 
 /** Cache de lecture d'un appel : projets, définitions et objets chargés une seule fois. */
 class ReadCache {
