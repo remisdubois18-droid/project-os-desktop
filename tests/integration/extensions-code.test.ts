@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -43,7 +43,7 @@ const guardModule: BackendModule = {
 beforeEach(async () => {
   env = testEnv();
   forbidden.clear();
-  app = new BackendApp({
+  app = env.makeApp({
     settingsDir: env.settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',
