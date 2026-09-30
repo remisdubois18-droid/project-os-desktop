@@ -217,6 +217,30 @@ réservée au propriétaire.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### R-6 — Pré-câblage de `shell.chooseSaveTarget` (EC-51, lot R3, V7-08)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R3) — 2026-09-30T17:20Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination écrit-elle, dans un seul commit, (1) le contrat additif
+  `'shell.chooseSaveTarget'` (`src/core/contracts/api/shell.ts` : mêmes paramètres que `shell.chooseSaveFile` ;
+  résultat `SaveTarget | null` avec `export interface SaveTarget { path: string; replaceConfirmed: boolean }`),
+  (2) le bouchon `'shell.chooseSaveTarget': unsupported` (`src/backend/modules/shell/index.ts`, coordination) et
+  (3) l'entrée du catalogue des droits `always('Choisir où enregistrer un export', 'workspace', POSTE)`
+  (`src/core/access/catalog.ts`, chantier K) — ou autorise-t-elle R à le faire ? »
+- Contexte : le registre (`UC25.remplacer-export`) range `shell.ts` (ajout seul) parmi les fichiers de R, mais le type
+  `Handlers<keyof ShellApi>` impose le bouchon de la coordination et le catalogue de K dans le même commit ; R ne
+  touche pas ces deux fichiers. Prêt côté R : `chooseSaveTarget` (`src/main/shell-handlers.ts`, exportée, non encore
+  enregistrée) et l'aide commune `src/backend/util/export-target.ts` (`prepareExportTarget`, `writeExportFile`,
+  `copyExportFile`), testées (`tests/unit/save-dialog-*.test.ts`, 9 tests).
+- Options : (a) la coordination fait les trois (recommandé : un seul responsable par contrat) ; (b) R fait (1) et (2)
+  avec une entrée CH, K fait (3).
+- Bloqué : l'enregistrement du gestionnaire et l'e2e `tests/e2e/save-dialog*.spec.ts`.
+- Peut continuer : migration des exports par leurs responsables avec l'aide commune (dès son intégration).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -276,3 +300,15 @@ réservée au propriétaire.
   refait) ; correctif mesuré du tri (−14 % et −22 %) proposé à la coordination (R-5) ; mesure sous Windows : non
   vérifiée (propriétaire, même lanceur). `indicators.ts` non modifié : aucun gain possible sans seconde implémentation
   des règles du tableau de bord. **Choix réversible, à revoir** : cache en mémoire par session, une seule entrée.
+- 2026-09-30T17:20Z — Branche de coordination fusionnée (`09cba6d`). **R3 débloqué** par la coordination (V7-08,
+  LIV-20260930-1540-R ; texte du message non reçu dans cette session à cette heure, contenu lu dans
+  `REGISTRE_DECISIONS.md` et la ligne `UC25.remplacer-export` du registre). Fait : aide commune
+  `src/backend/util/export-target.ts` (jamais dans l'espace, remplacement seulement confirmé, atomique, fichier
+  protégé jamais remplacé, droits gardés, `replaced` rendu pour la trace ; réutilise `writeFileAtomic` et
+  `copyFileAtomic`) ; `chooseSaveTarget` dans `src/main/shell-handlers.ts` (Windows, macOS : confirmation de la
+  fenêtre du système ; ailleurs, l'application demande « Remplacer / Annuler »). Vérifié :
+  `tests/unit/save-dialog-export-target.test.ts` (6), `tests/unit/save-dialog-handler.test.ts` (3, fenêtres
+  simulées). **Non vérifié** : fenêtres natives de Windows et macOS (recette). **Reste** : demande R-6, puis
+  enregistrement du gestionnaire et e2e ; la migration de chaque export revient à son responsable.
+  **Choix réversible, à revoir** : sous Linux, confirmation par l'application (la fenêtre GTK ou le portail ne
+  garantissent pas la question).
