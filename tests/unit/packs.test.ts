@@ -921,5 +921,39 @@ describe('relance 5 : messages exacts', () => {
     expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['a']);
     expect(r.notes).toContain('Champ « Libre » du pack non placé dans une section : ignoré.');
   });
+
+  it('LG5-1 (MG25, MG26) — entrée non placée d’une formule placée : ajoutée sans « ignoré » ; champ écarté non placé : note de l’écart seule', () => {
+    const el = {
+      key: 'f',
+      label: 'F',
+      fields: [
+        { key: 'entree', label: 'Entrée', type: 'number' as const },
+        { key: 'total', label: 'Total', type: 'number' as const, formula: { op: 'mul' as const, args: [{ field: 'entree' }, { value: 2 }] } },
+        livrable,
+      ],
+      form: { sections: [{ key: 's', label: 'S', fields: ['total'] }] },
+    };
+    const r = insertForm(cible([]), el, 'cible');
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['entree', 'total']);
+    expect(r.notes.filter((n) => n.includes('ignoré'))).toEqual([]);
+    expect(r.notes.join(' ')).toMatch(/Champ « Livrable lié » non inséré/);
+  });
+
+  it('LG5-2 — nouveau workflow : champ du pack cité par aucune transition gardée ignoré, avec une note', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'done' as const },
+    ];
+    const el = {
+      workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'note' }] }] },
+      fields: [{ key: 'note', label: 'Note', type: 'text' as const }, { key: 'libre', label: 'Libre', type: 'text' as const }, livrable],
+    };
+    const r = insertWorkflow(cible([]), el, { label: 'W', typeKey: 'cible' });
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['note']);
+    expect(r.notes).toContain('Champ « Libre » du pack cité par aucune transition gardée : ignoré.');
+    expect(r.notes.filter((n) => n.includes('Livrable lié') && n.includes('ignoré'))).toEqual([]);
+  });
 });
 
