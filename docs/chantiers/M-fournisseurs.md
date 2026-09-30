@@ -1761,3 +1761,6 @@ reçue à cette heure.
 écartée ; Q1 à Q5 non tranchées.
 - **Essai (Linux)** après TW3 : `mesurer.py --rapide` sur Canary : exécution complète, message « vous pouvez reprendre le poste », garde-fou (tout le résultat, clés comprises) passé, résultats écrits.
 - Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`f93bb7e`**.
+- **Vérifié** (Linux, base `561a63e`, commit `f93bb7e` plus la fiche) : `npm run verify` → **code 0** : frontières
+  conformes ; aucun chevauchement ; **1 869 tests réussis**, 7 ignorés ; e2e **74 réussis**. `npm run licenses` → code 0.
+- Questions : M-8 (`en attente d'une réponse` ; trousse `f93bb7e`).
