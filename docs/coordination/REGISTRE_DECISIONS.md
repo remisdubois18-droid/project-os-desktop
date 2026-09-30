@@ -648,6 +648,25 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   **jamais un fichier du dossier de l'espace**. Remplacement atomique et tracé (choix techniques de la coordination).
   Rapport : `reponses/REP-20260930-1430-R-41.md`.
 
+### R-42 — Continuité et automatisation — **confirmé**
+- **Confirmé** (message du propriétaire du 2026-09-30, `docs/AUTOMATISATION.md`, commit `36cdf33`) : « Une question
+  technique n'arrête jamais le travail : prends le choix réversible le plus sûr, note-le au registre comme « choix
+  réversible, à revoir », et continue. Ne me remonte que la licence, la signature, la diffusion, une dépense, les données
+  réelles ou la validation finale. Réduis les accusés de réception et les journaux de livraison au strict nécessaire ;
+  npm run verify et lint:overlaps restent obligatoires avant chaque fusion. » Réveil horaire de la coordination,
+  recette Windows nocturne (`DERNIER.txt` de `claude/recette-windows`), vérifications Linux automatiques (faux micro,
+  Ollama, deux instances pour UC-42, LibreOffice) ; rien déclaré vérifié sans preuve.
+- **Mise en œuvre** : les choix techniques réversibles des chantiers et de la coordination sont inscrits ci-dessous,
+  section « Choix réversibles, à revoir ».
+
+## Choix réversibles, à revoir (R-42)
+
+| Date | Choix | Auteur | Où |
+|---|---|---|---|
+| 2026-09-30 | ADR-K8 : retrait d'une portée d'autorisation = plus de nouveau partage, partages en cours listés à l'auteur et au responsable ; nouvel accord après un retrait = partage rouvert seulement pour les enregistrements faits après lui ; jeton refusé = copies masquées jusqu'à un jeton valable | coordination | `revues/2026-09-30-revue-ADR-K8-r3.md` (ADK9-8, ADK9-17) |
+| 2026-09-30 | Vague 7 (revue du moment A) : P renvoie à « Membres et rôles » de K pour le passage en équipe (V7-01) ; pas de second test d'API (V7-02) ; O publie d'abord un contrat seul de `hosting.*`, et P attend ce contrat pour démarrer un point (V7-03) ; entrée « Rejoindre » dans la section de P, accueil plus tard (V7-04) ; R3 suspendu jusqu'à un mécanisme commun d'export (V7-08) ; R6 déclare les nouveaux formats hors des déclarations existantes, la coordination branche et régénère la matrice (V7-09) ; R2 par ajouts, R4 bancs nouveaux, R5 budget seulement (V7-11, V7-12) ; `ANOMALIES.md` de Q décrit et prouve, la coordination recopie dans `ECARTS.md` (V7-14) | coordination | `revues/2026-09-30-revue-moment-A-vague7.md` ; `revue-2026-09-30-moment-A-vague7.md` §8 |
+| 2026-09-30 | R-41 (EC-51) : remplacement atomique, tracé ; si la plateforme ne demande pas, l'application demande avant de remplacer | coordination | `reponses/REP-20260930-1430-R-41.md` |
+
 ## Questions de suivi ouvertes (à préciser par vous)
 
 État au 2026-09-30 (vers 12:5xZ) : **aucune question de suivi ouverte** (R-35 précisée, R-38 et M-8 répondues). État au 2026-09-29 (vers 22:2xZ) : **une précision non bloquante** demandée : **R-35, qui choisit** le partage de

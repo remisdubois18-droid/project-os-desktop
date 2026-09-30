@@ -1,6 +1,6 @@
 # Moment A de la vague 7 — tout le reste en parallèle (décision R-39)
 
-Tenu par la coordination. Version 1, 2026-09-30 (vers 14:4xZ). Procédure : `PROCEDURE.md` (moment A pour les nouveaux
+Tenu par la coordination. Version 2, 2026-09-30 (vers 15:2xZ ; version 1 vers 14:4xZ). Procédure : `PROCEDURE.md` (moment A pour les nouveaux
 chantiers O, P, Q, R, S ; moment B pour les élargissements de K, L, M, N, G, faits à leurs livraisons).
 
 ## 1. Décisions du propriétaire qui fondent la vague
@@ -67,11 +67,29 @@ Contrats de C5 (`FileRef`, `ModuleContext.files`, `CONTENTS_DIR`, `ReplicationDe
 
 ## 6. Revue indépendante
 
-À lancer sur le commit qui publie ce document (consigne de `PROCEDURE.md`, `MOMENT = lancement`, chantiers O à S).
-Suites dans une version suivante de ce document.
+Faite sur `e9875fa` : `revues/2026-09-30-revue-moment-A-vague7.md`. Verdicts : **O, Q, S : aucun chevauchement
+trouvé** ; **P, R : chevauchement à résoudre** (blocage partiel, P-4) ; 16 constats NOUVEAU-V7-01 à 16.
 
 ## 7. Corrections de statut à faire par la coordination
 
 Les 16 incohérences de l'inventaire (§4) : `STATUS.md` (UC-30, UC-31, UC-15, T1, T2, UC-19, UC-10, parcours 3 et 5),
 `DELIVERY_PLAN.md` (version), `ECARTS.md` (EC-08, EC-03, EC-34, EC-37, EC-44, EC-46, EC-47), en-tête du registre
 (`UC31.transcription`), matrice des formats (UTF-16 : après vérification de bout en bout par R).
+
+## 8. Suites de la revue (version 2 ; choix réversibles, à revoir, règle R-42)
+
+- **Lancés** : O, Q, S en entier ; P sans les parties bloquées ; R sans R3.
+- **P** : passage en équipe par renvoi à « Membres et rôles » de K (V7-01) ; aucun second test d'API (V7-02) ; démarrage
+  d'un point par renvoi à l'écran de O, après le contrat seul de `hosting.*` (V7-03) ; « Rejoindre » dans la section de
+  P, accueil plus tard (V7-04) ; assistant « Rejoindre » intégré seulement après LK6-1 de K.
+- **O** : contrat seul de `hosting.*` d'abord ; construction du point par son propre script ; sauvegarde du dossier du
+  point en réutilisant `backup.create` ou `stream-zip.ts`, réutilisée par K (V7-06, V7-07) ; ligne P7-1 intégrée et
+  fichiers cédés (V7-15).
+- **R** : R3 **suspendu** (V7-08 : mécanisme commun des exports à décider par la coordination, puis moments B de L, N,
+  G) ; R6 dans un fichier nouveau non branché, branchement et matrice par la coordination, lecture unique réutilisée par
+  L et M (V7-09, V7-10) ; CH-40 complété avec tous les fichiers de R, R4 bancs nouveaux, R5 budget seulement, R2 par
+  ajouts (V7-11, V7-12).
+- **Q, S** : `ANOMALIES.md` décrit et prouve, la coordination recopie (V7-14) ; signes « UC partagé » acceptés (CH-41,
+  V7-16) ; S signale les contradictions de `STATUS.md` sans les trancher, en attendant les corrections du §7 (V7-13).
+- **K (moment B)** : texte de l'écran du point et ADR-K3 après P (V7-05) ; découpage d'UC-36, UC-37, UC-42 au registre
+  (LK6-b6) : coordination.

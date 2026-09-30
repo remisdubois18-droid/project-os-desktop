@@ -1,7 +1,7 @@
 # Chantier G — Studio 2 : formulaires, formules, blocs de modules, impact documentaire
 
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relances 1 à 5 intégrées (la dernière par `561a63e`), clôture proposée au propriétaire par la coordination le 2026-09-30, décision en attente ; Windows non vérifié)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
+- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relances 1 à 5 intégrées (la dernière par `561a63e`), **close le 2026-09-30 (décision R-38 du propriétaire)** après intégration des suites de la relance 5 ; Windows non vérifié)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
   EC-39, R-15), UC-10, UC-08 ; mission 1 (close le 2026-09-27) : UC-08 (édition de la mise en page des formulaires),
   UC-11 (saisie des formules), UC-13 (publication éclairée : impact documentaire), demandes E-3 et D-3, maintenance du
   Studio v1 (UC-07, UC-09, UC-10, UC-12), blocs de modules (UC-17, UC-18). Les fichiers du Studio sont repris par la
@@ -504,4 +504,4 @@ Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cet
 | LG5-5 | Information (assemblage de la coordination) : rien pour G | — |
 
 Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
-
+- 2026-09-30 (coordination, P-6) : clôture de la mission 2 consignée dans cette fiche par la coordination (R-38 ; revue `revues/2026-09-30-levee-suites-relance5-mission2-G.md`, LG6-2).
