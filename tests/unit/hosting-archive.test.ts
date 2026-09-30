@@ -3,13 +3,14 @@
  * quelle, verrou de lancement, noms dangereux, altération, manifeste.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StreamZipWriter } from '../../src/backend/modules/backup/stream-zip';
 import { backupPointDirectory, POINT_LOCK, POINT_MANIFEST, restorePointDirectory } from '../../src/backend/point-admin/archive';
 import { certificateSha256 } from '../../src/backend/point-admin/certificate';
+import { heldPointLock, newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
 import { PosError } from '../../src/core/contracts/errors';
 
 let root: string;
@@ -66,7 +67,7 @@ describe('dossier du point : sauvegarde et restauration', () => {
   it('point en marche (verrou vivant) : sauvegarde refusée ; dossier sans espace : refusé', async () => {
     const dir = join(root, 'point');
     point(dir);
-    writeFileSync(join(dir, POINT_LOCK), String(process.pid));
+    writeFileSync(join(dir, POINT_LOCK), JSON.stringify({ pid: process.pid, nonce: newLockNonce(), startedAt: '' }));
     expect(await code(backupPointDirectory(dir, join(root, 'a.zip')))).toBe('CONFLICT');
     expect(existsSync(join(root, 'a.zip'))).toBe(false);
     mkdirSync(join(root, 'vide'));
@@ -95,6 +96,35 @@ describe('dossier du point : sauvegarde et restauration', () => {
     }
     expect(existsSync(join(root, 'evasion'))).toBe(false);
     expect(existsSync(join(root, 'sortie', 'evasion'))).toBe(false);
+  });
+
+  it('verrou : tenu seulement avec processus vivant ET battement récent ; ancien format ou périmé : ignoré (MC10-O-1)', () => {
+    const dir = join(root, 'point');
+    point(dir);
+    const lock = join(dir, POINT_LOCK);
+    writeFileSync(lock, String(process.pid));
+    expect(heldPointLock(dir)).toBeNull();
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, nonce: newLockNonce(), startedAt: '' }));
+    expect(heldPointLock(dir)?.pid).toBe(process.pid);
+    const old = new Date(Date.now() - STALE_MS - 5_000);
+    utimesSync(lock, old, old);
+    expect(heldPointLock(dir)).toBeNull();
+    writeFileSync(lock, JSON.stringify({ pid: 999_999_999, nonce: newLockNonce(), startedAt: '' }));
+    expect(heldPointLock(dir)).toBeNull();
+  });
+
+  it('remplacement réservé à une archive de point ; archive hors du dossier du point sur le chemin réel (MC10-O-2)', async () => {
+    const dir = join(root, 'point');
+    point(dir);
+    const other = join(root, 'base.sqlite');
+    writeFileSync(other, 'précieux');
+    expect(await code(backupPointDirectory(dir, other, { overwrite: true }))).toBe('VALIDATION');
+    expect(readFileSync(other, 'utf8')).toBe('précieux');
+    await backupPointDirectory(dir, join(root, 'a.zip'));
+    expect((await backupPointDirectory(dir, join(root, 'a.zip'), { overwrite: true })).files).toBe(4);
+    const { symlinkSync } = await import('node:fs');
+    symlinkSync(join(dir, 'espace'), join(root, 'lien'));
+    expect(await code(backupPointDirectory(dir, join(root, 'lien', 'x.zip')))).toBe('VALIDATION');
   });
 
   it('empreinte d’un certificat PEM ; contenu illisible refusé', () => {
