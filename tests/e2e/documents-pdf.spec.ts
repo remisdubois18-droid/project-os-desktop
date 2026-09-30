@@ -70,7 +70,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu fidèle (PDF)' }).click();
     await expect(page.getByText(/Aperçu fidèle de la version 1 prêt/)).toBeVisible();
     const opened = await app.evaluate(() => (globalThis as unknown as { opened?: string }).opened);
-    expect(opened).toMatch(/project-os-apercus[\\/].+-v1\.pdf$/);
+    expect(opened).toMatch(/project-os-apercus-[^\\/]+[\\/].+-v1\.pdf$/);
     expect(readFileSync(opened!).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

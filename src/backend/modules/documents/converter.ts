@@ -92,9 +92,12 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
       resolve({ code: null, stdout: '', stderr: e instanceof Error ? e.message : String(e), timedOut: false });
       return;
     }
+    // Arrêt de tout l'arbre de processus (`soffice` lance `soffice.bin`) : groupe de processus sous Linux et macOS,
+    // `taskkill /T /F` sous Windows (MC10-L-2 ; arrêt sous Windows non vérifié : recette).
     const kill = () => {
       try {
-        if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
+        if (process.platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        else if (child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
       } catch {
         /* déjà terminé */
@@ -123,15 +126,17 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
 
 /**
  * Profil jetable : macros désactivées (niveau de sécurité le plus haut), liens non mis à jour au chargement (Writer :
- * 2 = jamais ; Calc : 1 = jamais), liens d'origine non approuvée bloqués. Valeurs lues dans le schéma de LibreOffice
- * 24.2 (`main.xcd`) ; leur effet n'est pas vérifiable ici (LibreOffice installé sans Writer, Calc ni Impress).
+ * 0 = jamais, constantes `NEVER` 0, `MANUAL` 1, `AUTOMATIC` 2 de LibreOffice ; Calc : 1 = jamais, `LM_ALWAYS` 0,
+ * `LM_NEVER` 1, `LM_ON_DEMAND` 2 ; MC10-L-3), liens d'origine non approuvée bloqués. Valeurs lues dans le schéma de LibreOffice
+ * 24.2 (`main.xcd`). Vérifié avec LibreOffice 24.2.7 sous Linux : image liée par HTTP, aucune requête avec ce profil
+ * (deux sans lui ; `tests/integration/formats-libreoffice.test.ts`) ; non vérifié sous Windows.
  */
 const PROFILE_XCU = `<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
-<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>0</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>1</value></prop></item>
 </oor:items>
 `;
@@ -153,6 +158,18 @@ export function conversionArgs(profileDir: string, target: string, outDir: strin
     outDir,
     ...inputs,
   ];
+}
+
+/**
+ * Suppression du dossier de travail : une erreur (fichier encore tenu par un processus arrêté, sous Windows) ne masque
+ * jamais le message de la conversion (délai, résultat refusé) ; le dossier reste alors dans le dossier temporaire.
+ */
+function removeWorkDir(root: string): void {
+  try {
+    rmSync(root, { recursive: true, force: true });
+  } catch {
+    /* laissé au nettoyage du dossier temporaire du système */
+  }
 }
 
 function workDir(): { root: string; profile: string; input: string; output: string } {
@@ -251,7 +268,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
     for (const f of FAMILIES) families[f] = isPdf(join(w.output, PROBES[f].name.replace(/\.[^.]+$/, '.pdf')));
     if (!failure && !FAMILIES.some((f) => families[f])) failure = (r.stderr || r.stdout).trim().split(/\r?\n/).pop() ?? '';
   } finally {
-    rmSync(w.root, { recursive: true, force: true });
+    removeWorkDir(w.root);
   }
   const ok = FAMILIES.filter((f) => families[f]);
   const missing = FAMILIES.filter((f) => !families[f]);
@@ -309,6 +326,6 @@ export async function convertFile(exe: string, source: string, target: string, w
     if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size });
     return readFileSync(expected);
   } finally {
-    rmSync(w.root, { recursive: true, force: true });
+    removeWorkDir(w.root);
   }
 }

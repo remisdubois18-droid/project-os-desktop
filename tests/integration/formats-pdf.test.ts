@@ -4,8 +4,8 @@
  * isolée, contrôle du résultat, écriture hors de l'espace), jamais une conversion réelle ; comportement sans
  * convertisseur prouvé (refus expliqué, rien d'écrit).
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { converterLimits, CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
@@ -133,11 +133,18 @@ describe('FMT-4 : aperçu fidèle', () => {
   it('PDF d’une version produit dans le dossier temporaire du système (jamais l’espace), remplacé à chaque aperçu ; sans convertisseur : refus (formats:pdf:preview)', async () => {
     const documentId = await importDoc('texte/note.docx', 'Note');
     const a = await app.call('documents.previewPdf', { documentId });
-    expect(a).toMatchObject({ version: 1, converter: 'LibreOffice 24.8.0.1', path: join(temp, 'project-os-apercus', `${documentId}-v1.pdf`) });
+    expect(a).toMatchObject({ version: 1, converter: 'LibreOffice 24.8.0.1' });
+    // MC10-L-1 : dossier privé de la session (0700), fichier 0600.
+    const previews = dirname(a.path);
+    expect(dirname(previews)).toBe(temp);
+    expect(basename(previews)).toMatch(/^project-os-apercus-/);
+    expect(basename(a.path)).toBe(`${documentId}-v1.pdf`);
+    expect(statSync(previews).mode & 0o777).toBe(0o700);
+    expect(statSync(a.path).mode & 0o777).toBe(0o600);
     expect(readFileSync(a.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const b = await app.call('documents.previewPdf', { documentId });
     expect(b.path).toBe(a.path);
-    expect(readdirSync(join(temp, 'project-os-apercus'))).toEqual([`${documentId}-v1.pdf`]);
+    expect(readdirSync(previews)).toEqual([`${documentId}-v1.pdf`]);
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
     process.env[CONVERTER_ENV] = 'none';
     await app.call('documents.converterStatus', { refresh: true });
