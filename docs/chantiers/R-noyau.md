@@ -312,3 +312,23 @@ réservée au propriétaire.
   enregistrement du gestionnaire et e2e ; la migration de chaque export revient à son responsable.
   **Choix réversible, à revoir** : sous Linux, confirmation par l'application (la fenêtre GTK ou le portail ne
   garantissent pas la question).
+- 2026-09-30T17:35Z — **Vérifié** : `npm run verify` sortie 0 sur `9fe9bd7` (fusion de la coordination `09cba6d` comprise ;
+  chevauchements « aucun chevauchement trouvé » ; Vitest 164 fichiers, 1923 tests réussis, 8 ignorés ; e2e 76 réussis,
+  1 ignoré).
+
+## Compte rendu d'étape (2026-09-30T17:35Z) — mission non terminée, en attente des réponses R-1 à R-6
+
+| Lot | UC | État | Fichiers | Vérification |
+|---|---|---|---|---|
+| R1 EC-14 | UC-21 | service fait ; interface bloquée (R-1) | `src/backend/modules/core/history.ts` | `tests/integration/history-amont.test.ts` |
+| R2 CH-12, CH-15 | transversal | fait | `src/core/domain/text.ts`, `studio/editing.ts`, `meetings/similarity.ts`, `meetings/config.ts`, `studio/ModulesEditor.tsx`, `portfolio/workload.ts`, `portfolio/service.ts` | `tests/unit/text-normalisation.test.ts` (équivalence) |
+| R3 EC-51 | UC-25, UC-27, UC-03 | aide et gestionnaire faits ; enregistrement bloqué (R-6) | `src/backend/util/export-target.ts`, `src/main/shell-handlers.ts` | `tests/unit/save-dialog-*.test.ts` |
+| R4 EC-19 | UC-21 | cache fait ; temps « à froid » dépendant de R-5 | `src/backend/modules/portfolio/service.ts`, `scripts/bench/**` | `tests/integration/portfolio-bench.test.ts` ; mesures Node et Electron ci-dessus |
+| R5 EC-55 | UC-19, UC-18 | capture et comparaison faites ; affichage bloqué (R-2) | `src/core/finance/budget.ts`, `src/backend/modules/core/baselines.ts` | `tests/integration/baselines-cost.test.ts` |
+| R6 EC-45 | UC-06 | UTF-16 de bout en bout fait ; lectures faites ; branchement bloqué (R-3) | `src/core/imports/{vcard,mpx,mspdi,formats-extra}.ts`, `src/backend/modules/imports/service.ts` | `tests/integration/imports-utf16.test.ts`, `tests/unit/imports-formats-extra.test.ts` |
+| R7 UC09.roles | UC-09 | ADR-R7 proposée ; aucun code (R-4) | cette fiche | — |
+
+**Limites** : aucun UC n'est déclaré « vérifié » par ce compte rendu (interfaces manquantes pour R1, R3, R5, R6 ;
+seuil de 200 ms dépassé à froid pour R4) ; rien n'est vérifié sous Windows (fenêtres natives d'enregistrement,
+mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.mjs`). Aucune dépendance nouvelle.
+**Questions ouvertes** : R-1 à R-6 (coordination).
