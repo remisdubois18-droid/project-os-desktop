@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`), puis le 2026-09-29 (vers 22:2xZ) après vos décisions R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur), R-36 (extension qui écrit et accède au réseau : un avertissement suffit) et R-37 (nouvel installateur de recette) (rapports `reponses/REP-20260929-2215-R-35.md`, `-R-36.md`, `-R-37.md`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`), puis le 2026-09-29 (vers 22:2xZ) après vos décisions R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur), R-36 (extension qui écrit et accède au réseau : un avertissement suffit) et R-37 (nouvel installateur de recette) (rapports `reponses/REP-20260929-2215-R-35.md`, `-R-36.md`, `-R-37.md`), puis le 2026-09-30 (vers 12:5xZ) après vos choix sur les précisions de R-35, sur R-38 et sur M-8 (rapports `reponses/REP-20260930-1255-R-35.md`, `-R-38.md`, `-M-8.md`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -590,9 +590,46 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   déploiement payant (R-33) ; moteur de transcription locale non inclus (R-34 : après votre choix).
   Rapport : `reponses/REP-20260929-2215-R-37.md`.
 
+### R-35 (précisions du 2026-09-30) — Partage des enregistrements : qui choisit, qui reçoit, arrêt, retrait — **confirmé**
+- **Q1** : **le responsable de l'espace autorise** le partage pour l'équipe, puis **la personne qui a enregistré
+  choisit** à chaque réunion ; portée de l'autorisation **paramétrable** (« cela peut être les futurs, ancien, ou encore
+  choisir un enregistrement unique tout doit être paramétrable ») ; **arrêt et suppression des copies partout : l'auteur
+  ou le responsable**.
+- **Q2** : copie **seulement aux personnes qui peuvent voir le projet** de la réunion ; perte du droit : **copie retirée
+  de leur poste, annoncé**.
+- **Q3** : transcription non partagée : **citation gardée sur le poste**, mention « issue d'un enregistrement non
+  partagé » chez les autres ; **lignes d'historique des enregistrements retirées de l'historique commun**.
+- **Q4** : **deux choix** à l'arrêt : « Arrêter » ou « Arrêter et faire supprimer les copies reçues ».
+- **Q5** : retrait de l'accord après un partage : **plus de nouveau partage ; copies signalées « accord retiré » ;
+  suppression partout proposée à l'auteur**.
+- **Conséquence à connaître** : l'enregistrement d'une personne absente ou partie ne peut être partagé par personne
+  d'autre (le responsable peut seulement arrêter ou faire supprimer). **Recommandation de la coordination** (pas une
+  décision) : faire valider Q2, Q4 et Q5 par votre délégué à la protection des données avant toute mise en service.
+- **Travaux** : K révise l'ADR-K8 et M écrit sa partie selon ces choix ; nouvelle revue ; contrat ; code.
+  Rapport : `reponses/REP-20260930-1255-R-35.md`.
+
+### R-38 — Clôture de la mission 2 du chantier G — **confirmé, sous condition**
+- **Confirmé** : la mission 2 de G (packs d'éléments, EC-39) est close **dès que ses suites mineures (LG5) sont
+  vérifiées et intégrées** par la coordination ; périmètre de la mission seulement (forme de R-32) ; Windows non
+  vérifié ; limites gardées dans `ECARTS.md`. **Condition non remplie au 2026-09-30 vers 12:55Z.**
+  Rapport : `reponses/REP-20260930-1255-R-38.md`.
+
+### M-8 — Mesure Windows de la transcription locale (R-34) — **confirmé**
+- **Confirmé** : mesure sur **votre PC personnel** ; **corpus mixte** (un vrai enregistrement d'environ 30 min, avec
+  l'accord des personnes et une transcription de référence tapée à la main, un corpus public si sa licence le permet, les
+  voix de synthèse de la trousse) ; mesure lancée par **une session Claude Code sur ce PC, limitée au dossier des
+  résultats** ; **huggingface.co et alphacephei.com ouverts** aux sessions Cloud (réglage que vous faites dans les
+  réglages réseau de l'environnement).
+- **Écart avec R-34 précisée, choisi par vous** : poste non garanti représentatif, un seul enregistrement réel ; le
+  rapport de M le dira. Restent à vous, au moment de la mesure : relire et transmettre les résultats ; installer ou non
+  le runtime Visual C++ si la trousse le demande.
+- **Travaux** : M prépare le mode d'emploi de la session locale et adapte la trousse au corpus mixte ; vérification
+  ciblée de la coordination ; remise de la trousse.
+  Rapport : `reponses/REP-20260930-1255-M-8.md`.
+
 ## Questions de suivi ouvertes (à préciser par vous)
 
-État au 2026-09-29 (vers 22:2xZ) : **une précision non bloquante** demandée : **R-35, qui choisit** le partage de
+État au 2026-09-30 (vers 12:5xZ) : **aucune question de suivi ouverte** (R-35 précisée, R-38 et M-8 répondues). État au 2026-09-29 (vers 22:2xZ) : **une précision non bloquante** demandée : **R-35, qui choisit** le partage de
 l'audio et des transcriptions (la personne qui enregistre, le responsable de l'espace, ou les deux). Rien n'est
 partagé d'ici là (valeur par défaut).
 
@@ -613,7 +650,7 @@ Restent aussi à traiter avec vous (hors questions) : déploiements payants, com
 valider par un professionnel du droit, R-25), accès à des données réelles ; avant la diffusion : nom définitif et
 signature de l'installateur (R-24).
 
-**Questions de suivi présentées le 2026-09-30** (revue de l'ADR-K8, `docs/chantiers/controle/revues/2026-09-30-revue-ADR-K8.md` ;
+**Questions de suivi présentées le 2026-09-30 — toutes répondues le 2026-09-30 vers 12:50Z** (R-35 précisions, R-38 et M-8 : sections ci-dessus) ; texte d'origine gardé pour l'historique (revue de l'ADR-K8, `docs/chantiers/controle/revues/2026-09-30-revue-ADR-K8.md` ;
 aucune n'est tranchée par la coordination ; rien n'est partagé d'ici là) :
 - **R-35 / Q1, qui choisit** (précision déjà demandée), avec trois compléments : seulement l'auteur de l'enregistrement ou
   toute personne qui peut modifier la réunion ; qui peut arrêter un partage ou faire supprimer les copies partout ; si le
