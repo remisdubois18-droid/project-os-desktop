@@ -108,6 +108,20 @@
 - Réponse en vigueur : LIV-20260930-2130-Q (coordination, `REP-20260930-2130-MC11`, choix réversible) : option (a), QA-05 retenue et livrée à R ; test réécrit sur le cas résiduel (UTF-16 LE sans BOM à majorité cyrillique, MC11-R-8)
 - Historique des réponses : aucune
 
+### Q-6 — Anomalie QA-06 : « phases.assignRole » absente du catalogue des droits
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7ecc59a — 2026-09-30T23:37Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-06 (docs/qualite/ANOMALIES.md) et la livrez-vous à K (précision de `phases.assignRole` au catalogue : écriture, portée projet, comme prévu par l'ADR-R7) ? »
+- Contexte : un responsable du projet est refusé « sur l'espace » ; seule méthode sous la règle par défaut (`tests/unit/access.test.ts`, information) ; preuve `tests/qualite/roles-projet-equipe.spec.ts` (QA-06, témoin réussi) ; gravité majeure.
+- Options : (a) livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
@@ -170,3 +184,13 @@
   réussis, 29 ignorés ; 89 e2e réussis) ; `node scripts/controle/check-overlaps.mjs --chantier Q` : 0 bloquant nouveau,
   0 bloquant connu, 42 « à examiner » (signes « UC partagé » attendus pour Q, CH-41) ; verdict « vérification
   incomplète » dû seulement aux chantiers clos A à J et CTRL (aucune base commune, branches absentes).
+- 2026-09-30T23:33Z : **LIV-20260930-2345-Q reçu** (revue MC12-Q : levée). Assemblage `7ecc59a` fusionné. Fait : MC12-Q-2 (le
+  parcours à deux instances arbitre par l'écran `ConflictsSection` ; texte « aucun écran d'arbitrage » rectifié) ;
+  MC12-Q-1 (attendu de QA-05 précisé, quatre vérifications, rejouée avec `QA_PREUVE=1` : trois écarts restent).
+- 2026-09-30T23:37Z : **passage 7** (`7ecc59a`) : rôles de projet à deux postes : réplication A → B réussie ; **QA-06** (majeure :
+  `phases.assignRole` hors catalogue des droits, un responsable de projet refusé) ; demande Q-6. Aides : lancement du
+  point factorisé dans `tests/qualite/aides.ts` (`startPoint`, `BOOT`).
+- 2026-09-30T23:46Z : avant poussée : `npm run verify` vert sur `7ecc59a` + travaux de Q (2 157 tests unitaires et d'intégration
+  réussis, 29 ignorés ; 89 e2e) ; `check-overlaps --chantier Q` : 0 bloquant nouveau ou connu, 42 « à examiner »
+  (CH-41, accepté), « vérification incomplète » due aux seuls chantiers clos sans branche. Suite Q avec trousseau :
+  parcours réussis ; échecs attendus QA-04, QA-05, QA-06.
