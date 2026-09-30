@@ -256,6 +256,24 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### R-7 — Export de `publishWithoutReplace` (`src/backend/util/files.ts`) pour `writeExportFile` (revue MC10, mineur)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-09-30T19:31Z (heure réelle, `date -u`)
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination exporte-t-elle `publishWithoutReplace(temp, target)` de `src/backend/util/files.ts`
+  (fonction privée utilisée par `copyFileAtomic`), pour que `writeExportFile` publie sans jamais remplacer quand le
+  remplacement n'est pas confirmé ? »
+- Contexte : revue du moment C (mineur) : entre le contrôle d'existence et le renommage de `writeFileAtomic`, un fichier
+  apparu par un autre programme serait remplacé. Le fermer sans cette fonction exigerait d'en recopier la logique (seconde
+  implémentation). La fenêtre reste documentée dans `export-target.ts`.
+- Options : (a) export de la fonction (recommandé) ; (b) option `noReplace` dans `writeFileAtomic`.
+- Bloqué : la fermeture de cette fenêtre.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -437,3 +455,20 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 `shell.chooseSaveTarget`, rôles de projet et `phases.assignRole`) ; acceptation des lignes hors fichiers
 (`shell/index.ts`, `core/handlers.ts`, `SimulationPanel.tsx`) ; catalogue des droits par K (`shell.chooseSaveTarget`,
 `phases.assignRole`) ; signaler à M `connectors/files.ts:107` (UTF-16 BE). **Questions ouvertes** : aucune de R.
+- 2026-09-30T19:25Z (heure réelle) — **LIV-20260930-1940-R reçu** : revue du moment C de `84952df` levée sous réserves.
+- 2026-09-30T19:31Z — **Correction MC10-R-3 (horodatage)** : plusieurs heures de ce journal ont été estimées au lieu d'être
+  lues (`date -u`) ; seules les heures des commits font foi : `7f3abd9` 15:15Z (accusé), `766a6a7` R1 service,
+  `4f52046` R2, `8151ee2` R5 capture, `1156497` R6 UTF-16, `aa0cdaa` R6 lectures, puis R4, R3 (`9fe9bd7` 15:55Z,
+  `2f39ff3` 16:02Z, `84952df` 16:12Z), `89711af` 18:50Z (R-5, QA-01/02 ; titre du commit « R5-cockpit » : lire R4),
+  `298428d` 18:52Z (R1), `d6262f8` 18:54Z (R5), `63ec851` 19:04Z (R6), `d103f53` 19:25Z (R7). Les lignes datées
+  « 17:35Z » à « 21:00Z » ci-dessus ont été écrites avant ces commits et leurs heures sont fausses ; leur contenu
+  (fait, vérifié) reste exact, prouvé par les commits cités. Désormais : heure lue par `date -u` au moment d'écrire.
+- 2026-09-30T19:31Z — **Réserves MC10 traitées** : **R-1** `parseMspdi` : entité numérique hors d'Unicode → erreur
+  lisible « XML de projet illisible : caractère codé hors d'Unicode », plus d'exception (test) ; **R-2** lecture vCard
+  linéaire (morceaux joints une fois, nature quoted-printable établie une fois), texte borné à 20 Mo (refus lisible) ;
+  test de temps sur plus de 2 Mo (< 2 s ; l'ancienne lecture, mesurée sur le même texte : 62 s) ; **R-6**
+  `baselines.compare` : budget rendu seulement si l'appel imbriqué `finance.budget` est permis au compte (dispatcher),
+  sinon `budget: null`, `budgetCaptured` inchangé (gestionnaire `src/backend/modules/core/handlers.ts`, fichier de la
+  coordination, annoncé) ; test en espace d'équipe ; **R-3** ci-dessus ; **mineurs** : test « mesure non configurée
+  capturée comme `null`, jamais 0 » (mutation M12) ; fenêtre de `writeExportFile` documentée, demande R-7.
+- 2026-09-30T19:37Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1945 réussis, 8 ignorés ; e2e 81 réussis ; aucun chevauchement).
