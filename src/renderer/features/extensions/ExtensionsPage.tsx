@@ -149,7 +149,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
             {ext.contributions.map((c) => (
               <tr key={`${c.version}-${c.contributionId}`}>
                 <td>
-                  <strong>{c.method ? `${c.name} ${c.method.version}` : (c.template?.name ?? c.name)}</strong>
+                  <strong>{c.method ? `${c.name} ${c.method.version}` : c.pack ? `${c.name} ${c.pack.version}` : (c.template?.name ?? c.name)}</strong>
                   {c.method && (
                     <div className="small muted">
                       Clé <code>{c.method.key}</code> · {c.method.projectCount} projet(s)
@@ -160,6 +160,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
                 <td>
                   {c.method && METHOD_STATUS_LABELS[c.method.status]}
                   {c.template && (!c.template.exists ? 'Absent de l’espace' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque')}
+                  {c.pack && (c.pack.exists ? 'Dans la bibliothèque des packs (reste si l’extension est désactivée ou désinstallée)' : 'Absent de la bibliothèque des packs')}
                   {c.disabledByExtension && <div className="small muted">mis hors service par la désactivation</div>}
                 </td>
                 <td className="small">

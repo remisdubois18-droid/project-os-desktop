@@ -669,6 +669,26 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
     await expect(app.call('extensions.run', { id: ID })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
+  it('X4, « Désactivation » : coupée pendant une suite d’écritures — arrêtée, aucune écriture partielle (propositions entières ou absentes)', async () => {
+    await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
+    const out: Reply[] = [];
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      out.push((await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Avant', fields: { priorite: 'haute' } })) as Reply);
+      await app.call('extensions.disable', { id: ID, reason: 'coupure' });
+      out.push((await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Après', fields: { priorite: 'haute' } })) as Reply);
+      return null;
+    };
+    const r = await app.call('extensions.run', { id: ID });
+    await host.programDone;
+    expect(r.run.outcome).toBe('stopped');
+    expect(out[0]).toMatchObject({ ok: true });
+    expect(out[1]).toMatchObject({ ok: false });
+    const list = await app.call('proposals.list', { projectId: p1 });
+    expect(list.map((p) => [p.payload.title, p.payload.fields])).toEqual([['Avant', { priorite: 'haute' }]]);
+    expect((await app.call('items.list', { projectId: p1 })).map((i) => i.title).sort()).toEqual(['Action 1', 'Décision 1']);
+  });
+
   it('épuisement : limite d’appels atteinte, exécution arrêtée, propositions bornées', async () => {
     await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
     host.program = async (ctx) => {
