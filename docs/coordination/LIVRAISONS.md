@@ -1273,3 +1273,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - **2000-K, -N** (information) : tests passés à `env.makeApp` par le correctif Windows du propriétaire (`6a5e0db`) ; ne plus créer `new BackendApp` directement.
 - **2130-K, -O, -P, -M, -R, -L, -Q, -N, -G, -S** : intégration dans `c893e7b` (dix chantiers, `npm run verify` : 2120 tests, 89 e2e, sortie 0), suites des revues `revues/2026-09-30-moment-C-MC11-*.md`, réponses `REP-20260930-2130-MC11`. Textes : `scratchpad/gen/mc13/liv/*.txt` de la session de coordination.
 - Tous les déclencheurs ont été tirés vers 21:38Z, avec `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
+- **2150-S** : rectificatif sur l'UTF-16 (l'import lit l'UTF-16 avec marque, et sans marque quand le motif est net).
+- **2200-N** : suites de la revue indépendante de X4 (X4-1 à X4-4, X4-11).
+- **2210-L** : branchement des formats du lot R6 dans la liste agrégée (NOUVEAU-V7-09).
+- Déclencheurs tirés (21:41Z, 21:50Z, 21:58Z), `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
