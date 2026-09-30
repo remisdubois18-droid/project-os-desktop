@@ -2,13 +2,13 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+| Fonction | État (source : `STATUS.md`, commit `7ecc59a`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | **Non disponible pour l’utilisateur** — `STATUS.md` : « en développement (C1, C2, C3 intégrés ; C4 à C7 non commencés) » ; écran « Point de synchronisation » présent, mais aucun écran pour rejoindre un espace ; réplication testée seulement sur serveur simulé |
-| Point de synchronisation hébergé sur ce poste (chantier O) | Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) ; vérifié sous Linux par l’e2e `hosting.spec.ts` (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
-| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; **« Rejoindre une équipe » : seuls les refus sont montrés**, aucun « Rejoindre » réussi à l’écran ; Windows non vérifié |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : aucun « Rejoindre » réussi à l’écran, fichiers non synchronisés |
+| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; vérifié sous Linux par l’e2e `hosting.spec.ts` (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
+| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; **« Rejoindre une équipe » : seuls les refus sont montrés**, aucun « Rejoindre » réussi à l’écran ; Windows non vérifié |
 
 ## Mode individuel (par défaut)
 
@@ -56,8 +56,8 @@ sans droit de lecture : aucun projet visible).
 
 ## Travailler à plusieurs postes — non disponible de bout en bout
 
-> Les écrans ci-dessous ont été intégrés le 2026-09-30 et ne sont pas encore décrits dans `STATUS.md` (demande S-2).
-> `STATUS.md` décrit UC-42 comme « en développement ». **Rejoindre une équipe depuis un autre PC n’est pas prouvé** :
+> `STATUS.md` décrit UC-42 comme « en développement » : le point sur ce poste (C6) et les assistants d’équipe (C7 (a)
+> à (c)) sont intégrés. **Rejoindre une équipe depuis un autre PC n’est pas prouvé** :
 > le parcours e2e ne montre que des refus, le coffre du poste étant indisponible dans l’environnement de test. Les
 > fichiers (documents, pièces jointes, enregistrements) ne sont pas synchronisés.
 
@@ -65,7 +65,8 @@ sans droit de lecture : aucun projet visible).
 
 Section **Point sur ce poste** (après le passage en espace d’équipe) : choisissez le **Dossier du point**, puis **Créer
 et démarrer le point**. Le **jeton d’amorçage** n’est affiché **qu’une seule fois** : notez-le, puis **J’ai noté le
-jeton**. Le point écoute seulement sur ce poste (adresse locale). **Arrêter le point**, **Démarrer le point** et
+jeton**. Par défaut, le point écoute seulement sur ce poste (« Joignable depuis » : « ce poste seulement ») ; le choix
+« les autres postes du réseau » exige un certificat et une clé (HTTPS) et n’est pas vérifié hors de ce poste. **Arrêter le point**, **Démarrer le point** et
 **Sauvegarder** (archive du dossier du point) sont disponibles. Le point n’est pas relancé automatiquement au
 démarrage de l’application.
 

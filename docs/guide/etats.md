@@ -1,6 +1,6 @@
 # Annexe — états des cas d’usage repris par le guide
 
-Source : `docs/STATUS.md` au commit `09cba6d` (colonne « État », recopiée sans la modifier). La colonne « Mention du
+Source : `docs/STATUS.md` au commit `7ecc59a` (colonne « État », recopiée sans la modifier). La colonne « Mention du
 guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
 lignes. Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les apports postérieurs ne sont pas vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ».
 
@@ -11,10 +11,10 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | Vérifié sous Linux | [2](02-espace-sauvegarde.md) |
 | UC-04 | Choisir une méthode | vérifié (Linux) | Vérifié sous Linux | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | Vérifié sous Linux (aide contextuelle minimale) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
-| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux ; UTF-16 lu (avec BOM, ou sans BOM au motif net), prouvé hors e2e | [10](10-import.md) |
+| UC-06 | Importer un projet | vérifié (Linux) ; formats du lot R6 intégrés (Linux) | Vérifié sous Linux ; formats R6 intégrés ; UTF-16 lu (avec BOM, ou sans BOM au motif net), prouvé hors e2e | [10](10-import.md) |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux, sauf la visibilité selon les droits | [3](03-methodes-studio.md), [4](04-projets-vues.md) |
-| UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), hors rôles | Vérifié sous Linux, sauf les rôles | [5](05-phases-jalons.md) |
+| UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux) hors rôles ; rôles de projet intégrés (Linux) | Vérifié sous Linux ; rôles de projet intégrés | [5](05-phases-jalons.md) |
 | UC-10 | États et transitions | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
 | UC-11 | Règles, calculs, dérogations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
 | UC-12 | Simuler une méthode | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
@@ -24,7 +24,7 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-16 | Actions multi-vues | vérifié (Linux) | Vérifié sous Linux (ouverture d’un export dans Excel ou Calc non vérifiée) | [4](04-projets-vues.md) |
 | UC-17 | Risques | vérifié (Linux), sur méthode configurée | Vérifié sous Linux, **seulement avec une méthode qui l’active** | [6](06-risques-budget.md) |
 | UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | Vérifié sous Linux, **seulement avec une méthode qui l’active** | [6](06-risques-budget.md) |
-| UC-19 | Changement majeur | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
+| UC-19 | Changement majeur | vérifié (Linux) ; coût dans les références intégré (Linux) | Vérifié sous Linux ; coût dans les références intégré | [5](05-phases-jalons.md) |
 | UC-20 | Valider un jalon | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
 | UC-21 | Portefeuille | vérifié (Linux) | Vérifié sous Linux | [7](07-portefeuille.md) |
 | UC-22 | Clôturer et archiver | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
@@ -47,22 +47,23 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-39 | Connecteurs | vérifié (Linux) | Connecteurs par fichiers vérifiés sous Linux ; connecteurs réseau **simulés seulement** | [12](12-connecteurs-assistants.md) |
 | UC-40 | Fournisseurs | intégré (Linux) | Intégré sous Linux ; coffre réel et fournisseurs réels non vérifiés | [12](12-connecteurs-assistants.md) |
 | UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
-| UC-42 | Collaboration multi-postes | en développement (C1, C2, C3 intégrés ; C4 à C7 non commencés) | **Non disponible** pour l’utilisateur : réplication testée sur serveur simulé, aucun écran pour rejoindre un espace | [13](13-comptes-equipe.md) |
+| UC-42 | Collaboration multi-postes | en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) | **Non prouvé de bout en bout** pour l’utilisateur : aucun « Rejoindre » réussi à l’écran | [13](13-comptes-equipe.md) |
 
-## Fonctions intégrées le 2026-09-30 au soir, absentes de `STATUS.md`
+## Fonctions intégrées le 2026-09-30 au soir
 
-Ces fonctions sont dans l’assemblage `c893e7b` (revues du moment C : levées sous réserves), mais `STATUS.md` ne les
-décrit pas encore. Le guide n’invente aucun état : il les marque « non encore inscrit dans `STATUS.md` », cite le
-parcours e2e et les limites des fiches (demande S-2).
+Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-2) ; la coordination les y a inscrites
+(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `7ecc59a` :
 
-| Fonction | Chantier | Preuve à l’écran | Limites écrites | Chapitre |
-|---|---|---|---|---|
-| Messagerie IMAP/SMTP | M | e2e `connectors-mail.spec.ts` : création du compte seulement | Serveurs simulés ; TLS, OAuth, pièces jointes non faits ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
-| Connecteur CalDAV | M | aucune (état « testé sur serveur simulé » affiché par l’écran « Fournisseurs ») | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
-| Assistant sur une réunion source | M | e2e `providers-meeting-source.spec.ts` | Serveur d’assistant simulé | [12](12-connecteurs-assistants.md) |
-| Point de synchronisation sur ce poste | O | e2e `hosting.spec.ts` (point réel, 127.0.0.1) | Windows, conteneur, systemd réels non vérifiés | [13](13-comptes-equipe.md) |
-| Mise en place de l’équipe, jetons, révocation | P | e2e `team-setup.spec.ts` | Coffre indisponible en test ; « Rejoindre » réussi non exercé ; Windows non vérifié | [13](13-comptes-equipe.md) |
-| Rôles de projet (UC-09) | R | e2e `phase-roles.spec.ts` (sans capture) | Information seulement, aucun droit ; Windows non vérifié | [5](05-phases-jalons.md) |
+| Fonction | Chantier | État dans `STATUS.md` | Preuve à l’écran | Limites écrites | Chapitre |
+|---|---|---|---|---|---|
+| Messagerie IMAP/SMTP | M | UC-40 « intégré (Linux) » | e2e `connectors-mail.spec.ts` : création du compte et refus sans coffre | Serveurs simulés ; TLS exigé, jamais essayé avec un vrai serveur ; OAuth, pièces jointes non faits | [12](12-connecteurs-assistants.md) |
+| Connecteur CalDAV | M | UC-40 « intégré (Linux) » | aucune | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Assistant sur une réunion source | M | UC-41 « intégré (Linux) » (QA-04) | e2e `providers-meeting-source.spec.ts` | Serveur d’assistant simulé ; Ollama non vérifié | [12](12-connecteurs-assistants.md) |
+| Point de synchronisation sur ce poste | O | UC-42 « C6 intégré » | e2e `hosting.spec.ts` | Écoute sur ce poste par défaut ; Windows, conteneur, systemd réels non vérifiés | [13](13-comptes-equipe.md) |
+| Mise en place de l’équipe, jetons, révocation | P | UC-42 « C7 (a) à (c) intégrés » | e2e `team-setup.spec.ts` | « Rejoindre » réussi non exercé ; Windows non vérifié | [13](13-comptes-equipe.md) |
+| Rôles de projet | R | UC-09 « rôles de projet intégrés (Linux) » | e2e `phase-roles.spec.ts` (sans capture) | Information seulement, aucun droit | [5](05-phases-jalons.md) |
+| Coût dans les références | R | UC-19 « coût dans les références intégré (Linux) » | e2e `baselines-cost.spec.ts` | Seulement avec le module Finances configuré | [5](05-phases-jalons.md) |
+| Formats d’import `.vcf`, `.mpx`, MSPDI | R | UC-06 « formats du lot R6 intégrés (Linux) » | e2e `imports-formats-extra.spec.ts` (MPX) | — | [10](10-import.md) |
 
 ## Parcours transversaux (`STATUS.md`)
 
@@ -77,7 +78,7 @@ parcours e2e et les limites des fiches (demande S-2).
 ## Contradictions relevées dans `STATUS.md` (demande S-1)
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
-commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis cette version. Le point 10 (UTF-16) :
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `7ecc59a`). Le point 10 (UTF-16) :
 voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
@@ -100,7 +101,7 @@ que la coordination corrige.
    chantier E est intégré (UC-18).
 8. **Tranche T2** : « hors jalons, faute de type jalon fourni », alors que la méthode fournie « par phases » et UC-15
    citent le prochain jalon issu des phases.
-9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `09cba6d` (voir la fiche S,
+9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `7ecc59a` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
-    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » en cours de correction (QA-03).
+    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » corrigée (QA-03, `f8de8b3`).
