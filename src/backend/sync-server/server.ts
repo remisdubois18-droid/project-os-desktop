@@ -114,7 +114,7 @@ export function pruneFailures(failures: Map<string, number[]>, now: number, wind
   }
 }
 
-type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken';
+type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken' | 'leave';
 const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'account' | 'bootstrap' }[] = [
   { path: '/v1/register', method: 'POST', name: 'register', who: 'account' },
   { path: '/v1/ops', method: 'POST', name: 'push', who: 'account' },
@@ -122,6 +122,7 @@ const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'acc
   { path: '/v1/snapshot', method: 'GET', name: 'snapshot', who: 'account' },
   { path: '/v1/tokens', method: 'POST', name: 'issueToken', who: 'bootstrap' },
   { path: '/v1/tokens/revoke', method: 'POST', name: 'revokeToken', who: 'bootstrap' },
+  { path: '/v1/leave', method: 'POST', name: 'leave', who: 'account' },
 ];
 
 /** Route du protocole (méthode exacte si elle existe, sinon la première du chemin, pour répondre 405). */
@@ -151,6 +152,13 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     if (recent.length >= maxFailed) {
       send(res, 429, { error: 'too_many_attempts', message: 'Trop d’essais d’authentification refusés : réessayez plus tard.' });
       return;
+    }
+    // Identité du point, sans jeton (C7 (d), ADR-K10) : protocole et identité seulement, aucune donnée ; jamais comptée
+    // comme un essai d'authentification.
+    if ((req.url ?? '/').split('?')[0] === '/v1/identity') {
+      if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+      if (!opts.authority) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
+      return send(res, 200, { protocol: SYNC_PROTOCOL, pointId: opts.authority.pointId });
     }
     const auth = req.headers.authorization ?? '';
     const m = /^Bearer (.+)$/.exec(auth);
@@ -264,6 +272,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return void reply(a.issueToken(body));
         case 'revokeToken':
           return void reply(a.revokeToken(body));
+        case 'leave':
+          return void reply(a.leave(account!, body));
       }
     });
   };

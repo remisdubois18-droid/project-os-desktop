@@ -218,6 +218,16 @@ export const syncParams = {
     /** Empreinte du certificat du point (voir `sync.configure`). */
     certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
   }),
+  /**
+   * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
+   * envoi) ; jeton et nœud reliés de nouveau, sans réinscription. Identité différente : refus (rejoindre de nouveau).
+   */
+  'sync.movePoint': z.strictObject({ url: z.string().trim().min(1).max(500), profile: z.enum(SYNC_HOSTING_PROFILES).optional() }),
+  /**
+   * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;
+   * opérations non envoyées gardées et présentées ; retour au mode individuel possible ensuite.
+   */
+  'sync.leave': z.strictObject({ confirm: z.literal(true) }),
   /** Conflits de synchronisation de ce poste (C4), ouverts par défaut, les plus récents d'abord. */
   'sync.conflicts': z.union([noParams, z.strictObject({ state: z.enum(['open', 'resolved']).optional(), limit: z.number().int().min(1).max(500).optional() })]),
   /**
@@ -261,6 +271,8 @@ export interface SyncResults {
   'sync.journal': SyncJournal;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
+  'sync.movePoint': SyncStatus;
+  'sync.leave': { status: SyncStatus; message: string };
   'sync.conflicts': SyncConflict[];
   'sync.resolveConflict': SyncConflict;
 }

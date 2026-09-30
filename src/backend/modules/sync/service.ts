@@ -30,6 +30,7 @@ import {
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
   pushResponseSchema,
+  identityResponseSchema,
   receive,
   registerResponseSchema,
   SYNC_PROTOCOL,
@@ -685,6 +686,7 @@ export class SyncService {
     this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since }), originOf(p.url)!));
     this.nodeCache = null;
     this.s.tx(() => {
+      if (r.pointId) this.stateSet('point_id', r.pointId);
       if (lastSeq === null) this.stateSet('last_seq', String(r.seq));
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
@@ -978,6 +980,79 @@ export class SyncService {
       return { ok: true, data: null } as ApiResponse;
     }
     return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+  }
+
+  /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
+  private async identityAt(url: string): Promise<string | null> {
+    const target = `${url}/v1/identity`;
+    const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+    try {
+      const res = await boundedFetch(via, { method: 'GET', url: target, headers: { accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 4096 });
+      if (res.status !== 200) return null;
+      const body = identityResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
+      return body.success && body.data.protocol === SYNC_PROTOCOL ? body.data.pointId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Point déménagé (C7 (d), ADR-K10) : l'identité du point est lue à la nouvelle adresse **sans jeton** ; égale à celle
+   * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
+   * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
+   */
+  async movePoint(url: string, profile?: SyncHostingProfile): Promise<SyncStatus> {
+    this.requireTeam();
+    const current = this.point();
+    if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
+    const check = checkPointEndpoint(url);
+    if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
+    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url));
+    if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
+    const found = await this.identityAt(check.url);
+    if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
+    if (found !== known) {
+      throw new PosError('VALIDATION', 'La nouvelle adresse est un autre point (identité différente) : rien n’est changé, aucun jeton n’y est envoyé. Pour un point créé depuis une archive, rejoignez l’espace de nouveau.');
+    }
+    const oldOrigin = originOf(current.url);
+    const newOrigin = originOf(check.url)!;
+    const token = this.readSecret(this.secretKey);
+    const node = this.readSecret(this.nodeKey);
+    this.configure(check.url, profile ?? current.profile);
+    // Jeton et nœud reliés à la nouvelle origine (même point : vérifié ci-dessus).
+    for (const [key, stored] of [[this.secretKey, token], [this.nodeKey, node]] as const) {
+      if (typeof stored !== 'string') continue;
+      const bound = readBoundSecret(stored, oldOrigin);
+      if (bound.state === 'ok') this.secrets.set(key, bindSecret(bound.secret, newOrigin));
+    }
+    this.s.tx(() => this.stateSet('point_id', found));
+    this.nodeCache = null;
+    return this.status();
+  }
+
+  /**
+   * Sortie de ce poste (C7 (e), ADR-K10) : le point détache le nœud (s'il répond), puis nœud, jeton et adresse sont
+   * effacés ici ; les opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues.
+   */
+  async leave(): Promise<{ status: SyncStatus; message: string }> {
+    this.requireTeam();
+    const node = this.node();
+    let told = 'aucun nœud à détacher';
+    if (node.state === 'registered' && node.node) {
+      try {
+        const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
+        told = res.status === 200 ? 'nœud détaché au point' : `le point n’a pas détaché le nœud (HTTP ${res.status})`;
+      } catch (e) {
+        told = `le point n’a pas été prévenu (${PosError.is(e) ? e.message : 'erreur de connexion'}) : son administrateur peut révoquer le jeton de ce compte`;
+      }
+    }
+    const waiting = this.s.tx(() => {
+      const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id')`);
+      return n;
+    });
+    this.forget();
+    return { status: this.status(), message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal.` };
   }
 
   /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */

@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
@@ -62,8 +62,10 @@ export interface SyncAuthority {
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
-  /** Identité du point (C7 (d)), rendue par `/v1/health`. */
+  /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
+  /** Sortie d'un poste (C7 (e)) : nœud détaché de son compte. */
+  leave(account: AuthorityAccount, body: unknown): Promise<{ node: string; left: boolean }>;
   /** Contenus (C5, ADR-K8) : dépôt, lecture ou état, décidés pour le compte du jeton au moment de la demande. */
   content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply>;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
@@ -170,7 +172,7 @@ export class PointAuthority implements SyncAuthority {
       const f = this.readTokens();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
       this.writeTokens(f);
-      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId(), replicated: replicatedFingerprints(this.db, this.app.modules) };
+      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId(), replicated: replicatedFingerprints(this.db, this.app.modules), pointId: this.pointId };
     });
   }
 
@@ -402,6 +404,21 @@ export class PointAuthority implements SyncAuthority {
       if (method === 'HEAD') return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': readable } };
       this.contents.recordDelivery(sha256, readable, account.accountId);
       return { status: 200, bytes: Buffer.from(stored.data), headers: { 'x-pos-project': readable } };
+    });
+  }
+
+  /**
+   * Sortie d'un poste (C7 (e), ADR-K10) : son nœud n'est plus attribué (ses opérations suivantes sont refusées « nœud non
+   * attribué ») ; seul le compte à qui le nœud est attribué peut le détacher. L'historique reçu de ce poste est gardé.
+   */
+  leave(account: AuthorityAccount, body: unknown): Promise<{ node: string; left: boolean }> {
+    return this.exclusive(() => {
+      const { node } = leaveRequestSchema.parse(body);
+      const f = this.readTokens();
+      const before = f.nodes.length;
+      f.nodes = f.nodes.filter((n) => !(n.node === node && n.accountId === account.accountId));
+      if (f.nodes.length !== before) this.writeTokens(f);
+      return { node, left: f.nodes.length !== before };
     });
   }
 
