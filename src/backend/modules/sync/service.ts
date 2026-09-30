@@ -1042,7 +1042,24 @@ export class SyncService {
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
-        told = res.status === 200 ? 'nœud détaché au point' : `le point n’a pas détaché le nœud (HTTP ${res.status})`;
+        // Réponse lue (revue MC11-K-4) : `left: false` = le point n'avait pas ce nœud attribué à ce compte.
+        let left: boolean | null = null;
+        if (res.status === 200) {
+          try {
+            const body = JSON.parse(new TextDecoder().decode(res.body)) as { left?: unknown };
+            left = typeof body.left === 'boolean' ? body.left : null;
+          } catch {
+            left = null;
+          }
+        }
+        told =
+          res.status !== 200
+            ? `le point n’a pas détaché le nœud (HTTP ${res.status})`
+            : left === true
+              ? 'nœud détaché au point'
+              : left === false
+                ? 'le point n’avait pas ce nœud attribué à ce compte (rien à détacher)'
+                : 'réponse du point illisible : détachement du nœud non confirmé';
       } catch (e) {
         told = `le point n’a pas été prévenu (${PosError.is(e) ? e.message : 'erreur de connexion'}) : son administrateur peut révoquer le jeton de ce compte`;
       }
@@ -1256,7 +1273,14 @@ export class SyncService {
     this.requireTeam();
     const res = await this.pointRequest('POST', '/v1/tokens/revoke', bootstrapToken, { accountId });
     if (res.status !== 200) throw this.pointError(res.status, res.body);
-    return { accountId, revoked: true };
+    // Réponse du point lue (MC11-P-3) : `revoked: false` quand aucun jeton de ce compte n'était actif.
+    let revoked = false;
+    try {
+      revoked = (JSON.parse(new TextDecoder().decode(res.body)) as { revoked?: unknown }).revoked === true;
+    } catch {
+      throw new PosError('VALIDATION', 'Réponse du point illisible : révocation non confirmée.');
+    }
+    return { accountId, revoked };
   }
 
 }
