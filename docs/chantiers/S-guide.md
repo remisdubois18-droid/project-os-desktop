@@ -150,3 +150,6 @@
   MSPDI (UC-06, chap. 10) ; MC12-S-2 : QA-03 « corrigée (`f8de8b3`) » ; MC12-S-3 : écoute du point « par défaut sur ce
   poste », « les autres postes du réseau » en HTTPS non vérifié ; MC12-S-4 : « TLS exigé, jamais essayé avec un vrai
   serveur » ; référence des états du guide passée à `7ecc59a`.
+- 2026-09-30T23:40Z : **vérifié** sur `7ecc59a` + guide : `npm run verify` code 0 (2157 tests, 29 ignorés ; 89 e2e,
+  1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides (100 images WebP, 2,63 Mio) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale sur la dernière intégration avant la remise.
