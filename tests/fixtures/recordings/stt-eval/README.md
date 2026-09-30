@@ -23,8 +23,9 @@ python3 -m venv venv && ./venv/bin/pip install sherpa-onnx==1.13.8 numpy soundfi
 ```
 
 **Mesure sous Windows** (précision R-34 du 2026-09-29) : trousse `windows/` (mode d'emploi `windows/LISEZMOI.md`),
-qui réutilise `build_corpus.py`, les fonctions de `run_model.py` (construction, décodage, découpage `vad_segments`) et
-la normalisation de `score.py`. Les mesures Linux ci-dessus restent une première mesure.
+qui réutilise `build_corpus.py`, les fonctions de `run_model.py` (construction, décodage, découpage `vad_segments` et
+`vad_segments_flux`), la normalisation de `score.py` et `reechantillonnage.py` (lecture en flux et rééchantillonnage
+filtré vers 16 kHz, utilisé aussi par `run_model.load` et `build_corpus.py` depuis la revue de la trousse, TW-10). Les mesures Linux ci-dessus restent une première mesure.
 
 Outils de mesure seulement : sherpa-onnx (Apache-2.0), numpy (BSD-3-Clause), soundfile (BSD-3-Clause), installés hors
 du dépôt ; aucune dépendance du produit.
