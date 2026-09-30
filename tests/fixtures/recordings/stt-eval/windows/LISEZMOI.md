@@ -17,7 +17,7 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
   **`travail\prive`**. Le fichier de résultats (`travail\resultats`) ne contient **que des chiffres et la description
   du poste** (processeur, mémoire, version de Windows…), jamais d'audio ni de texte transcrit, ni le nom du poste, de
   l'utilisateur ou de vos fichiers. Un contrôle refuse d'écrire les résultats si une suite de 4 mots d'une référence ou
-  d'un texte produit s'y trouvait. **Relisez-le avant de le transmettre.**
+  d'un texte produit s'y trouvait (partout, sauf la description du poste). **Relisez-le avant de le transmettre.**
 - **N'ouvrez que `travail\resultats`** (et ne faites ouvrir que lui à une session Claude Code qui tournerait sur ce
   poste) : jamais `enregistrements` ni `travail\prive`. Aucun texte transcrit n'est affiché dans la fenêtre.
 - **Aucune protection de Windows n'est désactivée ni contournée** (voir « Avant de commencer »).
@@ -26,7 +26,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
   câble débranché, Windows n'en a plus) ; si une connexion vers `1.1.1.1:443`, `8.8.8.8:53` ou `9.9.9.9:443` aboutit
   (sans envoyer de données) ; si le mandataire réglé sur le poste répond (même par un refus, par exemple une demande
   d'identification) ; si une requête HTTPS vers `github.com` obtient une réponse. Si l'un de ces essais réussit, la mesure
-  ne démarre pas (ou s'interrompt), et la fenêtre nomme la connexion en cause. Un mandataire décrit par un fichier de
+  ne démarre pas (ou s'interrompt), et la fenêtre dit quels essais ont réussi ; au démarrage, sous Windows, elle nomme
+  aussi la carte réseau qui porte la route par défaut. Un mandataire décrit par un fichier de
   configuration automatique (PAC) n'est pas lu : la route par défaut le couvre. Une carte réseau virtuelle (VPN,
   machine virtuelle) peut garder une route : déconnectez le VPN ou désactivez cette carte le temps de la mesure. Pendant la
   mesure, la trousse relève en plus toute connexion ouverte par les moteurs.
@@ -79,8 +80,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    OGG, MP3. Un enregistrement WebM de Project OS doit d'abord être converti (par exemple exporté en WAV depuis un
    logiciel audio que vous avez déjà) ; sans référence, un enregistrement sert seulement à la vitesse et à la mémoire.
    Si vous en ajoutez ou en changez plus tard, les mesures déjà faites sont **refaites automatiquement**.
-3. **Préparer (accès direct à Internet)** : la préparation a besoin d'un accès **direct** à Internet (sans mandataire
-   qui demande une identification, par exemple le réseau domestique ou un partage de connexion) ; le téléchargement de
+3. **Préparer (accès direct à Internet)** : la préparation a besoin d'un accès **direct** à Internet, **sans mandataire**
+   (par exemple le réseau domestique ou un partage de connexion) ; le téléchargement de
    Python (`curl.exe`) ne lit pas les réglages de mandataire de Windows. Double-cliquez sur `windows\1-preparer.cmd`. Il télécharge Python (paquet officiel
    sans installation), les paquets de mesure, les moteurs, les modèles, les voix de synthèse, en **contrôlant
    l'empreinte** de chaque fichier ; puis il reconstruit le corpus de synthèse de la mesure Linux. Un fichier qui
@@ -90,8 +91,8 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    brancher le poste sur secteur.
 5. **Mesurer** : double-cliquez sur `windows\2-mesurer.cmd`. Il vérifie d'abord que le réseau est coupé, puis pose
    quatre questions (configuration, applications ouvertes, Project OS ouvert, mode d'alimentation), puis prépare les
-   extraits (quelques minutes avec des enregistrements longs). **Ne touchez à rien tant que la fenêtre affiche « ne
-   touchez à rien »** (réactivité au repos, deux fois 60 s). Ensuite, le poste peut rester sans surveillance.
+   extraits (quelques minutes avec des enregistrements longs). **Ne touchez à rien entre le message « ne touchez à rien »
+   et le message « vous pouvez reprendre le poste »** (réactivité au repos, deux fois 60 s). Ensuite, le poste peut rester sans surveillance.
    - **Arrêter** : fermez la fenêtre (ou Ctrl+C). **Reprendre** : relancez `2-mesurer.cmd` ; ce qui est déjà mesuré dans
      les mêmes conditions est gardé, le reste est fait.
    - **Refaire un candidat** (par exemple après l'installation du runtime Visual C++) : ouvrez le dossier `windows` dans
