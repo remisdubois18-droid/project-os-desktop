@@ -98,6 +98,8 @@ LIMITES = [
     "incertitude des longs enregistrements : tirage de blocs d'un même enregistrement (intra-enregistrement)",
     "réseau : preuve par coupure contrôlée avant chaque exécution et par relevé des sockets des moteurs toutes les 0,25 s",
     "charge des autres processus pendant la passe B : la sonde de réactivité elle-même y compte (même biais pour tous les candidats)",
+    "réseau : un mandataire décrit par un fichier de configuration automatique (PAC) n'est pas lu ; la route par défaut le couvre",
+    "trou de surveillance (plus de 5 s entre deux relevés) : relevé à part, sans invalider l'exécution (pagination possible sous forte charge mémoire)",
 ]
 
 
@@ -129,14 +131,15 @@ def etat_reseau() -> dict:
     - une requête HTTPS vers github.com obtient une réponse ou un certificat (même refusé)."""
     essais = {}
     locale = None
-    try:
-        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        u.connect(("192.0.2.1", 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
-        locale = u.getsockname()[0]
-        u.close()
-        essais["route par défaut"] = True
-    except OSError:
-        essais["route par défaut"] = False
+    for famille, cible_doc, nom in ((socket.AF_INET, "192.0.2.1", "route par défaut"), (socket.AF_INET6, "2001:db8::1", "route par défaut IPv6")):
+        try:
+            u = socket.socket(famille, socket.SOCK_DGRAM)
+            u.connect((cible_doc, 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
+            locale = locale or u.getsockname()[0]
+            u.close()
+            essais[nom] = True
+        except OSError:
+            essais[nom] = False
     for hote, port in (("1.1.1.1", 443), ("8.8.8.8", 53), ("9.9.9.9", 443)):
         try:
             socket.create_connection((hote, port), timeout=3).close()
@@ -150,9 +153,9 @@ def etat_reseau() -> dict:
             continue
         cible = urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
         try:
-            socket.create_connection((cible.hostname, cible.port or 8080), timeout=3).close()
+            socket.create_connection((cible.hostname, cible.port or (443 if cible.scheme == "https" else 80)), timeout=3).close()
             essais[f"mandataire {schema} joignable"] = True
-        except (OSError, TypeError):
+        except (OSError, TypeError, ValueError):  # réglage de port invalide : non joignable (TW3-2)
             essais[f"mandataire {schema} joignable"] = False
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler(mandataires))
@@ -169,7 +172,7 @@ def etat_reseau() -> dict:
         essais["https github.com"] = True
     except OSError as e:
         essais["https github.com"] = "Tunnel connection failed" in str(e)
-    return {"coupe": not any(essais.values()), "essais": essais, "interface": _interface(locale) if locale else None}
+    return {"coupe": not any(essais.values()), "essais": essais, "interface": _interface(locale) if locale else None, "reussis": [k for k, v in essais.items() if v]}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -352,6 +355,7 @@ def executer(c: dict, fils: int, basse: bool, segs: list[dict], cle: str, config
     if len(hyps) < len(segs) and echeance is None:
         erreurs.append(f"{len(segs) - len(hyps)} extrait(s) sans texte produit")
     veille = sum(m["veille_s"] for m in mesures)
+    trous = sum(m["suspension_soupconnee_s"] for m in mesures)
     if veille > VEILLE_MAX_S:
         erreurs.append(f"mise en veille ou suspension du poste pendant l'exécution ({veille:.0f} s) : passage invalide")
     duree = sum(m["duree_s"] for m in mesures)
@@ -361,6 +365,8 @@ def executer(c: dict, fils: int, basse: bool, segs: list[dict], cle: str, config
         "priorite": "basse" if basse else "normale",
         "valide": veille <= VEILLE_MAX_S and not erreurs,
         "veille_s": round(veille, 1),
+        # Trous de plus de 5 s entre deux relevés sans écart des horloges : pagination probable, relevée sans invalider (TW3-4).
+        "suspension_soupconnee_s": round(trous, 1),
         "audio_s": round(audio_traite if echeance is not None else audio, 1),
         "chargement_s": round(chargement, 2),
         "calcul_s": round(calcul, 1),
@@ -472,21 +478,18 @@ def _quadrigrammes(texte: str) -> set:
     return {" ".join(mots[i : i + 4]) for i in range(len(mots) - 3) if not all(m.isdigit() for m in mots[i : i + 4])}
 
 
-# Champs écrits par la trousse elle-même (libellés, limites, messages, description du poste, licences, réponses aux
-# questions) : jamais issus d'un texte de réunion, donc hors de la comparaison du garde-fou (TW2-2). Les clés de ces
-# sous-arbres et de tous les dictionnaires sont aussi des libellés de la trousse.
-CHAMPS_FIXES = {
-    "limites", "erreurs", "avertissements", "note", "libelle", "poste", "preparation", "configuration", "reseau",
-    "reseau_au_demarrage", "reseau_moteur", "instructions_whispercpp", "corpus", "trousse", "contexte", "mode", "date",
-}
+# Seule la description du poste est hors de la comparaison du garde-fou ; tout le reste (clés comprises) est comparé,
+# après soustraction des suites de 4 mots des textes fixes de la trousse (TW2-2, TW3-1).
+CHAMPS_FIXES = {"poste"}  # description du système (noms de processeur, d'antivirus, de carte graphique…), TW3-1
 
 
 def _textes_libres(valeur, cle: str = "") -> list[str]:
-    """Chaînes des champs libres des résultats (hors `CHAMPS_FIXES`)."""
+    """Chaînes des résultats, clés comprises (hors `CHAMPS_FIXES`) ; les textes fixes de la trousse sont soustraits
+    ensuite, suite par suite (TW3-1)."""
     if cle in CHAMPS_FIXES:
         return []
     if isinstance(valeur, dict):
-        return [t for k, v in valeur.items() for t in _textes_libres(v, k)]
+        return [t for k, v in valeur.items() for t in [k, *_textes_libres(v, k)]]
     if isinstance(valeur, list):
         return [t for v in valeur for t in _textes_libres(v, cle)]
     return [valeur] if isinstance(valeur, str) else []
@@ -501,9 +504,10 @@ def _quadrigrammes_trousse() -> set:
 
 
 def verifier_sans_texte(res: dict, textes: list[str]) -> None:
-    """Garde-fou R-31 (TW-11, TW2-2) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et B) ne
-    doit figurer dans les **champs libres** des résultats (toutes les positions, par intersection d'ensembles). Les
-    textes fixes de la trousse sont exclus de la comparaison : une réunion qui emploie les mêmes mots ne bloque pas."""
+    """Garde-fou R-31 (TW-11, TW2-2, TW3-1) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et
+    B) ne doit figurer dans les résultats, clés comprises, description du poste exceptée (toutes les positions, par
+    intersection d'ensembles). Les suites des textes fixes de la trousse sont soustraites : une réunion qui emploie les
+    mêmes mots ne bloque pas."""
     libres = set()
     for t in _textes_libres(res):
         libres |= _quadrigrammes(t)
@@ -553,7 +557,7 @@ def main() -> None:
     # Réseau d'abord (TW-14) : inutile de répondre aux questions si la mesure ne peut pas commencer.
     reseau = etat_reseau()
     if not reseau["coupe"] and not a.reseau_autorise:
-        dire("Le réseau semble actif (Wi-Fi, câble, mandataire ou carte réseau virtuelle" + (f" : « {reseau['interface']} »" if reseau.get("interface") else "") + "). Coupez-le, puis relancez « 2-mesurer ».")
+        dire("Le réseau semble actif (" + ", ".join(reseau["reussis"]) + ")" + (f" ; carte réseau qui porte la route : « {reseau['interface']} »" if reseau.get("interface") else "") + ". Coupez-le, puis relancez « 2-mesurer ».")
         sys.exit(2)
     dire(f"Réseau : {'coupé' if reseau['coupe'] else 'ACTIF (essai : la preuve hors ligne manque)'}")
     reponses = {"configuration": a.config or "autre"}
@@ -621,7 +625,7 @@ def main() -> None:
             dire("  (mesure précédente périmée ou invalide : refaite)")
         net = etat_reseau()
         if not net["coupe"] and not a.reseau_autorise:
-            dire("Le réseau est redevenu actif : mesure interrompue (rien n'est enregistré pour cette exécution). Coupez-le puis relancez.")
+            dire("Le réseau est redevenu actif (" + ", ".join(net["reussis"]) + ") : mesure interrompue (rien n'est enregistré pour cette exécution). Coupez-le puis relancez.")
             sys.exit(2)
         if net["coupe"] != contexte["reseau_coupe"]:
             contexte = contexte | {"reseau_coupe": net["coupe"]}
@@ -636,6 +640,7 @@ def main() -> None:
     for rep in range(1, passages + 1):
         dire(f"Sonde au repos (passage {rep}, 60 s) — ne touchez à rien.")
         faire(f"sonde-repos-r{rep}", ctx([], 0, "normale"), lambda: sonde_repos(config, rep, 60) | {"valide": True})
+    dire("Mesure au repos terminée : vous pouvez reprendre le poste (travail bureautique ordinaire).")
     for rep in range(1, passages + 1):
         ordre = choisis if rep % 2 == 1 else list(reversed(choisis))  # ordre alterné (TW-9)
         for cid in ordre:
