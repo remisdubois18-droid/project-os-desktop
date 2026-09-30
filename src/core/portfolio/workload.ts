@@ -11,6 +11,7 @@ import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
+import { foldText } from '../domain/text';
 import { computeWorkload, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount } from '../finance';
 
 export interface WorkloadProjectInput {
@@ -29,10 +30,7 @@ interface Acc {
 
 /** Forme de comparaison d'un nom : sans accents, sans casse, espaces réduits (pour signaler, jamais pour additionner). */
 export function nameKey(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  return foldText(name)
     .replace(/\s+/g, ' ')
     .trim();
 }

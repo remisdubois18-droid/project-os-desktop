@@ -70,6 +70,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
 import { writeLibraryPackage } from './docx';
 import { MAX_DOCUMENT_BYTES } from './package';
+import { readerFor } from './readers';
 
 export const DOCUMENT_ENTITY = 'document';
 export const TEMPLATE_ENTITY = 'document_template';
@@ -1168,10 +1169,34 @@ export class DocumentService {
   /** Texte d'un fichier pour la recherche (formats connus) ; vide sinon. */
   private textOf(path: string): string {
     try {
+      // Mission 4 de L (FMT-6) : formats importés comme pièce, lus par un lecteur en lecture seule.
+      const reader = readerFor(path);
+      if (reader) return reader.paragraphs(path).filter((t) => t.trim() !== '').join('\n');
       return adapterFor(path).read(path).text;
     } catch {
       return '';
     }
+  }
+
+  /**
+   * Aperçu du texte d'une version de document (mission 4 de L) : paragraphes lus par l'adaptateur de son format ou par
+   * un lecteur en lecture seule ; format sans lecture : refus expliqué.
+   */
+  previewFile(documentId: string, versionId?: string): { version: number; fileName: string; paragraphs: string[] } {
+    const v = this.versionFile(documentId, versionId);
+    const reader = readerFor(v.fileName);
+    let paragraphs: string[];
+    if (reader) paragraphs = reader.paragraphs(v.path);
+    else {
+      let adapter;
+      try {
+        adapter = adapterFor(v.fileName);
+      } catch {
+        throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Formats pris en charge »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
+      }
+      paragraphs = adapter.read(v.path).text.split('\n');
+    }
+    return { version: v.version, fileName: v.fileName, paragraphs };
   }
 
   generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined }): {
@@ -1419,6 +1444,19 @@ export class DocumentService {
       if (r) out.push(r);
     }
     return out;
+  }
+
+  /**
+   * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
+   * mission 4 de L) : lecture seule, jamais la copie de travail.
+   */
+  versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string } {
+    const rows = this.versionRows(documentId);
+    this.docContext(documentId);
+    const r = versionId ? rows.find((x) => x.id === versionId) : rows[rows.length - 1];
+    if (!r) throw new PosError(versionId ? 'NOT_FOUND' : 'VALIDATION', versionId ? 'Version introuvable.' : 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.', { versionId });
+    const { path } = this.pathToOpen(documentId, r.id);
+    return { path, version: r.version, fileName: r.file_name };
   }
 
   pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {

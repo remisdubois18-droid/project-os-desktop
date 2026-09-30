@@ -20,6 +20,17 @@ param([switch]$SansInstallateur)
 $ErrorActionPreference = 'Stop'
 $racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 Set-Location $racine
+# Une session ouverte avant l'installation de Node peut avoir un PATH ancien.
+$nodeInstalle = Join-Path $env:ProgramFiles 'nodejs'
+if ((-not (Get-Command npm -ErrorAction SilentlyContinue)) -and (Test-Path (Join-Path $nodeInstalle 'npm.cmd'))) {
+  $env:PATH = "$nodeInstalle;$env:PATH"
+}
+# Les essais HTTPS et de sauvegarde utilisent les outils livrés avec Git pour Windows.
+$gitCommande = Get-Command git -ErrorAction SilentlyContinue
+if ($gitCommande) {
+  $gitOutils = Join-Path (Split-Path (Split-Path $gitCommande.Source -Parent) -Parent) 'usr\bin'
+  if (Test-Path (Join-Path $gitOutils 'openssl.exe')) { $env:PATH = "$gitOutils;$env:PATH" }
+}
 $rapport = Join-Path $racine 'verification-windows.txt'
 $resultats = New-Object System.Collections.Generic.List[string]
 
@@ -77,7 +88,7 @@ if (-not $SansInstallateur) {
     $setup = Get-ChildItem (Join-Path $racine 'release') -Filter 'Project-OS-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $setup) { throw 'installateur introuvable dans release\' }
     Ecrire "Installateur : $($setup.Name) ($([math]::Round($setup.Length / 1MB)) Mo)"
-    $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+    $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "l'installateur a renvoyé $($p.ExitCode)" }
     $script:exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $script:exe) { throw 'application installée introuvable' }

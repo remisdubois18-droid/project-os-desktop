@@ -33,15 +33,36 @@ export const toEvent = (r: EventRow): HistoryEvent => ({
   correlationId: r.correlation_id,
 });
 
+/** Paramètres de lecture ; `includeIncomingLinks` n'a d'effet qu'avec `projectId` (EC-14, lot R1). */
+export interface HistoryListParams {
+  projectId?: string | undefined;
+  entityId?: string | undefined;
+  limit?: number | undefined;
+  beforeSeq?: number | undefined;
+  /**
+   * Ajoute aux événements du projet ceux des liens d'autres projets qui le visent (`data.toProjectId`, écrit par
+   * `links.create` et `links.delete`) : une dépendance entre projets apparaît aussi dans l'historique du projet amont,
+   * sans second événement stocké. L'événement garde son `projectId` (celui du projet aval, propriétaire du lien) ; le
+   * filtre des droits (`filterResult`) le traite donc comme un événement de ce projet-là.
+   */
+  includeIncomingLinks?: boolean | undefined;
+}
+
 export class HistoryService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  list(params: { projectId?: string | undefined; entityId?: string | undefined; limit?: number | undefined; beforeSeq?: number | undefined } = {}): HistoryEvent[] {
+  list(params: HistoryListParams = {}): HistoryEvent[] {
+    const incoming = params.includeIncomingLinks === true && params.projectId !== undefined;
     return this.s.db
       .all<EventRow>(
         `SELECT * FROM events
-         WHERE (? IS NULL OR project_id = ?) AND (? IS NULL OR entity_id = ?) AND (? IS NULL OR seq < ?)
+         WHERE (? IS NULL OR project_id = ?
+                OR (? = 1 AND entity_kind = 'link' AND project_id <> ? AND json_extract(data, '$.toProjectId') = ?))
+           AND (? IS NULL OR entity_id = ?) AND (? IS NULL OR seq < ?)
          ORDER BY seq DESC LIMIT ?`,
+        params.projectId ?? null,
+        params.projectId ?? null,
+        incoming ? 1 : 0,
         params.projectId ?? null,
         params.projectId ?? null,
         params.entityId ?? null,
