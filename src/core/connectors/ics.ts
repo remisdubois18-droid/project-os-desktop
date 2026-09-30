@@ -107,3 +107,239 @@ export function unfoldIcs(text: string): string[] {
     .split('\r\n')
     .filter((l) => l !== '');
 }
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Lecture d'un agenda iCalendar (mission 4, CalDAV et import `.ics`) : sans dépendance, bornée, jamais exécutée.      */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+/** Événement lu (VEVENT). Les dates sont gardées telles qu'écrites (jour civil de la valeur ; heure si elle existe). */
+export interface ParsedEvent {
+  uid: string;
+  summary: string;
+  description: string;
+  /** Jour de début (AAAA-MM-JJ) tel qu'écrit dans la valeur (fuseau `TZID` ou UTC non converti, limite écrite). */
+  date: string;
+  /** Heure de début (HH:MM), `null` pour un événement « journée entière ». */
+  time: string | null;
+  /** `TZID` de la date de début, `UTC` pour une valeur en `Z`, `null` pour une date ou une heure flottante. */
+  timeZone: string | null;
+  /** Jour de fin exclusif pour une date, ou jour de fin pour une date-heure ; `null` si absent. */
+  endDate: string | null;
+  sequence: number;
+  status: string | null;
+  categories: string[];
+  lastModified: string | null;
+  /** Règle de récurrence présente : seule la première occurrence est lue (limite écrite). */
+  recurring: boolean;
+}
+
+export interface IcsParseResult {
+  calendarName: string | null;
+  events: ParsedEvent[];
+  /** Problèmes lisibles (ligne, cause) ; un événement illisible est ignoré, jamais deviné. */
+  problems: string[];
+}
+
+/** Bornes de lecture (fichier d'échange) : au-delà, la lecture s'arrête avec un message. */
+export const ICS_MAX_EVENTS = 5000;
+export const ICS_MAX_LINE = 10_000;
+
+/** Échappement inverse d'une valeur TEXT (RFC 5545 §3.3.11). */
+export function unescapeText(value: string): string {
+  return value.replace(/\\([\\;,nN])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c));
+}
+
+/** Découpe d'une valeur TEXT à plusieurs éléments (`CATEGORIES`) sur les virgules non échappées. */
+function splitList(value: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i]!;
+    if (c === '\\' && i + 1 < value.length) {
+      cur += c + value[i + 1];
+      i++;
+    } else if (c === ',') {
+      out.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  out.push(cur);
+  return out.map(unescapeText).map((s) => s.trim()).filter((s) => s !== '');
+}
+
+interface ContentLine {
+  name: string;
+  params: Record<string, string>;
+  value: string;
+}
+
+/** Ligne de contenu `NOM;PARAM=valeur;…:valeur` (paramètres entre guillemets permis). `null` si illisible. */
+function parseLine(line: string): ContentLine | null {
+  let i = 0;
+  let inQuote = false;
+  let colon = -1;
+  for (; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') inQuote = !inQuote;
+    else if (c === ':' && !inQuote) {
+      colon = i;
+      break;
+    }
+  }
+  if (colon < 1) return null;
+  const head = line.slice(0, colon);
+  const parts: string[] = [];
+  let cur = '';
+  inQuote = false;
+  for (const c of head) {
+    if (c === '"') inQuote = !inQuote;
+    if (c === ';' && !inQuote) {
+      parts.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  parts.push(cur);
+  const name = parts[0]!.toUpperCase();
+  if (!/^[A-Z0-9-]+$/.test(name)) return null;
+  const params: Record<string, string> = {};
+  for (const p of parts.slice(1)) {
+    const eq = p.indexOf('=');
+    if (eq > 0) params[p.slice(0, eq).toUpperCase()] = p.slice(eq + 1).replace(/^"|"$/g, '');
+  }
+  return { name, params, value: line.slice(colon + 1) };
+}
+
+/** Valeur DATE ou DATE-TIME → jour, heure et fuseau. `null` si illisible. */
+function parseDateValue(l: ContentLine): { date: string; time: string | null; timeZone: string | null } | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(l.value.trim());
+  if (!m) return null;
+  const [, y, mo, d, h, mi, , z] = m;
+  const date = `${y}-${mo}-${d}`;
+  const ref = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(ref.getTime()) || ref.toISOString().slice(0, 10) !== date) return null;
+  if (l.params.VALUE === 'DATE' || h === undefined) return { date, time: null, timeZone: null };
+  if (Number(h) > 23 || Number(mi) > 59) return null;
+  return { date, time: `${h}:${mi}`, timeZone: z ? 'UTC' : (l.params.TZID ?? null) };
+}
+
+/** Horodatage `AAAAMMJJTHHMMSSZ` → ISO ; `null` sinon. */
+function parseStamp(value: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(value.trim());
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!));
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Lecture d'un fichier ICS : lignes dépliées (CRLF ou LF, suivi d'une espace ou d'une tabulation), composants VEVENT
+ * (les VTIMEZONE, VALARM et autres sont ignorés), valeurs TEXT déséchappées. Un événement sans `UID` ou sans `DTSTART`
+ * lisible est ignoré avec un problème nommé ; rien n'est deviné. Récurrences : première occurrence seulement.
+ */
+export function parseIcs(text: string): IcsParseResult {
+  const problems: string[] = [];
+  const events: ParsedEvent[] = [];
+  let calendarName: string | null = null;
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const stack: string[] = [];
+  let cur: Partial<ParsedEvent> & { line?: number; badStart?: boolean } | null = null;
+  let sawCalendar = false;
+  for (let n = 0; n < lines.length; n++) {
+    const raw = lines[n]!;
+    if (raw.trim() === '') continue;
+    if (raw.length > ICS_MAX_LINE) {
+      problems.push(`Ligne ${n + 1} : trop longue (plus de ${ICS_MAX_LINE} caractères), ignorée.`);
+      continue;
+    }
+    const l = parseLine(raw);
+    if (!l) {
+      problems.push(`Ligne ${n + 1} : illisible, ignorée.`);
+      continue;
+    }
+    if (l.name === 'BEGIN') {
+      const comp = l.value.trim().toUpperCase();
+      stack.push(comp);
+      if (comp === 'VCALENDAR') sawCalendar = true;
+      if (comp === 'VEVENT' && stack.length === 2 && stack[0] === 'VCALENDAR') {
+        if (events.length >= ICS_MAX_EVENTS) {
+          problems.push(`Plus de ${ICS_MAX_EVENTS} événements : lecture arrêtée.`);
+          break;
+        }
+        cur = { line: n + 1, summary: '', description: '', categories: [], sequence: 0, status: null, lastModified: null, recurring: false, endDate: null };
+      }
+      continue;
+    }
+    if (l.name === 'END') {
+      const comp = l.value.trim().toUpperCase();
+      if (stack[stack.length - 1] !== comp) {
+        problems.push(`Ligne ${n + 1} : fin de « ${comp} » inattendue.`);
+        continue;
+      }
+      stack.pop();
+      if (comp === 'VEVENT' && cur && stack.length === 1) {
+        if (!cur.uid) problems.push(`Événement de la ligne ${cur.line} : sans identifiant (UID), ignoré.`);
+        else if (!cur.date) problems.push(`Événement « ${cur.uid} » : date de début absente ou illisible, ignoré.`);
+        else events.push(cur as ParsedEvent);
+        cur = null;
+      }
+      continue;
+    }
+    if (stack.length === 1 && stack[0] === 'VCALENDAR' && (l.name === 'X-WR-CALNAME' || l.name === 'NAME')) {
+      calendarName ??= unescapeText(l.value);
+      continue;
+    }
+    if (!cur || stack.length !== 2) continue; // propriétés des autres composants (VTIMEZONE, VALARM…) : ignorées
+    switch (l.name) {
+      case 'UID':
+        cur.uid = l.value.trim();
+        break;
+      case 'SUMMARY':
+        cur.summary = unescapeText(l.value);
+        break;
+      case 'DESCRIPTION':
+        cur.description = unescapeText(l.value);
+        break;
+      case 'DTSTART': {
+        const d = parseDateValue(l);
+        if (d) Object.assign(cur, d);
+        else problems.push(`Ligne ${n + 1} : date de début illisible (« ${l.value.slice(0, 40)} »).`);
+        break;
+      }
+      case 'DTEND': {
+        const d = parseDateValue(l);
+        cur.endDate = d ? d.date : null;
+        break;
+      }
+      case 'SEQUENCE':
+        cur.sequence = /^\d{1,9}$/.test(l.value.trim()) ? Number(l.value.trim()) : 0;
+        break;
+      case 'STATUS':
+        cur.status = l.value.trim().toUpperCase();
+        break;
+      case 'CATEGORIES':
+        cur.categories = [...(cur.categories ?? []), ...splitList(l.value)];
+        break;
+      case 'LAST-MODIFIED':
+        cur.lastModified = parseStamp(l.value);
+        break;
+      case 'RRULE':
+      case 'RDATE':
+        cur.recurring = true;
+        break;
+      default:
+        break;
+    }
+  }
+  if (!sawCalendar) problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
+  else if (stack.length) problems.push('Fichier incomplet : un composant n’est pas fermé (END manquant).');
+  if (events.some((e) => e.recurring)) problems.push('Événements récurrents : seule la première occurrence est lue.');
+  const seen = new Set<string>();
+  const unique = events.filter((e) => {
+    if (seen.has(e.uid)) {
+      problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
+      return false;
+    }
+    seen.add(e.uid);
+    return true;
+  });
+  return { calendarName, events: unique, problems };
+}
