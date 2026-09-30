@@ -8,11 +8,31 @@
  * - `GET  /v1/snapshot` : archive de sauvegarde de l'espace du point et son numéro d'ordre (état initial d'un poste) ;
  * - `POST /v1/ops` : envoi d'opérations → résultat par opération (appliquée, doublon, refusée) ;
  * - `GET  /v1/ops?after=N` : opérations appliquées par le point après le numéro `N` ;
- * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur.
+ * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur ;
+ * - **décrites, non servies encore** (C5 et ADR-K8) : `PUT /v1/contents/<sha256>` (dépôt d'un contenu, empreinte et
+ *   taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi seulement si la règle d'accès
+ *   du contenu le permet au compte du jeton, au moment de la demande ; 403 droit, 410 retiré), `HEAD
+ *   /v1/contents/<sha256>` (état sans contenu).
  */
 import { z } from 'zod';
 
 const id = z.string().min(1).max(64);
+
+/**
+ * `GET /v1/health` : protocole, état, heure, et **identité du point** (`pointId`, tirée au premier démarrage et gardée
+ * dans le dossier du point) : un poste reconnaît le même point déménagé à une autre adresse (C7 (d)).
+ */
+export const healthResponseSchema = z.strictObject({
+  protocol: z.string(),
+  state: z.string(),
+  time: z.string(),
+  pointId: z.string().max(64).optional(),
+});
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/** Routes de contenus (C5, ADR-K8), décrites dans le contrat ; non servies par ce point tant que C5 n'est pas livré. */
+export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
+export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const syncOperationSchema = z.strictObject({
   id,

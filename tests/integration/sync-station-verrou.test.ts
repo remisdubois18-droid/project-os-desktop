@@ -13,8 +13,8 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** Verrous simulés : nombre d'échecs `EBUSY` à produire pour les chemins qui correspondent. */
-const locks = { rm: 0, rmMatch: /$^/, rename: 0, renameMatch: /$^/ };
-const busy = (path: string) => Object.assign(new Error(`EBUSY: resource busy or locked, '${path}'`), { code: 'EBUSY', path });
+const locks = { rm: 0, rmMatch: /$^/, rename: 0, renameMatch: /$^/, renameCode: 'EBUSY' };
+const busy = (path: string, code = 'EBUSY') => Object.assign(new Error(`${code}: resource busy or locked, '${path}'`), { code, path });
 vi.mock('node:fs', async (orig) => {
   const m = await orig<typeof import('node:fs')>();
   const rm = (p: Parameters<typeof m.rmSync>[0], o?: Parameters<typeof m.rmSync>[1]) => {
@@ -31,7 +31,7 @@ vi.mock('node:fs/promises', async (orig) => {
   const rename = async (a: string, b: string) => {
     if (locks.rename > 0 && locks.renameMatch.test(String(a))) {
       locks.rename -= 1;
-      throw busy(String(a));
+      throw busy(String(a), locks.renameCode);
     }
     return m.rename(a, b);
   };
@@ -58,7 +58,7 @@ beforeAll(async () => {
 });
 afterAll(() => assistant.close());
 afterEach(async () => {
-  Object.assign(locks, { rm: 0, rmMatch: /$^/, rename: 0, renameMatch: /$^/ });
+  Object.assign(locks, { rm: 0, rmMatch: /$^/, rename: 0, renameMatch: /$^/, renameCode: 'EBUSY' });
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
@@ -158,7 +158,7 @@ describe('verrou persistant : message exact, rien de créé (E3b, E3c, Q4, LK5-2
     const { archive } = await origin();
     const pointDir = join(root, 'point');
     Object.assign(locks, { rm: 1000, rmMatch: /[\\/]files[\\/]recordings$/ });
-    await expect(openPointWorkspace(app('Point'), pointDir, archive)).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/verrouillé par un autre programme .*Rien n'a été créé ; réessayez/) });
+    await expect(openPointWorkspace(app('Point'), pointDir, archive)).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/verrouillé par un autre programme .*Rien n'a été créé dans le dossier choisi ; réessayez/) });
     expect(existsSync(join(pointDir, 'espace'))).toBe(false);
     locks.rm = 0;
     const p = app('Point-2');
@@ -189,5 +189,65 @@ describe('verrou persistant : message exact, rien de créé (E3b, E3c, Q4, LK5-2
     await b.call('sync.join', { url, profile: 'poste', token, directory: target });
     await b.call('workspace.close');
     expect(audioBytesIn(target)).toBe(false);
+  });
+});
+
+describe('relance LK6 (LK6-2, LK6-b1, LK6-b3, LK6-b4)', () => {
+  it('Q7b, Q7c : renommage refusé 7 fois (`EPERM`, usuel sous Windows) puis permis : point démarré', async () => {
+    const { archive } = await origin();
+    Object.assign(locks, { rename: 7, renameMatch: /preparation-pos$/, renameCode: 'EPERM' });
+    const p = app('Point');
+    await openPointWorkspace(p, join(root, 'point'), archive);
+    expect(locks.rename).toBe(0);
+  });
+
+  it('S5, S6 (E3d) : verrou sur `files/recordings` puis sur la préparation : deux messages exacts, espace précédent rouvert, puis succès', async () => {
+    const { a, archive, louId } = await origin();
+    const p = app('Point-ancien', OLD_MODULES);
+    await openPointWorkspace(p, join(root, 'point'), archive);
+    const url = await listen(p, join(root, 'point'));
+    await a.call('sync.configure', { url, profile: 'poste' });
+    const token = (await a.call('sync.issueAccountToken', { accountId: louId, bootstrapToken: BOOT })).token;
+    const b = app('Poste-de-Lou');
+    const previous = join(root, 'espaces', 'B-perso');
+    await b.call('workspace.create', { directory: previous, name: 'Personnel' });
+    const target = join(root, 'espaces', 'B');
+    // 1er essai : `files/recordings` et la préparation verrouillés (la préparation reste).
+    Object.assign(locks, { rm: 1000, rmMatch: /(files[\\/]recordings|preparation-pos)$/ });
+    await expect(b.call('sync.join', { url, profile: 'poste', token, directory: target })).rejects.toMatchObject({ message: expect.stringMatching(/^Retrait des données propres au poste impossible .*L’espace ouvert auparavant a été rouvert/) });
+    // 2e essai : la préparation interrompue ne peut pas être nettoyée.
+    await expect(b.call('sync.join', { url, profile: 'poste', token, directory: target })).rejects.toMatchObject({ message: expect.stringMatching(/^Nettoyage d’une préparation interrompue impossible .*rouvert/) });
+    expect(b.requireSession().info.directory).toBe(previous);
+    locks.rm = 0;
+    await b.call('sync.join', { url, profile: 'poste', token, directory: target });
+    expect(existsSync(preparationDirOf(target))).toBe(false);
+  });
+
+  it('LK6-b1 (R1) : ouverture de l’espace rejoint en échec : espace précédent rouvert, emplacement de l’espace rejoint dit', async () => {
+    const { a, archive, louId } = await origin();
+    const p = app('Point');
+    await openPointWorkspace(p, join(root, 'point'), archive);
+    const url = await listen(p, join(root, 'point'));
+    await a.call('sync.configure', { url, profile: 'poste' });
+    const token = (await a.call('sync.issueAccountToken', { accountId: louId, bootstrapToken: BOOT })).token;
+    const b = app('Poste-de-Lou');
+    const previous = join(root, 'espaces', 'B-perso');
+    await b.call('workspace.create', { directory: previous, name: 'Personnel' });
+    const target = join(root, 'espaces', 'B');
+    const call = b.call.bind(b);
+    (b as { call: typeof b.call }).call = ((m: string, params?: { directory?: string }) =>
+      m === 'workspace.open' && params?.directory === target ? Promise.reject(new Error('verrou simulé')) : (call as (m: string, p?: unknown) => Promise<unknown>)(m, params)) as typeof b.call;
+    await expect(call('sync.join', { url, profile: 'poste', token, directory: target })).rejects.toMatchObject({ message: expect.stringMatching(/L’espace rejoint a été créé dans .* mais n’a pas pu être ouvert\. L’espace ouvert auparavant a été rouvert\./) });
+    expect(b.requireSession().info.directory).toBe(previous);
+  });
+
+  it('LK6-b4 (R5) : dossier choisi vide et renommage verrouillé : le dossier vide est rendu ; étape nommée', async () => {
+    const { archive } = await origin();
+    const pointDir = join(root, 'point');
+    mkdirSync(join(pointDir, 'espace'), { recursive: true });
+    Object.assign(locks, { rename: 1000, renameMatch: /preparation-pos$/ });
+    const { restoreWithoutStationData } = await import('../../src/backend/modules/sync/station');
+    await expect(restoreWithoutStationData(app('Point'), archive, join(pointDir, 'espace'), BACKEND_MODULES)).rejects.toMatchObject({ message: expect.stringMatching(/^Renommage de l’espace préparé impossible/) });
+    expect(existsSync(join(pointDir, 'espace'))).toBe(true);
   });
 });

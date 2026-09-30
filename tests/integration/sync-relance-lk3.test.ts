@@ -4,7 +4,7 @@
  * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
  * tests manquants (LK3-5 : L8, L11, L20, K9).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -641,22 +641,62 @@ describe('reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q
   });
 });
 
-describe('deux copies du même espace sur un poste (LK5-1, E9)', () => {
-  it('opérations d’un autre nœud : « ancien nœud », renvoyables, jamais envoyées sous le nouveau nœud', async () => {
+describe('deux copies du même espace sur un poste (LK5-1, LK6-1 : E9, E9f)', () => {
+  it('E9 : chaque copie garde son nœud ; l’opération de B part sous son propre nœud après le `sync.join` de B2', async () => {
     const s = await setup();
     const dirB = s.b.requireSession().info.directory;
     const nodeB1 = (await s.b.call('sync.node')).node!;
     const pending = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Sous N1' });
-    // Le poste rejoint une seconde copie (nouveau nœud N2, même clé du coffre), puis rouvre B.
     const b2 = await s.b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'B2') });
     expect(b2.node).not.toBe(nodeB1);
     await s.b.call('workspace.close');
     await s.b.call('workspace.open', { directory: dirB });
     await s.b.call('access.selectAccount', { accountId: s.louId });
+    expect((await s.b.call('sync.node')).node).toBe(nodeB1);
+    // Synchronisation sans lecture préalable du journal (LK6-2, N1).
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
+    expect(s.p.requireSession().db.get<{ node: string }>('SELECT node FROM sync_authority_log WHERE op LIKE ?', `%${pending.id}%`)!.node).toBe(nodeB1);
+  });
+
+  it('E9f : seconde copie rejointe avec le jeton d’un autre compte : la première garde son jeton et son compte ; `forget` ne touche que sa copie', async () => {
+    const s = await setup();
+    const dirB = s.b.requireSession().info.directory;
+    const pending = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'De Lou sur B' });
+    const tokCamille = (await s.a.call('sync.issueAccountToken', { accountId: s.camilleId, bootstrapToken: BOOT })).token;
+    await s.b.call('sync.join', { url: s.url, profile: 'poste', token: tokCamille, directory: join(root, 'espaces', 'B2') });
+    await s.b.call('access.selectAccount', { accountId: s.camilleId });
+    await s.b.call('sync.forget');
+    await s.b.call('workspace.close');
+    await s.b.call('workspace.open', { directory: dirB });
+    await s.b.call('access.selectAccount', { accountId: s.louId });
+    expect(await s.b.call('sync.status')).toMatchObject({ token: 'ok', node: { state: 'registered' } });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
+    const ev = s.p.requireSession().db.get<{ actor_name: string }>('SELECT actor_name FROM events WHERE entity_id = ? ORDER BY seq LIMIT 1', pending.id)!;
+    expect(ev.actor_name).toBe('Lou');
+  });
+
+  it('copie d’un espace inscrit dans un autre dossier (copie de fichiers) : ni jeton ni nœud repris ; opérations « ancien nœud »', async () => {
+    const s = await setup();
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Avant la copie' });
+    const dirB = s.b.requireSession().info.directory;
+    await s.b.call('workspace.close');
+    const copy = join(root, 'espaces', 'B-copie');
+    cpSync(dirB, copy, { recursive: true });
+    await s.b.call('workspace.open', { directory: copy });
+    await s.b.call('access.selectAccount', { accountId: s.louId });
+    expect(await s.b.call('sync.status')).toMatchObject({ token: 'absent', node: { state: 'not-registered' } });
     const j = await s.b.call('sync.journal');
-    expect(j.entries.find((e) => e.state === 'local' && e.reason === 'old-node')).toMatchObject({ resendable: true });
-    expect(j.counts.pending).toBe(0);
-    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
-    expect(s.p.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', pending.id)).toBeUndefined();
+    expect(j.entries.find((e) => e.reason === 'old-node')).toMatchObject({ resendable: true });
+  });
+});
+
+describe('contrat seul de la vague 7 (C4, C6 (d), C7 (d))', () => {
+  it('`sync.conflicts` publié ; empreinte de certificat refusée tant que l’épinglage n’est pas livré ; identité du point stable', async () => {
+    const s = await setup({ withB: false });
+    expect(await s.a.call('sync.conflicts')).toEqual([]);
+    await expect(s.a.call('sync.configure', { url: s.url, profile: 'poste', certificateSha256: 'a'.repeat(64) })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/Épinglage du certificat/) });
+    const health = (await (await fetch(`${s.url}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } })).json()) as { pointId: string };
+    expect(health.pointId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new PointAuthority(s.p, join(root, 'point')).pointId).toBe(health.pointId);
   });
 });
