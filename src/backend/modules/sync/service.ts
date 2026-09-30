@@ -672,6 +672,7 @@ export class SyncService {
       return { ok: false, message: node.state === 'unreadable' ? 'Coffre du poste illisible : le poste est traité comme non inscrit (file conservée, non envoyée). Réinscrivez ce poste.' : 'Poste non inscrit au point.', sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: null };
     }
     const token = this.tokenFor();
+    this.retireOtherNodes(node.node);
     const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
@@ -865,8 +866,25 @@ export class SyncService {
     return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
   }
 
+  /**
+   * Opérations « à envoyer » saisies sous un autre nœud que celui du coffre (revue LK5-1 : deux copies du même espace
+   * sur un poste partagent la clé du nœud ; la dernière inscription l'emporte) : passées « ancien nœud », renvoyables
+   * sur demande, jamais envoyées en silence sous un autre nœud ni laissées en attente sans motif.
+   */
+  private retireOtherNodes(current: string): void {
+    this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current));
+  }
+
   /** Journal de ce poste, pour la présentation (« écrit localement, non synchronisé », refus, interruptions). */
   journal(limit = 200): SyncJournal {
+    const node = this.node();
+    if (node.state === 'registered' && node.node) {
+      try {
+        this.retireOtherNodes(node.node);
+      } catch {
+        /* espace en lecture seule : présentation telle quelle */
+      }
+    }
     const counts = { open: 0, pending: 0, applied: 0, refused: 0, local: 0, interrupted: 0 } as SyncJournal['counts'];
     for (const r of this.s.db.all<{ state: JournalState; n: number }>('SELECT state, COUNT(*) AS n FROM sync_ops GROUP BY state')) counts[r.state] = r.n;
     const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit);

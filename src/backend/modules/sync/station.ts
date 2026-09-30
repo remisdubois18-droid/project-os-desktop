@@ -74,7 +74,7 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
   for (const name of present) {
     if (!wanted.has(name.toLowerCase())) continue;
-    rmSync(join(paths.files, name), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    rmWithRetry(join(paths.files, name));
     out.fileDirs.push(name);
   }
   return out;
@@ -86,17 +86,44 @@ export function preparationDirOf(directory: string): string {
   return join(dirname(target), `.${basename(target)}.preparation-pos`);
 }
 
+/** Erreurs d'un fichier verrouillé par un autre programme (antivirus, indexation), passagères le plus souvent. */
+const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY']);
+const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
+const ATTEMPTS = 8;
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Suppression avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises visibles et testées). */
+function rmWithRetry(path: string): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      rmSync(path, { recursive: true, force: true });
+      return;
+    } catch (e) {
+      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw e;
+      sleepSync(50 * attempt);
+    }
+  }
+}
+
 async function renameWithRetry(from: string, to: string): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     try {
       await rename(from, to);
       return;
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      if (attempt >= 8 || !(code === 'EBUSY' || code === 'EPERM' || code === 'EACCES')) throw e;
-      await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
+      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw e;
+      await new Promise((r) => setTimeout(r, 50 * attempt));
     }
   }
+}
+
+/** Message exact d'un échec du retrait (revue LK5-2) : fichier verrouillé, rien de créé, nouvel essai possible. */
+function lockedError(e: unknown, what: string): PosError {
+  const detail = (e as { path?: string }).path ? ` (${basename((e as { path: string }).path)})` : '';
+  return new PosError(
+    'UNSUPPORTED',
+    `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n'a été créé ; réessayez dans un moment.`,
+  );
 }
 
 /**
@@ -108,7 +135,11 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
 export async function restoreWithoutStationData(app: BackendApp, archive: string, directory: string, modules: readonly BackendModule[]): Promise<StationRemoval> {
   const target = resolve(directory);
   const prep = preparationDirOf(target);
-  if (existsSync(prep)) rmSync(prep, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  try {
+    if (existsSync(prep)) rmWithRetry(prep);
+  } catch (e) {
+    throw LOCKED.has(codeOf(e)) ? lockedError(e, 'Nettoyage d’une préparation interrompue') : e;
+  }
   try {
     await app.call('backup.restore', { path: archive, directory: prep });
     const removed = removeStationData(prep, modules);
@@ -116,7 +147,11 @@ export async function restoreWithoutStationData(app: BackendApp, archive: string
     await renameWithRetry(prep, target);
     return removed;
   } catch (e) {
-    rmSync(prep, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-    throw e;
+    try {
+      rmWithRetry(prep);
+    } catch {
+      /* préparation retirée au prochain essai ; jamais servie (LK5-5) */
+    }
+    throw !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, 'Retrait des données propres au poste') : e;
   }
 }
