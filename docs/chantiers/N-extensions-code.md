@@ -791,15 +791,33 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   aucun accord donné (`UNSUPPORTED`), **aucun repli** sur l'accord de l'espace (A3L-4). Appliquée par le courtier
   (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
 - **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
-  (à redonner ; l'écran le dit) ; (b) les accords ne sont pas déclarés `stationTables` : le déclencheur de la migration
-  figée `extensions.0002_code` interdit de supprimer un accord, et le retrait générique des données propres au poste
-  les supprime (essai : l'ouverture de l'état initial du point échoue) ; ils sont rendus propres au poste par leur nœud,
-  une copie ailleurs y étant inerte ; (c) aucune méthode `extensions.*` n'est captée (`uncapturedMethods`), les
-  installations restent celles du poste.
+  (à redonner ; l'écran le dit) ; (b) **accords et état des planifications déclarés `stationTables`** (MC10-N-4, choix
+  de la coordination) : jamais copiés vers le point ni vers un poste qui rejoint ; le déclencheur « aucune suppression »
+  de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
+  jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
+  (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
+  (`uncapturedMethods`), les installations restent celles du poste ; (d) chaque exécution garde son nœud
+  (`extension_runs.node`, MC10-N-2) : le rappel réseau R-36 d'une exécution passée ne dépend pas du poste courant.
 - **Contrat** (ajout) : `ExtensionGrant.node`, `ExtensionGrant.onThisStation`.
 - **Interface** : chaque accord en vigueur dit « Propre à ce poste », « Accord de l'espace », ou, s'il est inerte ici,
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
   la permission redevient à accorder.
+
+### Relecture indépendante X4 (agent distinct, 2026-09-30) — constats et suites
+
+| N° | Gravité | Constat (résumé) | Suite |
+|---|---|---|---|
+| RX-1 | réserve | Lancement accepté pendant la fenêtre d'`await` de la désactivation ; exécution non arrêtée | **Corrigé** : extensions « en cours de désactivation » refusées au lancement, arrêt rappelé après ; essai |
+| RX-2 | réserve | Pic mémoire au-delà de 256 Mio entre deux sondages (200 ms) | **Limite écrite** (ligne « Épuisement ») ; plafond dans le moteur à étudier |
+| RX-3 | mineur | Liens de panneau validés sur un accord `data.read` que la version ne demande plus | **Corrigé** (`uiRender`, `panelStillValid`) ; essai |
+| RX-4 | mineur | Lecture en cours remise après un changement de compte | **Corrigé** : résultat retenu (`account`) ; essai |
+| RX-5 | mineur | Adresse résolue et message du système rendus au code | **Corrigé** : texte fermé au code, détail au journal ; essais adaptés (`extensions-x3*.test.ts`) |
+| RX-6 | information | Texte de fin choisi par le code (caractères de contrôle, bidirectionnels) | **Corrigé** : caractères remplacés par « ? » ; essai |
+| RX-7 | mineur | Limite d'appels dépassable de quelques appels simultanés | **Corrigé** : appels en cours comptés ; essai |
+| RX-8 | information | Poste figé au lancement ; processus partagé (jamais transmis) ; `--js-flags`, `--remote-debugging-port` hors liste ; courses de fichiers par un tiers local | Gardé en information (hors modèle ou sans effet démontré) |
+
+Les cinq essais de `tests/integration/extensions-revue-x4.test.ts` échouent sur le code d'avant les correctifs et passent
+après (contre-épreuve faite).
 
 ### ADR-N11 — Pack d'éléments apporté par une extension (mission 4, côté manifeste et installation) — implémentée
 
@@ -814,10 +832,10 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   essai de migration sur données existantes).
 - **Désactivation, désinstallation** : le pack reste dans la bibliothèque (la bibliothèque des packs n'a pas de retrait,
   question ouverte de G) ; annoncé à l'inspection et dans la fiche de l'extension.
-- **Choix réversible, à revoir** : la provenance `via: { extensionId, extensionVersion }` de `packs.import` (branche de G,
-  commit `5a2e380`, non intégré sur l'assemblage `7644a5a`) n'est pas encore passée : le paramètre serait refusé par le
-  contrat intégré ; à brancher dès l'intégration de G (une ligne dans `service.ts`). La provenance est déjà tracée côté
-  extensions (contribution et événement `extensions.installed`).
+- **Provenance (LIV-20260930-1845-N, contrat de G accepté par la coordination, choix réversible)** : `packs.import({ path,
+  checksum, via: { extensionId, extensionVersion } })` par le dispatcher, sans importer le module de G ; appel typé depuis
+  l'intégration du contrat de G (`6a5e0db`, MC10-N-1) ; provenance `{ kind: 'extension', extensionId, extensionVersion }`
+  vérifiée dans `extensions-packs.test.ts`.
 
 ### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
 
@@ -825,8 +843,9 @@ Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_
 scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
 extensions malveillantes `tests/security/extensions/*.js`, Electron réel, **bac à sable Chromium actif, utilisateur non
 root `tester`, uid 1001**) ; compte rendu brut du harnais gardé avec `POS_X4_REPORT` (hors dépôt). Chiffres ci-dessous :
-passage du 2026-09-30, branche du chantier. Revue indépendante d'ensemble : **à faire par un agent distinct** (non faite
-ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
+passage du 2026-09-30, branche du chantier. Revue indépendante : **faite par un agent distinct** (sous-agent en lecture
+seule, lancé depuis ce chantier, 2026-09-30, sur `fed0721`) ; constats et suites ci-dessous. Une revue d'ensemble par la
+coordination reste possible. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
 
 | Ligne du plan | État | Preuve (Linux) |
 |---|---|---|
@@ -839,9 +858,9 @@ ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution n
 | Sortie d'IA | **fait** | `extensions-writes.test.ts` EC-53 : extension qui déclare `relaysAiOutput` → jamais `data.apply` (accord refusé, retiré à la mise à jour, courtier `confirmation_required`) : toute écriture reste une proposition à valider (D-08) ; avertissement réseau (R-36). **Limite** : repose sur la déclaration de l'éditeur. |
 | Mise à jour | **fait** | `extensions-code.test.ts` « mise à jour qui demande une permission nouvelle : aucune élévation silencieuse » ; reconduction explicite sans identité commune ; `extensions-x3-securite.test.ts` N4, A7 (accès local redemandé). |
 | Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
-| Épuisement | **fait** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). |
-| Désactivation | **fait** | `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
-| Évasion | **en attente de la revue indépendante** | Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
+| Épuisement | **fait, limite de mémoire approximative (RX-2)** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
+| Désactivation | **fait** (course RX-1 corrigée) | `extensions-revue-x4.test.ts` RX-1 : lancement demandé pendant la désactivation refusé, aucun code transmis ; `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
+| Évasion | **fait sous réserve RX-2** (relecture indépendante : aucune évasion démontrée, aucun bloquant) | Relecture par un agent distinct (ci-dessous) : harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
 | Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
 | Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
 | Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
@@ -870,6 +889,10 @@ ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution n
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T19:10Z — LIV-20260930-1940-N reçu (revue de `4b82ae2` levée sous réserves ; MC10-N-1 à MC10-N-6)
+
+### 2026-09-30T18:40Z — LIV-20260930-1845-N reçu (`09cba6d` fusionnée ; `via` de G ; relecture X4 par un agent distinct)
 
 ### 2026-09-30T15:46Z — LIV-20260930-1520-N (mission 4) : étapes 1 à 4 faites
 - `7644a5a` fusionnée ; voir « Mission 4 — compte rendu » en fin de fiche.
@@ -1927,4 +1950,31 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - EC-46 : accord de l'espace à redonner sur un poste inscrit ; accords non déclarés `stationTables` (déclencheur de la
   migration figée) ; choix réversibles.
 - Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
+
+### Suite de la mission 4 (LIV-20260930-1845-N) — 2026-09-30T18:54Z
+- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture X4 par un agent distinct ; RX-1, RX-3 à
+  RX-7 corrigés avec essais ; RX-2 écrit comme limite.
+- **Vérifié** : `npm run verify` sortie 0 (1899 tests réussis, 7 ignorés ; 76 e2e réussis, 1 ignoré) ; parcours non root
+  `extensions-host.spec.ts` : 2 réussis.
+- **Reste** : RX-2 (plafond de mémoire dans le moteur) ; tests communs du pack après l'intégration de G ; Windows et
+  macOS (recette).
+
+### Suites de la revue du moment C de `4b82ae2` (LIV-20260930-1940-N) — 2026-09-30T19:12Z
+- **MC10-N-1** : fait après la fusion de `6a5e0db` (contrat de G intégré) : appel typé `packs.import({ path, checksum,
+  via })`, sans détection ni contournement du typage ; provenance vérifiée dans `extensions-packs.test.ts`.
+- **LIV-20260930-2000-N** : `6a5e0db` fusionnée ; mes essais créent toute application par `env.makeApp`
+  (`extensions-station.test.ts`, `extensions.test.ts`).
+- **MC10-N-2** : fait (migration `extensions.0006_station_data`, colonne `extension_runs.node`) ; essai.
+- **MC10-N-3** : fait, essais (a) `data.apply` d'un autre poste → aucune application ici, (b) planification d'un autre
+  poste → rien lancé, (c) panneau d'un autre poste → rien affiché, (d) erreur de `sync.node` → aucun accord, aucun
+  accord donné (jamais le mode individuel) — `extensions-station.test.ts` (7 essais).
+- **MC10-N-4** : fait (`stationTables`, déclencheur retiré par `0006`) ; essai avec un point réel : aucun accord au point
+  ni sur le poste qui rejoint.
+- **MC10-N-5 (limite écrite)** : la fiche d'une extension qui apporte un pack lit ce pack (`packs.get`) sous le compte :
+  en mode équipe, un compte sans droit de lecture des packs ne peut pas ouvrir cette fiche (refus du contrôle d'accès
+  de K). Non assoupli : afficher « présent » sans ce droit révélerait la bibliothèque des packs.
+- **MC10-N-6 (note)** : le parcours non root et la relecture X4 de `37c2eeb` sont faits sur ce poste (utilisateur
+  `tester`, uid 1001) ; le relecteur de la coordination n'a pas pu les rejouer (utilisateur absent de son poste).
+- Migration `extensions.0005_station_grants` inchangée depuis `4b82ae2` (figée par la coordination) ; `0006`
+  nouvelle, non figée.
 

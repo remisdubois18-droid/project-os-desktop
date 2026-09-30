@@ -256,13 +256,16 @@ describe('network.hosts : hôtes déclarés et accordés, HTTPS, adresse résolu
         network: { hosts: [{ url: API }, { url: `https://nas.local.exemple:${port}`, local: true }] },
       });
       const r1 = await run(async (ctx) => ({ priv: await ctx.call('network.fetch', { url: `${API}/x` }) }));
-      expect(r1.priv).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('adresse privée') } });
+      // Texte fermé au code (RX-5) : ni adresse résolue ni motif détaillé ; le détail reste au journal.
+      expect(r1.priv).toEqual({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
       answer = '169.254.169.254';
       const r2 = await run(async (ctx) => ({ meta: await ctx.call('network.fetch', { url: `${API}/latest/meta-data` }) }));
-      expect(r2.meta!.error!.message).toContain('169.254.169.254');
+      expect(r2.meta!.error!.message).toBe('Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.');
       answer = '::ffff:127.0.0.1';
       const r3 = await run(async (ctx) => ({ mapped: await ctx.call('network.fetch', { url: `${API}/x` }) }));
-      expect(r3.mapped!.error!.message).toContain('boucle locale');
+      expect(r3.mapped!.error!.message).toBe('Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.');
+      const journal = (await app.call('extensions.activity', { id: 'exemple.lecture' })).calls.map((c) => c.message).join(' ');
+      for (const detail of ['adresse privée', '169.254.169.254', 'boucle locale']) expect(journal).toContain(detail);
       const r4 = await run(async (ctx) => ({ literal: await ctx.call('network.fetch', { url: 'https://127.0.0.1/x' }) }));
       expect(r4.literal).toMatchObject({ ok: false, error: { code: 'network' } });
       expect(connections).toEqual([]);

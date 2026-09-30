@@ -169,6 +169,8 @@ export class RunBroker {
   private filesChosen = 0;
   private networkRequests = 0;
   private renders = 0;
+  /** Appels commencés et pas encore comptés (RX-7) : la limite d'appels tient aussi avec des appels simultanés. */
+  private inflight = 0;
   /** Dernière description acceptée par `ui.render` (publiée par le service à l'issue `completed` seulement). */
   private draft: PanelDescription | null = null;
   /**
@@ -241,7 +243,7 @@ export class RunBroker {
         throw new Refusal('account', 'Le compte a changé pendant l’exécution : elle est arrêtée.');
       }
       // Appels acceptés ET refusés comptent : des refus en série ne contournent pas la limite.
-      if (this.stats.calls + this.stats.refused >= this.run.limits.maxCalls) {
+      if (this.stats.calls + this.stats.refused + this.inflight >= this.run.limits.maxCalls) {
         this.onLimit(`Limite de ${this.run.limits.maxCalls} appels par exécution atteinte : exécution arrêtée.`);
         throw new Refusal('limit', `Limite de ${this.run.limits.maxCalls} appels par exécution atteinte.`);
       }
@@ -262,12 +264,21 @@ export class RunBroker {
       }
       const scopes = this.scopes(permission);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
-      const { data, coveredBy, note, served } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t), permission, clock);
-      // Retrait ou arrêt survenu pendant la lecture : rien ne sort. La portée est revérifiée sur les accords relus, pour
-      // chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait, essai E4).
+      this.inflight++;
+      let performed: Awaited<ReturnType<RunBroker['perform']>>;
+      try {
+        performed = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t), permission, clock);
+      } finally {
+        this.inflight--;
+      }
+      const { data, coveredBy, note, served } = performed;
+      // Retrait, arrêt ou changement de compte survenu pendant la lecture : rien ne sort (RX-4). La portée est revérifiée
+      // sur les accords relus, pour chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait).
       const withheld = !this.active
         ? new Refusal('token', 'Exécution arrêtée pendant l’appel : le résultat n’est pas transmis.')
-        : !coveredBy(this.scopes(permission))
+        : this.s.actor.id !== this.run.actorId
+          ? new Refusal('account', 'Le compte a changé pendant l’appel : le résultat n’est pas transmis.')
+          : !coveredBy(this.scopes(permission))
           ? new Refusal('permission', `Un accord « ${permission} » a été retiré pendant l’appel : le résultat n’est pas transmis.`)
           : null;
       if (withheld && EFFECT_CAPABILITIES.has(call.capability)) {
@@ -459,7 +470,8 @@ export class RunBroker {
       const issue = parsed.error.issues[0]!;
       throw new Refusal('malformed', `Description de panneau invalide (${issue.path.join('.') || 'racine'} : ${issue.message}) : le rendu est refusé.`);
     }
-    const reads = this.scopes('data.read');
+    // Liens : seulement si la version exécutée demande aussi `data.read` (RX-3) ; sinon, aucun lien n'est admis.
+    const reads = this.run.permissions.includes('data.read') ? this.scopes('data.read') : [];
     for (const itemId of panelLinkedItems(parsed.data)) {
       const peek = this.peekItem(itemId);
       // Objet supprimé : comme absent (M3-N-7), même réponse unique.
@@ -732,9 +744,10 @@ export class RunBroker {
         },
       };
     } catch (e) {
-      if (refusal.reason) throw new Refusal('network', scrub(`Adresse refusée : ${refusal.reason}.`));
+      // Texte fermé au code (RX-5) : ni adresse résolue ni message du système ; le détail reste au seul journal.
+      if (refusal.reason) throw new Refusal('network', 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.', scrub(`Adresse refusée : ${refusal.reason}.`));
       if (e instanceof TransportError) throw new Refusal('network', scrub(e.message));
-      throw new Refusal('network', scrub(`Requête impossible : ${e instanceof Error ? e.message : String(e)}`));
+      throw new Refusal('network', 'Requête impossible.', scrub(`Requête impossible : ${e instanceof Error ? e.message : String(e)}`));
     }
   }
 

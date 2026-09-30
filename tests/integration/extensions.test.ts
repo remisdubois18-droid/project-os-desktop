@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
@@ -263,7 +263,7 @@ describe('création d’une extension depuis l’espace (partage)', () => {
 describe('absence d’extension', () => {
   it('un espace créé sans le module s’ouvre avec lui sans changement (aucune extension)', async () => {
     await app.call('workspace.close');
-    const without = new BackendApp({ ...app.opts, modules: BACKEND_MODULES.filter((m) => m.id !== 'extensions') });
+    const without = env.makeApp({ ...app.opts, modules: BACKEND_MODULES.filter((m) => m.id !== 'extensions') });
     const old = join(env.workspacesDir, 'ancien');
     await without.call('workspace.create', { directory: old, name: 'Ancien' });
     const p = await without.call('projects.create', { name: 'Projet sans extension', methodKey: 'builtin.simple' });

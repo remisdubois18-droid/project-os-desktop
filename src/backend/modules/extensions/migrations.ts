@@ -213,4 +213,20 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0006_station_data',
+    description: 'Extensions, mission 4 (MC10-N-2, MC10-N-4) : accords propres au poste non répliqués ; nœud de chaque exécution',
+    up(db) {
+      db.exec(`
+        -- Accords et état des planifications déclarés propres au poste (stationTables, D3-1, D3-2) : retirés de l'état
+        -- initial du point et d'un espace rejoint par le retrait générique des données propres au poste, qui les supprime.
+        -- Le déclencheur « aucune suppression » (migration figée 0002) l'empêchait : retiré. Le service ne supprime
+        -- jamais un accord (retrait = changement d'état, tracé par un événement) ; seul ce retrait générique supprime.
+        DROP TRIGGER IF EXISTS extension_grants_no_delete;
+        -- Nœud du poste au lancement de l'exécution (NULL : mode individuel ou poste non inscrit) : le compte rendu R-36
+        -- d'une exécution passée garde ses accords réseau quel que soit le poste courant.
+        ALTER TABLE extension_runs ADD COLUMN node TEXT;
+      `);
+    },
+  },
 ];
