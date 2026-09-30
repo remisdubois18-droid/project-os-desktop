@@ -2,7 +2,7 @@
  * Mission 4 de L, part de L dans FMT-6 : lecteurs en lecture seule des formats importés comme pièce
  * (`backend/modules/documents/readers.ts`, `core/documents/mail.ts`) : texte d'aperçu, refus expliqués, bornes.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -58,7 +58,32 @@ describe('texte des formats importés comme pièce', () => {
       '',
       'Pièces jointes (jamais ouvertes) : compte-rendu.pdf (application/pdf, 15 octets)',
     ]);
-    expect(readerFor('x.msg')).toBeUndefined();
+  });
+
+  it('message Outlook .msg : même aperçu qu’un .eml (fichier composé OLE lu en lecture seule) ; refus expliqués (formats:msg:import, formats:msg:preview)', () => {
+    expect(read(c('message.msg'))).toEqual([
+      'De : Camille Martin <camille@exemple.invalid>',
+      'À : Équipe projet',
+      'Date : 2026-09-30 08:00:00 UTC',
+      'Objet : Compte rendu du comité',
+      '',
+      'Bonjour,',
+      '',
+      'Le comité a validé la phase 2.',
+      '',
+      'Pièces jointes (jamais ouvertes) : compte-rendu.pdf (application/pdf, 15 octets)',
+    ]);
+    const bad = join(dir, 'faux.msg');
+    writeFileSync(bad, 'pas un fichier composé');
+    expect(errorOf(() => read(bad))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un message Outlook (.msg) exploitable : signature absente.' });
+    // Chaîne de secteurs en boucle : refus, jamais une boucle sans fin.
+    const looped = Buffer.from(readFileSync(c('message.msg')));
+    const fatSector = looped.readUInt32LE(0x4c);
+    const dirStart = looped.readUInt32LE(0x30);
+    looped.writeUInt32LE(dirStart, 512 + fatSector * 512 + dirStart * 4);
+    const loop = join(dir, 'boucle.msg');
+    writeFileSync(loop, looped);
+    expect(errorOf(() => read(loop))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('chaîne de secteurs en boucle') });
   });
 
   it('message .eml : HTML seul réduit à son texte ; mots encodés adjacents ; nom RFC 2231 ; refus et bornes', () => {
