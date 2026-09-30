@@ -95,7 +95,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| PDF — export de tout document, prévisualisation fidèle (convertisseur facultatif) | `.pdf` | Documents (chantier L) | sans objet | à faire (cible F3) | sans objet | **couvert F3 avec convertisseur** | FMT-4 |
+| PDF — export de tout document, prévisualisation fidèle (convertisseur facultatif) | `.pdf` | Documents (chantier L) | sans objet | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-4 |
 
 ## Planification de projet (produit à part)
 
@@ -524,11 +524,12 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 ### PDF (.pdf) — Documents
 
+- Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:preview`)
 - Exporter : couvert F3 avec convertisseur — export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
 - Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
-- Limite : Aperçu fidèle par le PDF (lecteur PDF de Chromium) : à faire.
+- Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 

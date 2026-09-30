@@ -19,6 +19,14 @@ import type { DocumentService } from './service';
 
 const WHAT = 'Export PDF';
 
+/**
+ * Dossier des aperçus fidèles (PDF produits pour être montrés dans leur dossier, puis ouverts dans la visionneuse du
+ * poste ; mission 4, FMT-4) : dans le
+ * dossier temporaire du système, jamais dans l'espace ; un aperçu de la même version remplace le précédent. Choix
+ * réversible, à revoir (ouverture directe : `shell.openPath` limité à l'espace, EC-32 ; demande L-11).
+ */
+export const PREVIEW_DIR = 'project-os-apercus';
+
 export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
   const session = ctx.requireSession();
   // Jamais dans le dossier de l'espace ; un fichier existant n'est jamais remplacé (règles des autres exports).
@@ -34,6 +42,20 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
   if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
   writeFileAtomic(p.targetPath, pdf, { failure: 'Le fichier PDF n’a pas pu être écrit à cet emplacement.' });
   return { path: p.targetPath, sha256: sha256(pdf), size: pdf.length, version: v.version, converter: converter.title };
+}
+
+/** Aperçu fidèle d'une version de document : PDF écrit dans le dossier temporaire du système, chemin rendu. */
+export async function previewPdf(d: DocumentService, p: ApiParams<'documents.previewPdf'>): Promise<ApiResult<'documents.previewPdf'>> {
+  const what = 'Aperçu fidèle';
+  const v = d.versionFile(p.documentId, p.versionId);
+  const family = converterFamilyOf(v.fileName);
+  if (!family) throw new PosError('UNSUPPORTED', `${what} : le format de « ${v.fileName} » n’est pas pris en charge par la conversion en PDF.`, { fileName: v.fileName });
+  const converter = await requireConverter(family, what);
+  const pdf = await convertFile(converter.path, v.path, 'pdf', what);
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
+  const target = join(tmpdir(), PREVIEW_DIR, `${p.documentId}-v${v.version}.pdf`);
+  writeFileAtomic(target, pdf, { replaceReadOnly: true, failure: 'L’aperçu PDF n’a pas pu être écrit dans le dossier temporaire.' });
+  return { path: target, version: v.version, converter: converter.title };
 }
 
 /** Formats binaires anciens (FMT-5) : format OOXML produit par la conversion, filtre de LibreOffice. */

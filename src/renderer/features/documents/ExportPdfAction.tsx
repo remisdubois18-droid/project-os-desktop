@@ -19,10 +19,21 @@ export function ExportPdfAction({ documentId, versionId, version, title, runner 
     if (!target) return;
     await run(() => call('documents.exportPdf', { documentId, versionId, targetPath: target }), (r) => `Version ${r.version} exportée en PDF par ${r.converter} — ${r.path}`);
   };
+  const preview = async () => {
+    const r = await run(() => call('documents.previewPdf', { documentId, versionId }));
+    // L'ouverture directe n'est permise que pour les fichiers de l'espace (EC-32) : le PDF d'aperçu, hors de l'espace, est
+    // montré dans son dossier (choix réversible ; demande L-11).
+    if (r) await run(() => call('shell.showItemInFolder', { path: r.path }), `Aperçu fidèle de la version ${r.version} prêt (PDF produit par ${r.converter}), montré dans son dossier : ${r.path}`);
+  };
   return (
-    <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-pdf={version} title="Fichier PDF dérivé, écrit par le convertisseur facultatif du poste (LibreOffice) ; ce n’est pas une nouvelle version">
-      Exporter en PDF…
-    </Button>
+    <>
+      <Button size="sm" disabled={busy} onClick={() => void preview()} data-preview-pdf={version} title="PDF produit par le convertisseur facultatif du poste (LibreOffice), montré dans son dossier pour être ouvert dans la visionneuse du poste">
+        Aperçu fidèle (PDF)
+      </Button>
+      <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-pdf={version} title="Fichier PDF dérivé, écrit par le convertisseur facultatif du poste (LibreOffice) ; ce n’est pas une nouvelle version">
+        Exporter en PDF…
+      </Button>
+    </>
   );
 }
 

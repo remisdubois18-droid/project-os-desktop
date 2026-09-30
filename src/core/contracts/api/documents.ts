@@ -523,6 +523,11 @@ export const documentsParams = {
    * convertisseur capable de traiter la famille du document : refus expliqué, rien d'écrit.
    */
   'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
+  /**
+   * Aperçu fidèle d'une version de document (FMT-4) : PDF produit par le convertisseur facultatif dans le dossier
+   * temporaire du système (jamais dans l'espace), à montrer dans son dossier ; rend son chemin.
+   */
+  'documents.previewPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -650,6 +655,7 @@ export interface DocumentsResults {
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string };
+  'documents.previewPdf': { path: string; version: number; converter: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;
