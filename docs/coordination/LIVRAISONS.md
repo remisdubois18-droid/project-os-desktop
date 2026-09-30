@@ -1280,3 +1280,4 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ### LIV-20260930-2345-K à -S — Moment C MC12 (journal réduit, R-42)
 - Revues : `revues/2026-09-30-moment-C-MC12-{K,L,Q,N,S,M,R,P,G,O}.md`. Intégrés : K, L, Q, N, S, M, R, P, G ; **O non intégré** (MC12-O-1, bloquant : cible de `build-point.mjs`). Textes : `scratchpad/gen/mc14/liv/*.txt` de la session de coordination.
+- Intégration poussée : `7ecc59a` (`npm run verify` : 2157 tests réussis, 29 ignorés ; 89 e2e réussis, 1 ignoré ; sortie 0). Déclencheurs tirés vers 23:28Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
