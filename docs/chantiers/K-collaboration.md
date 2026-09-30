@@ -400,9 +400,28 @@ des responsables, en lecture seule.
 - Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
 - Peut continuer : tout le reste.
 
-### K-13 — Partage des enregistrements (R-35) : ADR-K8 à revoir avec M
+### K-14 — ADR-K8 révisée (révision 3) : nouvelle revue et ajout de contrat
 
 - Statut : en attente d'une réponse
+- Répondant attendu : coordination (M pour sa partie de l'ADR commune ; propriétaire pour Q1 à Q5)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (voir le journal du 2026-09-30, LIV-20260930-1040-K) — 2026-09-30
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte (mise à jour après REP-20260930-1255-R-35) : « L'ADR-K8, révision 3, conçue selon les choix du
+  propriétaire (Q1 à Q5), est prête pour la nouvelle revue. Retenez-vous l'ajout de contrat unique et additif proposé en
+  (b) point 7 (`ReplicationDeclaration.sharedContent`), ou une autre forme ? Pouvez-vous transmettre à M les points qui
+  le concernent (partie commune) ? Aucun code de partage avant votre réponse. »
+- Contexte : revue `2026-09-30-revue-ADR-K8.md` (ADK8-1 à ADK8-16) ; réponse à K-13 (LIV-20260930-1040-K) ; R-35.
+- Options : (b3) avec l'ajout proposé ; (b3) avec un ajout de forme différente ; ou l'arrêt de la fonction (le retrait
+  K-12 reste la valeur par défaut).
+- Bloqué : le code du partage (par consigne) ; rien d'autre.
+- Peut continuer : tout le reste.
+
+### K-13 — Partage des enregistrements (R-35) : ADR-K8 à revoir avec M
+
+- Statut : répondue — LIV-20260930-1040-K et revue `2026-09-30-revue-ADR-K8.md` (verdict « à reprendre avant tout
+  code » ; (b1) écartée ; révision demandée : voir ADR-K8 révision 2 et K-14). Commit de la question : `24c210d`
+  (ADK8-16).
 - Répondant attendu : coordination (M consulté pour le réglage, ses écrans et ses tables ; le propriétaire pour « qui choisit »)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (voir le journal du 2026-09-29, LIV-20260929-2345-K) — 2026-09-29
@@ -893,76 +912,147 @@ aucune règle de partage des enregistrements n'est décidée ici (décision du p
     (antivirus, `EBUSY` réel) ;
   - le bouton « Réinscrire ce poste… », le bandeau d'horloge et l'heure d'origine au journal n'ont pas d'e2e (lecture
     du code seulement).
+  - verrou persistant au premier démarrage du point ou pendant `sync.join` (LK5-5) : l'audio de l'archive peut rester
+    dans le dossier masqué de préparation jusqu'au prochain essai réussi ; il n'est **jamais servi** ; le démarrage (ou
+    `sync.join`) est refusé avec le message « un fichier est verrouillé par un autre programme … Rien n'a été créé ;
+    réessayez » (LK5-2) ; après un échec de `sync.join`, l'espace ouvert auparavant est rouvert ;
+  - deux copies du même espace sur un même poste (LK5-1) partagent la clé du nœud dans le coffre : la dernière
+    inscription l'emporte ; les opérations « à envoyer » saisies sous un autre nœud passent « ancien nœud »
+    (renvoyables sur demande, jamais envoyées en silence) ; les deux copies envoient ensuite sous le même nœud (ordre
+    des horodatages entre elles non garanti ; identifiants toujours distincts). Aucun écran n'expose `sync.join`.
 
-### ADR-K8 — Partage de l'audio et des transcriptions au choix de l'utilisateur (proposée, 2026-09-29 ; R-35, EC-52, `UC42.partage-enregistrements`)
+### ADR-K8 — Partage de l'audio et des transcriptions au choix de l'utilisateur (proposée, révision 3 du 2026-09-30 ; R-35, EC-52, `UC42.partage-enregistrements`)
 
-Statut : **proposée, à revoir par la coordination avec M (K-13) ; aucun code avant cette revue.** Décision du
-propriétaire en vigueur (R-35) : le partage est **un choix de l'utilisateur**, **non partagé par défaut** (le retrait
-K-12 est la valeur par défaut), choix explicite, tracé et réversible, audio et transcription choisis **séparément**,
-conservation propagée aux copies partagées, arrêt du partage sans effacement silencieux des copies reçues. Tout le reste
-ci-dessous est une **proposition technique réversible de K** ; rien n'est tranché à la place du propriétaire.
+Statut : **proposée, révision 3, à revoir par la coordination (K-14) ; aucun code de partage avant cette revue.**
+Révision 1 (`24c210d`) : revue « à reprendre » (`revues/2026-09-30-revue-ADR-K8.md`, ADK8-1 à ADK8-16) ; révision 2
+(`f9717ef`) : mécanisme (b3) ; **révision 3 : conçue selon les choix du propriétaire** (REP-20260929-2215-R-35 et
+REP-20260930-1255-R-35, décisions confirmées), sans plus décrire d'options. Ce qui suit, hors de ces décisions, est une
+**proposition technique réversible de K**. La partie de M (écrans, contenu de la copie, réglage d'espace, conservation,
+accords, méthodes, événements, citation) est rédigée par M dans sa fiche ; les deux parties forment l'ADR commune.
+Recommandation de la coordination rappelée : faire valider Q2, Q4 et Q5 par le délégué à la protection des données du
+propriétaire avant toute mise en service.
 
-**(a) Qui choisit** — trois possibilités, décrites **sans trancher** (précision demandée au propriétaire par la
-coordination) :
-1. *la personne qui enregistre*, enregistrement par enregistrement (et séparément pour l'audio et la transcription) :
-   le plus proche de R-31 (celle qui a recueilli l'accord décide) ; aucun réglage d'espace ; risque : pratiques
-   différentes d'une réunion à l'autre ;
-2. *le responsable de l'espace*, pour toute l'équipe (réglage d'espace « partager les transcriptions », « partager
-   l'audio ») : règle uniforme ; la personne qui enregistre ne peut pas refuser pour une réunion sensible ;
-3. *les deux* : le réglage de l'espace **autorise** (plafond), puis la personne qui enregistre choisit à chaque
-   enregistrement, dans ce plafond. Arrêter l'autorisation d'espace arrête les nouveaux partages et signale les
-   partages existants (jamais d'effacement silencieux).
-Dans les trois cas : choix tracé (historique : qui, quand, audio ou transcription), réversible, refusé par défaut ;
-droit d'accès proposé : le choix de la personne = écriture sur la réunion (comme les méthodes d'enregistrement), le
-réglage de l'espace = administration.
+**(a) Décisions appliquées (propriétaire)**
 
-**(b) Mécanisme** — deux options, contrat de la coordination dans la première seulement :
-- *(b1) Déclaration de réplication conditionnelle* : `ReplicationDeclaration` gagne, par exemple,
-  `shareable: { key: 'transcript' | 'audio'; table: string; sharedColumn: string; fileDirs?: string[] }[]` ; le
-  retrait K-12 garde les lignes dont la colonne de partage est vraie ; les méthodes de partage deviennent captables.
-  **Difficulté** (lu dans les migrations de M) : `recording_transcripts` référence `recordings` et
-  `recording_consents` (clés étrangères) ; partager une transcription imposerait de partager aussi ses lignes parentes,
-  dont les accords qui nomment des personnes. Et un partage décidé **après** l'état initial n'atteint les autres postes
-  que par une opération qui **porte les données** (le texte), pas par le rejeu d'une méthode qui les lit localement.
-- *(b2) Table répliquée des copies partagées* (**recommandée par K**, sans changement de contrat) : M ajoute une table
-  **répliquée** (par exemple `recording_shares` : réunion, projet, auteur, texte de la transcription, dates, échéance de
-  conservation, état « partagé / partage arrêté »), sans clé étrangère vers les tables propres au poste. Partager =
-  une méthode de M, captée, dont les paramètres portent la copie (texte ; jamais d'octets : l'audio attend C5) et qui
-  est rejouée partout sous le compte auteur (droits vérifiés au point). Arrêter le partage = opération captée qui
-  marque la copie « partage arrêté par l'auteur le … » ; chaque poste **présente** alors sa copie reçue et propose de
-  la supprimer (suppression locale, tracée) : rien n'est effacé sans le dire. Conservation : l'échéance voyage avec la
-  copie ; la purge sur le poste d'origine émet une opération captée « copie supprimée par la conservation », rejouée au
-  point et sur les autres postes (suppression propagée) ; un poste hors ligne l'applique à sa reprise. Les tables
-  d'enregistrement restent propres au poste (retrait K-12 inchangé).
+| Sujet | Décision | Conception |
+|---|---|---|
+| Défaut | non partagé | aucun partage sans les deux gestes ci-dessous ; retrait K-12 inchangé |
+| Qui choisit (Q1) | le responsable **autorise**, puis **la personne qui a enregistré choisit** à chaque réunion | `recordingShares.setAuthorization` (administration de l'espace) ; `recordingShares.publish` (compte **auteur** de l'enregistrement seulement) |
+| Portée de l'autorisation (Q1) | paramétrable : **à venir**, **anciens**, **un enregistrement choisi** (combinables, interprétation de la coordination) | réglage répliqué de M : `future` (enregistrements créés après la date de l'autorisation), `past` (créés avant), liste d'enregistrements choisis ; un partage n'est admis que si l'une des portées actives couvre l'enregistrement ; retirer une portée arrête les **nouveaux** partages qu'elle couvrait et **signale** les partages existants à l'auteur et au responsable |
+| Arrêter, faire supprimer partout (Q1) | **l'auteur ou le responsable** | `stop` et `purge` : compte auteur du partage, ou capacité d'administration de l'espace |
+| Qui reçoit (Q2) | **seulement les comptes qui lisent le projet** de la réunion ; perte du droit : **copie retirée du poste, annoncé** ; reprise du droit : copie renvoyée | texte servi par le point au moment de la demande, après décision d'accès ((b) point 3) |
+| Citation (Q3) | reste sur le poste de l'auteur ; les autres voient la mention « issue d'un enregistrement non partagé » | citation rangée dans une table propre au poste dès l'extraction (M) ; la proposition répliquée ne porte que la mention |
+| Historique (Q3) | lignes des enregistrements **retirées de l'historique commun** | `stationEventActions` retirées de l'état initial ; aucune nouvelle ligne répliquée (méthodes non captées) |
+| Arrêt (Q4) | **deux choix** : « Arrêter » (copies gardées, signalées) ; « Arrêter et faire supprimer les copies reçues » (chaque poste prévenu, suppression à la reconnexion) | `stop` ; `purge` |
+| Retrait d'accord (Q5) | plus de nouveau partage ; copies signalées « accord retiré » ; suppression partout **proposée** à l'auteur | `recordingShares.flagConsentWithdrawn`, émis depuis la file durable ((b) point 4) ; `publish` refusé à l'origine pour cet enregistrement |
 
-**(c) LK4-10 — ce qui sort quand rien n'est partagé** (à trancher par le propriétaire et la coordination) :
-- *Extrait de transcription* dans `proposals.source_excerpt` (citation faite par l'assistant lors de l'extraction des
-  actions) : aujourd'hui synchronisé avec la proposition (REP-K-12 : « les actions extraites … sont synchronisées
-  normalement »). Options : (c1) le garder (l'extrait sert à juger l'action ; texte court) ; (c2) ne pas le répliquer
-  quand la transcription n'est pas partagée : l'extraction garde l'extrait dans une table propre au poste et la
-  proposition répliquée porte seulement « extrait gardé sur le poste de l'enregistrement » (M et le noyau :
-  `proposals` appartient au noyau, décision de la coordination) ; (c3) le remplacer par une référence lisible sans
-  texte. Recommandation de K : (c2) par cohérence avec « non partagé par défaut » ; (c1) reste acceptable si le
-  propriétaire le dit.
-- *Événements d'historique des enregistrements* (titres, noms de fichiers, auteur de l'accord, destination de
-  l'envoi) : copiés par l'état initial (la table `events` est reproduite par le rejeu, mais l'archive d'état initial la
-  contient entière). Options : (c4) les garder (historique complet de l'espace) ; (c5) les retirer ou les caviarder à
-  l'état initial quand la donnée n'est pas partagée (déclaration à ajouter, par exemple les types d'entités propres au
-  poste, contrat de la coordination) ; les méthodes d'enregistrement n'étant pas captées, aucun nouvel événement de ce
-  genre n'est répliqué après l'état initial. Recommandation de K : (c5), pour la même raison.
+**(b) Mécanisme (b3) : métadonnées dans le journal, texte hors du journal**
+1. **Opérations captées sans texte** : espace de méthodes de M **distinct** de `recordings.*` (qui reste non capté) :
+   `recordingShares.setAuthorization`, `publish`, `stop`, `purge`, `flagConsentWithdrawn`. Paramètres : métadonnées
+   seulement (identifiant du partage, projet, titre et date de la réunion, auteur, date de création de
+   l'enregistrement, sorte `transcript` — `audio` après C5 —, version, taille, `text_sha256`, règle de conservation).
+   Table **répliquée** des métadonnées (M), sans clé étrangère vers les tables propres au poste. **Aucun texte dans
+   `sync_ops.params` ni dans `sync_authority_log`** (ADK8-1). Contrôles au rejeu (point et postes) : `publish` — compte
+   = auteur déclaré, portée d'autorisation active couvrant la date ou l'identifiant, pas d'« accord retiré » ;
+   `stop`/`purge` — auteur du partage ou administration. **Limite** : l'enregistrement (donnée propre au poste) n'existe
+   qu'à l'origine ; le point se fie à l'origine pour l'auteur et la date déclarés (le compte, lui, est authentifié par
+   le jeton).
+2. **Canal du texte (K)**, routes du protocole : `PUT /v1/contents/<partage>` (dépôt par l'auteur, après application
+   de `publish` ; empreinte et taille vérifiées ; rangé **hors de l'espace du point**, dans son dossier de données :
+   jamais dans `/v1/snapshot` ni dans une sauvegarde de l'espace du point) ; `GET /v1/contents/<partage>` (servi
+   **seulement** si le partage est actif et si le compte du jeton **lit le projet** au moment de la demande, décision
+   d'accès du point ; sinon 403 droit, 410 arrêté ou supprimé ; chaque remise tracée : compte, nœud, heure) ; à
+   l'application de `stop` ou `purge`, le texte est supprimé du point dans la transaction du rejeu.
+3. **Réception et droit de lecture (Q2)** : à chaque synchronisation, le poste demande les contenus des partages actifs
+   qu'il n'a pas (compte du jeton) ; texte rangé dans une **table propre au poste** (M), empreinte vérifiée. Pour chaque
+   copie détenue, le poste redemande l'état au point (`HEAD /v1/contents/<partage>`, sans texte) : **403 → copie
+   retirée du poste et annoncée** (« copie retirée : droit de lecture perdu sur le projet … ») ; **410 après `purge` →
+   copie supprimée et annoncée** ; **410 après `stop` → copie gardée et signalée** « partage arrêté par … le … ». Reprise
+   du droit : la demande suivante renvoie la copie. Limite : sur un poste, le texte reçu appartient au compte du jeton ;
+   un autre compte choisi localement n'est filtré que par l'API (choix de compte non authentifié localement, limite déjà
+   écrite).
+4. **File durable (M) → opérations (K)** : table propre au poste où M dépose les opérations qui naissent hors d'un
+   appel ou d'une méthode non captée (conservation automatique à l'ouverture, purge manuelle, retrait d'accord →
+   `flagConsentWithdrawn`) ; `sync` transforme chaque élément en opération captée **dans la même transaction** que son
+   retrait de la file ; jamais « ancien nœud » sans le dire (réinscription : présentée, renvoyable).
+5. **Copie autonome (ADK8-4)** : rattachée au **projet** (droits : écriture pour l'auteur, lecture pour recevoir) ;
+   porte le titre et la date de la réunion ; rattachée à la réunion quand elle existe sur le poste.
+6. **Conservation (R-31, ADK8-3)** : la copie porte sa règle (sorte, durée, justification, échéance) ; la purge à
+   l'origine émet `purge` par la file ; le point et tout poste qui détient la capacité de conservation l'appliquent
+   aux copies orphelines (poste d'origine perdu, jeton révoqué), avec aperçu et trace, automatiquement seulement si le
+   responsable l'active.
+7. **Seul ajout de contrat proposé** (additif ; décidé et écrit par la coordination seule, avant tout code de K et de
+   M) :
+   ```ts
+   // src/backend/modules/types.ts, ReplicationDeclaration (champ facultatif)
+   sharedContent?: {
+     /** Méthodes captées du partage ; `stop` garde les copies reçues, `purge` les fait supprimer partout. */
+     methods: { publish: string; stop: string; purge: string };
+     /** Table propre au poste des contenus reçus ou publiés (share_id, project_id, author_id, kind, sha256, size, content). */
+     contentTable: string;
+     /** File durable des opérations émises hors d'un appel (id, method, params, account_id, account_name, created_at). */
+     outboxTable: string;
+     /** Actions d'historique propres au poste, retirées de l'état initial (Q3 : retirées de l'historique commun). */
+     stationEventActions?: readonly string[];
+   };
+   ```
+   `sync` lit ces déclarations génériquement ; aucun nom de M n'est codé dans K.
 
-**(d) Audio et lot C5** : l'audio est un fichier ; sa copie exige la synchronisation des fichiers (C5, non livrée).
-La **transcription** (en base) peut être partagée **avant** l'audio, par (b2). Tant que C5 n'existe pas, l'écran
-présente « audio : non partageable dans cette version » et le choix « audio » reste désactivé (jamais un choix
-enregistré qui ne ferait rien).
+**(c) Citation et historique (Q3, ADK8-9)** : la citation est rangée **dès l'extraction** dans une table propre au
+poste (M) ; la proposition répliquée ne porte que la mention « issue d'un enregistrement non partagé » (proposition de
+K : même mention sans texte quand la transcription est partagée, avec le renvoi vers la copie ; le texte ne voyage que
+par le canal) ; propositions déjà faites : **migration sur le poste d'origine avant l'archive**, jamais un filtre à
+l'état initial (concordance). Lignes d'historique des enregistrements : retirées de l'état initial par
+`stationEventActions` ; les opérations `recordingShares.*` ne portent pas de texte. Réplication des actions extraites
+après l'inscription : **EC-54** (M responsable, K consulté), hors de cette ADR.
 
-**(e) Tests** (à écrire avec le code, après la revue) : par défaut, rien n'est partagé (l'essai K-12 reste vert) ;
-partager une transcription → présente au point et sur l'autre poste, sous le compte auteur, visible selon les droits
-de lecture du projet ; choix tracé dans l'historique ; audio désactivé sans C5 ; partage refusé sans droit
-d'écriture sur la réunion (et, selon (a), sans l'autorisation de l'espace) ; arrêt du partage → copie reçue présentée
-« partage arrêté », jamais effacée sans action ; purge par la conservation sur le poste d'origine → copie supprimée au
-point et sur l'autre poste, y compris après une reprise hors ligne ; nouveau poste qui rejoint → reçoit les copies
-partagées et aucune donnée non partagée ; LK4-10 selon la décision (extrait absent ou présent, événements).
+**(d) Audio et C5 (ADK8-13)** : désactivé et dit à l'écran jusqu'à C5 ; ensuite même canal (dépôt, service selon les
+droits, suppression à l'arrêt et à la purge), toutes versions purgées, sauvegardes du point couvertes ou limite écrite.
+
+**(e) Écran de l'auteur (ADK8-5, ADK8-8)** : avant de partager : destinataires de la notice, profil et adresse du
+point, nombre de comptes qui lisent le projet ; état déduit de l'opération (« demandé, pas encore au point »,
+« partagé le … », « refusé : motif ») ; avant d'arrêter : nombre de remises tracées et les **deux choix** (Q4) ; après
+un retrait d'accord : « accord retiré » et proposition de suppression partout (Q5).
+
+**(f) Chemins (ADK8-6)**
+
+| Chemin | Comportement | Test |
+|---|---|---|
+| Espace existant | rien n'est partagé sans autorisation **et** choix de l'auteur | autorisation absente → refus ; autorisation sans choix → rien |
+| Mode individuel | méthodes réservées au mode équipe ; aucune ligne avant le passage en équipe | refus ; état initial sans copie |
+| Espace rejoint | métadonnées par `sync.join` ; texte demandé ensuite, selon les droits | aucun octet avant la demande ; avec et sans droit |
+| Espace restauré | contenus des partages arrêtés par `purge` supprimés à l'ouverture et à la synchronisation (annoncé) ; comme nouvel état initial, contenus retirés (K-12) | ancienne sauvegarde après `stop` et après `purge` |
+| Réinscription | opérations de partage, d'arrêt, de purge : « ancien nœud », présentées, renvoyables ; file rejouée | réinscription intercalée ; poste non inscrit |
+| Erreur | refus, taille dépassée (refusée **avant** l'envoi), poste non inscrit : jamais affiché « partagé » | chaque cas |
+
+**(g) Contenu de la copie (ADK8-12)** : version de la transcription au moment du partage (segments : choix de M) ; une
+nouvelle version n'est jamais envoyée d'elle-même (l'auteur la partage ; le partage précédent est arrêté) ; taille
+maximale vérifiée avant l'envoi ; `text_sha256` vérifiée au dépôt et à la réception ; présentée « partagée par X le … ».
+
+**(h) Limites écrites** : l'enregistrement d'une personne **absente ou partie ne peut être partagé par personne
+d'autre** (Q1 : seul l'auteur partage ; le responsable peut seulement arrêter ou faire supprimer) ; une copie déjà
+recopiée hors de Project OS (export, copier-coller) ne peut pas être rattrapée (dit à l'écran) ; une sauvegarde de poste
+contient les copies reçues et la conservation n'atteint pas les archives déjà faites (ADK8-15) ; le point se fie à
+l'origine pour l'auteur et la date d'un enregistrement ((b) point 1) ; l'audio attend C5.
+
+**(i) Tests (REP-20260930-1255-R-35, ADK8-11)** : autorisation absente → partage refusé ; portées « à venir »,
+« anciens », « un enregistrement » (chacune seule et combinées ; retrait d'une portée) ; seul l'auteur partage (autre
+compte, même administrateur → refusé) ; arrêt et suppression par l'auteur **ou** le responsable (autre compte →
+refusé) ; copie servie aux seuls lecteurs du projet (recherche brute des octets sur le disque d'un non-lecteur : aucun) ;
+perte du droit → copie retirée du poste et annoncée ; reprise du droit → copie renvoyée ; proposition avec la mention
+et sans citation sur les autres postes ; lignes d'historique des enregistrements absentes de l'historique commun (point
+et poste qui rejoint) ; deux choix d'arrêt (« Arrêter » : copies gardées et signalées ; « Arrêter et faire supprimer » :
+copies supprimées) ; poste hors ligne pendant la suppression → supprimée à la reconnexion ; retrait d'accord → plus de
+nouveau partage, copies signalées, proposition de suppression à l'auteur ; octets du texte absents du point et de
+l'origine (journaux compris) après l'arrêt et après la purge ; `GET /v1/ops?after=0` et `/v1/contents` par un autre
+compte ; poste qui rejoint après l'arrêt ; conservation automatique à l'ouverture ; réinscription ; mode individuel ;
+restauration ; taille maximale ; nouveau partage après un arrêt ; réunion créée après l'inscription ; mutations sur la
+purge et sur le contrôle de lecture ; **e2e sur deux postes avec un vrai processus de point**.
+
+**(j) Responsabilités (ADK8-10)** : ligne `UC42.partage-enregistrements` à découper au moment du code (coordination) :
+K — lecture générique de la déclaration, canal du texte, file d'émission, point, journaux, retrait à la perte du droit,
+tests d'assemblage ; M — tables, méthodes `recordingShares.*`, réglage d'autorisation, citation, file, écrans,
+conservation, accords.
 
 ## Journal
 
@@ -2029,3 +2119,71 @@ UC couverts : UC-30, UC-31, UC-42 ; EC-52 ; conception de `UC42.partage-enregist
 **Vérifié** : `npm run verify` vert (commit `24c210d`) : typecheck, `lint:boundaries`, `lint:overlaps` ; vitest
 **1851 réussis**, 7 ignorés (156 fichiers) ; Playwright **72 réussis**. Base : `95d065a` (déclaration de M intégrée).
 **Non vérifié** : Windows (`EBUSY`, renommage sous antivirus). **Ouvert** : K-13 (ADR-K8, LK4-10, « qui choisit »).
+
+### 2026-09-30T10:42Z — LIV-20260930-1040-K reçu (relance LK4 levée ; ADR-K8 à reprendre, réponse à K-13)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`561a63e`). À lire : `2026-09-30-levee-relance-LK4-K.md` (LK5-1 à LK5-4)
+  et `2026-09-30-revue-ADR-K8.md` (ADK8-1 à ADK8-15, Q1 à Q7). Aucun code de partage avant la nouvelle revue.
+
+### 2026-09-30T10:49Z — Relance LK5 (LIV-20260930-1040-K) : compte rendu
+
+UC couverts : UC-30, UC-31, UC-42 ; EC-52 ; conception de `UC42.partage-enregistrements` (R-35).
+
+1. **ADR-K8, révision 2** (réponse à K-13) — *documentation seulement, aucun code de partage* : (b1) écartée ; (b2)
+   remplacée par (b3) (métadonnées captées dans `recordingShares.*`, texte hors du journal, servi par le point selon
+   les droits de lecture au moment de la demande, supprimé à l'arrêt et à la purge) ; file durable des purges ; copie
+   autonome rattachée au projet ; tableau des six chemins ; droits par option de Q1 sans trancher ; accords et
+   destinataires ; contenu de la copie ; prérequis C5 ; limite des sauvegardes ; tests complétés ; **un seul ajout de
+   contrat additif proposé** (`ReplicationDeclaration.sharedContent`). Question **K-14** (nouvelle revue) ; K-13
+   répondue ; Q1 à Q5 au propriétaire par la coordination. EC-54 : aucune question de M reçue à cette heure.
+2. **LK5-1** — *fait, testé (E9)* : opérations « à envoyer » d'un autre nœud que celui du coffre passées « ancien
+   nœud », renvoyables (à la synchronisation et à la lecture du journal) ; limite écrite (ADR-K7).
+3. **LK5-2** — *fait, testé* : échec du retrait sur fichier verrouillé : `UNSUPPORTED` « un fichier est verrouillé par
+   un autre programme (antivirus ou indexation ?) … Rien n'a été créé ; réessayez » ; après un échec de `sync.join`,
+   l'espace ouvert auparavant est rouvert ; limite LK5-5 écrite.
+4. **LK5-3** — *fait* : essais repris dans les tests de K : E3b et E3c (verrou persistant, point ancien dont l'état
+   contient l'audio), E5a à E5e (relais : envoi traité puis coupé, inscription et jeton jamais repris, deux coupures,
+   `localhost`), verrou passager (suppression et renommage repris ; reprises désormais écrites en boucle explicite,
+   `rmWithRetry`, `renameWithRetry`). Verrous simulés (`EBUSY`) ; **Windows réel non vérifié**.
+5. **Mutations vérifiées à la main** (9 sur 9 détectées, fichiers restaurés) : Q4 (`sync.join` restauré directement
+   puis retrait), Q6 (suppression sans reprise), Q7 (renommage sans reprise), Q10 (reprise de tout `POST`), Q11
+   (plusieurs reprises), Q12b (`ECONNRESET` non repris), LK5-1 (opérations d'un autre nœud laissées en attente),
+   LK5-2a (espace précédent non rouvert), LK5-2b (message brut). Rappel LK5-4 : les 14 mutations de la relance LK4
+   étaient : retrait sans préparation, préparation non nettoyée, casse, contrôle des clés étrangères, cible de
+   l'accueil, `sync.join` sans confirmation, compte attendu au point, reprise, borne de réception, borne d'heure,
+   `held`, lots suivants, 500, message « trop volumineuse ».
+6. **LK5-4** — serveurs de test à 120 s : `sync-review-m3`, `sync-replication`, `sync-relance-lk3`,
+   `sync-station-verrou` (pas `sync-review-m2r2` ni `access-review-m2`, sans autorité de point). Fichiers modifiés de
+   la relance LK4 (complément) : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts`,
+   `service.ts`, `station.ts`, `src/backend/sync-server/authority.ts`, `server.ts`, `src/core/access/catalog.ts`,
+   `targets.ts`, `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`,
+   `src/renderer/features/sync/SyncPage.tsx`, `tests/integration/access-panels.test.ts`, `sync-relance-lk3.test.ts`,
+   `sync-replication.test.ts`, `sync-review-m3.test.ts` (commit `24c210d`, 2026-09-29T23:54Z).
+
+**Fichiers modifiés (cette relance)** : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts`,
+`src/backend/modules/sync/service.ts`, `src/backend/modules/sync/station.ts`,
+`tests/integration/sync-relance-lk3.test.ts`, `tests/integration/sync-station-verrou.test.ts` (nouveau). Aucun contrat
+modifié ; aucune migration.
+
+**Vérifié** : `npm run verify` vert (commit `f9717ef`, base `561a63e`) : typecheck, `lint:boundaries`,
+`lint:overlaps` ; vitest **1879 réussis**, 7 ignorés (157 fichiers) ; Playwright **74 réussis**. **Non vérifié** :
+Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contrat), Q1 à Q5 (propriétaire), EC-54 (M).
+
+### 2026-09-30T12:58Z — LIV-20260930-1300-K reçu (réponses du propriétaire à Q1–Q5 de R-35)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`c35d348`). Lu : REP-20260930-1255-R-35. L'ADR-K8 est conçue selon ces
+  choix (révision 3) ; plus de description d'options pour Q1 à Q5.
+
+### 2026-09-30T13:00Z — Complément LIV-20260930-1300-K : compte rendu
+
+- **ADR-K8, révision 3** — *documentation seulement, aucun code de partage* : conçue selon REP-20260930-1255-R-35 :
+  autorisation du responsable (portées « à venir », « anciens », « un enregistrement », combinables) puis choix de
+  l'auteur seul ; arrêt et suppression partout par l'auteur ou le responsable ; texte servi aux seuls lecteurs du projet
+  au moment de la demande, copie retirée du poste et annoncée à la perte du droit, renvoyée à sa reprise ; citation
+  gardée sur le poste avec la mention « issue d'un enregistrement non partagé » ; lignes d'historique des
+  enregistrements retirées de l'historique commun ; deux choix d'arrêt ; retrait d'accord prudent ; tests
+  correspondants ; limite « enregistrement d'une personne absente ou partie : partagé par personne d'autre » écrite.
+  Toujours **un seul ajout de contrat** proposé (`ReplicationDeclaration.sharedContent`). K-14 mise à jour.
+- **Fichiers modifiés** : `docs/chantiers/K-collaboration.md` seulement. Aucun code, contrat ni migration.
+- **Vérifié** : `npm run verify` vert (commit `f678c97`, base `c35d348`) : vitest **1879 réussis**, 7 ignorés ;
+  Playwright **74 réussis**. **Ouvert** : K-14 (nouvelle revue, ajout de contrat), partie commune de M, EC-54.
