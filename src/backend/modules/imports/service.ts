@@ -40,6 +40,7 @@ import {
   dateStyles,
   decodeBytes,
   hasNulBytes,
+  type DecodedText,
   detectDelimiter,
   normalizeLabel,
   readSheet,
@@ -59,6 +60,9 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
+import { isMpx, parseMpx } from '../../../core/imports/mpx';
+import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
+import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
 
@@ -160,6 +164,8 @@ export class ImportService {
     const isZip = content.length >= 4 && content[0] === 0x50 && content[1] === 0x4b && content[2] === 0x03 && content[3] === 0x04;
     if (extname(sourcePath).toLowerCase() === '.xlsx' || isZip) return this.loadWorkbook(sourcePath, settings);
     const decoded = decodeBytes(content, settings.encoding ?? 'auto');
+    const special = this.loadSpecialText(sourcePath, decoded, settings);
+    if (special) return special;
     const detected = settings.delimiter && settings.delimiter !== 'auto' ? null : detectDelimiter(decoded.text);
     const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
     const problems: string[] = [];
@@ -184,6 +190,46 @@ export class ImportService {
         sheet: null,
       },
     };
+  }
+
+  /**
+   * Contacts vCard, planification MPX et XML de projet MSPDI (lot R6, EC-45) : lectures communes
+   * (`core/imports/{vcard,mpx,mspdi}.ts`) rendues au format du tableau CSV (mêmes correspondances, contrôles et plan).
+   * Reconnus à l'extension ou au contenu ; `null` pour un texte délimité ordinaire.
+   */
+  private loadSpecialText(sourcePath: string, decoded: DecodedText, settings: ImportSettings): ReturnType<ImportService['loadTable']> | null {
+    const ext = extname(sourcePath).toLowerCase();
+    const text = decoded.text;
+    const head = text.slice(0, 4096).trimStart();
+    const format: 'vcf' | 'mpx' | 'mspdi' | null =
+      ext === '.vcf' || ext === '.vcard' || /^BEGIN:VCARD/i.test(head) ? 'vcf' : ext === '.mpx' || isMpx(text) ? 'mpx' : isMspdi(text) ? 'mspdi' : null;
+    if (!format) return null;
+    const problems: string[] = [];
+    if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
+    if (settings.delimiter && settings.delimiter !== 'auto') problems.push('Le choix d’un séparateur ne s’applique qu’à un fichier CSV.');
+    const base = { encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter: null, delimiterDetected: false };
+    if (format === 'vcf') {
+      if (settings.sheet) problems.push('Le choix d’une table ne s’applique pas à un fichier de contacts.');
+      const table = vcardTable(parseVCards(text));
+      if (table.rows.length === 0) problems.push('Aucune fiche de contact (BEGIN:VCARD … END:VCARD) dans ce fichier.');
+      return { table, problems, source: { format, ...base, sheets: [], sheet: null } };
+    }
+    const TABLES = ['Tâches', 'Ressources'];
+    const sheet = settings.sheet ?? 'Tâches';
+    if (!TABLES.includes(sheet)) problems.push(`Table inconnue : « ${sheet} » (tables : ${TABLES.join(', ')}).`);
+    let table: CsvTable;
+    if (format === 'mpx') {
+      const project = parseMpx(text);
+      table = sheet === 'Ressources' ? project.resources.table : project.tasks.table;
+      table = { ...table, issues: project.issues };
+      if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
+    } else {
+      const project = parseMspdi(text);
+      table = sheet === 'Ressources' ? mspdiResourceTable(project) : mspdiTaskTable(project);
+      const fatal = project.issues.find((i) => i.line === 0);
+      if (fatal) problems.push(fatal.message);
+    }
+    return { table, problems, source: { format, ...base, sheets: TABLES, sheet } };
   }
 
   private loadWorkbook(sourcePath: string, settings: ImportSettings): ReturnType<ImportService['loadTable']> {

@@ -238,8 +238,12 @@ export interface ImportRowPreview {
 
 export interface ImportSource {
   fileName: string;
-  /** Format lu : texte délimité (CSV) ou classeur XLSX (feuille simple). */
-  format: 'csv' | 'xlsx';
+  /**
+   * Format lu : texte délimité (CSV), classeur XLSX (feuille simple), contacts vCard, planification MPX ou XML de projet
+   * MSPDI (`vcf`, `mpx`, `mspdi` : ajouts du chantier R, EC-45 ; pour MPX et MSPDI, `sheets` et `sheet` désignent la
+   * table lue : « Tâches » ou « Ressources »).
+   */
+  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi';
   size: number;
   sha256: string;
   /** CSV : encodage retenu (`null` pour un classeur). */
