@@ -1,0 +1,67 @@
+/**
+ * Formats traités par le module Documents **au moyen du convertisseur facultatif** du poste (mission 4 de L ; FMT-4 et
+ * FMT-5 ; ADR-L3-2). Déclarations à part des adaptateurs (`documents.ts`) : aucune n'a d'adaptateur propre ; chaque
+ * opération couverte l'est « avec convertisseur » (`converter: true`), prouvée par un convertisseur simulé et par le
+ * comportement sans convertisseur.
+ */
+import type { FormatDeclaration } from './types';
+
+const PDF_FLOW = 'tests/integration/formats-pdf.test.ts';
+const LEGACY_FLOW = 'tests/integration/formats-binaires.test.ts';
+
+/** Limites communes des conversions. */
+export const CONVERSION_LIMITS = [
+  'Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation) ; sans lui, l’opération est à faire et le dit.',
+  'Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.',
+  'Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.',
+];
+
+export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
+  {
+    format: 'pdf',
+    module: 'documents',
+    operations: {
+      preview: {
+        state: 'covered',
+        fidelity: 3,
+        converter: true,
+        proofs: [PDF_FLOW],
+        detail: 'aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste',
+      },
+      export: {
+        state: 'covered',
+        fidelity: 3,
+        converter: true,
+        proofs: [PDF_FLOW],
+        detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
+      },
+    },
+    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.'],
+  },
+  legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
+  legacy('xls', 'classeur Excel 97-2003 (.xls, .xlt)', 'xlsx', 'Excel', true),
+  legacy('xlsb', 'classeur Excel binaire (.xlsb)', 'xlsx', 'Excel', false),
+  legacy('ppt', 'présentation PowerPoint 97-2003 (.ppt, .pot, .pps)', 'pptx', 'PowerPoint', true),
+];
+
+/**
+ * Format binaire ancien (FMT-5) : importé par conversion vers le format OOXML de la même famille ; le modèle ou le
+ * document conservé est le fichier converti (aperçu et génération : ceux de l'adaptateur OOXML).
+ */
+function legacy(format: string, label: string, target: string, suite: string, generate: boolean): FormatDeclaration {
+  const common = { state: 'covered' as const, converter: true as const, proofs: [LEGACY_FLOW] };
+  return {
+    format,
+    module: 'documents',
+    operations: {
+      import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
+      preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
+      ...(generate ? { generate: { ...common, fidelity: 2, detail: `génération d’un document .${target} à partir du modèle converti (jamais un fichier binaire ${suite})` } } : {}),
+    },
+    limits: [
+      ...CONVERSION_LIMITS,
+      `Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.`,
+      'Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).',
+    ],
+  };
+}

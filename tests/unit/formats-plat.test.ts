@@ -75,7 +75,7 @@ describe.each(KINDS)('document ODF à plat $format : même moteur, mêmes résul
     expect(flat.paragraphs.join('\n')).not.toContain('{{objectif}}');
   });
 
-  it(`générer : document à plat, valeurs dans des signets relus, même texte que le paquet généré (formats:${k.format}:generate)`, () => {
+  it(`générer : document à plat, valeurs relues (signets, sauf présentation), même texte que le paquet généré (formats:${k.format}:generate)`, () => {
     const model = modelFor(k.flat.inspect(flatFile).slots);
     const out = f(`gen${k.out}`);
     const report = k.flat.render(flatFile, model, out);
@@ -85,12 +85,19 @@ describe.each(KINDS)('document ODF à plat $format : même moteur, mêmes résul
     const xml = readFileSync(out, 'utf8');
     expect(xml.startsWith('<?xml')).toBe(true);
     expect(xml).toMatch(new RegExp(`<office:document [^>]*office:mimetype="${k.type.replace(/\./g, '\\.')}"`));
-    expect(xml).toContain('<text:bookmark-start text:name="pos:objectif"/>Valeur objectif<text:bookmark-end text:name="pos:objectif"/>');
     const packedOut = f(`gen-paquet.${k.format.slice(1)}`);
     k.packed.render(packedFile, model, packedOut);
     const read = k.flat.read(out);
-    expect(read.controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur objectif');
-    expect(read.controls.find((c) => c.tag === 'pos:actions[L-1].titre')?.text).toBe('Cellule titre');
+    if (k.format === 'fodp') {
+      // Présentation : aucun signet (LibreOffice Impress refuse de les ouvrir, mission 4) ; valeurs dans le texte.
+      expect(xml).not.toContain('text:bookmark');
+      expect(read.controls).toEqual([]);
+      expect(read.text).toContain('Valeur objectif');
+    } else {
+      expect(xml).toContain('<text:bookmark-start text:name="pos:objectif"/>Valeur objectif<text:bookmark-end text:name="pos:objectif"/>');
+      expect(read.controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur objectif');
+      expect(read.controls.find((c) => c.tag === 'pos:actions[L-1].titre')?.text).toBe('Cellule titre');
+    }
     expect(read).toEqual(k.packed.read(packedOut));
     // Hors emplacements, tout est repris : métadonnées et styles intacts.
     expect(xml).toContain('<meta:initial-creator>Camille Martin</meta:initial-creator>');
@@ -187,6 +194,8 @@ describe.skipIf(!CONVERTS)('documents à plat écrits par LibreOffice (présent 
     const model = modelFor(slots);
     expect(flat.preview(path, model).paragraphs.join('\n')).toContain('Valeur objectif');
     flat.render(path, model, join(out, `gen.${ext}`));
-    expect(flat.read(join(out, `gen.${ext}`)).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur objectif');
+    const read = flat.read(join(out, `gen.${ext}`));
+    if (ext === 'fodp') expect(read.text).toContain('Valeur objectif');
+    else expect(read.controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur objectif');
   }, 180_000);
 });

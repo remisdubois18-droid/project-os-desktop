@@ -85,8 +85,8 @@ describe('modèles (UC-23, UC-24)', () => {
       code: 'VALIDATION',
       message: expect.stringContaining('n’est pas un document Word (.docx) exploitable'),
     });
-    // Format encore « à faire » (FMT-5) : refus explicite qui renvoie à l'écran des formats (l'ODT est pris en charge depuis FMT-1).
-    await expect(app.call('documents.importTemplate', { sourcePath: join(env.root, 'x.rtf'), name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({
+    // Format encore « à faire » (FMT-6 ; le .rtf est pris en charge depuis la mission 4) : refus explicite qui renvoie à l'écran des formats.
+    await expect(app.call('documents.importTemplate', { sourcePath: join(env.root, 'x.one'), name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringContaining('Formats pris en charge'),
     });
