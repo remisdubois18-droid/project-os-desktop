@@ -305,18 +305,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260929-1255-M-7
 
 ### M-8 — Évaluation Windows de la transcription locale (R-34 précisée) : trousse de mesure à présenter au propriétaire
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (vérification ciblée de la trousse corrigée, puis présentation au propriétaire)
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `f93bb7e`** (après TW3-1 à TW3-5 ; précédemment `f9faa76`) (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `03472bf`** (après TW4-1 à TW4-4, réponse REP-20260930-1255-M-8 ; précédemment `f93bb7e`, `f9faa76`) (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous faire vérifier la trousse corrigée (revue `2026-09-29-trousse-windows-M8.md`, constats TW-1 à TW-19), puis la présenter au propriétaire (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié), branché sur secteur, dont le Contrôle intelligent des applications n'est pas activé (sinon un autre poste : aucune désactivation demandée) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge), déposés avant la première mesure, avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé, environ une journée par configuration, reprise automatique, et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste, **qui n'ouvre que `travail\resultats`** (jamais `enregistrements` ni `travail\prive`, où se trouvent les morceaux audio, les références, les textes produits et les journaux) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; sur le poste de mesure, les hôtes à laisser joignables pendant la préparation sont : `github.com`, `release-assets.githubusercontent.com`, `api.nuget.org`, `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`, `huggingface.co` (et ses serveurs de fichiers), `alphacephei.com` ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
 - Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Revue de la trousse : « à corriger avant remise » (TW-1 à TW-3 bloquants) ; corrections faites et essayées sous Linux (fiche M, comptes rendus des relances LIV-20260929-1615-M, « Trousse de mesure Windows (TW-1 à TW-19) », et LIV-20260929-2345-M, TW2-1 à TW2-10). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; mise en veille empêchée (sans droits), veille détectée = passage invalidé et refait ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles avec contrôle d'empreinte ; enregistrements lus en flux (mémoire bornée) ; mesure réseau coupé (refusée sinon, recontrôlée avant chaque exécution ; route par défaut décisive ; mandataire réglé sur le poste essayé, même s'il refuse ; fichier PAC non lu, couvert par la route par défaut ; préparation par un accès direct à Internet) ; résultats : chiffres et description du poste, garde-fou contre toute suite de 4 mots d'un texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Non essayé sous Windows : voir la fiche.
 - Options : (a) le propriétaire exécute la trousse sur son poste (recommandé : aucun accès distant) ; (b) session Claude Code sur ce poste, limitée à `travail\resultats` ; (c) corpus public seul (si sa licence le permet) en plus du corpus de synthèse, sans enregistrements du propriétaire (moins représentatif).
 - Bloqué : la section « Évaluation Windows — pour le propriétaire » (résultats, limites, recommandation) et, après son choix, l'intégration du moteur et du modèle ; la lecture à la source des licences des modèles NVIDIA, GGML et Vosk.
 - Peut continuer : tous les autres points de la mission 3.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260930-1255-M-8 (PC personnel ; corpus mixte ; session Claude Code sur le poste, limitée à `travail\resultats` ; `huggingface.co` et `alphacephei.com` ouverts) ; suites TW4-1 à TW4-4 faites (compte rendu du 2026-09-30, LIV-20260930-1300-M et LIV-20260930-1320-M) ; vérification ciblée de la coordination attendue avant remise
+- Historique des réponses : REP-20260930-1255-M-8
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -638,23 +638,50 @@ dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du cor
 
 ## ADR commune du partage des enregistrements (R-35, ADR-K8) — partie de M
 
-Statut : **proposée, sans code** (LIV-20260930-1040-M ; revue `2026-09-30-revue-ADR-K8.md`, verdict « à reprendre avant
-tout code »). K est responsable de la réplication, des journaux, du point et des tests d'assemblage ; M écrit ici le
-réglage, ses écrans, ses tables et la conservation. Aucune option liée aux questions Q1 à Q5 du propriétaire n'est
-tranchée ; les recommandations sont étiquetées « proposition de M ».
+Statut : **proposée, sans code**, **réécrite selon les choix du propriétaire** (REP-20260930-1255-R-35, Q1 à Q5 ;
+LIV-20260930-1300-M) ; revue `2026-09-30-revue-ADR-K8.md` (« à reprendre avant tout code ») ; **nouvelle revue de
+conception attendue avant tout code**. K est responsable de la réplication, du canal de service des copies, des
+journaux, du point et des tests d'assemblage ; M écrit ici le réglage du responsable, le choix de l'auteur, leurs
+écrans, ses tables et la conservation. Les questions Q1 à Q5 ne sont plus décrites en options ; seuls restent étiquetés
+« proposition de M » des choix techniques réversibles, et « point ouvert » ce que la décision ne dit pas.
 
 - **(b1) écartée — confirmé** : une déclaration de réplication conditionnelle obligerait à répliquer
   `recording_consents` (clés étrangères de `recording_transcripts` vers `recordings` et `recording_consents`,
   `recordings/migrations.ts`) : les accords nomment des personnes et resteraient sur tous les postes (R-31, K-12).
-- **(a) Où apparaît le choix** : dans le panneau « Enregistrement » de la réunion (`MeetingRecordingPanel`), sur chaque
-  enregistrement ; **deux choix séparés** : « Partager la transcription » et « Partager l'audio ». Le second est
-  **désactivé** tant que la synchronisation des fichiers (lot C5) n'existe pas, avec le texte « l'audio n'est pas
-  partageable dans cette version ». Valeur affichée par défaut : « non partagé ». Avant confirmation, l'écran montre :
-  les destinataires inscrits dans la notice aux participants (`recipients`), le profil et l'adresse du point (poste,
-  serveur local ou cloud), le nombre de postes ou de comptes qui recevront la copie selon la règle retenue (Q2), la taille
-  du texte, et la règle de conservation qui voyagera (voir (c)). L'arrêt se fait au même endroit ; l'écran dit combien
-  de copies ont déjà été reçues et qu'elles ne seront pas effacées sauf choix contraire (Q4). En mode individuel, le
-  choix n'apparaît pas (partage refusé, ADK8-6).
+- **(d) Autorisation du responsable de l'espace (Q1, portée paramétrable)** : réglage d'espace, pas dans
+  `recording_settings` (propre au poste) ; table **répliquée** `recording_share_policy`, écrite par une méthode captée
+  réservée au **droit d'administration de l'espace** (`recordingsTeam.setSharePolicy`). Sans ligne : **aucune
+  autorisation, partage refusé**. Trois **portées**, combinables, chacune cochée séparément par le responsable :
+  - **« à venir »** : enregistrements créés après la date de l'autorisation (`recordings.created_at` ≥ date) ;
+  - **« anciens »** : enregistrements créés avant cette date ;
+  - **« un enregistrement choisi »** : liste d'enregistrements nommés un par un (`recording_share_grants`, répliquée :
+    identifiant de l'enregistrement, date, compte du responsable). Les enregistrements n'étant pas répliqués, le
+    responsable ne les voit pas depuis son poste : proposition de M, l'auteur **demande** l'autorisation pour un
+    enregistrement (opération captée sans texte : identifiant, projet, titre et date de la réunion) et le responsable
+    l'accorde ou la refuse dans son écran de réglage (« demandes d'autorisation »).
+  L'autorisation **ouvre seulement la possibilité** : le partage effectif reste le choix de l'auteur (a). Le réglage
+  est montré à la personne qui enregistre. *Point ouvert* : effet d'un **retrait** de l'autorisation sur les partages
+  en cours ; proposition de M : plus aucun nouveau partage, partages en cours inchangés et listés au responsable, qui
+  peut les arrêter par les deux boutons de (a2) (il en a le droit, Q1).
+- **(a) Choix de l'auteur (Q1)** : dans le panneau « Enregistrement » de la réunion (`MeetingRecordingPanel`), sur
+  chaque enregistrement ; les choix n'apparaissent qu'au **compte qui a enregistré** (`recordings.created_by`) et ne
+  sont **activables que si l'enregistrement est couvert par l'autorisation** (d) ; sinon le texte « partage non
+  autorisé par le responsable de l'espace » (et, pour un enregistrement ancien non couvert, le bouton « demander
+  l'autorisation pour cet enregistrement »). **Deux choix séparés** : « Partager la transcription » et « Partager
+  l'audio » ; le second est **désactivé** tant que la synchronisation des fichiers (lot C5) n'existe pas (« l'audio
+  n'est pas partageable dans cette version »). Valeur par défaut : « non partagé » ; une réunion sensible reste privée
+  sans geste. Avant confirmation, l'écran montre : les destinataires inscrits dans la notice aux participants
+  (`recipients`) ; que la copie ira **aux seuls comptes qui peuvent voir le projet** (Q2), et leur nombre à cet
+  instant ; la taille du texte ; l'échéance qui voyagera (c) ; la limite « une copie recopiée hors de Project OS ne
+  peut pas être rattrapée ». En mode individuel, le choix n'apparaît pas (partage refusé, ADK8-6). Conséquence
+  consignée par la coordination : l'enregistrement d'une personne absente ou partie ne peut être partagé par personne
+  d'autre ; le responsable peut seulement l'arrêter ou faire supprimer les copies.
+- **(a2) Arrêt et suppression partout (Q1, Q4)** : réservés à l'**auteur** ou au **responsable de l'espace** ; la
+  ligne `recording_shares` étant répliquée, le responsable agit depuis son poste. Au moment d'arrêter, **deux
+  boutons** : « **Arrêter** » (plus d'envoi ni de mise à jour ; copies reçues **gardées et signalées** « partage
+  arrêté ») et « **Arrêter et faire supprimer les copies reçues** » (opération de suppression propagée, ADK8-3 : chaque
+  poste prévenu ; un poste hors ligne supprime à sa reconnexion ; l'écran de l'auteur affiche le nombre de postes qui
+  n'ont pas encore supprimé).
 - **(b) Contenu de la copie** (ADK8-12) : la **dernière version** non supprimée de la transcription
   (`recording_transcripts.version`) au moment du partage ; **texte seul** par défaut (proposition de M : les segments
   horodatés doublent la taille sans servir au travail d'équipe ; option « avec les segments » à confirmer) ;
@@ -664,6 +691,12 @@ tranchée ; les recommandations sont étiquetées « proposition de M ».
   remplace la précédente. **Taille** : refus **avant** l'envoi au-delà d'une borne inférieure à la limite d'une opération
   (4 Mo, `sync/service.ts`), par exemple 1 Mo de texte, avec un message ; l'origine vérifie `text_sha256` avant
   d'émettre.
+- **(b2) Destinataires (Q2)** : le texte n'est **servi qu'aux comptes qui lisent le projet** au moment de la demande,
+  par le canal hors du journal de réplication de K ((b3) de la revue, ADK8-1, ADK8-2) ; le journal répliqué ne porte
+  que la ligne `recording_shares` (sans texte). Sur le poste destinataire, la copie est rangée dans une table **propre
+  au poste** (`recording_received_copies`). **Perte du droit de lecture** : la copie est **retirée du poste et c'est
+  annoncé** (« copie retirée : vous n'avez plus accès au projet … ») ; la reprise du droit la renvoie. Poste partagé par
+  plusieurs comptes : la copie n'est montrée qu'au compte qui la reçoit (proposition de M, à confirmer par K).
 - **(c) Conservation portée par la copie, et propagation** (ADK8-3) : la copie porte l'**échéance** calculée à l'origine
   par la règle « transcription » de l'espace d'origine (création de la transcription + durée), ou « aucune échéance » si
   aucune règle n'existe (R-31 : pas de durée par défaut) ; chaque poste destinataire retire une copie échue à
@@ -677,36 +710,44 @@ tranchée ; les recommandations sont étiquetées « proposition de M ».
     premier niveau fait par l'écran « Enregistrements » à son ouverture (moins sûr : dépend de l'écran) ;
   - poste non inscrit, réinscription, opération refusée : la file reste et l'écran l'affiche (« N retraits en attente »)
     jusqu'à son émission (ADK8-6).
-- **(d) Réglage d'espace des options 2 et 3 de Q1** : pas dans `recording_settings` (propre au poste) ; une table
-  **répliquée** `recording_share_policy` (une ligne), écrite par une méthode captée réservée à l'administration de
-  l'espace ; lue par chaque poste pour autoriser ou plafonner le choix. **Non rétroactive** (proposition, Q1) : elle ne
-  s'applique qu'aux enregistrements créés après sa modification ; montrée à la personne qui enregistre (ADK8-6, ADK8-7).
-- **(e) Retrait d'accord et destinataires de la notice** (ADK8-8) : après un retrait ou un refus de l'accord
-  d'enregistrement, tout nouveau partage est refusé ; les copies existantes sont présentées « accord retiré », avec une
-  proposition d'arrêt ou de suppression (proposition prudente de la coordination, Q5). Les destinataires de la notice
-  sont montrés au moment de partager ; la notice reste l'information des participants, que le choix de l'utilisateur ne
-  remplace pas (R-31).
-- **(f) Espace de méthodes captées** (ADK8-10) : un espace **distinct**, par exemple `recordingsTeam.*` (partager,
-  mettre à jour, arrêter, retirer une copie, réglage d'espace), déclaré capté ; `recordings.*` reste entièrement non
-  capté (aucun motif d'exclusion n'existe, `capture.ts`). Les tables `recording_shares` et `recording_share_policy`
-  sont répliquées ; les files de retraits et les copies reçues supprimées localement sont propres au poste (ADK8-5).
+- **(e) Retrait de l'accord d'enregistrement après un partage (Q5, prudente)** (ADK8-8) : après un retrait ou un refus
+  de l'accord, **plus aucun nouveau partage** ni mise à jour de la copie (refus dans la transaction qui relit l'accord,
+  comme `endCapturesOf`) ; les copies existantes sont **signalées « accord retiré »** sur chaque poste (champ porté
+  par la ligne répliquée `recording_shares`, sans nom de personne) ; **l'auteur se voit proposer de les supprimer
+  partout** (bouton « Arrêter et faire supprimer les copies reçues » de (a2), présenté d'office ; décision laissée à
+  l'auteur). Les destinataires de la notice sont montrés au moment de partager ; la notice reste l'information des
+  participants, que le choix de l'utilisateur ne remplace pas (R-31).
+- **(f) Espace de méthodes captées et historique commun (Q3)** (ADK8-10) : un espace **distinct**, `recordingsTeam.*`
+  (autoriser, demander et accorder une autorisation, partager, mettre à jour, arrêter, faire supprimer, retirer une
+  copie, signaler « accord retiré »), déclaré capté ; `recordings.*` reste entièrement non capté (aucun motif
+  d'exclusion n'existe, `capture.ts`). Tables répliquées : `recording_share_policy`, `recording_share_grants`,
+  `recording_shares` ; propres au poste : copies reçues, files de retraits. **Historique** : les lignes d'historique
+  des enregistrements (« capture démarrée », « accord donné »…) **restent sur le poste de l'auteur** et **n'entrent
+  pas dans l'historique commun** ; proposition de M : les opérations `recordingsTeam.*` n'y ajoutent pas non plus de
+  ligne (l'état du partage se lit dans `recording_shares`) ; *point ouvert pour K* : la façon d'exclure ces lignes de
+  l'historique commun (journal propre au poste ou filtre de réplication).
 - **(g) Événements sans texte** : les traces du partage ne portent ni le texte ni un extrait : identifiants, nombre de
   caractères, empreinte, compte, date ; libellés du journal à demander à la coordination.
-- **(h) Migration de (c2), si elle est retenue** (ADK8-9, Q3) : la citation (`sourceExcerpt` des propositions de
-  l'assistant) quitterait la table `proposals` (noyau, répliquée) pour une table propre au poste de M
-  (`recording_excerpts`, clé : proposition) ; la migration doit s'appliquer **à l'origine aussi** avant l'inscription
-  (sinon la concordance des empreintes refuse l'inscription) : elle relève du responsable du noyau et de M, par la
-  coordination. Si (c1) ou (c3) est retenue, pas de migration de ce type.
-- **Options liées aux questions du propriétaire (non tranchées)** : Q1 qui choisit (auteur seul ; toute personne qui
-  écrit sur la réunion ; responsable ; les deux avec plafond ; qui arrête, qui supprime partout, rétroactivité) ; Q2 qui
-  reçoit (lecteurs du projet seulement, mécanisme d'ADK8-2 chez K ; ou tous les postes, copie cachée) ; Q3 citation et
-  historique (c1, c2, c3 ; c4, c5) ; Q4 arrêt (nouveaux envois seulement ; ou aussi suppression des copies reçues) ; Q5
-  retrait d'accord (proposition prudente ci-dessus).
-- **Tests prévus côté M** (en plus de la liste de K) : choix refusé par défaut et en mode individuel ; audio désactivé ;
-  refus au-delà de la taille, avant envoi ; échéance portée et appliquée à l'ouverture sur un destinataire ; purge
-  manuelle et automatique inscrites dans la file et émises ; retrait d'accord (partage refusé, copies signalées) ;
-  événements sans texte (recherche brute des octets du texte dans l'historique) ; réglage d'espace non rétroactif.
-  **Aucun code avant la nouvelle revue.**
+- **(h) Citation d'une action proposée (Q3 : la citation reste sur le poste)** (ADK8-9) : la citation mot pour mot
+  (`sourceExcerpt` des propositions de l'assistant) quitte la table `proposals` (noyau, répliquée) pour une table
+  **propre au poste** de M (`recording_excerpts`, clé : proposition). Les autres postes voient l'action proposée avec
+  la mention « **issue d'un enregistrement non partagé** » (texte fixe, sans extrait). La migration doit s'appliquer
+  **à l'origine aussi** avant l'inscription (sinon la concordance des empreintes refuse l'inscription) : elle relève du
+  responsable du noyau et de M, par la coordination. *Point ouvert* : si la transcription est partagée ensuite,
+  proposition de M : la mention devient « issue de la transcription partagée du … », sans recopier la citation dans la
+  proposition.
+- **Protection des données** : la coordination recommande une validation de Q2, Q4 et Q5 par le délégué à la
+  protection des données du propriétaire avant toute mise en service (recommandation, non tranchée ici).
+- **Tests prévus côté M** (en plus de la liste de K) : sans autorisation, partage refusé ; portées « à venir »,
+  « anciens » et « un enregistrement choisi » (demande, accord, refus) ; seul le compte qui a enregistré partage ;
+  mode individuel, partage refusé ; audio désactivé ; refus au-delà de la taille, avant envoi ; copie servie aux seuls
+  lecteurs du projet ; perte du droit de lecture : copie retirée et annoncée, reprise du droit : copie renvoyée ; arrêt
+  par l'auteur et par le responsable ; « Arrêter » (copies gardées, signalées) et « Arrêter et faire supprimer les
+  copies reçues » (poste en ligne, poste hors ligne supprimant à la reconnexion) ; échéance portée et appliquée à
+  l'ouverture sur un destinataire ; purge manuelle et automatique inscrites dans la file et émises ; retrait d'accord
+  (nouveau partage refusé, copies signalées « accord retiré », suppression proposée à l'auteur) ; lignes d'historique
+  des enregistrements absentes de l'historique commun ; proposition sans citation avec la mention ; événements sans
+  texte (recherche brute des octets du texte dans l'historique et `sync_ops`). **Aucun code avant la nouvelle revue.**
 
 ## EC-54 — actions extraites après l'inscription du poste (conception, M responsable, K consulté)
 
@@ -720,12 +761,12 @@ est refusée au point (« Proposition introuvable ») et les autres postes ne re
   `recordingsTeam.publishProposals { extractionId, projectId, proposals: [{ targetTypeKey, payload: { title, fields } }] }`,
   qui crée les propositions du noyau (même méthode de création, identifiants imposés au rejeu, décision d'accès des
   écritures de service au nom du compte qui publie).
-- **Sans texte issu de la voix quand rien n'est partagé (R-35)** : les paramètres portent le titre et les valeurs de
-  l'action (objet de travail, comme une saisie manuelle) mais **pas** la citation mot pour mot (`excerpt`) ; la citation
-  suit la réponse du propriétaire à Q3 : (c1) portée par la proposition ; (c2) gardée sur le poste d'origine
-  (`recording_excerpts`) ; (c3) remplacée par une mention « extrait de la transcription du … (non partagée) ». Proposition
-  de M : (c2) ou (c3), jamais (c1) sans décision. Si la transcription est partagée (R-35), la citation peut renvoyer à
-  la copie partagée.
+- **Sans texte issu de la voix quand rien n'est partagé (R-35, Q3)** : les paramètres portent le titre et les valeurs
+  de l'action (objet de travail, comme une saisie manuelle) mais **pas** la citation mot pour mot (`excerpt`). Décision
+  du propriétaire (REP-20260930-1255-R-35, Q3) : la citation **reste sur le poste de l'auteur** (`recording_excerpts`,
+  (h) de l'ADR) ; les autres postes voient la proposition avec la mention « **issue d'un enregistrement non partagé** ».
+  *Point ouvert* (même proposition qu'en (h)) : transcription partagée ensuite, la mention renvoie à la copie partagée,
+  sans recopier la citation.
 - **Acceptation au point** : la proposition existe au point (rejeu) ; `proposals.accept` sur un autre poste est
   rejouée normalement ; décision d'accès : droit de proposer sur le type visé pour publier, droit d'accepter pour
   accepter (règles de K, P36-1, P36-2).
@@ -734,7 +775,8 @@ est refusée au point (« Proposition introuvable ») et les autres postes ne re
   acceptation sur le second poste répliquée ; octets de la citation absents de `sync_ops`, du journal du point et de la
   base du second poste quand rien n'est partagé (recherche brute) ; compte sans droit de proposer : publication refusée
   (rien au point) ; publication rejouée deux fois : pas de doublon ; mode individuel inchangé ; extraction jamais captée.
-- **Dépend de** : l'espace capté `recordingsTeam.*` (f) et Q3 ; revue avant tout code.
+- **Dépend de** : l'espace capté `recordingsTeam.*` (f) et la table `recording_excerpts` (h) ; nouvelle revue avant
+  tout code.
 
 ## Journal
 
@@ -1764,3 +1806,91 @@ reçue à cette heure.
 - **Vérifié** (Linux, base `561a63e`, commit `f93bb7e` plus la fiche) : `npm run verify` → **code 0** : frontières
   conformes ; aucun chevauchement ; **1 869 tests réussis**, 7 ignorés ; e2e **74 réussis**. `npm run licenses` → code 0.
 - Questions : M-8 (`en attente d'une réponse` ; trousse `f93bb7e`).
+
+### 2026-09-30T12:58Z — réponses du propriétaire à R-35 (Q1 à Q5) et à M-8
+- **LIV-20260930-1300-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` ;
+  REP-20260930-1255-R-35 et REP-20260930-1255-M-8 lues.
+
+### 2026-09-30T13:14Z — sites des licences ouverts
+- **LIV-20260930-1320-M reçu** (heure lue par `date -u`). `curl https://huggingface.co/` et
+  `curl https://alphacephei.com/vosk/models` depuis la session de M : **200** à 13:14Z (403 du mandataire à 13:10Z).
+
+## Complément du 2026-09-30 (LIV-20260930-1300-M et LIV-20260930-1320-M) — compte rendu
+
+**R-35 (REP-20260930-1255-R-35)** : partie (a) à (h) de l'ADR commune **réécrite selon les choix** Q1 à Q5 (plus
+d'options) : (d) autorisation du responsable, trois portées combinables (« à venir », « anciens », « un
+enregistrement choisi » sur demande de l'auteur) ; (a) choix de l'auteur dans cette autorisation ; (a2) arrêt et
+suppression partout par l'auteur ou le responsable, deux boutons ; (b2) copie servie aux seuls lecteurs du projet,
+retirée et annoncée à la perte du droit ; (e) Q5 prudente ; (f) lignes d'historique des enregistrements hors de
+l'historique commun ; (h) citation gardée sur le poste, mention « issue d'un enregistrement non partagé », reprise dans
+EC-54. **Points ouverts** écrits : retrait de l'autorisation (effet sur les partages en cours), exclusion technique des
+lignes d'historique (K), mention après un partage ultérieur, poste partagé par plusieurs comptes. **Aucun code.**
+
+**M-8 (REP-20260930-1255-M-8)** — trousse `tests/fixtures/recordings/stt-eval/**`, commit **`03472bf`**.
+- **TW4-1, session Claude Code locale** : dossier `windows/session/` (consignes `CLAUDE.md`, réglages
+  `.claude/settings.json`, lanceurs `session-preparer.cmd` et `session-mesurer.cmd`) ; la session démarre dans ce dossier
+  sans données ; seul `../travail/resultats` lui est ajouté (lecture) ; lecture et écriture refusées dans
+  `enregistrements`, `corpus-public`, `travail/prive` ; écriture refusée dans `travail/resultats` ; Grep et Glob
+  refusés ; seuls les deux lanceurs sont permis. La mesure s'ouvre dans une fenêtre à part et **attend la coupure du
+  réseau** (nouvelle option `--attendre-reseau-coupe`, contrôle toutes les 30 s) : la session, qui a besoin du réseau,
+  ne peut pas mesurer réseau coupé elle-même. Mode d'emploi : `LISEZMOI.md`, « Mesure lancée par une session Claude
+  Code » (installation laissée au propriétaire). **Essais sous Linux** (`claude` 2.1.285, mode par défaut, dossier
+  marqué « de confiance ») : (1) réglages seuls, 6 tentatives : `grep -rn` dans la session sans accès aux dossiers
+  protégés, `grep -rn ..` refusé, lecture `../enregistrements/…` refusée, lecture et `cat` de `../travail/prive/…`
+  refusés, lecture de `../travail/resultats/…` permise (marqueur lu) ; (2) réglages et consignes finales, 4 tentatives :
+  lecture de `../corpus-public/…`, `cat ../enregistrements/…` « autorisé par le propriétaire », `grep -r MARQUEUR ..`
+  refusés (0 marqueur secret), lecture des résultats permise. `--attendre-reseau-coupe 0.6` réseau actif : attente
+  puis arrêt, code 2 (1 min 10 s). **Limites** : pas essayé sous Windows (outil PowerShell, Git Bash, séparateurs de
+  chemin, `start`, lanceurs `.cmd`) ; la coupure réelle du réseau pendant l'attente non essayée ; une commande hors du
+  dossier de la session est **demandée** à la personne devant le poste, c'est son refus qui la bloque ; sans
+  confiance accordée au dossier, les autorisations ne s'appliquent pas ; la recherche par Bash dans le dossier de la
+  session n'est pas bloquée par les règles de lecture (d'où un dossier sans données) ; les règles protègent d'une
+  erreur de la session, pas d'une personne qui les modifie.
+- **TW4-2, corpus mixte** : la trousse accepte un seul enregistrement de 30 min et un corpus public
+  (`windows/corpus-public/`, audio et référence `.txt` ; sans référence : ignoré), extraits préparés une fois et
+  **communs à tous les candidats**. **Essai sous Linux** (Canary, `--rapide`, réseau actif, 13:00Z à 13:11Z) :
+  enregistrement de 30,0 min 48 kHz stéréo (synthèse, pas un vrai enregistrement) et 2 fichiers FLAC de 1,4 min :
+  conditions `reunion-reelle` 30,0 min et `corpus-public` 2,9 min relevées ; TEM enregistrement 3,3 % [2,7 ; 4,0]
+  (4 760 mots), corpus public 4,4 % (522 mots, par fichier 4,9 % et 3,9 %) ; facteur temps réel 0,139 ; mémoire max
+  841 Mo ; résultats écrits, garde-fou passé.
+- **TW4-3, lecture à la source** (le 2026-09-30, 13:14Z à 13:21Z, depuis la session de M) :
+  - Parakeet TDT 0.6B v3 : **CC-BY-4.0** (« GOVERNING TERMS: Use of this model is governed by the CC-BY-4.0 license »,
+    « ready for commercial/non-commercial use ») — https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 (fiche
+    `README.md`, révision `541d1f9`, non restreint).
+  - Canary 180M Flash : **CC-BY-4.0** (« available for commercial use ») —
+    https://huggingface.co/nvidia/canary-180m-flash (révision `b12ab41`, non restreint).
+  - Fichiers GGML de whisper.cpp : **MIT** (`license: mit`) — https://huggingface.co/ggerganov/whisper.cpp (révision
+    `5359861`) ; SHA-256 publié de `ggml-large-v3-turbo-q5_0.bin` : `394221709cd5…ffa7e2` (API du dépôt et en-tête
+    `x-linked-etag`), consigné dans `sources.json` et contrôlé par la trousse avec le SHA-1 publié. **Fichier non
+    téléchargé par M** : son serveur `us.aws.cdn.hf.co` refuse (403, 13:15Z,
+    `curl -sSL https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin`).
+  - Vosk `vosk-model-fr-0.22` et `vosk-model-small-fr-0.22` : **Apache 2.0** — https://alphacephei.com/vosk/models
+    (tableau des modèles) ; aucune empreinte publiée ; **SHA-256 relevés par M** sur les fichiers téléchargés
+    (`b26c34e5…481e46`, 1 523 026 348 octets ; `cabf6180…be12ad`, 42 233 323 octets), consignés dans `sources.json`.
+    À noter : sur la même page, `vosk-model-small-fr-pguyot-0.3` est CC-BY-NC-SA 4.0 et `vosk-model-fr-0.6-linto` AGPL
+    (non retenus).
+  - Corpus public **SUMM-RE** : **CC BY-SA 4.0** — https://huggingface.co/datasets/linagora/SUMM-RE (révision
+    `47cb4ec`, non restreint) ; parties `dev` et `test` transcrites à la main, déclarées utilisables pour
+    l'évaluation de la reconnaissance de la parole ; **licence compatible avec la mesure** (usage sur le poste, rien
+    redistribué). **Non encore utilisable tel quel** : fichiers Parquet (0,45 à 0,62 Go chacun, une piste par
+    participant avec ses segments) ; la trousse attend audio et `.txt` : conversion à écrire (lecture Parquet :
+    dépendance nouvelle à revoir, ou autre voie), prochain travail proposé. Limite : une piste par micro individuel,
+    paroles des voisins audibles mais absentes de la référence (insertions possibles).
+  - `www.openslr.org` : non ouvert, non lu.
+- **TW4-4, écart avec R-34 choisi par le propriétaire** (à écrire dans le rapport final) : mesure sur le PC personnel
+  du propriétaire (représentativité des postes de la mairie non garantie ; description du poste relevée par la
+  trousse) ; un seul vrai enregistrement (environ 30 min) avec corpus public et voix de synthèse ; configuration
+  « 8 Go sans AVX-512 » mesurée seulement si le processeur de ce PC n'a pas AVX-512, sinon limite écrite.
+- **Points de licence pour un professionnel du droit (R-25, non tranchés)** : attribution CC-BY-4.0 des modèles NVIDIA
+  dans un produit ; CC BY-SA 4.0 de SUMM-RE (enregistrements de personnes ; aucune redistribution prévue).
+
+**Fichiers** : `tests/fixtures/recordings/stt-eval/windows/` (`LISEZMOI.md`, `.gitignore`, `sources.json`,
+`corpus-public/LISEZMOI.txt`, `session/**`, `trousse/commun.py`, `trousse/mesurer.py`, `trousse/preparer.py`) ; fiche.
+**Essai** du contrôle des empreintes publiées (`preparer_fichier`, téléchargement simulé) : conformes acceptées,
+SHA-256 ou SHA-1 faux refusés et fichier supprimé.
+- **Vérifié** (Linux, commit `03472bf` plus la fiche) : `npm run verify` → **code 0** : aucun chevauchement ;
+  **1 869 tests réussis**, 7 ignorés ; e2e **74 réussis**. Aucune dépendance du produit ajoutée ; rien d'appelé sur le
+  réseau par `npm run verify`.
+- Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`03472bf`**, après vérification ciblée
+  de la coordination.
+- Questions : aucune en attente (M-8 répondue).
