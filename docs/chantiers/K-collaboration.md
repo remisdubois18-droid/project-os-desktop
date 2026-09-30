@@ -2444,3 +2444,5 @@ V7-05 (après P), C5.
 - Fusion de `origin/claude/cool-curie-c6snmd` (`6a5e0db`). Règle notée : toute nouvelle instance `BackendApp` des tests de K
   sera créée par `env.makeApp` (`tests/helpers/backend.ts`). Les tests existants de K (`sync-*`) ferment déjà leurs
   instances au nettoyage (`dispose` dans `afterEach`) ; ils passeront à `env.makeApp` à leur prochaine modification.
+
+### 2026-09-30T21:40Z — LIV-20260930-2130-K reçu (intégré dans `c893e7b`, levée sous réserves ; relance LK7 : MC11-K-1 à K-11, M-10, MC11-P-3)
