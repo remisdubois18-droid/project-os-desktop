@@ -340,9 +340,29 @@ export class WorkspaceSession {
     this.closed = true;
     this.listeners.clear();
     try {
+      this.disposeServices();
       this.db.close();
     } finally {
       this.lock?.release();
+    }
+  }
+
+  /**
+   * Libère, à la fermeture de l'espace, les services qui ont une méthode `dispose()`, dans l'ordre inverse de leur
+   * création (demande L-12, choix réversible) : un dossier privé de session est ainsi vidé sans attendre la sortie du
+   * processus. Un échec n'arrête ni les autres libérations ni la fermeture de la base.
+   */
+  private disposeServices(): void {
+    const services = [...this.services.values()].reverse();
+    this.services.clear();
+    for (const service of services) {
+      const dispose = (service as { dispose?: unknown } | null)?.dispose;
+      if (typeof dispose !== 'function') continue;
+      try {
+        dispose.call(service);
+      } catch {
+        // la sortie du processus reste le dernier recours du service
+      }
     }
   }
 }
