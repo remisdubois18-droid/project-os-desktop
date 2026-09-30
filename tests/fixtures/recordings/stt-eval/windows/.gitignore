@@ -2,3 +2,5 @@
 travail/
 enregistrements/*
 !enregistrements/LISEZMOI.txt
+corpus-public/*
+!corpus-public/LISEZMOI.txt
