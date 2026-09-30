@@ -1240,3 +1240,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
 - Preuve : `trig_0151xvp9UTrhLyLMoQb1N4fR`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T12:58:09.043348838Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260930-1320-M — Information : huggingface.co et alphacephei.com ouverts (M-8, TW4-3)
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : le propriétaire a ouvert les deux sites dans les réglages réseau de l'environnement Cloud (REP-20260930-1255-M-8, point 4) ; vérifié par la coordination à 13:14Z (`curl` : 200 pour `https://huggingface.co` et `https://alphacephei.com/vosk/models`, 403 du mandataire vers 13:09Z) ; TW4-3 (licences et empreintes lues à la source) ; en cas de refus dans la session de M : « non vérifié à la source » et signalement. Le texte dit « vers 13:20Z » (heure prévue) : la vérification a eu lieu à 13:14Z. Base : `1675b8b`. Texte exact : reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01JHNL5j8M6qRjMReDNGTs2F`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T13:14:14.432682286Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
