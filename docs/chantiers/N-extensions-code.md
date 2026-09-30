@@ -801,6 +801,22 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
   la permission redevient à accorder.
 
+### Relecture indépendante X4 (agent distinct, 2026-09-30) — constats et suites
+
+| N° | Gravité | Constat (résumé) | Suite |
+|---|---|---|---|
+| RX-1 | réserve | Lancement accepté pendant la fenêtre d'`await` de la désactivation ; exécution non arrêtée | **Corrigé** : extensions « en cours de désactivation » refusées au lancement, arrêt rappelé après ; essai |
+| RX-2 | réserve | Pic mémoire au-delà de 256 Mio entre deux sondages (200 ms) | **Limite écrite** (ligne « Épuisement ») ; plafond dans le moteur à étudier |
+| RX-3 | mineur | Liens de panneau validés sur un accord `data.read` que la version ne demande plus | **Corrigé** (`uiRender`, `panelStillValid`) ; essai |
+| RX-4 | mineur | Lecture en cours remise après un changement de compte | **Corrigé** : résultat retenu (`account`) ; essai |
+| RX-5 | mineur | Adresse résolue et message du système rendus au code | **Corrigé** : texte fermé au code, détail au journal ; essais adaptés (`extensions-x3*.test.ts`) |
+| RX-6 | information | Texte de fin choisi par le code (caractères de contrôle, bidirectionnels) | **Corrigé** : caractères remplacés par « ? » ; essai |
+| RX-7 | mineur | Limite d'appels dépassable de quelques appels simultanés | **Corrigé** : appels en cours comptés ; essai |
+| RX-8 | information | Poste figé au lancement ; processus partagé (jamais transmis) ; `--js-flags`, `--remote-debugging-port` hors liste ; courses de fichiers par un tiers local | Gardé en information (hors modèle ou sans effet démontré) |
+
+Les cinq essais de `tests/integration/extensions-revue-x4.test.ts` échouent sur le code d'avant les correctifs et passent
+après (contre-épreuve faite).
+
 ### ADR-N11 — Pack d'éléments apporté par une extension (mission 4, côté manifeste et installation) — implémentée
 
 - **Manifeste** : nature de contribution `pack` (contrat, ajout), fichier `packs/<nom>.json` au format
@@ -827,8 +843,9 @@ Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_
 scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
 extensions malveillantes `tests/security/extensions/*.js`, Electron réel, **bac à sable Chromium actif, utilisateur non
 root `tester`, uid 1001**) ; compte rendu brut du harnais gardé avec `POS_X4_REPORT` (hors dépôt). Chiffres ci-dessous :
-passage du 2026-09-30, branche du chantier. Revue indépendante d'ensemble : **à faire par un agent distinct** (non faite
-ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
+passage du 2026-09-30, branche du chantier. Revue indépendante : **faite par un agent distinct** (sous-agent en lecture
+seule, lancé depuis ce chantier, 2026-09-30, sur `fed0721`) ; constats et suites ci-dessous. Une revue d'ensemble par la
+coordination reste possible. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
 
 | Ligne du plan | État | Preuve (Linux) |
 |---|---|---|
@@ -841,9 +858,9 @@ ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution n
 | Sortie d'IA | **fait** | `extensions-writes.test.ts` EC-53 : extension qui déclare `relaysAiOutput` → jamais `data.apply` (accord refusé, retiré à la mise à jour, courtier `confirmation_required`) : toute écriture reste une proposition à valider (D-08) ; avertissement réseau (R-36). **Limite** : repose sur la déclaration de l'éditeur. |
 | Mise à jour | **fait** | `extensions-code.test.ts` « mise à jour qui demande une permission nouvelle : aucune élévation silencieuse » ; reconduction explicite sans identité commune ; `extensions-x3-securite.test.ts` N4, A7 (accès local redemandé). |
 | Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
-| Épuisement | **fait** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). |
-| Désactivation | **fait** | `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
-| Évasion | **en attente de la revue indépendante** | Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
+| Épuisement | **fait, limite de mémoire approximative (RX-2)** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
+| Désactivation | **fait** (course RX-1 corrigée) | `extensions-revue-x4.test.ts` RX-1 : lancement demandé pendant la désactivation refusé, aucun code transmis ; `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
+| Évasion | **fait sous réserve RX-2** (relecture indépendante : aucune évasion démontrée, aucun bloquant) | Relecture par un agent distinct (ci-dessous) : harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
 | Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
 | Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
 | Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
@@ -1931,4 +1948,12 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - EC-46 : accord de l'espace à redonner sur un poste inscrit ; accords non déclarés `stationTables` (déclencheur de la
   migration figée) ; choix réversibles.
 - Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
+
+### Suite de la mission 4 (LIV-20260930-1845-N) — 2026-09-30T18:54Z
+- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture X4 par un agent distinct ; RX-1, RX-3 à
+  RX-7 corrigés avec essais ; RX-2 écrit comme limite.
+- **Vérifié** : `npm run verify` sortie 0 (1899 tests réussis, 7 ignorés ; 76 e2e réussis, 1 ignoré) ; parcours non root
+  `extensions-host.spec.ts` : 2 réussis.
+- **Reste** : RX-2 (plafond de mémoire dans le moteur) ; tests communs du pack après l'intégration de G ; Windows et
+  macOS (recette).
 
