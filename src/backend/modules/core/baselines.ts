@@ -3,9 +3,18 @@
  * issue d'un changement exige une demande de changement approuvée ; les références précédentes restent.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone } from '../../../core/contracts/entities';
+import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone, Project } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones } from '../../../core/domain/baselines';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import {
+  compareBudgetSnapshots,
+  computeBudget,
+  readBudgetSnapshot,
+  resolveFinanceConfig,
+  snapshotBudget,
+  type BaselineBudgetComparison,
+} from '../../../core/finance';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -66,6 +75,8 @@ export class BaselineService {
       const items = snapshotItems(def, this.s.items.list({ projectId: project.id }));
       // Dates prévues des jalons de phase (écart EC-27) : capturées avec le périmètre.
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
+      // Coût prévu (EC-55) : totaux du budget quand la méthode le configure, sinon `null` (aucun montant inventé).
+      const budget = this.currentBudget(project, def);
       const id = this.s.newEntityId();
       this.s.db.run(
         'INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -76,7 +87,7 @@ export class BaselineService {
         params.changeId ?? null,
         this.s.now(),
         this.s.actor.name,
-        JSON.stringify({ methodVersion: project.methodVersion, items, milestones }),
+        JSON.stringify({ methodVersion: project.methodVersion, items, milestones, budget }),
       );
       this.s.record({
         projectId: project.id,
@@ -87,6 +98,26 @@ export class BaselineService {
       });
       return this.toBaseline(this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id)!);
     });
+  }
+
+  private currentBudget(project: Project, def: MethodDefinition) {
+    return snapshotBudget(computeBudget(def, resolveFinanceConfig(def), this.s.items.list({ projectId: project.id }), project.fields));
+  }
+
+  /**
+   * Comparaison du coût prévu (EC-55, lot R5) : `captured` est faux pour une référence antérieure qui ne capturait pas
+   * le budget (rien n'est supposé). Exposée par `baselines.compare` quand le contrat le permettra (demande R-2).
+   */
+  compareBudget(projectId: string, baselineId: string): { captured: boolean; comparison: BaselineBudgetComparison | null } {
+    const project = this.s.projects.get(projectId);
+    const row = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ? AND project_id = ?', baselineId, projectId);
+    if (!row) throw notFound('Référence', baselineId);
+    const snap = parseJson<{ budget?: unknown }>(row.snapshot, {});
+    if (!('budget' in snap)) return { captured: false, comparison: null };
+    const current = this.currentBudget(project, this.s.projects.methodOf(project));
+    const baseline = readBudgetSnapshot(snap.budget);
+    if (!baseline && !current) return { captured: true, comparison: null };
+    return { captured: true, comparison: compareBudgetSnapshots(baseline, current) };
   }
 
   compare(projectId: string, baselineId: string): BaselineComparison {
