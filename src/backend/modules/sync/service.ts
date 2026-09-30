@@ -4,7 +4,7 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
 import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
@@ -25,7 +25,9 @@ import {
   JOURNAL_REASON_LABELS,
   JOURNAL_STATE_LABELS,
   parseHlc,
+  CONTENT_ROUTE_PREFIX,
   MAX_PUSH_OPS,
+  SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
   pushResponseSchema,
   receive,
@@ -1056,6 +1058,46 @@ export class SyncService {
         Number(this.stateGet('last_seq') ?? '0'),
       ),
     );
+  }
+
+  /**
+   * Contenus (C5 partie protocole) : dépôt d'octets au point, rattachés à un projet (empreinte calculée ici, vérifiée
+   * par le point). Sera utilisé par le port des fichiers des modules (contrat de C5, coordination) et par le partage des
+   * enregistrements (ADR-K8) ; aucune donnée n'est jamais mise dans le journal des opérations.
+   */
+  async putContent(bytes: Uint8Array, projectId: string): Promise<{ sha256: string; size: number }> {
+    if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const res = await this.contentRequest('PUT', sha256, projectId, bytes);
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    return { sha256, size: bytes.length };
+  }
+
+  /** Lecture d'un contenu au point (droit de lecture du projet vérifié par le point) ; empreinte vérifiée ici. */
+  async getContent(sha256: string, projectId?: string): Promise<Uint8Array> {
+    const res = await this.contentRequest('GET', sha256, projectId ?? null, undefined);
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    if (createHash('sha256').update(res.body).digest('hex') !== sha256) throw new PosError('VALIDATION', 'Contenu reçu altéré (empreinte différente) : écarté.');
+    return res.body;
+  }
+
+  private async contentRequest(method: 'PUT' | 'GET', sha256: string, projectId: string | null, body: Uint8Array | undefined) {
+    const p = this.point();
+    if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
+    const check = checkPointEndpoint(p.url);
+    if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
+    const token = this.tokenFor();
+    const url = `${check.url}${CONTENT_ROUTE_PREFIX}${sha256}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`;
+    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    try {
+      return await boundedFetch(
+        via,
+        { method, url, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) }, ...(body ? { body } : {}) },
+        { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
+      );
+    } catch (e) {
+      throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
+    }
   }
 
   /** Opération refusée de ce poste remise « à envoyer » avec des paramètres corrigés (code de projet, C4). */

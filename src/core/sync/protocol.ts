@@ -9,10 +9,11 @@
  * - `POST /v1/ops` : envoi d'opérations → résultat par opération (appliquée, doublon, refusée) ;
  * - `GET  /v1/ops?after=N` : opérations appliquées par le point après le numéro `N` ;
  * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur ;
- * - **décrites, non servies encore** (C5 et ADR-K8) : `PUT /v1/contents/<sha256>` (dépôt d'un contenu, empreinte et
- *   taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi seulement si la règle d'accès
- *   du contenu le permet au compte du jeton, au moment de la demande ; 403 droit, 410 retiré), `HEAD
- *   /v1/contents/<sha256>` (état sans contenu).
+ * - contenus (C5 partie protocole, ADR-K8) : `PUT /v1/contents/<sha256>?projectId=` (dépôt par un compte qui écrit
+ *   dans le projet, empreinte et taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi
+ *   seulement à un compte qui lit le projet au moment de la demande ; remise tracée), `HEAD` (état sans contenu).
+ *   Erreurs : `invalid_key`, `project_required`, `unknown_project`, `no_write_access`, `sha_mismatch`, `too_large`,
+ *   `unknown_content`, `no_read_access` ; retrait (410) avec le partage des enregistrements.
  */
 import { z } from 'zod';
 
@@ -30,7 +31,7 @@ export const healthResponseSchema = z.strictObject({
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
-/** Routes de contenus (C5, ADR-K8), décrites dans le contrat ; non servies par ce point tant que C5 n'est pas livré. */
+/** Routes de contenus (C5 partie protocole, ADR-K8). */
 export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
 export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
 /**

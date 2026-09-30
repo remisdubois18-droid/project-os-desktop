@@ -19,9 +19,11 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, isStationEvent, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
+import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
+import { ContentStore } from './contents';
 import { restoreWithoutStationData } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -62,12 +64,15 @@ export interface SyncAuthority {
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health`. */
   readonly pointId: string;
+  /** Contenus (C5, ADR-K8) : dépôt, lecture ou état, décidés pour le compte du jeton au moment de la demande. */
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply>;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
 }
 
 export class PointAuthority implements SyncAuthority {
   private chain: Promise<unknown> = Promise.resolve();
   readonly pointId: string;
+  private readonly contents: ContentStore;
   private readonly tokensPath: string;
 
   /**
@@ -83,6 +88,7 @@ export class PointAuthority implements SyncAuthority {
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
     // Identité du point, tirée au premier démarrage, gardée dans son dossier (hors de l'espace) : un déménagement du
     // dossier entier la garde (C7 (d)).
+    this.contents = new ContentStore(dataDir);
     const idPath = join(dataDir, 'identite-du-point.json');
     if (existsSync(idPath)) this.pointId = (JSON.parse(readFileSync(idPath, 'utf8')) as { pointId: string }).pointId;
     else {
@@ -370,6 +376,35 @@ export class PointAuthority implements SyncAuthority {
     });
   }
 
+  /**
+   * Contenus (C5 partie protocole, ADR-K8 (b3), ADK9-8) : octets adressés par leur empreinte et rattachés à un projet,
+   * rangés hors de l'espace du point. Dépôt : compte qui écrit dans le projet, empreinte et taille vérifiées. Lecture et
+   * état : compte qui **lit** le projet au moment de la demande (mêmes règles que l'API) ; chaque remise est tracée.
+   */
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply> {
+    return this.exclusive(() => {
+      if (!contentKeySchema.safeParse(sha256).success) return reply(400, 'invalid_key', 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
+      const access = accessService(this.app.requireSession());
+      if (method === 'PUT') {
+        if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
+        if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
+        if (!access.accountWritesProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
+        const bytes = body ?? new Uint8Array();
+        if (bytes.length > SHARED_CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`);
+        if (ContentStore.digest(bytes) !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
+        return { status: 200, json: { ...this.contents.put(sha256, projectId, account.accountId, bytes) } };
+      }
+      const projects = projectId ? this.contents.projectsOf(sha256).filter((p) => p === projectId) : this.contents.projectsOf(sha256);
+      if (!projects.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+      const readable = projects.find((p) => access.accountReadsProject(account.accountId, p));
+      if (!readable) return reply(403, 'no_read_access', `Le compte « ${account.accountName} » ne lit pas le projet de ce contenu.`);
+      const stored = this.contents.get(sha256, readable)!;
+      if (method === 'HEAD') return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': readable } };
+      this.contents.recordDelivery(sha256, readable, account.accountId);
+      return { status: 200, bytes: Buffer.from(stored.data), headers: { 'x-pos-project': readable } };
+    });
+  }
+
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }> {
     return this.exclusive(() => {
       const { accountId } = tokenRequestSchema.parse(body);
@@ -427,6 +462,16 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   if (!owner) throw new PosError('VALIDATION', 'Aucun compte actif dans l’espace du point.');
   await app.call('access.selectAccount', { accountId: owner.id });
 }
+
+/** Réponse d'une route de contenus : JSON, octets, ou en-têtes seuls (`HEAD`). */
+export interface ContentReply {
+  status: number;
+  json?: Record<string, unknown>;
+  bytes?: Buffer;
+  headers?: Record<string, string>;
+}
+
+const reply = (status: number, error: string, message: string): ContentReply => ({ status, json: { error, message } });
 
 /** Message d'un conflit constaté par le point (C4). */
 function conflictMessage(d: ConflictDetail): string {
