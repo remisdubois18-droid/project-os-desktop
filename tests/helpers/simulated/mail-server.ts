@@ -5,8 +5,15 @@
  * - SMTP : `EHLO`, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (points doublés retirés), `QUIT` ; messages reçus gardés.
  * Pannes : identifiant refusé, destinataire refusé, fin de message refusée.
  */
+import { readFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { TLSSocket, createServer as createTlsServer } from 'node:tls';
+
+/** Certificat d'essai auto-signé (`tests/fixtures/connectors/tls`) : jamais reconnu par le client (MC11-M-3). */
+const TLS_DIR = join(__dirname, '..', '..', 'fixtures', 'connectors', 'tls');
+const TLS_OPTS = { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: readFileSync(join(TLS_DIR, 'serveur-essai.crt')) };
 
 export interface SimMessage {
   uid: number;
@@ -26,24 +33,34 @@ export interface SimulatedMail {
   smtpLog: string[];
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
+  /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
+  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean };
+  /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
+  imapsPort: number;
   close(): Promise<void>;
 }
 
-function lines(sock: Socket, onLine: (l: string) => void): void {
+function lines(sock: Socket | TLSSocket, onLine: (l: string) => void): () => void {
   let buf = '';
+  let stopped = false;
   sock.setEncoding('latin1');
   sock.on('data', (d: string) => {
+    if (stopped) return;
     buf += d;
     for (let i = buf.indexOf('\r\n'); i >= 0; i = buf.indexOf('\r\n')) {
       const l = buf.slice(0, i);
       buf = buf.slice(i + 2);
       onLine(l);
+      if (stopped) return;
     }
   });
+  return () => {
+    stopped = true;
+  };
 }
 
 export async function startSimulatedMail(): Promise<SimulatedMail> {
-  const state: Omit<SimulatedMail, 'imapPort' | 'smtpPort' | 'close'> = {
+  const state: Omit<SimulatedMail, 'imapPort' | 'smtpPort' | 'imapsPort' | 'close'> = {
     user: 'alice@exemple.test',
     password: 'mot-de-passe-MESSAGERIE-simule',
     inbox: [],
@@ -52,21 +69,30 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     smtpLog: [],
     received: [],
     fail: {},
+    mode: {},
   };
 
-  const imap: Server = createServer((sock) => {
+  const imapSession = (sock: Socket | TLSSocket, greet: boolean) => {
     let authed = false;
-    sock.write('* OK [CAPABILITY IMAP4rev1] serveur simulé prêt\r\n');
-    lines(sock, (l) => {
+    if (greet) sock.write('* OK [CAPABILITY IMAP4rev1 STARTTLS] serveur simulé prêt\r\n');
+    const stop = lines(sock, (l) => {
       state.imapLog.push(l.replace(state.password, '***'));
       const m = /^(\S+) (.*)$/.exec(l);
       if (!m) return;
       const [, tag, rest] = m;
       const cmd = rest!.toUpperCase();
       const w = (s: string) => sock.write(Buffer.from(s, 'latin1'));
+      if (cmd === 'STARTTLS') {
+        w(`${tag} OK Begin TLS negotiation now\r\n`);
+        stop();
+        const secure = new TLSSocket(sock as Socket, { isServer: true, ...TLS_OPTS });
+        secure.on('error', () => undefined);
+        return imapSession(secure, false);
+      }
       if (cmd.startsWith('LOGIN ')) {
         const args = [...rest!.matchAll(/"((?:\\.|[^"\\])*)"/g)].map((x) => x[1]!.replace(/\\(.)/g, '$1'));
         authed = args[0] === state.user && args[1] === state.password;
+        if (!authed && state.mode.echoSecret) return w(`${tag} NO [AUTHENTICATIONFAILED] identifiants refusés : ${rest}\r\n`);
         return w(authed ? `${tag} OK LOGIN completed\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       }
       if (cmd === 'LOGOUT') {
@@ -76,6 +102,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       }
       if (!authed) return w(`${tag} BAD not authenticated\r\n`);
       if (cmd.startsWith('EXAMINE ') || cmd.startsWith('SELECT ')) {
+        if (state.mode.echoSecretOnExamine) return w(`${tag} NO boîte indisponible pour le mot de passe ${state.password}\r\n`);
         if (!/"INBOX"/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
         w(`* ${state.inbox.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
         return w(`${tag} OK [${cmd.startsWith('EXAMINE') ? 'READ-ONLY' : 'READ-WRITE'}] done\r\n`);
@@ -83,6 +110,13 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (cmd === 'UID SEARCH ALL') {
         w(`* SEARCH ${state.inbox.map((x) => x.uid).join(' ')}\r\n`);
         return w(`${tag} OK SEARCH completed\r\n`);
+      }
+      if (cmd.startsWith('UID FETCH ') && state.mode.hugeFetch) {
+        const big = Buffer.alloc(9 * 1024 * 1024, 0x61);
+        sock.write(`* 1 FETCH (UID ${state.inbox[0]?.uid ?? 1} BODY[TEXT]<0> {${big.length}}\r\n`);
+        sock.write(big);
+        sock.write(')\r\n');
+        return w(`${tag} OK FETCH completed\r\n`);
       }
       if (cmd.startsWith('UID FETCH ')) {
         const set = rest!.split(' ')[2]!.split(',').map(Number);
@@ -101,15 +135,24 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       }
       w(`${tag} BAD commande non prise en charge par le simulateur\r\n`);
     });
+  };
+  const imap: Server = createServer((sock) => {
+    sock.on('error', () => undefined);
+    imapSession(sock, true);
   });
+  const imaps = createTlsServer(TLS_OPTS, (sock) => {
+    sock.on('error', () => undefined);
+    imapSession(sock, true);
+  });
+  imaps.on('tlsClientError', () => undefined);
 
-  const smtp: Server = createServer((sock) => {
+  const smtpSession = (sock: Socket | TLSSocket, greet: boolean) => {
     let inData = false;
     let data: string[] = [];
     let from = '';
     let to: string[] = [];
-    sock.write('220 smtp.simule ESMTP\r\n');
-    lines(sock, (l) => {
+    if (greet) sock.write('220 smtp.simule ESMTP\r\n');
+    const stop = lines(sock, (l) => {
       if (inData) {
         if (l === '.') {
           inData = false;
@@ -123,9 +166,17 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       }
       state.smtpLog.push(l.startsWith('AUTH PLAIN') ? 'AUTH PLAIN ***' : l);
       const u = l.toUpperCase();
-      if (u.startsWith('EHLO')) return void sock.write('250-smtp.simule\r\n250-AUTH PLAIN\r\n250 8BITMIME\r\n');
+      if (u.startsWith('EHLO')) return void sock.write(`250-smtp.simule\r\n${state.mode.smtpStarttlsAnnounced ? '250-STARTTLS\r\n' : ''}250-AUTH PLAIN\r\n250 8BITMIME\r\n`);
+      if (u === 'STARTTLS') {
+        sock.write('220 2.0.0 prêt pour TLS\r\n');
+        stop();
+        const secure = new TLSSocket(sock as Socket, { isServer: true, ...TLS_OPTS });
+        secure.on('error', () => undefined);
+        return void smtpSession(secure, false);
+      }
       if (u.startsWith('AUTH PLAIN ')) {
         const [, user, pass] = Buffer.from(l.slice(11), 'base64').toString('utf8').split('\0');
+        if (!(user === state.user && pass === state.password) && state.mode.echoSecret) return void sock.write(`535 5.7.8 identification refusée : ${l}\r\n`);
         return void sock.write(user === state.user && pass === state.password ? '235 2.7.0 accepté\r\n' : '535 5.7.8 identification refusée\r\n');
       }
       if (u.startsWith('MAIL FROM:')) {
@@ -149,15 +200,21 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       }
       sock.write('502 commande non prise en charge\r\n');
     });
+  };
+  const smtp: Server = createServer((sock) => {
+    sock.on('error', () => undefined);
+    smtpSession(sock, true);
   });
 
   await new Promise<void>((r) => imap.listen(0, '127.0.0.1', r));
   await new Promise<void>((r) => smtp.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => imaps.listen(0, '127.0.0.1', r));
   const out = state as SimulatedMail;
   out.imapPort = (imap.address() as AddressInfo).port;
   out.smtpPort = (smtp.address() as AddressInfo).port;
+  out.imapsPort = (imaps.address() as AddressInfo).port;
   out.close = async () => {
-    await Promise.all([new Promise<void>((r) => imap.close(() => r())), new Promise<void>((r) => smtp.close(() => r()))]);
+    await Promise.all([new Promise<void>((r) => imap.close(() => r())), new Promise<void>((r) => smtp.close(() => r())), new Promise<void>((r) => imaps.close(() => r()))]);
   };
   return out;
 }
