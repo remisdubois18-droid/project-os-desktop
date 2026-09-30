@@ -2,7 +2,7 @@
  * Édition des vues (UC-08 : genre, types, colonnes) et des phases déclaratives (UC-09 : liste ordonnée).
  */
 import { useState, type FormEvent } from 'react';
-import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
+import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
@@ -183,9 +183,78 @@ export function ViewsEditor({ def, onChange }: { def: MethodDefinition; onChange
   );
 }
 
+/**
+ * Rôles de projet de la méthode (UC-09, ADR-R7) : déclarés ici, cités comme pilote d'une phase ou décideur d'un jalon,
+ * attribués dans chaque projet. Information seulement : aucun droit (les droits sont ceux de l'espace d'équipe).
+ */
+function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+  const [label, setLabel] = useState('');
+  const roles = def.projectRoles ?? [];
+  const setRoles = (next: ProjectRoleDef[]) => {
+    const { projectRoles: _r, ...rest } = def;
+    onChange(next.length ? { ...rest, projectRoles: next } : rest);
+  };
+  const usedBy = (key: string) => def.phases.some((p) => p.ownerRole === key || p.exit?.deciderRole === key) || def.closure?.deciderRole === key;
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!label.trim()) return;
+    setRoles([...roles, { key: uniqueKey(label, roles.map((r) => r.key)), label: label.trim() }]);
+    setLabel('');
+  };
+  return (
+    <section id="studio-project-roles" aria-labelledby="studio-project-roles-title">
+      <h3 id="studio-project-roles-title">Rôles de projet</h3>
+      <p className="muted small">
+        Rôles cités par les phases (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Information seulement : ils ne donnent
+        ni ne retirent aucun droit.
+      </p>
+      {roles.length === 0 && <p className="muted">Aucun rôle de projet.</p>}
+      <ul className="studio-list">
+        {roles.map((r, i) => (
+          <li key={r.key} className="studio-row" id={fid('projectRoles', i)}>
+            <input aria-label={`Libellé du rôle ${i + 1}`} value={r.label} maxLength={120} onChange={(e) => setRoles(roles.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+            <code className="studio-key">{r.key}</code>
+            <Button
+              size="sm"
+              variant="danger"
+              aria-label={`Retirer le rôle ${r.label}`}
+              disabled={usedBy(r.key)}
+              title={usedBy(r.key) ? 'Rôle cité par une phase ou un jalon : retirez d’abord ces références.' : undefined}
+              onClick={() => setRoles(roles.filter((_, j) => j !== i))}
+            >
+              Retirer
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form className="studio-add" onSubmit={add} aria-label="Ajouter un rôle de projet">
+        <div className="studio-label">
+          <label htmlFor="studio-new-project-role">Libellé du nouveau rôle de projet</label>
+          <input id="studio-new-project-role" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+        </div>
+        <Button type="submit" disabled={!label.trim()}>
+          Ajouter le rôle
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+/** Pilote (phase) ou décideur (jalon de sortie) : clé de rôle de projet, ou aucune. */
+function withPhaseRole(p: PhaseDef, as: 'owner' | 'decider', key: string): PhaseDef {
+  if (as === 'owner') {
+    const { ownerRole: _o, ...rest } = p;
+    return key ? { ...rest, ownerRole: key } : rest;
+  }
+  const exit = p.exit ?? { checks: [] };
+  const { deciderRole: _d, ...exitRest } = exit;
+  return { ...p, exit: key ? { ...exitRest, deciderRole: key } : exitRest };
+}
+
 export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
   const [label, setLabel] = useState('');
   const setPhases = (phases: PhaseDef[]) => onChange({ ...def, phases });
+  const roles = def.projectRoles ?? [];
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -253,6 +322,26 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
                 />
                 <span className="hint">Sert à suggérer la date du jalon de sortie ; jamais imposée.</span>
               </div>
+              {roles.length > 0 &&
+                (['owner', 'decider'] as const).map((as) => (
+                  <div className="studio-label" key={as}>
+                    <label htmlFor={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}>
+                      {as === 'owner' ? `Rôle pilote de la phase ${i + 1}` : `Rôle décideur du jalon de la phase ${i + 1}`}
+                    </label>
+                    <select
+                      id={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}
+                      value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
+                      onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
+                    >
+                      <option value="">— Aucun —</option>
+                      {roles.map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
             </div>
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
@@ -280,6 +369,7 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
           Ajouter la phase
         </Button>
       </form>
+      <ProjectRolesEditor def={def} onChange={onChange} />
     </div>
   );
 }
