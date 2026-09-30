@@ -96,6 +96,8 @@ export interface SyncJournalEntry {
   /** Refus du point ou erreur de l'appel (code et message), sinon `null`. */
   error: { code: string; message: string } | null;
   pointSeq: number | null;
+  /** Heure d'origine d'une opération dont l'heure a été ramenée après correction de l'horloge (LK4-7), sinon `null`. */
+  originAt: string | null;
   /** Vrai si l'opération peut être renvoyée explicitement (`sync.syncNow({ resend })`). */
   resendable: boolean;
 }

@@ -13,7 +13,7 @@ import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
-import { removeStationData } from './station';
+import { restoreWithoutStationData } from './station';
 import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
@@ -101,6 +101,13 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0004_origin_at',
+    description: 'Heure d’origine d’une opération dont l’heure a été ramenée après correction de l’horloge (revue LK4-7)',
+    up(db) {
+      db.exec('ALTER TABLE sync_ops ADD COLUMN origin_at TEXT');
+    },
+  },
 ];
 
 /**
@@ -175,9 +182,9 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         const archive = join(tmp, 'etat-du-point.zip');
         writeFileSync(archive, res.body);
         if (ctx.app.currentSession) await ctx.app.call('workspace.close');
-        await ctx.app.call('backup.restore', { path: archive, directory: p.directory });
-        // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module.
-        removeStationData(p.directory, ctx.app.modules);
+        // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module ; retrait
+        // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
+        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
@@ -186,7 +193,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       s.prepareJoined(seq);
       s.configure(p.url, p.profile);
       s.setToken(p.token);
-      await s.register();
+      // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace).
+      await s.register({ confirm: true });
       return { directory: p.directory, workspaceId: info.id, seq, node: s.node().node ?? '' };
     },
   };

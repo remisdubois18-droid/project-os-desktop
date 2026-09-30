@@ -223,7 +223,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         );
       switch (route.name) {
         case 'register':
-          return void reply(a.register(account!));
+          return void reply(a.register(account!, body));
         case 'push':
           return void reply(a.push(account!, body));
         case 'pull': {
