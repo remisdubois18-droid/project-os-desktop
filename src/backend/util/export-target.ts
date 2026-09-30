@@ -1,0 +1,92 @@
+/**
+ * Destination d'un export choisie par l'utilisateur (EC-51, décision R-41, mécanisme commun V7-08 ; lot R3 du
+ * chantier R). Une seule règle pour tous les exports :
+ * - jamais dans le dossier de l'espace ouvert (`refuseInsideDirectory`, chemin réel, EC-32) ;
+ * - un fichier existant n'est remplacé que si la personne l'a confirmé (`overwrite: true`, qui vient de
+ *   `shell.chooseSaveTarget` → `replaceConfirmed`, ou d'une confirmation explicite de l'écran) ; sinon `CONFLICT` ;
+ * - remplacement atomique (temporaire du même dossier, synchronisé, puis renommage) : jamais d'écriture partielle ;
+ *   un fichier protégé en écriture n'est jamais remplacé ; le fichier remplacé garde ses droits ;
+ * - `replaced` est rendu pour que l'appelant le trace dans l'historique quand son export l'est déjà.
+ * Réutilise `writeFileAtomic` et `copyFileAtomic` (`files.ts`) : aucune seconde écriture atomique. Chaque export migre
+ * vers cette aide dans les fichiers de son responsable (moments B de L, N, G, M, coordination).
+ */
+import { randomUUID } from 'node:crypto';
+import { chmodSync, existsSync, renameSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
+import { copyFileAtomic, TEMP_SUFFIX, writeFileAtomic } from './files';
+import { refuseInsideDirectory, requireAbsolute } from './paths';
+
+export interface ExportTarget {
+  /** Chemin absolu normalisé de la destination. */
+  path: string;
+  /** Vrai si un fichier existe à cet emplacement et sera remplacé (remplacement confirmé). */
+  replacing: boolean;
+}
+
+export interface ExportTargetOptions {
+  /** Dossier de l'espace ouvert (`null` : aucun espace, rien n'est refusé à ce titre). */
+  workspaceDir: string | null | undefined;
+  /** Remplacement confirmé par la personne (fenêtre du système ou confirmation de l'écran). */
+  overwrite?: boolean | undefined;
+  /** Sujet du message de refus dans l'espace (« Le paquet de méthode exporté »…). */
+  what: string;
+  /** Exemple de chemin complet pour le message d'un chemin relatif. */
+  example: string;
+}
+
+/** Contrôle de la destination, avant toute écriture. */
+export function prepareExportTarget(path: string, opts: ExportTargetOptions): ExportTarget {
+  const target = requireAbsolute(path, opts.example);
+  refuseInsideDirectory(opts.workspaceDir, target, opts.what);
+  const folder = dirname(target);
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) {
+    throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${folder}`, { path: folder });
+  }
+  if (!existsSync(target)) return { path: target, replacing: false };
+  if (statSync(target).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: target });
+  if (!opts.overwrite) {
+    throw new PosError('CONFLICT', `Le fichier « ${basename(target)} » existe déjà : rien n’a été remplacé. Confirmez le remplacement ou choisissez un autre nom.`, { path: target });
+  }
+  return { path: target, replacing: true };
+}
+
+/**
+ * Écrit le contenu à la destination contrôlée : création, ou remplacement atomique confirmé. Si un fichier est apparu
+ * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`).
+ */
+export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): { replaced: boolean } {
+  const exists = existsSync(target.path);
+  if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
+  writeFileAtomic(target.path, content, { failure });
+  return { replaced: exists };
+}
+
+/**
+ * Copie en flux d'un fichier produit (archive, document) vers la destination contrôlée : copie atomique vers un
+ * temporaire unique du même dossier (`copyFileAtomic`), puis renommage sur la cible (remplacement confirmé seulement).
+ */
+export async function copyExportFile(source: string, target: ExportTarget, failure: string): Promise<{ replaced: boolean; size: number; sha256: string }> {
+  if (!target.replacing) {
+    const r = await copyFileAtomic(source, target.path, { failure });
+    return { replaced: false, ...r };
+  }
+  const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+  const r = await copyFileAtomic(source, temp, { failure });
+  try {
+    if (existsSync(target.path)) {
+      const mode = statSync(target.path).mode;
+      if ((mode & 0o200) === 0) {
+        throw new PosError('CONFLICT', 'Le fichier est protégé en écriture : rien n’a été remplacé. Retirez la protection puis recommencez.', { target: target.path });
+      }
+      chmodSync(temp, mode & 0o777);
+    }
+    const replaced = existsSync(target.path);
+    renameSync(temp, target.path);
+    return { replaced, ...r };
+  } catch (e) {
+    rmSync(temp, { force: true });
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+  }
+}
