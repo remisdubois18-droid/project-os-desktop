@@ -64,8 +64,8 @@ test('UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détect�
   await app.close();
 });
 
-// QA-01 (corrigée par R, lot R6, intégrée en `746a050`) : un fichier UTF-16 BE avec BOM était lu comme du
-// Windows-1252 sans explication. Critère principal : reconnu, ou refusé avec une explication qui nomme l'UTF-16.
+// QA-01 (corrigée par R, lot R6, intégrée en `746a050`, puis lecture en `c893e7b`) : un fichier UTF-16 BE avec BOM était
+// lu comme du Windows-1252 sans explication. Critère : reconnu, ou refusé avec une explication qui nomme l'UTF-16.
 test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamais importé en silence)', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-be.txt');
@@ -93,29 +93,35 @@ test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamai
   await app.close();
 });
 
-// QA-05 : reste de QA-01 et QA-02 après la correction de R. Le refus nomme l'UTF-16, mais l'écran affiche en même temps
-// « Détecté : Windows-1252 » et un nombre de lignes de données calculé sur cette lecture.
-for (const [cas, bytes] of [
-  ['UTF-16 BE avec BOM', () => utf16be(TEXT)],
-  ['UTF-16 LE sans BOM', () => utf16le(TEXT, false)],
-] as const) {
-  test(`QA-05 ${cas} refusé : l’encodage affiché ne contredit pas le refus`, async () => {
-    anomalie('QA-05', '« Détecté : Windows-1252 » affiché à côté du refus « encodé en UTF-16 »');
-    const s = sandbox();
-    const file = join(s.root, 'suivi.txt');
-    writeFileSync(file, bytes());
-    const { app, page } = await launch(s);
-    await createWorkspace(page, s, 'Espace QA-05');
-    await analyse(app, page, file, 'Reprise QA-05');
-    await expect(page.getByRole('alert').filter({ hasText: /UTF-16/ })).toBeVisible();
-    await expect(page.getByText('Détecté : Windows-1252')).toHaveCount(0);
-    await app.close();
-  });
-}
+// QA-05 : reste de QA-01 et QA-02. Depuis la correction de R, les UTF-16 BE avec BOM et LE sans BOM à majorité latine
+// sont lus (critère de QA-01 et QA-02). Cas résiduel (revue MC11-R-8) : UTF-16 LE sans BOM au motif ambigu (majorité
+// cyrillique) : refus « octets nuls », mais l'écran affiche en même temps l'encodage détecté (« UTF-8 ») et des
+// lignes de données issues de la lecture refusée.
+const CYRILLIQUE = [
+  ['Название', 'Ответственный', 'Срок', 'Статус'],
+  ['Подготовить отчёт', 'Иван Петров', '15/10/2026', 'Новая'],
+  ['Собрать комитет', 'Анна Смирнова', '30/10/2026', 'В работе'],
+]
+  .map((r) => r.join('\t'))
+  .join('\r\n');
 
-// QA-03 : l'écran « Formats pris en charge » annonce « UTF-16 refusé » pour l'import CSV, qui l'accepte (cas 1).
+test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’écran ne montre ni encodage détecté contradictoire ni lignes lues', async () => {
+  anomalie('QA-05', 'refus « octets nuls » affiché à côté de « Détecté : UTF-8 » et de lignes de données de la lecture refusée');
+  const s = sandbox();
+  const file = join(s.root, 'suivi-cyrillique.txt');
+  writeFileSync(file, utf16le(CYRILLIQUE, false));
+  const { app, page } = await launch(s);
+  await createWorkspace(page, s, 'Espace QA-05');
+  await analyse(app, page, file, 'Reprise QA-05');
+  await expect(page.getByRole('alert').filter({ hasText: /octets nuls|UTF-16/ })).toBeVisible();
+  await expect(page.getByText(/Détecté : (UTF-8|Windows-1252)/)).toHaveCount(0);
+  await expect(page.locator('.imports-source')).not.toContainText(/\d+ ligne\(s\) de données/);
+  await app.close();
+});
+
+// QA-03 (corrigée par la coordination en `f8de8b3`) : l'écran « Formats pris en charge » annonçait « UTF-16 refusé »
+// pour l'import CSV, qui l'accepte (cas 1).
 test('QA-03 écran des formats : la limite affichée pour l’import CSV est cohérente avec l’import UTF-16 accepté', async () => {
-  anomalie('QA-03', 'limite « UTF-16 refusé » affichée pour l’import CSV, qui accepte l’UTF-16 LE avec BOM');
   const s = sandbox();
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace formats UTF16');
