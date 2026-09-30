@@ -1,0 +1,58 @@
+# 1. Installer et démarrer
+
+Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Installateur Windows (version de recette 0.7.0) | Construit, non signé ; **Windows non vérifié** (installation et lancement à vérifier : `docs/VERIFICATION_WINDOWS.md`) |
+| Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
+| Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
+| Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
+
+Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
+
+## Installer sous Windows — Windows non vérifié
+
+La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.part1` à `part4`) avec un script
+`assembler-installateur.cmd`.
+
+1. Placez les fichiers dans un même dossier et double-cliquez `assembler-installateur.cmd` : l’installateur est
+   reconstitué et son empreinte vérifiée.
+2. Lancez `Project-OS-Setup-<version>.exe`. L’installateur **n’est pas signé** : si Windows affiche « Windows a protégé
+   votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**. L’installation se fait
+   dans votre profil, sans droits d’administrateur.
+3. Lancez « Project OS » depuis le menu Démarrer.
+
+> Ces étapes sont celles de la recette Windows ; elles n’ont **pas encore été exécutées sur un vrai PC Windows**.
+> Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
+> [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
+> version.
+
+## Premier lancement : créer un espace
+
+Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Aucune connexion n’est demandée.
+
+![Écran d’accueil](images/01-accueil.webp)
+
+Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
+nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Cliquez **Créer l’espace**. Le nom de
+l’espace apparaît dans le menu latéral. L’espace est détaillé au [chapitre 2](02-espace-sauvegarde.md).
+
+## Créer un premier projet
+
+1. **Nouveau projet**.
+2. Choisissez une méthode. Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
+   - **Méthode simple** : actions, décisions, réunions, sans phase imposée ;
+   - **Méthode par phases** : phases Cadrage → Réalisation → Clôture, livrables et jalons ;
+   - **Méthode vierge** : aucune phase imposée, à compléter.
+
+   Ces méthodes sont des points de départ, pas des règles : vous pouvez les copier et les modifier (chapitre 3).
+
+![Choix de la méthode](images/02-choix-methode.webp)
+
+3. **Continuer**, puis **Nom du projet** : le nom seul suffit.
+4. Facultatif : **Paramètres avancés** (code du projet, objectif, version de la méthode…).
+5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
+   exemple « Méthode simple · v1.3.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+
+La suite : [projets, actions et vues](04-projets-vues.md).

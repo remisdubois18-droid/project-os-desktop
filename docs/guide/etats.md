@@ -1,0 +1,91 @@
+# Annexe — états des cas d’usage repris par le guide
+
+Source : `docs/STATUS.md` au commit `09cba6d` (colonne « État », recopiée sans la modifier). La colonne « Mention du
+guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
+lignes : aucune n’a encore été exécutée sur un PC Windows.
+
+| UC | Intitulé | État dans `STATUS.md` | Mention du guide | Chapitre |
+|---|---|---|---|---|
+| UC-01 | Installer et lancer | intégré | Lancement vérifié sous Linux ; installateur Windows construit, **Windows non vérifié** | [1](01-installer-demarrer.md) |
+| UC-02 | Espace local | vérifié (Linux) | Vérifié sous Linux | [2](02-espace-sauvegarde.md) |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | Vérifié sous Linux | [2](02-espace-sauvegarde.md) |
+| UC-04 | Choisir une méthode | vérifié (Linux) | Vérifié sous Linux | [1](01-installer-demarrer.md) |
+| UC-05 | Créer un projet guidé/expert | vérifié (Linux) | Vérifié sous Linux (aide contextuelle minimale) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
+| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux, sauf l’UTF-16 (non vérifié : QA-01, QA-02) | [10](10-import.md) |
+| UC-07 | Objets, champs, relations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
+| UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux, sauf la visibilité selon les droits | [3](03-methodes-studio.md), [4](04-projets-vues.md) |
+| UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), hors rôles | Vérifié sous Linux, sauf les rôles | [5](05-phases-jalons.md) |
+| UC-10 | États et transitions | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
+| UC-11 | Règles, calculs, dérogations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
+| UC-12 | Simuler une méthode | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
+| UC-13 | Publier, versionner, importer | vérifié (Linux) | Vérifié sous Linux (packs d’éléments : intégrés sous réserves) | [3](03-methodes-studio.md) |
+| UC-14 | Migration de méthode | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
+| UC-15 | Cockpit | vérifié (Linux) | Vérifié sous Linux | [4](04-projets-vues.md) |
+| UC-16 | Actions multi-vues | vérifié (Linux) | Vérifié sous Linux (ouverture d’un export dans Excel ou Calc non vérifiée) | [4](04-projets-vues.md) |
+| UC-17 | Risques | vérifié (Linux), sur méthode configurée | Vérifié sous Linux, **seulement avec une méthode qui l’active** | [6](06-risques-budget.md) |
+| UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | Vérifié sous Linux, **seulement avec une méthode qui l’active** | [6](06-risques-budget.md) |
+| UC-19 | Changement majeur | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
+| UC-20 | Valider un jalon | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
+| UC-21 | Portefeuille | vérifié (Linux) | Vérifié sous Linux | [7](07-portefeuille.md) |
+| UC-22 | Clôturer et archiver | vérifié (Linux) | Vérifié sous Linux | [5](05-phases-jalons.md) |
+| UC-23 | Modèles documentaires | vérifié (Linux), Word non vérifié | Vérifié sous Linux ; ouverture dans Word non vérifiée | [8](08-documents-modeles.md) |
+| UC-24 | Lier modèle et champs | vérifié (Linux) | Vérifié sous Linux | [8](08-documents-modeles.md) |
+| UC-25 | Générer un document | vérifié (Linux) | Vérifié sous Linux | [8](08-documents-modeles.md) |
+| UC-26 | Ouvrir avec un éditeur | intégré | Intégré, non vérifié de bout en bout (ouverture dans Word à vérifier sur Windows) | [8](08-documents-modeles.md) |
+| UC-27 | Statut, version, recherche | vérifié (Linux) | Vérifié sous Linux | [8](08-documents-modeles.md) |
+| UC-28 | Divergence documentaire | vérifié (Linux) | Vérifié sous Linux | [8](08-documents-modeles.md) |
+| UC-29 | Préparer une réunion | vérifié (Linux) | Vérifié sous Linux | [9](09-reunions-enregistrements.md) |
+| UC-30 | Tenir une réunion | vérifié (Linux) sans audio ; enregistrement et capture du micro intégrés (Linux, source audio simulée ; micro réel et Windows non vérifiés) | Vérifié sous Linux sans audio ; enregistrement (import audio) intégré ; capture du micro **simulée seulement** | [9](09-reunions-enregistrements.md) |
+| UC-31 | Transcrire | intégré (Linux), moteur externe testé sur serveur simulé | **Simulé seulement** (moteur externe) ; moteur local **conçu, non disponible** | [9](09-reunions-enregistrements.md) |
+| UC-32 | Compte rendu par type | vérifié (Linux), manuel | Vérifié sous Linux (rédaction manuelle) | [9](09-reunions-enregistrements.md) |
+| UC-33 | Examiner les propositions | vérifié (Linux) | Vérifié sous Linux | [9](09-reunions-enregistrements.md) |
+| UC-34 | Source, doublons, contradictions | vérifié (Linux) | Vérifié sous Linux | [9](09-reunions-enregistrements.md) |
+| UC-35 | Intégrer les éléments validés | vérifié (Linux) | Vérifié sous Linux | [9](09-reunions-enregistrements.md) |
+| UC-36 | Comptes, rôles, droits | intégré (Linux) | Intégré sous Linux (contrôle local, sans authentification) | [13](13-comptes-equipe.md) |
+| UC-37 | Historique | vérifié (Linux) | Vérifié sous Linux | [14](14-historique.md) |
+| UC-38 | Extensions | vérifié (Linux) ; code isolé intégré (Linux) | Extensions déclaratives vérifiées sous Linux ; code isolé intégré sous Linux, **non activé sous Windows** | [11](11-extensions.md) |
+| UC-39 | Connecteurs | vérifié (Linux) | Connecteurs par fichiers vérifiés sous Linux ; connecteurs réseau **simulés seulement** | [12](12-connecteurs-assistants.md) |
+| UC-40 | Fournisseurs | intégré (Linux) | Intégré sous Linux ; coffre réel et fournisseurs réels non vérifiés | [12](12-connecteurs-assistants.md) |
+| UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
+| UC-42 | Collaboration multi-postes | en développement (C1, C2, C3 intégrés ; C4 à C7 non commencés) | **Non disponible** pour l’utilisateur : réplication testée sur serveur simulé, aucun écran pour rejoindre un espace | [13](13-comptes-equipe.md) |
+
+## Parcours transversaux (`STATUS.md`)
+
+| Parcours | État dans `STATUS.md` |
+|---|---|
+| 1. Sans IA | Étapes vérifiées sous Linux ; installation sur Windows et ouverture réelle dans Word non vérifiées |
+| 2. Méthode personnalisée | Vérifié (Linux) |
+| 3. Réunion assistée | Partiel : capture du micro sur source simulée, transcription et assistant sur serveur simulé ; parcours enchaîné, moteur local, micro réel, fournisseurs réels et Windows non vérifiés |
+| 4. Résilience | Vérifié (Linux) |
+| 5. Extension | Partiel : étapes couvertes séparément sous Linux (fournisseur et WebDAV sur serveur simulé) ; parcours enchaîné non vérifié |
+
+## Contradictions relevées dans `STATUS.md` (demande S-1)
+
+**Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis cette version. Le point 10 (UTF-16)
+reste ouvert chez le chantier R : le guide garde la mention prudente. Liste conservée pour la traçabilité.
+
+Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
+S-1 de la fiche `docs/chantiers/S-guide.md`). Elles recoupent l’inventaire du moment A de la vague 7 (§7, NOUVEAU-V7-13),
+que la coordination corrige.
+
+1. **UC-30** : l’état dit « audio importé (sans capture) » et la preuve dit « enregistrement audio absent (lot P3 …, non
+   commencé) », « capture du micro … plus tard » ; la même ligne dit plus loin « capture du micro intégrée le
+   2026-09-29 … e2e sous Linux avec une source audio simulée ». Guide : capture présentée comme « simulée seulement ».
+2. **UC-31** : l’état dit « intégré (Linux), moteur externe testé sur serveur simulé » ; la preuve dit aussi « rien
+   d’implémenté ». Guide : « simulé seulement ».
+3. **UC-42** : « lots C1 à C7, non commencés » dans la même ligne que « réplication C3 intégrée le 2026-09-29 ». Guide :
+   « conçu, non disponible » pour l’utilisateur (aucun écran pour rejoindre un espace).
+4. **Parcours 3** (« Réunion assistée ») : « transcription (A6) et assistance IA à venir », alors que UC-31 et UC-41
+   sont à « intégré (Linux) » (sur serveur simulé).
+5. **Parcours 5** (« Extension ») : « Non commencé », alors que UC-38, UC-39, UC-40 sont intégrés ou vérifiés.
+6. **UC-15** : « Reste : tableaux de bord configurables (UC-08) », alors que UC-08 cite le tableau de bord composé par la
+   méthode (EC-13) comme fait.
+7. **UC-19** : « pas de coût consolidé tant que le module finance (chantier E) n’est pas intégré », alors que le
+   chantier E est intégré (UC-18).
+8. **Tranche T2** : « hors jalons, faute de type jalon fourni », alors que la méthode fournie « par phases » et UC-15
+   citent le prochain jalon issu des phases.
+9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `09cba6d` (voir la fiche S,
+   journal).
+10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
+    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide : UTF-16 « non vérifié » (aucun cas e2e ; UTF-16 BE ou sans BOM non lu, QA-01, QA-02).

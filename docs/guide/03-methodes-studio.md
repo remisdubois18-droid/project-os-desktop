@@ -1,0 +1,143 @@
+# 3. Méthodes et Studio
+
+Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
+| Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
+| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) ; **visibilité selon les droits non faite** |
+| États et transitions, modèles de workflow, transitions limitées à certains types — UC-10 | Vérifié sous Linux (e2e `studio.spec.ts`, `workflow-models.spec.ts`, `transition-scope.spec.ts`) |
+| Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
+| Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
+| Publication, versions, dépréciation, packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `method-deprecation.spec.ts`) |
+| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; intégré « sous réserves » selon `STATUS.md` |
+| Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
+| Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
+
+Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
+formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
+**sans programmer**.
+
+## Le catalogue
+
+Menu **Méthodes**. Chaque version est « Publiée » (figée) ou en brouillon ; les méthodes fournies portent la mention
+« Fournie ». Une colonne indique combien de projets utilisent chaque version.
+
+![Catalogue des méthodes](images/studio-01-catalogue.webp)
+
+Pour partir d’une méthode existante : **Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour
+partir de rien : **Nouvelle méthode**. Une méthode publiée ne se modifie jamais : on crée une **Nouvelle version**.
+
+La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
+
+## Types d’objets et champs
+
+Onglet **Types d’objets** : **Nouveau type d’objet**, puis, pour un type, **Libellé du nouveau champ**, **Type du
+nouveau champ** (texte, nombre, date, liste, personne, référence…) et **Ajouter le champ**. Chaque champ a ses options
+(obligatoire, valeur par défaut, bornes).
+
+![Champ ajouté](images/studio-02-champ.webp)
+
+**Champ calculé (formule)** : un éditeur guidé compose la formule (opérations, champs), signale les incohérences (par
+exemple multiplier un texte) et montre un **aperçu** avec des valeurs d’exemple.
+
+![Formule et aperçu](images/studio-09-formule.webp)
+
+### Formulaires en sections
+
+**Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans
+« Autres informations ». L’aperçu du formulaire est affiché. Dans le projet, une section repliée s’ouvre d’elle-même
+si un de ses champs est en erreur.
+
+![Sections du formulaire](images/studio2-01-sections.webp)
+
+La **fiche projet** s’organise de la même façon (onglet **Champs du projet**, « Mise en page de la fiche projet »).
+
+![Sections de la fiche projet](images/ec10-01-studio.webp)
+
+## États et transitions (workflows)
+
+Onglet **Workflows** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
+des transitions (**Depuis**, **Vers**) et, si besoin, des **conditions** (par exemple « Responsable est renseigné »).
+Une transition peut exiger un commentaire ou autoriser une dérogation, et peut être **limitée à certains types**
+quand plusieurs types partagent le workflow.
+
+![Transition conditionnée](images/studio-03-transition.webp)
+
+Un nouveau workflow peut partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
+dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
+
+![Modèle de workflow copié](images/ec37-01-modele-copie.webp)
+
+## Contrôles et dérogations
+
+Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance ne peut pas précéder la date de début. ») ou
+affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
+**Déroger…**, avec une justification obligatoire, inscrite à l’historique.
+
+![Dérogation tracée](images/10-derogation.webp)
+
+## Vues et tableau de bord
+
+Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes.
+Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
+filtrée par état).
+
+![Tableau de bord composé](images/ec13-01-studio.webp)
+
+## Modules
+
+Onglet **Modules** : Risques, Budget et charge, Réunions. Chaque module est « Non configuré » par défaut. **Partir de
+l’exemple recommandé** remplit des valeurs marquées « Valeurs d’exemple non validées » : ce sont des exemples, à
+adapter. Les seuils incohérents sont refusés.
+
+![Module Risques](images/studio2-03-risques.webp)
+
+## Simuler
+
+Onglet **Simulation** : l’application signale les états inaccessibles, les impasses, les conditions impossibles. Le
+simulateur interactif montre, pour un exemple, quelles transitions sont autorisées ou bloquées et pourquoi.
+
+![Simulation](images/studio-04-simulation.webp)
+
+## Publier et versionner
+
+**Enregistrer le brouillon**, puis **Publier…** : la publication est **irréversible** et affiche la simulation et
+l’**impact sur les modèles de documents** (une correspondance cassée demande une confirmation explicite).
+
+![Impact avant publication](images/studio2-04-impact.webp)
+
+Après publication, les projets existants **restent sur leur version**. Une nouvelle version n’affecte que les
+nouveaux projets, ou ceux que vous migrez.
+
+![Versions et projets](images/studio-07-versions.webp)
+
+Une version peut être **dépréciée** (avec un motif) : elle n’est plus proposée pour les nouveaux projets. **Remettre
+en service** annule la dépréciation.
+
+![Version dépréciée](images/studio-04-depreciation.webp)
+
+## Partager une méthode ou des éléments
+
+- **Méthode entière** : **Exporter…** produit un pack (`.json`) ; **Importer un pack…** dans un autre espace montre un
+  aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
+
+![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
+
+- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des workflows ou des formulaires. **Créer un
+  pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
+  (ou un workflow) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
+
+![Insertion d’un formulaire depuis un pack](images/packs-03-insertion-formulaire.webp)
+
+## Migrer un projet vers une nouvelle version
+
+Dans le projet, onglet **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, états à
+faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
+à revoir.
+
+![Impact d’une migration](images/11-migration-impact.webp)
+
+**Migrer vers la version …** applique la migration, avec un instantané. **Annuler la migration** revient en arrière
+tant que le projet n’a pas été modifié depuis.

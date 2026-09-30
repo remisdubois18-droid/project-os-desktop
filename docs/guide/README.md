@@ -1,0 +1,66 @@
+# Guide utilisateur de Project OS Desktop
+
+Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
+jamais vu l’application.
+
+> **Version du guide** : première version, rédigée le 2026-09-30 par le chantier S sur l’état intégré du commit
+> `7644a5a` (branche de coordination `claude/cool-curie-c6snmd`). L’interface change encore pendant l’échéance : une
+> relecture sur la dernière intégration est prévue avant la remise.
+
+## Ce que le guide promet, et ce qu’il ne promet pas
+
+Le guide ne présente **aucune fonction sans preuve**. Chaque fonction porte l’un des états suivants, repris du
+tableau de suivi du projet (`docs/STATUS.md`) :
+
+| Mention dans le guide | Ce que cela veut dire |
+|---|---|
+| **Vérifié sous Linux** | Un parcours automatique de bout en bout (test « e2e ») a été exécuté avec succès dans l’application assemblée, sous Linux. Les captures d’écran du guide viennent de ces parcours. |
+| **Windows non vérifié** | La fonction n’a pas encore été essayée sur un vrai PC Windows. Elle devrait se comporter comme sous Linux, mais ce n’est pas prouvé. La recette à faire est décrite dans [`docs/VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md). |
+| **Intégré, non vérifié de bout en bout** | Le code est dans l’application et testé, mais une partie du parcours n’est pas prouvée (par exemple : testé avec un serveur simulé, ou sans l’éditeur réel). |
+| **Simulé seulement** | La fonction a été testée contre un faux service (serveur, fournisseur ou micro simulé). Ne la considérez pas comme fonctionnelle avec un vrai compte. |
+| **Conçu, non disponible** | La fonction est décrite dans la conception mais n’existe pas encore dans l’application. |
+
+**Règle générale** : sur Windows, rien n’est vérifié tant que la recette Windows n’a pas été exécutée. Toutes les
+mentions « vérifié sous Linux » de ce guide s’entendent donc aussi « Windows non vérifié ».
+
+Le guide ne contient **aucune règle propre à une organisation**. Les méthodes, seuils, modèles et exemples cités sont
+des **exemples non validés**, que vous pouvez modifier ou ignorer.
+
+## Sommaire
+
+| # | Chapitre | Cas d’usage |
+|---|---|---|
+| 1 | [Installer et démarrer](01-installer-demarrer.md) | UC-01, UC-04, UC-05 |
+| 2 | [Espace de travail et sauvegarde](02-espace-sauvegarde.md) | UC-02, UC-03 |
+| 3 | [Méthodes et Studio](03-methodes-studio.md) | UC-07 à UC-14 |
+| 4 | [Projets, actions et vues](04-projets-vues.md) | UC-05, UC-08, UC-15, UC-16 |
+| 5 | [Phases, jalons, changements et clôture](05-phases-jalons.md) | UC-09, UC-19, UC-20, UC-22 |
+| 6 | [Risques et budget](06-risques-budget.md) | UC-17, UC-18 |
+| 7 | [Portefeuille](07-portefeuille.md) | UC-21 |
+| 8 | [Documents et modèles](08-documents-modeles.md) | UC-23 à UC-28 |
+| 9 | [Réunions et enregistrements](09-reunions-enregistrements.md) | UC-29 à UC-35 |
+| 10 | [Importer un projet déjà commencé](10-import.md) | UC-06 |
+| 11 | [Extensions](11-extensions.md) | UC-38 |
+| 12 | [Connecteurs, fournisseurs et assistants](12-connecteurs-assistants.md) | UC-39, UC-40, UC-41 |
+| 13 | [Comptes, rôles et travail en équipe](13-comptes-equipe.md) | UC-36, UC-42 |
+| 14 | [Historique](14-historique.md) | UC-37 |
+
+Annexe : [tableau des états par cas d’usage](etats.md) (d’où viennent les mentions du guide, et les contradictions
+relevées dans `STATUS.md`).
+
+## Les captures d’écran
+
+Les images du dossier [`images/`](images/) sont produites par les parcours automatiques existants (fonction `shot()`
+des tests `tests/e2e/`), sans les modifier, en lançant `npm run verify`. Elles sont ensuite réduites (largeur 900 px,
+format WebP) pour alléger le dépôt :
+
+```
+npm run verify
+node docs/guide/reduire-captures.mjs 900 0.5
+node docs/guide/verifier-guide.mjs
+```
+
+(Si le navigateur de Playwright est installé ailleurs, précédez la deuxième commande de `CHROMIUM=<chemin du
+navigateur>`.) Elles montrent des **données d’exemple** fabriquées par les tests (projets « Refonte intranet »,
+« Projet chiffré », etc.), jamais des données réelles. Chaque image garde le nom que lui donne le test : on retrouve
+ainsi le parcours qui l’a produite.
