@@ -5,27 +5,26 @@
  * hors ligne (opération refusée, conservée, présentée) ; idempotence ; journal « écrit localement, non synchronisé » ;
  * jetons jamais dans l'espace ; révocation.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { PosError } from '../../src/core/contracts/errors';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let root: string;
-const apps: BackendApp[] = [];
+let env: TestEnv;
 let server: Server | null = null;
 afterEach(async () => {
   if (server) await new Promise<void>((r) => server!.close(() => r()));
   server = null;
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
 /** Coffre en mémoire qui peut devenir illisible (trousseau changé : lecture `INTERNAL`). */
@@ -38,18 +37,13 @@ class FlakySecrets extends MemorySecretStore {
 }
 
 function app(name: string, secrets?: MemorySecretStore): BackendApp {
-  const a = new BackendApp({
+  // Revue MC12-K-7 : application créée par `env.makeApp` (recette Windows).
+  return env.makeApp({
     ...(secrets ? { secrets } : {}),
     settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
     defaultWorkspacesDir: join(root, 'espaces'),
     defaultUserName: name,
   });
-  apps.push(a);
-  return a;
 }
 
 async function listen(authority: PointAuthority, port = 0): Promise<number> {
@@ -69,7 +63,8 @@ async function stop(): Promise<void> {
 
 describe('C3 : deux postes et un point', () => {
   it('inscription, rejoindre, modifications croisées, coupure, reprise, droit retiré hors ligne, idempotence, révocation', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-c3-'));
+    env = testEnv();
+    root = env.root;
     // Poste A (origine) : espace d'équipe, projet, compte de Lou (lecture et écriture sur Alpha).
     const a = app('Camille');
     const dirA = join(root, 'espaces', 'A');
@@ -215,7 +210,8 @@ describe('C3 : deux postes et un point', () => {
 
 describe('journal d’opérations d’un poste inscrit (point 1)', () => {
   it('écrit localement, non synchronisé ; poste arrêté pendant un appel ; refus et choix du compte jamais journalisés ; retour au mode individuel refusé', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-c3j-'));
+    env = testEnv();
+    root = env.root;
     const a = app('Camille');
     const dirA = join(root, 'espaces', 'A');
     await a.call('workspace.create', { directory: dirA, name: 'Équipe' });
@@ -269,7 +265,8 @@ describe('point en processus séparé (mode autorité, `main.ts`)', () => {
   it('premier démarrage depuis l’archive ; état « testé sur serveur simulé » ; jeton de compte et inscription ; archive absente : sortie 2', async () => {
     const { buildSync } = await import('esbuild');
     const { spawn } = await import('node:child_process');
-    root = mkdtempSync(join(tmpdir(), 'pos-c3p-'));
+    env = testEnv();
+    root = env.root;
     const a = app('Camille');
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
     const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
@@ -316,7 +313,8 @@ describe('point en processus séparé (mode autorité, `main.ts`)', () => {
 
 describe('coffre illisible après l’inscription (ADR-K6 point 2, K-11 (b))', () => {
   it('poste traité comme non inscrit ; file conservée, non envoyée ; aucun nœud déduit de l’espace', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-c3v-'));
+    env = testEnv();
+    root = env.root;
     const vault = new FlakySecrets();
     const a = app('Camille', vault);
     const dirA = join(root, 'espaces', 'A');

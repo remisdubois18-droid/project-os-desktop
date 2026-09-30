@@ -4,13 +4,12 @@
  * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
  * tests manquants (LK3-5 : L8, L11, L20, K9).
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -22,11 +21,12 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc } from '../../src/core/sync';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const KEY = 'sk-cle-SIMULEE-QXZW-0031';
 let root: string;
-const apps: BackendApp[] = [];
+let env: TestEnv;
 const servers: Server[] = [];
 let assistant: SimulatedAssistantServer;
 beforeAll(async () => {
@@ -38,8 +38,7 @@ afterEach(async () => {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
 /**
@@ -53,20 +52,15 @@ const MODULES: BackendModule[] = BACKEND_MODULES.map((m) =>
 
 let clockOffset = 0;
 function app(name: string, opts: { modules?: BackendModule[]; clock?: boolean } = {}): BackendApp {
-  const a = new BackendApp({
+  // Revue MC12-K-7 : application créée par `env.makeApp` (recette Windows).
+  return env.makeApp({
     settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
     defaultWorkspacesDir: join(root, 'espaces'),
     defaultUserName: name,
     secrets: new MemorySecretStore(),
     ...(opts.modules ? { modules: opts.modules } : {}),
     ...(opts.clock ? { clock: () => new Date(Date.now() + clockOffset) } : {}),
   });
-  apps.push(a);
-  return a;
 }
 
 async function listen(authority: PointAuthority): Promise<string> {
@@ -93,7 +87,8 @@ interface Setup {
 
 /** A (Camille) crée l'espace d'équipe ; archive ; point ; A inscrit ; B rejoint sous Lou (lecture et écriture). */
 async function setup(opts: { beforeArchive?: (a: BackendApp, alphaId: string) => Promise<void>; pullTargetBytes?: number; modules?: BackendModule[]; clockB?: boolean; withB?: boolean; registerA?: boolean } = {}): Promise<Setup> {
-  root = mkdtempSync(join(tmpdir(), 'pos-lk3-'));
+  env = testEnv();
+    root = env.root;
   const modules = opts.modules;
   const a = app('Camille', modules ? { modules } : {});
   const dirA = join(root, 'espaces', 'A');

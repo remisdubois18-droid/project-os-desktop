@@ -5,23 +5,23 @@
  * inscrit et concordance d'origine (M3-K-6), renvoi explicite (M3-K-7), `sync.join` (M3-K-9), lots (M3-K-17), gardes
  * (M3-K-8 : K5, K8, K9, K10, K12, K13, K14, K15, K16, K19, K20).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { PosError } from '../../src/core/contracts/errors';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc } from '../../src/core/sync';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let root: string;
-const apps: BackendApp[] = [];
+let env: TestEnv;
 let server: Server | null = null;
 afterEach(async () => {
   if (server) {
@@ -29,8 +29,7 @@ afterEach(async () => {
     await new Promise<void>((r) => server!.close(() => r()));
   }
   server = null;
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
 class FlakySecrets extends MemorySecretStore {
@@ -42,23 +41,19 @@ class FlakySecrets extends MemorySecretStore {
 }
 
 function app(name: string, secrets?: MemorySecretStore): BackendApp {
-  const a = new BackendApp({
+  // Revue MC12-K-7 : application créée par `env.makeApp` (recette Windows).
+  return env.makeApp({
     ...(secrets ? { secrets } : {}),
     settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
     defaultWorkspacesDir: join(root, 'espaces'),
     defaultUserName: name,
   });
-  apps.push(a);
-  return a;
 }
 
 /** A (Camille, propriétaire) inscrit ; Lou (lecture et écriture sur Alpha) ; point ; B rejoint sous Lou si `withB`. */
 async function setup(opts: { withB?: boolean; vaultA?: MemorySecretStore; beforeArchive?: (a: BackendApp) => Promise<void>; registerA?: boolean } = {}) {
-  root = mkdtempSync(join(tmpdir(), 'pos-m3r-'));
+  env = testEnv();
+    root = env.root;
   const a = app('Camille', opts.vaultA);
   const dirA = join(root, 'espaces', 'A');
   await a.call('workspace.create', { directory: dirA, name: 'Équipe' });
@@ -309,7 +304,8 @@ describe('poste non inscrit, coffre illisible, rejoindre', () => {
   });
 
   it('M3-K-5 : coffre illisible : état sans rejet ; ressaisie du jeton et réinscription par un membre (sans administration)', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-m3r5-'));
+    env = testEnv();
+    root = env.root;
     const vault = new FlakySecrets();
     const s0 = await (async () => {
       const s = await setup({ withB: false });

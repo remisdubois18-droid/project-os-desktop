@@ -106,7 +106,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     // B est réaligné sur le point (valeur de A) ; son choix reste dans le conflit.
     expect((await s.get(s.b, s.item.id)).fields.description).toBe('Version de A');
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'same-field', entityId: s.item.id, state: 'open', choices: ['mine', 'theirs', 'manual'], fields: [{ key: 'fields.description', base: 'Base', mine: 'Version de B', theirs: 'Version de A' }] });
+    expect(c).toMatchObject({ kind: 'same-field', entityId: s.item.id, state: 'open', choices: ['mine', 'theirs', 'manual', 'acknowledge'], fields: [{ key: 'fields.description', base: 'Base', mine: 'Version de B', theirs: 'Version de A' }] });
     // Camille ne voit pas le conflit de Lou, ni sur son poste ni sur celui de Lou.
     expect(await s.a.call('sync.conflicts')).toEqual([]);
     await s.b.call('access.selectAccount', { accountId: s.camille.id });
@@ -156,7 +156,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     await s.a.call('sync.syncNow');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, receivedFailed: 0 });
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'transition-invalid', fields: [{ key: 'state', base: 'a_instruire', mine: 'abandonnee', theirs: 'abandonnee' }], choices: ['mine', 'theirs'] });
+    expect(c).toMatchObject({ kind: 'transition-invalid', fields: [{ key: 'state', base: 'a_instruire', mine: 'abandonnee', theirs: 'abandonnee' }], choices: ['mine', 'theirs', 'acknowledge'] });
     expect((await s.get(s.b, s.decision.id)).state).toBe('abandonnee');
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
   });
@@ -169,7 +169,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, received: 1, receivedFailed: 0 });
     expect((await s.get(s.b, s.item.id)).deletedAt).not.toBeNull();
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'deleted-modified', choices: ['mine', 'theirs'] });
+    expect(c).toMatchObject({ kind: 'deleted-modified', choices: ['mine', 'theirs', 'acknowledge'] });
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
     await s.a.call('sync.syncNow');
@@ -427,7 +427,7 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
       entityId: s.item.id,
       message: expect.stringMatching(/proposition acceptée sur ce poste, non appliquée au point/),
       fields: [{ key: 'fields.description', mine: 'Acceptée par Lou hors ligne', theirs: 'Par A' }],
-      choices: ['mine', 'theirs', 'manual'],
+      choices: ['mine', 'theirs', 'manual', 'acknowledge'],
     });
     // Journal : le vrai motif, jamais un droit en cause.
     const refused = (await s.b.call('sync.journal')).entries.filter((e) => e.state === 'refused');
@@ -439,7 +439,7 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
     expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Acceptée par Lou hors ligne');
   });
 
-  it('MC11-K-2 : refus dû à une opération précédente refusée (hors proposition de modification) : motif réel, aucun conflit « droit retiré »', async () => {
+  it('MC11-K-2, MC12-K-4 (E13b) : proposition de création refusée pour droit retiré : acceptation refusée « droit retiré », un seul conflit à prendre en acte', async () => {
     const s = await setup();
     // Proposition de création sur B, acceptée hors ligne ; le droit de Lou est retiré entre-temps : la création est
     // refusée au point (droit retiré, présenté), et l'acceptation l'est à cause d'elle.
@@ -451,7 +451,9 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
     const log = s.p.requireSession().db.all<{ method: string; code: string; message: string }>(`SELECT json_extract(op, '$.method') AS method, code, message FROM sync_authority_log WHERE status = 'refused' ORDER BY rowid`);
     // Création refusée (droit retiré) ; acceptation refusée à cause d'elle : motif réel, pas un second « droit retiré ».
     expect(log.map((l) => l.method)).toEqual(['proposals.create', 'proposals.accept']);
-    expect(log[1]!.message).toMatch(/l’opération « proposals\.create » de ce poste qui devait créer l’objet visé a été refusée au point/);
+    // Motif « droit retiré » repris de l'origine, jamais « aucun droit n'est en cause » (MC12-K-4, E13b).
+    expect(log[1]!.message).toMatch(/^Refusée : droit retiré — l’opération « proposals\.create » de ce poste dont elle dépend a été refusée au point/);
+    expect(log[1]!.message).not.toMatch(/aucun droit/);
     const kinds = (await s.b.call('sync.conflicts')).map((c) => c.kind);
     expect(kinds).toEqual(['right-removed']);
   });
@@ -467,5 +469,115 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
     const row = session.db.get<{ entities: string; n: number }>(`SELECT entities, (SELECT COUNT(*) FROM sync_authority_log WHERE id = 'op-deux-transactions') AS n FROM sync_authority_log WHERE id = 'op-deux-transactions'`)!;
     expect(row.n).toBe(1);
     expect((JSON.parse(row.entities) as string[]).sort()).toEqual(['objet-1', 'objet-2', s.item.id].sort());
+  });
+});
+
+describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
+  /** Proposition de modification créée et acceptée sur un poste (hors ligne). */
+  const acceptUpdate = async (x: BackendApp, projectId: string, itemId: string, payload: { title?: string; fields?: Record<string, string> }) => {
+    const prop = await x.call('proposals.create', { projectId, sourceKind: 'manual', kind: 'update', itemId, baseRev: (await x.call('items.get', { id: itemId })).rev, payload });
+    await x.call('proposals.accept', { id: prop.id });
+  };
+
+  it('MC12-K-1 (E13) : droit retiré, proposition de modification acceptée hors ligne : « droit retiré », prise en acte possible', async () => {
+    const s = await setup();
+    await acceptUpdate(s.b, s.alpha, s.item.id, { fields: { description: 'Acceptée sur B' } });
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 2 });
+    const conflicts = await s.b.call('sync.conflicts');
+    expect(conflicts.map((c) => [c.kind, c.choices])).toEqual([['right-removed', ['acknowledge']]]);
+    const accept = (await s.b.call('sync.journal')).entries.find((e) => e.method === 'proposals.accept')!;
+    expect(accept.error).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/^Refusée : droit retiré/) });
+    expect(accept.error!.message).not.toMatch(/modifié\(s\) sur un autre poste|aucun droit/);
+    expect(await s.b.call('sync.resolveConflict', { id: conflicts[0]!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved', resolution: 'acknowledge' });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Base');
+  });
+
+  it('MC12-K-4 (E12) : autre champ modifié au point, proposition acceptée hors ligne : message des faits, jamais « modifié sur un autre poste »', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { priorite: 'haute' } });
+    await acceptUpdate(s.b, s.alpha, s.item.id, { fields: { description: 'Acceptée sur B' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Acceptée sur B', theirs: 'Base' }] });
+    expect(c!.message).not.toMatch(/sur un autre poste/);
+    expect(c!.message).toMatch(/révision dépassée\)\. Valeur\(s\) de ce poste non appliquée\(s\) : fields\.description = « Acceptée sur B » ; valeur\(s\) du point : fields\.description = « Base »/);
+  });
+
+  it('MC12-K-5 (E16) : proposition de transition acceptée hors ligne, objet changé au point : conflit de statut ; « garder celle du point » réaligne sans rien envoyer', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, title: 'Choisir le prestataire (A)' });
+    const prop = await s.b.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.b, s.decision.id)).rev, to: 'abandonnee' });
+    await s.b.call('proposals.accept', { id: prop.id, note: 'Plus nécessaire' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'transition-invalid', entityId: s.decision.id, fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/changement de statut accepté sur ce poste \(abandonnee\)/) });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    expect((await s.get(s.b, s.decision.id)).state).toBe('a_instruire');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
+  });
+
+  it('MC12-K-2 (E11b) : révision locale décalée par un conflit : une proposition acceptée ensuite au point s’applique ici', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await acceptUpdate(s.a, s.alpha, s.item.id, { fields: { description: 'Proposée plus tard sur A' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    expect((await s.get(s.b, s.item.id)).fields.description).toBe('Proposée plus tard sur A');
+  });
+
+  it('MC12-K-2 (E11) : après « garder celle du point », une proposition reçue ensuite s’applique ici', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    await acceptUpdate(s.a, s.alpha, s.item.id, { fields: { description: 'Proposée après l’arbitrage' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'normale', description: 'Proposée après l’arbitrage' }) });
+  });
+
+  it('MC12-K-2 (E10) : valeur du point changée par une proposition après le constat : « garder celle du point » garde la plus récente', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    await acceptUpdate(s.a, s.alpha, s.item.id, { fields: { priorite: 'basse' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ receivedFailed: 0 });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'basse' }) });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).priorite).toBe('basse');
+  });
+
+  it('MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du point » réaligne quand même ; « prendre acte » offert', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c!.choices).toContain('acknowledge');
+    // Lou passe en lecture seule sur Alpha.
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    const reader = await s.a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await s.a.call('access.assign', { accountId: s.lou.id, roleId: reader.id, scope: { kind: 'project', projectId: s.alpha } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await expect(s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Essai' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).toMatchObject({ state: 'resolved', resolution: 'theirs', resolvedBy: 'Lou' });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'normale' }) });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 0 });
   });
 });
