@@ -151,18 +151,26 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     const c3 = await api<Record<string, unknown>>(pa, 'sync.syncNow', undefined);
     const titleA = (await api<{ title: string }>(pa, 'items.get', { id: target.id })).title;
     const titleB = (await api<{ title: string }>(pb, 'items.get', { id: target.id })).title;
-    const journalB = await api<{ entries: { method: string; state: string; stateLabel?: string; error?: { message: string } }[] }>(pb, 'sync.journal', {});
-    const histA = await api<{ changes?: unknown; data?: unknown; actorName: string }[]>(pa, 'history.list', { entityId: target.id, limit: 20 });
-    const conflicts = await apiRaw(pa, 'sync.conflicts', {});
-    console.log('Concurrence :', JSON.stringify({ c1, c2, c3, titleA, titleB, journalB: journalB.entries, conflictsA: conflicts }, null, 1));
-    console.log('Historique A :', JSON.stringify(histA.map((h) => [h.actorName, h.changes])));
-    // Aucune perte : chaque valeur reste au moins sur un poste ; l'opération de B, refusée par le point, reste dans son
-    // journal. Observé le 2026-09-30 (`7aa9666`) : les deux postes restent divergents (A garde la valeur de A, B la sienne ;
-    // l'opération de A « reçue, non appliquée ici » sur B), sans écran d'arbitrage : C4 (conflits) non construit, limite.
-    const everywhere = JSON.stringify({ titleA, titleB, journalB, histA });
-    expect(everywhere).toContain('Titre de Lou (B)');
-    expect(everywhere).toContain('Titre de Camille (A)');
-    expect(journalB.entries.some((e) => e.method === 'items.update' && e.state === 'refused')).toBe(true);
+    const journalB = await api<{ entries: { method: string; state: string; error?: { code: string } }[] }>(pb, 'sync.journal', {});
+    type Conflict = { id: string; kind: string; state: string; fields: { key: string; base: unknown; mine: unknown; theirs: unknown }[] };
+    const conflictsB = await api<Conflict[]>(pb, 'sync.conflicts', {});
+    const histB = await api<{ actorName: string; changes?: unknown }[]>(pb, 'history.list', { entityId: target.id, limit: 20 });
+    console.log('Concurrence :', JSON.stringify({ c1, c2, c3, titleA, titleB, conflictsB }, null, 1));
+    // C4 (intégré dans `c893e7b`) : le point refuse l'opération de B (CONFLICT) ; B reçoit la valeur de A et garde un
+    // conflit ouvert « même champ » avec les deux valeurs ; l'historique de B garde les deux. Aucune perte.
+    expect(titleA).toBe('Titre de Camille (A)');
+    expect(journalB.entries.some((e) => e.method === 'items.update' && e.state === 'refused' && e.error?.code === 'CONFLICT')).toBe(true);
+    const conflict = conflictsB.find((x) => x.state === 'open' && x.kind === 'same-field')!;
+    expect(conflict.fields).toEqual([{ key: 'title', base: 'Action de Camille', mine: 'Titre de Lou (B)', theirs: 'Titre de Camille (A)' }]);
+    expect(JSON.stringify(histB)).toContain('Titre de Lou (B)');
+    // Arbitrage sur B (par le pont : aucun écran d'arbitrage dans cet assemblage) : garder la valeur de B, puis
+    // synchroniser : les deux postes convergent.
+    await api(pb, 'sync.resolveConflict', { id: conflict.id, choice: 'mine' });
+    expect(await api<{ ok: boolean; sent: number }>(pb, 'sync.syncNow', undefined)).toMatchObject({ ok: true, sent: 1 });
+    expect(await api<{ ok: boolean; received: number }>(pa, 'sync.syncNow', undefined)).toMatchObject({ ok: true, received: 1 });
+    expect((await api<{ title: string }>(pa, 'items.get', { id: target.id })).title).toBe('Titre de Lou (B)');
+    expect((await api<{ title: string }>(pb, 'items.get', { id: target.id })).title).toBe('Titre de Lou (B)');
+    expect((await api<Conflict[]>(pb, 'sync.conflicts', {})).filter((x) => x.state === 'open')).toEqual([]);
 
     // 8. Droits : sur B, le compte Obs (lecture) ne peut pas écrire.
     await api(pb, 'access.selectAccount', { accountId: obs.id });
