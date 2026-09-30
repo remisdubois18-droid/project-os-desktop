@@ -58,7 +58,7 @@ n'est commencé au 2026-09-27, sauf mention.
     propriétaire avant la diffusion (R-05, R-24 ; aucun achat de certificat engagé) ;
   - recette Windows réussie, y compris l'ouverture réelle dans Word et Excel (R-10) — **non faite à ce jour** ;
   - revue de sécurité indépendante (extensions, synchronisation).
-- **Versions de travail** (0.6.0 aujourd'hui) : versions de recette, non diffusées.
+- **Versions de travail** (0.7.0 aujourd'hui, `package.json`) : versions de recette, non diffusées.
 
 ### Lots proposés
 
