@@ -15,6 +15,17 @@ export interface SyncOperation extends Omit<CapturedCall, 'hlc'> {
   hlc: string;
   /** Nœud du poste émetteur (attribué par le point à l'inscription). */
   node: string;
+  /** Changements faits par l'auteur (clé, avant, après), lus dans son historique (C4, ADR-K9). */
+  changes?: FieldChange[] | undefined;
+  /** Base causale : dernier numéro d'ordre du point connu à l'écriture (C4). */
+  baseSeq?: number | undefined;
+}
+
+/** Changement d'une clé (`title`, `phase`, `state`, `fields.<clé>`) lu dans l'historique de l'auteur. */
+export interface FieldChange {
+  key: string;
+  before: unknown;
+  after: unknown;
 }
 
 export interface OrderResult<T extends { id: string; hlc: string } = SyncOperation> {

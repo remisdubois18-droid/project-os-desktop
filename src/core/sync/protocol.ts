@@ -8,11 +8,46 @@
  * - `GET  /v1/snapshot` : archive de sauvegarde de l'espace du point et son numéro d'ordre (état initial d'un poste) ;
  * - `POST /v1/ops` : envoi d'opérations → résultat par opération (appliquée, doublon, refusée) ;
  * - `GET  /v1/ops?after=N` : opérations appliquées par le point après le numéro `N` ;
- * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur.
+ * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur ;
+ * - contenus (C5 partie protocole, ADR-K8) : `PUT /v1/contents/<sha256>?projectId=` (dépôt par un compte qui écrit
+ *   dans le projet, empreinte et taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi
+ *   seulement à un compte qui lit le projet au moment de la demande ; remise tracée), `HEAD` (état sans contenu).
+ *   Erreurs : `invalid_key`, `project_required`, `unknown_project`, `no_write_access`, `sha_mismatch`, `too_large`,
+ *   `unknown_content`, `no_read_access` ; retrait (410) avec le partage des enregistrements.
  */
 import { z } from 'zod';
 
 const id = z.string().min(1).max(64);
+
+/**
+ * `GET /v1/health` : protocole, état, heure, et **identité du point** (`pointId`, tirée au premier démarrage et gardée
+ * dans le dossier du point) : un poste reconnaît le même point déménagé à une autre adresse (C7 (d)).
+ */
+export const healthResponseSchema = z.strictObject({
+  protocol: z.string(),
+  state: z.string(),
+  time: z.string(),
+  pointId: z.string().max(64).optional(),
+});
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/**
+ * `GET /v1/identity` **sans jeton** (C7 (d), ADR-K10) : protocole et identité du point seulement, aucune donnée de
+ * l'espace ; un poste vérifie la nouvelle adresse d'un point déménagé **avant** d'y envoyer son jeton.
+ */
+export const identityResponseSchema = z.strictObject({ protocol: z.string(), pointId: z.string().max(64) });
+
+/** `POST /v1/leave` (C7 (e)) : le nœud du poste qui quitte l'équipe est détaché de son compte. */
+export const leaveRequestSchema = z.strictObject({ node: id });
+
+/** Routes de contenus (C5 partie protocole, ADR-K8). */
+export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
+export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+/**
+ * Taille maximale d'un contenu partagé (ADR-K8 révision 4, ADK9-8) : une seule constante, employée par la vérification
+ * du module avant l'envoi et par le point (route `/v1/contents`, bornée à part des 64 Kio des autres routes).
+ */
+export const SHARED_CONTENT_MAX_BYTES = 4 * 1024 * 1024;
 
 export const syncOperationSchema = z.strictObject({
   id,
@@ -25,6 +60,13 @@ export const syncOperationSchema = z.strictObject({
   hlc: z.string().min(1).max(200),
   at: z.string().min(1).max(40),
   node: id,
+  /** Changements faits par l'auteur (clé, avant, après), lus dans son historique : détection des conflits (C4, ADR-K9). */
+  changes: z.array(z.strictObject({ key: z.string().min(1).max(200), before: z.unknown(), after: z.unknown() })).max(2000).optional(),
+  /**
+   * Dernier numéro d'ordre du point connu du poste quand l'auteur a écrit (base causale, C4) : une opération d'un autre
+   * nœud sur le même objet, appliquée après ce numéro, est concurrente ; sinon la révision locale est ignorée.
+   */
+  baseSeq: z.number().int().min(0).optional(),
 });
 
 /** Nombre maximal d'opérations par envoi (le poste envoie par lots de ce nombre au plus ; revue LK3-5, L20). */
@@ -34,14 +76,37 @@ export const PULL_TARGET_BYTES = 8 * 1024 * 1024;
 
 export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOperationSchema).max(MAX_PUSH_OPS) });
 
+/**
+ * Conflit constaté par le point (C4, ADR-K9) : sorte, objet, champs (base lue par l'auteur, sa valeur, celle du point).
+ * Joint à un refus ; le poste l'enregistre et le présente jusqu'à son arbitrage.
+ */
+export const conflictDetailSchema = z.strictObject({
+  kind: z.enum(['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed']),
+  entityKind: z.string().max(40),
+  entityId: z.string().max(64),
+  projectId: z.string().max(64).nullable(),
+  fields: z.array(z.strictObject({ key: z.string().max(200), base: z.unknown(), mine: z.unknown(), theirs: z.unknown() })).max(2000),
+});
+export type ConflictDetail = z.infer<typeof conflictDetailSchema>;
+
 /** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
 const refsSchema = z.record(z.string(), z.string()).optional();
 
 export type PushOutcome =
   | { id: string; status: 'applied'; seq: number; refs?: Record<string, string> | undefined }
   /** Déjà reçue (même identifiant) : jamais rejouée une seconde fois (revue P31-10) ; son résultat d'origine est rendu. */
-  | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused'; refs?: Record<string, string> | undefined }
-  | { id: string; status: 'refused'; code: string; message: string }
+  | {
+      id: string;
+      status: 'duplicate';
+      seq: number | null;
+      original: 'applied' | 'refused';
+      refs?: Record<string, string> | undefined;
+      /** Refus d'origine rendu à l'identique (conflit compris) à une reprise (revue MC10-K-3). */
+      code?: string | undefined;
+      message?: string | undefined;
+      conflict?: ConflictDetail | undefined;
+    }
+  | { id: string; status: 'refused'; code: string; message: string; conflict?: ConflictDetail | undefined }
   /**
    * Non traitée pour l'instant, **sans trace au point** (revue LK3-2) : heure de l'opération en avance sur l'heure du
    * point. Le poste la garde « à envoyer » et présente le décalage de son horloge.
@@ -58,8 +123,17 @@ export const pushResponseSchema = z.strictObject({
   results: z.array(
     z.union([
       z.strictObject({ id, status: z.literal('applied'), seq: z.number().int(), refs: refsSchema }),
-      z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']), refs: refsSchema }),
-      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000) }),
+      z.strictObject({
+        id,
+        status: z.literal('duplicate'),
+        seq: z.number().int().nullable(),
+        original: z.enum(['applied', 'refused']),
+        refs: refsSchema,
+        code: z.string().max(40).optional(),
+        message: z.string().max(4000).optional(),
+        conflict: conflictDetailSchema.optional(),
+      }),
+      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000), conflict: conflictDetailSchema.optional() }),
       z.strictObject({ id, status: z.literal('retry'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
   ),
@@ -84,6 +158,8 @@ export const registerResponseSchema = z.strictObject({
   accountName: z.string(),
   lastEventId: z.string().max(64).nullable(),
   replicated: z.record(z.string().max(120), z.string().max(128)),
+  /** Identité du point (C7 (d)) : gardée par le poste pour reconnaître le point déménagé. */
+  pointId: z.string().max(64).optional(),
 });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 

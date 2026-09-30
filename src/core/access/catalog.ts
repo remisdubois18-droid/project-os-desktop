@@ -113,6 +113,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
+  // R-6 (vague 7) : même règle que `shell.chooseSaveFile` (dialogue du poste) ; sans effet tant que R n'est pas intégré.
+  'shell.chooseSaveTarget': always('Choisir l’emplacement d’un enregistrement', 'workspace', POSTE),
   'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
   'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
@@ -266,6 +268,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.importVersion': w('Importer une version de document', 'documents', item('documentId'), { sources: ['sourcePath'] }),
   'documents.syncExternal': w('Relire les documents modifiés hors de l’application', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
   'documents.pathToOpen': r('Ouvrir un document', 'documents', item('documentId')),
+  // L-9 (vague 7) : convertisseurs facultatifs ; lecture du document visé (comme `documents.pathToOpen`). Sans effet tant
+  // que L n'est pas intégré (précisions préparées, méthodes absentes de l'assemblage).
+  'documents.converterStatus': r('État des convertisseurs de documents', 'documents', WS, { anyScope: true }),
+  'documents.exportPdf': r('Exporter un document en PDF', 'documents', item('documentId')),
+  'documents.previewFile': r('Prévisualiser un document', 'documents', item('documentId')),
+  'documents.previewPdf': r('Prévisualiser un document en PDF', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
   'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
@@ -404,6 +412,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.profiles': r('Lire les profils d’hébergement', 'sync', WS, { anyScope: true }),
   'sync.configure': a('Configurer le point de synchronisation', 'sync'),
   'sync.forget': a('Oublier le point de synchronisation', 'sync'),
+  // C7 (d), (e) (ADR-K10) : même capacité que configurer ou oublier le point.
+  'sync.movePoint': a('Suivre le point déménagé à une nouvelle adresse', 'sync'),
+  'sync.leave': a('Faire quitter l’équipe à ce poste', 'sync'),
   'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
   'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
@@ -434,7 +445,30 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'sync',
     'Présente à la personne sur ce poste ses opérations refusées, interrompues ou non synchronisées, même après un retrait de droits (jamais perdues) ; méthode, compte, état et message seulement, aucune donnée d’un projet.',
   ),
+  // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
+  // l'objet visé à chaque écriture).
+  'sync.conflicts': always(
+    'Lire ses conflits de synchronisation',
+    'sync',
+    'Présente à la personne sur ce poste les conflits de ses propres écritures, même après un retrait de droits (comme le journal) ; valeurs déjà présentes sur ce poste seulement.',
+  ),
+  'sync.resolveConflict': always(
+    'Arbitrer ses conflits de synchronisation',
+    'sync',
+    'Arbitre les conflits du compte choisi seulement ; « garder celle du point » n’écrit rien, et chaque autre choix écrit par les méthodes ordinaires, contrôlées pour l’objet visé.',
+    'write',
+  ),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
+  // Point lancé sur ce poste (chantier O, demande O-1 ; choix réversible, à revoir) : état en lecture ; tout ce qui lance
+  // un processus sur ce poste ou produit le jeton du premier administrateur du point, en administration.
+  'hosting.localStatus': r('Lire l’état du point lancé sur ce poste', 'sync', WS, { anyScope: true }),
+  'hosting.createLocal': a('Créer le point sur ce poste', 'sync'),
+  'hosting.startLocal': a('Démarrer le point de ce poste', 'sync'),
+  'hosting.stopLocal': a('Arrêter le point de ce poste', 'sync'),
+  'hosting.renewBootstrapToken': a('Renouveler le jeton d’amorçage du point', 'sync'),
+  'hosting.forgetLocal': a('Oublier le point de ce poste', 'sync'),
+  'hosting.backupPoint': a('Sauvegarder le dossier du point', 'sync'),
+  'hosting.restorePoint': { ...a('Restaurer le dossier du point', 'sync'), sources: ['path'] },
   'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
