@@ -1367,6 +1367,8 @@ recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC
 - FMT-6 (part de L) : lecteurs en lecture seule (XML Word 2003, `.eml`, dessin et formule ODF, `.vsdx`) et
   `documents.previewFile`.
 - `.msg` (Outlook) lu par un lecteur de fichier composé OLE (`src/core/documents/{cfb,msg}.ts`).
+- **LIV-20260930-1540-L reçu** (15:27Z) : vérification réelle avec LibreOffice (`UC23.verif-libreoffice`,
+  `tests/integration/formats-libreoffice.test.ts`) ; fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`, contient `7aa9666`).
 
 ### 2026-09-30T16:24Z — Mission 4 : compte rendu d'étape
 
@@ -1406,4 +1408,30 @@ trouvé », 163 fichiers (1 ignoré), **1 942 tests** (8 ignorés), e2e **78** (
 - Ouverture réelle dans Word, Excel, PowerPoint, Outlook, Visio, LibreOffice : recette Windows.
 
 **Questions** : L-9 (précisions d'accès, K), L-10 (reports à l'intégration) ; EC-51 (coordination).
+
+### 2026-09-30T16:44Z — Vérification avec LibreOffice sous Linux : compte rendu
+
+LibreOffice 24.2.7 complet (Writer, Calc, Impress) installé dans le conteneur de L par `apt-get` (outil de
+vérification du poste de développement, jamais une dépendance du produit). `tests/integration/formats-libreoffice.test.ts`
+(ignoré proprement si LibreOffice est absent ou incomplet) : profil jetable, délai de 120 s, aucun réseau.
+- **Sens 1** : documents produits par Project OS (DOCX, ODT, RTF, FODT, XLSX, ODS, PPTX, ODP) convertis en PDF et vers le
+  format voisin par LibreOffice, relus par Project OS avec les valeurs générées ; textes en `.txt` (Writer) : valeurs
+  présentes, aucun `{` ; aucun message de fichier endommagé.
+- **Sens 2** : modèles du corpus enregistrés par LibreOffice (DOCX, ODT, RTF, FODT, XLSX, ODS, PPTX, ODP) et un fichier
+  texte converti (DOCX, ODT) : inspectés sans erreur, emplacements retrouvés, génération faite.
+- **Chaîne du produit avec le convertisseur réel** : état « disponible » ; `documents.exportPdf` réel ; `.doc` écrit par
+  LibreOffice importé par conversion réelle. Les essais réels jusque-là ignorés (`formats-conversion`, `formats-plat`) passent.
+
+**Défauts trouvés et corrigés** (fichiers de L) :
+1. **Présentations ODF générées illisibles par Impress** : LibreOffice Impress 24.2 refuse d'ouvrir une présentation
+   dont un paragraphe porte un signet `text:bookmark` (« source file could not be loaded » ; isolé : même un seul signet).
+   Correction : aucun signet dans les présentations ODF (`OdfRenderer`, option ; `.odp`, `.otp`, `.fodp`) ; relecture des
+   divergences dite indisponible, comme pour `.pptx` (limite écrite dans la matrice).
+2. **RTF écrit par LibreOffice** : un emplacement à mise en forme changeante est écrit sur deux groupes RTF ; le moteur le
+   refusait. Correction : emplacement remplaçable même réparti sur plusieurs groupes (valeur à la mise en forme du début,
+   structure gardée après elle, comme le moteur DOCX).
+
+**Limite** : une conversion réussie par LibreOffice sous Linux **ne vaut pas recette** dans Word, Excel, PowerPoint ou
+LibreOffice sous Windows ; aucune ligne de la matrice n'est passée à « vérifié » sur ce seul essai (« ouvert par
+LibreOffice sous Linux »).
 
