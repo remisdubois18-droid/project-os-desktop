@@ -2025,3 +2025,7 @@ UC couverts : UC-30, UC-31, UC-42 ; EC-52 ; conception de `UC42.partage-enregist
 **Contrats modifiés (K seul)** : `protocol.ts` (`registerRequestSchema`), `api/sync.ts`
 (`SyncJournalEntry.originAt`), `access/targets.ts` (`workspaceWhen`). Nouvelle migration `sync.0004_origin_at`
 (les quatre migrations intégrées inchangées).
+
+**Vérifié** : `npm run verify` vert (commit `24c210d`) : typecheck, `lint:boundaries`, `lint:overlaps` ; vitest
+**1851 réussis**, 7 ignorés (156 fichiers) ; Playwright **72 réussis**. Base : `95d065a` (déclaration de M intégrée).
+**Non vérifié** : Windows (`EBUSY`, renommage sous antivirus). **Ouvert** : K-13 (ADR-K8, LK4-10, « qui choisit »).
