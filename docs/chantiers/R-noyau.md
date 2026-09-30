@@ -64,3 +64,5 @@ vérifié ».
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
+- 2026-09-30T15:14Z : **LIV-20260930-LANCE-R reçu** (session du chantier R). Base vérifiée : branche
+  `claude/chantier-r-noyau` créée depuis `origin/claude/cool-curie-c6snmd` au commit `7644a5a`.
