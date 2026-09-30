@@ -89,7 +89,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | à faire (cible F2) | sans objet | sans objet | **couvert F2** | FMT-6 |
-| Contacts (vCard) | `.vcf` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Contacts (vCard) | `.vcf` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
 ## PDF
 
@@ -101,7 +101,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) — import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents) | `.mpp`, `.mpx` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Planification de projet (et XML de projet) — import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents) | `.mpp`, `.mpx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 | Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Diagrammes (produit à part)
@@ -523,6 +523,13 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
 - Limite : Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.
 
+### Contacts (vCard) (.vcf) — Import de projets
+
+- Importer : couvert F2 — Fiches importées comme objets avec les correspondances, contrôles et traces de l’import CSV. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:vcf:import`)
+- Prévisualiser : couvert F1 — Contacts vCard 2.1, 3.0 et 4.0 : une fiche = une ligne (nom, organisation, courriels, téléphones, adresse, note), aperçu sans écriture. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:vcf:preview`)
+- Limite : Photos, logos, sons et clés gardés sans être décodés ; fiches imbriquées (AGENT) rattachées à la fiche englobante.
+- Limite : UTF-16 LE ou BE lu de bout en bout (avec BOM, ou sans BOM quand le motif est net) ; octets nuls au motif ambigu signalés et refusés.
+
 ### PDF (.pdf) — Documents
 
 - Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:preview`)
@@ -531,6 +538,14 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la sortie de l’application (à la fermeture de l’espace : demande L-12).
+
+### Planification de projet (et XML de projet) (.mpp, .mpx) — Import de projets
+
+- Importer : couvert F2 — Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:import`)
+- Prévisualiser : couvert F1 — MPX et XML de projet (MSPDI) : table des tâches (dates, jalons, prédécesseurs, ressources) ou des ressources, aperçu sans écriture. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:preview`)
+- Limite : .mpp binaire non lu (convertisseur et licence, hors mission) : enregistrer en XML depuis l’outil de planification.
+- Limite : Aucun calendrier appliqué : durées en heures telles que le fichier les donne ; prédécesseurs importés comme texte, pas encore comme liens.
+- Limite : MPX : dates selon l’ordre déclaré par le fichier (enregistrement 12) ; année sur deux chiffres lue 2000 à 2069 ou 1970 à 1999.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 

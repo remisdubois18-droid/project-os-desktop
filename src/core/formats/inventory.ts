@@ -12,6 +12,8 @@ const DOC = 'documents' as const;
 const views = (e: 1 | 2 | 3) => ({ module: 'views' as const, targets: { import: null, preview: null, generate: null, export: e } });
 
 const imports = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { import: i, preview: null, generate: null, export: null } });
+/** Import avec aperçu sans écriture (comme le CSV) : contacts et planification (lot R6, NOUVEAU-V7-09, LIV-20260930-2210-L). */
+const importsPreview = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { import: i, preview: 1 as const, generate: null, export: null } });
 
 /** Cibles I, P, G, E du module Documents. */
 const docs = (i: 1 | 2 | 3 | null, p: 1 | 2 | 3 | null, g: 1 | 2 | 3 | null, e: 1 | 2 | 3 | null) => ({
@@ -94,11 +96,11 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
     ],
   },
-  { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [imports(2)] },
+  { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [importsPreview(2)] },
   { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif)' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
-  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [imports(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
+  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
   { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'formats d’échange à évaluer' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },
