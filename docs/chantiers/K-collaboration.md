@@ -2187,3 +2187,7 @@ UC couverts : UC-30, UC-31, UC-42 ; EC-52 ; conception de `UC42.partage-enregist
 `src/backend/modules/sync/service.ts`, `src/backend/modules/sync/station.ts`,
 `tests/integration/sync-relance-lk3.test.ts`, `tests/integration/sync-station-verrou.test.ts` (nouveau). Aucun contrat
 modifié ; aucune migration.
+
+**Vérifié** : `npm run verify` vert (commit `f9717ef`, base `561a63e`) : typecheck, `lint:boundaries`,
+`lint:overlaps` ; vitest **1879 réussis**, 7 ignorés (157 fichiers) ; Playwright **74 réussis**. **Non vérifié** :
+Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contrat), Q1 à Q5 (propriétaire), EC-54 (M).
