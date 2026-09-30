@@ -8,7 +8,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
-import type { FieldChange } from '../../../core/sync';
+import type { SyncConflict } from '../../../core/contracts/api/sync';
+import { sameValue, type FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -274,8 +275,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
 }
 
 /**
- * Arbitrage d'un conflit (C4, ADR-K9). « Garder celle du point » : rien à écrire (l'état du point est déjà appliqué ici
- * par le réalignement). « Garder la mienne » ou « saisir » : écritures ordinaires faites par des appels imbriqués (les
+ * Arbitrage d'un conflit (C4, ADR-K9). « Garder celle du point » : ce poste est réaligné sur les valeurs du point pour
+ * toutes les clés du conflit, par écritures locales non envoyées (`realignOnPoint`, revue MC11-K-1). « Garder la mienne » ou « saisir » : écritures ordinaires faites par des appels imbriqués (les
  * contrôles d'accès de l'objet visé s'appliquent), journalisées comme opérations de l'auteur et envoyées à la
  * synchronisation suivante ; les deux valeurs restent dans l'historique.
  */
@@ -285,13 +286,7 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
   if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
   if (choice === 'acknowledge') return s.markResolved(id, choice);
   if (choice === 'theirs') {
-    // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné sur le statut du
-    // point si le workflow le permet (écriture locale, non envoyée : le point a déjà ce statut).
-    const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
-    const local = ctx.requireSession().db.get<{ state: string; rev: number }>('SELECT state, rev FROM items WHERE id = ?', c.entityId);
-    if (c.kind === 'transition-invalid' && typeof theirs === 'string' && local && local.state !== theirs) {
-      await ctx.app.call('items.transition', { id: c.entityId, rev: local.rev, to: theirs, comment: 'Réalignement sur le point (conflit de synchronisation)' });
-    }
+    await realignOnPoint(ctx, c);
     return s.markResolved(id, choice);
   }
   const rev = () => (ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', c.entityId)?.rev ?? 0);
@@ -336,6 +331,51 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
     return s.markResolved(id, choice);
   }
   throw new PosError('VALIDATION', 'Arbitrage non disponible pour ce conflit.');
+}
+
+/**
+ * « Garder celle du point » (revue MC11-K-1) : ce poste est réaligné sur le point par des écritures **locales, non
+ * envoyées** (appels imbriqués d'une méthode du poste, jamais captés : le point a déjà ces valeurs). Toutes les clés du
+ * conflit sont reprises, pas seulement celles d'une opération reçue. Une clé n'est réécrite que si ce poste a encore sa
+ * propre valeur refusée (`mine`) : une valeur changée depuis le constat (reçue du point, ou nouvelle saisie en attente
+ * d'envoi) est plus récente et gardée.
+ */
+async function realignOnPoint(ctx: ModuleContext, c: SyncConflict): Promise<void> {
+  const db = () => ctx.requireSession().db;
+  const local = () =>
+    db().get<{ rev: number; title: string; phase: string | null; state: string; fields: string; deleted_at: string | null }>('SELECT rev, title, phase, state, fields, deleted_at FROM items WHERE id = ?', c.entityId);
+  const comment = 'Réalignement sur le point (conflit de synchronisation)';
+  const row = local();
+  if (!row || c.entityKind !== 'item') return;
+  if (c.kind === 'transition-invalid') {
+    // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné si le workflow le permet.
+    const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
+    if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) await ctx.app.call('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
+    return;
+  }
+  if (c.kind === 'deleted-modified') {
+    // Suppression de ce poste refusée (objet modifié au point) : objet restauré ici ; modification de ce poste d'un objet
+    // supprimé au point : objet supprimé ici.
+    const pointKeeps = c.fields.some((f) => f.key === 'deleted');
+    if (pointKeeps && row.deleted_at) await ctx.app.call('items.restore', { id: c.entityId, rev: row.rev });
+    if (!pointKeeps && !row.deleted_at) await ctx.app.call('items.delete', { id: c.entityId, rev: row.rev });
+    if (!pointKeeps) return;
+  }
+  const now = local();
+  if (!now || now.deleted_at) return;
+  const fields = JSON.parse(now.fields) as Record<string, unknown>;
+  const valueHere = (key: string): unknown => (key === 'title' ? now.title : key === 'phase' ? now.phase : key.startsWith('fields.') ? (fields[key.slice('fields.'.length)] ?? null) : undefined);
+  const params: Record<string, unknown> = { id: c.entityId, rev: now.rev };
+  const out: Record<string, unknown> = {};
+  for (const f of c.fields) {
+    if (f.key !== 'title' && f.key !== 'phase' && !f.key.startsWith('fields.')) continue;
+    const here = valueHere(f.key);
+    if (sameValue(here, f.theirs) || !sameValue(here, f.mine)) continue;
+    if (f.key === 'title' || f.key === 'phase') params[f.key] = f.theirs;
+    else out[f.key.slice('fields.'.length)] = f.theirs;
+  }
+  if (Object.keys(out).length) params.fields = out;
+  if (Object.keys(params).length > 2) await ctx.app.call('items.update', params as never);
 }
 
 /** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
