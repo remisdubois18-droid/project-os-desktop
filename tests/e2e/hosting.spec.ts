@@ -1,0 +1,90 @@
+/**
+ * Chantier O (UC-42, lot C6) — écran « Point de synchronisation sur ce poste » dans l'application assemblée : point
+ * du chantier K lancé en processus séparé par l'exécutable de l'application (`ELECTRON_RUN_AS_NODE`), jeton
+ * d'amorçage affiché une seule fois, arrêt, sauvegarde du dossier du point, relance à la même adresse, arrêt du point
+ * à la fermeture de l'application.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+test.beforeAll(() => {
+  // En attendant l'appel depuis `scripts/build.mjs` (demande O-2), le point est construit ici dans `dist/point`.
+  execFileSync(process.execPath, ['scripts/build-point.mjs'], { stdio: 'pipe' });
+});
+
+test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sauvegarde, relance, arrêt à la fermeture', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+  // Espace individuel : création refusée avec un message clair.
+  await nav(page, 'Point sur ce poste');
+  await expect(page.getByRole('heading', { name: 'Point de synchronisation sur ce poste' })).toBeVisible();
+  await expect(page.getByText('aucun point sur ce poste')).toBeVisible();
+  const dir = join(s.root, 'point');
+  await page.getByLabel('Dossier du point').fill(dir);
+  await page.getByRole('button', { name: 'Créer et démarrer le point' }).click();
+  await expect(page.getByRole('alert')).toContainText('Passez d’abord l’espace en équipe');
+
+  await nav(page, 'Membres et rôles');
+  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
+
+  await nav(page, 'Point sur ce poste');
+  await page.getByLabel('Dossier du point').fill(dir);
+  await page.getByRole('button', { name: 'Créer et démarrer le point' }).click();
+  const tokenCard = page.getByRole('region', { name: 'Jeton d’amorçage du point' });
+  await expect(tokenCard).toBeVisible({ timeout: 60_000 });
+  const token = await tokenCard.getByLabel('Jeton d’amorçage').inputValue();
+  expect(token.length).toBeGreaterThanOrEqual(24);
+  await expect(page.getByText('en marche', { exact: true })).toBeVisible();
+  const point = page.getByRole('region', { name: 'Point de ce poste' });
+  await expect(point).toContainText(/http:\/\/127\.0\.0\.1:\d+/);
+  const url = /http:\/\/127\.0\.0\.1:\d+/.exec((await point.textContent()) ?? '')![0];
+  // Le point répond réellement (protocole de K) avec le jeton affiché.
+  const health = await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${token}` } });
+  expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+  await shot(page, 'hosting-01-jeton');
+
+  // Jeton affiché une seule fois : masqué après « J'ai noté », jamais réaffiché (ni après navigation).
+  await tokenCard.getByRole('button', { name: 'J’ai noté le jeton' }).click();
+  await expect(tokenCard).toHaveCount(0);
+  await nav(page, 'Membres et rôles');
+  await nav(page, 'Point sur ce poste');
+  await expect(page.getByRole('region', { name: 'Jeton d’amorçage du point' })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(token);
+
+  // Arrêt, sauvegarde du dossier du point, relance à la même adresse.
+  await page.getByRole('button', { name: 'Arrêter le point' }).click();
+  await expect(page.getByText('arrêté', { exact: true })).toBeVisible({ timeout: 20_000 });
+  const archive = join(s.root, 'point.zip');
+  await page.getByLabel('Archive à créer').fill(archive);
+  await page.getByRole('button', { name: 'Sauvegarder', exact: true }).click();
+  await expect(page.getByText(/Dossier du point sauvegardé/)).toBeVisible();
+  expect(existsSync(archive)).toBe(true);
+  await page.getByRole('button', { name: 'Démarrer le point' }).click();
+  await expect(page.getByText('en marche', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(point).toContainText(url);
+  await shot(page, 'hosting-02-en-marche');
+
+  // Fermeture de l'application : le point s'arrête (verrou de lancement retiré).
+  await app.close();
+  const lock = join(dir, 'point-admin.lock');
+  for (let i = 0; i < 100 && existsSync(lock); i++) await new Promise((r) => setTimeout(r, 100));
+  expect(existsSync(lock)).toBe(false);
+
+  // Relance de l'application : point connu, arrêté, redémarrable.
+  ({ app, page } = await launch(s));
+  await nav(page, 'Point sur ce poste');
+  await expect(page.getByText('arrêté', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Point de ce poste' })).toContainText(url);
+  await app.close();
+});
