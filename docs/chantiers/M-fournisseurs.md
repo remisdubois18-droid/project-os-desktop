@@ -2032,3 +2032,7 @@ compte réel, R-26) :
   (exception `poste` au premier niveau) ; verrou pris sans gêne ; TEM 3,3 % (enregistrement de 30 min) et 4,4 % (corpus
   public), facteur temps réel 0,179 (charge de la machine plus forte que lors de l'essai 5).
 
+- **Vérifié** (Linux, commits `dc749da` et `62e797b`) : `npm run verify` → **code 0** : aucun chevauchement ;
+  **1 899 tests réussis**, 7 ignorés ; e2e **77 réussis** (dont `recordings-micro.spec.ts`). Aucune dépendance ajoutée.
+- Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`dc749da`**, après nouvelle
+  vérification ciblée. Questions : M-9 (`en attente d'une réponse`).
