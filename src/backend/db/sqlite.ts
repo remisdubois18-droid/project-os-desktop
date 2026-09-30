@@ -43,16 +43,23 @@ export class SqliteDb implements Db {
   constructor(path: string, options: { readOnly?: boolean } = {}) {
     this.path = path;
     this.db = new DatabaseSync(path, { readOnly: options.readOnly ?? false });
-    this.db.exec('PRAGMA foreign_keys = ON');
-    this.db.exec('PRAGMA busy_timeout = 5000');
-    if (!options.readOnly) {
-      // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
-      // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
-      this.db.exec('PRAGMA journal_mode = DELETE');
-      this.db.exec('PRAGMA synchronous = FULL');
-      // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
-      // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
-      this.db.exec('PRAGMA secure_delete = ON');
+    try {
+      this.db.exec('PRAGMA foreign_keys = ON');
+      this.db.exec('PRAGMA busy_timeout = 5000');
+      if (!options.readOnly) {
+        // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
+        // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
+        this.db.exec('PRAGMA journal_mode = DELETE');
+        this.db.exec('PRAGMA synchronous = FULL');
+        // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
+        // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
+        this.db.exec('PRAGMA secure_delete = ON');
+      }
+    } catch (error) {
+      // Le constructeur peut échouer sur une base endommagée : aucun appelant ne possède alors
+      // cette connexion. La fermer ici libère immédiatement le fichier, notamment sous Windows.
+      this.db.close();
+      throw error;
     }
   }
 
