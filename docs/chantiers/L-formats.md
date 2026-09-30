@@ -1225,7 +1225,7 @@ ici. **Questions** : EC-51 (coordination).
   `docs/chantiers/controle/revues/2026-09-29-levee-relance3-mission3-L.md`.
 
 
-### 2026-09-30T00:10Z — Relance 4 de la mission 3 : compte rendu
+### 2026-09-29T23:59Z — Relance 4 de la mission 3 : compte rendu
 
 **Commit `3a1bd85`** (tests, fixture, fiche), compte rendu ensuite. Aucun code du produit modifié, aucune migration,
 dépendances inchangées ; matrice identique à sa régénération.
@@ -1255,3 +1255,21 @@ d'entrées-sorties) ; en conséquence, sous charge, la borne élargie ne détect
 rejouées dans cette relance). Les autres essais (`-7`, bombe de texte de `-8`) gardent la référence FNV. LL4-3, LL4-6 :
 information, non traités. LL3-8, noms `_pos.…` : recette Windows ; conversion LibreOffice non vérifiable ici.
 **Questions** : EC-51 (coordination).
+
+## Mission 3 — suites de la relance 4
+
+### 2026-09-30T10:42Z — LIV-20260930-1040-L reçu
+- **LIV-20260930-1040-L reçu** le 2026-09-30 à 10:42Z : relance 4 intégrée (levée) ; suites LL5-1, LL5-2, LL5-3.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `561a63e`) ; revue lue :
+  `docs/chantiers/controle/revues/2026-09-30-levee-relance4-mission3-L.md`.
+- **LL5-3** : l'intertitre du compte rendu de la relance 4 portait « 00:10Z », heure postérieure au commit qui le contient
+  (`bc1472e`, 23:59:14Z) ; corrigé en « 23:59Z ».
+
+### Limite chiffrée des bornes de temps des bombes de `formats-robustesse-8` (LL5-1, compromis accepté par la coordination)
+Mesures de la revue de la relance 4 : à la charge 7 à 10, un ralentissement du plan de 8 à 20 s à l'horloge (MS8, MS12,
+MS20) **n'est pas détecté** (bombes de 22,0 à 26,6 s sous MS20, pour des bornes de 27,5 à 38,4 s) ; un travail
+supplémentaire d'environ 20 s au nominal qui suit la charge (MC20i) **est détecté** 6 fois sur 6, un travail d'environ
+8 s (MC8i) ne l'est pas. Le retrait du plan reste détecté pour les trois moteurs par le manque de mémoire (tas plafonné à
+384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut 15 s (facteur
+1,00 à 1,13 mesuré par L).
+
