@@ -1,0 +1,365 @@
+diff --git a/docs/VERIFICATION_WINDOWS.md b/docs/VERIFICATION_WINDOWS.md
+index 9de6e79..1b2895d 100644
+--- a/docs/VERIFICATION_WINDOWS.md
++++ b/docs/VERIFICATION_WINDOWS.md
+@@ -1,5 +1,32 @@
+ # Vérification sur Windows (sans GitHub Actions)
+ 
++## Résultat local du 30 septembre 2026
++
++Le script `scripts/windows/verifier-windows.ps1` a terminé avec le code de sortie 0 sur Windows 10 Famille
++(10.0.19045), Node.js 24.21.0 et npm 11.19.0. Branche `claude/cool-curie-c6snmd`, base `09cba6d`, avec des
++corrections locales de portabilité Windows et de fermeture SQLite, sans commit ni publication de ces corrections.
++
++- Contrôle des types et frontières d'architecture réussis.
++- Tests unitaires et d'intégration : **1 843 réussis, 9 ignorés** (exclusions préexistantes).
++- Parcours sur sources : **76 réussis, 1 ignoré** ; parcours sur l'application réellement installée : **76 réussis,
++  1 ignoré**. Le parcours ignoré concerne Linux sous root avec `POS_E2E_SANDBOX_USER`.
++- Construction de l'installateur et installation silencieuse Windows réussies.
++
++L'installateur local `Project-OS-Setup-0.7.0.exe` fait 112 039 889 octets. SHA-256 :
++`EE765D4450BADBF8F1F1150236AFCFFC2A953DB83C762E0D1051675326544FB8`. Il reste non signé. La construction et
++l'installation contiennent la même archive `app.asar`, vérifiée par SHA-256.
++
++Les profils et espaces de tests sont isolés ; aucun espace personnel n'a été ouvert ou migré. Les rapports, le patch,
++l'installateur complet et le lanceur `lancer-recette.cmd` sont conservés dans le dossier `outputs` de la conversation.
++Ce lanceur ouvre l'application installée avec un profil et des espaces séparés sous `work/recette-windows` : conserver
++sa position dans `outputs`. **Pour cette recette locale, ne pas réinstaller ni assembler les morceaux Cloud.**
++
++La recette humaine ci-dessous reste à effectuer : Word/Excel réels, coffre Windows, micro réel et copie d'un espace
++0.6.0, notamment. Les tests automatisés emploient des documents contrôlés, de l'audio simulé et des espaces temporaires.
++La référence Cloud `95d065a` ci-dessous décrit l'ancien installateur, distinct du résultat local présent.
++
++## Procédure de recette manuelle
++
+ Vous ne disposez pas de GitHub Actions : la vérification Windows se fait donc en deux temps.
+ 
+ | Étape | Où | Ce qui est prouvé |
+@@ -57,7 +84,7 @@ créé ou modifié par une version plus récente du logiciel… ») ; une sauveg
+ d'abord la **section 0** avant d'installer. Conseil : recette sur un **espace neuf** « Recette 0.7 » (sections 1 à 7 et
+ 9 à 11) et sur une **copie** d'un espace 0.6.0 (section 8), jamais sur l'original. L'installateur 0.6.0 et les
+ précédents sont périmés : ne pas les utiliser pour cette recette.
+-**Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
++**Les vérifications humaines ci-dessous restent à réaliser ; les résultats automatisés sont consignés plus haut.**
+ 
+ Fichiers : les morceaux `Project-OS-Setup-0.7.0.exe.part1` à `.part4`, `assembler-installateur.cmd`, et
+ `exemple-methode-documentaire.json` (aussi dans le dépôt : `docs/exemples/`). Il vous faut Microsoft Word et Excel
+diff --git a/scripts/windows/verifier-windows.ps1 b/scripts/windows/verifier-windows.ps1
+index 3cdb730..7d8ce3a 100644
+--- a/scripts/windows/verifier-windows.ps1
++++ b/scripts/windows/verifier-windows.ps1
+@@ -19,7 +19,18 @@ param([switch]$SansInstallateur)
+ 
+ $ErrorActionPreference = 'Stop'
+ $racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+-Set-Location $racine
++Set-Location $racine
++# Une session ouverte avant l'installation de Node peut avoir un PATH ancien.
++$nodeInstalle = Join-Path $env:ProgramFiles 'nodejs'
++if ((-not (Get-Command npm -ErrorAction SilentlyContinue)) -and (Test-Path (Join-Path $nodeInstalle 'npm.cmd'))) {
++  $env:PATH = "$nodeInstalle;$env:PATH"
++}
++# Les essais HTTPS et de sauvegarde utilisent les outils livrés avec Git pour Windows.
++$gitCommande = Get-Command git -ErrorAction SilentlyContinue
++if ($gitCommande) {
++  $gitOutils = Join-Path (Split-Path (Split-Path $gitCommande.Source -Parent) -Parent) 'usr\bin'
++  if (Test-Path (Join-Path $gitOutils 'openssl.exe')) { $env:PATH = "$gitOutils;$env:PATH" }
++}
+ $rapport = Join-Path $racine 'verification-windows.txt'
+ $resultats = New-Object System.Collections.Generic.List[string]
+ 
+@@ -77,7 +88,7 @@ if (-not $SansInstallateur) {
+     $setup = Get-ChildItem (Join-Path $racine 'release') -Filter 'Project-OS-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+     if (-not $setup) { throw 'installateur introuvable dans release\' }
+     Ecrire "Installateur : $($setup.Name) ($([math]::Round($setup.Length / 1MB)) Mo)"
+-    $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
++    $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+     if ($p.ExitCode -ne 0) { throw "l'installateur a renvoyé $($p.ExitCode)" }
+     $script:exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+     if (-not $script:exe) { throw 'application installée introuvable' }
+diff --git a/src/backend/db/sqlite.ts b/src/backend/db/sqlite.ts
+index dbeb9f1..bb31308 100644
+--- a/src/backend/db/sqlite.ts
++++ b/src/backend/db/sqlite.ts
+@@ -43,16 +43,23 @@ export class SqliteDb implements Db {
+   constructor(path: string, options: { readOnly?: boolean } = {}) {
+     this.path = path;
+     this.db = new DatabaseSync(path, { readOnly: options.readOnly ?? false });
+-    this.db.exec('PRAGMA foreign_keys = ON');
+-    this.db.exec('PRAGMA busy_timeout = 5000');
+-    if (!options.readOnly) {
+-      // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
+-      // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
+-      this.db.exec('PRAGMA journal_mode = DELETE');
+-      this.db.exec('PRAGMA synchronous = FULL');
+-      // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
+-      // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
+-      this.db.exec('PRAGMA secure_delete = ON');
++    try {
++      this.db.exec('PRAGMA foreign_keys = ON');
++      this.db.exec('PRAGMA busy_timeout = 5000');
++      if (!options.readOnly) {
++        // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
++        // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
++        this.db.exec('PRAGMA journal_mode = DELETE');
++        this.db.exec('PRAGMA synchronous = FULL');
++        // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
++        // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
++        this.db.exec('PRAGMA secure_delete = ON');
++      }
++    } catch (error) {
++      // Le constructeur peut échouer sur une base endommagée : aucun appelant ne possède alors
++      // cette connexion. La fermer ici libère immédiatement le fichier, notamment sous Windows.
++      this.db.close();
++      throw error;
+     }
+   }
+ 
+diff --git a/tests/helpers/backend.ts b/tests/helpers/backend.ts
+index 192784b..7cd1aa9 100644
+--- a/tests/helpers/backend.ts
++++ b/tests/helpers/backend.ts
+@@ -2,13 +2,13 @@
+ import { mkdtempSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
+ 
+ export interface TestEnv {
+   root: string;
+   settingsDir: string;
+   workspacesDir: string;
+-  makeApp(): BackendApp;
++  makeApp(overrides?: Partial<BackendAppOptions>): BackendApp;
+   cleanup(): void;
+ }
+ 
+@@ -19,7 +19,7 @@ export function testEnv(): TestEnv {
+     root,
+     settingsDir: join(root, 'settings'),
+     workspacesDir: join(root, 'workspaces'),
+-    makeApp() {
++    makeApp(overrides = {}) {
+       const app = new BackendApp({
+         settingsDir: join(root, 'settings'),
+         appName: 'Project OS',
+@@ -28,13 +28,14 @@ export function testEnv(): TestEnv {
+         desktop: false,
+         defaultWorkspacesDir: join(root, 'workspaces'),
+         defaultUserName: 'Testeur',
++        ...overrides,
+       });
+       apps.push(app);
+       return app;
+     },
+     cleanup() {
+       for (const a of apps) a.dispose();
+-      rmSync(root, { recursive: true, force: true });
++      rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+     },
+   };
+ }
+diff --git a/tests/integration/access-delegation.test.ts b/tests/integration/access-delegation.test.ts
+index dd9746b..6e76396 100644
+--- a/tests/integration/access-delegation.test.ts
++++ b/tests/integration/access-delegation.test.ts
+@@ -5,7 +5,7 @@
+  */
+ import { join } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import type { BackendModule } from '../../src/backend/modules/types';
+ import type { AccessPermission } from '../../src/core/contracts/api/access';
+@@ -20,7 +20,7 @@ const cap = (method: string, scope: AccessPermission['scope'] = WS): AccessPermi
+ 
+ async function setup(extra: BackendModule[] = []) {
+   env = testEnv();
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/integration/access-review-r1.test.ts b/tests/integration/access-review-r1.test.ts
+index b671447..4902f2f 100644
+--- a/tests/integration/access-review-r1.test.ts
++++ b/tests/integration/access-review-r1.test.ts
+@@ -6,7 +6,7 @@
+ import { mkdirSync, writeFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import { ACCESS_RULES } from '../../src/backend/modules/access/service';
+ import { isWithinDirectory } from '../../src/backend/util/paths';
+@@ -24,7 +24,7 @@ const cap = (method: string, scope: AccessPermission['scope'] = WS, rule?: Acces
+ 
+ async function setup() {
+   env = testEnv();
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/integration/access-review-r2.test.ts b/tests/integration/access-review-r2.test.ts
+index 8f369de..7c740c6 100644
+--- a/tests/integration/access-review-r2.test.ts
++++ b/tests/integration/access-review-r2.test.ts
+@@ -6,7 +6,7 @@
+ import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+ import { join, win32 } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import type { BackendApp } from '../../src/backend/app/backend-app';
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import { isWithinDirectory, relativeWithin } from '../../src/backend/util/paths';
+ import type { AccessPermission } from '../../src/core/contracts/api/access';
+@@ -24,7 +24,7 @@ const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
+ 
+ async function setup(team = true) {
+   env = testEnv();
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/integration/access-review-r3.test.ts b/tests/integration/access-review-r3.test.ts
+index 6bce548..6ff1223 100644
+--- a/tests/integration/access-review-r3.test.ts
++++ b/tests/integration/access-review-r3.test.ts
+@@ -8,7 +8,7 @@
+ import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+ import { dirname, join } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import type { BackendApp } from '../../src/backend/app/backend-app';
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import { ACCESS_RULES } from '../../src/backend/modules/access/service';
+ import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+@@ -30,7 +30,7 @@ const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
+ 
+ async function setup() {
+   env = testEnv();
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/integration/access-service-writes.test.ts b/tests/integration/access-service-writes.test.ts
+index 70567fa..d978ed0 100644
+--- a/tests/integration/access-service-writes.test.ts
++++ b/tests/integration/access-service-writes.test.ts
+@@ -7,7 +7,7 @@
+  */
+ import { join } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import type { BackendApp } from '../../src/backend/app/backend-app';
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
+ import type { AccessPermission } from '../../src/core/contracts/api/access';
+@@ -40,7 +40,7 @@ function withContexts(): BackendModule[] {
+ async function setup() {
+   env = testEnv();
+   contexts.clear();
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: join(env.root, 'settings'),
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/integration/api-guard.test.ts b/tests/integration/api-guard.test.ts
+index 93aa3c8..840892c 100644
+--- a/tests/integration/api-guard.test.ts
++++ b/tests/integration/api-guard.test.ts
+@@ -5,7 +5,7 @@
+  */
+ import { join } from 'node:path';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import type { BackendApp } from '../../src/backend/app/backend-app';
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import type { BackendModule } from '../../src/backend/modules/types';
+ import { PosError } from '../../src/core/contracts/errors';
+@@ -18,7 +18,7 @@ afterEach(() => env?.cleanup());
+ function appWith(guard: BackendModule['guardApi']): BackendApp {
+   env = testEnv();
+   const probe: BackendModule = { id: 'essai', migrations: [], guardApi: guard };
+-  const app = new BackendApp({
++  const app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+@@ -111,7 +111,7 @@ describe('contrôle d’accès des appels d’API (crochet guardApi)', () => {
+         return (result as { name: string }[]).filter((p) => p.name !== 'Caché');
+       },
+     };
+-    const app = new BackendApp({
++    const app = env.makeApp({
+       settingsDir: env.settingsDir,
+       appName: 'Project OS',
+       appVersion: '0.0.0-test',
+diff --git a/tests/integration/extensions-code.test.ts b/tests/integration/extensions-code.test.ts
+index 827156f..c0f92bf 100644
+--- a/tests/integration/extensions-code.test.ts
++++ b/tests/integration/extensions-code.test.ts
+@@ -10,7 +10,7 @@
+ import { readFileSync, writeFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+-import { BackendApp } from '../../src/backend/app/backend-app';
++import type { BackendApp } from '../../src/backend/app/backend-app';
+ import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+ import type { BackendModule } from '../../src/backend/modules/types';
+@@ -43,7 +43,7 @@ const guardModule: BackendModule = {
+ beforeEach(async () => {
+   env = testEnv();
+   forbidden.clear();
+-  app = new BackendApp({
++  app = env.makeApp({
+     settingsDir: env.settingsDir,
+     appName: 'Project OS',
+     appVersion: '0.0.0-test',
+diff --git a/tests/unit/paths.test.ts b/tests/unit/paths.test.ts
+index bc1ade2..74d4b6a 100644
+--- a/tests/unit/paths.test.ts
++++ b/tests/unit/paths.test.ts
+@@ -55,7 +55,9 @@ describe('chemin dans un dossier (chemin réel)', () => {
+     const ws = join(r, 'Espace');
+     mkdirSync(ws);
+     expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'win32' })).toBe(true);
+-    expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'linux' })).toBe(false);
++    // Le vrai système de fichiers résout la casse avant l'option de comparaison :
++    // sous Windows, simuler « linux » ne rend pas le volume sensible à la casse.
++    expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'linux' })).toBe(process.platform === 'win32');
+   });
+ });
+ 
+diff --git a/vitest.config.mts b/vitest.config.mts
+index 20417d0..7f6001c 100644
+--- a/vitest.config.mts
++++ b/vitest.config.mts
+@@ -5,6 +5,9 @@ export default defineConfig({
+     include: ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts'],
+     environment: 'node',
+     pool: 'forks',
++    // Chaque worker écrit dans SQLite avec synchronous FULL. Sur Windows, une concurrence
++    // bornée évite de saturer le disque pendant les essais de 500 appels des extensions.
++    maxWorkers: process.platform === 'win32' ? 4 : undefined,
+     testTimeout: 20_000,
+     execArgv: ['--disable-warning=ExperimentalWarning'],
+   },
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000..46b64a4
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1,5 @@
++# Les fichiers générés sont comparés octet pour octet par les tests.
++docs/formats/MATRICE.md text eol=lf
++tests/fixtures/formats/**/*.fodt text eol=lf
++tests/fixtures/formats/**/*.fods text eol=lf
++tests/fixtures/formats/**/*.fodp text eol=lf
