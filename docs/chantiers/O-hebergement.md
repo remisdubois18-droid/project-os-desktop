@@ -168,6 +168,13 @@ Format du protocole `docs/coordination/README.md`.
   O-7 : liste « À regarder en recette Windows » dans le compte rendu. Vérifié à 21:51Z (`date -u`) sur `c893e7b` + O :
   `npm run verify` **vert** (192 fichiers, 2 124 réussis, 29 ignorés ; e2e 89 réussis) ; `check-overlaps --chantier O` :
   0 bloquant, 4 à examiner (les mêmes : 3 × `TECH.precablage-vague7`, `UC_PARTAGE` UC-42). Reste : rien de connu.
+- 2026-09-30 23:28Z : **LIV-20260930-2345-O reçu** (non intégré : bloquant MC12-O-1). Fusion de `7ecc59a`. Traités :
+  MC12-O-1 (`build-point.mjs` : dans le dépôt, seulement un sous-dossier strict de `dist/`, jamais `dist` ; dossier
+  temporaire absent ou vide accepté seulement hors du dépôt ; test indépendant de l'ordre, avec un dépôt simulé sous
+  `TMPDIR`), MC12-O-2 (test : création échouée ⇒ `réglages/hosting` vide), MC12-O-4 (bouton « Copier » retiré, même
+  choix que P-8 ; jeton sélectionné au clic ; choix réversible, à revoir si une méthode `shell.*` de copie arrive),
+  MC12-O-5 (message générique hors du code 2 du point ; test : jamais « Node.js v… »), MC12-O-3 (point 9 de la liste
+  de recette Windows).
 
 ## Compte rendu (mission de la vague 7)
 
@@ -238,4 +245,11 @@ intégré (`c893e7b`).
    point sur ce poste » ; chemins avec espaces et accents ; casse des chemins (dossier de l'espace refusé) ;
 7. certificat autosigné (script sous WSL ou OpenSSL pour Windows) : empreinte affichée identique à
    `point-admin empreinte` ; un second PC joint le point par HTTPS (épinglage : K) ;
-8. service WinSW (`deploy/point/windows/`) : installation, démarrage, arrêt propre par Ctrl+C (non vérifié).
+8. service WinSW (`deploy/point/windows/`) : installation, démarrage, arrêt propre par Ctrl+C (non vérifié) ;
+9. **état initial dans le profil** (MC12-O-3) : l'archive `hosting/etat-initial-<point>.posbackup` est dans les réglages
+   de l'application, `app.getPath('userData')`, soit `%APPDATA%` (profil **itinérant**). Regarder : sa taille, sa
+   recopie éventuelle vers le serveur de profils à la fermeture de session (parc à profils itinérants), son retrait par
+   « Oublier ce point ». Choix réversible, à revoir selon la recette : dossier local non itinérant
+   (`%LOCALAPPDATA%`, demande à la coordination : le dossier des réglages est fixé par `main.ts`) ou retrait après le
+   premier démarrage réussi. L'événement « sauvegarde créée » inscrit ce chemin complet dans l'historique (comportement
+   général de `backup.create`).
