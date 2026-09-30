@@ -1277,3 +1277,6 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - **2200-N** : suites de la revue indépendante de X4 (X4-1 à X4-4, X4-11).
 - **2210-L** : branchement des formats du lot R6 dans la liste agrégée (NOUVEAU-V7-09).
 - Déclencheurs tirés (21:41Z, 21:50Z, 21:58Z), `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
+
+### LIV-20260930-2345-K à -S — Moment C MC12 (journal réduit, R-42)
+- Revues : `revues/2026-09-30-moment-C-MC12-{K,L,Q,N,S,M,R,P,G,O}.md`. Intégrés : K, L, Q, N, S, M, R, P, G ; **O non intégré** (MC12-O-1, bloquant : cible de `build-point.mjs`). Textes : `scratchpad/gen/mc14/liv/*.txt` de la session de coordination.
