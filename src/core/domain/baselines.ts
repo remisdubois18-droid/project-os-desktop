@@ -23,7 +23,7 @@ export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineIte
 }
 
 /** Écarts entre une référence et l'état actuel (dates en jours, périmètre, titre, statut, champs). */
-export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[]): Omit<BaselineComparison, 'baseline' | 'milestonesCaptured' | 'milestones'> {
+export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[]): Omit<BaselineComparison, 'baseline' | 'milestonesCaptured' | 'milestones' | 'budgetCaptured' | 'budget'> {
   const now = snapshotItems(def, current);
   const before = new Map(baselineItems.map((b) => [b.id, b]));
   const after = new Map(now.map((c) => [c.id, c]));

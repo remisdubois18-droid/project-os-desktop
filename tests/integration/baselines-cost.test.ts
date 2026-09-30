@@ -2,8 +2,8 @@
  * EC-55 (lot R5 du chantier R) : une référence capture aussi le coût prévu quand la méthode configure un budget
  * (module Finance) ; comparaison du budget avec l'état actuel ; aucun montant inventé.
  *
- * La comparaison passe par le service (`BaselineService.compareBudget`) : son exposition dans `baselines.compare`
- * attend le contrat (demande R-2 à la coordination).
+ * Comparaison par le service (`BaselineService.compareBudget`) et par l'API (`baselines.compare` : `budgetCaptured`,
+ * `budget`, contrat ajouté par R, LIV-20260930-1845-R).
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +50,9 @@ describe('coût prévu dans les références (EC-55)', () => {
     expect(cmp.captured).toBe(true);
     expect(cmp.comparison!.changes).toEqual([{ measure: 'planned', label: 'Total prévu', baseline: 15000.5, current: 18000.5, delta: 3000 }]);
     expect(cmp.comparison!.current).toMatchObject({ planned: 18000.5, committed: 8000 });
+    // Même comparaison par l'API.
+    const viaApi = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
+    expect(viaApi).toMatchObject({ budgetCaptured: true, budget: cmp.comparison });
     // L'instantané est immuable : la référence garde ses montants.
     expect((snapshotOf(baseline.id).budget as { planned: number }).planned).toBe(15000.5);
   });

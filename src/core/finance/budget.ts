@@ -3,7 +3,7 @@
  * catégorie et par état du cycle d'achat (workflow du type). Chaque total est accompagné de son explication.
  * Fonctions pures ; les lignes annulées (catégorie d'état `cancelled`) sont exclues des totaux.
  */
-import type { FieldValues, Item } from '../contracts/entities';
+import type { BaselineBudgetChange, BaselineBudgetComparison, BaselineBudgetSnapshot, FieldValues, Item } from '../contracts/entities';
 import type {
   BudgetAlert,
   BudgetAmounts,
@@ -272,38 +272,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
 
 /* ------------------------------------------------ Coût prévu dans les références (EC-55, UC-19) */
 
-/**
- * Budget capturé dans une référence : totaux des seules mesures disponibles (les autres valent `null`, jamais 0) et
- * enveloppe du projet si la méthode en déclare une. Aucun montant n'est calculé ni supposé au-delà de `computeBudget`.
- * Types destinés au contrat (`BaselineComparison`, demande R-2 à la coordination) ; ils vivent ici en attendant.
- */
-export interface BaselineBudgetSnapshot {
-  currency: string;
-  planned: number | null;
-  committed: number | null;
-  actual: number | null;
-  envelope: { label: string; value: number | null } | null;
-}
-
-/** Écart d'une mesure entre la référence et l'état actuel ; `delta` seulement quand les deux montants existent. */
-export interface BaselineBudgetChange {
-  measure: BudgetMeasure | 'envelope';
-  label: string;
-  baseline: number | null;
-  current: number | null;
-  delta?: number;
-}
-
-/**
- * Comparaison du budget. `baseline` vaut `null` si le budget n'était pas configuré à la capture ; `current` vaut `null`
- * s'il ne l'est plus. Devises différentes : montants montés côte à côte, aucun écart calculé (`currencyChanged`).
- */
-export interface BaselineBudgetComparison {
-  baseline: BaselineBudgetSnapshot | null;
-  current: BaselineBudgetSnapshot | null;
-  currencyChanged: boolean;
-  changes: BaselineBudgetChange[];
-}
+// Types du contrat (`BaselineComparison`, déplacés tels quels par R, LIV-20260930-1845-R) ; réexportés ici.
+export type { BaselineBudgetChange, BaselineBudgetComparison, BaselineBudgetSnapshot } from '../contracts/entities';
 
 /** Budget à capturer : `null` quand la méthode du projet ne configure pas de budget (rien n'est inventé). */
 export function snapshotBudget(summary: BudgetSummary): BaselineBudgetSnapshot | null {

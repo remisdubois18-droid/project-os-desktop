@@ -371,3 +371,12 @@ mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.m
   de `src/core/imports/formats.ts` : coordination, correction de la matrice, NOUVEAU-V7-09). **À signaler à M** :
   `src/backend/modules/connectors/files.ts:107` refuse l'UTF-16 par `=== 'utf-16le'` ; un fichier UTF-16 BE y est
   désormais lu correctement au lieu d'être refusé (test à élargir : `encoding.startsWith('utf-16')`).
+- 2026-09-30T19:40Z — **R1 terminé** : contrat `history.list.includeIncomingLinks` (ajout, `core.ts`) ;
+  `ProjectHistory.tsx` : ligne « Dépendance entrante » (création, suppression ; projet aval nommé ; ouvre l'élément
+  amont). Vérifié : `tests/integration/history-amont.test.ts` (4, dont l'espace d'équipe : dépendance venue d'un projet
+  non lisible masquée), e2e `tests/e2e/history-amont.spec.ts`. **R5 terminé** : `BaselineComparison.budgetCaptured` et
+  `budget` (contrat `entities.ts`, types déplacés tels quels et réexportés par `budget.ts`) ; `baselines.compare` les
+  renvoie ; onglet « Références » : tableau « Coût prévu (budget) » (prévu, engagé, réalisé, enveloppe ; « non
+  configuré » plutôt qu'un montant ; devise changée sans écart ; référence antérieure signalée seulement si la méthode
+  configure un budget). Vérifié : `tests/integration/baselines-cost.test.ts` (5), e2e `tests/e2e/baselines-cost.spec.ts`,
+  `baselines.spec.ts` inchangé et vert.

@@ -106,7 +106,7 @@ export class BaselineService {
 
   /**
    * Comparaison du coût prévu (EC-55, lot R5) : `captured` est faux pour une référence antérieure qui ne capturait pas
-   * le budget (rien n'est supposé). Exposée par `baselines.compare` quand le contrat le permettra (demande R-2).
+   * le budget (rien n'est supposé). Exposée par `baselines.compare` (`budgetCaptured`, `budget`).
    */
   compareBudget(projectId: string, baselineId: string): { captured: boolean; comparison: BaselineBudgetComparison | null } {
     const project = this.s.projects.get(projectId);
@@ -129,6 +129,14 @@ export class BaselineService {
     // Référence antérieure à EC-27 : jalons non capturés, aucune comparaison supposée.
     const captured = Array.isArray(snap.milestones);
     const milestones = captured && def.phases.length > 0 ? compareMilestones(snap.milestones!, this.s.phases.overview(projectId).phases) : [];
-    return { baseline: this.toBaseline(row), milestonesCaptured: captured, milestones, ...compareBaseline(def, snap.items, this.s.items.list({ projectId })) };
+    const cost = this.compareBudget(projectId, baselineId);
+    return {
+      baseline: this.toBaseline(row),
+      milestonesCaptured: captured,
+      milestones,
+      budgetCaptured: cost.captured,
+      budget: cost.comparison,
+      ...compareBaseline(def, snap.items, this.s.items.list({ projectId })),
+    };
   }
 }
