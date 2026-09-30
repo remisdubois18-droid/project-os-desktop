@@ -363,7 +363,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : LIV-20260929-1615-L
 
 ### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : reports faits par la coordination à l'intégration)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
@@ -377,7 +377,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : aucune
 
 ### L-9 — Mission 4 : précisions d'accès des méthodes neuves (FMT-4)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : acceptée telle que proposée, transmise à K pour le catalogue)
 - Répondant attendu : chantier K (catalogue des capacités), par la coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -389,7 +389,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-10 — Mission 4 : report de la matrice, du contrat et du registre à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : reports faits par la coordination à l'intégration ; matrice régénérée après la fusion commune)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -401,7 +401,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-11 — Mission 4 : ouverture directe de l'aperçu fidèle (PDF hors de l'espace)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-1845-L : option (c) retenue pour l'instant, dossier affiché ; à revoir)
 - Répondant attendu : coordination (`src/main/shell-handlers.ts`), avis de K (EC-32)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -1434,4 +1434,16 @@ vérification du poste de développement, jamais une dépendance du produit). `t
 **Limite** : une conversion réussie par LibreOffice sous Linux **ne vaut pas recette** dans Word, Excel, PowerPoint ou
 LibreOffice sous Windows ; aucune ligne de la matrice n'est passée à « vérifié » sur ce seul essai (« ouvert par
 LibreOffice sous Linux »).
+- **LIV-20260930-1845-L reçu** (18:39Z) : L-8 à L-11 répondues ; mission 4 continuée ; base `09cba6d` déjà fusionnée.
+
+### 2026-09-30 — Mission 4 (suite) : dessins, diagrammes et publications par le module Draw
+
+- **Fait** : famille « dessins, diagrammes et publications » du convertisseur facultatif (conversion témoin `.fodg` ;
+  `.odg`, `.otg`, `.fodg`, `.vsdx`, `.vsd`, `.pub`) : aperçu fidèle et export PDF de ces pièces ; matrice : `.pub`
+  aperçu F3 et export F3 « avec convertisseur » ; `.vsdx` d'essai complété (relations OPC) pour être un vrai paquet Visio.
+- **Vérifié** : convertisseur simulé (`formats-pdf`) ; **LibreOffice réel sous Linux** (`formats-libreoffice`) : `.odg`
+  et `.vsdx` exportés en PDF par l'API, `.vsdx` enregistré en `.odg` par LibreOffice et relu par Project OS ;
+  `npm run verify` : sortie 0 (1 968 tests, 4 ignorés ; e2e 78).
+- **Reste** : `.pub` réel non disponible pour l'essai (ouverture par Draw non vérifiée) ; `.mpp`/`.mpx` (lecture de R non
+  intégrée) ; `.one` ; texte de `.vsd` et `.pub` ; export du graphe des dépendances en `.vsdx` ; recette Windows.
 

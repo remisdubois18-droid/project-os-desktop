@@ -33,9 +33,9 @@ export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
  */
 export const converterLimits = { timeoutMs: 120_000, maxBytes: MAX_DOCUMENT_BYTES };
 
-const FAMILIES: readonly ConverterFamily[] = ['text', 'spreadsheet', 'presentation'];
+const FAMILIES: readonly ConverterFamily[] = ['text', 'spreadsheet', 'presentation', 'drawing'];
 
-const FAMILY_LABELS: Record<ConverterFamily, string> = { text: 'textes', spreadsheet: 'classeurs', presentation: 'présentations' };
+const FAMILY_LABELS: Record<ConverterFamily, string> = { text: 'textes', spreadsheet: 'classeurs', presentation: 'présentations', drawing: 'dessins, diagrammes et publications' };
 
 /** Chemins usuels, dans l'ordre (le premier exécutable trouvé est retenu). */
 function usualPaths(): string[] {
@@ -180,6 +180,10 @@ const PROBES: Record<ConverterFamily, { name: string; xml: string }> = {
     name: 'temoin-presentation.fodp',
     xml: `<?xml version="1.0" encoding="UTF-8"?><office:document ${NS} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="P"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>Témoin</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>`,
   },
+  drawing: {
+    name: 'temoin-dessin.fodg',
+    xml: `<?xml version="1.0" encoding="UTF-8"?><office:document ${NS} office:mimetype="application/vnd.oasis.opendocument.graphics"><office:body><office:drawing><draw:page draw:name="P"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>Témoin</text:p></draw:text-box></draw:frame></draw:page></office:drawing></office:body></office:document>`,
+  },
 };
 
 function isPdf(path: string): boolean {
@@ -209,7 +213,7 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
     }
   }
   if (!refresh && cache?.key === key) return cache.status;
-  const none: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false };
+  const none: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
   let status: ConverterStatus;
   if (found.disabled) {
     status = { state: 'absent', name: null, version: null, path: null, families: none, detail: `Aucun convertisseur n’est utilisé (${CONVERTER_ENV}=none) : l’export PDF et l’import des formats binaires anciens sont à faire.` };
@@ -238,7 +242,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
   const name = m ? m[1]! : 'LibreOffice';
   const ver = m ? m[2]! : null;
   const w = workDir();
-  const families: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false };
+  const families: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
   let failure = '';
   try {
     for (const f of FAMILIES) writeFileSync(join(w.input, PROBES[f].name), PROBES[f].xml);
@@ -253,7 +257,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
   const missing = FAMILIES.filter((f) => !families[f]);
   const title = `${name}${ver ? ` ${ver}` : ''}`;
   if (missing.length === 0) {
-    return { state: 'available', name, version: ver, path: exe, families, detail: `Convertisseur : ${title} détecté (${exe}) ; conversion témoin réussie pour les textes, les classeurs et les présentations.` };
+    return { state: 'available', name, version: ver, path: exe, families, detail: `Convertisseur : ${title} détecté (${exe}) ; conversion témoin réussie pour les textes, les classeurs, les présentations et les dessins.` };
   }
   return {
     state: 'incomplete',
@@ -271,6 +275,8 @@ export function converterFamilyOf(fileName: string): ConverterFamily | null {
   if (['.docx', '.dotx', '.docm', '.dotm', '.odt', '.ott', '.fodt', '.doc', '.dot', '.rtf'].includes(ext)) return 'text';
   if (['.xlsx', '.xltx', '.xlsm', '.xltm', '.ods', '.ots', '.fods', '.xls', '.xlt', '.xlsb'].includes(ext)) return 'spreadsheet';
   if (['.pptx', '.potx', '.ppsx', '.pptm', '.potm', '.odp', '.otp', '.fodp', '.ppt', '.pot', '.pps'].includes(ext)) return 'presentation';
+  // Dessins, diagrammes et publications : module Draw de LibreOffice (mission 4, FMT-6).
+  if (['.odg', '.otg', '.fodg', '.vsdx', '.vsd', '.pub'].includes(ext)) return 'drawing';
   return null;
 }
 
