@@ -1,0 +1,110 @@
+/**
+ * Chantier Q — aides des parcours exploratoires. Réutilise le lancement réel de `tests/e2e/app.ts` (aucune seconde
+ * implémentation) ; ajoute seulement la création d'un espace, l'appel du pont et les dialogues natifs simulés.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { launch, sandbox, type Sandbox } from '../e2e/app';
+
+export { launch, sandbox, type Sandbox };
+
+/** Appel du pont de l'interface ; lève l'erreur du service. */
+export async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+/** Appel du pont qui rend le résultat brut (réussite ou refus), pour prouver un refus. */
+export async function apiRaw(page: Page, method: string, params: unknown): Promise<{ ok: boolean; code?: string; message?: string; data?: unknown }> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      return r.ok ? { ok: true, data: r.data } : { ok: false, code: r.error.code, message: r.error.message };
+    },
+    [method, params] as const,
+  );
+}
+
+export async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+/** Crée un espace individuel depuis l'écran d'accueil. */
+export async function createWorkspace(page: Page, s: Sandbox, name: string, user = 'Camille Qualité'): Promise<void> {
+  await page.getByLabel('Nom de l’espace').fill(name);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
+  await page.getByLabel('Votre nom').fill(user);
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
+}
+
+export function nav(page: Page) {
+  return page.getByRole('navigation', { name: 'Navigation de l’espace' });
+}
+
+/**
+ * Marque un test qui prouve une anomalie (`test.fail()`). `QA_PREUVE=1` le lance sans cette marque, pour lire l'échec
+ * réel (preuve rejouable) : `QA_PREUVE=1 node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts -g QA-01`.
+ */
+export function anomalie(id: string, resume: string): void {
+  if (process.env.QA_PREUVE) return;
+  test.fail(true, `${id} : ${resume}`);
+}
+
+export async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+}
+
+/**
+ * Lance l'application **sans le chargeur Electron de Playwright**, qui impose `--password-store=basic`
+ * (`playwright-core/lib/server/electron/loader.js`) et rend le coffre du poste indisponible sous Linux quel que soit le
+ * trousseau. Même binaire, mêmes variables que `tests/e2e/app.ts` (`launch`), connexion à l'interface par CDP.
+ * Pas d'accès au processus principal (dialogues natifs non simulables) : réservé aux parcours qui n'en ont pas besoin.
+ */
+export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close: () => Promise<void> }> {
+  const { spawn } = await import('node:child_process');
+  const { resolve } = await import('node:path');
+  const { chromium } = await import('@playwright/test');
+  const electronPath = (await import('electron')).default as unknown as string;
+  const proc = spawn(electronPath, ['--no-sandbox', '--remote-debugging-port=0', resolve('dist/main/main.js')], {
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const ws = await new Promise<string>((res, rej) => {
+    let err = '';
+    const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
+    proc.stderr!.on('data', (b: Buffer) => {
+      err += b.toString();
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+      if (m) {
+        clearTimeout(t);
+        res(m[1]!);
+      }
+    });
+    proc.on('exit', (code) => rej(new Error(`application arrêtée (${code}) : ${err}`)));
+  });
+  const browser = await chromium.connectOverCDP(ws);
+  const context = browser.contexts()[0]!;
+  const page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
+  page.on('pageerror', (e) => console.error('[renderer error]', e));
+  await page.waitForLoadState('domcontentloaded');
+  return {
+    page,
+    close: async () => {
+      await browser.close().catch(() => undefined);
+      proc.kill();
+      await new Promise((r) => proc.once('exit', r)).catch(() => undefined);
+    },
+  };
+}
