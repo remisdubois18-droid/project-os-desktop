@@ -60,8 +60,9 @@ n'est commencé au 2026-09-27, sauf mention.
     2026-09-30 : option B automatisée exécutée une fois par le propriétaire sur `09cba6d` avec des correctifs locaux,
     intégrés dans `6a5e0db` ; tête courante non relancée sous Windows ; recette humaine non faite ;
     `VERIFICATION_WINDOWS.md`) ;
-  - revue de sécurité indépendante (extensions, synchronisation) — extensions : revue indépendante de X4 commandée le
-    2026-09-30, en cours (X4 non fait).
+  - revue de sécurité indépendante (extensions, synchronisation) — extensions : revue indépendante de X4 faite le
+    2026-09-30 (`revues/2026-09-30-revue-independante-X4.md` : satisfait sous réserves sous Linux) ; X4 non fait tant que
+    l'essai d'évasion par code natif (X4-1) manque.
 - **Versions de travail** (0.7.0 aujourd'hui, `package.json`) : versions de recette, non diffusées.
 
 ### Lots proposés
@@ -136,5 +137,5 @@ Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix ch
 | Hébergements C6, C7 (O, P, K) | C6 (point hébergé sur ce poste) intégré ; C7 (a) à (c) (passer en équipe, rejoindre) intégrés ; C7 (d)(e) (changement de point, sortie d'équipe) : protocole seul (en développement) | revues MC11-O, MC11-P (levées sous réserves), MC11-K ; e2e `hosting.spec.ts`, `team-setup.spec.ts` ; registre `UC42.hebergements-c6`, `UC42.promotion-c7`, `UC42.changement-point-c7` | MC11-O-1 (données propres au poste dans l'état initial du point, en priorité) ; « Rejoindre une équipe » sur l'accueil (MC11-P-2) ; exploitant cloud, conteneur, systemd réel et Windows non vérifiés ; écrans de C7 (d)(e) |
 | Formats FMT-0 à FMT-6 (L ; import : R) | intégrés en partie, format par format : le 2026-09-30, FMT-4 (PDF, convertisseur facultatif), FMT-5 (`.rtf`, binaires anciens par conversion), part de FMT-6 (dessins, diagrammes, publications par Draw ; messages ; formule ODF ; XML Word 2003 ; import `.vcf`, `.mpx`, XML de projet par R) | `formats/MATRICE.md` (fait foi) ; revues `2026-09-30-moment-C-L.md`, MC11-L (levée), MC11-R | export des binaires anciens ; `.mpp` binaire, `.odb`, `.accdb`, `.one` ; déclarations de R6 à brancher (la matrice affiche encore « à faire » pour `.vcf` et `.mpx`) ; conversion sous Windows ; ouverture réelle dans Word, Excel, PowerPoint : recette |
 | Fournisseurs P1 à P5 (M) | P1, P2, P3, P5 intégrés ; P4 : moteur externe intégré, moteur local non intégré | revue MC11-M (levée sous réserves) ; e2e `recordings-micro.spec.ts`, `connectors-mail.spec.ts`, `providers-meeting-source.spec.ts` | WebDAV, CalDAV et messagerie testés sur serveurs simulés seulement, aucun serveur réel ; réserve MC11-M-3 ; moteur livré : choix du propriétaire après la mesure (R-34, M-8) ; Ollama non vérifié ici (limite écrite) ; micro réel et Windows |
-| Extensions exécutables X1 à X4 (N) | X1, X2, X3 intégrés (Linux) ; **X4 non fait** | `conception/EXTENSIONS_CODE.md` §4 ; revue MC11-N (levée sous réserves) ; `REP-20260930-2130-MC11` (MC11-N-1) | revue indépendante de X4 commandée, en cours ; code d'extension inactivé sous Windows et macOS ; MC11-N-3, MC11-N-4 |
+| Extensions exécutables X1 à X4 (N) | X1, X2, X3 intégrés (Linux) ; **X4 non fait** | `conception/EXTENSIONS_CODE.md` §4 ; revue MC11-N (levée sous réserves) ; `REP-20260930-2130-MC11` (MC11-N-1) | revue indépendante de X4 faite (satisfait sous réserves sous Linux ; X4-1 à faire par N) ; code d'extension inactivé sous Windows et macOS ; MC11-N-3, MC11-N-4 |
 | Diffusion (propriétaire, coordination) | non commencée : aucune signature, aucun achat, aucune diffusion | R-24, R-25, R-33, R-39 | option B à relancer sur la tête courante, recette humaine (option A) ; installateur final après la recette Windows ; nom, signature, texte de licence validé : propriétaire |
