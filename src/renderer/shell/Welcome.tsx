@@ -7,6 +7,8 @@ import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui
 import { RestoreBackupDialog } from '../features/backup';
 import { isCancelled } from '../features/backup/common';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
+import { welcomeActions } from '../features/registry';
+import { WelcomeActionList } from './welcome-actions';
 
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
@@ -206,6 +208,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </ul>
         </section>
       </div>
+      <WelcomeActionList actions={welcomeActions()} />
       {restoring && <RestoreBackupDialog onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}

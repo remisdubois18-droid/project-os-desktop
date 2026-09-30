@@ -57,10 +57,303 @@ vérifié ».
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
 - `docs/chantiers/R-noyau.md`
 
+## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
+
+Statut : **proposée** (2026-09-30, chantier R). Aucun code avant la revue de cette ADR et le contrat écrit par la
+coordination (demande R-4). Choix techniques réversibles ; rien ici n'est une règle métier d'une organisation.
+
+**Contexte.** UC-09 : « composer phases, activités, livrables, jalons et rôles ». Existant vérifié : les rôles
+d'espace de K (`access.*`, préréglage « valideur » avec `phases.decide`) ; aucun rôle déclaré par une méthode.
+`RolesSchema` et `RoleKey` (`src/core/contracts/method.ts:244`) désignent déjà les rôles de **champs** (`start`,
+`due`…) : collision de nom à éviter.
+
+**Décision proposée.**
+1. **Nom distinct** : `MethodDefinition.projectRoles?: ProjectRoleDef[]`, avec
+   `ProjectRoleDef = { key, label, description? }` (clé au format `KEY_PATTERN`, libellé 1 à 120 caractères) ; aucun
+   usage des mots `roles`/`RoleKey` dans les nouveaux noms (`ProjectRoleDef`, `projectRoleKey`).
+2. **Référence depuis une phase** (facultative, additive) : `PhaseDef.ownerRole?: key` (qui pilote la phase) et
+   `MilestoneDef.deciderRole?: key` (qui décide du jalon de sortie). Pas de matrice RACI complète au départ
+   (extension possible plus tard sans casser : champ `contributorRoles?` éventuel).
+3. **Attribution par projet** : un rôle de méthode est attribué, dans chaque projet, à une personne nommée (texte
+   libre, comme les ressources) et, en option, à un compte de l'espace d'équipe (`accountId` de K) ; historique tracé.
+   Stockage : table du noyau `project_role_assignments (project_id, role_key, person, account_id, rev)` — **nouvelle
+   migration du noyau, écrite par la coordination** (règle 11 : aucune migration diffusée modifiée).
+   API proposée : `phases.roles` (lecture : rôles de la méthode, attribution et phases concernées) et
+   `phases.assignRole({ projectId, roleKey, person, accountId? })`.
+4. **Effet : information, jamais un droit.** L'écran « Phases et jalons » affiche le pilote de chaque phase et le
+   décideur attendu du jalon ; la décision de jalon reste permise selon les droits de K (`phases.decide`) ; si le
+   décideur n'est pas la personne attribuée, la décision est acceptée et l'écart est **affiché et tracé** (aucun
+   refus). Faire de ce rôle une condition bloquante relèverait des droits : décision réservée au propriétaire (R-03),
+   non prise ici. L'association d'un rôle de méthode à un rôle d'espace reste une option de K (hors R7).
+5. **Contrôles** (`method-validation.ts`, additifs : une méthode sans `projectRoles` est validée exactement comme
+   avant — NOUVEAU-V7-12, G consulté) : clé de rôle en double → erreur ; `ownerRole`/`deciderRole` inconnu → erreur.
+   **Simulation** (`simulation.ts`) : rôle déclaré jamais référencé → avertissement ; phase sans pilote quand la
+   méthode déclare des rôles → information.
+6. **Studio** (`ViewsPhasesEditor.tsx`) : liste des rôles de la méthode (ajout, libellé, retrait refusé s'il est
+   référencé), choix du pilote et du décideur dans l'éditeur de phase.
+7. **Migration de méthode** : un rôle retiré dans une nouvelle version garde ses attributions (jamais supprimées) et
+   est signalé « rôle absent de la version » (même principe que les usages retirés, EC-22).
+
+**Conséquences.** Contrat (`method.ts`, `api/core.ts` ou `api/phases`), migration et droits (`phases.assignRole` au
+catalogue de K : nature `write`, portée projet) écrits par la coordination ; code de R ensuite dans ses fichiers R7 ;
+la revue du moment C rejoue les tests de G (packs : `validateMethodDefinition`).
+
+**Options écartées.** (a) Réutiliser `RolesSchema` : collision de sens. (b) Rôles de méthode = rôles d'espace de K :
+lie la méthode à un espace, casse le partage des packs (UC-13). (c) Rôle bloquant au jalon : décision de droits
+réservée au propriétaire.
+
+## Note d'usage — exports sous un nom existant (R3, EC-51, V7-08)
+
+Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à leur moment B :
+
+1. **Interface** : appeler `shell.chooseSaveTarget` (au lieu de `shell.chooseSaveFile`) ; résultat `null` →
+   abandon ; sinon appeler le service d'export avec `path` et `overwrite: replaceConfirmed`.
+2. **Service** : `const target = prepareExportTarget(path, { workspaceDir: s.info.directory, overwrite, what:
+   'L’export', example: 'C:\\Dossier\\export.csv' })` (refus dans l'espace, dossier absent, dossier cible, nom
+   existant sans `overwrite` → `CONFLICT` avec `details.path`) ; puis `writeExportFile(target, contenu, message)` ou
+   `await copyExportFile(fichierProduit, target, message)` ; résultat `{ path, size, sha256, replaced }` ; si
+   `replaced`, tracer le remplacement dans l'historique du module (l'aide n'écrit aucun historique).
+3. **Si `CONFLICT` quand même** (fichier apparu entre-temps, ou appel sans confirmation) : afficher « Le fichier
+   « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
+   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
+4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
+
 ## Demandes au coordinateur
 
-(aucune)
+### R-1 — Paramètre `includeIncomingLinks` de `history.list` (EC-14, lot R1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R1) — 2026-09-30T15:20Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « Ajouter au contrat `history.list` (`src/core/contracts/api/core.ts`, schéma d'entrée) le champ
+  optionnel `includeIncomingLinks: z.boolean().optional()` ? »
+- Contexte : EC-14 propose « liens entrants affichés en lecture seule dans l'historique du projet amont
+  (`history.list` avec `includeIncomingLinks`), sans stockage en double ». Le service est prêt
+  (`src/backend/modules/core/history.ts`, `HistoryListParams.includeIncomingLinks`, testé par
+  `tests/integration/history-amont.test.ts`) : avec `projectId`, il ajoute les événements `link` d'autres projets dont
+  `data.toProjectId` vaut ce projet ; l'événement garde le `projectId` du projet aval, donc `AccessService.filterResult`
+  le masque si l'historique du projet aval n'est pas lisible (aucune modification des droits). Sans le champ au
+  contrat, `app.call` et l'interface ne peuvent pas le passer (schéma `strictObject`).
+- Options : (a) le champ optionnel ci-dessus, une ligne (recommandé) ; (b) une méthode distincte
+  `history.incomingLinks` ; (c) lecture par l'interface de `links.list({ includeIncoming })` : perd les suppressions,
+  écarté.
+- Bloqué : la partie interface de R1 (`ProjectHistory.tsx` : appel avec le paramètre, ligne « dépendance entrante »
+  lisible, e2e `tests/e2e/history-amont.spec.ts`) et le test par `app.call`.
+- Peut continuer : lots R2, R4, R5, R6 ; R7 (conception).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### R-2 — Comparaison du coût prévu dans `baselines.compare` (EC-55, lot R5)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R5) — 2026-09-30T15:45Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « Ajouter à `BaselineComparison` (`src/core/contracts/entities.ts`) les champs
+  `budgetCaptured: boolean` et `budget: BaselineBudgetComparison | null`, avec les types `BaselineBudgetSnapshot`,
+  `BaselineBudgetChange` et `BaselineBudgetComparison` déplacés tels quels de `src/core/finance/budget.ts` vers le
+  contrat ? »
+- Contexte : depuis le lot R5, `baselines.capture` enregistre dans l'instantané (JSON, aucune migration) les totaux du
+  budget quand la méthode en configure un (`budget: { currency, planned, committed, actual, envelope }`, mesures non
+  configurées à `null`), sinon `budget: null`. `BaselineService.compareBudget` calcule déjà la comparaison (testée :
+  `tests/integration/baselines-cost.test.ts`). Pour l'afficher (`BaselinesTab.tsx`), `baselines.compare` doit la
+  renvoyer, ce que le type du contrat interdit aujourd'hui.
+- Options : (a) les deux champs ci-dessus dans `BaselineComparison` (recommandé ; `budgetCaptured` faux pour une
+  référence antérieure, comme `milestonesCaptured`) ; (b) une méthode distincte `baselines.compareBudget`.
+- Bloqué : l'affichage de la comparaison du coût dans l'onglet « Références » et l'e2e `tests/e2e/baselines-cost.spec.ts`.
+- Peut continuer : la capture (faite), lots R4, R6, R7 (conception).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### R-3 — Formats `vcf`, `mpx`, `mspdi` dans `ImportSource.format` (EC-45, lot R6)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R6) — 2026-09-30T16:05Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « Étendre `ImportSource.format` (`src/core/contracts/api/imports.ts`) de `'csv' | 'xlsx'` à
+  `'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi'`, pour que R branche les lectures du lot R6 dans `imports.preview` et
+  `imports.execute` (`src/backend/modules/imports/service.ts`, fichier de R) ? »
+- Contexte : lectures écrites et testées (`src/core/imports/{vcard,mpx,mspdi}.ts`, `tests/unit/imports-formats-extra.test.ts`),
+  toutes rendues au format `CsvTable` de la lecture CSV (mêmes correspondances, contrôles et plan) ; choix de la table
+  MPX ou MSPDI (tâches, ressources) par les champs existants `sheets` et `sheet` de `ImportSource` (aucun autre champ
+  nouveau) ; encodage : `decodeBytes` commun. Déclarations prêtes dans le fichier non branché
+  `src/core/imports/formats-extra.ts` (état `untested`, à passer à `covered` après branchement et tests marqués).
+- Options : (a) l'union étendue ci-dessus (recommandé) ; (b) un champ distinct `reader` ; (c) garder `csv` pour tout
+  texte : faux pour l'utilisateur, écarté.
+- Bloqué : le branchement dans le service, l'assistant d'import (`src/renderer/features/imports/**` : filtre du
+  sélecteur de fichiers, libellé du format), les tests d'intégration marqués `formats:vcf:*` et `formats:mpp:*`, le
+  passage des déclarations à `covered`.
+- Peut continuer : R4, R7 (conception) ; lecture commune réutilisable dès maintenant par L et M (lecture seule).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### R-4 — Contrat des rôles de phase (ADR-R7, lot R7)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R7) — 2026-09-30T16:10Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « L'ADR-R7 de cette fiche est-elle acceptée, et la coordination écrit-elle le contrat
+  (`ProjectRoleDef`, `MethodDefinition.projectRoles`, `PhaseDef.ownerRole`, `MilestoneDef.deciderRole`,
+  `phases.roles`, `phases.assignRole`), la migration `project_role_assignments` et l'entrée du catalogue des droits ? »
+- Contexte : ADR-R7 ci-dessus ; nom distinct de `RolesSchema` ; effet informatif seulement (aucun droit) ; contrôles
+  additifs sans effet sur les méthodes existantes (NOUVEAU-V7-12).
+- Options : (a) ADR telle quelle (recommandé) ; (b) sans attribution par projet (déclaration seule) ; (c) RACI complet.
+- Bloqué : tout le code de R7.
+- Peut continuer : le reste des lots.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### R-5 — Tri du tableau de bord et variante « portefeuille » de `computeCockpit` (EC-19, lot R4)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R4) — 2026-09-30T16:50Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination applique-t-elle dans `src/core/domain/cockpit.ts` (fichier de la coordination)
+  le remplacement de `a.ref.localeCompare(b.ref, 'fr', { numeric: true })` par un comparateur créé une fois
+  (`const REF_ORDER = new Intl.Collator('fr', { numeric: true })`, `REF_ORDER.compare(a.ref, b.ref)`), ou confie-t-elle
+  ce fichier à R le temps du lot R4 ? »
+- Contexte : profil CPU de `portfolio.overview` (30 projets × 400 objets, 10 appels) : `computeCockpit` ≈ 40 % du
+  temps, dont `byDateThenRef` seul ≈ 55 ms par appel (un comparateur `Intl` recréé à chaque comparaison). Mesuré avec
+  ce correctif appliqué localement puis retiré (jamais commité) : après une écriture, 261 → 225 ms (30 × 400) et
+  705 → 549 ms (60 × 500) ; `tests/unit/cockpit*` et `portfolio.test.ts` verts. Ordre identique par définition
+  (`localeCompare` avec les mêmes paramètres régionaux et options équivaut à `Intl.Collator#compare`). Autres pistes
+  mesurées, dans des fichiers qui ne sont pas à R : éviter pour le portefeuille le calcul des alertes (`evaluateRules`)
+  et de la prochaine action, inutilisés par `computeProjectRow` (paramètre facultatif de `computeCockpit`) ; lecture des
+  phases sans évaluation des prérequis de chaque jalon (`phases.overview` ≈ 34 ms, `src/backend/modules/core/phases.ts`,
+  fichier de R au lot R7 seulement) ; conversion des lignes d'objets (`toItem`, `core/items.ts`).
+- Options : (a) la coordination applique le correctif d'une ligne (recommandé) ; (b) `cockpit.ts` confié à R
+  (CH-40 étendu) avec équivalence prouvée par les tests existants ; (c) rien : le seuil de 200 ms reste dépassé à froid
+  sur les gros jeux générés.
+- Bloqué : la baisse du temps « à froid » (après une écriture).
+- Peut continuer : tout le reste ; le cache du lot R4 couvre déjà le cas sans changement.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### R-6 — Entrée du catalogue des droits pour `shell.chooseSaveTarget` (EC-51, lot R3, V7-08)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R3) — 2026-09-30T17:20Z, révisée à 17:50Z après LIV-20260930-1540-R
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination fait-elle ajouter par K, dans `src/core/access/catalog.ts`, l'entrée
+  `'shell.chooseSaveTarget': always('Choisir où enregistrer un export', 'workspace', POSTE)` (même règle que
+  `shell.chooseSaveFile`), et accepte-t-elle la ligne de bouchon ajoutée par R dans
+  `src/backend/modules/shell/index.ts` ? »
+- Contexte : LIV-20260930-1540-R autorise R à ajouter la méthode au contrat `shell.ts` et son gestionnaire (faits) ;
+  le type `Handlers<keyof ShellApi>` impose aussi le bouchon hors Electron : R a ajouté la seule ligne
+  `'shell.chooseSaveTarget': unsupported` (fichier de la coordination, choix réversible, annoncé ici). Sans entrée au
+  catalogue, la méthode suit la règle par défaut (`status: 'default'`), plus restrictive en espace d'équipe que
+  `shell.chooseSaveFile` : sûr, mais incohérent.
+- Options : (a) entrée `always` par K (recommandé) ; (b) laisser la règle par défaut.
+- Bloqué : rien côté R (la méthode fonctionne en espace personnel ; en équipe, selon la règle par défaut).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
+- 2026-09-30T15:14Z : **LIV-20260930-LANCE-R reçu** (session du chantier R). Base vérifiée : branche
+  `claude/chantier-r-noyau` créée depuis `origin/claude/cool-curie-c6snmd` au commit `7644a5a`.
+- 2026-09-30T16:15Z — **R1 (EC-14)**, commit `766a6a7` : `HistoryService.list` accepte `includeIncomingLinks` (avec
+  `projectId`, ajoute les événements `link` d'autres projets dont `data.toProjectId` vaut ce projet ; un seul
+  événement stocké, `projectId` du projet aval conservé, donc filtré par les droits comme un événement de ce projet).
+  Vérifié : `tests/integration/history-amont.test.ts` (3 tests) et `links.test.ts` inchangé. **Reste** : contrat
+  (demande R-1), puis `ProjectHistory.tsx` (ligne « dépendance entrante ») et e2e `history-amont.spec.ts`.
+- 2026-09-30T16:15Z — **R2 (CH-12, CH-15)**, commit `4f52046` : `stripAccents` et `foldText` ajoutés à
+  `src/core/domain/text.ts` ; `slugify`, `normalizeLabel` construits dessus ; copies retirées de `editing.ts`
+  (`uniqueRefPrefix`), `meetings/similarity.ts` (`tokens`), `portfolio/workload.ts` (`nameKey`),
+  `portfolio/service.ts` (recherche des cibles) ; CH-15 : `MINUTES_KIND_LABELS` exporté de `src/core/meetings/config.ts`,
+  copie du Studio retirée. Vérifié : `tests/unit/text-normalisation.test.ts` (équivalence avec des copies figées des
+  anciens corps, corpus fixe + 5 000 textes aléatoires déterministes). **Choix réversible, à revoir** : « par ajouts
+  seulement » lu comme « aucune fonction existante ne change de signature ni de sens » ; les corps de `slugify` et
+  `normalizeLabel` réutilisent la fonction commune, l'équivalence est prouvée. Hors lot : copies de L
+  (`documents/service.ts`, `documents/sources.ts`) et de `imports/convert.ts` non touchées.
+- 2026-09-30T16:15Z — **R5 (EC-55)**, commit `8151ee2` (fait avant R4 : R4 demande une mesure sans charge concurrente) :
+  `baselines.capture` enregistre `budget` dans l'instantané JSON (aucune migration) quand la méthode configure un
+  budget (`snapshotBudget`, `src/core/finance/budget.ts`), sinon `null` ; `BaselineService.compareBudget` compare
+  (écarts par mesure, enveloppe, devise changée sans écart calculé, référence antérieure « non capturé »). Vérifié :
+  `tests/integration/baselines-cost.test.ts` (5 tests). **Reste** : contrat (demande R-2), affichage dans
+  `BaselinesTab.tsx`, e2e.
+- 2026-09-30T16:15Z — **R6 (EC-45)**, commits `1156497` (UTF-16) et `aa0cdaa` (lectures) : UTF-16 LE avec BOM vérifié de
+  bout en bout (aperçu, encodage imposé ignoré devant le BOM, exécution, accents et emoji, relance rapprochée) ;
+  UTF-16 BE et sans BOM désormais signalés par un problème bloquant (`looksLikeUtf16`, service de l'import) au lieu
+  d'être lus comme illisibles ; lectures communes `vcard.ts`, `mpx.ts`, `mspdi.ts` (rendues au format `CsvTable`) ;
+  déclarations non branchées `formats-extra.ts` (état `untested`). Vérifié : `tests/integration/imports-utf16.test.ts`
+  (2), `tests/unit/imports-formats-extra.test.ts` (11). **Reste** : contrat (demande R-3), branchement, assistant,
+  tests marqués. **Choix réversible, à revoir** : années MPX sur deux chiffres lues 2000–2069 / 1970–1999.
+- 2026-09-30T16:15Z — **R7** : ADR-R7 proposée ci-dessus, demande R-4 ; aucun code.
+- 2026-09-30T16:30Z — **Vérifié** : `npm run verify` sortie 0 sur `1156497` (typecheck, frontières, chevauchements
+  « aucun chevauchement trouvé », Vitest 160 fichiers / 1901 tests réussis, 7 ignorés ; e2e 76 réussis, 1 ignoré) ;
+  puis `npm run check` sortie 0 avec `aa0cdaa` et cette fiche (1912 tests réussis) — les lectures du lot R6 ne sont
+  importées par aucun code construit, l'e2e n'en dépend pas. Aucune dépendance ajoutée (`npm run licenses` sans objet).
+  **Reste à faire** : R4 (mesure et optimisation) ; interfaces de R1 et R5, branchement de R6 et code de R7 après les
+  réponses R-1 à R-4.
+- 2026-09-30T16:55Z — **R4 (EC-19)** : banc nouveau `tests/integration/portfolio-bench.test.ts` (équivalence toujours
+  exécutée : `portfolio.overview` identique à la composition directe des fonctions pures ; mesure sous
+  `PORTFOLIO_BENCH=1`), jeu de données `scripts/bench/portfolio-data.ts`, lanceur Electron
+  `scripts/bench/portfolio-electron.mjs` ; banc de F inchangé. Profil CPU : `computeCockpit` (tri `localeCompare`),
+  lecture des objets, `phases.overview` — hors des fichiers de R (demande R-5). Optimisation dans les fichiers de R
+  (`portfolio/service.ts`) : **synthèse gardée tant que la base ne change pas** (marque `total_changes()` +
+  `PRAGMA data_version`, date du jour, filtre ; copie rendue), invalidée par toute écriture locale ou d'une autre
+  connexion (testé). **Mesures** (conteneur Linux, jeux générés, médiane de 7) :
+
+  | Jeu | Moteur | Sans changement | Après une écriture |
+  |---|---|---:|---:|
+  | 30 × 400 (12 000 objets) | Node 24 (Vitest) | 5,1 ms (avant : 266 ms) | 261 ms |
+  | 60 × 500 (30 000 objets) | Node 24 (Vitest) | 7,1 ms | 705 ms |
+  | 30 × 400 | Electron 44.4.5 (Node 24.21.0) | 2,3 ms | 243 ms |
+  | 60 × 500 | Electron 44.4.5 | 6,8 ms | 672 ms |
+
+  **Limites** : le seuil de 200 ms reste dépassé **après une écriture** sur ces jeux générés (le calcul complet est
+  refait) ; correctif mesuré du tri (−14 % et −22 %) proposé à la coordination (R-5) ; mesure sous Windows : non
+  vérifiée (propriétaire, même lanceur). `indicators.ts` non modifié : aucun gain possible sans seconde implémentation
+  des règles du tableau de bord. **Choix réversible, à revoir** : cache en mémoire par session, une seule entrée.
+- 2026-09-30T17:20Z — Branche de coordination fusionnée (`09cba6d`). **R3 débloqué** par la coordination (V7-08,
+  LIV-20260930-1540-R ; texte du message non reçu dans cette session à cette heure, contenu lu dans
+  `REGISTRE_DECISIONS.md` et la ligne `UC25.remplacer-export` du registre). Fait : aide commune
+  `src/backend/util/export-target.ts` (jamais dans l'espace, remplacement seulement confirmé, atomique, fichier
+  protégé jamais remplacé, droits gardés, `replaced` rendu pour la trace ; réutilise `writeFileAtomic` et
+  `copyFileAtomic`) ; `chooseSaveTarget` dans `src/main/shell-handlers.ts` (Windows, macOS : confirmation de la
+  fenêtre du système ; ailleurs, l'application demande « Remplacer / Annuler »). Vérifié :
+  `tests/unit/save-dialog-export-target.test.ts` (6), `tests/unit/save-dialog-handler.test.ts` (3, fenêtres
+  simulées). **Non vérifié** : fenêtres natives de Windows et macOS (recette). **Reste** : demande R-6, puis
+  enregistrement du gestionnaire et e2e ; la migration de chaque export revient à son responsable.
+  **Choix réversible, à revoir** : sous Linux, confirmation par l'application (la fenêtre GTK ou le portail ne
+  garantissent pas la question).
+- 2026-09-30T17:35Z — **Vérifié** : `npm run verify` sortie 0 sur `9fe9bd7` (fusion de la coordination `09cba6d` comprise ;
+  chevauchements « aucun chevauchement trouvé » ; Vitest 164 fichiers, 1923 tests réussis, 8 ignorés ; e2e 76 réussis,
+  1 ignoré).
+
+## Compte rendu d'étape (2026-09-30T17:35Z) — mission non terminée, en attente des réponses R-1 à R-6
+
+| Lot | UC | État | Fichiers | Vérification |
+|---|---|---|---|---|
+| R1 EC-14 | UC-21 | service fait ; interface bloquée (R-1) | `src/backend/modules/core/history.ts` | `tests/integration/history-amont.test.ts` |
+| R2 CH-12, CH-15 | transversal | fait | `src/core/domain/text.ts`, `studio/editing.ts`, `meetings/similarity.ts`, `meetings/config.ts`, `studio/ModulesEditor.tsx`, `portfolio/workload.ts`, `portfolio/service.ts` | `tests/unit/text-normalisation.test.ts` (équivalence) |
+| R3 EC-51 | UC-25, UC-27, UC-03 | aide, contrat et méthode `shell.chooseSaveTarget` faits (LIV-20260930-1540-R) ; migration des exports : leurs responsables ; catalogue : R-6 | `src/backend/util/export-target.ts`, `src/main/shell-handlers.ts`, `src/core/contracts/api/shell.ts`, `src/backend/modules/shell/index.ts` (une ligne) | `tests/unit/save-dialog-*.test.ts`, `tests/e2e/save-dialog.spec.ts` |
+| R4 EC-19 | UC-21 | cache fait ; temps « à froid » dépendant de R-5 | `src/backend/modules/portfolio/service.ts`, `scripts/bench/**` | `tests/integration/portfolio-bench.test.ts` ; mesures Node et Electron ci-dessus |
+| R5 EC-55 | UC-19, UC-18 | capture et comparaison faites ; affichage bloqué (R-2) | `src/core/finance/budget.ts`, `src/backend/modules/core/baselines.ts` | `tests/integration/baselines-cost.test.ts` |
+| R6 EC-45 | UC-06 | UTF-16 de bout en bout fait ; lectures faites ; branchement bloqué (R-3) | `src/core/imports/{vcard,mpx,mspdi,formats-extra}.ts`, `src/backend/modules/imports/service.ts` | `tests/integration/imports-utf16.test.ts`, `tests/unit/imports-formats-extra.test.ts` |
+| R7 UC09.roles | UC-09 | ADR-R7 proposée ; aucun code (R-4) | cette fiche | — |
+
+**Limites** : aucun UC n'est déclaré « vérifié » par ce compte rendu (interfaces manquantes pour R1, R3, R5, R6 ;
+seuil de 200 ms dépassé à froid pour R4) ; rien n'est vérifié sous Windows (fenêtres natives d'enregistrement,
+mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.mjs`). Aucune dépendance nouvelle.
+**Questions ouvertes** : R-1 à R-6 (coordination).
+- 2026-09-30T17:50Z — **LIV-20260930-1540-R reçu** (message déclenché à 15:27:02Z, lu à 17:45Z dans cette
+  session). Appliqué : `shell.chooseSaveTarget` ajoutée au contrat `src/core/contracts/api/shell.ts` (ajout seul,
+  `SaveTarget`) et enregistrée dans `src/main/shell-handlers.ts` ; Linux : question demandée à la fenêtre
+  (`showOverwriteConfirmation`), comme le décrit la livraison (mon choix précédent — question de l'application sous
+  Linux — est remplacé ; l'application ne demande plus elle-même que sur une autre plateforme) ; bouchon d'une ligne
+  dans `src/backend/modules/shell/index.ts` (fichier de la coordination, rendu nécessaire par le type ; annoncé en
+  R-6) ; aide : chemin, taille et empreinte rendus ; tests « échec au milieu du remplacement » et « deux remplacements
+  simultanés » ; e2e `tests/e2e/save-dialog.spec.ts` (Electron réel, fenêtres remplacées) ; note d'usage ci-dessus.
+  Vérifié : `tests/unit/save-dialog-export-target.test.ts` (8), `save-dialog-handler.test.ts` (3), e2e (1). **Non
+  vérifié** : fenêtres natives réelles (Windows, macOS, GTK). Journal de `CONTRACTS.md` : coordination.
+- 2026-09-30T18:00Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1925 réussis, 8 ignorés ; e2e 77 réussis,
+  1 ignoré ; aucun chevauchement).
