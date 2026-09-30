@@ -306,6 +306,10 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   proposée au propriétaire ; suites mineures LG5-1 à LG5-4). Fusion de `origin/claude/cool-curie-c6snmd` (`561a63e`).
 - 2026-09-30 — G : suites LG5-1 à LG5-4 traitées ; `npm run verify` vert sur la base `561a63e` (155 fichiers / 1871 tests
   Vitest, 74 parcours e2e), `npm run licenses` vert ; fusion ensuite de `dec0a14` et `d551381` (documentation seule).
+- 2026-09-30 12:59 (heure réelle, `date -u`) — G : **LIV-20260930-1300-G reçu** (information : réponse du propriétaire à R-38,
+  `REP-20260930-1255-R-38.md` lue). Les suites LG5-1 à LG5-4 étaient déjà poussées (`c74e415` et suivants, vérifiées :
+  `npm run verify` et `npm run licenses` verts) ; fusion de `c35d348` (documentation seule). Rien d'autre à faire côté G
+  en attendant la vérification et l'intégration par la coordination.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
