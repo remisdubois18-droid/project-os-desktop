@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`), puis le 2026-09-29 (vers 22:2xZ) après vos décisions R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur), R-36 (extension qui écrit et accède au réseau : un avertissement suffit) et R-37 (nouvel installateur de recette) (rapports `reponses/REP-20260929-2215-R-35.md`, `-R-36.md`, `-R-37.md`), puis le 2026-09-30 (vers 12:5xZ) après vos choix sur les précisions de R-35, sur R-38 et sur M-8 (rapports `reponses/REP-20260930-1255-R-35.md`, `-R-38.md`, `-M-8.md`), puis vers 13:2xZ après votre décision R-39 (rapport `reponses/REP-20260930-1325-R-39.md`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`), puis le 2026-09-29 (vers 22:2xZ) après vos décisions R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur), R-36 (extension qui écrit et accède au réseau : un avertissement suffit) et R-37 (nouvel installateur de recette) (rapports `reponses/REP-20260929-2215-R-35.md`, `-R-36.md`, `-R-37.md`), puis le 2026-09-30 (vers 12:5xZ) après vos choix sur les précisions de R-35, sur R-38 et sur M-8 (rapports `reponses/REP-20260930-1255-R-35.md`, `-R-38.md`, `-M-8.md`), puis vers 13:2xZ après votre décision R-39 (rapport `reponses/REP-20260930-1325-R-39.md`), puis vers 14:3xZ après vos décisions R-40 et R-41 (rapports `reponses/REP-20260930-1430-R-40.md`, `-R-41.md`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -636,7 +636,17 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   application desktop, aucune dépendance obligatoire, aucun achat de certificat, aucune licence définitive, aucune
   diffusion sans votre décision (R-24, R-25, R-33) ; ce qui n'est pas fini ou pas vérifié à l'échéance est écrit comme
   limite.
-  Rapport : `reponses/REP-20260930-1325-R-39.md`.
+  Rapport : `reponses/REP-20260930-1325-R-39.md` (correction : la réponse a été reçue vers 14:0xZ, et non vers 13:22Z comme l'indique le rapport ; le rapport publié n'est pas modifié).
+
+### R-40 — Priorité du chantier K — **confirmé** (« Conflits d'abord »)
+- **Confirmé** : K traite d'abord les **conflits** (C4 : détection, arbitrage, traçabilité) ; le code du partage des
+  enregistrements (R-35) vient ensuite ; ce qui n'est pas fini à l'échéance est écrit comme limite.
+  Rapport : `reponses/REP-20260930-1430-R-40.md`.
+
+### R-41 — Export sous un nom existant (EC-51) — **confirmé** (« Remplacer si confirmé »)
+- **Confirmé** : le fichier est **remplacé si la personne a confirmé** le remplacement dans la fenêtre d'enregistrement ;
+  **jamais un fichier du dossier de l'espace**. Remplacement atomique et tracé (choix techniques de la coordination).
+  Rapport : `reponses/REP-20260930-1430-R-41.md`.
 
 ## Questions de suivi ouvertes (à préciser par vous)
 
