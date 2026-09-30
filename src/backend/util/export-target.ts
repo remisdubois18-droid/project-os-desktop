@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
-import { copyFileAtomic, TEMP_SUFFIX, writeFileAtomic } from './files';
+import { copyFileAtomic, publishWithoutReplace, TEMP_SUFFIX, writeFileAtomic } from './files';
 import { refuseInsideDirectory, requireAbsolute } from './paths';
 
 export interface ExportTarget {
@@ -63,15 +63,27 @@ export interface ExportWritten {
 
 /**
  * Écrit le contenu à la destination contrôlée : création, ou remplacement atomique confirmé. Si un fichier est apparu
- * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`). Limite (revue
- * MC10, mineur) : un fichier créé par un autre programme entre ce contrôle et le renommage final serait remplacé ;
- * fermeture demandée à la coordination (R-7 : publication sans remplacement de `files.ts`).
+ * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`). Sans
+ * remplacement confirmé, la publication ne remplace jamais un fichier apparu entre-temps (R-7, revue MC10).
  */
 export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): ExportWritten {
   const exists = existsSync(target.path);
   if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
   const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
-  writeFileAtomic(target.path, bytes, { failure });
+  if (target.replacing) writeFileAtomic(target.path, bytes, { failure });
+  else {
+    // Création seule (R-7) : temporaire propre à l'appel, puis publication sans jamais remplacer un fichier apparu
+    // entre-temps (`publishWithoutReplace` : `CONFLICT`).
+    const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+    writeFileAtomic(temp, bytes, { failure });
+    try {
+      publishWithoutReplace(temp, target.path);
+    } catch (e) {
+      rmSync(temp, { force: true });
+      if (PosError.is(e)) throw e;
+      throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+    }
+  }
   return { path: target.path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), replaced: exists };
 }
 

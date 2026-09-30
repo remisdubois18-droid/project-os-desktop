@@ -98,6 +98,14 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     const path = join(env.root, 'le-sans-bom.txt');
     const batch = await execute(path, await preview(path));
     expect(batch).toMatchObject({ encoding: 'utf-16le', counts: { created: 2, error: 0 } });
+    // Réglages confirmés du lot : l'encodage UTF-16 (détecté, sans ambiguïté) n'est jamais enregistré comme choix
+    // imposé (mutation M22).
+    expect(batch.settings.encoding).toBeUndefined();
+    const bePath = join(env.root, 'be-autres.txt');
+    writeFileSync(bePath, utf16be(TEXT.replace('Réunion de lancement', 'Réunion de clôture').replace('Étude', 'Bilan')));
+    const beBatch = await execute(bePath, await preview(bePath));
+    expect(beBatch).toMatchObject({ encoding: 'utf-16be' });
+    expect(beBatch.settings.encoding).toBeUndefined();
   });
 
   it('octets nuls au motif ambigu, ou encodage imposé contre le motif : signalé, jamais importé', async () => {
@@ -106,13 +114,25 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     writeFileSync(ambiguous, Buffer.concat([Buffer.from('标题\t负责人\r\n任务\t张三\r\n', 'utf16le'), Buffer.from([0, 0, 0, 1, 2, 0])]));
     const pa = await preview(ambiguous);
     expect(pa.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    expect(pa.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
+    expect(pa.rows).toEqual([]);
+
+    // QA-05 (cas de la revue MC11) : UTF-16 LE sans BOM à majorité cyrillique, motif ambigu : même refus, rien d'affiché.
+    const cyr = join(env.root, 'cyrillique.txt');
+    writeFileSync(cyr, utf16le('Заголовок\tОтветственный\r\nЗадача первая\tИван Петров\r\nЗадача вторая\tМария\r\n', false));
+    const pc = await preview(cyr);
+    expect(pc.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    expect(pc.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
+    expect(pc.rows).toEqual([]);
     await expect(execute(ambiguous, pa)).rejects.toBeDefined();
 
     // Encodage imposé (Windows-1252) sur un UTF-16 sans BOM : le motif n'est pas appliqué, le fichier est signalé.
     const noBom = join(env.root, 'sans-bom.txt');
     writeFileSync(noBom, utf16le(TEXT, false));
     const forced = await preview(noBom, { encoding: 'windows-1252' });
-    expect(forced.source.encoding).toBe('windows-1252');
+    // QA-05 : ni encodage ni lignes affichés à côté du refus.
+    expect(forced.source).toMatchObject({ encoding: null, encodingDetected: false, delimiter: null, dataRows: 0 });
+    expect(forced.rows).toEqual([]);
     expect(forced.problems).toContainEqual(expect.stringContaining('octets nuls'));
     expect(forced.counts.create).toBe(0);
   });

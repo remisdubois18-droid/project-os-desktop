@@ -195,6 +195,10 @@ export class PhaseService {
       const assigned = this.assignments(project.id);
       const before = assigned[params.roleKey] ?? null;
       const person = params.person?.trim() || null;
+      // Compte associé : seulement un compte de l'espace d'équipe (revue MC11-R-4 ; table des comptes lue seule).
+      if (person !== null && params.accountId && !this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', params.accountId)) {
+        throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
+      }
       if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
       const label = role?.label ?? before!.label;
       if (person === null) delete assigned[params.roleKey];
