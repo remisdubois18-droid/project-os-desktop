@@ -1,0 +1,28 @@
+{
+  "$comment": "Chantier M, mission 3 (M-8, TW4-1) : réglages de la session Claude Code qui lance la mesure sur le poste. La session démarre dans ce dossier « session », qui ne contient aucune donnée sensible ; seul « ../travail/resultats » lui est ajouté. Enregistrements, corpus public et « travail/prive » sont hors de son dossier de travail (toute lecture y demande l'accord de la personne devant le poste, à refuser) et refusés par les règles ci-dessous. Grep et Glob sont refusés (essai du 2026-09-30).",
+  "permissions": {
+    "additionalDirectories": [
+      "../travail/resultats"
+    ],
+    "deny": [
+      "Grep",
+      "Glob",
+      "Read(../enregistrements/**)",
+      "Edit(../enregistrements/**)",
+      "Read(../corpus-public/**)",
+      "Edit(../corpus-public/**)",
+      "Read(../travail/prive/**)",
+      "Edit(../travail/prive/**)",
+      "Edit(../travail/resultats/**)"
+    ],
+    "allow": [
+      "Read(../travail/resultats/**)",
+      "Bash(session-preparer.cmd)",
+      "Bash(session-mesurer.cmd:*)",
+      "Bash(cmd /c session-preparer.cmd)",
+      "Bash(cmd /c session-mesurer.cmd:*)",
+      "Bash(./session-preparer.cmd)",
+      "Bash(./session-mesurer.cmd:*)"
+    ]
+  }
+}
