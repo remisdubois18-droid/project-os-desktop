@@ -100,6 +100,12 @@ const INTEGRATED: Record<string, string> = {
   // Moment C de la vague 7 (2026-09-30) : accords propres au poste (N, EC-46) ; provenance d'un pack (G).
   'extensions.0005_station_grants': 'a061e9db259a3e4e8a988df8586a474ba235db6fd5d40df008cee89d0793bd29',
   'packs.0002_source': '365fb130f2e51bc4cdd723bfdb2e523578562188f48f49d1e2b114cb3d0c455e',
+  // Moment C du 2026-09-30 soir (K, M, O, R)
+  'sync.0005_conflicts': '12c8a4ca4e8e1990081552ad54606cf8ec25e727e3bf3a8ac3367ad6716817cf',
+  'sync.0006_conflict_memory': '6fb427f413403154fc791da63f6cc392bb74738d9a8a9f21cc3ee91a5c6381fc',
+  'connectors.0003_messagerie': '9864f7af6fe33b56c92c10ee7698a6616acd6c2ef51ca86c7187b1f9fd8fe929',
+  'hosting.0001_point_du_poste': '39d8a7dcdb87fe6d44eb5c5c5f9a9513a1241c1289cae7baed0016e86665f580',
+  'core.0009_project_roles': 'dadba74cf10472c99c772ef5033c1e5d16a71f14bfd2226e50a9e2d3d0334706',
 };
 
 describe('migrations livrées figées', () => {
