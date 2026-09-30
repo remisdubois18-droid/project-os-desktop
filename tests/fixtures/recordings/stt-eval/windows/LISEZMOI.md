@@ -22,10 +22,14 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
   poste) : jamais `enregistrements` ni `travail\prive`. Aucun texte transcrit n'est affiché dans la fenêtre.
 - **Aucune protection de Windows n'est désactivée ni contournée** (voir « Avant de commencer »).
 - La préparation se fait **en ligne, une seule fois** ; la mesure se fait **réseau coupé**. Pour le vérifier, la trousse
-  tente, avant la mesure et avant chaque exécution : une connexion vers `1.1.1.1:443`, `8.8.8.8:53` et `9.9.9.9:443`
-  (sans envoyer de données), une requête HTTPS vers `github.com` (y compris par le mandataire du poste), et relève la
-  route par défaut. Si l'une réussit, la mesure s'arrête. Pendant la mesure, elle relève en plus toute connexion ouverte
-  par les moteurs.
+  regarde, avant la mesure et avant chaque exécution : s'il existe une **route par défaut** (décisif : Wi-Fi coupé et
+  câble débranché, Windows n'en a plus) ; si une connexion vers `1.1.1.1:443`, `8.8.8.8:53` ou `9.9.9.9:443` aboutit
+  (sans envoyer de données) ; si le mandataire réglé sur le poste répond (même par un refus, par exemple une demande
+  d'identification) ; si une requête HTTPS vers `github.com` obtient une réponse. Si l'un de ces essais réussit, la mesure
+  ne démarre pas (ou s'interrompt), et la fenêtre nomme la connexion en cause. Un mandataire décrit par un fichier de
+  configuration automatique (PAC) n'est pas lu : la route par défaut le couvre. Une carte réseau virtuelle (VPN,
+  machine virtuelle) peut garder une route : déconnectez le VPN ou désactivez cette carte le temps de la mesure. Pendant la
+  mesure, la trousse relève en plus toute connexion ouverte par les moteurs.
 - **La mise en veille est empêchée** pendant la mesure, sans droits (l'écran peut s'éteindre, le poste reste actif). Si
   le poste se met quand même en veille (fermeture du capot, règle imposée par l'administrateur), l'exécution en cours
   est **invalidée** et refaite au lancement suivant.
@@ -75,7 +79,9 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    OGG, MP3. Un enregistrement WebM de Project OS doit d'abord être converti (par exemple exporté en WAV depuis un
    logiciel audio que vous avez déjà) ; sans référence, un enregistrement sert seulement à la vitesse et à la mémoire.
    Si vous en ajoutez ou en changez plus tard, les mesures déjà faites sont **refaites automatiquement**.
-3. **Préparer (réseau actif)** : double-cliquez sur `windows\1-preparer.cmd`. Il télécharge Python (paquet officiel
+3. **Préparer (accès direct à Internet)** : la préparation a besoin d'un accès **direct** à Internet (sans mandataire
+   qui demande une identification, par exemple le réseau domestique ou un partage de connexion) ; le téléchargement de
+   Python (`curl.exe`) ne lit pas les réglages de mandataire de Windows. Double-cliquez sur `windows\1-preparer.cmd`. Il télécharge Python (paquet officiel
    sans installation), les paquets de mesure, les moteurs, les modèles, les voix de synthèse, en **contrôlant
    l'empreinte** de chaque fichier ; puis il reconstruit le corpus de synthèse de la mesure Linux. Un fichier qui
    échoue n'empêche pas les autres ; relancer reprend là où il s'était arrêté.
@@ -83,13 +89,16 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
    applications bureautiques habituelles** (traitement de texte, messagerie, navigateur) et Project OS si possible,
    brancher le poste sur secteur.
 5. **Mesurer** : double-cliquez sur `windows\2-mesurer.cmd`. Il vérifie d'abord que le réseau est coupé, puis pose
-   quatre questions (configuration, applications ouvertes, Project OS ouvert, mode d'alimentation). **Ne touchez à rien
-   pendant les 2 premières minutes** (réactivité au repos, deux fois 60 s). Ensuite, le poste peut rester sans
-   surveillance.
+   quatre questions (configuration, applications ouvertes, Project OS ouvert, mode d'alimentation), puis prépare les
+   extraits (quelques minutes avec des enregistrements longs). **Ne touchez à rien tant que la fenêtre affiche « ne
+   touchez à rien »** (réactivité au repos, deux fois 60 s). Ensuite, le poste peut rester sans surveillance.
    - **Arrêter** : fermez la fenêtre (ou Ctrl+C). **Reprendre** : relancez `2-mesurer.cmd` ; ce qui est déjà mesuré dans
      les mêmes conditions est gardé, le reste est fait.
-   - **Refaire un candidat** (par exemple après l'installation du runtime Visual C++) : dans une invite de commandes
-     ouverte dans le dossier `windows`, `2-mesurer.cmd --refaire whispercpp-turbo`.
+   - **Refaire un candidat** (par exemple après l'installation du runtime Visual C++) : ouvrez le dossier `windows` dans
+     l'Explorateur, tapez `cmd` dans la barre d'adresse puis Entrée (une invite de commandes s'ouvre dans ce dossier),
+     puis tapez par exemple `2-mesurer.cmd --refaire whispercpp-turbo`. Identifiants : `parakeet-v3`, `canary-180m`,
+     `whispercpp-turbo`, `vosk-fr`, `vosk-small-fr` (plusieurs : séparés par des virgules ; un identifiant inconnu est
+     refusé).
 6. **Relevé manuel (5 min, facultatif mais demandé)** : double-cliquez sur `windows\3-essai-manuel.cmd`, choisissez le
    candidat et le réglage proposés ; une transcription tourne 5 minutes pendant que vous travaillez normalement ; notez
    ensuite la gêne ressentie (0 à 3). Recommencez pour un autre candidat ou réglage si vous le souhaitez.
@@ -125,6 +134,11 @@ Rien n'est choisi par la trousse : elle produit des chiffres, que vous relisez p
 - « Le réseau semble actif » : la mesure refuse de démarrer (ou s'interrompt) tant que le réseau n'est pas coupé.
 - « Mémoire insuffisante » : fermez d'autres applications ou découpez l'enregistrement concerné, puis relancez.
 - « Une bibliothèque de mesure ne se charge pas » : voir « Avant de commencer » (Contrôle intelligent des applications).
+- « garde-fou : du texte … apparaîtrait dans les résultats ; rien n'est écrit » : **ne transmettez rien** et prévenez
+  le chantier M (par la coordination), sans lui envoyer vos fichiers ; les mesures restent sur le poste et seront
+  reprises après correction.
+- La préparation échoue dès le premier téléchargement derrière un mandataire d'entreprise : utilisez un autre accès à
+  Internet pour la préparation (voir l'étape 3), puis coupez le réseau pour la mesure.
 
 ## Ce que contient la trousse
 

@@ -129,6 +129,8 @@ interface TranscriptRow {
 
 /** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
 const CAPTURE_ARM_MS = 60_000;
+/** Fenêtre après la pause pendant laquelle un morceau livré en retard par l'enregistreur est encore accepté (LM4-3). */
+const CAPTURE_LATE_MS = 5_000;
 
 interface CaptureRow {
   id: string;
@@ -194,6 +196,8 @@ interface SendStop {
 export class RecordingService {
   /** Écrivains en flux des captures en cours (perdus à la fermeture : la capture devient « interrompue »). */
   private readonly writers = new Map<string, AppendWriter>();
+  /** Heure de la pause de chaque capture en pause (fenêtre des morceaux tardifs, LM4-3). */
+  private readonly pausedAt = new Map<string, number>();
   /** File d'attente par capture : les opérations d'une même capture s'exécutent une à une. */
   private readonly queues = new Map<string, Promise<unknown>>();
 
@@ -717,6 +721,12 @@ export class RecordingService {
         throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
       }
       if (p.seq <= Number(c.last_seq)) return this.toCapture(c); // morceau déjà reçu (renvoi)
+      if (c.status === 'paused') {
+        const t = this.pausedAt.get(c.id);
+        if (t === undefined || Date.parse(this.s.now()) - t > CAPTURE_LATE_MS) {
+          throw new PosError('VALIDATION', `Capture en pause : morceau refusé (reçu plus de ${CAPTURE_LATE_MS / 1000} s après la pause).`);
+        }
+      }
       if (p.seq !== Number(c.last_seq) + 1) throw new PosError('CONFLICT', `Morceau manquant (attendu : ${Number(c.last_seq) + 1}, reçu : ${p.seq}) : arrêtez la capture ; ce qui est écrit est conservé.`);
       if (this.activeMs(c) > CAPTURE_MAX_SECONDS * 1000) throw new PosError('VALIDATION', `Durée maximale d’une capture atteinte (${CAPTURE_MAX_SECONDS / 3600} h) : arrêtez-la pour la conserver.`);
       if (p.seq === 0) {
@@ -738,6 +748,7 @@ export class RecordingService {
       const c = this.captureRow(p.captureId);
       if (c.status !== 'active' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
       this.requireMedia().disarmMicrophone(c.id);
+      this.pausedAt.set(c.id, Date.parse(this.s.now()));
       this.s.tx(() => {
         this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", this.activeMs(c), c.id);
         this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
@@ -755,6 +766,7 @@ export class RecordingService {
         throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
       }
       this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      this.pausedAt.delete(c.id);
       this.s.tx(() => {
         this.s.db.run("UPDATE recording_captures SET status = 'active', active_since = ? WHERE id = ?", this.s.now(), c.id);
         this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'resumed', 'Capture du micro reprise', { meetingId: c.meeting_id });

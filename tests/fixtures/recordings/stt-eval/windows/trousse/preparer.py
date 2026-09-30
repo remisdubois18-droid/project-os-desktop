@@ -34,6 +34,8 @@ def telecharger(url: str, dest: Path) -> None:
     part = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "project-os-trousse-mesure/1"})
     with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
+        if not r.geturl().startswith("https://"):  # redirection vers une adresse non chiffrée : refusée (TW2-9)
+            raise RuntimeError(f"redirection refusée (HTTPS exigé) : {r.geturl()}")
         total = int(r.headers.get("Content-Length") or 0)
         lu, palier = 0, 0
         while bloc := r.read(1 << 20):

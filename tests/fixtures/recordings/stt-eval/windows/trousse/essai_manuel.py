@@ -53,11 +53,15 @@ def main() -> None:
         total += s["seconds"]
     dire(f"Transcription continue pendant {a.minutes:g} min avec {c['libelle']} ({fils} fils, priorité {'basse' if basse else 'normale'}).")
     dire("Travaillez normalement pendant ce temps : saisie de texte, messagerie, navigateur, Project OS.")
+    reseau = mesurer.etat_reseau()  # relevé (le relevé manuel peut se faire réseau branché ; il est noté, TW2-4)
     debut = time.time()
-    with EmpecherVeille():
-        r = mesurer.executer(c, fils, basse, lot, "manuel", "essai-manuel", False, echeance=debut + a.minutes * 60)
+    r = mesurer.executer(c, fils, basse, lot, "manuel", "essai-manuel", False, echeance=debut + a.minutes * 60)
     duree_reelle = time.time() - debut
+    erreurs = [e for e in r["erreurs"] if "passage invalide" not in e] + ([f"mise en veille pendant le relevé ({r['veille_s']:.0f} s)"] if r["veille_s"] > mesurer.VEILLE_MAX_S else [])
+    valide = not erreurs and r["audio_s"] > 0
     notes = {"0": "aucune gêne", "1": "légère", "2": "gênante", "3": "inutilisable"}
+    if not valide:
+        dire("Le relevé n'est pas valide : " + ("; ".join(erreurs) if erreurs else "aucun audio transcrit") + ". Aucune note n'est demandée ; corrigez puis recommencez.")
     res = {
         "candidat": cid,
         "fils": fils,
@@ -68,14 +72,21 @@ def main() -> None:
         "cpu_moyen_pct": r["cpu_moyen_pct"],
         "veille_s": r["veille_s"],
         "date": maintenant(),
+        "valide": valide,
+        "erreurs": erreurs,
+        "reseau": reseau,
+        # Échelle de 0 à 3 ; « non ouvert » pour Project OS s'il n'était pas ouvert (jamais un 4, TW2-9).
         "gene": {
-            k: int(question(f"Gêne ressentie : {lib}", notes | ({"4": "non ouvert"} if k == "project_os" else {})))
+            k: (lambda x: "non ouvert" if x == "4" else int(x))(question(f"Gêne ressentie : {lib}", notes | ({"4": "non ouvert"} if k == "project_os" else {})))
             for k, lib in (("saisie", "saisie de texte"), ("fenetres", "changement de fenêtre"), ("navigateur", "navigateur, messagerie"), ("project_os", "Project OS"))
-        },
+        }
+        if valide
+        else None,
     }
     sortie = mesurer.ecrire_resultats(f"manuel-{cid}", res, mesurer.textes_sensibles(ex["items"], "essai-manuel"))
     dire(f"Relevé enregistré : {sortie}")
 
 
 if __name__ == "__main__":
-    main()
+    with EmpecherVeille():
+        main()
