@@ -2518,3 +2518,5 @@ transactions pourrait être distribuée entre deux transactions (aucun cas connu
 à revoir avec MC11-K-7. Arbitrage `mine` d'un conflit issu d'une proposition : écriture directe du compte (contrôles
 d'accès de `items.update`). Aucun écran pour `movePoint` et `leave` (P) ; fichiers des modules C5 en attente du lot de
 contrat ; 410 avec le partage des enregistrements ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-09-30T23:30Z — LIV-20260930-2345-K reçu (intégré dans `7ecc59a`, levée sous réserves ; relance LK8 : MC12-K-1 à K-7)
