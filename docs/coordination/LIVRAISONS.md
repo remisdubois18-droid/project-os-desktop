@@ -1219,3 +1219,24 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
 - Preuve : `trig_01M4Gdcju1RNFHo5nqhSwxaW`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T10:41:51.203791647Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260930-1300-K — Complément : réponses du propriétaire à R-35 (Q1 à Q5)
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : précisions R-35 (REP-20260930-1255-R-35) ; révision de l'ADR-K8 selon ces choix (plus de description d'options) ; limite : enregistrement d'une personne absente non partageable par une autre ; reste de LIV-20260930-1040-K inchangé. Base : `c35d348`. Texte exact : `scratchpad/gen/mc7/liv/K.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01W8bXDUPimqHbYz9Lh3UVDP`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T12:58:07.674002698Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260930-1300-M — Complément : réponses du propriétaire à R-35 (Q1 à Q5) et à M-8
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : précisions R-35 (REP-20260930-1255-R-35) pour la partie (a) à (h) de l'ADR commune et EC-54 ; M-8 (REP-20260930-1255-M-8) : PC personnel, corpus mixte, session Claude Code locale limitée à `travail\resultats`, sites ouverts ; TW4-1 à TW4-4 ; reste de LIV-20260930-1040-M inchangé. Base : `c35d348`. Texte exact : `scratchpad/gen/mc7/liv/M.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_014jEBmr8QYDWQAwtmGBGhiT`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T12:58:08.238340692Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260930-1300-G — Information : réponse du propriétaire à R-38
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : R-38 (REP-20260930-1255-R-38) : clôture de la mission 2 dès que les suites LG5 sont poussées, vérifiées et intégrées ; « close » écrit par la coordination seulement. Base : `c35d348`. Texte exact : `scratchpad/gen/mc7/liv/G.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_0151xvp9UTrhLyLMoQb1N4fR`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-30T12:58:09.043348838Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
