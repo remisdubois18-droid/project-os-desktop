@@ -343,3 +343,16 @@ export function parseIcs(text: string): IcsParseResult {
   });
   return { calendarName, events: unique, problems };
 }
+
+/**
+ * État d'un agenda réduit à ce qui compte pour Project OS (CalDAV, mission 4) : événements dont l'UID se termine par
+ * `suffix`, champs publiés (date, titre, description, catégories, révision), triés par UID. Deux agendas qui ne diffèrent
+ * que par l'horodatage d'export, le repli des lignes, l'ordre ou des événements d'autres sources ont le même état.
+ */
+export function calendarStateKey(text: string, suffix = '@project-os'): string {
+  const events = parseIcs(text)
+    .events.filter((e) => e.uid.endsWith(suffix))
+    .map((e) => [e.uid, e.date, e.summary, e.description, e.categories, e.sequence] as const)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return JSON.stringify(events);
+}

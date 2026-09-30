@@ -50,6 +50,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [label, setLabel] = useState(existing?.label ?? '');
   const [filePath, setFilePath] = useState(existing?.filePath ?? '');
   const [transport, setTransport] = useState<ConnectorTransport>(existing?.transport ?? 'file');
+  /** Protocole réseau : fichier sur WebDAV, ou collection d'agenda CalDAV (agenda seulement, mission 4). */
+  const [remoteKind, setRemoteKind] = useState<'webdav' | 'caldav'>(existing?.remote?.kind ?? 'webdav');
   const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
@@ -146,7 +148,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
       const where =
         transport === 'webdav'
-          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
+          ? { remote: { kind: kind === 'calendar' ? remoteKind : ('webdav' as const), url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
           : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
@@ -206,8 +208,13 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               <input type="radio" name={`${uid}-transport`} checked={transport === 'file'} onChange={() => { setTransport('file'); setFilePath(''); }} /> Sur ce poste
             </label>
             <label>
-              <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav'} onChange={() => { setTransport('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
+              <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
             </label>
+            {kind === 'calendar' && (
+              <label>
+                <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav' && remoteKind === 'caldav'} onChange={() => { setTransport('webdav'); setRemoteKind('caldav'); setFilePath(''); }} /> Dans un agenda CalDAV
+              </label>
+            )}
           </div>
           <p className="hint">
             {transport === 'webdav'
@@ -229,10 +236,14 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       ) : (
         <>
           <FormField
-            label={kind === 'spreadsheet' ? 'Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)' : 'Adresse du fichier d’agenda sur le serveur (.ics)'}
+            label={kind === 'spreadsheet' ? 'Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)' : remoteKind === 'caldav' ? 'Adresse de l’agenda CalDAV (collection, terminée par « / »)' : 'Adresse du fichier d’agenda sur le serveur (.ics)'}
             htmlFor={`${uid}-url`}
             required
-            hint="Adresse complète du fichier, par exemple https://serveur/remote.php/dav/files/nom/Projets/suivi.csv"
+            hint={
+              kind === 'calendar' && remoteKind === 'caldav'
+                ? 'Agenda réservé à cette connexion, par exemple https://serveur/remote.php/dav/calendars/nom/projet/ ; les événements d’autres sources ne sont jamais modifiés.'
+                : 'Adresse complète du fichier, par exemple https://serveur/remote.php/dav/files/nom/Projets/suivi.csv'
+            }
           >
             <input id={`${uid}-url`} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://…" />
           </FormField>

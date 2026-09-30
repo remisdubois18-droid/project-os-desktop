@@ -55,6 +55,8 @@ import {
   connectorTargets,
   countRows,
   itemValue,
+  calendarStateKey,
+  parseIcs,
   planCalendar,
   planSheetSync,
   predictedItem,
@@ -64,6 +66,7 @@ import {
   type TargetValue,
 } from '../../../core/connectors';
 import { newId } from '../../../core/domain/ids';
+import { OWN_UID_SUFFIX } from './caldav';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -434,6 +437,47 @@ export class ConnectorService {
     return { mode, policy: stored ? { configuredBy: stored.configuredBy, configuredAt: stored.configuredAt } : null };
   }
 
+  /**
+   * Empreinte du fichier d'échange : octets, sauf pour un agenda CalDAV (collection relue et assemblée), réduit à l'état
+   * des événements de Project OS (`calendarStateKey`) : l'horodatage d'export et les événements d'autres sources ne
+   * comptent pas.
+   */
+  private stateSha(conn: ConnectionRow, bytes: Uint8Array): string {
+    return this.remoteOf(conn)?.kind === 'caldav' ? sha256(new TextEncoder().encode(calendarStateKey(new TextDecoder().decode(bytes)))) : sha256(bytes);
+  }
+
+  /**
+   * Rapport de lecture de l'agenda (import `.ics` et CalDAV, mission 4) : événements de Project OS modifiés dans l'agenda
+   * depuis le dernier export (Project OS reste maître : non repris), événements d'autres sources (CalDAV : jamais modifiés
+   * ni supprimés ; fichier : remplacés avec le fichier, version conservée). Aucun objet n'est créé ni modifié.
+   */
+  private agendaReport(conn: ConnectionRow, bytes: Uint8Array, previous: Map<string, CalendarLinkBase>): string[] {
+    const parsed = parseIcs(new TextDecoder().decode(bytes));
+    const out: string[] = [];
+    const changed = parsed.events.filter((e) => {
+      const base = e.uid.endsWith(OWN_UID_SUFFIX) ? previous.get(e.uid) : undefined;
+      return !!base && (base.date !== e.date || base.summary !== e.summary);
+    });
+    if (changed.length) {
+      out.push(
+        `${changed.length} événement(s) de Project OS modifié(s) dans l’agenda depuis le dernier export (${changed
+          .slice(0, 5)
+          .map((e) => `« ${e.summary} » le ${e.date}`)
+          .join(', ')}${changed.length > 5 ? '…' : ''}) : Project OS reste maître de l’agenda, ces modifications ne sont pas reprises et seront remplacées.`,
+      );
+    }
+    const foreign = parsed.events.filter((e) => !e.uid.endsWith(OWN_UID_SUFFIX)).length;
+    if (foreign) {
+      out.push(
+        this.remoteOf(conn)?.kind === 'caldav'
+          ? `${foreign} événement(s) d’autres sources dans l’agenda : lus, jamais modifiés ni supprimés.`
+          : `${foreign} événement(s) d’autres sources dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’espace).`,
+      );
+    }
+    if (parsed.problems.length) out.push(`Lecture de l’agenda : ${parsed.problems.slice(0, 3).join(' ')}`);
+    return out;
+  }
+
   /** Lecture du fichier distant avant l'analyse ; une lecture impossible devient un problème lisible de l'analyse. */
   private async snapshot(r: ConnectionRow): Promise<Snapshot | undefined> {
     const remote = this.remoteOf(r);
@@ -554,6 +598,8 @@ export class ConnectorService {
     const issues: string[] = [];
     if (remote) {
       issues.push(...remoteProblems(remote));
+      if (remote.kind === 'caldav' && kind !== 'calendar') issues.push('Une connexion CalDAV porte un agenda, pas un tableur d’échange.');
+      if (remote.kind === 'caldav' && !connectorActivatable('caldav')) issues.push('Le connecteur CalDAV n’est pas encore testé : il ne peut pas être utilisé.');
       if (kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
         issues.push('Classeur distant : nommez la feuille synchronisée (elle ne peut pas être lue avant la première analyse).');
       }
@@ -563,7 +609,7 @@ export class ConnectorService {
     if (kind === 'spreadsheet' && 'spreadsheet' in cfg && cfg.spreadsheet.sheet && exchangeFormat(filePath) !== 'xlsx') {
       issues.push('Le choix d’une feuille ne vaut que pour un classeur Excel (.xlsx) : retirez-le ou choisissez un classeur.');
     }
-    if (kind === 'calendar' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
+    if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
     if (!remote && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
     const same = this.s.db
       .all<{ id: string; label: string; file_path: string; transport: string }>('SELECT id, label, file_path, transport FROM connector_connections WHERE archived_at IS NULL')
@@ -629,7 +675,7 @@ export class ConnectorService {
     if (remote && p.filePath) throw new PosError('VALIDATION', 'Une connexion utilise un fichier local ou un serveur, pas les deux.');
     if (!remote && !p.filePath) throw new PosError('VALIDATION', 'Choisissez le fichier d’échange, ou décrivez le serveur.');
     // Seul un connecteur testé est choisi (R-26) : le catalogue en fait foi.
-    if (!connectorActivatable(remote ? 'webdav' : p.kind === 'spreadsheet' ? 'file-spreadsheet' : 'file-calendar')) {
+    if (!connectorActivatable(remote ? (remote.kind === 'caldav' ? 'caldav' : 'webdav') : p.kind === 'spreadsheet' ? 'file-spreadsheet' : 'file-calendar')) {
       throw new PosError('VALIDATION', 'Ce connecteur n’est pas encore testé : il ne peut pas être utilisé.');
     }
     const filePath = remote ? remote.url.trim() : p.filePath!;
@@ -976,7 +1022,7 @@ export class ConnectorService {
       } catch (e) {
         problems.push(...errorMessages(e));
       }
-      const fileSha = bytes ? sha256(bytes) : null;
+      const fileSha = bytes ? this.stateSha(conn, bytes) : null;
       const previous = new Map(links.map((l) => [l.entry_key, parseJson<CalendarLinkBase>(l.base, { hash: '', sequence: 0, summary: '', date: '' })]));
       const plan = planCalendar({
         def,
@@ -996,6 +1042,7 @@ export class ConnectorService {
             : `Un fichier « ${fileName} » existe déjà à cet emplacement : il sera remplacé par l’agenda (la version actuelle est conservée dans l’espace).`,
         );
       }
+      if (bytes && !problems.length) warnings.push(...this.agendaReport(conn, bytes, previous));
       const rows = problems.length ? [] : plan.rows;
       result = {
         conn,
@@ -1113,7 +1160,7 @@ export class ConnectorService {
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
         const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
-        this.recordFailure(analysis, syncId, message, { fileAfter: sha256(dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode));
+        this.recordFailure(analysis, syncId, message, { fileAfter: this.stateSha(conn, dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode));
         throw new PosError('INTERNAL', message);
       }
     } finally {
@@ -1181,7 +1228,7 @@ export class ConnectorService {
               remoteCopy = backupAbs;
               previousCopy = this.relativeCopy(backupAbs);
             }
-            fileAfter = sha256(toWrite);
+            fileAfter = this.stateSha(a.conn, toWrite);
           } else {
             written = writeExchange(a.conn.file_path, toWrite, a.fileSha, backupAbs);
             fileAfter = written.sha256;

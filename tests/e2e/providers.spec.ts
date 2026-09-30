@@ -49,7 +49,8 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button')).toHaveCount(0);
     await expect(page.locator('tr[data-provider="openai"]')).toContainText('testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="webdav"]')).toContainText('testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="caldav"]')).toContainText('conçu');
+    await expect(page.locator('tr[data-connector-catalog="caldav"]')).toContainText('testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="carddav"]')).toContainText('conçu');
     await shot(page, 'm01-fournisseurs');
 
     // 2. Réglage d'Ollama (local) vers le serveur simulé ; test sans modèle : liste lue, modèle à choisir.

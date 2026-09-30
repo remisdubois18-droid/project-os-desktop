@@ -308,7 +308,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : répondue
 - Répondant attendu : coordination (vérification ciblée de la trousse corrigée, puis présentation au propriétaire)
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `03472bf`** (après TW4-1 à TW4-4, réponse REP-20260930-1255-M-8 ; précédemment `f93bb7e`, `f9faa76`) (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `dc749da`** (après TW5-1 à TW5-12, revue `2026-09-30-trousse-windows-M8-TW5.md` ; précédemment `03472bf`, `f93bb7e`, `f9faa76`), **nouvelle vérification ciblée attendue avant remise** (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous faire vérifier la trousse corrigée (revue `2026-09-29-trousse-windows-M8.md`, constats TW-1 à TW-19), puis la présenter au propriétaire (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié), branché sur secteur, dont le Contrôle intelligent des applications n'est pas activé (sinon un autre poste : aucune désactivation demandée) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge), déposés avant la première mesure, avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé, environ une journée par configuration, reprise automatique, et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste, **qui n'ouvre que `travail\resultats`** (jamais `enregistrements` ni `travail\prive`, où se trouvent les morceaux audio, les références, les textes produits et les journaux) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; sur le poste de mesure, les hôtes à laisser joignables pendant la préparation sont : `github.com`, `release-assets.githubusercontent.com`, `api.nuget.org`, `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`, `huggingface.co` (et ses serveurs de fichiers), `alphacephei.com` ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
 - Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Revue de la trousse : « à corriger avant remise » (TW-1 à TW-3 bloquants) ; corrections faites et essayées sous Linux (fiche M, comptes rendus des relances LIV-20260929-1615-M, « Trousse de mesure Windows (TW-1 à TW-19) », et LIV-20260929-2345-M, TW2-1 à TW2-10). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; mise en veille empêchée (sans droits), veille détectée = passage invalidé et refait ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles avec contrôle d'empreinte ; enregistrements lus en flux (mémoire bornée) ; mesure réseau coupé (refusée sinon, recontrôlée avant chaque exécution ; route par défaut décisive ; mandataire réglé sur le poste essayé, même s'il refuse ; fichier PAC non lu, couvert par la route par défaut ; préparation par un accès direct à Internet) ; résultats : chiffres et description du poste, garde-fou contre toute suite de 4 mots d'un texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Non essayé sous Windows : voir la fiche.
@@ -317,6 +317,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tous les autres points de la mission 3.
 - Réponse en vigueur : REP-20260930-1255-M-8 (PC personnel ; corpus mixte ; session Claude Code sur le poste, limitée à `travail\resultats` ; `huggingface.co` et `alphacephei.com` ouverts) ; suites TW4-1 à TW4-4 faites (compte rendu du 2026-09-30, LIV-20260930-1300-M et LIV-20260930-1320-M) ; vérification ciblée de la coordination attendue avant remise
 - Historique des réponses : REP-20260930-1255-M-8
+
+### M-9 — `docs/formats/MATRICE.md` régénérée (une ligne) après la limite de l'agenda `.ics`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (commit de la mission 4 (b), CalDAV)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La limite déclarée du format `ics` (`src/core/connectors/formats.ts`, fichier de M) change avec CalDAV et l'import `.ics` (lecture et rapport) ; la matrice générée `docs/formats/MATRICE.md`, qui n'est pas un fichier de M, a été régénérée par `npm run formats:matrice` (une seule ligne changée), faute de quoi `tests/unit/formats-matrix.test.ts` échoue. Acceptez-vous cette ligne à l'intégration, ou préférez-vous la régénérer vous-même ? »
+- Contexte : LIV-20260930-1540-M, mission 4 (b) ; ligne ancienne « Import d’un fichier .ics : non prévu dans ce lot (… connecteur CalDAV, « conçu ») », nouvelle « Import d’un fichier .ics : lecture et rapport seulement (…) ; Project OS reste maître de l’agenda. »
+- Options : (a) garder la ligne régénérée (recommandé : produite par l'outil du dépôt) ; (b) la régénérer à l'intégration.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -1985,3 +1999,36 @@ TEXT déséchappé, DATE et DATE-TIME (UTC, `TZID` gardé non converti, flottant
 Tests `tests/unit/ics-read.test.ts` : 5 réussis, dont l'aller-retour avec l'écriture `buildIcs` ; mutations : 4 sur 5
 détectées (la cinquième, `VALUE=DATE` redondant avec l'absence d'heure, est équivalente pour les valeurs valides).
 Transport CalDAV et import : à suivre (prochaine étape).
+
+**Mission 4 (b), CalDAV et import `.ics`** (connecteur `caldav` : « testé sur serveur simulé », jamais « vérifié » sans
+compte réel, R-26) :
+- Transport `src/backend/modules/connectors/caldav.ts` (branché dans `remote.ts` par `remote.kind: 'caldav'` ; contrat
+  `remoteConfigSchema.kind` étendu à `['webdav', 'caldav']`, additif, sans migration : colonne `transport` inchangée) :
+  collection d'agenda (adresse terminée par « / ») ; lecture `PROPFIND` profondeur 1 puis `GET` de chaque ressource,
+  bornée ; une ressource `<UID>.ics` par événement de Project OS ; `PUT` conditionnel (`If-None-Match: *` à la création,
+  `If-Match` à la modification), `DELETE` conditionnel au retrait ; événement inchangé jamais réécrit ; événements
+  d'autres sources lus, **jamais modifiés ni supprimés** ; 412 ou erreur en cours de passage → écritures du passage
+  **défaites** (mêmes conditions) ; serveur sans ETag **refusé** ; test de connexion sans écriture (collection
+  d'agenda, collection ordinaire, absente).
+- Service : création et contrôles (agenda seulement, collection, connecteur testé), empreinte de l'agenda CalDAV réduite
+  à l'état des événements de Project OS (`calendarStateKey`, `src/core/connectors/ics.ts`) ; **rapport de lecture**
+  (CalDAV et fichier `.ics` local) : événements de Project OS modifiés dans l'agenda depuis le dernier export (non repris,
+  Project OS maître) et événements d'autres sources ; **aucun objet créé ni modifié** par l'import — *choix réversible, à
+  revoir* (création d'objets ou de propositions à partir d'événements : non fait).
+- Écran : choix « Dans un agenda CalDAV » pour une connexion d'agenda (`ConnectionForm.tsx`).
+- Catalogue : `caldav` « testé sur serveur simulé » (preuve `tests/integration/connectors-caldav.test.ts`) ; limite du
+  format `ics` mise à jour (`formats.ts`) ; matrice générée : M-9.
+- Tests : `tests/integration/connectors-caldav.test.ts` (serveur simulé `tests/helpers/simulated/caldav-server.ts`) :
+  **8 réussis** ; mutations : **8 sur 8 détectées** (modification sans If-Match, autres sources traitées comme les
+  nôtres, écritures non défaites, serveur sans ETag accepté, événement inchangé réécrit, empreinte brute, rapport des
+  autres sources retiré, CalDAV accepté pour un tableur). Tests existants adaptés : `connectors-webdav.test.ts`
+  (CardDAV « conçu » à la place de CalDAV), e2e `providers.spec.ts` (CalDAV « testé sur serveur simulé »).
+- **Limites** : collection réservée à la connexion (un événement `@project-os` d'une autre connexion dans la même
+  collection serait retiré) ; heures et fuseaux lus sans conversion (événements « journée entière » écrits) ;
+  récurrences lues à la première occurrence ; OAuth non fait ; aucun serveur réel essayé (Nextcloud, Radicale…).
+- **IMAP/SMTP** : non commencé dans cette étape ; **CardDAV** : attend la lecture vCard commune de R (lot R6).
+- **TW5-5 vérifié sur une vraie mesure** (Canary, `--rapide`, 16:14Z à 16:26Z) : `suspension_soupconnee_s` (passes A et
+  B), `suspension_soupconnee_s_total` et `memoire_dispo_min_mo` (passe B) présents dans la synthèse ; garde-fou passé
+  (exception `poste` au premier niveau) ; verrou pris sans gêne ; TEM 3,3 % (enregistrement de 30 min) et 4,4 % (corpus
+  public), facteur temps réel 0,179 (charge de la machine plus forte que lors de l'essai 5).
+
