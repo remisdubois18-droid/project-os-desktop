@@ -14,6 +14,7 @@ import { excelSerial, writeXlsx } from '../imports/xlsx-builder';
 import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, odtEntries, OTP_TYPE, OTS_TYPE, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
 import { flatImage, writeFlat } from './flat-builder';
 import { POTX_MAIN, PPSX_MAIN, pptxEntries } from './pptx-builder';
+import { writeEml, writeFodg, writeFormula, writeOdg, writeVsdx, writeWord2003 } from './pieces-builder';
 import { rtfDocument, rtfNoteBody, writeRtf } from './rtf-builder';
 
 export const CORPUS_DIR = join(__dirname);
@@ -359,6 +360,13 @@ export const CORPUS: readonly CorpusFile[] = [
         ),
       ),
   },
+  // Mission 4 de L (FMT-6) : formats importés comme pièce (lecteurs en lecture seule).
+  { file: 'pieces/compte-rendu.xml', format: 'wordxml', kind: 'valid', description: 'Document XML Word 2003 : paragraphes, tabulation, saut de ligne, tableau', build: (p) => writeWord2003(p) },
+  { file: 'pieces/message.eml', format: 'msg', kind: 'valid', description: 'Message MIME : en-têtes encodés (RFC 2047), texte et HTML alternatifs, pièce jointe PDF', build: (p) => writeEml(p) },
+  { file: 'pieces/organisation.odg', format: 'odg', kind: 'valid', description: 'Dessin ODF : une page, un cadre de texte et une forme', build: (p) => writeOdg(p) },
+  { file: 'pieces/plan.fodg', format: 'odg', kind: 'valid', description: 'Dessin ODF à plat : une page, un cadre de texte', build: (p) => writeFodg(p) },
+  { file: 'pieces/formule.odf', format: 'odf', kind: 'valid', description: 'Formule ODF : MathML avec annotation StarMath', build: (p) => writeFormula(p) },
+  { file: 'pieces/processus.vsdx', format: 'vsdx', kind: 'valid', description: 'Diagramme Visio : deux pages, formes avec texte', build: (p) => writeVsdx(p) },
   {
     file: 'tableur/note.fods',
     format: 'fods',

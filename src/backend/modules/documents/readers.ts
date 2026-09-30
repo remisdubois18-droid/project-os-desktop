@@ -1,0 +1,205 @@
+/**
+ * Lecteurs en lecture seule du module Documents (mission 4 de L, part de L dans FMT-6) : formats importés **comme
+ * pièce** d'un projet (document géré : fichier conservé à l'identique, versions) dont le texte est lu pour l'aperçu
+ * (F1) et la recherche, sans modèle ni génération. Chacun réutilise les lectures existantes (XML borné `xml.ts`,
+ * paquets `package.ts`, moteur ODF `odf.ts`) ; aucun fichier n'est modifié, aucun contenu n'est exécuté.
+ *
+ * - XML Word 2003 (`.xml`, racine `w:wordDocument`) ; tout autre `.xml` est refusé avec une explication ;
+ * - message électronique `.eml` (MIME, `core/documents/mail.ts`) ; `.msg` (format binaire d'Outlook) : à faire ;
+ * - dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) : texte de chaque page ;
+ * - formule ODF (`.odf`) : texte de la formule (annotation StarMath, sinon texte MathML) ;
+ * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire.
+ */
+import { readFileSync, statSync } from 'node:fs';
+import { basename, extname } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
+import { mailParagraphs, parseMail } from '../../../core/documents/mail';
+import { FLAT_ROOT, odfSlides } from '../../../core/documents/odf';
+import { attr, elements, innerText, rootElement, type XmlElement } from '../../../core/documents/xml';
+import { PIECES_FORMATS } from '../../../core/formats/pieces';
+import type { FormatDeclaration } from '../../../core/formats/types';
+import { checkNodeBudget, invalidPackage, MAX_DOCUMENT_BYTES, parsePart, readEntries, type Entry } from './package';
+
+export interface DocumentReader {
+  /** Clé de l'inventaire. */
+  format: string;
+  label: string;
+  extensions: string[];
+  declarations: readonly FormatDeclaration[];
+  /** Paragraphes de texte (aperçu F1, recherche). */
+  paragraphs(file: string): string[];
+}
+
+function readBounded(file: string): Buffer {
+  let size: number;
+  try {
+    const st = statSync(file);
+    if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path: file });
+    size = st.size;
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
+  }
+  if (size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+  return readFileSync(file);
+}
+
+/** Un seul fichier XML, lu avec le budget de nœuds des paquets. */
+function singleXml(file: string, invalid: ReturnType<typeof invalidPackage>): XmlElement {
+  const entry: Entry = { name: basename(file), data: readBounded(file) };
+  checkNodeBudget([entry]);
+  return rootElement(parsePart(entry, invalid));
+}
+
+const declarationsOf = (format: string) => PIECES_FORMATS.filter((d) => d.format === format);
+
+/* ------------------------------------------------------------------ XML Word 2003 */
+
+const WORDML_2003 = 'http://schemas.microsoft.com/office/word/2003/wordml';
+
+function wordParagraph(p: XmlElement): string {
+  let out = '';
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:t') out += innerText(c);
+      else if (c.name === 'w:tab') out += '\t';
+      else if (c.name === 'w:br' || c.name === 'w:cr') out += '\n';
+      else if (c.name === 'w:p' || c.name === 'w:delText') continue;
+      else visit(c);
+    }
+  };
+  visit(p);
+  return out;
+}
+
+export const wordXmlReader: DocumentReader = {
+  format: 'wordxml',
+  label: 'documents XML Word 2003',
+  extensions: ['.xml'],
+  declarations: declarationsOf('wordxml'),
+  paragraphs(file) {
+    const invalid = invalidPackage('un document XML Word 2003 (.xml)');
+    const root = singleXml(file, invalid);
+    if (root.name !== 'w:wordDocument' || attr(root, 'xmlns:w') !== WORDML_2003) throw invalid(`racine « ${root.name.slice(0, 100)} » (w:wordDocument de l’espace de noms Word 2003 attendu)`);
+    const out: string[] = [];
+    const visit = (e: XmlElement) => {
+      for (const c of elements(e)) {
+        if (c.name === 'w:p') out.push(wordParagraph(c));
+        else visit(c);
+      }
+    };
+    for (const body of elements(root, 'w:body')) visit(body);
+    return out;
+  },
+};
+
+/* ------------------------------------------------------------------ Message électronique */
+
+export const emlReader: DocumentReader = {
+  format: 'msg',
+  label: 'messages électroniques',
+  extensions: ['.eml'],
+  declarations: declarationsOf('msg'),
+  paragraphs(file) {
+    return mailParagraphs(parseMail(readBounded(file)));
+  },
+};
+
+/* ------------------------------------------------------------------ Dessin et formule ODF */
+
+const ODG = 'application/vnd.oasis.opendocument.graphics';
+const OTG = 'application/vnd.oasis.opendocument.graphics-template';
+const ODF_FORMULA = 'application/vnd.oasis.opendocument.formula';
+
+/** Paquet ODF (mimetype attendu) ou document à plat : parties `content.xml` (et `styles.xml`) analysées. */
+function odfParts(file: string, types: string[], what: string): XmlElement[] {
+  const invalid = invalidPackage(what);
+  if (extname(file).toLowerCase().startsWith('.fod')) {
+    const root = singleXml(file, invalid);
+    const type = (attr(root, 'office:mimetype') ?? '').trim();
+    if (root.name !== FLAT_ROOT || !types.includes(type)) throw invalid(`document à plat de type « ${type.slice(0, 100)} »`);
+    return [root];
+  }
+  const entries = readEntries(file, invalid, ['mimetype', 'content.xml']);
+  const type = entries.find((e) => e.name === 'mimetype')!.data.toString('utf8').trim();
+  if (!types.includes(type)) throw invalid(`type de paquet « ${type.slice(0, 100)} »`);
+  return entries.filter((e) => e.name === 'content.xml').map((e) => rootElement(parsePart(e, invalid)));
+}
+
+export const odgReader: DocumentReader = {
+  format: 'odg',
+  label: 'dessins ODF',
+  extensions: ['.odg', '.otg', '.fodg'],
+  declarations: declarationsOf('odg'),
+  paragraphs(file) {
+    const roots = odfParts(file, [ODG, OTG], 'un dessin ODF (.odg, .otg, .fodg)');
+    return roots.flatMap((root) => odfSlides({ nodes: [root] }).flatMap((page) => [`Page « ${page.name} »`, ...page.paragraphs]));
+  },
+};
+
+/** Texte d'une formule : annotation StarMath si présente, sinon texte des éléments MathML. */
+function formulaText(root: XmlElement): string {
+  let annotation: string | null = null;
+  const tokens: string[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      const local = c.name.replace(/^.*:/, '');
+      if (local === 'annotation' && annotation === null) annotation = innerText(c);
+      else if (['mi', 'mn', 'mo', 'mtext', 'ms'].includes(local)) tokens.push(innerText(c));
+      else visit(c);
+    }
+  };
+  visit(root);
+  return (annotation ?? tokens.join(' ')).trim();
+}
+
+export const formulaReader: DocumentReader = {
+  format: 'odf',
+  label: 'formules ODF',
+  extensions: ['.odf'],
+  declarations: declarationsOf('odf'),
+  paragraphs(file) {
+    const roots = odfParts(file, [ODF_FORMULA], 'une formule ODF (.odf)');
+    return roots.map(formulaText);
+  },
+};
+
+/* ------------------------------------------------------------------ Diagramme Visio */
+
+const VSDX_PAGE = /^visio\/pages\/page(\d+)\.xml$/;
+
+export const vsdxReader: DocumentReader = {
+  format: 'vsdx',
+  label: 'diagrammes Visio',
+  extensions: ['.vsdx'],
+  declarations: declarationsOf('vsdx'),
+  paragraphs(file) {
+    const invalid = invalidPackage('un diagramme Visio (.vsdx)');
+    const entries = readEntries(file, invalid, ['[Content_Types].xml']);
+    const pages = entries
+      .map((e) => ({ e, m: VSDX_PAGE.exec(e.name) }))
+      .filter((x) => x.m)
+      .sort((a, b) => Number(a.m![1]) - Number(b.m![1]));
+    if (pages.length === 0) throw invalid('aucune page (visio/pages/pageN.xml)');
+    const out: string[] = [];
+    for (const { e, m } of pages) {
+      out.push(`Page ${m![1]}`);
+      const visit = (x: XmlElement) => {
+        for (const c of elements(x)) {
+          const local = c.name.replace(/^.*:/, '');
+          if (local === 'Text') out.push(innerText(c).replace(/\r\n?/g, '\n').trim());
+          else visit(c);
+        }
+      };
+      visit(rootElement(parsePart(e, invalid)));
+    }
+    return out.filter((t) => t !== '');
+  },
+};
+
+export const READERS: readonly DocumentReader[] = [wordXmlReader, emlReader, odgReader, formulaReader, vsdxReader];
+
+export function readerFor(fileName: string): DocumentReader | undefined {
+  const lower = fileName.toLowerCase();
+  return READERS.find((r) => r.extensions.some((ext) => lower.endsWith(ext)));
+}
