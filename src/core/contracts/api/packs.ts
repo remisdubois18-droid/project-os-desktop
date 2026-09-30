@@ -48,13 +48,31 @@ export const packsParams = {
    * Importe par copie le pack lu au préalable (`checksum` vu à l'aperçu : refus si le fichier a changé). Une version
    * déjà présente à l'identique ne change rien ; présente avec un autre contenu : refus, sauf import sous `targetKey`.
    */
-  'packs.import': z.strictObject({ path: pathSchema, checksum: z.string().regex(/^[0-9a-f]{64}$/), targetKey: packKey.optional() }),
+  'packs.import': z
+    .strictObject({
+      path: pathSchema,
+      checksum: z.string().regex(/^[0-9a-f]{64}$/),
+      targetKey: packKey.optional(),
+      /**
+       * Import par l'installation d'une extension (mission 3 de G, contrat écrit dans la fiche G pour N) : provenance
+       * tracée ; une version présente avec un autre contenu est refusée (jamais de copie sous une autre clé).
+       */
+      via: z.strictObject({ extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).optional(),
+    })
+    .refine((p) => !(p.targetKey && p.via), { message: 'Une extension n’importe pas de copie sous une autre clé (targetKey et via ne se combinent pas).' }),
   /** Situation des modèles référencés par une version de pack dans l'espace (lecture seule de `documents.*`). */
   'packs.resolveTemplates': ref,
 } as const;
 
 /** Origine d'une version dans la bibliothèque : créée dans cet espace ou importée d'un fichier. */
 export type PackOrigin = 'created' | 'imported';
+
+/** Provenance d'une version de la bibliothèque (import par une extension). */
+export interface PackSource {
+  kind: 'extension';
+  extensionId: string;
+  extensionVersion: string;
+}
 
 export interface PackSummary {
   key: string;
@@ -65,6 +83,8 @@ export interface PackSummary {
   createdAt: string;
   checksum: string;
   origin: PackOrigin;
+  /** Provenance d'une version importée par une extension ; `null` sinon. */
+  source: PackSource | null;
   addedAt: string;
   addedBy: string;
   counts: { workflows: number; forms: number; templates: number };
@@ -80,7 +100,7 @@ export type PackFileState = 'absent' | 'identical' | 'conflict';
 
 export interface PackFilePreview {
   path: string;
-  pack: Omit<PackDetail, 'origin' | 'addedAt' | 'addedBy'>;
+  pack: Omit<PackDetail, 'origin' | 'addedAt' | 'addedBy' | 'source'>;
   state: PackFileState;
   stateMessage: string;
   /** Versions de même clé déjà présentes. */
