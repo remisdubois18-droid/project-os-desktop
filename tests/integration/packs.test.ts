@@ -189,6 +189,39 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     expect(proposed[0]).toMatchObject({ match: null, sameName: [expect.objectContaining({ templateId: homonym.id })] });
   });
 
+  it('mission 3 : import par une extension (contrat pour N) — provenance, identique, conflit refusé, sans copie', async () => {
+    await app.call('packs.create', baseCreate);
+    const file = join(env.root, 'pack.json');
+    await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file });
+    const via = { extensionId: 'ext.suivi', extensionVersion: '2.1.0' };
+    await switchTo('B');
+    const preview = await app.call('packs.read', { path: file });
+    expect(preview.state).toBe('absent');
+    const r = await app.call('packs.import', { path: file, checksum: preview.pack.checksum, via });
+    expect(r).toMatchObject({ created: true, detail: { origin: 'imported', source: { kind: 'extension', ...via } } });
+    const events = await app.call('history.list', { entityId: 'suivi_taches@1.0.0' });
+    const imported = events.find((e) => e.action === 'imported')!;
+    expect(imported.data).toMatchObject({ source: { kind: 'extension', ...via }, summary: expect.stringContaining('par l’extension « ext.suivi » version 2.1.0') });
+    // Réinstallation : identique, rien ne change ; provenance conservée après réouverture.
+    expect((await app.call('packs.import', { path: file, checksum: preview.pack.checksum, via })).created).toBe(false);
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'B') });
+    expect((await app.call('packs.list'))[0]).toMatchObject({ key: 'suivi_taches', source: { kind: 'extension', ...via } });
+    // Import sans extension : aucune provenance.
+    await switchTo('C');
+    expect((await app.call('packs.import', { path: file, checksum: preview.pack.checksum })).detail.source).toBeNull();
+    // Conflit : une extension ne remplace ni ne copie jamais.
+    await switchTo('D');
+    await app.call('methods.importDefinition', { definition: sourceMethod() });
+    await app.call('packs.create', { ...baseCreate, forms: [] });
+    await expect(app.call('packs.import', { path: file, checksum: preview.pack.checksum, via })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('l’extension « ext.suivi » ne la remplace pas'),
+    });
+    await expect(app.call('packs.import', { path: file, checksum: preview.pack.checksum, via, targetKey: 'copie' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('packs.list')).map((p) => p.key)).toEqual(['suivi_taches']);
+  });
+
   it('relance 2 (R1-G-5) : export d’une copie importée sous une autre clé, relu à l’identique', async () => {
     await app.call('packs.create', baseCreate);
     const file = join(env.root, 'pack.json');

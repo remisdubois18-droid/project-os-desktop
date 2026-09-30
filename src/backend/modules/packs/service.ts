@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
-import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
+import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSource, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { compareSemver } from '../../../core/domain/semver';
 import {
@@ -44,6 +44,7 @@ interface Row {
   origin: PackOrigin;
   added_at: string;
   added_by: string;
+  source: string | null;
 }
 
 function toDetail(r: Row): PackDetail {
@@ -57,6 +58,7 @@ function toDetail(r: Row): PackDetail {
     createdAt: r.created_at,
     checksum: r.checksum,
     origin: r.origin,
+    source: r.source ? (JSON.parse(r.source) as PackSource) : null,
     addedAt: r.added_at,
     addedBy: r.added_by,
     software: JSON.parse(r.software) as PackDetail['software'],
@@ -95,14 +97,14 @@ export class PacksService {
   }
 
   /** Enregistre une version (jamais de remplacement) et trace l'opération. */
-  private insert(pack: ElementPack, origin: PackOrigin, summaryText: string): PackDetail {
+  private insert(pack: ElementPack, origin: PackOrigin, summaryText: string, source: PackSource | null = null): PackDetail {
     this.s.tx(() => {
       if (this.row(pack.key, pack.version)) {
         throw new PosError('CONFLICT', `La version ${pack.version} du pack « ${pack.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou une autre clé.`);
       }
       this.s.db.run(
-        `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         pack.key,
         pack.version,
         pack.name,
@@ -115,13 +117,14 @@ export class PacksService {
         origin,
         this.s.now(),
         this.s.actor.name,
+        source ? JSON.stringify(source) : null,
       );
       this.s.record({
         projectId: null,
         entityKind: PACK_ENTITY,
         entityId: `${pack.key}@${pack.version}`,
         action: origin,
-        data: { checksum: pack.checksum, summary: summaryText },
+        data: source ? { checksum: pack.checksum, summary: summaryText, source } : { checksum: pack.checksum, summary: summaryText },
       });
     });
     return this.get(pack.key, pack.version);
@@ -251,7 +254,12 @@ export class PacksService {
     };
   }
 
-  import(p: { path: string; checksum: string; targetKey?: string | undefined }): { detail: PackDetail; created: boolean } {
+  import(p: {
+    path: string;
+    checksum: string;
+    targetKey?: string | undefined;
+    via?: { extensionId: string; extensionVersion: string } | undefined;
+  }): { detail: PackDetail; created: boolean } {
     const { abs, pack: read } = this.readFile(p.path);
     if (read.checksum !== p.checksum) throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
     // Copie sous une autre clé : l'enveloppe change, son empreinte est recalculée (elle couvre la clé, M2-G-6).
@@ -266,10 +274,17 @@ export class PacksService {
     const { state } = this.stateOf(pack);
     if (state === 'identical') return { detail: this.get(pack.key, pack.version), created: false };
     if (state === 'conflict') {
-      throw new PosError('CONFLICT', `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous une autre clé.`);
+      throw new PosError(
+        'CONFLICT',
+        p.via
+          ? `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
+          : `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous une autre clé.`,
+      );
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
-    return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} depuis ${abs}`), created: true };
+    const source: PackSource | null = p.via ? { kind: 'extension', extensionId: p.via.extensionId, extensionVersion: p.via.extensionVersion } : null;
+    const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion} (${abs})` : `depuis ${abs}`;
+    return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
   }
 
   /** Situation des modèles référencés : correspondance exacte par empreinte, sinon modèles de même nom (au choix). */

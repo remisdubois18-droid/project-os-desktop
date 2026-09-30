@@ -27,4 +27,11 @@ export const packsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'packs.0002_source',
+    description: 'Packs d’éléments : provenance d’une version importée par une extension (colonne facultative, rien de réécrit)',
+    up(db) {
+      db.exec(`ALTER TABLE packs_versions ADD COLUMN source TEXT;`);
+    },
+  },
 ];
