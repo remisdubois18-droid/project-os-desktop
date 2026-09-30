@@ -27,6 +27,38 @@
 - Les échelles, seuils et catégories proposés par défaut sont des **exemples** (validation métier par un humain).
 - Aucune règle propre à une organisation, aucune IA ni réseau.
 
+## Mission 3 (vague 7, R-39 ; LIV-20260930-1520-G) — pack d'éléments apporté par une extension, côté packs
+
+Mêmes fichiers attribués que la mission 2. Contenu : (1) LG6-1 (tests des mutations MG29, MG30) ; (2) fonction d'import
+de pack d'éléments réutilisable par l'installation des extensions (N fait le manifeste et l'installation, G la fonction).
+
+### Contrat pour N — import d'un pack d'éléments par une extension (proposé ; choix réversible, à revoir)
+
+Les modules ne s'importent pas entre eux : l'installation d'une extension appelle l'API par le dispatcher
+(`this.app.call`), comme elle le fait déjà pour `studio.readPack` / `studio.importPack`. La fonction réutilisable est
+donc le couple d'appels existant `packs.read` / `packs.import`, **étendu d'un paramètre facultatif `via`** :
+
+1. **Inspection** : `packs.read({ path })` → `PackFilePreview` (lecture sans exécution, empreinte vérifiée, taille bornée ;
+   `VALIDATION` si le fichier est altéré ou mal formé). `state` :
+   - `absent` : la version sera ajoutée à la bibliothèque (à côté des autres versions de la même clé) ;
+   - `identical` : déjà présente à l'identique, l'import ne change rien ;
+   - `conflict` : même clé et même version avec un autre contenu → **refus à traiter comme bloquant par N** (jamais de
+     remplacement ; pas de copie sous une autre clé depuis une extension).
+2. **Installation** : `packs.import({ path, checksum, via: { extensionId, extensionVersion } })` avec `checksum` =
+   `preview.pack.checksum` vu à l'inspection → `{ detail, created }` (`created: false` si identique). Erreurs :
+   `CONFLICT` si le fichier a changé depuis l'inspection ou si la version existe avec un autre contenu ; `VALIDATION`
+   si le pack est altéré. `targetKey` et `via` ne se combinent pas (`VALIDATION`).
+3. **Trace** : la version importée par une extension porte sa provenance (`PackSummary.source` =
+   `{ kind: 'extension', extensionId, extensionVersion }`, `null` sinon) et l'événement `element_pack` / `imported`
+   la cite dans son résumé (« … importé par l'extension « id » version … »). Colonne `source` ajoutée par la migration
+   `packs.0002_source` (nullable, rien de réécrit).
+4. **Désinstallation** : aucune fonction de retrait côté packs (règle R-15 : rien n'est retiré automatiquement) ; une
+   version de pack reste dans la bibliothèque après la désinstallation de l'extension, comme une méthode importée.
+5. **Accès** : cible espace (`projectId: null`), comme les autres méthodes `packs.*` ; appel imbriqué soumis aux droits
+   du compte courant.
+6. **Modèles référencés** : le pack ne transporte aucun fichier de modèle ; si l'extension apporte aussi le modèle
+   (contribution `template` de N), la référence se résout par empreinte après son import (`packs.resolveTemplates`).
+
 ## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — lancée le 2026-09-29 (LIV-20260929-0830-G)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 2.1 après la revue
@@ -310,6 +342,8 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   `REP-20260930-1255-R-38.md` lue). Les suites LG5-1 à LG5-4 étaient déjà poussées (`c74e415` et suivants, vérifiées :
   `npm run verify` et `npm run licenses` verts) ; fusion de `c35d348` (documentation seule). Rien d'autre à faire côté G
   en attendant la vérification et l'intégration par la coordination.
+- 2026-09-30 15:16 — G : **LIV-20260930-1520-G reçu** (mission 2 close ; mission 3). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`ae80dbc`). Contrat de l'import par extension écrit ci-dessus et poussé pour N.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
