@@ -3,8 +3,8 @@
  * chantier K en processus séparé depuis l'entrée empaquetée (`scripts/build-point.mjs`), jeton d'amorçage rendu une
  * seule fois, sauvegarde et restauration du dossier du point, reprise d'un dossier restauré.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
+import { newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
 import { PosError } from '../../src/core/contracts/errors';
 
 let build: string;
@@ -19,7 +20,7 @@ let root: string;
 const apps: BackendApp[] = [];
 
 beforeAll(() => {
-  build = mkdtempSync(join(tmpdir(), 'pos-point-build-'));
+  build = join(process.cwd(), 'dist', `test-point-hosting-${process.pid}`);
   execFileSync(process.execPath, ['scripts/build-point.mjs', join(build, 'point')], { stdio: 'pipe' });
   process.env.POS_POINT_ENTRY = join(build, 'point', 'point.js');
 }, 120_000);
@@ -201,7 +202,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     root = mkdtempSync(join(tmpdir(), 'pos-hosting-c-'));
     const { a } = await teamApp();
     await a.call('hosting.createLocal', { directory: join(root, 'point') });
-    const pid = Number(readFileSync(join(root, 'point', 'point-admin.lock'), 'utf8'));
+    const pid = (JSON.parse(readFileSync(join(root, 'point', 'point-admin.lock'), 'utf8')) as { pid: number }).pid;
     process.kill(pid, 'SIGKILL');
     for (let i = 0; i < 50 && (await a.call('hosting.localStatus')).state === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
     const s = await a.call('hosting.localStatus');
@@ -228,6 +229,77 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(await code(a.call('hosting.startLocal'))).toBe('NOT_FOUND');
     expect((await a.call('hosting.renewBootstrapToken', { confirm: true })).status.bootstrapToken).toBe('memory');
     expect((await a.call('hosting.startLocal')).state).toBe('running');
+  }, 120_000);
+
+  it('verrou d’un processus étranger : jamais signalé ; périmé, il n’empêche ni le démarrage ni la sauvegarde (MC10-O-1)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'pos-hosting-e-'));
+    const { a } = await teamApp();
+    const dir = join(root, 'point');
+    await a.call('hosting.createLocal', { directory: dir });
+    await a.call('hosting.stopLocal');
+    const foreign = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' });
+    const exited = new Promise((r) => foreign.on('exit', r));
+    try {
+      const lock = join(dir, 'point-admin.lock');
+      // Verrou frais d'un processus étranger (pid réattribué) : « en marche » au plus STALE_MS, mais jamais tué.
+      writeFileSync(lock, JSON.stringify({ pid: foreign.pid, nonce: newLockNonce(), startedAt: '' }));
+      expect((await a.call('hosting.localStatus')).state).toBe('running');
+      expect((await a.call('hosting.stopLocal')).state).toBe('stopped');
+      expect(foreign.exitCode).toBeNull();
+      // Verrou périmé : ignoré ; démarrage et sauvegarde possibles ; l'étranger vit toujours.
+      writeFileSync(lock, JSON.stringify({ pid: foreign.pid, nonce: newLockNonce(), startedAt: '' }));
+      const old = new Date(Date.now() - STALE_MS - 5_000);
+      utimesSync(lock, old, old);
+      expect((await a.call('hosting.localStatus')).state).toBe('stopped');
+      expect((await a.call('hosting.backupPoint', { destination: join(root, 'p.zip') })).files).toBeGreaterThan(0);
+      expect((await a.call('hosting.startLocal')).state).toBe('running');
+      await a.call('hosting.stopLocal');
+      expect(foreign.exitCode).toBeNull();
+      expect(foreign.signalCode).toBeNull();
+    } finally {
+      foreign.kill('SIGKILL');
+      await exited;
+    }
+  }, 120_000);
+
+  it('chemins sur le chemin réel : jamais dans l’espace ouvert, remplacement réservé à une archive de point (MC10-O-2)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'pos-hosting-f-'));
+    const { a } = await teamApp();
+    const ws = join(root, 'espaces', 'Camille');
+    symlinkSync(join(ws, 'files'), join(root, 'lien-espace'));
+    expect(await code(a.call('hosting.createLocal', { directory: join(root, 'lien-espace', 'point') }))).toBe('VALIDATION');
+    const dir = join(root, 'point');
+    await a.call('hosting.createLocal', { directory: dir });
+    // État initial conservé dans le dossier du point (chemin réel inscrit au journal, MC10-O-6).
+    expect(existsSync(join(dir, 'etat-initial.posbackup'))).toBe(true);
+    await a.call('hosting.stopLocal');
+    const base = readFileSync(join(ws, 'workspace.sqlite'));
+    expect(await code(a.call('hosting.backupPoint', { destination: join(ws, 'workspace.sqlite'), overwrite: true }))).toBe('VALIDATION');
+    expect(await code(a.call('hosting.backupPoint', { destination: join(ws, 'files', 'p.zip') }))).toBe('VALIDATION');
+    expect(await code(a.call('hosting.backupPoint', { destination: join(root, 'lien-espace', 'p.zip') }))).toBe('VALIDATION');
+    expect(readFileSync(join(ws, 'workspace.sqlite')).equals(base)).toBe(true);
+    writeFileSync(join(root, 'autre.txt'), 'garder');
+    expect(await code(a.call('hosting.backupPoint', { destination: join(root, 'autre.txt'), overwrite: true }))).toBe('VALIDATION');
+    expect(readFileSync(join(root, 'autre.txt'), 'utf8')).toBe('garder');
+    await a.call('hosting.backupPoint', { destination: join(root, 'p.zip') });
+    expect(await code(a.call('hosting.restorePoint', { path: join(root, 'p.zip'), directory: join(ws, 'files', 'restaure') }))).toBe('VALIDATION');
+    expect(await code(a.call('hosting.restorePoint', { path: join(root, 'p.zip'), directory: join(root, 'lien-espace', 'restaure') }))).toBe('VALIDATION');
+  }, 120_000);
+
+  it.skipIf(process.platform !== 'linux')('processus du point : jeton jamais dans la ligne de commande ; variables transmises exactement listées (MC10-O-3)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'pos-hosting-g-'));
+    const { a } = await teamApp();
+    const dir = join(root, 'point');
+    const { bootstrapToken } = await a.call('hosting.createLocal', { directory: dir });
+    await a.call('hosting.stopLocal');
+    await a.call('hosting.startLocal');
+    const pid = (JSON.parse(readFileSync(join(dir, 'point-admin.lock'), 'utf8')) as { pid: number }).pid;
+    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+    expect(cmdline).not.toContain(bootstrapToken);
+    const env = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean).map((l) => l.slice(0, l.indexOf('=')));
+    const copied = ['SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG'].filter((k) => process.env[k]);
+    const expected = ['PATH', 'POS_SYNC_TOKEN', 'POS_SYNC_HOST', 'POS_SYNC_PORT', 'POS_SYNC_DATA', 'POS_POINT_PARENT', ...copied, ...(process.versions.electron ? ['ELECTRON_RUN_AS_NODE'] : [])];
+    expect(env.sort()).toEqual(expected.sort());
   }, 120_000);
 
   const hasOpenssl = spawnSync('openssl', ['version']).status === 0;

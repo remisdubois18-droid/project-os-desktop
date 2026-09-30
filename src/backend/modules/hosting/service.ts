@@ -5,14 +5,16 @@
  * dans une table propre au poste ; un point par espace et par poste.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import type { HostingBootstrapResult, HostingLocalPoint, HostingLocalState, HostingLocalStatus, HostingPointArchive } from '../../../core/contracts/api/hosting';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { LOCAL_TESTED_LABEL } from '../../../core/providers/status';
-import { assertPointStopped, backupPointDirectory, POINT_LOCK, pointLockPid, restorePointDirectory } from '../../point-admin/archive';
+import { assertPointStopped, backupPointDirectory, restorePointDirectory } from '../../point-admin/archive';
+import { heldPointLock, POINT_LOCK, POINT_STOP, requestPointStop } from '../../point-admin/lock';
+import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { checkCertificatePair } from '../../point-admin/certificate';
 import { defaultPointEntry, LocalPointProcess } from '../../point-admin/process';
 import type { ModuleContext } from '../types';
@@ -55,10 +57,10 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const secretKey = (pointId: string) => `hosting/bootstrap-${pointId}`;
 const newToken = () => randomBytes(32).toString('base64url');
 
-const inside = (parent: string, child: string) => {
-  const r = relative(resolve(parent), resolve(child));
-  return r === '' || (!r.startsWith('..') && !isAbsolute(r));
-};
+/** Chemins réels, liens symboliques résolus (règle commune EC-32 ; revue MC10-O-2). */
+const inside = (parent: string, child: string) => isWithinDirectory(parent, child);
+/** Archive de l'état initial, gardée dans le dossier du point (chemin réel inscrit au journal, MC10-O-6). */
+const INITIAL_ARCHIVE = 'etat-initial.posbackup';
 
 function urlOf(row: PointRow): string | null {
   if (row.port === null) return null;
@@ -132,7 +134,7 @@ export class HostingService {
       if (r && r.proc.running) {
         state = r.state;
         startedAt = r.startedAt;
-      } else if (pointLockPid(row.directory) !== null) {
+      } else if (heldPointLock(row.directory)) {
         state = 'running';
       } else {
         state = lastErrors.has(row.id) ? 'failed' : 'stopped';
@@ -204,7 +206,7 @@ export class HostingService {
     let existing = false;
     if (existsSync(directory)) {
       if (!statSync(directory).isDirectory()) throw new PosError('VALIDATION', 'Le chemin du point n’est pas un dossier.');
-      const entries = readdirSync(directory).filter((e) => e !== POINT_LOCK);
+      const entries = readdirSync(directory).filter((e) => e !== POINT_LOCK && e !== POINT_STOP);
       if (entries.includes('espace')) {
         existing = true;
         const { readManifest } = await import('../../workspace/layout');
@@ -216,7 +218,7 @@ export class HostingService {
         }
         if (id !== session.info.id) throw new PosError('VALIDATION', 'Ce dossier est le point d’un autre espace.');
         assertPointStopped(directory);
-      } else if (entries.some((e) => e !== 'reglages' && e !== 'jetons-des-comptes.json')) {
+      } else if (entries.some((e) => e !== 'reglages' && e !== 'jetons-des-comptes.json' && e !== INITIAL_ARCHIVE)) {
         throw new PosError('VALIDATION', 'Le dossier du point doit être vide, absent, ou le dossier d’un point existant.');
       }
     }
@@ -229,14 +231,13 @@ export class HostingService {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, directory, host, p.port ?? 0, sha ? 1 : 0, p.certificatePath ?? null, p.keyPath ?? null, sha, session.now(), session.actor.name,
     );
-    let archiveDir: string | null = null;
     try {
       let archive: string | undefined;
       if (!existing) {
         mkdirSync(directory, { recursive: true });
-        archiveDir = mkdtempSync(join(tmpdir(), 'pos-point-'));
-        archive = join(archiveDir, 'etat-initial.posbackup');
-        await this.ctx.app.call('backup.create', { destination: archive });
+        // État initial conservé dans le dossier du point : l'événement « sauvegarde créée » désigne un fichier réel.
+        archive = join(directory, INITIAL_ARCHIVE);
+        if (!existsSync(archive)) await this.ctx.app.call('backup.create', { destination: archive });
       }
       await this.launch(this.requireRow(), token, archive);
     } catch (e) {
@@ -245,8 +246,6 @@ export class HostingService {
       this.dropToken(id);
       lastErrors.delete(id);
       throw e;
-    } finally {
-      if (archiveDir) rmSync(archiveDir, { recursive: true, force: true });
     }
     return { status: this.status(), bootstrapToken: token };
   }
@@ -290,7 +289,7 @@ export class HostingService {
     this.requireAvailable();
     const row = this.requireRow();
     const r = processes.get(row.id);
-    if (r?.proc.running || pointLockPid(row.directory) !== null) throw new PosError('CONFLICT', 'Le point est déjà en marche.');
+    if (r?.proc.running || heldPointLock(row.directory)) throw new PosError('CONFLICT', 'Le point est déjà en marche.');
     const token = this.readToken(row.id);
     if (!token) throw new PosError('NOT_FOUND', 'Jeton d’amorçage absent de ce poste (coffre sans chiffrement : il n’est gardé que pendant la session de l’application) : renouvelez-le.');
     if (row.certificate_path && row.key_path) {
@@ -312,16 +311,13 @@ export class HostingService {
       await r.proc.stop();
       processes.delete(row.id);
     } else {
-      // Point lancé par une autre instance de l'application (verrou vivant) : signal d'arrêt.
-      const pid = pointLockPid(row.directory);
-      if (pid !== null) {
-        try {
-          process.kill(pid, 'SIGTERM');
-        } catch {
-          throw new PosError('FORBIDDEN', 'Le point en marche n’a pas pu être arrêté depuis ce poste.');
-        }
-        for (let i = 0; i < 100 && pointLockPid(row.directory) !== null; i++) await new Promise((res) => setTimeout(res, 100));
-        if (pointLockPid(row.directory) !== null) throw new PosError('CONFLICT', 'Le point ne s’est pas arrêté dans le délai prévu.');
+      // Point lancé par une autre instance de l'application : demande d'arrêt portant le nonce du verrou, jamais un
+      // signal à un pid lu sur le disque (MC10-O-1).
+      const lock = heldPointLock(row.directory);
+      if (lock) {
+        requestPointStop(row.directory, lock.nonce);
+        for (let i = 0; i < 200 && heldPointLock(row.directory)?.nonce === lock.nonce; i++) await new Promise((res) => setTimeout(res, 100));
+        if (heldPointLock(row.directory)?.nonce === lock.nonce) throw new PosError('CONFLICT', 'Le point ne s’est pas arrêté dans le délai prévu.');
       }
     }
     lastErrors.delete(row.id);
@@ -353,11 +349,13 @@ export class HostingService {
     this.ctx.requireSession();
     const row = this.requireRow();
     this.requireStopped(row);
+    refuseInsideDirectory(this.ctx.requireSession().info.directory, p.destination, 'L’archive du point');
     return backupPointDirectory(row.directory, p.destination, p.overwrite ? { overwrite: true } : {});
   }
 
   async restorePoint(p: { path: string; directory: string }): Promise<HostingPointArchive> {
-    this.ctx.requireSession();
+    const session = this.ctx.requireSession();
+    refuseInsideDirectory(session.info.directory, p.directory, 'Le dossier restauré du point');
     return restorePointDirectory(p.path, p.directory);
   }
 }

@@ -17,12 +17,13 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, rea
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { StreamZipReader, StreamZipWriter } from '../modules/backup/stream-zip';
+import { isWithinDirectory } from '../util/paths';
+import { heldPointLock, POINT_LOCK, POINT_STOP } from './lock';
 
 export const POINT_BACKUP_FORMAT = 'project-os/point-backup';
 export const POINT_BACKUP_VERSION = 1;
 export const POINT_MANIFEST = 'project-os-point.json';
-/** Verrou de lancement écrit par le lanceur du point (`launcher.ts`) : pid du processus. */
-export const POINT_LOCK = 'point-admin.lock';
+export { POINT_LOCK, POINT_STOP } from './lock';
 
 export interface PointArchiveSummary {
   files: number;
@@ -43,23 +44,8 @@ interface PointManifest {
   files: ManifestFile[];
 }
 
-/** Vrai si un processus vivant tient le verrou de lancement du dossier du point. */
-export function pointLockPid(directory: string): number | null {
-  const lock = join(directory, POINT_LOCK);
-  if (!existsSync(lock)) return null;
-  const pid = Number(readFileSync(lock, 'utf8').trim());
-  if (!Number.isInteger(pid) || pid <= 0) return null;
-  try {
-    process.kill(pid, 0);
-    return pid;
-  } catch (e) {
-    // EPERM : le processus existe mais appartient à un autre utilisateur.
-    return (e as NodeJS.ErrnoException).code === 'EPERM' ? pid : null;
-  }
-}
-
 export function assertPointStopped(directory: string): void {
-  if (pointLockPid(directory) !== null) {
+  if (heldPointLock(directory)) {
     throw new PosError('CONFLICT', 'Le point de synchronisation est en marche : arrêtez-le avant de sauvegarder ou de modifier son dossier.');
   }
 }
@@ -75,7 +61,7 @@ function listFiles(root: string): { name: string; path: string; size: number; mt
       if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le dossier du point contient un lien symbolique : sauvegarde refusée.', { entry: name });
       if (st.isDirectory()) walk(path);
       else if (st.isFile()) {
-        if (name === POINT_LOCK) continue;
+        if (name === POINT_LOCK || name === POINT_STOP) continue;
         out.push({ name, path, size: st.size, mtime: st.mtime });
       }
     }
@@ -84,10 +70,8 @@ function listFiles(root: string): { name: string; path: string; size: number; mt
   return out;
 }
 
-const inside = (parent: string, child: string) => {
-  const r = relative(resolve(parent), resolve(child));
-  return r === '' || (!r.startsWith('..') && !isAbsolute(r));
-};
+/** Chemins réels (liens résolus, EC-32 ; revue MC10-O-2). */
+const inside = (parent: string, child: string) => isWithinDirectory(parent, child);
 
 const yieldLoop = () => new Promise<void>((r) => setImmediate(r));
 
@@ -100,7 +84,11 @@ export async function backupPointDirectory(directory: string, destination: strin
   if (!existsSync(directory) || !statSync(directory).isDirectory()) throw new PosError('NOT_FOUND', 'Le dossier du point est introuvable.');
   if (!existsSync(join(directory, 'espace'))) throw new PosError('VALIDATION', 'Ce dossier n’est pas le dossier d’un point de synchronisation (aucun espace du point).');
   if (inside(directory, destination)) throw new PosError('VALIDATION', 'L’archive doit être enregistrée hors du dossier du point.');
-  if (existsSync(destination) && !opts.overwrite) throw new PosError('CONFLICT', 'Un fichier existe déjà à cet emplacement.');
+  if (existsSync(destination)) {
+    if (!opts.overwrite) throw new PosError('CONFLICT', 'Un fichier existe déjà à cet emplacement.');
+    // Remplacement réservé à une archive de point (MC10-O-2) : jamais une base, un document ou un autre fichier.
+    if (!(await isPointArchive(destination))) throw new PosError('VALIDATION', 'Le fichier existant n’est pas une sauvegarde de dossier de point : il n’est pas remplacé.');
+  }
   assertPointStopped(directory);
 
   const files = listFiles(directory);
@@ -125,12 +113,14 @@ export async function backupPointDirectory(directory: string, destination: strin
     rmSync(tmp, { force: true });
     throw e;
   }
-  // Point relancé pendant la copie : l'archive ne serait pas cohérente.
-  if (pointLockPid(directory) !== null) {
+  try {
+    // Point relancé pendant la copie : l'archive ne serait pas cohérente.
+    if (heldPointLock(directory)) throw new PosError('CONFLICT', 'Le point a été démarré pendant la sauvegarde : archive abandonnée, recommencez point arrêté.');
+    renameSync(tmp, destination);
+  } catch (e) {
     rmSync(tmp, { force: true });
-    throw new PosError('CONFLICT', 'Le point a été démarré pendant la sauvegarde : archive abandonnée, recommencez point arrêté.');
+    throw e;
   }
-  renameSync(tmp, destination);
   return { files: files.length, bytes, sha256: sha256File(destination) };
 }
 
@@ -144,6 +134,17 @@ function sha256File(path: string): string {
 function safeEntryName(name: string): boolean {
   if (!name || name.length > 1024 || name.startsWith('/') || name.includes('\\') || /[\u0000-\u001f:]/.test(name)) return false;
   return name.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
+/** Vrai si `path` est une sauvegarde de dossier de point lisible (manifeste reconnu). */
+export async function isPointArchive(path: string): Promise<boolean> {
+  try {
+    if (!statSync(path).isFile()) return false;
+    await readManifest(StreamZipReader.open(path));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readManifest(reader: StreamZipReader): Promise<PointManifest> {

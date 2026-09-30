@@ -18,10 +18,13 @@ let dist: string;
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'pos-point-pkg-'));
-  dist = join(root, 'dist-point');
+  dist = join(process.cwd(), 'dist', `test-point-package-${process.pid}`);
   execFileSync(process.execPath, ['scripts/build-point.mjs', dist], { stdio: 'pipe' });
 }, 120_000);
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+  rmSync(dist, { recursive: true, force: true });
+});
 
 const admin = (...args: string[]) => spawnSync(process.execPath, [join(dist, 'point-admin.js'), ...args], { encoding: 'utf8' });
 
@@ -73,7 +76,7 @@ describe('entrée empaquetée du point', () => {
     const data = join(root, 'point');
     const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: join(root, 'etat-initial.posbackup') });
     const port = await p.port;
-    expect(Number(readFileSync(join(data, 'point-admin.lock'), 'utf8'))).toBe(p.child.pid);
+    expect(JSON.parse(readFileSync(join(data, 'point-admin.lock'), 'utf8'))).toMatchObject({ pid: p.child.pid, nonce: expect.stringMatching(/^[0-9a-f]{32}$/) });
     const health = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
     expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
     // Second point sur le même dossier : refusé.
@@ -108,6 +111,13 @@ describe('entrée empaquetée du point', () => {
     expect(admin('empreinte', join(out, 'point.crt')).stdout.trim()).toBe(printed);
     const text = execFileSync('openssl', ['x509', '-in', join(out, 'point.crt'), '-noout', '-text'], { encoding: 'utf8' });
     expect(text).toContain('DNS:point.exemple');
+  });
+
+  it('build-point.mjs : cible hors de dist/ refusée, rien de supprimé (MC10-O-8)', () => {
+    const r = spawnSync(process.execPath, ['scripts/build-point.mjs', root], { encoding: 'utf8' });
+    expect(r.status).toBe(64);
+    expect(existsSync(join(root, 'point'))).toBe(true);
+    expect(spawnSync(process.execPath, ['scripts/build-point.mjs', 'dist'], { encoding: 'utf8' }).status).toBe(64);
   });
 
   it('exemples de deploy/point : seulement des variables lues par le point, entrée point.js', () => {
