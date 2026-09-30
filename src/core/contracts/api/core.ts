@@ -171,6 +171,16 @@ export const coreParams = {
     phaseKey: z.string().min(1),
     plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
   }),
+  /**
+   * Attribue (ou retire avec `person: null`) un rôle de projet de la méthode (ADR-R7, chantier R) : information
+   * seulement, aucun droit donné ni retiré ; tracé dans l'historique du projet.
+   */
+  'phases.assignRole': z.strictObject({
+    projectId: idSchema,
+    roleKey: z.string().min(1).max(64),
+    person: shortText(200).nullable(),
+    accountId: idSchema.nullable().optional(),
+  }),
   /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
   'projects.revertMigration': z.strictObject({ id: idSchema, rev: revSchema, migrationId: idSchema }),
 
@@ -321,6 +331,7 @@ export interface CoreResults {
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;
   'phases.plan': PhaseOverview;
+  'phases.assignRole': PhaseOverview;
   'items.list': Item[];
   'items.get': Item;
   'items.create': Item;
