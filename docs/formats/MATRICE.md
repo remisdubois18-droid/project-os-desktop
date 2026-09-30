@@ -512,11 +512,10 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 ### Message électronique (.msg, .eml) — Documents
 
-- Importer : couvert F1 — message électronique `.eml` (MIME) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:import`)
-- Prévisualiser : couvert F1 — expéditeur, destinataires, date, objet, texte du message (`text/plain`, sinon HTML réduit à son texte) et liste des pièces jointes — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:preview`)
+- Importer : couvert F1 — message électronique `.eml` (MIME) ou Outlook `.msg` (fichier composé OLE) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:import`)
+- Prévisualiser : couvert F1 — expéditeur, destinataires, date, objet, texte du message (texte brut, sinon HTML réduit à son texte) et liste des pièces jointes — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.msg` (format binaire d’Outlook) : à faire (importé comme pièce, sans texte cherchable ni aperçu).
-- Limite : Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; 16 niveaux de parties imbriquées et 1 000 parties au plus.
+- Limite : Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; `.eml` : 16 niveaux de parties imbriquées et 1 000 parties au plus ; `.msg` : fichier composé lu en lecture seule (chaînes de secteurs contrôlées, 100 000 entrées de répertoire au plus), corps RTF compressé seul non lu.
 
 ### Agenda (iCalendar) (.ics) — Connecteurs
 

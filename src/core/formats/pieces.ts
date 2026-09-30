@@ -27,9 +27,8 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
   piece('wordxml', 'document XML Word 2003 (racine `w:wordDocument`)', 'texte des paragraphes du corps (tabulations et sauts de ligne compris)', [
     'Un fichier `.xml` qui n’est pas un document Word 2003 est refusé à l’aperçu avec une explication (importé sans texte cherchable).',
   ]),
-  piece('msg', 'message électronique `.eml` (MIME)', 'expéditeur, destinataires, date, objet, texte du message (`text/plain`, sinon HTML réduit à son texte) et liste des pièces jointes', [
-    '`.msg` (format binaire d’Outlook) : à faire (importé comme pièce, sans texte cherchable ni aperçu).',
-    'Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; 16 niveaux de parties imbriquées et 1 000 parties au plus.',
+  piece('msg', 'message électronique `.eml` (MIME) ou Outlook `.msg` (fichier composé OLE)', 'expéditeur, destinataires, date, objet, texte du message (texte brut, sinon HTML réduit à son texte) et liste des pièces jointes', [
+    'Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; `.eml` : 16 niveaux de parties imbriquées et 1 000 parties au plus ; `.msg` : fichier composé lu en lecture seule (chaînes de secteurs contrôlées, 100 000 entrées de répertoire au plus), corps RTF compressé seul non lu.',
   ]),
   piece('odg', 'dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`)', 'texte de chaque page (cadres, formes, tableaux)', ['Export (copie, PDF) : à faire.']),
   piece('odf', 'formule ODF', 'texte de la formule (annotation StarMath, sinon texte des éléments MathML)', []),

@@ -5,7 +5,8 @@
  * paquets `package.ts`, moteur ODF `odf.ts`) ; aucun fichier n'est modifié, aucun contenu n'est exécuté.
  *
  * - XML Word 2003 (`.xml`, racine `w:wordDocument`) ; tout autre `.xml` est refusé avec une explication ;
- * - message électronique `.eml` (MIME, `core/documents/mail.ts`) ; `.msg` (format binaire d'Outlook) : à faire ;
+ * - message électronique `.eml` (MIME, `core/documents/mail.ts`) ou Outlook `.msg` (fichier composé OLE,
+ *   `core/documents/{cfb,msg}.ts`) ;
  * - dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) : texte de chaque page ;
  * - formule ODF (`.odf`) : texte de la formule (annotation StarMath, sinon texte MathML) ;
  * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire.
@@ -14,6 +15,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { mailParagraphs, parseMail } from '../../../core/documents/mail';
+import { parseMsg } from '../../../core/documents/msg';
 import { FLAT_ROOT, odfSlides } from '../../../core/documents/odf';
 import { attr, elements, innerText, rootElement, type XmlElement } from '../../../core/documents/xml';
 import { PIECES_FORMATS } from '../../../core/formats/pieces';
@@ -98,10 +100,11 @@ export const wordXmlReader: DocumentReader = {
 export const emlReader: DocumentReader = {
   format: 'msg',
   label: 'messages électroniques',
-  extensions: ['.eml'],
+  extensions: ['.eml', '.msg'],
   declarations: declarationsOf('msg'),
   paragraphs(file) {
-    return mailParagraphs(parseMail(readBounded(file)));
+    const bytes = readBounded(file);
+    return mailParagraphs(extname(file).toLowerCase() === '.msg' ? parseMsg(bytes) : parseMail(bytes));
   },
 };
 

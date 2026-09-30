@@ -394,7 +394,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion ; (5) FMT-6 (part de L) : `.xml` Word 2003, `.eml` (clé `msg`), `.odg`/`.otg`/`.fodg`, `.odf`, `.vsdx` importés comme pièce (import F1, aperçu F1) ; contrat : `documents.previewFile` ; registre : `src/backend/modules/documents/readers.ts`, `src/core/documents/{mail,rtf}.ts`, `src/core/formats/pieces.ts`, `src/renderer/features/documents/PreviewFileAction.tsx`. »
+- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion ; (5) FMT-6 (part de L) : `.xml` Word 2003, `.eml` et `.msg` (clé `msg`), `.odg`/`.otg`/`.fodg`, `.odf`, `.vsdx` importés comme pièce (import F1, aperçu F1) ; contrat : `documents.previewFile` ; registre : `src/backend/modules/documents/readers.ts`, `src/core/documents/{mail,msg,cfb,rtf}.ts`, `src/core/formats/pieces.ts`, `src/renderer/features/documents/PreviewFileAction.tsx`. »
 - Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
 - Options : report à l'intégration (recommandé) ; report différé.
 - Bloqué : rien.
@@ -1354,4 +1354,43 @@ recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC
 - FMT-5 : binaires anciens par conversion, `.rtf` natif ; `npm run verify` : sortie 0 (1 926 tests, 8 ignorés ; e2e 77).
 - FMT-6 (part de L) : lecteurs en lecture seule (XML Word 2003, `.eml`, dessin et formule ODF, `.vsdx`) et
   `documents.previewFile`.
+- `.msg` (Outlook) lu par un lecteur de fichier composé OLE (`src/core/documents/{cfb,msg}.ts`).
+
+### 2026-09-30T16:24Z — Mission 4 : compte rendu d'étape
+
+**UC** : UC-23 à UC-28, UC-40. Commits : `213e962` (FMT-4), `7f21fd8` (FMT-5), `bb3174b` et le présent commit (FMT-6).
+Aucune migration (colonne `format` libre) ; aucune dépendance nouvelle ; LibreOffice appelé comme programme séparé
+déjà installé, jamais fourni (aucune obligation de licence sur le code du produit).
+
+- **FMT-4** : convertisseur facultatif (`converter.ts` : détection par `PROJECT_OS_CONVERTER`, `PATH`, chemins usuels ;
+  conversion témoin par famille ; exécution isolée : copie, profil jetable sans macros, délai 120 s, taille bornée,
+  dossier temporaire supprimé) ; `documents.converterStatus`, `documents.exportPdf` (version de document → PDF hors de
+  l'espace, en-tête contrôlé) ; écran « Formats pris en charge » : état du convertisseur ; action « Exporter en PDF… ».
+  Matrice : état « couvert Fn avec convertisseur ». Constaté ici : LibreOffice 24.2.7.2 trouvé, **incomplet** (conversion
+  témoin en échec pour les trois familles : Writer, Calc, Impress absents).
+- **FMT-5** : `.rtf` lu et écrit **nativement** (moteur `core/documents/rtf.ts`, import F3, aperçu F1, génération F3,
+  export F3, relecture par signets) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par
+  conversion en OOXML (modèle, version, document ; trace « Converti depuis … »).
+- **FMT-6 (part de L)** : lecteurs en lecture seule (`readers.ts`) : XML Word 2003, `.eml` et `.msg`, dessin ODF
+  (`.odg`, `.otg`, `.fodg`), formule ODF, `.vsdx` : importés comme pièce, texte cherchable, aperçu (import F1, aperçu
+  F1) ; `documents.previewFile` et action « Aperçu du texte » de toute version.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 163 fichiers (1 ignoré), **1 942 tests** (8 ignorés), e2e **78** (1 ignoré). Essais : `formats-conversion`,
+`formats-rtf`, `formats-pieces` (unitaires) ; `formats-pdf`, `formats-binaires`, `formats-rtf`, `formats-pieces`
+(API) ; e2e `documents-pdf`, `documents-pieces`, `formats`.
+
+**Limites** :
+- Conversion réelle (PDF, binaires anciens) non vérifiée ici : chaîne prouvée avec un convertisseur simulé et sans
+  convertisseur ; effet des réglages du profil jetable (macros, liens) non vérifié ; recette avec un LibreOffice complet.
+- Aperçu fidèle par PDF (FMT-4) : à faire (affichage du PDF dans l'application : réglage de la fenêtre Electron, fichier
+  de la coordination) ; export vers les formats binaires d'origine : à faire ; original d'un binaire converti non gardé.
+- `.rtf` : zones de texte et formes non lues ; conservation des signets `pos:…` par Word et LibreOffice : recette.
+- `.mpp`/`.mpx` (aperçu, export XML) : en attente de l'intégration de la lecture unique de R (`src/core/imports/{mpx,mspdi}.ts`,
+  présente seulement sur la branche de R) ; `.one`, `.pub`, `.vsd`, export `.odg`, aperçu fidèle et export du graphe en
+  `.vsdx` : à faire.
+- Variantes `fileRef` des documents : après les contrats de C5 (coordination).
+- Ouverture réelle dans Word, Excel, PowerPoint, Outlook, Visio, LibreOffice : recette Windows.
+
+**Questions** : L-9 (précisions d'accès, K), L-10 (reports à l'intégration) ; EC-51 (coordination).
 
