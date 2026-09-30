@@ -14,6 +14,8 @@ import { excelSerial, writeXlsx } from '../imports/xlsx-builder';
 import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, odtEntries, OTP_TYPE, OTS_TYPE, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
 import { flatImage, writeFlat } from './flat-builder';
 import { POTX_MAIN, PPSX_MAIN, pptxEntries } from './pptx-builder';
+import { writeEml, writeFodg, writeFormula, writeMsg, writeOdg, writeVsdx, writeWord2003 } from './pieces-builder';
+import { rtfDocument, rtfNoteBody, writeRtf } from './rtf-builder';
 
 export const CORPUS_DIR = join(__dirname);
 
@@ -268,6 +270,8 @@ export const CORPUS: readonly CorpusFile[] = [
     file: 'presentation/note.odp',
     format: 'odp',
     kind: 'valid',
+    // Mission 4 : aucun signet dans une présentation ODF (LibreOffice Impress refuse de l'ouvrir), pas de relecture.
+    readsBack: false,
     description: 'Présentation ODF (comme LibreOffice Impress) : cadres de titre et de plan, emplacement découpé en portées, tableau à ligne répétée, notes de l’orateur, page maîtresse, métadonnées identifiantes',
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { type: ODP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),
@@ -276,6 +280,8 @@ export const CORPUS: readonly CorpusFile[] = [
     file: 'presentation/note.otp',
     format: 'odp',
     kind: 'valid',
+    // Mission 4 : aucun signet dans une présentation ODF (LibreOffice Impress refuse de l'ouvrir), pas de relecture.
+    readsBack: false,
     description: 'Modèle de présentation ODF : même contenu que note.odp',
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { type: OTP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),
@@ -331,6 +337,41 @@ export const CORPUS: readonly CorpusFile[] = [
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeFlat(p, { meta: IDENTIFYING_META, content: contentXml(`${noteBody()}<text:p>${flatImage('Logo', PNG_1X1.toString('base64'))}</text:p>`) }),
   },
+  // Mission 4 de L (FMT-5) : texte enrichi, moteur natif.
+  {
+    file: 'texte/note.rtf',
+    format: 'rtf',
+    kind: 'valid',
+    description: 'Texte enrichi dans la forme de Word : en-tête, emplacement coupé par un identifiant de révision, mise en forme dans un emplacement, tableau à ligne répétée, image, accents (\\\'hh, \\uN), bloc \\info identifiant',
+    identifying: ['Auteur', 'Dernière modification par', 'Responsable', 'Société'],
+    build: (p) => writeRtf(p),
+  },
+  {
+    file: 'texte/objet.rtf',
+    format: 'rtf',
+    kind: 'active',
+    description: 'Texte enrichi avec un objet incorporé (\\object\\objemb, données \\objdata), un objet lié mis à jour à l’ouverture et un champ INCLUDEPICTURE vers une adresse externe',
+    activeContent: [
+      'Objet incorporé (RTF, \\objemb) : il peut contenir un programme ou un autre fichier.',
+      'Objet lié (RTF, \\objautlink) : ressource externe chargée ou mise à jour à l’ouverture.',
+      'Ressource externe chargée à l’ouverture (champ INCLUDEPICTURE : http://exemple.invalid/suivi.png).',
+    ],
+    build: (p) =>
+      writeRtf(
+        p,
+        rtfDocument(
+          `${rtfNoteBody()}\n\\pard\\plain {\\object\\objemb\\objw100\\objh100{\\*\\objclass Package}{\\*\\objdata 0105000002000000}{\\result {Objet}}}\\par\n\\pard\\plain {\\object\\objautlink\\objw100\\objh100{\\*\\objclass Excel.Sheet.12}{\\*\\objdata 0105}{\\result {Lien}}}\\par\n\\pard\\plain {\\field{\\*\\fldinst {\\rtlch INCLUDEPICTURE  "http://exemple.invalid/suivi.png" \\\\* MERGEFORMATINET \\\\d }}{\\fldrslt {Image}}}\\par`,
+        ),
+      ),
+  },
+  // Mission 4 de L (FMT-6) : formats importés comme pièce (lecteurs en lecture seule).
+  { file: 'pieces/compte-rendu.xml', format: 'wordxml', kind: 'valid', description: 'Document XML Word 2003 : paragraphes, tabulation, saut de ligne, tableau', build: (p) => writeWord2003(p) },
+  { file: 'pieces/message.eml', format: 'msg', kind: 'valid', description: 'Message MIME : en-têtes encodés (RFC 2047), texte et HTML alternatifs, pièce jointe PDF', build: (p) => writeEml(p) },
+  { file: 'pieces/message.msg', format: 'msg', kind: 'valid', description: 'Message Outlook (fichier composé OLE) : propriétés en flux, date d’envoi, pièce jointe PDF', build: (p) => writeMsg(p) },
+  { file: 'pieces/organisation.odg', format: 'odg', kind: 'valid', description: 'Dessin ODF : une page, un cadre de texte et une forme', build: (p) => writeOdg(p) },
+  { file: 'pieces/plan.fodg', format: 'odg', kind: 'valid', description: 'Dessin ODF à plat : une page, un cadre de texte', build: (p) => writeFodg(p) },
+  { file: 'pieces/formule.odf', format: 'odf', kind: 'valid', description: 'Formule ODF : MathML avec annotation StarMath', build: (p) => writeFormula(p) },
+  { file: 'pieces/processus.vsdx', format: 'vsdx', kind: 'valid', description: 'Diagramme Visio : deux pages, formes avec texte', build: (p) => writeVsdx(p) },
   {
     file: 'tableur/note.fods',
     format: 'fods',
