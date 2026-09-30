@@ -357,3 +357,17 @@ mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.m
   vérifié** : fenêtres natives réelles (Windows, macOS, GTK). Journal de `CONTRACTS.md` : coordination.
 - 2026-09-30T18:00Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1925 réussis, 8 ignorés ; e2e 77 réussis,
   1 ignoré ; aucun chevauchement).
+- 2026-09-30T18:45Z — **LIV-20260930-1845-R reçu** : R-1, R-2, R-3 (a, contrats par R), R-4 (ADR-R7 acceptée, en
+  dernier), R-5 (b : `cockpit.ts` confié pour le seul comparateur), R-6 (a), anomalies QA-01 et QA-02 (UTF-16).
+- 2026-09-30T19:05Z — **R-5 appliquée** : `src/core/domain/cockpit.ts`, seul changement : `Intl.Collator('fr',
+  { numeric: true })` créé une fois pour `byDateThenRef` (ordre identique ; tests existants verts). **QA-01, QA-02
+  corrigées** : `decodeBytes` reconnaît le BOM UTF-16 BE (`FE FF`) et l'UTF-16 LE ou BE sans BOM quand le motif
+  d'octets nuls est net (`detectUtf16WithoutBom`, détection automatique seulement) ; `ImportEncoding` += `utf-16be`
+  (contrat `imports.ts`, ajout seul) ; octets nuls restants (motif ambigu, encodage imposé contre le motif, binaire) :
+  problème bloquant nommant les octets nuls (`hasNulBytes`), jamais une lecture de travers ; libellé « UTF-16
+  (big-endian) » dans l'assistant. Vérifié : `tests/unit/imports-utf16-detection.test.ts` (3),
+  `tests/integration/imports-utf16.test.ts` (3), tests de Q `tests/qualite/import-utf16.spec.ts` rejoués sur cet
+  assemblage (copie temporaire) : UTF-16 LE, QA-01, QA-02 réussis ; QA-03 échoue toujours (limite « UTF-16 refusé »
+  de `src/core/imports/formats.ts` : coordination, correction de la matrice, NOUVEAU-V7-09). **À signaler à M** :
+  `src/backend/modules/connectors/files.ts:107` refuse l'UTF-16 par `=== 'utf-16le'` ; un fichier UTF-16 BE y est
+  désormais lu correctement au lieu d'être refusé (test à élargir : `encoding.startsWith('utf-16')`).

@@ -65,9 +65,12 @@ function entry(def: MethodDefinition, item: Item, date: string | null): CockpitE
   };
 }
 
+/** Ordre des références, créé une seule fois (EC-19, R-5) : même ordre que `localeCompare(…, 'fr', { numeric: true })`. */
+const REF_ORDER = new Intl.Collator('fr', { numeric: true });
+
 function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
   if (a.date !== b.date) return (a.date ?? '9999') < (b.date ?? '9999') ? -1 : 1;
-  return a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+  return REF_ORDER.compare(a.ref, b.ref);
 }
 
 /**
