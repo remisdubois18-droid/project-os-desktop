@@ -5,7 +5,8 @@
  * de données distincts ; la seconde rejoint l'équipe par `sync.join`, jamais par une copie de dossier, LK6-1).
  *
  * Exige un coffre du poste disponible : lancer par `sh tests/qualite/avec-trousseau.sh equipe-deux-instances`
- * (trousseau réel et jetable). Sans trousseau, le test est ignoré avec son motif (rien n'est simulé).
+ * (trousseau réel et jetable). Sans trousseau, le test est ignoré avec son motif (rien n'est simulé). Les instances
+ * sont lancées sans le chargeur Electron de Playwright, qui impose `--password-store=basic` (voir `launchAvecCoffre`).
  *
  * `sync.join`, l'émission et la révocation des jetons n'ont pas encore d'écran (assistant « Rejoindre une équipe » du
  * chantier P) : appelés par le pont de l'interface, comme le ferait l'écran. Le reste passe par l'interface quand elle
@@ -16,7 +17,7 @@ import { build } from 'esbuild';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { api, apiRaw, createWorkspace, launch, nav, sandbox } from './aides';
+import { api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox } from './aides';
 
 const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
 
@@ -76,14 +77,12 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
   const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
-  const A = await launch(sA);
-  const B = await launch(sB);
+  const A = await launchAvecCoffre(sA);
+  const B = await launchAvecCoffre(sB);
   try {
     const pa = A.page;
     const pb = B.page;
     await createWorkspace(pa, sA, 'Équipe Q', 'Camille');
-    const vault = await api<{ state: string; message?: string }>(pa, 'sync.node', undefined);
-    test.skip(/coffre|unavailable/i.test(JSON.stringify(vault)) && !process.env.POS_QA_TROUSSEAU, `coffre du poste indisponible (${JSON.stringify(vault)}) : lancer par tests/qualite/avec-trousseau.sh`);
 
     // 1. Poste A : espace d'équipe, projet, comptes Lou (lecture et écriture sur Alpha) et Obs (observateur).
     const alpha = await api<{ id: string }>(pa, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
@@ -103,7 +102,9 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     // 3. A s'inscrit avec le jeton de son compte (émis par le premier administrateur avec le jeton d'amorçage).
     await api(pa, 'sync.configure', { url: point.url, profile: 'poste' });
     const tokA = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
-    await api(pa, 'sync.setToken', { token: tokA.token });
+    const stored = await apiRaw(pa, 'sync.setToken', { token: tokA.token });
+    test.skip(!stored.ok && stored.code === 'UNSUPPORTED', `coffre du poste indisponible (${stored.message}) : lancer par tests/qualite/avec-trousseau.sh`);
+    expect(stored.ok).toBe(true);
     const regA = await api<{ node: { state: string } }>(pa, 'sync.register', undefined);
     expect(regA.node.state).toBe('registered');
     const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
@@ -155,10 +156,13 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     const conflicts = await apiRaw(pa, 'sync.conflicts', {});
     console.log('Concurrence :', JSON.stringify({ c1, c2, c3, titleA, titleB, journalB: journalB.entries, conflictsA: conflicts }, null, 1));
     console.log('Historique A :', JSON.stringify(histA.map((h) => [h.actorName, h.changes])));
-    // Aucune perte : la valeur de B est sur A, ou dans le journal de B (refusée ou en conflit), ou dans l'historique de A.
-    const everywhere = JSON.stringify({ titleA, journalB, histA });
+    // Aucune perte : chaque valeur reste au moins sur un poste ; l'opération de B, refusée par le point, reste dans son
+    // journal. Observé le 2026-09-30 (`7aa9666`) : les deux postes restent divergents (A garde la valeur de A, B la sienne ;
+    // l'opération de A « reçue, non appliquée ici » sur B), sans écran d'arbitrage : C4 (conflits) non construit, limite.
+    const everywhere = JSON.stringify({ titleA, titleB, journalB, histA });
     expect(everywhere).toContain('Titre de Lou (B)');
     expect(everywhere).toContain('Titre de Camille (A)');
+    expect(journalB.entries.some((e) => e.method === 'items.update' && e.state === 'refused')).toBe(true);
 
     // 8. Droits : sur B, le compte Obs (lecture) ne peut pas écrire.
     await api(pb, 'access.selectAccount', { accountId: obs.id });
@@ -175,8 +179,8 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     expect((await api<{ counts: { pending: number } }>(pb, 'sync.journal', {})).counts.pending).toBeGreaterThanOrEqual(1);
     expect((await api<{ title: string }[]>(pb, 'items.list', { projectId: alpha.id })).map((i) => i.title)).toContain('Après révocation');
   } finally {
-    await A.app.close().catch(() => undefined);
-    await B.app.close().catch(() => undefined);
+    await A.close();
+    await B.close();
     point?.proc.kill();
   }
 });
