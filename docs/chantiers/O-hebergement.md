@@ -89,14 +89,24 @@ Format du protocole `docs/coordination/README.md`.
 
 - **ADR-O1 — Jeton d'amorçage** : produit par O (32 octets aléatoires, base64url), gardé dans le coffre du poste
   (`hosting/bootstrap-<pointId>`) pour relancer le point, rendu une seule fois (création, renouvellement). Sans
-  chiffrement réel du coffre, la création est refusée (même règle que le coffre).
+  chiffrement réel du coffre : gardé **en mémoire seulement** (jamais écrit en clair), état `memory`, à renouveler
+  après la fermeture de l'application (choix réversible, à revoir : l'autre option, refuser la création, rendait la
+  fonction inutilisable sous Linux sans trousseau et dans l'e2e).
 - **ADR-O2 — État du point du poste** : table propre au poste `hosting_local_point` dans l'espace ouvert
   (`stationTables`), méthodes non captées (`hosting.*`) ; un point par espace et par poste.
 - **ADR-O3 — Lancement** : processus séparé (Node : `process.execPath` ; Electron : même exécutable avec
   `ELECTRON_RUN_AS_NODE=1`), entrée `dist/point/point.js` ; arrêt par la fermeture de l'entrée standard ou la ligne
   `STOP`, arrêt forcé après délai ; fichier `point-admin.lock` (pid) dans le dossier du point, exclu des sauvegardes.
-- **ADR-O4 — Sauvegarde du dossier du point** : ZIP par `stream-zip.ts` (écriture) ; restauration dans un dossier vide,
-  tel quel, empreintes vérifiées.
+- **ADR-O4 — Sauvegarde du dossier du point** : ZIP par `stream-zip.ts` (écriture et lecture) avec manifeste
+  `project-os-point.json` (taille et SHA-256 par fichier) ; restauration dans un dossier vide ou absent, telle quelle,
+  par préparation puis renommage, noms dangereux refusés. Fonctions `backupPointDirectory` et `restorePointDirectory`
+  (`src/backend/point-admin/archive.ts`), réutilisables par K (C7 (d)).
+- **ADR-O5 — Reprise d'un dossier de point** : `hosting.createLocal` sur un dossier contenant `espace/` du même espace
+  (identifiant du manifeste) le reprend tel quel (déménagement sur ce poste, numérotation conservée) ; un dossier d'un
+  autre espace est refusé.
+- **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
+  composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
+  sur la source ; non distribué par le projet). Tous « non vérifiés ».
 
 ## Journal
 
@@ -107,4 +117,7 @@ Format du protocole `docs/coordination/README.md`.
   (8 méthodes, types d'état, jeton d'amorçage rendu une seule fois), `src/backend/modules/hosting/index.ts`
   (gestionnaires « non disponible », `uncapturedMethods: ['hosting.*']`). Vérifié : `npm run typecheck`,
   `npm run lint:boundaries`, `npx vitest run tests/unit` (76 fichiers, 1 055 réussis, 4 ignorés). Demandes O-1, O-2.
-  Reste : implémentation (étapes 1 à 3).
+  Reste : implémentation (étapes 1 à 3). `npm run verify` sur ce commit : vert (1 886 tests réussis, 7 ignorés ; e2e 76
+  réussis).
+- 2026-09-30 15:45Z : **étapes 1 à 3 livrées** (point du poste, entrée empaquetée, exemples, sauvegarde et restauration,
+  documentation). Voir le compte rendu ci-dessous.
