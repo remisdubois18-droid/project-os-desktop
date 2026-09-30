@@ -1160,6 +1160,21 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le poste). Chaque
   écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
 
+### ADR-K10 — Changement de point et sortie d'un poste (C7 (d), (e)) (appliquée, vague 7, 2026-09-30 ; choix réversibles, à revoir)
+
+- **Déménagement du point** (même dossier du point recopié ailleurs, même numéro d'ordre) : le point a une identité
+  (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/health` **sans jeton** rend seulement le
+  protocole et cette identité (aucune donnée de l'espace), pour qu'un poste vérifie la nouvelle adresse **avant** d'y
+  envoyer son jeton. Le poste garde l'identité vue à l'inscription (`sync_state`). `sync.movePoint { url, profile? }` :
+  identité lue à la nouvelle adresse ; égale → adresse changée, jeton et nœud **reliés de nouveau** à la nouvelle
+  origine dans le coffre (sans réinscription, file conservée) ; différente ou absente → refus avec le motif exact.
+- **Nouveau point depuis une archive** (numéro remis à 0, autre identité) : pas de déménagement ; chaque poste rejoint de
+  nouveau (`sync.join`) ; les opérations non envoyées restent présentées et renvoyables (« ancien nœud »). Limite.
+- **Sortie d'un poste inscrit** : `sync.leave { confirm: true }` : le point détache le nœud du poste (ses opérations
+  suivantes sont refusées « nœud non attribué »), le poste efface son nœud, son jeton et l'adresse du point ; ses
+  opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues ; le retour au mode individuel
+  (`access.disableTeam`) redevient possible. Le point garde l'historique des opérations reçues de ce poste.
+
 ## Journal
 
 ### 2026-09-28T07:47Z — LIV-20260928-0746-K reçu

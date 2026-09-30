@@ -328,6 +328,20 @@ export class AccessService {
     };
   }
 
+  /**
+   * Décisions du point de synchronisation au moment d'une demande (C5, ADR-K8 (b3)) : le compte (actif) lit-il, écrit-il
+   * dans ce projet ? Mêmes règles que l'API (`projects.get`, `items.create`), sans trace de refus.
+   */
+  accountReadsProject(accountId: string, projectId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return !!account && this.decideFor('projects.get', { projectId }, account).allowed;
+  }
+
+  accountWritesProject(accountId: string, projectId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return !!account && this.decideFor('items.create', { projectId }, account).allowed;
+  }
+
   private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
     const rule = ACCESS_RULES.get(method)!;
     return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
