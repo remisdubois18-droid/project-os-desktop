@@ -1421,6 +1421,19 @@ export class DocumentService {
     return out;
   }
 
+  /**
+   * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
+   * mission 4 de L) : lecture seule, jamais la copie de travail.
+   */
+  versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string } {
+    const rows = this.versionRows(documentId);
+    this.docContext(documentId);
+    const r = versionId ? rows.find((x) => x.id === versionId) : rows[rows.length - 1];
+    if (!r) throw new PosError(versionId ? 'NOT_FOUND' : 'VALIDATION', versionId ? 'Version introuvable.' : 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.', { versionId });
+    const { path } = this.pathToOpen(documentId, r.id);
+    return { path, version: r.version, fileName: r.file_name };
+  }
+
   pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
