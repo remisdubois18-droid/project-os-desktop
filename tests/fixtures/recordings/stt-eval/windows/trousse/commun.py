@@ -30,6 +30,7 @@ TRAVAIL = Path(variable_essai("TROUSSE_TRAVAIL") or str(KIT / "travail"))
 PRIVE = TRAVAIL / "prive"
 RESULTATS = TRAVAIL / "resultats"
 ENREGISTREMENTS = Path(variable_essai("TROUSSE_ENREGISTREMENTS") or str(KIT / "enregistrements"))
+CORPUS_PUBLIC = Path(variable_essai("TROUSSE_CORPUS_PUBLIC") or str(KIT / "corpus-public"))  # TW4-2
 SR = 16000
 
 # Scripts de l'évaluation Linux (même normalisation, mêmes réglages de décodage et de détection de parole).
