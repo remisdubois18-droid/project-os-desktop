@@ -1,0 +1,10 @@
+Base : 09cba6d8350a5245542d3d35f2e6c4dee58cd406 ; branche produit : claude/cool-curie-c6snmd ; correctifs locaux joints.
+Windows : Microsoft Windows 10 Famille 10.0.19045.
+Node.js : v24.21.0 ; npm : 11.19.0 ; Project OS : 0.7.0.
+SHA-256 installateur : EE765D4450BADBF8F1F1150236AFCFFC2A953DB83C762E0D1051675326544FB8 (installateur non joint).
+Résultat : 8 étapes réussies ; profils/espaces isolés ; chemins et adresse publique npm anonymisés ; patch inchangé.
+Fichiers :
+DERNIER.txt ; rapports/2026-09-30-09cba6d.txt
+rapports/2026-09-30-09cba6d-correctifs-windows.patch ; rapports/2026-09-30-09cba6d-execution.log
+rapports/2026-09-30-09cba6d-procedure.md ; rapports/2026-09-30-09cba6d-analyse-avant-corrections.md
+rapports/2026-09-30-09cba6d-LISEZMOI.txt
