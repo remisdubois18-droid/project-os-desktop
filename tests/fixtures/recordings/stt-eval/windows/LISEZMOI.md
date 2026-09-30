@@ -149,13 +149,17 @@ ci-dessous le rendent **plus difficile**, pas impossible : lisez « Ce que les r
     argument** (un argument vous est demandé : refusez) ;
   - outil PowerShell coupé (`CLAUDE_CODE_USE_POWERSHELL_TOOL=0`) : les commandes passent par Git Bash.
 - **Déroulement** : la session lance `session-preparer.cmd` (réseau actif) ; la préparation s'ouvre dans **une fenêtre à
-  part** ; attendez-en la fin, **ne la faites jamais relancer tant qu'elle tourne** (une seconde est refusée). Puis la
+  part** ; attendez-en la fin, **ne la faites jamais relancer tant qu'elle tourne** (une seconde est refusée ; le
+  verrou ne couvre pas l'amorçage de `1-preparer.cmd` — téléchargement de Python et des paquets —, d'où cette consigne,
+  TW6-2). Puis la
   session lance `session-mesurer.cmd` : la mesure s'ouvre dans **une fenêtre à part**, **attend que vous coupiez le
   réseau** (au plus 2 h), puis vous **pose elle-même ses questions** ; ne touchez à rien jusqu'au message « vous pouvez
   reprendre le poste ». **Quittez alors la session** (`/exit`) : elle n'a plus rien à faire pendant la mesure (environ
   une journée) et occuperait de la mémoire (gênant pour la configuration 8 Go). Quand la fenêtre de mesure affiche
   « Terminé », rebranchez le réseau, relancez `demarrer-session.cmd` et demandez le résumé : la session lit
   `travail\resultats`. Le relevé manuel (`3-essai-manuel.cmd`) se lance **vous-même**.
+- **Ne renommez pas** les dossiers `enregistrements`, `corpus-public`, `travail\prive` et `travail\resultats` : les
+  protections de la session en dépendent (TW6-1).
 - **Refusez toute autre demande** de la session (lecture ailleurs, autre commande, argument, envoi) : elles ne font pas
   partie de ce mode d'emploi. Relire et transmettre les résultats reste à vous.
 

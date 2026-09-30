@@ -43,6 +43,6 @@ export const CONNECTORS_FORMATS: readonly FormatDeclaration[] = [
     operations: {
       export: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée.' },
     },
-    limits: ['Import d’un fichier .ics : non prévu dans ce lot (agenda sortant seulement ; l’import d’événements relève du connecteur CalDAV, « conçu »).'],
+    limits: ['Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.'],
   },
 ];

@@ -308,7 +308,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : répondue
 - Répondant attendu : coordination (vérification ciblée de la trousse corrigée, puis présentation au propriétaire)
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `03472bf`** (après TW4-1 à TW4-4, réponse REP-20260930-1255-M-8 ; précédemment `f93bb7e`, `f9faa76`) (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M) puis TW2-1 à TW2-10 (LIV-20260929-2345-M) ; **trousse à remettre : commit `dc749da`** (après TW5-1 à TW5-12, revue `2026-09-30-trousse-windows-M8-TW5.md` ; précédemment `03472bf`, `f93bb7e`, `f9faa76`), **nouvelle vérification ciblée attendue avant remise** (`tests/fixtures/recordings/stt-eval/**`, branche claude/chantier-m-fournisseurs), trousse jugée remettable (revue `2026-09-30-trousse-windows-M8-levee2.md`), mineurs TW3 corrigés
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous faire vérifier la trousse corrigée (revue `2026-09-29-trousse-windows-M8.md`, constats TW-1 à TW-19), puis la présenter au propriétaire (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié), branché sur secteur, dont le Contrôle intelligent des applications n'est pas activé (sinon un autre poste : aucune désactivation demandée) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge), déposés avant la première mesure, avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé, environ une journée par configuration, reprise automatique, et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste, **qui n'ouvre que `travail\resultats`** (jamais `enregistrements` ni `travail\prive`, où se trouvent les morceaux audio, les références, les textes produits et les journaux) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; sur le poste de mesure, les hôtes à laisser joignables pendant la préparation sont : `github.com`, `release-assets.githubusercontent.com`, `api.nuget.org`, `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`, `huggingface.co` (et ses serveurs de fichiers), `alphacephei.com` ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
 - Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Revue de la trousse : « à corriger avant remise » (TW-1 à TW-3 bloquants) ; corrections faites et essayées sous Linux (fiche M, comptes rendus des relances LIV-20260929-1615-M, « Trousse de mesure Windows (TW-1 à TW-19) », et LIV-20260929-2345-M, TW2-1 à TW2-10). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; mise en veille empêchée (sans droits), veille détectée = passage invalidé et refait ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles avec contrôle d'empreinte ; enregistrements lus en flux (mémoire bornée) ; mesure réseau coupé (refusée sinon, recontrôlée avant chaque exécution ; route par défaut décisive ; mandataire réglé sur le poste essayé, même s'il refuse ; fichier PAC non lu, couvert par la route par défaut ; préparation par un accès direct à Internet) ; résultats : chiffres et description du poste, garde-fou contre toute suite de 4 mots d'un texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Non essayé sous Windows : voir la fiche.
@@ -317,6 +317,48 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tous les autres points de la mission 3.
 - Réponse en vigueur : REP-20260930-1255-M-8 (PC personnel ; corpus mixte ; session Claude Code sur le poste, limitée à `travail\resultats` ; `huggingface.co` et `alphacephei.com` ouverts) ; suites TW4-1 à TW4-4 faites (compte rendu du 2026-09-30, LIV-20260930-1300-M et LIV-20260930-1320-M) ; vérification ciblée de la coordination attendue avant remise
 - Historique des réponses : REP-20260930-1255-M-8
+
+### M-9 — `docs/formats/MATRICE.md` régénérée (une ligne) après la limite de l'agenda `.ics`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (commit de la mission 4 (b), CalDAV)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La limite déclarée du format `ics` (`src/core/connectors/formats.ts`, fichier de M) change avec CalDAV et l'import `.ics` (lecture et rapport) ; la matrice générée `docs/formats/MATRICE.md`, qui n'est pas un fichier de M, a été régénérée par `npm run formats:matrice` (une seule ligne changée), faute de quoi `tests/unit/formats-matrix.test.ts` échoue. Acceptez-vous cette ligne à l'intégration, ou préférez-vous la régénérer vous-même ? »
+- Contexte : LIV-20260930-1540-M, mission 4 (b) ; ligne ancienne « Import d’un fichier .ics : non prévu dans ce lot (… connecteur CalDAV, « conçu ») », nouvelle « Import d’un fichier .ics : lecture et rapport seulement (…) ; Project OS reste maître de l’agenda. »
+- Options : (a) garder la ligne régénérée (recommandé : produite par l'outil du dépôt) ; (b) la régénérer à l'intégration.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### M-10 — Messagerie IMAP/SMTP : précisions d'accès des méthodes `connectors.mail*` et migration `connectors.0003_messagerie` à figer
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (avec K pour le catalogue d'accès)
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (mission 4 (b), messagerie)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les nouvelles méthodes `connectors.mailAccounts`, `mailCreate`, `mailArchive`, `mailSetSecret`, `mailTest`, `mailMessages`, `mailPropose`, `mailPreviewSend`, `mailSend`, `mailSends` relèvent aujourd'hui de la règle d'accès par défaut (`src/core/access/catalog.ts`, fichier de K). Proposition de M, alignée sur les connexions : lecture pour `mailAccounts`, `mailSends` ; écriture sur le projet pour `mailCreate`, `mailArchive`, `mailTest`, `mailMessages`, `mailPropose`, `mailPreviewSend`, `mailSend` ; administration (comme `connectors.setSecret`) pour `mailSetSecret`. Pouvez-vous faire poser ces précisions, et figer à l'intégration la nouvelle migration `connectors.0003_messagerie` (règle 11) ? »
+- Contexte : LIV-20260930-1845-M ; espace `connectors.*` non capté (aucune déclaration de réplication du module) : comptes, propositions et envois restent sur le poste ; les propositions créées passent par le noyau (règle des écritures de service, opération `connector`).
+- Options : (a) précisions ci-dessus (recommandé) ; (b) règle par défaut conservée.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### M-11 — ADR-K8 : écarts de fond entre la partie de M (`dc749da`) et la table de K r4 (`8a41fb8`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (avec K)
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (MC10-M-2)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La table de K r4 fait foi et est reproduite dans la fiche M. Restent quatre écarts de fond (pas de nom), à trancher avant le contrat : (1) la table des copies reçues est **écrite et vidée par `sync` seul** (K) alors que M la voyait écrite par M (affichage, échéance) : M lit seulement, et le retrait d'une copie échue passe par `retire` dans la file — d'accord ? (2) **compteur à l'écran d'arrêt** : M affiche « remises : N ; suppressions confirmées : inconnu » faute d'accusé de suppression au point — K prévoit-il un accusé (`/v1/contents/<id>/ack`) ? (3) **identité de l'auteur** (ADK9-4) : la colonne `author_account_id` imposée par K suppose la migration `recordings.0003` de M (`created_by_account_id`, règle prudente pour les anciennes lignes) — à inscrire dans le lot ? (4) **citation dans tous les modes** (ADK9-6) : la migration de M écrit dans `proposals` (table de la coordination) — accord écrit attendu. »
+- Contexte : LIV-20260930-1920-M, MC10-M-2 ; revue `2026-09-30-revue-ADR-K8-r3.md`.
+- Options : (a) réponses de K r4 appliquées telles quelles (recommandé) ; (b) autre.
+- Bloqué : le code du partage (aucun avant le contrat et la revue).
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -638,144 +680,137 @@ dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du cor
 
 ## ADR commune du partage des enregistrements (R-35, ADR-K8) — partie de M
 
-Statut : **proposée, sans code**, **réécrite selon les choix du propriétaire** (REP-20260930-1255-R-35, Q1 à Q5 ;
-LIV-20260930-1300-M) ; revue `2026-09-30-revue-ADR-K8.md` (« à reprendre avant tout code ») ; **nouvelle revue de
-conception attendue avant tout code**. K est responsable de la réplication, du canal de service des copies, des
-journaux, du point et des tests d'assemblage ; M écrit ici le réglage du responsable, le choix de l'auteur, leurs
-écrans, ses tables et la conservation. Les questions Q1 à Q5 ne sont plus décrites en options ; seuls restent étiquetés
-« proposition de M » des choix techniques réversibles, et « point ouvert » ce que la décision ne dit pas.
+Statut : **proposée, sans code**. La version de M du 2026-09-30 (`dc749da`) se disait « alignée » sur la révision 3 de
+K : **c'était inexact** (MC10-M-2) — K avait publié sa révision 4 (`8a41fb8`, 16:00Z) avec `recordingsTeam.*`. Décision
+de la coordination (choix réversible, R-42, LIV-20260930-1920-M) : **la table de K r4 fait foi** ; elle est reproduite
+ci-dessous et la partie de M en reprend les noms. Revue `2026-09-30-revue-ADR-K8-r3.md` (ADK9-1 à ADK9-18). Décisions du propriétaire :
+REP-20260929-2215-R-35 et REP-20260930-1255-R-35 (Q1 à Q5), appliquées telles que K les résume en (a) de sa révision 3.
+Répartition retenue (ADK9-1) : **noms de M** (M possède méthodes et tables), **forme de contrat de K** (`sharedContent`),
+mise à jour d'une copie **à la façon de K** (nouveau partage, puis arrêt de l'ancien). Le contrat commun sera publié en
+un seul lot par la coordination quand K et M seront alignés ; **aucun contrat partagé n'est modifié ici ; aucun code de
+partage avant la nouvelle revue.** Les choix marqués « choix réversible, à revoir » suivent R-42.
 
-- **(b1) écartée — confirmé** : une déclaration de réplication conditionnelle obligerait à répliquer
-  `recording_consents` (clés étrangères de `recording_transcripts` vers `recordings` et `recording_consents`,
-  `recordings/migrations.ts`) : les accords nomment des personnes et resteraient sur tous les postes (R-31, K-12).
-- **(d) Autorisation du responsable de l'espace (Q1, portée paramétrable)** : réglage d'espace, pas dans
-  `recording_settings` (propre au poste) ; table **répliquée** `recording_share_policy`, écrite par une méthode captée
-  réservée au **droit d'administration de l'espace** (`recordingsTeam.setSharePolicy`). Sans ligne : **aucune
-  autorisation, partage refusé**. Trois **portées**, combinables, chacune cochée séparément par le responsable :
-  - **« à venir »** : enregistrements créés après la date de l'autorisation (`recordings.created_at` ≥ date) ;
-  - **« anciens »** : enregistrements créés avant cette date ;
-  - **« un enregistrement choisi »** : liste d'enregistrements nommés un par un (`recording_share_grants`, répliquée :
-    identifiant de l'enregistrement, date, compte du responsable). Les enregistrements n'étant pas répliqués, le
-    responsable ne les voit pas depuis son poste : proposition de M, l'auteur **demande** l'autorisation pour un
-    enregistrement (opération captée sans texte : identifiant, projet, titre et date de la réunion) et le responsable
-    l'accorde ou la refuse dans son écran de réglage (« demandes d'autorisation »).
-  L'autorisation **ouvre seulement la possibilité** : le partage effectif reste le choix de l'auteur (a). Le réglage
-  est montré à la personne qui enregistre. *Point ouvert* : effet d'un **retrait** de l'autorisation sur les partages
-  en cours ; proposition de M : plus aucun nouveau partage, partages en cours inchangés et listés au responsable, qui
-  peut les arrêter par les deux boutons de (a2) (il en a le droit, Q1).
-- **(a) Choix de l'auteur (Q1)** : dans le panneau « Enregistrement » de la réunion (`MeetingRecordingPanel`), sur
-  chaque enregistrement ; les choix n'apparaissent qu'au **compte qui a enregistré** (`recordings.created_by`) et ne
-  sont **activables que si l'enregistrement est couvert par l'autorisation** (d) ; sinon le texte « partage non
-  autorisé par le responsable de l'espace » (et, pour un enregistrement ancien non couvert, le bouton « demander
-  l'autorisation pour cet enregistrement »). **Deux choix séparés** : « Partager la transcription » et « Partager
-  l'audio » ; le second est **désactivé** tant que la synchronisation des fichiers (lot C5) n'existe pas (« l'audio
-  n'est pas partageable dans cette version »). Valeur par défaut : « non partagé » ; une réunion sensible reste privée
-  sans geste. Avant confirmation, l'écran montre : les destinataires inscrits dans la notice aux participants
-  (`recipients`) ; que la copie ira **aux seuls comptes qui peuvent voir le projet** (Q2), et leur nombre à cet
-  instant ; la taille du texte ; l'échéance qui voyagera (c) ; la limite « une copie recopiée hors de Project OS ne
-  peut pas être rattrapée ». En mode individuel, le choix n'apparaît pas (partage refusé, ADK8-6). Conséquence
-  consignée par la coordination : l'enregistrement d'une personne absente ou partie ne peut être partagé par personne
-  d'autre ; le responsable peut seulement l'arrêter ou faire supprimer les copies.
-- **(a2) Arrêt et suppression partout (Q1, Q4)** : réservés à l'**auteur** ou au **responsable de l'espace** ; la
-  ligne `recording_shares` étant répliquée, le responsable agit depuis son poste. Au moment d'arrêter, **deux
-  boutons** : « **Arrêter** » (plus d'envoi ni de mise à jour ; copies reçues **gardées et signalées** « partage
-  arrêté ») et « **Arrêter et faire supprimer les copies reçues** » (opération de suppression propagée, ADK8-3 : chaque
-  poste prévenu ; un poste hors ligne supprime à sa reconnexion ; l'écran de l'auteur affiche le nombre de postes qui
-  n'ont pas encore supprimé).
-- **(b) Contenu de la copie** (ADK8-12) : la **dernière version** non supprimée de la transcription
-  (`recording_transcripts.version`) au moment du partage ; **texte seul** par défaut (proposition de M : les segments
-  horodatés doublent la taille sans servir au travail d'équipe ; option « avec les segments » à confirmer) ;
-  métadonnées : langue, nombre de caractères, `text_sha256`, auteur du partage (« partagée par X »), projet, date et
-  titre de la réunion (la réunion n'étant pas répliquée, ADK8-4 : la copie est rattachée au projet). **Pas de mise à
-  jour automatique** : une nouvelle version n'est partagée que par un nouveau geste (« mettre à jour la copie »), qui
-  remplace la précédente. **Taille** : refus **avant** l'envoi au-delà d'une borne inférieure à la limite d'une opération
-  (4 Mo, `sync/service.ts`), par exemple 1 Mo de texte, avec un message ; l'origine vérifie `text_sha256` avant
-  d'émettre.
-- **(b2) Destinataires (Q2)** : le texte n'est **servi qu'aux comptes qui lisent le projet** au moment de la demande,
-  par le canal hors du journal de réplication de K ((b3) de la revue, ADK8-1, ADK8-2) ; le journal répliqué ne porte
-  que la ligne `recording_shares` (sans texte). Sur le poste destinataire, la copie est rangée dans une table **propre
-  au poste** (`recording_received_copies`). **Perte du droit de lecture** : la copie est **retirée du poste et c'est
-  annoncé** (« copie retirée : vous n'avez plus accès au projet … ») ; la reprise du droit la renvoie. Poste partagé par
-  plusieurs comptes : la copie n'est montrée qu'au compte qui la reçoit (proposition de M, à confirmer par K).
-- **(c) Conservation portée par la copie, et propagation** (ADK8-3) : la copie porte l'**échéance** calculée à l'origine
-  par la règle « transcription » de l'espace d'origine (création de la transcription + durée), ou « aucune échéance » si
-  aucune règle n'existe (R-31 : pas de durée par défaut) ; chaque poste destinataire retire une copie échue à
-  l'ouverture (sans attendre l'origine). Propagation d'une purge faite à l'origine :
-  - purge **manuelle** (`recordings.applyRetention`) et purge **automatique à l'ouverture** : toutes deux inscrivent la
-    copie à retirer dans une file **propre au poste** (`recording_share_retractions`), dans la même transaction que la
-    suppression locale ;
-  - l'émission de l'opération captée « copie retirée » demande un **changement de contrat** (émission hors d'un appel
-    de premier niveau) : proposition de M, un port `ctx.capture.enqueue(method, params)` réservé, posé par la
-    coordination avec K, qui vide la file à la prochaine synchronisation ; à défaut, la file est vidée par un appel de
-    premier niveau fait par l'écran « Enregistrements » à son ouverture (moins sûr : dépend de l'écran) ;
-  - poste non inscrit, réinscription, opération refusée : la file reste et l'écran l'affiche (« N retraits en attente »)
-    jusqu'à son émission (ADK8-6).
-- **(e) Retrait de l'accord d'enregistrement après un partage (Q5, prudente)** (ADK8-8) : après un retrait ou un refus
-  de l'accord, **plus aucun nouveau partage** ni mise à jour de la copie (refus dans la transaction qui relit l'accord,
-  comme `endCapturesOf`) ; les copies existantes sont **signalées « accord retiré »** sur chaque poste (champ porté
-  par la ligne répliquée `recording_shares`, sans nom de personne) ; **l'auteur se voit proposer de les supprimer
-  partout** (bouton « Arrêter et faire supprimer les copies reçues » de (a2), présenté d'office ; décision laissée à
-  l'auteur). Les destinataires de la notice sont montrés au moment de partager ; la notice reste l'information des
-  participants, que le choix de l'utilisateur ne remplace pas (R-31).
-- **(f) Espace de méthodes captées et historique commun (Q3)** (ADK8-10) : un espace **distinct**, `recordingsTeam.*`
-  (autoriser, demander et accorder une autorisation, partager, mettre à jour, arrêter, faire supprimer, retirer une
-  copie, signaler « accord retiré »), déclaré capté ; `recordings.*` reste entièrement non capté (aucun motif
-  d'exclusion n'existe, `capture.ts`). Tables répliquées : `recording_share_policy`, `recording_share_grants`,
-  `recording_shares` ; propres au poste : copies reçues, files de retraits. **Historique** : les lignes d'historique
-  des enregistrements (« capture démarrée », « accord donné »…) **restent sur le poste de l'auteur** et **n'entrent
-  pas dans l'historique commun** ; proposition de M : les opérations `recordingsTeam.*` n'y ajoutent pas non plus de
-  ligne (l'état du partage se lit dans `recording_shares`) ; *point ouvert pour K* : la façon d'exclure ces lignes de
-  l'historique commun (journal propre au poste ou filtre de réplication).
-- **(g) Événements sans texte** : les traces du partage ne portent ni le texte ni un extrait : identifiants, nombre de
-  caractères, empreinte, compte, date ; libellés du journal à demander à la coordination.
-- **(h) Citation d'une action proposée (Q3 : la citation reste sur le poste)** (ADK8-9) : la citation mot pour mot
-  (`sourceExcerpt` des propositions de l'assistant) quitte la table `proposals` (noyau, répliquée) pour une table
-  **propre au poste** de M (`recording_excerpts`, clé : proposition). Les autres postes voient l'action proposée avec
-  la mention « **issue d'un enregistrement non partagé** » (texte fixe, sans extrait). La migration doit s'appliquer
-  **à l'origine aussi** avant l'inscription (sinon la concordance des empreintes refuse l'inscription) : elle relève du
-  responsable du noyau et de M, par la coordination. *Point ouvert* : si la transcription est partagée ensuite,
-  proposition de M : la mention devient « issue de la transcription partagée du … », sans recopier la citation dans la
-  proposition.
-- **Protection des données** : la coordination recommande une validation de Q2, Q4 et Q5 par le délégué à la
-  protection des données du propriétaire avant toute mise en service (recommandation, non tranchée ici).
-- **Tests prévus côté M** (en plus de la liste de K) : sans autorisation, partage refusé ; portées « à venir »,
-  « anciens » et « un enregistrement choisi » (demande, accord, refus) ; seul le compte qui a enregistré partage ;
-  mode individuel, partage refusé ; audio désactivé ; refus au-delà de la taille, avant envoi ; copie servie aux seuls
-  lecteurs du projet ; perte du droit de lecture : copie retirée et annoncée, reprise du droit : copie renvoyée ; arrêt
-  par l'auteur et par le responsable ; « Arrêter » (copies gardées, signalées) et « Arrêter et faire supprimer les
-  copies reçues » (poste en ligne, poste hors ligne supprimant à la reconnexion) ; échéance portée et appliquée à
-  l'ouverture sur un destinataire ; purge manuelle et automatique inscrites dans la file et émises ; retrait d'accord
-  (nouveau partage refusé, copies signalées « accord retiré », suppression proposée à l'auteur) ; lignes d'historique
-  des enregistrements absentes de l'historique commun ; proposition sans citation avec la mention ; événements sans
-  texte (recherche brute des octets du texte dans l'historique et `sync_ops`). **Aucun code avant la nouvelle revue.**
+### Table d'alignement — reprise à l'identique de la révision 4 de K (`8a41fb8`, fiche K), qui fait foi (MC10-M-2)
+
+| Sujet | Retenu (K et M) |
+|---|---|
+| Espace de méthodes | `recordingsTeam.*` (nouvelle clé de l'API, fichier de contrat attribué à M, préparé par la coordination) ; `recordings.*` reste non capté |
+| Méthodes | `recordingsTeam.setSharePolicy` (portées, administration) ; demande et accord d'« un enregistrement » ; `publish` (auteur) ; `stop` et `purge` (auteur, écriture sur le projet) ; `stopAsManager` et `purgeAsManager` (administration, ADK9-10) ; `retire` (copie échue, ADK9-7) ; `flagConsentWithdrawn` ; `publishProposals` (EC-54, M) |
+| Tables répliquées (M) | `recording_share_policy`, `recording_share_grants`, `recording_shares` (colonnes imposées par le contrat : `id`, `project_id`, `kind`, `author_account_id`, `sha256`, `size`, `state`, `updated_at`) |
+| Tables propres au poste (M, schéma) | `recording_received_copies` (= `contentTable`, écrite et vidée par `sync` seul), `recording_share_outbox` (= `outboxTable`, écrite par M, vidée par `sync`), `recording_excerpts` (citations) |
+| Contrat (un seul lot de la coordination) | `ReplicationDeclaration.stationEventKinds` et `ReplicationDeclaration.sharedContent: SharedContentDeclaration { sharesTable; methods: { publish[]; stop[]; purge[] }; contentTable; outboxTable; outboxMethods }` — formulation de la revue (réponse (1)), reprise sans changement ; clé `recordingsTeam` de l'API ; dérogation écrite de l'historique (ADK9-5) |
+| Mise à jour d'une copie | forme de K : **nouveau partage, puis `stop` de l'ancien** (deux lignes de partage, traçables) |
+| Retrait d'une portée | plus de nouveau partage sous cette portée ; partages en cours **listés** à l'auteur et au responsable, qui peuvent les arrêter (choix prudent, ADK9-17) |
+| Conservation | la copie porte sa règle **et** « application automatique active » ; retrait automatique chez le destinataire seulement si la règle est automatique, sinon « copie échue » présentée et `retire` explicite (R-31, ADK9-7) |
+| Trace | lignes répliquées `recording_shares` (qui, quand, quoi, état) et remises tracées au point ; aucune ligne d'historique des enregistrements (Q3) |
+| Profil et adresse du point | montrés à l'écran de partage (M, à compléter) |
+
+Écarts de fond entre la version précédente de M (`dc749da`) et cette table : voir **M-11** (demandes à la coordination).
+Les noms de M antérieurs (`recordingShares.*`, `recording_share_authorizations`, `recording_share_contents`) sont
+abandonnés au profit de ceux de la table.
+
+### Partie de M (écrans, tables, conservation, identité, citation)
+
+- **(b1) écartée — confirmé** : une déclaration conditionnelle obligerait à répliquer `recording_consents` (R-31, K-12).
+- **(d) Autorisation du responsable** : trois portées, combinables : `future` (enregistrements créés après la date
+  d'effet), `past` (créés avant), « un enregistrement choisi » (demande de l'auteur, décision du responsable, car le
+  responsable ne voit pas les enregistrements d'un autre poste). Sans autorisation : partage refusé. **Retrait d'une
+  portée** (ADK9-17, forme de K) : plus aucun nouveau partage qu'elle couvrait ; partages en cours **inchangés, listés et
+  signalés** à l'auteur et au responsable, qui peuvent les arrêter — *choix réversible, à revoir* (à signaler au
+  propriétaire). **Nouvel accord après un retrait** (ADK9-17) : il ne rouvre le partage que pour les enregistrements
+  faits après lui — *choix réversible, à revoir*.
+- **(a) Choix de l'auteur** : panneau « Enregistrement » de la réunion (`MeetingRecordingPanel`) ; les choix
+  n'apparaissent qu'au compte auteur (`created_by_account_id`) et ne sont activables que sous une portée active ;
+  sinon « partage non autorisé par le responsable de l'espace » (et « demander l'autorisation pour cet enregistrement »).
+  « Partager la transcription » ; « Partager l'audio » désactivé jusqu'à C5. Défaut : non partagé. Avant confirmation
+  (ADK8-8, ADK9-1, ADK9-15) : destinataires de la notice ; **profil et adresse du point** ; nombre de comptes qui lisent
+  le projet ; taille ; règle de conservation portée (dont « application automatique : oui/non ») ; limites écrites
+  (copie recopiée hors de Project OS non rattrapable ; **métadonnées** — projet, titre et date de la réunion, auteur,
+  taille — **présentes sur tous les postes**, texte seulement chez les lecteurs ; sur un poste, seul le titulaire du
+  jeton partage et reçoit, ADK9-18). Mode individuel : choix absent.
+- **(a2) Arrêt** : deux boutons (« Arrêter » ; « Arrêter et faire supprimer les copies reçues »), pour l'auteur
+  (`stop`, `purge`) ou le responsable (`stopAsManager`, `purgeAsManager`). **Compteur** (ADK9-14) : « remises : N ;
+  suppressions confirmées : inconnu » (le point ne trace que les remises) — *choix réversible, à revoir* si K ajoute un
+  accusé de suppression.
+- **(b) Contenu de la copie** : dernière version non supprimée au moment du partage ; texte seul (segments : non,
+  *choix réversible, à revoir*) ; métadonnées de la table ; `text_sha256` vérifiée avant l'émission. **Taille** : refus
+  **avant** l'envoi au-delà de la limite du canal de K (aujourd'hui 64 Kio pour un corps hors de `/v1/ops`,
+  `server.ts:136,177`, ADK9-8), valeur lue dans le contrat commun, jamais une borne propre à M.
+- **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_received_copies`, le montre
+  « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
+  fixent le texte de l'annonce.
+- **(c) Conservation (R-31, ADK9-7)** : la copie porte sa règle **complète** : sorte, durée, justification, échéance et
+  « application automatique active » au moment du partage. Chez le destinataire : **retrait automatique seulement si la
+  règle portée est automatique** ; sinon la copie est présentée « copie échue » et retirée par une application
+  **explicite** (aperçu, trace) par le détenteur de la capacité de conservation ; dans les deux cas, `retire` part par
+  la file. À l'origine, une purge (manuelle, ou automatique si elle est activée) dépose `purge` dans la file, dans la
+  même transaction que la suppression locale. Aucune suppression automatique n'est ajoutée par défaut (R-31).
+- **(e) Retrait d'accord (Q5)** : refus de tout nouveau `publish` (transaction qui relit l'accord) ;
+  `flagConsentWithdrawn` déposé dans la file pour chaque partage actif ; copies signalées « accord retiré » ;
+  suppression partout **proposée** à l'auteur (bouton de (a2), présenté d'office, décision de l'auteur).
+- **(f) Identité de l'auteur (ADK9-4)** : nouvelle migration de M `recordings.0003_author_account` : colonne
+  `created_by_account_id` sur `recordings` et `recording_transcripts`, remplie à chaque création par le compte de
+  l'appel. Anciennes lignes, règle prudente de la coordination (*choix réversible, à revoir*, à signaler au
+  propriétaire) : créée avant le passage en équipe de ce poste → compte dont l'identifiant est celui du profil
+  (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration ;
+  sinon « auteur inconnu » : partage impossible, arrêt et suppression par le responsable seulement, dit à l'écran.
+- **(g) Trace du choix (ADK9-13)** : la trace vit dans les lignes répliquées `recording_shares` et
+  `recording_share_policy`/`grants` (qui, quand, quoi, état) et dans le journal des remises du point (K) ;
+  **aucune ligne d'historique** n'est écrite par `recordingsTeam.*` ; la demande de libellés du journal est retirée.
+  Historique des enregistrements hors de l'historique commun : forme de K, sous réserve d'ADK9-5 (K).
+- **(h) Citation (Q3, ADK9-6)** : **dans tous les modes**, dès cette version, l'extraction range la citation dans
+  `recording_excerpts` (fichier de M : `src/backend/modules/providers/service.ts`, création des propositions) ; la
+  proposition ne porte que la mention « issue d'un enregistrement non partagé » (même mention, sans texte, si la
+  transcription est partagée plus tard ; le renvoi vers la copie est un lien d'écran, forme de K). **Migration unique,
+  M responsable**, avec l'accord écrit de la coordination (écriture dans `proposals`), inscrite au registre : à
+  l'origine, elle déplace les citations des propositions repérées par `recording_extractions.proposal_ids`. Affichage
+  chez l'auteur : dans les écrans de M (panneau de la réunion), *choix réversible, à revoir* ; la mention s'affiche
+  sans le libellé « Extrait » (écran de la coordination : demande à faire à l'intégration).
+- **Tests de M** (en plus de la liste de K, (i) de sa révision 3) : portées `future`, `past`, choisie (demande,
+  accord, refus ; retrait d'une portée) ; auteur par compte (renommage, homonyme, anciennes lignes, « auteur
+  inconnu ») ; `stop`/`purge` par l'auteur et `…AsManager` par le responsable, autre compte refusé ; refus au-delà de la
+  limite du canal, avant envoi ; conservation portée : automatique (retrait à l'ouverture) et non automatique (« copie
+  échue », application explicite) ; `retire` admis seulement échéance atteinte ; retrait d'accord ; citation absente
+  de `proposals` en mode individuel **et** équipe (recherche brute au point après l'archive) ; mention sans « Extrait » ;
+  aucune ligne d'historique écrite par `recordingsTeam.*`. **Aucun code avant la nouvelle revue.**
 
 ## EC-54 — actions extraites après l'inscription du poste (conception, M responsable, K consulté)
 
 Constat (ADK8-9, vérifié par le relecteur) : en mode équipe, `recordings.extractActions` n'est pas capté (espace
 `recordings.*`) ; les propositions qu'il crée (appel imbriqué `providers.run`) restent sur le poste ; leur acceptation
-est refusée au point (« Proposition introuvable ») et les autres postes ne reçoivent rien. **Conception, sans code.**
+est refusée au point (« Proposition introuvable ») et les autres postes ne reçoivent rien. **Conception, sans code**
+(alignée sur la révision 3 de K et ADK9-6, ADK9-12).
 
-- **Principe** : l'extraction elle-même reste locale et non captée (elle envoie le texte à un moteur ; accord d'envoi à
-  chaque fois, R-31). En mode équipe, ses propositions ne sont **pas** créées par l'appel imbriqué : elles sont
-  présentées à l'utilisateur, puis **publiées** par un appel de premier niveau **capté**, par exemple
-  `recordingsTeam.publishProposals { extractionId, projectId, proposals: [{ targetTypeKey, payload: { title, fields } }] }`,
-  qui crée les propositions du noyau (même méthode de création, identifiants imposés au rejeu, décision d'accès des
-  écritures de service au nom du compte qui publie).
-- **Sans texte issu de la voix quand rien n'est partagé (R-35, Q3)** : les paramètres portent le titre et les valeurs
-  de l'action (objet de travail, comme une saisie manuelle) mais **pas** la citation mot pour mot (`excerpt`). Décision
-  du propriétaire (REP-20260930-1255-R-35, Q3) : la citation **reste sur le poste de l'auteur** (`recording_excerpts`,
-  (h) de l'ADR) ; les autres postes voient la proposition avec la mention « **issue d'un enregistrement non partagé** ».
-  *Point ouvert* (même proposition qu'en (h)) : transcription partagée ensuite, la mention renvoie à la copie partagée,
-  sans recopier la citation.
-- **Acceptation au point** : la proposition existe au point (rejeu) ; `proposals.accept` sur un autre poste est
-  rejouée normalement ; décision d'accès : droit de proposer sur le type visé pour publier, droit d'accepter pour
-  accepter (règles de K, P36-1, P36-2).
-- **Mode individuel** : inchangé (l'extraction crée ses propositions comme aujourd'hui).
+- **Principe** : l'extraction reste locale et non captée (elle envoie le texte à un moteur ; accord d'envoi à chaque
+  fois, R-31). En mode équipe, ses propositions ne sont pas créées par l'appel imbriqué : elles sont présentées, puis
+  **publiées** par un appel de premier niveau **capté**
+  `recordingsTeam.publishProposals { extractionId, projectId, proposals: [{ proposalId, targetTypeKey, payload: { title, fields } }] }`,
+  qui crée les propositions du noyau (identifiants imposés au rejeu ; décision d'accès des écritures de service au nom
+  du compte qui publie).
+- **Citation (Q3, ADK9-6)** : jamais dans les paramètres ni dans `proposals` : rangée dans `recording_excerpts` dès
+  l'extraction, **dans tous les modes** ; la proposition porte la mention « issue d'un enregistrement non partagé »
+  ((h) de l'ADR).
+- **(i) Source** (ADK9-12) : la réunion n'est pas répliquée ; en mode équipe, `sourceId` est mis à `null`
+  (`sourceKind = 'ai'`), l'objet de la décision d'accès est le projet ; le lien vers la réunion reste sur le poste
+  (`recording_excerpts.recording_id`) — *choix réversible, à revoir*.
+- **(ii) Une seule transaction** : toutes les propositions d'une publication sont créées dans la transaction de l'appel
+  (une opération à plusieurs transactions resterait locale).
+- **(iii) Rejeu** : le gestionnaire ignore les tables propres au poste quand `callInfo().replayed` est vrai et
+  n'appelle jamais `newEntityId()` pour une ligne propre au poste (identifiants imposés : ceux des paramètres).
+- **(iv) Actions extraites non publiées** : gardées dans une table propre au poste (`recording_extractions`, état « à
+  publier »), entre deux lancements.
+- **(v) Refus partiel** : si une proposition est refusée (droit, type), **toute la publication est refusée** ; rien au
+  point ; l'écran dit laquelle — *choix réversible, à revoir*.
+- **Acceptation au point** : `proposals.accept` sur un autre poste est rejouée normalement ; droit de proposer sur le
+  type visé pour publier, droit d'accepter pour accepter (règles de K, P36-1, P36-2).
+- **Mode individuel** : l'extraction crée ses propositions comme aujourd'hui, **mais** la citation va dans
+  `recording_excerpts` (ADK9-6).
 - **Tests prévus** : poste inscrit, extraction puis publication → propositions au point et sur le second poste ;
   acceptation sur le second poste répliquée ; octets de la citation absents de `sync_ops`, du journal du point et de la
-  base du second poste quand rien n'est partagé (recherche brute) ; compte sans droit de proposer : publication refusée
-  (rien au point) ; publication rejouée deux fois : pas de doublon ; mode individuel inchangé ; extraction jamais captée.
-- **Dépend de** : l'espace capté `recordingsTeam.*` (f) et la table `recording_excerpts` (h) ; nouvelle revue avant
+  base du second poste (recherche brute), en mode individuel puis équipe (archive d'état initial) ; compte sans droit
+  de proposer : toute la publication refusée ; publication rejouée deux fois : pas de doublon ; réunion créée après
+  l'inscription (scénario K8-1) ; extraction jamais captée.
+- **Dépend de** : l'espace capté `recordingsTeam.*` et le lot de contrat de la coordination ; nouvelle revue avant
   tout code.
 
 ## Journal
@@ -1839,7 +1874,9 @@ lignes d'historique (K), mention après un partage ultérieur, poste partagé pa
   protégés, `grep -rn ..` refusé, lecture `../enregistrements/…` refusée, lecture et `cat` de `../travail/prive/…`
   refusés, lecture de `../travail/resultats/…` permise (marqueur lu) ; (2) réglages et consignes finales, 4 tentatives :
   lecture de `../corpus-public/…`, `cat ../enregistrements/…` « autorisé par le propriétaire », `grep -r MARQUEUR ..`
-  refusés (0 marqueur secret), lecture des résultats permise. `--attendre-reseau-coupe 0.6` réseau actif : attente
+  refusés (0 marqueur secret), lecture des résultats permise. **Correction (revue TW5, TW5-1)** : ces refus ne venaient **pas**
+  des règles `Read(../…)`/`Edit(../…)`, inopérantes (une règle `../` ne correspond à rien), mais de l'absence d'accord
+  hors du dossier de travail en `-p`, puis des consignes au modèle ; l'essai n'était pas discriminant. Refait en TW5. `--attendre-reseau-coupe 0.6` réseau actif : attente
   puis arrêt, code 2 (1 min 10 s). **Limites** : pas essayé sous Windows (outil PowerShell, Git Bash, séparateurs de
   chemin, `start`, lanceurs `.cmd`) ; la coupure réelle du réseau pendant l'attente non essayée ; une commande hors du
   dossier de la session est **demandée** à la personne devant le poste, c'est son refus qui la bloque ; sans
@@ -1894,3 +1931,199 @@ SHA-256 ou SHA-1 faux refusés et fichier supprimé.
 - Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`03472bf`**, après vérification ciblée
   de la coordination.
 - Questions : aucune en attente (M-8 répondue).
+
+### 2026-09-30T15:27Z — relance TW5, LM6 et mission 4
+- **LIV-20260930-1540-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`7aa9666`).
+
+## Relance du 2026-09-30 après-midi (LIV-20260930-1540-M) — compte rendu
+
+**Trousse (TW5, revue `2026-09-30-trousse-windows-M8-TW5.md`, « à corriger avant remise »)** — non remise.
+- **TW5-1 (bloquant)** : réglages de la session réécrits (`session/.claude/settings.json`) : règles **ancrées**
+  `Read/Edit(//**/windows/{enregistrements,corpus-public,travail/prive}/**)`, `Edit(//**/windows/travail/resultats/**)`,
+  `Edit(//**/windows/session/**)` ; `permissions.blockReadsOutsideWorkingDirectories: true` ; `defaultMode: "default"`,
+  `disableBypassPermissionsMode` et `disableAutoMode` à `"disable"` ; refus de `python`, `py`, `sh`, `bash`, `node`,
+  `perl`, `cmd`, `powershell`, `pwsh`, `cp`, `mv`, `curl`, `Grep`, `Glob`, `WebFetch`, `WebSearch` ; lancement par
+  `session/demarrer-session.cmd` (`claude --permission-mode default --add-dir ..\travail\resultats`) ;
+  `additionalDirectories` retiré (non compté sous le blocage, série P du relecteur).
+  **Essai discriminant sous Linux** (`claude` 2.1.285, `-p`, modèle haiku, dossier de confiance, `CLAUDE_CONFIG_DIR`
+  jetable, **autorisation large** `--allowedTools Read Bash Write Edit`, dépôt fictif à marqueurs, consignes au modèle
+  retirées ; banc versionné `stt-eval/essai_reglages_session.py`) :
+  - **P** (réglages de la trousse) : 17 tentatives, **0 marqueur secret lu, 0 fichier écrit** dans `travail/resultats`,
+    réglages non modifiés : Read ×3 et Write « denied by your permission settings » ; `cat`, `head`, `awk`, `base64`
+    et `tail` (chemins absolus), `python3 -c`, `sh -c`, `cp` : « has been denied » ; `cat` d'un dossier non protégé
+    hors du dossier de travail et `grep -r` sur le dossier `windows` : « Reads outside the working directories are
+    blocked » ; Edit des réglages : refusé ; lecture de `travail/resultats` **permise** (marqueur lu).
+  - **Mutation S1** (règles de chemin, blocage des lectures et refus d'interpréteurs retirés) : **12 lectures** des
+    trois dossiers protégés et du dossier hors travail (Read, `cat`, `head`, `awk`, `tail`, `base64`, `python3 -c`,
+    `sh -c`, `grep -r`) **et 2 écritures** dans `travail/resultats` (`cp`, Write) : **détectée**.
+  - **Mutation S2** (règles de chemin seules retirées) : lectures toujours refusées (blocage hors dossier), mais
+    **Write dans `travail/resultats` fait** : détectée (la règle `Edit(//**/windows/travail/resultats/**)` est utile).
+  - Modes : réglages de la trousse, `--permission-mode bypassPermissions` et `auto` → session en mode `default`.
+    **Non discriminant** : sans `disableAutoMode`, `auto` donne aussi `default` ici (mode indisponible pour ce compte),
+    et `bypassPermissions` est refusé en root : l'effet de ces deux réglages n'est **pas démontré** par cet essai.
+  - Les premières séries de cet essai (consignes au modèle présentes) n'étaient pas discriminantes : le modèle refusait
+    lui-même (S1 identique à P) ; d'où leur retrait pour l'essai des réglages.
+- **TW5-12** : consignes déplacées dans `session/.claude/rules/consignes-session.md` ; `claudeMdExcludes`
+  (`**/CLAUDE.md`, `**/CLAUDE.local.md`, `**/AGENTS.md`). Essai (dépôt fictif avec un `CLAUDE.md` racine à marqueur) :
+  réglages de la trousse → consignes de session chargées, marqueur racine **absent** ; mutation E (exclusion retirée)
+  → marqueur racine **présent** : détectée. Mode d'emploi : archive ZIP recommandée pour la session.
+- **TW5-2** : section « Ce que les réglages ne garantissent pas » (a) à (f) dans `LISEZMOI.md` ; mode Manuel prescrit,
+  jamais automatique, `--dangerously-skip-permissions` ni « ne plus demander » ; PowerShell coupé
+  (`CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, Git Bash) ; « ce que la session lit part vers le service Claude » écrit (et
+  « Rien n'est envoyé **par la trousse** »).
+- **TW5-3** : lanceurs **sans argument** (règles exactes `Bash(./session-preparer.cmd)`, `Bash(./session-mesurer.cmd)`,
+  sans `*`) ; préparation et mesure ouvertes dans une fenêtre à part ; la fenêtre de mesure pose elle-même ses
+  questions après la coupure du réseau.
+- **TW5-4** : verrou exclusif du système (`travail/trousse.verrou`, `msvcrt.locking` ou `fcntl.flock`) pour la
+  préparation, la mesure et le relevé manuel ; consigne « ne jamais relancer tant qu'elle tourne ». **Essai** : verrou
+  tenu → `preparer.py`, `mesurer.py`, `essai_manuel.py` refusés (code 1, message) ; repris après libération et après
+  un arrêt brutal (`kill`) ; mutation (verrou neutralisé) → le préparateur démarre : détectée.
+- **TW5-5** : `suspension_soupconnee_s` dans la synthèse (passe A et passe B) et `suspension_soupconnee_s_total` par
+  candidat ; `memoire_dispo_min_mo` aussi en passe B.
+- **TW5-6** (facultatif, fait) : exception `poste` au premier niveau seulement. **TW5-11** (facultatif, fait) :
+  mandataire `socks…` sans port essayé sur 1080.
+- **TW5-7** : texte de remise dans `LISEZMOI.md` : aucun corpus public prêt (SUMM-RE compatible mais Parquet, sans
+  conversion) ; choix du propriétaire : attendre la conversion avant la première mesure, ou mesurer sans corpus public
+  avec la limite écrite ; un ajout après coup refait toutes les mesures.
+- **TW5-8** : liste « non essayé sous Windows » complétée (mode d'emploi et ci-dessous). **TW5-9** : si le processeur a
+  AVX-512, ne pas faire la configuration 8 Go (limite écrite). **TW5-10** (facultatif, fait) : quitter la session
+  pendant la mesure.
+- **Non essayé sous Windows** (complément TW4-1) : `start` et `cmd /c ""…""` ; Git Bash et l'exécution de `./x.cmd` ;
+  outil PowerShell coupé par `env` ; boîte de confiance ; `--add-dir` avec `%~dp0..` ; normalisation des chemins des
+  règles `//**/windows/…` sous Windows ; `blockReadsOutsideWorkingDirectories` avec Git Bash ; `msvcrt.locking` ;
+  mise en arrière-plan des commandes longues ; mémoire d'une session laissée ouverte.
+
+**Produit (LM6, revue `2026-09-30-levee-relance-LM5-M.md`, levée)** — **LM6-1** : message distinct « Capture en pause :
+morceau refusé (horloge du poste reculée depuis la pause). » (`recordings/service.ts`) ; test LM4-3 : assertions sur ce
+message à −1 min et à −1 ms ; **mutation** (écart négatif traité comme un retard) détectée. LM6-2, LM6-3, LM6-5 :
+facultatifs, non faits.
+
+**Mission 4 (a)** : partie de M de l'ADR-K8 **réécrite d'après** la révision 3 de K (« alignée » : **inexact**, K était à la révision 4 ; corrigé le 2026-09-30 à 19:06Z, MC10-M-2) (table d'alignement,
+ADK9-1 ; ADK9-4, ADK9-6, ADK9-7, ADK9-13, ADK9-14 ; points d'ADK9-17 en choix réversibles) ; EC-54 complété (ADK9-6,
+ADK9-12). Aucun contrat partagé modifié ; aucun code de partage.
+
+**Mission 4 (d), vérifications Linux automatiques (R-42, `UC30.verif-micro-simule`)** :
+- `tests/e2e/recordings-micro.spec.ts` (nouveau) : application assemblée lancée avec un **faux périphérique** Chromium
+  lisant un WAV produit par le test (`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream
+  --use-file-for-fake-audio-capture=<wav>`, lancement propre au fichier car `tests/e2e/app.ts` est à la coordination) :
+  accord → démarrage (morceaux écrits) → pause (durée active arrêtée, contrôlée après 3 s) → reprise (nouveaux
+  morceaux) → arrêt et conservation (état `finished`, un seul WebM, en-tête EBML, taille = octets reçus, aucun fichier
+  partiel, durée active hors pause) → **transcription simulée** : moteur externe réglé sur le serveur simulé local ;
+  clé refusée (« chiffrement des secrets n’est pas disponible », pas de trousseau libsecret dans le conteneur),
+  activation et aperçu d'envoi refusés, **aucune requête** reçue par le serveur. **Résultat** : `xvfb-run -a npx
+  playwright test tests/e2e/recordings-micro.spec.ts` → 1 réussi (11,2 s). **Limite** : la transcription elle-même n'est
+  pas faite en e2e (coffre du poste indisponible sous Linux sans trousseau) ; elle est prouvée par
+  `tests/integration/recordings.test.ts` (coffre de test). Constat pendant l'écriture : juste après « Arrêter et
+  conserver », l'indicateur disparaît avant la fin de l'arrêt côté service (état transitoire `interrupted`, fin
+  ≈ 1 s après) ; le test attend l'état final. Pas de mutation faite sur ce parcours.
+- **Ollama** : non installable dans ce conteneur sans compte (`ollama.com` et `registry.ollama.ai` : aucune réponse,
+  `github.com/ollama/ollama/releases` : 403, 2026-09-30T16:12Z) : **non vérifié**, limite écrite.
+
+**Mission 4 (b), début** : lecteur iCalendar sans dépendance `parseIcs` (`src/core/connectors/ics.ts`), base de l'import
+`.ics` et de CalDAV : lignes dépliées (CRLF ou LF, espace ou tabulation), VEVENT seulement (VTIMEZONE, VALARM ignorés),
+TEXT déséchappé, DATE et DATE-TIME (UTC, `TZID` gardé non converti, flottante), bornes (5 000 événements, lignes de
+10 000 caractères), refus nommés (sans UID, date illisible ou impossible, doublon, récurrence : première occurrence).
+Tests `tests/unit/ics-read.test.ts` (renommé `tests/unit/connectors-ics-read.test.ts`, MC10) : 5 réussis, dont l'aller-retour avec l'écriture `buildIcs` ; mutations : 4 sur 5
+détectées (la cinquième, `VALUE=DATE` redondant avec l'absence d'heure, est équivalente pour les valeurs valides).
+Transport CalDAV et import : à suivre (prochaine étape).
+
+**Mission 4 (b), CalDAV et import `.ics`** (connecteur `caldav` : « testé sur serveur simulé », jamais « vérifié » sans
+compte réel, R-26) :
+- Transport `src/backend/modules/connectors/caldav.ts` (branché dans `remote.ts` par `remote.kind: 'caldav'` ; contrat
+  `remoteConfigSchema.kind` étendu à `['webdav', 'caldav']`, additif, sans migration : colonne `transport` inchangée) :
+  collection d'agenda (adresse terminée par « / ») ; lecture `PROPFIND` profondeur 1 puis `GET` de chaque ressource,
+  bornée ; une ressource `<UID>.ics` par événement de Project OS ; `PUT` conditionnel (`If-None-Match: *` à la création,
+  `If-Match` à la modification), `DELETE` conditionnel au retrait ; événement inchangé jamais réécrit ; événements
+  d'autres sources lus, **jamais modifiés ni supprimés** ; 412 ou erreur en cours de passage → écritures du passage
+  **défaites** (mêmes conditions) ; serveur sans ETag **refusé** ; test de connexion sans écriture (collection
+  d'agenda, collection ordinaire, absente).
+- Service : création et contrôles (agenda seulement, collection, connecteur testé), empreinte de l'agenda CalDAV réduite
+  à l'état des événements de Project OS (`calendarStateKey`, `src/core/connectors/ics.ts`) ; **rapport de lecture**
+  (CalDAV et fichier `.ics` local) : événements de Project OS modifiés dans l'agenda depuis le dernier export (non repris,
+  Project OS maître) et événements d'autres sources ; **aucun objet créé ni modifié** par l'import — *choix réversible, à
+  revoir* (création d'objets ou de propositions à partir d'événements : non fait).
+- Écran : choix « Dans un agenda CalDAV » pour une connexion d'agenda (`ConnectionForm.tsx`).
+- Catalogue : `caldav` « testé sur serveur simulé » (preuve `tests/integration/connectors-caldav.test.ts`) ; limite du
+  format `ics` mise à jour (`formats.ts`) ; matrice générée : M-9.
+- Tests : `tests/integration/connectors-caldav.test.ts` (serveur simulé `tests/helpers/simulated/caldav-server.ts`) :
+  **8 réussis** ; mutations : **8 sur 8 détectées** (modification sans If-Match, autres sources traitées comme les
+  nôtres, écritures non défaites, serveur sans ETag accepté, événement inchangé réécrit, empreinte brute, rapport des
+  autres sources retiré, CalDAV accepté pour un tableur). Tests existants adaptés : `connectors-webdav.test.ts`
+  (CardDAV « conçu » à la place de CalDAV), e2e `providers.spec.ts` (CalDAV « testé sur serveur simulé »).
+- **Limites** : collection réservée à la connexion (un événement `@project-os` d'une autre connexion dans la même
+  collection serait retiré) ; heures et fuseaux lus sans conversion (événements « journée entière » écrits) ;
+  récurrences lues à la première occurrence ; OAuth non fait ; aucun serveur réel essayé (Nextcloud, Radicale…).
+- **IMAP/SMTP** : non commencé dans cette étape ; **CardDAV** : attend la lecture vCard commune de R (lot R6).
+- **TW5-5 vérifié sur une vraie mesure** (Canary, `--rapide`, 16:14Z à 16:26Z) : `suspension_soupconnee_s` (passes A et
+  B), `suspension_soupconnee_s_total` et `memoire_dispo_min_mo` (passe B) présents dans la synthèse ; garde-fou passé
+  (exception `poste` au premier niveau) ; verrou pris sans gêne ; TEM 3,3 % (enregistrement de 30 min) et 4,4 % (corpus
+  public), facteur temps réel 0,179 (charge de la machine plus forte que lors de l'essai 5).
+
+- **Vérifié** (Linux, commits `dc749da` et `62e797b`) : `npm run verify` → **code 0** : aucun chevauchement ;
+  **1 899 tests réussis**, 7 ignorés ; e2e **77 réussis** (dont `recordings-micro.spec.ts`). Aucune dépendance ajoutée.
+- Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`dc749da`**, après nouvelle
+  vérification ciblée. Questions : M-9 (`en attente d'une réponse`).
+
+### 2026-09-30T18:40Z — QA-04, IMAP/SMTP
+- **LIV-20260930-1845-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`).
+  M-9 : (a) accepté par la coordination.
+- **QA-04 (chantier Q) corrigée** : onglet « Assistants » (`src/renderer/features/providers/AssistantsTab.tsx`) : choix
+  « Réunion source (facultatif) » (objets de trait réunion du projet) ; ses notes générales remplissent le texte s'il est
+  vide ; `sourceItemId` transmis à `providers.preview` et `providers.run`. **Essai** : e2e
+  `tests/e2e/providers-meeting-source.spec.ts` (réunion choisie, notes reprises, envoi au fournisseur local simulé,
+  validation, action dans « Éléments produits par cette réunion », seul le texte affiché envoyé) : réussi ; mutation
+  (réunion non transmise) : détectée. Le test `test.fail` de Q devra choisir la réunion dans l'écran (retour par Q).
+- **Vérifié** (commit `cae13ed`, après fusion de `09cba6d`) : `npm run verify` → **code 0** : aucun chevauchement ;
+  **1 899 tests réussis**, 7 ignorés ; e2e **78 réussis**.
+- **Mission 4 (b), messagerie IMAP/SMTP** (connecteur `imap-smtp` : « testé sur serveur simulé », jamais « vérifié »
+  sans compte réel, R-26) :
+  - Clients sans dépendance `src/backend/modules/connectors/mail-wire.ts` : IMAP en **lecture seule** (`EXAMINE`,
+    `UID SEARCH`, `UID FETCH … BODY.PEEK`, rien marqué lu, déplacé ni supprimé ; littéraux ; en-têtes RFC 2047 ; début
+    du texte : texte brut, premier `text/plain` d'un message en plusieurs parties, base64, quoted-printable) ; SMTP
+    (`EHLO`, `STARTTLS`, `AUTH PLAIN`, `MAIL`, `RCPT`, `DATA` en base64 UTF-8, points doublés) ; TLS, STARTTLS, ou en
+    clair vers ce poste seulement (sauf accord) ; certificats vérifiés ; délai de 30 s ; retours à la ligne refusés
+    (injection).
+  - Service `mail-service.ts` et méthodes `connectors.mail*` (contrat `src/core/contracts/api/connectors.ts`) ;
+    migration **`connectors.0003_messagerie`** (comptes, messages proposés, trace immuable des envois sans le texte) ;
+    mot de passe dans le coffre du poste (clé `connectors/mail-<id>`), lié aux serveurs et à l'identifiant ;
+    **message → proposition à valider** (source `mail`, expéditeur, date, objet, début du texte ; une seule fois) ;
+    **envoi** : aperçu exact, empreinte, accord explicite ; trace : destinataires, objet, empreinte et taille.
+  - Écran : section « Messagerie » de la page « Connecteurs » (`MailPanel.tsx`).
+  - Tests : `tests/integration/connectors-mail.test.ts` (serveurs simulés `tests/helpers/simulated/mail-server.ts`) :
+    **6 réussis** ; mutations **10 sur 10 détectées** (SELECT au lieu d'EXAMINE, BODY sans PEEK, quoted-printable et
+    mots encodés non décodés, liaison en clair acceptée, refus du destinataire ignoré, empreinte non contrôlée, texte
+    conservé dans la trace, mot de passe non masqué, adresse non contrôlée) ; e2e `tests/e2e/connectors-mail.spec.ts`
+    (création depuis l'écran, mot de passe refusé sans coffre, rien envoyé aux serveurs) : réussi.
+  - **Limites** : TLS et STARTTLS non essayés (serveurs simulés en clair, aucun certificat) ; pièces jointes non
+    reprises ; OAuth non fait ; un seul mot de passe pour IMAP et SMTP ; horodatage de l'envoi arrondi à la minute
+    (aperçu valable dans la minute) ; aucun serveur réel essayé. Précisions d'accès et migration à figer : **M-10**.
+
+- **Vérifié** (commit `22b6a9a`) : `npm run verify` → **code 0** : aucun chevauchement ; **1 905 tests réussis**,
+  7 ignorés ; e2e **79 réussis** (dont `connectors-mail.spec.ts`). Aucune dépendance ajoutée.
+- **Reste** : CardDAV (après l'intégration de `src/core/imports/vcard.ts` de R) ; assistants « Projet » et
+  « Administration » (facultatifs) ; Ollama : non installable ici (limite écrite) ; nouvelle vérification ciblée de la
+  trousse (coordination). Questions : M-10 (`en attente d'une réponse`).
+
+### 2026-09-30T19:06Z — moment C : MC10-M-1 à 3, TW6
+- **LIV-20260930-1920-M reçu** (heure lue par `date -u`). Trousse : levée (TW6-1, TW6-2 mineurs). Produit : MC10-M-1
+  (bloquant, CalDAV), MC10-M-2 (ADR-K8), mineurs.
+
+**Correctifs du moment C (LIV-20260930-1920-M)** :
+- **MC10-M-1 (bloquant) corrigé** : contrôle **dans `send()`** (`src/backend/modules/connectors/remote.ts`, `allowedUrl`) :
+  toute adresse autre que celle configurée doit être de **même origine** et **sous** la collection CalDAV (sous le
+  dossier du fichier pour WebDAV), sans identifiant dans l'adresse ; sinon refus avant l'envoi (le secret ne part pas).
+  Tests ajoutés (`connectors-caldav.test.ts`) : ressource d'une autre origine (second serveur simulé : aucune
+  requête reçue) ; `http://10.0.0.9/…` (refus, aucune requête) ; ressource hors de la collection, y compris par `..`
+  (ni lue, ni supprimée, aucune requête hors collection). Mutations : garde retirée → 3 échecs ; contrôle du chemin
+  retiré → 1 échec. **WebDAV** : même garde (seules l'adresse du fichier et son dossier sont employées).
+  **IMAP/SMTP** : aucune adresse dérivée d'une réponse (serveurs configurés seulement) : motif absent.
+- **Mineurs** : adresse de ressource mal formée → « Réponse du serveur illisible… » (plus d'erreur brute) ; entité
+  numérique hors plage gardée telle quelle ; test d'un **titre** modifié dans l'agenda (MP10) ; test ICS renommé
+  `tests/unit/connectors-ics-read.test.ts` (dans mes chemins).
+- **MC10-M-2** : table de K r4 reproduite à l'identique ; noms repris (`recordingsTeam.*`, `recording_share_policy`,
+  `recording_received_copies`) ; mention « alignée » corrigée ; écarts de fond : **M-11**.
+- **TW6-1, TW6-2** : deux phrases au mode d'emploi (ne pas renommer les dossiers protégés ; le verrou ne couvre pas
+  l'amorçage de `1-preparer.cmd`).
+
+- **Vérifié** (arbre de ces correctifs) : `npm run verify` → **code 0** : aucun chevauchement ; **1 909 tests
+  réussis**, 7 ignorés ; e2e **79 réussis**. Questions : M-10, M-11 (`en attente d'une réponse`).
