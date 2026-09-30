@@ -10,6 +10,7 @@ import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { checkExportCells, cutAt, MAX_EXPORT_CELLS, sheetNameOf } from '../../src/backend/modules/documents/export-view';
 import { invalidPackage, overrideType } from '../../src/backend/modules/documents/package';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { AFTER_CAP, ALLOC_NOMINAL_MS, allocFactor } from '../fixtures/formats/timing-alloc';
 import { writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-m3r2-'));
@@ -128,3 +129,14 @@ describe('LL3-5 (relance 3) : type de la partie principale donné par un Default
   });
 });
 
+describe('LL5-2 : la référence « d’après », mesurée dans le tas laissé par le produit, a un effet plafonné', () => {
+  it('facteur : maximum d’avant et d’après, la mesure d’après plafonnée à 1,5 fois celle d’avant ; au moins 1', () => {
+    expect(AFTER_CAP).toBe(1.5);
+    expect(allocFactor(ALLOC_NOMINAL_MS, ALLOC_NOMINAL_MS)).toBe(1);
+    expect(allocFactor(10, 10)).toBe(1);
+    // Cas relevé par la revue (MO1i) : 114 ms avant, 230 ms après : borné à 171 ms.
+    expect(allocFactor(114, 230)).toBeCloseTo(171 / ALLOC_NOMINAL_MS, 10);
+    expect(allocFactor(114, 150)).toBeCloseTo(150 / ALLOC_NOMINAL_MS, 10);
+    expect(allocFactor(300, 100)).toBeCloseTo(300 / ALLOC_NOMINAL_MS, 10);
+  });
+});
