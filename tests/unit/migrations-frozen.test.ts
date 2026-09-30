@@ -95,6 +95,8 @@ const INTEGRATED: Record<string, string> = {
   'sync.0003_references': '99c0a4552c5d2a52369a30a128463ccb12e310cf66a0d7d8c23f369fc759dc43',
   // Moment C de la mission 3 du chantier N (2026-09-29 ; exécutions planifiées et panneaux, après la relance 1).
   'extensions.0004_schedule': '872c489474142bd0bb930aa9e865f4956a20a5b14c8649ea7382e55231ae501d',
+  // Moment C de la relance LK4 du chantier K (2026-09-30 ; heure d'origine gardée, LK4-7).
+  'sync.0004_origin_at': '041084f2f6ab9d5ac67f625027378c5fda1bb220bd31a074c41ce0ab959c30cb',
 };
 
 describe('migrations livrées figées', () => {
