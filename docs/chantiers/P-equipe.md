@@ -186,3 +186,9 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   1 886 tests réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré).
   **Compte rendu de tour** — fait : révocation (P-1), fusion `09cba6d` ; vérifié : `verify` vert, e2e de P réussi ;
   reste : P-2 (après `welcomeActions`), P-4 (K), intégration de « Rejoindre » après LK6-1, Windows non vérifié.
+- 2026-09-30T19:40Z : **LIV-20260930-1905-P reçu** (déclencheur reçu à 18:55:09Z). **Fait** : l'e2e `team-setup.spec.ts`
+  choisit son cas selon l'entrée de O dans le menu (« Point sur ce poste ») : présente → aucun message d'attente, le
+  renvoi « Ouvrir l'hébergement du point » mène à la section de O ; absente → message d'attente, aucun renvoi.
+  **Vérifié** : e2e réussi sur ma branche (cas « absente ») et dans un worktree jetable fusionnant
+  `origin/claude/chantier-o-hebergement` (`2331c66`, cas « présente », fusion non poussée, worktree retiré) ;
+  `npm run verify` sur ma branche : vert (1 886 tests réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré).
