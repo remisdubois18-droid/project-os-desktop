@@ -64,9 +64,9 @@ test('UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détect�
   await app.close();
 });
 
-// QA-01 : un fichier UTF-16 BE (BOM FE FF) n'est ni reconnu ni refusé : il est lu comme du Windows-1252.
-test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamais lu comme du Windows-1252)', async () => {
-  anomalie('QA-01', 'UTF-16 BE lu comme Windows-1252, en-têtes illisibles sans explication');
+// QA-01 (corrigée par R, lot R6, intégrée en `746a050`) : un fichier UTF-16 BE avec BOM était lu comme du
+// Windows-1252 sans explication. Critère principal : reconnu, ou refusé avec une explication qui nomme l'UTF-16.
+test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamais importé en silence)', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-be.txt');
   writeFileSync(file, utf16be(TEXT));
@@ -76,13 +76,11 @@ test('QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamai
   const recognised = page.getByLabel('Destination de la colonne « Intitulé »');
   const refused = page.getByRole('alert').filter({ hasText: /UTF-16/ });
   await expect(recognised.or(refused)).toBeVisible();
-  await expect(page.getByText('Détecté : Windows-1252')).toHaveCount(0);
   await app.close();
 });
 
-// QA-02 : un fichier UTF-16 LE sans BOM est lu comme du Windows-1252 (octets nuls entre les lettres) : en-têtes illisibles.
-test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamais lu comme du Windows-1252 à octets nuls)', async () => {
-  anomalie('QA-02', 'UTF-16 LE sans BOM lu comme Windows-1252, colonnes aux noms contenant des octets nuls');
+// QA-02 (corrigée par R, lot R6, intégrée en `746a050`) : même critère pour un fichier UTF-16 LE sans BOM.
+test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamais importé en silence)', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-sans-bom.txt');
   writeFileSync(file, utf16le(TEXT, false));
@@ -94,6 +92,26 @@ test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamai
   await expect(recognised.or(refused)).toBeVisible();
   await app.close();
 });
+
+// QA-05 : reste de QA-01 et QA-02 après la correction de R. Le refus nomme l'UTF-16, mais l'écran affiche en même temps
+// « Détecté : Windows-1252 » et un nombre de lignes de données calculé sur cette lecture.
+for (const [cas, bytes] of [
+  ['UTF-16 BE avec BOM', () => utf16be(TEXT)],
+  ['UTF-16 LE sans BOM', () => utf16le(TEXT, false)],
+] as const) {
+  test(`QA-05 ${cas} refusé : l’encodage affiché ne contredit pas le refus`, async () => {
+    anomalie('QA-05', '« Détecté : Windows-1252 » affiché à côté du refus « encodé en UTF-16 »');
+    const s = sandbox();
+    const file = join(s.root, 'suivi.txt');
+    writeFileSync(file, bytes());
+    const { app, page } = await launch(s);
+    await createWorkspace(page, s, 'Espace QA-05');
+    await analyse(app, page, file, 'Reprise QA-05');
+    await expect(page.getByRole('alert').filter({ hasText: /UTF-16/ })).toBeVisible();
+    await expect(page.getByText('Détecté : Windows-1252')).toHaveCount(0);
+    await app.close();
+  });
+}
 
 // QA-03 : l'écran « Formats pris en charge » annonce « UTF-16 refusé » pour l'import CSV, qui l'accepte (cas 1).
 test('QA-03 écran des formats : la limite affichée pour l’import CSV est cohérente avec l’import UTF-16 accepté', async () => {
