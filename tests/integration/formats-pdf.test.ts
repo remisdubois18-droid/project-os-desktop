@@ -129,6 +129,22 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
   }, 30_000);
 });
 
+describe('FMT-4 : aperçu fidèle', () => {
+  it('PDF d’une version produit dans le dossier temporaire du système (jamais l’espace), remplacé à chaque aperçu ; sans convertisseur : refus (formats:pdf:preview)', async () => {
+    const documentId = await importDoc('texte/note.docx', 'Note');
+    const a = await app.call('documents.previewPdf', { documentId });
+    expect(a).toMatchObject({ version: 1, converter: 'LibreOffice 24.8.0.1', path: join(temp, 'project-os-apercus', `${documentId}-v1.pdf`) });
+    expect(readFileSync(a.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const b = await app.call('documents.previewPdf', { documentId });
+    expect(b.path).toBe(a.path);
+    expect(readdirSync(join(temp, 'project-os-apercus'))).toEqual([`${documentId}-v1.pdf`]);
+    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
+    process.env[CONVERTER_ENV] = 'none';
+    await app.call('documents.converterStatus', { refresh: true });
+    await expect(app.call('documents.previewPdf', { documentId })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu fidèle : à faire sur ce poste/u) });
+  });
+});
+
 describe('FMT-4 : sans convertisseur, ou convertisseur incomplet', () => {
   it('aucun convertisseur : état « absent », export refusé avec l’explication, rien d’écrit', async () => {
     const documentId = await importDoc('texte/note.docx', 'Note');

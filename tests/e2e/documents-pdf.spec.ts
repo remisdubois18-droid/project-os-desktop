@@ -61,11 +61,23 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // Fichier dérivé : toujours une seule version.
     await expect(doc.locator('tr[data-version]')).toHaveCount(1);
+    // Aperçu fidèle : PDF montré dans son dossier (affichage du dossier simulé).
+    await app.evaluate(({ shell }) => {
+      (shell as unknown as Record<string, unknown>).showItemInFolder = (p: string) => {
+        (globalThis as unknown as { opened?: string }).opened = p;
+      };
+    });
+    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu fidèle (PDF)' }).click();
+    await expect(page.getByText(/Aperçu fidèle de la version 1 prêt/)).toBeVisible();
+    const opened = await app.evaluate(() => (globalThis as unknown as { opened?: string }).opened);
+    expect(opened).toMatch(/project-os-apercus[\\/].+-v1\.pdf$/);
+    expect(readFileSync(opened!).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
     await expect(page.locator('[data-converter-state="available"]')).toContainText('disponible');
     await expect(page.locator('tr[data-format="pdf"] td[data-operation="export"]')).toHaveText('couvert F3 avec convertisseur');
+    await expect(page.locator('tr[data-format="pdf"] td[data-operation="preview"]')).toHaveText('couvert F3 avec convertisseur');
     await app.close();
 
     // Sans convertisseur : état « aucun », refus affiché, rien d'écrit.
