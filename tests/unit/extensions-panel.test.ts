@@ -91,3 +91,29 @@ describe('rendu du panneau par l’application (M3-N-8, rendu serveur de React)'
     for (const m of html.matchAll(/\s[a-zA-Z-]+="([^"]*)"/g)) expect(m[1], m[0]).not.toMatch(/onmouseover|bas|Titre|Niveau|Aller/);
   });
 });
+
+describe('compte rendu des écritures appliquées sans confirmation (décision R-36, rendu serveur de React)', () => {
+  it('affiché avec le nombre et les objets ; rappel réseau seulement avec un accès au réseau ; absent quand rien n’est appliqué', async () => {
+    const modules = ['react', 'react-dom/server', '../../src/renderer/features/extensions/AppliedWrites'];
+    const { createElement } = (await import(/* @vite-ignore */ modules[0]!)) as { createElement: (type: unknown, props: unknown) => unknown };
+    const { renderToStaticMarkup } = (await import(/* @vite-ignore */ modules[1]!)) as { renderToStaticMarkup: (element: unknown) => string };
+    const { AppliedWritesNotice } = (await import(/* @vite-ignore */ modules[2]!)) as { AppliedWritesNotice: unknown };
+    const html = (applied: unknown) => renderToStaticMarkup(createElement(AppliedWritesNotice, { applied }));
+    const items = [
+      { itemId: 'a1', projectId: 'p1', kind: 'update' },
+      { itemId: 'a2', projectId: 'p1', kind: 'create' },
+    ];
+    const shown = html({ count: 2, items, networkOrigins: [] });
+    expect(shown).toContain('Écritures appliquées sans confirmation');
+    expect(shown).toContain('2 écritures appliquées sans confirmation');
+    expect(shown).toContain('(modifié)');
+    expect(shown).toContain('(créé)');
+    expect(shown).not.toContain('Rappel');
+    const withNetwork = html({ count: 1, items: items.slice(0, 1), networkOrigins: ['https://api.exemple.org'] });
+    expect(withNetwork).toContain('1 écriture appliquée sans confirmation');
+    expect(withNetwork).toContain('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
+    expect(withNetwork).toContain('y compris la réponse d’un assistant (IA)');
+    expect(html(null)).toBe('');
+    expect(html({ count: 0, items: [], networkOrigins: ['https://api.exemple.org'] })).toBe('');
+  });
+});

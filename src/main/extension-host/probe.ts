@@ -31,9 +31,12 @@ export const PLATFORM_ACTIVATION: Readonly<Record<string, { active: boolean; rea
   win32: {
     active: false,
     reason:
-      'Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée. Les extensions de contenu restent utilisables.',
+      'Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.',
   },
-  darwin: { active: false, reason: 'macOS : l’isolation des extensions à code n’est pas vérifiée ; leur exécution n’y est pas activée.' },
+  darwin: {
+    active: false,
+    reason: 'macOS : l’isolation des extensions à code n’est pas vérifiée ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli.',
+  },
 };
 
 /** Options de lancement de Chromium qui désactivent ou affaiblissent le bac à sable des processus de rendu. */
@@ -61,7 +64,7 @@ export interface ProbeEnv {
 
 /** Disponibilité avant toute création de processus. */
 export function platformStatus(env: ProbeEnv): IsolationStatus {
-  const activation = PLATFORM_ACTIVATION[env.platform] ?? { active: false, reason: `Plateforme « ${env.platform} » : isolation non vérifiée ; exécution non activée.` };
+  const activation = PLATFORM_ACTIVATION[env.platform] ?? { active: false, reason: `Plateforme « ${env.platform} » : isolation non vérifiée ; exécution non activée, aucun repli.` };
   const unavailable = (reason: string): IsolationStatus => ({ available: false, platform: env.platform, mechanism: null, reason });
   if (!activation.active) return unavailable(activation.reason);
   if (env.noSandboxSwitch) {

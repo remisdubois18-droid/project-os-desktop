@@ -446,6 +446,54 @@ describe('EC-53 à la mise à jour (LN3-2, essai L6a)', () => {
     expect(app.currentSession!.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'extensions.permission_revoked' AND data LIKE '%relayer la sortie%'")!.n).toBe(1);
   });
 
+  it('V3a (LN4-1) : mise à jour non signée, tous les accords reconduits explicitement : data.apply retiré quand même, absent de grantsKept', async () => {
+    const all = ['data.write', 'data.apply', 'data.read'];
+    const r1 = await install(all.map((permission) => ({ permission, scope: proj(p1) })), all);
+    const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: all, mutate: (m) => (m.relaysAiOutput = true) });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    expect(i2.grantsNeedReconfirmation).toBe(true);
+    expect(i2.findings.map((f) => f.code)).toContain('ai_output_apply_revoked');
+    const up = await app.call('extensions.install', { path: v2, checksum: i2.checksum, acceptUnsigned: true, keepGrants: r1.extension.grants.map((g) => g.id) });
+    expect(up.extension.grants.filter((g) => g.revokedAt === null).map((g) => g.permission).sort()).toEqual(['data.read', 'data.write']);
+    expect(up.extension.grants.find((g) => g.permission === 'data.apply')!.revokeReason).toContain('relayer la sortie d’un assistant');
+    const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.installed' ORDER BY rowid DESC")!;
+    expect((JSON.parse(ev.data) as { grantsKept: { permission: string }[] }).grantsKept.map((g) => g.permission).sort()).toEqual(['data.read', 'data.write']);
+    const r = await run(async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'IA' }) };
+    });
+    expect(r.p).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+
+  it('V3c (LN4-1) : exécution de la v1 en cours pendant la mise à jour : arrêtée, appel suivant refusé, rien appliqué', async () => {
+    const key = publisherKey();
+    const all = ['data.write', 'data.apply', 'data.read'];
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: all, sign: { key, publisher: 'Éditeur' } });
+    const i1 = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: all.map((permission) => ({ permission, scope: proj(p1) })) });
+    const gate: { release: (() => void) | null } = { release: null };
+    const out: Reply[] = [];
+    host.program = async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      await new Promise<void>((res) => (gate.release = res));
+      out.push((await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'Après la mise à jour' })) as Reply);
+      return null;
+    };
+    const running = app.call('extensions.run', { id: ID });
+    while (!gate.release) await new Promise((res) => setImmediate(res));
+    const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: all, sign: { key, publisher: 'Éditeur' }, mutate: (m) => (m.relaysAiOutput = true) });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    const done = await running;
+    gate.release();
+    await host.programDone;
+    expect(done.run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('accord « Appliquer sans confirmation » retiré (sortie d’IA relayée)') });
+    expect(out).toEqual([expect.objectContaining({ ok: false, error: expect.objectContaining({ code: 'token' }) })]);
+    expect(await app.call('proposals.list', { projectId: p1 })).toEqual([]);
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+
   it('défense en profondeur : accord data.apply posé en base pour une version qui relaie une IA — le courtier n’applique rien', async () => {
     const all = ['data.write', 'data.apply', 'data.read'];
     const path = buildCodeExtension(file('ia.posext'), 'return 1;', { permissions: all, mutate: (m) => (m.relaysAiOutput = true) });
@@ -464,6 +512,80 @@ describe('EC-53 à la mise à jour (LN3-2, essai L6a)', () => {
     });
     expect(r.p).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
     expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+});
+
+describe('avertissement au moment des écritures (décision R-36 du propriétaire)', () => {
+  const all = ['data.write', 'data.apply', 'data.read'];
+  // Fonction : `p1` n'est connu qu'après `beforeEach`.
+  const apply = () => [
+    { permission: 'data.write', scope: proj(p1) },
+    { permission: 'data.apply', scope: proj(p1) },
+    { permission: 'data.read', scope: proj(p1) },
+  ];
+  const writeRead = async (ctx: Parameters<FakeHost['program']>[0]) => {
+    await ctx.call('items.get', { id: action1 });
+    return {
+      u: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'Appliquée' }),
+      c: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée par politique' }),
+    };
+  };
+
+  it('affiché après une exécution qui applique : nombre, objets touchés ; événement ; absent quand rien n’est appliqué', async () => {
+    await install(apply(), all);
+    host.program = writeRead;
+    const done = await app.call('extensions.run', { id: ID });
+    const created = (done.result as { c: Reply }).c.data!.itemId as string;
+    expect(done.run.appliedWrites).toEqual({
+      count: 2,
+      items: [
+        { itemId: action1, projectId: p1, kind: 'update' },
+        { itemId: created, projectId: p1, kind: 'create' },
+      ],
+      networkOrigins: [],
+    });
+    const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid DESC")!;
+    expect(JSON.parse(ev.data)).toMatchObject({ appliedWrites: 2, summary: expect.stringContaining('2 écriture(s) appliquée(s) sans confirmation') });
+    // Exécution qui ne fait que proposer (hors politique) : aucun compte rendu.
+    host.program = async (ctx) => ({ c: await ctx.call('proposals.create', { projectId: p2, targetTypeKey: 'action', title: 'Hors politique' }) });
+    await app.call('extensions.grant', { id: ID, grant: { permission: 'data.write', scope: proj(p2) } });
+    const quiet = await app.call('extensions.run', { id: ID });
+    expect((quiet.result as { c: Reply }).c).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect(quiet.run.appliedWrites).toBeNull();
+    const ev2 = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid DESC")!;
+    expect(JSON.parse(ev2.data)).toMatchObject({ appliedWrites: 0 });
+    expect(JSON.parse(ev2.data).summary).not.toContain('sans confirmation');
+    // Historique des exécutions : le compte rendu reste attaché à l'exécution qui a appliqué.
+    const runs = (await app.call('extensions.activity', { id: ID })).runs;
+    expect(runs.map((r) => r.appliedWrites?.count ?? 0)).toEqual([0, 2]);
+  });
+
+  it('rappel réseau : origines accordées pendant l’exécution ; rien n’est bloqué', async () => {
+    const path = buildCodeExtension(file('net.posext'), 'return 1;', { permissions: [...all, 'network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } });
+    const i = await app.call('extensions.inspect', { path });
+    expect(i.findings.map((f) => f.code)).toContain('apply_network');
+    await app.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      acceptUnsigned: true,
+      grants: [...apply(), { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] }],
+    });
+    host.program = writeRead;
+    const done = await app.call('extensions.run', { id: ID });
+    expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
+    expect(done.run.appliedWrites).toMatchObject({ count: 2, networkOrigins: ['https://api.exemple.org'] });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée');
+  });
+
+  it('exécution lancée depuis un panneau : le compte rendu est rendu avec l’exécution', async () => {
+    await install([...apply(), { permission: 'ui.panel', scope: { kind: 'workspace' } }], [...all, 'ui.panel']);
+    host.program = async (ctx) => {
+      const r = await writeRead(ctx);
+      await ctx.call('ui.render', { blocks: [{ kind: 'heading', text: 'Fait' }] });
+      return r;
+    };
+    const r = await app.call('extensions.panelAction', { id: ID, placement: 'workspace', projectId: null });
+    expect(r.run).toMatchObject({ trigger: 'panel', appliedWrites: { count: 2, networkOrigins: [] } });
   });
 });
 
@@ -494,14 +616,18 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
   });
 
   it('épuisement : limite d’appels atteinte, exécution arrêtée, propositions bornées', async () => {
-    await install([{ permission: 'data.write', scope: proj(p1) }]);
+    await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
     host.program = async (ctx) => {
+      // Révision lue d'abord (LN3-1) : les propositions sont réellement créées, puis bornées par la limite d'appels.
+      await ctx.call('items.get', { id: action1 });
       for (let n = 0; n < 600; n++) await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: `v${n}` });
       return null;
     };
     const r = await app.call('extensions.run', { id: ID });
     expect(r.run.outcome).toBe('stopped');
-    expect((await app.call('proposals.list', { projectId: p1 })).length).toBeLessThanOrEqual(500);
+    const created = (await app.call('proposals.list', { projectId: p1 })).length;
+    expect(created).toBeGreaterThan(400);
+    expect(created).toBeLessThanOrEqual(500);
   });
 });
 

@@ -20,8 +20,9 @@ export type ExtensionWriteKind = 'create' | 'update' | 'transition' | 'delete';
  * transition vers un état terminé → `terminal_state_decision` ; les autres, aucune.
  *
  * `overwrite_both_sides` (M3-N-3) : la révision de base empêche d'écraser une valeur changée APRÈS la révision donnée,
- * mais l'extension choisit cette révision. Le courtier n'applique donc par politique qu'une modification dont la révision
- * de base lui a été **remise pendant l'exécution** (`items.get`, `items.list`) ; sinon, elle attend une personne.
+ * mais l'extension choisit cette révision. Le courtier n'accepte donc une modification ou un changement d'état que sur une
+ * révision de base **remise à l'extension pendant l'exécution** (`items.get`, `items.list`) : sinon, la proposition est
+ * refusée avant tout appel au noyau (LN3-1), réponse unique ; l'application par politique le revérifie.
  * Limite : une extension qui relit l'objet puis écrit décide seule de l'écrasement d'une valeur changée par une personne
  * avant cette relecture — c'est ce que l'accord « Appliquer sans confirmation » lui confie.
  */
@@ -51,7 +52,8 @@ export function isCommonCategory(id: string): id is SensitiveOperationCategoryId
  * Motif, rendu au code, d'une proposition laissée en attente alors qu'un accord « Appliquer sans confirmation » la
  * couvre (M3-N-1) : liste FERMÉE, sans texte. Le texte exact n'est écrit qu'au journal des appels.
  * - `confirmation_required` : opération sensible, ou accord « Proposer des écritures » absent ;
- * - `not_read` : révision de base non remise à l'extension pendant l'exécution ;
+ * - `not_read` : révision de base non remise à l'extension pendant l'exécution — défense en profondeur, inatteignable
+ *   depuis LN3-1 (une telle proposition est refusée avant sa création) ;
  * - `refused` : application refusée (noyau, règle bloquante, contrôle d'accès du compte).
  */
 export const EXTENSION_PENDING_REASONS = ['confirmation_required', 'not_read', 'refused'] as const;
