@@ -2046,3 +2046,5 @@ compte réel, R-26) :
   `tests/e2e/providers-meeting-source.spec.ts` (réunion choisie, notes reprises, envoi au fournisseur local simulé,
   validation, action dans « Éléments produits par cette réunion », seul le texte affiché envoyé) : réussi ; mutation
   (réunion non transmise) : détectée. Le test `test.fail` de Q devra choisir la réunion dans l'écran (retour par Q).
+- **Vérifié** (commit `cae13ed`, après fusion de `09cba6d`) : `npm run verify` → **code 0** : aucun chevauchement ;
+  **1 899 tests réussis**, 7 ignorés ; e2e **78 réussis**.
