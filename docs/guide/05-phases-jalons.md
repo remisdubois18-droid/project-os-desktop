@@ -1,0 +1,63 @@
+# 5. Phases, jalons, changements et clôture
+
+Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) ; **rôles non faits** |
+| Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
+| Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) ; coût consolidé dans les références : non fait (écart EC-55) |
+| Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+
+Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses phases,
+livrables et prérequis sont des exemples ; vous pouvez les modifier dans le Studio.
+
+## Suivre les phases
+
+Le bandeau **Phases du projet** montre la phase courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
+autres éléments sont rattachés à une phase.
+
+Onglet **Phases et jalons** : chaque phase se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
+« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
+
+**Date prévue du jalon** : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
+portefeuille. Si la méthode donne une **durée indicative** à la phase, l’application **suggère** une date, sans
+jamais l’appliquer d’office : **Utiliser la date suggérée…**, puis modifiez-la librement.
+
+![Date suggérée retenue](images/ec38-01-date-suggeree.webp)
+
+## Décider un jalon
+
+**Décider le jalon…** ouvre une décision humaine :
+
+- **Validé** (proposé seulement si les prérequis sont satisfaits) ;
+- **Validé avec réserves** (réserves à écrire) ;
+- **Refusé** (motif obligatoire ; la phase ne change pas) ;
+- **Passage par dérogation** (motif obligatoire), si la méthode l’autorise.
+
+Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
+
+![Projet passé en Réalisation après validation avec réserves](images/12-phases.webp)
+
+## Changements majeurs et références
+
+- Onglet **Références**, **Créer une référence…** : enregistre l’état du projet (dates, périmètre, jalons). Une
+  référence ne se modifie jamais. La première est libre ; les suivantes s’appuient sur une **demande de changement
+  approuvée**.
+- Onglet **Changements**, **+ Demande de changement** : titre et justification. **Instruire** demande au moins un
+  impact (délai…) avant de pouvoir **Approuver** (commentaire obligatoire).
+- L’onglet **Références** compare l’état actuel à une référence : écarts de dates en jours, éléments ajoutés ou
+  retirés, jalons.
+
+![Références et comparaison](images/14-references.webp)
+
+## Clôturer, archiver, rouvrir
+
+Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).
+**Clôturer le projet…** demande un **Bilan de clôture**. Le projet clôturé passe **en lecture seule** et reste
+consultable (filtre « Clôturés » de la liste des projets).
+
+![Projet clôturé](images/13-cloture.webp)
+
+**Rouvrir le projet…** demande un motif, inscrit à l’historique.

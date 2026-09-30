@@ -1,0 +1,93 @@
+# 8. Documents et modèles
+
+Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
+| Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
+| Contenu actif (macros, ressources externes) signalé, import sur confirmation | Vérifié sous Linux (e2e `document-active-content.spec.ts`, `documents-macros.spec.ts`) |
+| Générer un document, valeur absente signalée — UC-25 | Vérifié sous Linux (e2e `documents.spec.ts`, `documents-exemple.spec.ts`) |
+| Ouvrir avec l’éditeur du poste, modification détectée — UC-26 | **Intégré, non vérifié de bout en bout** : éditeur simulé en test ; ouverture dans Word à vérifier sur Windows |
+| Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
+| Divergence entre document et données — UC-28 | Vérifié sous Linux (e2e `documents.spec.ts`) |
+| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
+
+> Les méthodes fournies n’ont **pas de type « Document »** (choix laissé à l’utilisateur). Pour gérer des documents,
+> ajoutez un type de document dans votre méthode (Studio) ou importez une méthode d’exemple, par exemple
+> `docs/exemples/exemple-methode-documentaire.json` (menu **Méthodes**, **Importer un pack…**). C’est un **exemple non
+> validé**.
+
+## Importer un modèle
+
+1. Préparez un fichier dans votre traitement de texte, avec des **emplacements** entre doubles accolades, par exemple
+   `Projet : {{projet}}`.
+2. Menu **Modèles de documents**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
+   et LibreOffice (la liste exacte s’affiche dans le dialogue).
+3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans association** : l’association
+   est facultative et peut se faire plus tard.
+4. La case **Retirer les métadonnées identifiantes** est cochée par défaut ; l’application montre ce qui sera retiré.
+   **Cela ne rend pas le modèle anonyme** : relisez le contenu visible (texte, noms, logos, images) avant de le
+   partager.
+5. Si le fichier contient du **contenu actif** (macros, modèle attaché externe, objets incorporés), il est signalé ;
+   l’import demande une confirmation explicite. Project OS **n’exécute jamais les macros**.
+
+## Relier le modèle aux données
+
+Pour chaque emplacement, choisissez la **Donnée** correspondante (par exemple « Projet — Nom ») ; une liste d’objets
+peut alimenter un tableau. **Enregistrer les correspondances**. L’**aperçu** peut utiliser les données d’un projet
+réel. **Publier la version 1** : les correspondances sont alors figées ; toute évolution crée une nouvelle version.
+
+![Modèle et correspondances](images/d01-modele-correspondances.webp)
+
+Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’impact est affiché **avant la
+publication** de la méthode et dans l’écran de migration.
+
+## Bibliothèque générique
+
+**Modèles de documents**, **Bibliothèque générique** : trois modèles neutres, sans appartenance. **Aperçu**, puis
+**Ajouter à mes modèles** ; **Copier…**, **Associer** à une méthode, **Dissocier**, **Archiver** et **Restaurer** sont
+possibles. Rien n’est retiré automatiquement.
+
+![Copie associée à une méthode](images/d05-bibliotheque.webp)
+
+## Générer un document
+
+Dans le projet, onglet **Documents**, **Générer un document**. Le document reçoit une référence et une **version 1**.
+Une valeur absente n’est **jamais inventée** : elle est signalée dans le compte rendu et marquée dans le fichier
+(« [Valeur absente : …] »).
+
+![Document généré](images/d02-document-genere.webp)
+
+## Modifier avec l’éditeur du poste — non vérifié de bout en bout
+
+**Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
+l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
+**Vérifier les fichiers modifiés**). **Consulter la version 1** ouvre une ancienne version en lecture seule. Les
+versions ne sont jamais remplacées.
+
+> En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
+> (recette `VERIFICATION_WINDOWS.md`, section 2).
+
+## Divergences
+
+Quand un document et les données du projet ne disent plus la même chose, l’écart est présenté avec sa **provenance**
+(modifié dans le document, ou donnée de référence modifiée). Rien n’est corrigé automatiquement : vous pouvez
+**Reporter dans la donnée** (confirmation, tracé) ou régénérer.
+
+![Divergence](images/d03-divergence.webp)
+
+## Statut, recherche, versions à examiner
+
+**Fiche et statut** fait avancer le document dans le cycle défini par la méthode (aucun cycle n’est imposé). La
+recherche porte sur le titre, le statut et le texte. Une version postérieure à une version validée est signalée « à
+examiner », dans l’onglet et au tableau de bord.
+
+![Version à examiner](images/d06-a-examiner.webp)
+
+## Formats pris en charge
+
+Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer et exporter, format par
+format, avec son état (« couvert », « à faire »). Cet écran et la matrice `docs/formats/MATRICE.md` font foi.
+
+![Formats pris en charge](images/l02-formats.webp)

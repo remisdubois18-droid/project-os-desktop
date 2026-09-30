@@ -32,8 +32,77 @@
 
 ## Demandes au coordinateur
 
-(aucune)
+### S-1 — Contradictions de `STATUS.md` relevées en rédigeant le guide
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 7644a5a — 2026-09-30T16:00Z
+- Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
+- Question exacte : « Pouvez-vous corriger dans `STATUS.md` les contradictions listées dans `docs/guide/etats.md` (§ « Contradictions relevées ») et dire quel état le guide doit retenir pour UC-30 (capture du micro), UC-31, UC-42, les parcours 3 et 5, UC-15, UC-19, T1, T2 et UC-06 (UTF-16) ? »
+- Contexte : S prend les états dans `STATUS.md` sans les trancher (NOUVEAU-V7-13). Contradictions : UC-30 (« audio importé (sans capture) », « enregistrement audio absent », puis « capture du micro intégrée le 2026-09-29 ») ; UC-31 (« intégré (Linux), moteur externe testé sur serveur simulé » et « rien d'implémenté ») ; UC-42 (« lots C1 à C7, non commencés » et « réplication C3 intégrée ») ; parcours 3 (« transcription et assistance IA à venir ») et 5 (« Non commencé ») face à UC-31, UC-38 à UC-41 ; UC-15 (« Reste : tableaux de bord configurables » alors qu'EC-13 est fait) ; UC-19 (« pas de coût consolidé tant que le module finance … n'est pas intégré », E intégré) ; T2 (« hors jalons, faute de type jalon fourni », méthode par phases fournie) ; T1 (compte de tests ancien) ; UC-06 : UTF-16 « couvert » dans `STATUS.md`, « refusé » dans la matrice (`docs/formats/MATRICE.md`, moment A §7).
+- Options : (a) la coordination corrige `STATUS.md` et S recopie ; (b) S garde la mention la plus prudente jusqu'à la correction (choix réversible appliqué en attendant).
+- Bloqué : rien ; le guide affiche la mention la plus prudente et renvoie à `docs/guide/etats.md`.
+- Peut continuer : tout le reste du guide.
+- Réponse en vigueur : LIV-20260930-1845-S (option a ; STATUS.md corrigé à 09cba6d ; UTF-16 en cours chez R)
+- Historique des réponses : aucune
 
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
+- 2026-09-30T15:14Z : **LIV-20260930-LANCE-S reçu** (session de S). Base : branche `claude/chantier-s-guide` créée depuis
+  `origin/claude/cool-curie-c6snmd` au commit `7644a5a` (vérifié par la coordination : `npm run verify`). Lu : `CLAUDE.md`,
+  `docs/chantiers/README.md`, cette fiche, `docs/coordination/README.md`, `docs/STATUS.md`, `docs/USE_CASES.md`, moment A
+  de la vague 7 et sa revue indépendante (NOUVEAU-V7-13 : S signale les contradictions de `STATUS.md` sans les trancher).
+  Reste à faire : `npm run verify` sur la base (en cours), captures, sommaire et chapitres.
+- 2026-09-30T15:23Z (heure corrigée, MC10-S-4 ; écrite « 16:30Z » par erreur) : **fait** — première version du guide dans `docs/guide/` : sommaire `README.md` (légende des
+  états), 14 chapitres (`01-installer-demarrer.md` à `14-historique.md`), annexe `etats.md` (état de chaque UC recopié
+  de `STATUS.md`, mention du guide, 10 contradictions relevées), 93 captures dans `docs/guide/images/` (copiées de
+  `test-results/screens/` sans modifier les e2e, nom d'origine conservé), contrôle `docs/guide/verifier-guide.mjs`
+  (liens et images). Demande S-1 posée (contradictions de `STATUS.md`). **Vérifié** : `npm run verify` sur `7644a5a`
+  (dépendances installées par `npm ci`) : 156 fichiers de tests passés (1 ignoré), 1886 tests (7 ignorés), 76 e2e
+  passés (1 ignoré), code 0 ; 125 captures produites ; `node docs/guide/verifier-guide.mjs` : liens et images valides
+  (93) ; `check-overlaps --chantier S` : 0 bloquant (vérification « incomplète » faute des branches des autres
+  chantiers en local). Fusion de `origin/claude/cool-curie-c6snmd` (`ae80dbc`, documentation seulement).
+  **Choix réversibles, à revoir** (R-42) : (1) sur une contradiction de `STATUS.md`, le guide retient la mention la
+  plus prudente et renvoie à `etats.md` ; (2) images à plat sous leur nom e2e (traçabilité) ; (3) seules les
+  captures citées sont copiées (93 sur 125, 14 Mo) ; captures qui montrent un échec voulu (exécution isolée refusée)
+  présentées comme telles ; (4) apostrophes typographiques comme l'interface. **Reste à faire** : relecture sur la
+  dernière intégration avant la remise (l'interface change), recopie des états après la réponse à S-1.
+- 2026-09-30T15:30Z (heure corrigée, MC10-S-4 ; écrite « 16:45Z » par erreur) : **vérifié** sur l'assemblage (branche S après fusion de `ae80dbc`, tête `a7e7914`) :
+  `npm run verify` code 0 (156 fichiers de tests passés, 1 ignoré ; 1886 tests, 7 ignorés ; 76 e2e passés, 1 ignoré) ;
+  `node docs/guide/verifier-guide.mjs` : liens et images valides (93 images, toutes encore produites par les e2e).
+
+## Compte rendu (première version, 2026-09-30)
+
+- **UC couverts** (documentation seulement, aucun code) : UC-01 à UC-42, chacun avec l'état de `STATUS.md` au commit
+  `7644a5a` ; aucune fonction présentée sans preuve (e2e cité ou mention « simulé seulement », « conçu, non
+  disponible », « Windows non vérifié »).
+- **Fichiers** : `docs/guide/README.md`, `docs/guide/01-…` à `14-….md`, `docs/guide/etats.md`,
+  `docs/guide/images/*.png` (93), `docs/guide/verifier-guide.mjs`, cette fiche.
+- **Commandes et résultats** : voir le journal ci-dessus (`npm run verify` code 0 sur la base et sur l'assemblage ;
+  contrôle du guide OK ; chevauchements : 0 bloquant).
+- **Limites** : le guide décrit les parcours tels que les e2e les pilotent sous Linux ; rien n'est vérifié sous
+  Windows ; plusieurs préconditions des e2e passent par l'API interne (méthodes d'exemple importées), le guide les
+  décrit comme des imports que l'utilisateur fait lui-même ; les états contradictoires de `STATUS.md` sont affichés
+  sous leur forme la plus prudente (S-1) ; la relecture sur la dernière intégration avant la remise reste à faire.
+- **Questions ouvertes** : S-1. **Hors mission** (coordination) : lien vers le guide depuis `README.md`.
+- 2026-09-30T18:40Z : **LIV-20260930-1845-S reçu** (réponse à S-1 : option (a), `STATUS.md` corrigé à `09cba6d`).
+  **Fait** : fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`) ; états recopiés (UC-30, UC-42, parcours 3 et 5 ;
+  référence du guide passée à `09cba6d`) ; contradictions 1 à 9 marquées corrigées dans `etats.md`, UTF-16 (UC-06)
+  gardé prudent (en cours chez R) ; 93 captures refaites sur l'assemblage et recopiées (seul `src/backend` des
+  enregistrements a changé : aucun écran modifié). **Vérifié** : `npm run verify` sur l'assemblage fusionné, code 0
+  (1886 tests, 7 ignorés ; 76 e2e, 1 ignoré) ; `verifier-guide.mjs` : liens et images valides (93). S-1 : répondue
+  (option a) ; UTF-16 suivi par R. **Reste** : relecture finale sur la dernière intégration avant la remise.
+- 2026-09-30T19:10Z : **LIV-20260930-1940-S reçu** (revue du moment C de `a01fbac` : levée sous réserves, non intégrée
+  à cause du poids). **Fait (19:19Z)** : MC10-S-3 — captures réduites en WebP, largeur 900 px, qualité 0,5, par
+  `docs/guide/reduire-captures.mjs` (Chromium de Playwright, aucune dépendance nouvelle ; génération toujours par
+  `shot()` des e2e). Commande exacte : `npm run verify` puis
+  `CHROMIUM=/opt/pw-browsers/chromium node docs/guide/reduire-captures.mjs 900 0.5` (la variable `CHROMIUM` n'est
+  utile que si le navigateur de Playwright n'est pas à l'emplacement attendu, cas de ce conteneur). **Poids final :
+  2,56 Mo pour 93 images** (13,75 Mo en PNG avant) ; `verifier-guide.mjs` contrôle désormais aussi la limite de 3 Mo.
+  MC10-S-1 — import d'un fichier audio : mention de `STATUS.md` recopiée (« vérifié (Linux) sans audio ;
+  enregistrement … intégrés »), plus « vérifié ». MC10-S-2 — UTF-16 : ligne distincte « non vérifié » (aucun cas e2e ;
+  BE ou sans BOM non lu, QA-01, QA-02). MC10-S-4 — heures du journal corrigées d'après les commits (15:22Z, 15:23Z,
+  15:30Z au lieu de 16:00Z, 16:30Z, 16:45Z) ; les heures sont désormais prises par `date -u`. **Vérifié** :
+  `npm run verify` code 0 (1886 tests, 7 ignorés ; 76 e2e, 1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et
+  images valides, 93 images, 2,56 Mo. **Reste** : relecture finale sur la dernière intégration avant la remise.

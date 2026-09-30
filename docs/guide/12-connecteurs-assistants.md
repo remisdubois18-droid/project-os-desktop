@@ -1,0 +1,98 @@
+# 12. Connecteurs, fournisseurs et assistants
+
+Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
+
+| Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
+|---|---|
+| Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
+| Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
+| Connecteur sur un serveur WebDAV (dont Nextcloud) | **Simulé seulement** (serveur simulé ; e2e `connectors-webdav.spec.ts`) |
+| Connecteur CalDAV | **Conçu, non disponible** |
+| Catalogue des fournisseurs, test de connexion, activation après accord | Intégré sous Linux (e2e `providers.spec.ts`) ; coffre réel du poste et fournisseurs réels non vérifiés |
+| Assistant « Réunion — actions » | **Simulé seulement** (fournisseurs simulés) |
+
+**Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
+
+## Synchroniser un projet avec un tableur
+
+1. Section **Connecteurs**, **Nouvelle connexion**. Choisissez le **Projet** et donnez un **Nom de la connexion**.
+2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
+   la **Feuille synchronisée**.
+3. Choisissez le **Type d’objet synchronisé** (par exemple les actions), les champs à synchroniser et, pour chacun,
+   **qui fait foi** (« Maître de … ») : le projet ou le fichier.
+
+![Nouvelle connexion](images/j01-connexion.webp)
+
+4. **Créer la connexion**, puis **Analyser la synchronisation**. L’analyse **n’écrit rien** : elle montre les
+   changements prévus des deux côtés.
+5. **Appliquer la synchronisation** pour exécuter.
+
+Lors des synchronisations suivantes, l’analyse présente :
+
+- les modifications de chaque côté ;
+- les **conflits** (même champ modifié des deux côtés), à trancher un par un (« Prendre la valeur du fichier » ou
+  celle du projet) ;
+- les valeurs inconnues (par exemple un statut que la méthode ne connaît pas), avec une correspondance à choisir ;
+- les lignes nouvelles ou disparues.
+
+![Analyse avec conflit](images/j02-analyse-conflit.webp)
+
+Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
+
+![Échec sans modification](images/j02b-echec.webp)
+
+Une cellule contenant une **formule n’est jamais remplacée** : la synchronisation est alors refusée avec la cellule
+en cause.
+
+![Formule protégée](images/ec30-02-formule.webp)
+
+Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). Chaque synchronisation
+est inscrite à l’historique du projet et au détail de la connexion.
+
+![Après redémarrage](images/j04-apres-redemarrage.webp)
+
+## Publier un agenda
+
+**Nouvelle connexion**, **Agenda (ICS)**, choisissez le fichier et le **Nom de l’agenda**. Les échéances et réunions
+du projet sont écrites dans un fichier `.ics` que votre agenda peut lire (sens unique : du projet vers le fichier).
+
+![Agenda ICS](images/j03-agenda.webp)
+
+## Fichier sur un serveur WebDAV — simulé seulement
+
+Une connexion peut viser un fichier sur un serveur WebDAV (case « Sur un serveur WebDAV (dont Nextcloud) »), avec
+**Tester la connexion** en lecture seule, puis le même cycle analyse et application. Une **politique** peut autoriser
+l’application sans confirmation de certains changements ; les créations d’objets restent refusées par défaut.
+
+![WebDAV : politique](images/m05-webdav-politique.webp)
+
+> Testé uniquement contre un **serveur simulé**, sans authentification réelle. Aucun vrai serveur n’a été essayé.
+
+## Fournisseurs
+
+La section **Fournisseurs** liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
+**tel que l’application l’affiche** : « conçu », « testé sur serveur simulé »… Aucun n’est « vérifié sur un compte
+réel ».
+
+![Catalogue des fournisseurs](images/m01-fournisseurs.webp)
+
+Pour en utiliser un : **Configurer…**, renseignez l’adresse et, si besoin, la clé, **Tester la connexion**, choisissez
+le **Modèle**. Les clés sont gardées dans le **coffre du poste**, jamais dans l’espace. **Activer…** n’est possible
+qu’après un test réussi et un accord explicite (« J’accepte que ces données soient envoyées à cette destination »).
+
+## Assistant « Réunion — actions » — simulé seulement
+
+Si un assistant est activé, le projet affiche un onglet **Assistants**. Collez le texte d’un compte rendu, puis :
+
+1. **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact de la requête ;
+
+![Aperçu des données envoyées](images/m02-apercu.webp)
+
+2. **Envoyer à …** : la réponse devient des **propositions**. « Aucun objet n’a été créé » tant qu’une personne n’a
+   pas validé ;
+3. **Valider** ou **Rejeter** chaque proposition.
+
+![Propositions de l’assistant](images/m03-propositions.webp)
+
+> Parcours testé avec un **serveur d’assistant simulé**. Aucun fournisseur réel (OpenAI, Anthropic, Gemini, Azure
+> OpenAI, Ollama) n’a été essayé avec un vrai compte.
