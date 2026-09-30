@@ -792,7 +792,11 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
 - **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
   (à redonner ; l'écran le dit) ; (b) **accords et état des planifications déclarés `stationTables`** (MC10-N-4, choix
-  de la coordination) : jamais copiés vers le point ni vers un poste qui rejoint ; le déclencheur « aucune suppression »
+  de la coordination) : leurs **lignes** ne sont jamais copiées vers le point ni vers un poste qui rejoint ; **limite
+  (MC11-N-3)** : leur **trace** reste dans l'historique commun (`events` : `extensions.permission_granted`,
+  `permission_revoked`, avec permission, portée, hôtes, planification, compte et nœud), table du noyau copiée avec l'état
+  initial du point et les sauvegardes — N ne la retire pas (table d'un autre responsable ; question du même ordre que
+  R-35, laissée à la coordination) ; le déclencheur « aucune suppression »
   de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
   jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
   (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
@@ -803,7 +807,7 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
   la permission redevient à accorder.
 
-### Relecture indépendante X4 (agent distinct, 2026-09-30) — constats et suites
+### Relecture interne X4 (sous-agent lancé par le chantier, distinct mais non indépendant ; 2026-09-30) — constats et suites
 
 | N° | Gravité | Constat (résumé) | Suite |
 |---|---|---|---|
@@ -843,9 +847,11 @@ Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_
 scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
 extensions malveillantes `tests/security/extensions/*.js`, Electron réel, **bac à sable Chromium actif, utilisateur non
 root `tester`, uid 1001**) ; compte rendu brut du harnais gardé avec `POS_X4_REPORT` (hors dépôt). Chiffres ci-dessous :
-passage du 2026-09-30, branche du chantier. Revue indépendante : **faite par un agent distinct** (sous-agent en lecture
-seule, lancé depuis ce chantier, 2026-09-30, sur `fed0721`) ; constats et suites ci-dessous. Une revue d'ensemble par la
-coordination reste possible. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
+passage du 2026-09-30, branche du chantier. **X4 attend la revue indépendante** commandée par la coordination
+(MC11-N-1). Une **relecture interne** a été faite par un sous-agent lancé et cadré par ce chantier (distinct, **non
+indépendant du chantier**), en lecture seule, sur `fed0721` ; son rapport brut est versionné dans
+`docs/chantiers/N-relecture-X4-interne-2026-09-30.md` ; ses constats et leurs suites sont ci-dessous. Elle ne tient pas
+lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
 
 | Ligne du plan | État | Preuve (Linux) |
 |---|---|---|
@@ -860,7 +866,7 @@ coordination reste possible. Windows et macOS : **non vérifiables sous Linux** 
 | Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
 | Épuisement | **fait, limite de mémoire approximative (RX-2)** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
 | Désactivation | **fait** (course RX-1 corrigée) | `extensions-revue-x4.test.ts` RX-1 : lancement demandé pendant la désactivation refusé, aucun code transmis ; `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
-| Évasion | **fait sous réserve RX-2** (relecture indépendante : aucune évasion démontrée, aucun bloquant) | Relecture par un agent distinct (ci-dessous) : harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
+| Évasion | **en attente de la revue indépendante d'ensemble** (MC11-N-1) | Relecture interne par un sous-agent lancé par le chantier (ci-dessous, rapport versionné) : aucune évasion démontrée, aucun bloquant ; harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d’ensemble du courtier et du bac à sable reste à faire hors du chantier (commandée par la coordination, MC11-N-1). |
 | Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
 | Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
 | Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
@@ -889,6 +895,8 @@ coordination reste possible. Windows et macOS : **non vérifiables sous Linux** 
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T21:38Z — LIV-20260930-2130-N reçu (`c893e7b` fusionnée ; MC11-N-1 à MC11-N-4)
 
 ### 2026-09-30T19:10Z — LIV-20260930-1940-N reçu (revue de `4b82ae2` levée sous réserves ; MC10-N-1 à MC10-N-6)
 
@@ -1952,7 +1960,7 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
 
 ### Suite de la mission 4 (LIV-20260930-1845-N) — 2026-09-30T18:54Z
-- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture X4 par un agent distinct ; RX-1, RX-3 à
+- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture interne X4 (sous-agent lancé par le chantier, non indépendante ; MC11-N-1) ; RX-1, RX-3 à
   RX-7 corrigés avec essais ; RX-2 écrit comme limite.
 - **Vérifié** : `npm run verify` sortie 0 (1899 tests réussis, 7 ignorés ; 76 e2e réussis, 1 ignoré) ; parcours non root
   `extensions-host.spec.ts` : 2 réussis.
@@ -1977,4 +1985,21 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   `tester`, uid 1001) ; le relecteur de la coordination n'a pas pu les rejouer (utilisateur absent de son poste).
 - Migration `extensions.0005_station_grants` inchangée depuis `4b82ae2` (figée par la coordination) ; `0006`
   nouvelle, non figée.
+
+### Suites de la revue MC11 (LIV-20260930-2130-N) — résultats à 2026-09-30T21:49Z (heures réelles, `date -u`)
+- **MC11-N-1** : fiche et `docs/conception/EXTENSIONS_CODE.md` : **X4 attend la revue indépendante** commandée par la
+  coordination ; la relecture du sous-agent est dite « interne, lancée par le chantier, non indépendante » ; « Évasion »
+  revient à « en attente de la revue indépendante d'ensemble » ; rapport brut versé :
+  `docs/chantiers/N-relecture-X4-interne-2026-09-30.md`. Corrections RX-1, RX-3 à RX-7 gardées.
+- **MC11-N-4** : essais E-N2 (planification présente à l'état initial du point : point et poste qui rejoint sans
+  accord ni état de planification), E-N3 (inspection : accord d'un autre poste ni « accordé » ni dans les accords
+  existants ; la mutation correspondante fait échouer l'essai), E-N4 (nœud de l'exécution enregistré sur un poste
+  inscrit) — `extensions-station.test.ts` (9 essais).
+- **MC11-N-3** : limite écrite (ADR-N10 et `index.ts`) : la trace des accords reste dans l'historique commun.
+- **MC11-N-2** : heures prises à la fin des commandes (`date -u`) à partir de ce compte rendu.
+- **Vérifié** : `npm run verify` fini à **21:48:31Z**, sortie 0 : **2122 tests réussis, 29 ignorés** (191 fichiers, 1
+  ignoré) ; **89 e2e réussis, 1 ignoré**. `check-overlaps --chantier N` à **21:48:34Z** : 0 bloquant (1 point « à
+  examiner » : UC-38 partagé par N, Q, S au registre — coordination). Parcours non root `extensions-host.spec.ts` fini à
+  **21:49:21Z** : 2 réussis. Aucun dossier `/tmp/pos-host-*` restant.
+- **Reste** : revue indépendante de X4 (coordination) ; RX-2 ; recette Windows et macOS.
 

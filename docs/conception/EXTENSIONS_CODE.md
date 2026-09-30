@@ -3,8 +3,10 @@
 Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-09-30 (LN3-6). Sources :
 `docs/coordination/reponses/REP-20260927-2206-R-17.md`, `REP-20260928-0615-R-29.md` (décision déléguée),
 `REP-20260929-2215-R-36.md` (avertissement au moment des écritures).
-**État au 2026-09-30** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait** (plan de la section 4 exécuté en
-entier, revue indépendante d'ensemble, recette Windows). Les sections 1, 3 et 4 gardent la conception d'origine ; le
+**État au 2026-09-30** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait** : plan de la section 4 exécuté sous
+Linux par le chantier N (mission 4, fiche N, section « X4 sous Linux ») ; **X4 attend la revue indépendante** commandée
+par la coordination (MC11-N-1 : la relecture interne lancée par N, `docs/chantiers/N-relecture-X4-interne-2026-09-30.md`,
+n'en tient pas lieu) ; recette Windows. Les sections 1, 3 et 4 gardent la conception d'origine ; le
 détail en vigueur est dans les ADR du chantier N (`docs/chantiers/N-extensions-code.md`, ADR-N1 à ADR-N9), qui font foi ;
 la section 6 résume l'API offerte au code d'une extension. Les choix techniques restent réversibles tant qu'ils ne sont
 pas consignés en ADR.
@@ -167,7 +169,8 @@ Windows.
 **État au 2026-09-28** : X1 et X2 intégrés (`ecedcf3`) ; X3, partie 1 (écritures en propositions de création, fichiers
 choisis, hôtes réseau, plafond des accords) intégrée (`27098fa`, mission 2 du chantier N) ; X3, partie 2 et X4 à venir.
 
-**État au 2026-09-30** : X3, partie 2 intégrée (mission 3 de N ; section 2) ; **X4 à venir** (non lancé). L'installateur
+**État au 2026-09-30** : X3, partie 2 intégrée (mission 3 de N ; section 2) ; **X4 en cours** : plan exécuté sous
+Linux, **en attente de la revue indépendante** (MC11-N-1) et de la recette Windows. L'installateur
 de recette 0.7.0 contient ce code ; l'exécution d'une extension à code y échoue explicitement sous Windows (plateforme
 non activée) ; les extensions déclaratives restent utilisables.
 
