@@ -2185,3 +2185,5 @@ Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contra
   correspondants ; limite « enregistrement d'une personne absente ou partie : partagé par personne d'autre » écrite.
   Toujours **un seul ajout de contrat** proposé (`ReplicationDeclaration.sharedContent`). K-14 mise à jour.
 - **Fichiers modifiés** : `docs/chantiers/K-collaboration.md` seulement. Aucun code, contrat ni migration.
+- **Vérifié** : `npm run verify` vert (commit `f678c97`, base `c35d348`) : vitest **1879 réussis**, 7 ignorés ;
+  Playwright **74 réussis**. **Ouvert** : K-14 (nouvelle revue, ajout de contrat), partie commune de M, EC-54.
