@@ -1505,8 +1505,10 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect(await app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(50) })).toMatchObject({ status: 'paused', bytes: 150 });
     now = new Date('2026-10-01T09:00:05.001Z'); // 5,001 s : refusée
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus de 5 s après la pause/) });
-    now = new Date('2026-10-01T08:59:00Z'); // horloge reculée : écart négatif refusé (LM5-2)
-    await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION' });
+    now = new Date('2026-10-01T08:59:00Z'); // horloge reculée : écart négatif refusé (LM5-2), message distinct (LM6-1)
+    await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/horloge du poste reculée depuis la pause/) });
+    now = new Date('2026-10-01T08:59:59.999Z'); // 1 ms avant l'heure de pause : même refus (écart de −1 ms, LM6-1)
+    await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/horloge du poste reculée/) });
     now = new Date('2026-10-01T09:00:06Z');
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus de 5 s après la pause/) });
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'paused', bytes: 150 });

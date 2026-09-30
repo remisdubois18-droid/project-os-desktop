@@ -52,6 +52,7 @@ from commun import (
     TROUSSE,
     WINDOWS,
     EmpecherVeille,
+    Verrou,
     candidats,
     dire,
     ecrire_json,
@@ -155,7 +156,7 @@ def etat_reseau() -> dict:
             continue
         cible = urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
         try:
-            socket.create_connection((cible.hostname, cible.port or (443 if cible.scheme == "https" else 80)), timeout=3).close()
+            socket.create_connection((cible.hostname, cible.port or {"https": 443, "socks": 1080, "socks4": 1080, "socks5": 1080, "socks5h": 1080}.get(cible.scheme, 80)), timeout=3).close()
             essais[f"mandataire {schema} joignable"] = True
         except (OSError, TypeError, ValueError):  # réglage de port invalide : non joignable (TW3-2)
             essais[f"mandataire {schema} joignable"] = False
@@ -488,18 +489,19 @@ def _quadrigrammes(texte: str) -> set:
 
 # Seule la description du poste est hors de la comparaison du garde-fou ; tout le reste (clés comprises) est comparé,
 # après soustraction des suites de 4 mots des textes fixes de la trousse (TW2-2, TW3-1).
+# Exception par chemin, au premier niveau seulement (`res["poste"]`), jamais une clé « poste » plus bas (TW5-6).
 CHAMPS_FIXES = {"poste"}  # description du système (noms de processeur, d'antivirus, de carte graphique…), TW3-1
 
 
-def _textes_libres(valeur, cle: str = "") -> list[str]:
-    """Chaînes des résultats, clés comprises (hors `CHAMPS_FIXES`) ; les textes fixes de la trousse sont soustraits
-    ensuite, suite par suite (TW3-1)."""
-    if cle in CHAMPS_FIXES:
+def _textes_libres(valeur, cle: str = "", niveau: int = 0) -> list[str]:
+    """Chaînes des résultats, clés comprises (hors `CHAMPS_FIXES` au premier niveau) ; les textes fixes de la trousse
+    sont soustraits ensuite, suite par suite (TW3-1)."""
+    if niveau == 1 and cle in CHAMPS_FIXES:
         return []
     if isinstance(valeur, dict):
-        return [t for k, v in valeur.items() for t in [k, *_textes_libres(v, k)]]
+        return [t for k, v in valeur.items() for t in [k, *_textes_libres(v, k, niveau + 1)]]
     if isinstance(valeur, list):
-        return [t for v in valeur for t in _textes_libres(v, cle)]
+        return [t for v in valeur for t in _textes_libres(v, cle, niveau)]
     return [valeur] if isinstance(valeur, str) else []
 
 
@@ -705,7 +707,7 @@ def main() -> None:
         "limites": LIMITES,
         "candidats": {},
     }
-    cles = ["facteur_temps_reel", "chargement_s", "duree_processus_s", "minutes_pour_1h_audio", "cpu_moyen_pct", "cpu_pointe_pct", "cpu_autres_processus_moyen_pct", "memoire_pic_travail_mo", "memoire_pic_engagee_mo", "memoire_dispo_min_mo"]
+    cles = ["facteur_temps_reel", "chargement_s", "duree_processus_s", "minutes_pour_1h_audio", "cpu_moyen_pct", "cpu_pointe_pct", "cpu_autres_processus_moyen_pct", "memoire_pic_travail_mo", "memoire_pic_engagee_mo", "memoire_dispo_min_mo", "suspension_soupconnee_s"]
     for cid in choisis:
         cles_a = sorted(k for k in attendues if k.startswith(f"{cid}-A-"))
         runs_a = [attendues[k] for k in cles_a]
@@ -723,7 +725,9 @@ def main() -> None:
             "instructions_whispercpp": next((r["instructions_whispercpp"] for r in runs_a if r.get("instructions_whispercpp")), None),
             "sorties_identiques_entre_passages": len({json.dumps(h, sort_keys=True) for h in hyps}) == 1 if len(hyps) > 1 else None,
             "qualite": qualite_de(items, hyps[0]) if hyps and hyps[0] else None,
-            "passe_b": {k: resume(v, ["facteur_temps_reel", "cpu_moyen_pct", "cpu_autres_processus_moyen_pct", "memoire_pic_travail_mo"]) | {"sonde": [r.get("sonde") for r in v if r.get("valide", True)]} for k, v in b.items()},
+            # Trous de surveillance (TW3-4) : total de toutes les exécutions du candidat, dans la synthèse (TW5-5).
+            "suspension_soupconnee_s_total": round(sum(r.get("suspension_soupconnee_s") or 0 for r in runs_a + [r for v in b.values() for r in v]), 1),
+            "passe_b": {k: resume(v, ["facteur_temps_reel", "cpu_moyen_pct", "cpu_autres_processus_moyen_pct", "memoire_pic_travail_mo", "memoire_dispo_min_mo", "suspension_soupconnee_s"]) | {"sonde": [r.get("sonde") for r in v if r.get("valide", True)]} for k, v in b.items()},
         }
     sortie = ecrire_resultats(f"resultats-{config}", res, textes_sensibles(items, config))
     dire(f"Résultats (chiffres seulement) : {sortie}")
@@ -734,7 +738,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        with EmpecherVeille():  # préparation des extraits, mesures et tailles comprises (TW2-7)
+        with Verrou(), EmpecherVeille():  # une seule opération à la fois (TW5-4) ; extraits, mesures et tailles (TW2-7)
             main()
     except RuntimeError as e:
         dire(f"ERREUR : {e}")
