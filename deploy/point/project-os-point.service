@@ -1,0 +1,49 @@
+# Point de synchronisation Project OS — exemple d'unité systemd (chantier O, UC-42, lot C6).
+# EXEMPLE NON VÉRIFIÉ sur un serveur réel. Installation décrite dans docs/exploitation/POINT_SYNCHRONISATION.md :
+#   /opt/project-os-point/            contenu de dist/point/ (point.js, point-admin.js)
+#   /etc/project-os-point/point.env   POS_SYNC_TOKEN=… (propriétaire root, droits 600)
+#   /etc/project-os-point/point.crt, point.key (propriétaire root, droits 600 ; transmis par LoadCredential)
+#   /var/lib/project-os-point/        dossier du point (créé par systemd : StateDirectory)
+[Unit]
+Description=Point de synchronisation Project OS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=project-os-point
+StateDirectoryMode=0700
+WorkingDirectory=/opt/project-os-point
+Environment=POS_SYNC_DATA=/var/lib/project-os-point
+Environment=POS_SYNC_HOST=0.0.0.0
+Environment=POS_SYNC_PORT=8443
+LoadCredential=point.crt:/etc/project-os-point/point.crt
+LoadCredential=point.key:/etc/project-os-point/point.key
+Environment=POS_SYNC_TLS_CERT=%d/point.crt
+Environment=POS_SYNC_TLS_KEY=%d/point.key
+# Premier démarrage seulement (puis retirer la ligne) :
+# Environment=POS_SYNC_ARCHIVE=/var/lib/project-os-point-init/etat-initial.posbackup
+EnvironmentFile=/etc/project-os-point/point.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/project-os-point/point.js
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+# Durcissement
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

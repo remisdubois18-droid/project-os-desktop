@@ -2,7 +2,8 @@
 
 - **Branche** : `claude/chantier-o-hebergement` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-42 (lot C6 de `docs/conception/COLLABORATION.md` : hébergements) ; décisions R-03, R-22, R-39
-- **État** : prévu (moment A de la vague 7 : `docs/chantiers/controle/revue-2026-09-30-moment-A-vague7.md`)
+- **État** : actif, lancé le 2026-09-30 à 15:14Z (LIV-20260930-LANCE-O ; session `session_01Frw6mfgnPLzaryA3Mekiuv`) ;
+  mission livrée le 2026-09-30 (voir « Compte rendu »), en attente du moment C et de l'intégration
 - **Dépend de** (lecture seule) : serveur du point et protocole du chantier K (`src/backend/sync-server/**`,
   `src/core/sync/**`, `src/backend/modules/sync/**`, `src/core/contracts/api/sync.ts`), variables d'environnement du
   `main.ts` du point (contrat de lancement, K), `scripts/build.mjs` (coordination), module `hosting` pré-câblé vide
@@ -55,8 +56,149 @@ choix d'un exploitant (propriétaire).
 
 ## Demandes au coordinateur
 
-(aucune)
+Format du protocole `docs/coordination/README.md`.
+
+### O-1 — Précisions d'accès des méthodes `hosting.*` (catalogue de K)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:21Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous transmettre à K l'ajout des précisions d'accès des huit méthodes `hosting.*` dans `src/core/access/catalog.ts` ? »
+- Contexte : sans précision, les méthodes tombent sous la règle par défaut (écriture sur l'espace, RC-03). Proposition : `hosting.localStatus` en lecture (`r`, espace, `anyScope`) ; `hosting.createLocal`, `startLocal`, `stopLocal`, `renewBootstrapToken`, `forgetLocal`, `backupPoint`, `restorePoint` en administration (`a`, groupe `sync`) : ils lancent un processus sur ce poste et produisent le jeton du premier administrateur du point. Toutes sont non captées (`uncapturedMethods: ['hosting.*']`).
+- Options : (a) la proposition ; (b) `hosting.*` réservées à qui peut `sync.configure` ; (c) règle par défaut conservée.
+- Bloqué : rien (la règle par défaut est prudente).
+- Peut continuer : tout.
+- Réponse en vigueur : LIV-20260930-1845-O (option (a), transmise à K ; rapport REP-20260930-1845-VAGUE7 à publier)
+- Historique des réponses : LIV-20260930-1845-O (option (a), transmise à K ; rapport REP-20260930-1845-VAGUE7 à publier)
+
+### O-2 — Construction du point dans l'application et l'installateur (NOUVEAU-V7-06)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:21Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous appeler `scripts/build-point.mjs` à la fin de `scripts/build.mjs` (après `rmSync('dist')`) et inclure `dist/point/**` dans les fichiers d'`electron-builder.yml` ? »
+- Contexte : `scripts/build-point.mjs` (O) construit `dist/point/point.js` (point de K enveloppé par le lanceur de O) et `dist/point/point-admin.js` (sauvegarde et restauration hors de l'application). Le module `hosting` cherche l'entrée à côté du bundle principal (`dist/point/point.js`). Arrêt à la fermeture de l'application : **aucun crochet demandé** (choix réversible, à revoir) : le lanceur de O arrête proprement le point quand l'entrée standard se ferme, ce qui arrive quand l'application se termine.
+- Options : (a) appel de `build-point.mjs` depuis `build.mjs` ; (b) script `build` du `package.json` enchaîné (`node scripts/build.mjs && node scripts/build-point.mjs`).
+- Bloqué : le point dans l'installateur et dans `npm run dev` (en attendant, l'e2e de O construit lui-même `dist/point`).
+- Peut continuer : tout le reste.
+- Réponse en vigueur : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
+- Historique des réponses : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
+
+## ADR proposées (choix réversibles, à revoir ; règle R-42)
+
+- **ADR-O1 — Jeton d'amorçage** : produit par O (32 octets aléatoires, base64url), gardé dans le coffre du poste
+  (`hosting/bootstrap-<pointId>`) pour relancer le point, rendu une seule fois (création, renouvellement). Sans
+  chiffrement réel du coffre : gardé **en mémoire seulement** (jamais écrit en clair), état `memory`, à renouveler
+  après la fermeture de l'application (choix réversible, à revoir : l'autre option, refuser la création, rendait la
+  fonction inutilisable sous Linux sans trousseau et dans l'e2e).
+- **ADR-O2 — État du point du poste** : table propre au poste `hosting_local_point` dans l'espace ouvert
+  (`stationTables`), méthodes non captées (`hosting.*`) ; un point par espace et par poste.
+- **ADR-O3 — Lancement** : processus séparé (Node : `process.execPath` ; Electron : même exécutable avec
+  `ELECTRON_RUN_AS_NODE=1`), entrée `dist/point/point.js` ; arrêt par la fermeture de l'entrée standard ou la ligne
+  `STOP`, arrêt forcé après délai **de notre seul processus enfant**. Verrou `point-admin.lock` = `{ pid, nonce,
+  startedAt }` avec battement (horodatage rafraîchi toutes les 2 s) : tenu seulement si le processus vit **et** si le
+  battement a moins de 15 s ; un point lancé ailleurs s'arrête par `point-admin.stop` portant son nonce ; **aucun
+  signal n'est jamais envoyé à un pid lu sur le disque** (revue MC10-O-1). Verrou et demande d'arrêt exclus des
+  sauvegardes. Choix réversible : la vérification par `/v1/health` proposée par la revue exige un jeton (route
+  authentifiée de K) que l'outil `point-admin` n'a pas.
+- **ADR-O4 — Sauvegarde du dossier du point** : ZIP par `stream-zip.ts` (écriture et lecture) avec manifeste
+  `project-os-point.json` (taille et SHA-256 par fichier) ; remplacement (`overwrite`) réservé à une archive de point
+  reconnue ; chemins comparés sur le chemin réel (règle commune `isWithinDirectory` et `refuseInsideDirectory`, EC-32) ;
+  restauration dans un dossier vide ou absent, telle quelle,
+  par préparation puis renommage, noms dangereux refusés. Fonctions `backupPointDirectory` et `restorePointDirectory`
+  (`src/backend/point-admin/archive.ts`), réutilisables par K (C7 (d)).
+- **ADR-O5 — Reprise d'un dossier de point** : `hosting.createLocal` sur un dossier contenant `espace/` du même espace
+  (identifiant du manifeste) le reprend tel quel (déménagement sur ce poste, numérotation conservée) ; un dossier d'un
+  autre espace est refusé.
+- **ADR-O7 — État initial** : l'archive de l'espace produite par `backup.create` à la création est gardée dans le
+  dossier du point (`etat-initial.posbackup`) : l'événement « sauvegarde créée » désigne un fichier réel (revue
+  MC10-O-6), sans modifier le module `backup`.
+- **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
+  composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
+  sur la source ; non distribué par le projet). Tous « non vérifiés ».
 
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
+- 2026-09-30 15:14Z : **LIV-20260930-LANCE-O reçu**. Base vérifiée : `origin/claude/cool-curie-c6snmd` à `7644a5a`
+  (branche créée depuis ce commit).
+- 2026-09-30 15:21Z (commit `9c5c914`) : **commit « contrat seul »** de `hosting.*` (NOUVEAU-V7-03) : `src/core/contracts/api/hosting.ts`
+  (8 méthodes, types d'état, jeton d'amorçage rendu une seule fois), `src/backend/modules/hosting/index.ts`
+  (gestionnaires « non disponible », `uncapturedMethods: ['hosting.*']`). Vérifié : `npm run typecheck`,
+  `npm run lint:boundaries`, `npx vitest run tests/unit` (76 fichiers, 1 055 réussis, 4 ignorés). Demandes O-1, O-2.
+  Reste : implémentation (étapes 1 à 3). `npm run verify` sur ce commit : vert (1 886 tests réussis, 7 ignorés ; e2e 76
+  réussis).
+- 2026-09-30 15:37Z (commit `867689c`) : **étapes 1 à 3 livrées** (point du poste, entrée empaquetée, exemples, sauvegarde et restauration,
+  documentation). Voir le compte rendu ci-dessous.
+- 2026-09-30 15:44Z (commit `630f0b5`) : fusion de `origin/claude/cool-curie-c6snmd` à `7aa9666` (aucun fichier commun) ; `npm run verify`
+  sur l'assemblage fusionné : **vert** (160 fichiers, 1 899 réussis, 7 ignorés ; e2e 77 réussis dont
+  `tests/e2e/hosting.spec.ts`). `node scripts/controle/check-overlaps.mjs --chantier O` : 0 bloquant ; 4 à examiner
+  (3 × `TECH.precablage-vague7` sur les fichiers cédés à O, NOUVEAU-V7-15, à la coordination ; `UC_PARTAGE` UC-42).
+  Aucune dépendance nouvelle (`npm run licenses` non nécessaire).
+- 2026-09-30 18:39Z (reçu ; commit `2331c66` à 18:47Z) : **LIV-20260930-1845-O reçu** (O-1 et O-2 répondues ; P-3 confirme la section `hosting`). Lots (2)
+  et (3) déjà livrés (`867689c`). Fusion de `origin/claude/cool-curie-c6snmd` à `09cba6d` ; `npm run verify` : vert (1 899 réussis, 7 ignorés ; e2e 77 réussis). Reste : rien dans la mission ; suites éventuelles après la revue du moment C.
+- 2026-09-30 19:05Z : **LIV-20260930-1910-O reçu** (revue du moment C : à corriger avant intégration). Traités :
+  MC10-O-1 (verrou à nonce et battement, arrêt sans signal ; tests : pid vivant d'un processus étranger jamais tué,
+  verrou périmé ignoré), MC10-O-2 (chemins réels, `refuseInsideDirectory` pour `backupPoint` et `restorePoint`,
+  `createLocal` par un lien symbolique vers l'espace refusé, `overwrite` réservé à une archive de point ; tests),
+  MC10-O-3 (tests : jeton absent de `/proc/<pid>/cmdline`, liste exacte des variables transmises), MC10-O-4
+  (horodatages du journal ramenés à l'heure réelle des commits), MC10-O-6 (ADR-O7), MC10-O-7 (**vérifié sous Linux** :
+  application empaquetée `electron-builder --linux dir` avec `dist/point` dans `app.asar`, e2e `hosting.spec.ts` passé
+  avec `PROJECT_OS_E2E_EXECUTABLE`, et `ELECTRON_RUN_AS_NODE=1 <exe> app.asar/dist/point/point.js` → `LISTENING` :
+  aucun `asarUnpack` nécessaire ; Windows non vérifié), MC10-O-8 (cible de `build-point.mjs` limitée à `dist/`,
+  renommage final dans le `try`). `npm run verify` (base `09cba6d` inchangée) : **vert** (1 905 réussis, 7 ignorés ;
+  e2e 77 réussis). Reste : rien de connu ; attente du nouveau moment C.
+
+## Compte rendu (mission de la vague 7)
+
+**UC** : UC-42, lot C6 (hébergements) : point lancé sur ce poste, point installable ailleurs, sauvegarde et
+restauration du dossier du point, certificat autosigné et empreinte, documentation d'exploitation.
+
+**Fichiers** (tous attribués à O) :
+- contrat `src/core/contracts/api/hosting.ts` (8 méthodes : `localStatus`, `createLocal`, `startLocal`, `stopLocal`,
+  `renewBootstrapToken`, `forgetLocal`, `backupPoint`, `restorePoint`) ;
+- backend `src/backend/modules/hosting/{index,service}.ts` (migration `hosting.0001_point_du_poste`, table propre au
+  poste `hosting_local_point`, `uncapturedMethods: ['hosting.*']`) ;
+- `src/backend/point-admin/` : `archive.ts` (sauvegarde et restauration, réutilise `stream-zip.ts`), `certificate.ts`,
+  `process.ts` (processus du point), `launcher.ts` (entrée empaquetée : verrou, arrêt par l'entrée standard, puis point
+  de K inchangé), `cli.ts` (`point-admin sauvegarder | restaurer | empreinte`) ;
+- interface `src/renderer/features/hosting/{index,HostingPage}.tsx` (section « Point sur ce poste », clé `hosting`) ;
+- `scripts/build-point.mjs` (`dist/point/point.js`, `point-admin.js`) ; `deploy/point/**` ;
+  `docs/exploitation/POINT_SYNCHRONISATION.md` ;
+- tests `tests/unit/hosting-archive.test.ts`, `tests/integration/hosting.test.ts`,
+  `tests/integration/point-package.test.ts`, `tests/e2e/hosting.spec.ts`.
+
+**Vérifications exécutées (Linux)** :
+- `npm run verify` sur l'assemblage fusionné (`7aa9666` + O) : vert (ci-dessus) ;
+- intégration : point de K en processus séparé depuis l'entrée empaquetée, jeton d'amorçage rendu une seule fois et
+  absent de l'état et de la base de l'espace, `sync.configure` → `sync.issueAccountToken` → `sync.register` →
+  `sync.syncNow` réels, `hosting.*` jamais captés, table propre au poste absente de l'espace du point, relance à la même
+  adresse, renouvellement (ancien jeton refusé), arrêt inattendu (« arrêté sur une erreur »), coffre sans chiffrement
+  (jeton en mémoire, rien d'écrit), sauvegarde refusée en marche, restauration identique fichier par fichier, reprise
+  du dossier restauré avec numérotation conservée (`seq` 1, 2), dossier d'un autre espace refusé, certificat
+  autosigné (empreinte identique à OpenSSL, clé non assortie refusée, adresse https) ;
+- entrée empaquetée lancée seule (comme conteneur ou systemd) : verrou, second point refusé, SIGTERM → sortie 0,
+  `point-admin` sauvegarde, restauration, redémarrage du dossier restauré ; script de certificat ; variables des
+  exemples toutes lues par `main.ts` de K ;
+- e2e (Electron, `ELECTRON_RUN_AS_NODE`) : création refusée en espace individuel, création en équipe, jeton affiché
+  une seule fois puis jamais réaffiché, point joignable, arrêt, sauvegarde, relance à la même adresse, **point arrêté
+  à la fermeture de l'application**, état conservé à la relance ;
+- `systemd-analyze verify deploy/point/project-os-point.service` : syntaxe acceptée (seul refus : `/usr/bin/node`
+  absent du conteneur de test) ; licence WinSW (MIT) lue sur la source.
+
+**Limites** (écrites comme telles, non comme faits) :
+- **non vérifié** : Windows (lancement depuis l'application, arrêt propre, service WinSW), conteneur réel, serveur
+  systemd réel, tout exploitant ; aucune recette réelle (R-26 : « vérifié » seulement par le propriétaire) ;
+- le point n'est pas encore dans l'installateur ni dans `npm run dev` : demande O-2 ; l'e2e construit `dist/point`
+  lui-même ; l'e2e de l'application empaquetée (`PROJECT_OS_E2E_EXECUTABLE`) ne l'a pas ;
+- point du poste non relancé automatiquement au démarrage de l'application ; un point par espace et par poste ;
+- l'épinglage de l'empreinte côté poste et le changement d'adresse sans réinscription sont à K (C7 (d)) ;
+- précisions d'accès de `hosting.*` : règle par défaut en attendant O-1 ;
+- état des profils d'hébergement (`HOSTING_PROFILES`, « conçu ») : texte proposé à K au §8 de la documentation
+  d'exploitation (moment B de K).
+
+**Questions ouvertes** : O-1 (accès), O-2 (construction dans `build.mjs` et `electron-builder.yml`). Registre : ligne
+`UC42.hebergements-c6` à passer « en développement » puis « intégré » et fichiers de `TECH.precablage-vague7` cédés à O
+(NOUVEAU-V7-15), par la coordination.

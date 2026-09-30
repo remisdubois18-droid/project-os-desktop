@@ -1,0 +1,33 @@
+# Point de synchronisation Project OS — exemple de fichier de conteneur (chantier O, UC-42, lot C6).
+# EXEMPLE NON VÉRIFIÉ dans un moteur de conteneurs réel : aucune image n'est publiée par le projet ; l'équipe
+# construit elle-même son image, chez l'exploitant de son choix (R-22). Voir docs/exploitation/POINT_SYNCHRONISATION.md.
+#
+# Construction (depuis la racine du dépôt, après `node scripts/build-point.mjs`) :
+#   podman build -f deploy/point/Containerfile -t project-os-point .     (ou : docker build …)
+# Lancement :
+#   podman run -d --name project-os-point -p 8443:8443 \
+#     -v project-os-point:/data -v /chemin/certificats:/certs:ro \
+#     --env-file /chemin/protege/point.env project-os-point
+#
+# Image de base : image officielle Node.js 22 (Node.js : licence MIT ; paquets Debian de l'image : licences de leurs
+# projets). Le point n'a aucune dépendance native : `node:sqlite` est intégré à Node >= 22.13.
+FROM docker.io/library/node:22-slim
+
+WORKDIR /opt/project-os-point
+COPY dist/point/ ./
+
+# Dossier du point (espace du point, jetons des comptes par empreinte) : volume à sauvegarder.
+ENV POS_SYNC_DATA=/data \
+    POS_SYNC_HOST=0.0.0.0 \
+    POS_SYNC_PORT=8443 \
+    POS_SYNC_TLS_CERT=/certs/point.crt \
+    POS_SYNC_TLS_KEY=/certs/point.key
+# POS_SYNC_TOKEN (jeton d'amorçage) et, au premier démarrage seulement, POS_SYNC_ARCHIVE : par --env-file, jamais
+# écrits dans l'image.
+
+RUN mkdir -p /data && chown node:node /data
+USER node
+VOLUME ["/data"]
+EXPOSE 8443
+STOPSIGNAL SIGTERM
+CMD ["node", "--disable-warning=ExperimentalWarning", "point.js"]
