@@ -1154,6 +1154,13 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la révision
   locale (après restauration locale si besoin) : le poste rejoint l'état du point ; sa propre valeur reste dans le
   conflit.
+- **Corrections de la revue du moment C (MC10-K-1 à K-4)** : la concurrence est détectée sur l'**objet touché**,
+  quelle que soit la méthode (objets écrits par chaque opération appliquée, lus dans ses événements : `proposals.accept`
+  compris ; migration `sync.0006_conflict_memory`) ; un conflit présente **toute** l'opération (clés en conflit et
+  autres clés changées), jamais une moitié appliquée en silence ; l'issue d'un refus (conflit compris) est mémorisée au
+  point et rendue à l'identique à une reprise (doublon) ; « garder celle du point » n'est offert que s'il réaligne ce
+  poste : pour un droit retiré, un écart de référence, un code en double ou une version de document, le choix est
+  « prendre acte » (la valeur de ce poste y reste, non synchronisée, et c'est dit).
 - **Arbitrage** (`sync.resolveConflict`, écran « Conflits » de la page du point) : « garder la mienne » (nouvelle écriture
   sur l'état actuel, envoyée à la synchronisation suivante : les deux valeurs restent dans l'historique), « garder celle
   du point » (rien à écrire : déjà appliquée ici), « saisir » (valeurs choisies). Tracé (qui, quand, choix). Seuls les
@@ -2404,3 +2411,30 @@ V7-05 (après P), C5.
   `tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-contents.test.ts` (nouveau),
   `tests/integration/sync-move-leave.test.ts` (nouveau), `tests/unit/access.test.ts`,
   `tests/unit/access-precisions-mission3.test.ts`. Aucune migration nouvelle.
+
+### 2026-09-30T19:10Z — LIV-20260930-1930-K reçu (moment C : à corriger avant intégration ; MC10-K-1 bloquant, MC10-K-2 à K-4)
+
+### 2026-09-30T19:12Z — LIV-20260930-1930-K : compte rendu (corrections de la revue du moment C)
+
+- **MC10-K-1 (bloquant)** — *corrigé, testé* : concurrence détectée sur l'objet touché, toutes méthodes (`entities` du
+  journal du point, lues dans les événements de la transaction) ; tests K3 (proposition acceptée sur A, même champ
+  modifié hors ligne sur B : conflit, rien d'écrasé) et K3b (autre champ : fusion, valeur acceptée gardée).
+- **MC10-K-2** — *corrigé, testé* (K1, K1b) : toute l'opération est présentée ; « garder la mienne » envoie toutes ses
+  clés ; aucune divergence silencieuse.
+- **MC10-K-3** — *corrigé, testé* (K2, relais qui perd la réponse) : le point mémorise l'issue (`conflict`) et la rend
+  dans le doublon (code, message, conflit) ; le poste présente le conflit.
+- **MC10-K-4** — *corrigé, testé* (K4) : choix « prendre acte » (`acknowledge`, ajout additif au contrat de K) au lieu
+  de « garder celle du point » quand rien ne peut être réaligné ; « garder celle du point » refusé avec un message exact.
+- **Mineurs** — *faits* : tests des messages LK6-b2 (libellé et message « autre nœud ») et LK6-4 (inscription impossible
+  à la fin de `sync.join`). Mutations de C4 décrites (vérifiées à la main, fichiers restaurés) : C1 fusion refusée
+  (conflit dès que la valeur du point diffère de la sienne) ; C2 opération non réduite à la fusion ; C3 base causale
+  ignorée ; C4 réalignement absent ; C5 restauration locale absente ; C6 conflit non enregistré ; C7 conflits de tous les
+  comptes présentés ; C8 changements explicites de l'arbitrage ignorés ; C9 renvoi sous le même identifiant ; C10 droit
+  retiré non classé ; C11 choix non contrôlé ; L1 filtre du journal ; L2 copie non renouvelée : **13 sur 13
+  détectées**. Mutations de cette relance : MC1 (objets touchés ignorés), MC2 (seulement les clés en conflit), MC3
+  (doublon sans conflit), MC4 (« garder celle du point » offert pour un droit retiré) : **4 sur 4 détectées**.
+- **Fichiers modifiés** : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts` (migration
+  `sync.0006_conflict_memory`), `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+  `src/core/contracts/api/sync.ts`, `src/core/sync/conflicts.ts`, `src/core/sync/protocol.ts`,
+  `src/renderer/features/sync/ConflictsSection.tsx`, `tests/integration/sync-conflicts.test.ts`,
+  `tests/integration/sync-relance-lk3.test.ts`.

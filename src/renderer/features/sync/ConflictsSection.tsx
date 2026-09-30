@@ -9,7 +9,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
 
-const CHOICE_LABELS = { mine: 'Garder la mienne', theirs: 'Garder celle du point', manual: 'Saisir…' } as const;
+const CHOICE_LABELS = { mine: 'Garder la mienne', theirs: 'Garder celle du point', manual: 'Saisir…', acknowledge: 'Prendre acte (reste sur ce poste, non synchronisée)' } as const;
 
 /** Valeur présentée (texte, liste, valeur absente). */
 function shown(v: unknown): string {
@@ -34,7 +34,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
   const conflicts = useQuery(() => call('sync.conflicts'), [version]);
   const [editing, setEditing] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
-  const resolve = (c: SyncConflict, choice: 'mine' | 'theirs' | 'manual') =>
+  const resolve = (c: SyncConflict, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge') =>
     run(async () => {
       const manual: Record<string, unknown> = {};
       if (choice === 'manual') for (const f of c.fields) manual[f.key] = values[f.key] ?? '';

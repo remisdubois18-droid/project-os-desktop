@@ -202,7 +202,14 @@ export class PointAuthority implements SyncAuthority {
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
         const seen = this.logRow(op.id);
         if (seen) {
-          results.push({ id: op.id, status: 'duplicate', seq: seen.status === 'applied' ? seen.seq : null, original: seen.status, ...refsField(seen.refs) });
+          results.push({
+            id: op.id,
+            status: 'duplicate',
+            seq: seen.status === 'applied' ? seen.seq : null,
+            original: seen.status,
+            ...refsField(seen.refs),
+            ...(seen.status === 'refused' ? { code: seen.code ?? 'CONFLICT', message: seen.message ?? 'Refusée.', ...(seen.conflict ? { conflict: JSON.parse(seen.conflict) as ConflictDetail } : {}) } : {}),
+          });
           continue;
         }
         let stored = JSON.stringify({ ...op, accountName: account.accountName });
@@ -258,8 +265,9 @@ export class PointAuthority implements SyncAuthority {
         let row = this.logRow(op.id);
         if (!row) {
           // Aucune transaction validée (refus, ou opération sans écriture) : ligne écrite ici, sans objet à perdre.
+          // Issue mémorisée, conflit compris, et rendue à l'identique à une reprise (revue MC10-K-3).
           this.db.run(
-            'INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+            'INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs, conflict) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)',
             op.id,
             req.node,
             stored,
@@ -267,6 +275,7 @@ export class PointAuthority implements SyncAuthority {
             refused?.code ?? null,
             refused?.message ?? note,
             new Date().toISOString(),
+            conflict ? JSON.stringify(conflict) : null,
           );
           row = this.logRow(op.id)!;
         }
@@ -298,7 +307,16 @@ export class PointAuthority implements SyncAuthority {
     // Base causale (C4) : concurrente si une opération d'un autre nœud sur cet objet a été appliquée après la base.
     const concurrent =
       typeof op.baseSeq === 'number'
-        ? !!this.db.get(`SELECT 1 AS x FROM sync_authority_log WHERE status = 'applied' AND seq > ? AND node <> ? AND json_extract(op, '$.params.id') = ? LIMIT 1`, op.baseSeq, node, p.id)
+        ? !!this.db.get(
+            `SELECT 1 AS x FROM sync_authority_log
+             WHERE status = 'applied' AND seq > ? AND node <> ?
+               AND (json_extract(op, '$.params.id') = ? OR EXISTS (SELECT 1 FROM json_each(COALESCE(entities, '[]')) WHERE value = ?))
+             LIMIT 1`,
+            op.baseSeq,
+            node,
+            p.id,
+            p.id,
+          )
         : undefined;
     if (op.method === 'items.update') return analyzeUpdate(op.params as Parameters<typeof analyzeUpdate>[0], op.changes, item, concurrent);
     if (op.method === 'items.transition') return analyzeTransition(op.params as Parameters<typeof analyzeTransition>[0], op.changes, item, concurrent);
@@ -319,8 +337,8 @@ export class PointAuthority implements SyncAuthority {
   }
 
   private logRow(id: string) {
-    return this.db.get<{ seq: number; status: 'applied' | 'refused'; code: string | null; message: string | null; refs: string | null }>(
-      'SELECT seq, status, code, message, refs FROM sync_authority_log WHERE id = ?',
+    return this.db.get<{ seq: number; status: 'applied' | 'refused'; code: string | null; message: string | null; refs: string | null; conflict: string | null }>(
+      'SELECT seq, status, code, message, refs, conflict FROM sync_authority_log WHERE id = ?',
       id,
     );
   }
@@ -330,14 +348,18 @@ export class PointAuthority implements SyncAuthority {
     if (!tx.operationId) return;
     const p = this.pending.get(tx.operationId);
     if (!p || tx.session.db.get('SELECT 1 AS x FROM sync_authority_log WHERE id = ?', tx.operationId)) return;
+    // Objets touchés par l'opération (toutes méthodes : `proposals.accept` modifie l'objet visé, par exemple), lus dans
+    // les événements de sa transaction : base de la détection de concurrence (revue MC10-K-1).
+    const entities = [...new Set(tx.notices.map((n) => n.entityId))];
     tx.session.db.run(
-      `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, 'applied', NULL, ?, ?, ?)`,
+      `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs, entities) VALUES (?, ?, ?, 'applied', NULL, ?, ?, ?, ?)`,
       tx.operationId,
       p.node,
       p.stored,
       p.note,
       new Date().toISOString(),
       JSON.stringify(refsOf(tx.session.db, p.createdIds)),
+      JSON.stringify(entities),
     );
   }
 

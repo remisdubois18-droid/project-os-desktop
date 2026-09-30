@@ -201,7 +201,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     await s.a.call('sync.syncNow');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'right-removed', choices: ['theirs'] });
+    expect(c).toMatchObject({ kind: 'right-removed', choices: ['acknowledge'] });
     await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « mine » non offert/) });
     expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toBeTruthy();
   });
@@ -214,8 +214,8 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     await s.b.call('sync.syncNow');
     const refs = (await s.b.call('sync.conflicts')).filter((c) => c.kind === 'reference');
     expect(refs.length).toBeGreaterThanOrEqual(1);
-    expect(refs[0]).toMatchObject({ choices: ['theirs'] });
-    await s.b.call('sync.resolveConflict', { id: refs[0]!.id, choice: 'theirs' });
+    expect(refs[0]).toMatchObject({ choices: ['acknowledge'] });
+    await s.b.call('sync.resolveConflict', { id: refs[0]!.id, choice: 'acknowledge' });
   });
 
   it('code de projet en double : conflit ; nouveau code saisi, création renvoyée et appliquée', async () => {
@@ -230,7 +230,7 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     await s.a.call('sync.syncNow');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
     const [c] = (await s.b.call('sync.conflicts')).filter((x) => x.kind === 'project-code');
-    expect(c).toMatchObject({ entityId: onB.id, choices: ['manual', 'theirs'] });
+    expect(c).toMatchObject({ entityId: onB.id, choices: ['manual', 'acknowledge'] });
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'manual', values: { code: 'BEB' } });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
     expect(s.p.requireSession().db.get<{ code: string }>('SELECT code FROM projects WHERE id = ?', onB.id)!.code).toBe('BEB');
@@ -275,5 +275,94 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
       relay.closeAllConnections?.();
       await new Promise<void>((r) => relay.close(() => r()));
     }
+  });
+
+});
+
+describe('revue du moment C (MC10-K-1 à MC10-K-4)', () => {
+  it('MC10-K-1 (K3) : proposition acceptée sur A, modification hors ligne de B sur le même champ : conflit, rien d’écrasé', async () => {
+    const s = await setup();
+    const onA = await s.get(s.a, s.item.id);
+    const prop = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: onA.rev, payload: { fields: { description: 'Acceptée sur A' } } });
+    await s.a.call('proposals.accept', { id: prop.id });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { description: 'Hors ligne sur B' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
+    expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Acceptée sur A');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Hors ligne sur B', theirs: 'Acceptée sur A' }] });
+  });
+
+  it('MC10-K-1 (K3b) : proposition acceptée sur A, autre champ modifié sur B : fusion, la valeur acceptée est gardée', async () => {
+    const s = await setup();
+    const prop = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.a, s.item.id)).rev, payload: { fields: { description: 'Acceptée sur A' } } });
+    await s.a.call('proposals.accept', { id: prop.id });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { description: 'Base', priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 1, refused: 0 });
+    expect(JSON.parse(s.pointItem(s.item.id).fields)).toMatchObject({ description: 'Acceptée sur A', priorite: 'haute' });
+  });
+
+  it('MC10-K-2 (K1, K1b) : une clé en conflit et une autre non : toute l’opération présentée ; « garder la mienne » envoie les deux', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c!.fields.map((f) => f.key).sort()).toEqual(['fields.priorite', 'title']);
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
+    await s.b.call('sync.syncNow');
+    await s.a.call('sync.syncNow');
+    expect(await s.get(s.a, s.item.id)).toMatchObject({ title: 'Titre de B', fields: expect.objectContaining({ priorite: 'haute' }) });
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de B', fields: expect.objectContaining({ priorite: 'haute' }) });
+  });
+
+  it('MC10-K-3 (K2) : réponse d’un refus pour conflit perdue : la reprise rend le conflit, présenté', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'B' });
+    await s.a.call('sync.syncNow');
+    // Relais devant le point : la première réponse d'envoi de B est perdue (le point a traité et mémorisé le conflit).
+    const up = new URL((await s.b.call('sync.status')).point!.url);
+    let cut = 0;
+    const relay = createServer((req, res) => {
+      const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        if (req.method === 'POST' && req.url === '/v1/ops' && cut++ === 0) {
+          r.resume();
+          r.on('end', () => req.socket.destroy());
+          return;
+        }
+        res.writeHead(r.statusCode ?? 500, r.headers);
+        r.pipe(res);
+      });
+      req.pipe(u);
+    });
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    try {
+      const url = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+      // Suivre le point à l'adresse du relais : capacité d'administration (choisie le temps de l'appel).
+      await s.b.call('access.selectAccount', { accountId: s.camille.id });
+      await s.b.call('sync.movePoint', { url });
+      await s.b.call('access.selectAccount', { accountId: s.lou.id });
+      expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
+      expect(cut).toBe(2);
+      const [c] = await s.b.call('sync.conflicts');
+      expect(c).toMatchObject({ kind: 'same-field', fields: [{ key: 'title', mine: 'B', theirs: 'A' }] });
+    } finally {
+      relay.closeAllConnections?.();
+      await new Promise<void>((r) => relay.close(() => r()));
+    }
+  });
+
+  it('MC10-K-4 (K4) : droit retiré et code en double : jamais « garder celle du point » (rien à réaligner) ; « prendre acte » tracé', async () => {
+    const s = await setup();
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Par Lou hors ligne' });
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « theirs » non offert/) });
+    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved', resolution: 'acknowledge', resolvedBy: 'Lou' });
   });
 });
