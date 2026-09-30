@@ -3,7 +3,10 @@
 - **Branche** : `claude/chantier-k-collaboration` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-36 (« Administrateur : gérer comptes, rôles et droits. Un utilisateur n'accède qu'aux opérations
   autorisées ; le mode local individuel n'exige pas un annuaire ») ; préparation d'UC-42 (décisions techniques de la
-  synchronisation, **sans** réplication dans cette mission) ; UC-37 pour l'audit des droits (journal existant)
+  synchronisation, **sans** réplication dans cette mission) ; UC-42 (réplication C3, conflits C4, fichiers C5, changement de
+  point C7 (d)(e), missions 3 et vague 7). **UC-37 : contribution seulement, non responsable** (LIV-20260930-1845-K) : K
+  écrit dans le journal du noyau (COORD) les événements des comptes et des droits (`access.*`, refus tracés) ; l'écran
+  du journal est à A ; aucune fonction d'UC-37 n'est au nom de K au registre.
 - **Décisions du propriétaire** (lire les rapports) : R-01 (application finie avec droits d'équipe), R-03
   (`REP-20260927-2150-R-03`, `-2200-R-03`, `-2203-R-03` : comptes et rôles, même espace depuis plusieurs ordinateurs,
   hébergement local ou cloud au choix, aucun obligatoire, hors ligne conservé), **R-21**
@@ -1060,23 +1063,42 @@ K — lecture générique de la déclaration, canal du texte, file d'émission, 
 tests d'assemblage ; M — tables, méthodes `recordingShares.*`, réglage d'autorisation, citation, file, écrans,
 conservation, accords.
 
-**Révision 4 (vague 7, 2026-09-30) — alignement avec M** (revue `2026-09-30-revue-ADR-K8-r3.md`, ADK9-1, ADK9-2,
-ADK9-8, ADK9-9 ; conception seulement, aucun code de partage). Répartition retenue par la revue : **noms de M** (M
-possède méthodes et tables), **forme de contrat de K** (file lue par `sync`). Table d'alignement, à recopier telle
-quelle dans la fiche de M :
+**Révision 4 (vague 7, 2026-09-30, alignée le 2026-09-30 vers 18:45Z) — alignement avec M** (revue
+`2026-09-30-revue-ADR-K8-r3.md`, ADK9-1, ADK9-2, ADK9-8, ADK9-9 ; conception seulement, aucun code de partage).
+Répartition retenue : **noms de M** (M possède méthodes et tables), **forme de contrat de K** (file lue par `sync`).
+**Table d'alignement reproduite à l'identique de la fiche de M** (`docs/chantiers/M-fournisseurs.md`, branche
+`claude/chantier-m-fournisseurs`, `7574d01`) ; elle remplace la table que K avait écrite (`recordingsTeam.*`,
+abandonné par M et par K) :
 
-| Sujet | Retenu (K et M) |
-|---|---|
-| Espace de méthodes | `recordingsTeam.*` (nouvelle clé de l'API, fichier de contrat attribué à M, préparé par la coordination) ; `recordings.*` reste non capté |
-| Méthodes | `recordingsTeam.setSharePolicy` (portées, administration) ; demande et accord d'« un enregistrement » ; `publish` (auteur) ; `stop` et `purge` (auteur, écriture sur le projet) ; `stopAsManager` et `purgeAsManager` (administration, ADK9-10) ; `retire` (copie échue, ADK9-7) ; `flagConsentWithdrawn` ; `publishProposals` (EC-54, M) |
-| Tables répliquées (M) | `recording_share_policy`, `recording_share_grants`, `recording_shares` (colonnes imposées par le contrat : `id`, `project_id`, `kind`, `author_account_id`, `sha256`, `size`, `state`, `updated_at`) |
-| Tables propres au poste (M, schéma) | `recording_received_copies` (= `contentTable`, écrite et vidée par `sync` seul), `recording_share_outbox` (= `outboxTable`, écrite par M, vidée par `sync`), `recording_excerpts` (citations) |
-| Contrat (un seul lot de la coordination) | `ReplicationDeclaration.stationEventKinds` et `ReplicationDeclaration.sharedContent: SharedContentDeclaration { sharesTable; methods: { publish[]; stop[]; purge[] }; contentTable; outboxTable; outboxMethods }` — formulation de la revue (réponse (1)), reprise sans changement ; clé `recordingsTeam` de l'API ; dérogation écrite de l'historique (ADK9-5) |
-| Mise à jour d'une copie | forme de K : **nouveau partage, puis `stop` de l'ancien** (deux lignes de partage, traçables) |
-| Retrait d'une portée | plus de nouveau partage sous cette portée ; partages en cours **listés** à l'auteur et au responsable, qui peuvent les arrêter (choix prudent, ADK9-17) |
-| Conservation | la copie porte sa règle **et** « application automatique active » ; retrait automatique chez le destinataire seulement si la règle est automatique, sinon « copie échue » présentée et `retire` explicite (R-31, ADK9-7) |
-| Trace | lignes répliquées `recording_shares` (qui, quand, quoi, état) et remises tracées au point ; aucune ligne d'historique des enregistrements (Q3) |
-| Profil et adresse du point | montrés à l'écran de partage (M, à compléter) |
+### Table d'alignement (à reproduire à l'identique dans la fiche de K, ADK9-1)
+
+| Élément | Nom retenu | Forme, droits, répliqué ou propre au poste |
+|---|---|---|
+| Espace de méthodes | `recordingShares.*` (distinct de `recordings.*`, qui reste non capté) | nouvelle clé de l'index de l'API et nouveau fichier de contrat attribué à M, préparés par la coordination (ADK9-3) ; précisions d'accès au catalogue de K |
+| Autoriser (Q1) | `recordingShares.setAuthorization { future: bool, past: bool }` | administration de l'espace ; ligne unique répliquée `recording_share_authorizations` (future, past, date d'effet de chaque portée, compte, date) |
+| Demander / accorder un enregistrement choisi | `recordingShares.requestGrant { recordingId, projectId, meetingTitle, meetingDate }` ; `recordingShares.decideGrant { grantId, accepted }` | demande : auteur du partage (compte, ADK9-4) ; décision : administration ; table répliquée `recording_share_grants` (sans texte) |
+| Partager (Q1) | `recordingShares.publish { shareId, recordingId, projectId, kind: 'transcript', version, sizeBytes, textSha256, meetingTitle, meetingDate, recordingCreatedAt, authorAccountId, retention }` | compte = auteur déclaré (`created_by_account_id`, ADK9-4) ; une portée active couvre l'enregistrement ; pas d'« accord retiré » ; ligne répliquée `recording_shares` (métadonnées seulement) |
+| Mettre à jour | nouveau `publish`, puis `stop` de l'ancien partage (forme de K) | l'écran le fait en un geste (« partager la nouvelle version ») |
+| Arrêter (Q4) | `recordingShares.stop { shareId }` ; `recordingShares.stopAsManager { shareId }` | `stop` : écriture sur le projet, le gestionnaire vérifie « auteur » ; `stopAsManager` : administration (ADK9-10) ; copies gardées et signalées |
+| Faire supprimer partout (Q4) | `recordingShares.purge { shareId }` ; `recordingShares.purgeAsManager { shareId }` | mêmes droits ; copies supprimées, poste hors ligne à la reconnexion |
+| Retrait d'accord (Q5) | `recordingShares.flagConsentWithdrawn { shareId }` | émis depuis la file ; admis au rejeu pour l'auteur déclaré de la ligne (ADK9-9) |
+| Copie échue (R-31) | `recordingShares.retire { shareId }` | admis au rejeu, quel que soit le compte, **seulement** quand l'échéance portée par la ligne répliquée est atteinte (ADK9-7) |
+| Publier les actions extraites (EC-54) | `recordingShares.publishProposals { … }` | droit de proposer sur le type visé ; voir EC-54 |
+| Contenus reçus ou publiés | `recording_share_contents` (share_id, project_id, author_account_id, kind, sha256, size, content, received_at, state) | **propre au poste** ; `sharedContent.contentTable` |
+| File durable | `recording_share_outbox` (id, method, params, account_id, account_name, created_at) | **propre au poste** ; `sharedContent.outboxTable` ; méthodes admises : `flagConsentWithdrawn`, `purge`, `retire` (`outboxMethods`, ADK9-9) |
+| Citation (Q3) | `recording_excerpts` (proposal_id, excerpt, recording_id, created_at) | **propre au poste**, dans tous les modes (ADK9-6) |
+| Contrat | `ReplicationDeclaration.sharedContent` de K, corrigé par ADK9-2 (méthodes en listes pour `stop`/`purge`, `outboxMethods`) | décidé et écrit par la coordination seule |
+
+Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`, `recording_share_policy`,
+`recording_received_copies`, `recording_share_retractions`, `ctx.capture.enqueue` et le geste « mettre à jour la copie ».
+
+### Partie de M (écrans, tables, conservation, identité, citation)
+
+**Écart restant, noté par K** : la borne de taille. M écrit « refus avant l'envoi au-delà de la limite du canal de K
+(aujourd'hui 64 Kio…), valeur lue dans le contrat commun ». K fixe cette valeur dans le contrat commun :
+`SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, 4 Mio), avec une route `/v1/contents` bornée à part des 64 Kio
+des autres routes (ADK9-8). M lit la constante ; aucune autre divergence connue de K. Les deux fiches concordent pour le
+reste : la coordination peut publier le lot de contrat unique.
 
 **Réponses du point sur `/v1/contents` et action du poste (ADK9-8)** : codes d'erreur propres ; taille bornée par
 une seule constante `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, K), employée par la vérification de M avant
@@ -2335,3 +2357,5 @@ l'envoi est prouvé par les tests d'intégration.
 `lint:overlaps` ; vitest **1911 réussis**, 7 ignorés (159 fichiers) ; Playwright **77 réussis** (dont
 `sync-conflicts.spec.ts`). **Non vérifié** : Windows. **Ouvert** : K-14 (revue de l'ADR-K8 révision 4 et lot de contrat),
 V7-05 (après P), C5.
+
+### 2026-09-30T18:40Z — LIV-20260930-1845-K reçu (catalogue O-1, L-9, R-6 ; V7-05 à P ; alignement ADR-K8 avec M ; UC-37 ; C4, C5, C7 (d)(e))
