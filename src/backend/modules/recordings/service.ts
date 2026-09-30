@@ -726,7 +726,11 @@ export class RecordingService {
         const t = this.pausedAt.get(c.id);
         const ecart = t === undefined ? Number.NaN : Date.parse(this.s.now()) - t;
         // Écart négatif (horloge reculée) ou hors de la fenêtre : refus (LM4-3, LM5-2).
-        if (!(ecart >= 0 && ecart <= CAPTURE_LATE_MS)) {
+        if (ecart < 0) {
+          // Message distinct (LM6-1) : l'horloge du poste a reculé depuis la pause, l'écart ne peut pas être mesuré.
+          throw new PosError('VALIDATION', 'Capture en pause : morceau refusé (horloge du poste reculée depuis la pause).');
+        }
+        if (!(ecart <= CAPTURE_LATE_MS)) {
           throw new PosError('VALIDATION', `Capture en pause : morceau refusé (reçu plus de ${CAPTURE_LATE_MS / 1000} s après la pause).`);
         }
       }

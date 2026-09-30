@@ -88,10 +88,10 @@ function filesUnder(dir: string): string[] {
 }
 
 describe('connexion WebDAV', () => {
-  it('catalogue : WebDAV testé sur serveur simulé, CalDAV conçu (jamais choisi)', async () => {
+  it('catalogue : WebDAV testé sur serveur simulé, CardDAV conçu (jamais choisi)', async () => {
     const cat = await app.call('connectors.catalog');
     expect(cat.find((c) => c.id === 'webdav')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true, transport: 'network' });
-    expect(cat.find((c) => c.id === 'caldav')).toMatchObject({ statusLabel: 'conçu', activatable: false });
+    expect(cat.find((c) => c.id === 'carddav')).toMatchObject({ statusLabel: 'conçu', activatable: false });
     expect(cat.find((c) => c.id === 'file-spreadsheet')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)' });
   });
 
