@@ -13,8 +13,8 @@
  * Bornes : imbrication de 256 groupes au plus, 20 000 000 de caractères visibles au plus (refus expliqué).
  *
  * Rendu : chaque emplacement remplaçable (caractères d'un même groupe, hors résultat de champ) est remplacé dans la
- * source par la valeur échappée, entourée de signets ; les mots de contrôle qu'il contenait sont gardés après la valeur
- * (la mise en forme qui suit ne change pas). Une ligne de tableau (`\trowd` … `\row`) qui porte une liste est répétée
+ * source par la valeur échappée, entourée de signets ; la structure qu'il contenait (accolades, mots de contrôle) est
+ * gardée après la valeur (la valeur prend la mise en forme du début de l'emplacement ; la suite ne change pas). Une ligne de tableau (`\trowd` … `\row`) qui porte une liste est répétée
  * pour chaque élément. Le reste de la source est repris à l'identique.
  */
 import { PosError } from '../contracts/errors';
@@ -509,10 +509,7 @@ function matchesOf(p: RtfParse): RtfMatch[] {
       const a = para.start + m.index!;
       const b = a + m[0].length;
       let reason: string | null = null;
-      for (let k = a; k < b; k++) {
-        if (p.group[k] !== p.group[a]) reason = 'coupé par une mise en forme (groupe RTF)';
-        if (p.flags[k]! & 1) reason = 'champ';
-      }
+      for (let k = a; k < b; k++) if (p.flags[k]! & 1) reason = 'champ';
       out.push({ inner: m[1]!, raw: m[0], charStart: a, charEnd: b, src: reason ? null : [p.srcStart[a]!, p.srcEnd[b - 1]!], reason, name: parsePlaceholder(m[1]!) });
     }
   }
@@ -580,18 +577,30 @@ export function rtfEscape(value: string): string {
   return out;
 }
 
-/** Mots de contrôle d'un extrait (hors groupes imbriqués et caractères) : gardés après une valeur remplacée. */
-function keptControls(src: string): string {
-  let out = '';
-  let depth = 0;
-  const re = /\\([a-zA-Z]{1,32})(-?\d{1,10})? ?|\\'[0-9a-fA-F]{2}|\\[^a-zA-Z]|[{}]|[^\\{}]+/g;
-  for (const m of src.matchAll(re)) {
-    const t = m[0];
-    if (t === '{') depth++;
-    else if (t === '}') depth--;
-    else if (depth === 0 && m[1] && m[1] !== 'u' && CHARS[m[1]] === undefined && !BREAKS.has(m[1])) out += `\\${m[1]}${m[2] ?? ''} `;
+/**
+ * Structure d'un emplacement dans la source (accolades, mots de contrôle, groupes cachés) : la source de l'emplacement
+ * sans ses caractères visibles. Gardée après la valeur remplacée : la valeur prend la mise en forme du début de
+ * l'emplacement (comme le moteur DOCX), et l'équilibre des groupes et la mise en forme qui suit ne changent pas.
+ */
+function structureOf(p: RtfParse, m: RtfMatch): string {
+  const [from, to] = m.src!;
+  const cut: [number, number][] = [];
+  for (let k = m.charStart; k < m.charEnd; k++) {
+    const s = p.srcStart[k]!;
+    const e = p.srcEnd[k]!;
+    const last = cut[cut.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else cut.push([s, e]);
   }
-  return out;
+  let out = '';
+  let at = from;
+  for (const [s, e] of cut) {
+    out += p.source.slice(at, s);
+    at = e;
+  }
+  out += p.source.slice(at, to);
+  // Un mot de contrôle final garde son délimiteur : le texte qui suit n'y est jamais collé.
+  return /\\[a-zA-Z]{1,32}-?\d*$/.test(out) ? `${out} ` : out;
 }
 
 function bookmarked(tag: string, text: string): string {
@@ -656,7 +665,7 @@ export function renderRtf(p: RtfParse, model: RenderModel, budget = new RenderBu
     const parts: string[] = [];
     let at = from;
     for (const m of inside.sort((x, y) => x.src![0] - y.src![0])) {
-      parts.push(p.source.slice(at, m.src![0]), replace(m), keptControls(p.source.slice(m.src![0], m.src![1])));
+      parts.push(p.source.slice(at, m.src![0]), replace(m), structureOf(p, m));
       at = m.src![1];
     }
     parts.push(p.source.slice(at, to));

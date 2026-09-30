@@ -132,14 +132,20 @@ describe('texte enrichi : contenu actif et refus expliqués (formats:rtf:import)
     expect(errorOf(() => adapter.inspect(f('absent.rtf')))).toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('emplacement coupé par un groupe, dans un résultat de champ, liste hors tableau, deux listes sur une ligne : problèmes signalés', () => {
-    expect(problemsOf(doc('\\pard Nom : \\{\\{pro{\\b jet}\\}\\}\\par'))).toEqual([expect.stringMatching(/^Emplacement non remplaçable : \{\{projet\}\} \(coupé par une mise en forme \(groupe RTF\)\)/)]);
+  it('emplacement réparti sur deux groupes (remplaçable), dans un résultat de champ, liste hors tableau, deux listes sur une ligne : problèmes signalés', () => {
+    // Emplacement réparti sur deux groupes (mise en forme différente, forme qu'écrit LibreOffice) : remplaçable ; la
+    // valeur prend la mise en forme du début, la structure (accolades, mots de contrôle) est gardée après elle.
+    const split = parse(doc('\\pard Nom : {\\{\\{pro}{\\b jet\\}\\}} suite\\par'));
+    expect(summarizeInspection(inspectRtf(split)).problems).toEqual([]);
+    const done = renderRtf(split, { scalars: { projet: { text: 'Refonte', label: 'Projet' } }, lists: {} });
+    expect(done.source).toContain('{\\*\\bkmkend pos:projet}}{\\b } suite');
+    expect(rtfParagraphTexts(parse(done.source))).toEqual(['Nom : Refonte suite']);
     expect(problemsOf(doc('\\pard {\\field{\\*\\fldinst HYPERLINK "http://x"}{\\fldrslt \\{\\{lien\\}\\}}}\\par'))).toEqual([expect.stringMatching(/^Emplacement non remplaçable : \{\{lien\}\} \(champ\)/)]);
     expect(problemsOf(doc('\\pard \\{\\{actions.titre\\}\\}\\par'))).toEqual(['La liste « actions » doit être placée dans une ligne de tableau ({{actions.colonne}}).']);
     expect(problemsOf(doc('\\trowd\\cellx1000\\cellx2000\\pard\\intbl \\{\\{a.x\\}\\}\\cell \\{\\{b.y\\}\\}\\cell\\row'))).toEqual(['La liste « b » partage une ligne de tableau avec une autre liste : une seule liste par ligne.']);
     expect(problemsOf(doc('\\pard \\{\\{mal-forme\\}\\}\\par'))).toEqual(['Emplacement mal formé : « {{mal-forme}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres, chiffres et « _ »).']);
-    // Emplacement laissé tel quel au rendu : signalé au compte rendu.
-    expect(renderRtf(parse(doc('\\pard \\{\\{pro{\\b jet}\\}\\}\\par')), { scalars: {}, lists: {} }).report.leftover).toEqual(['{{projet}}']);
+    // Emplacement laissé tel quel au rendu (résultat de champ) : signalé au compte rendu.
+    expect(renderRtf(parse(doc('\\pard {\\field{\\*\\fldinst HYPERLINK "http://x"}{\\fldrslt \\{\\{lien\\}\\}}}\\par')), { scalars: {}, lists: {} }).report.leftover).toEqual(['{{lien}}']);
   });
 });
 

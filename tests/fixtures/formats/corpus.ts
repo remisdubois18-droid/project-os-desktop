@@ -270,6 +270,8 @@ export const CORPUS: readonly CorpusFile[] = [
     file: 'presentation/note.odp',
     format: 'odp',
     kind: 'valid',
+    // Mission 4 : aucun signet dans une présentation ODF (LibreOffice Impress refuse de l'ouvrir), pas de relecture.
+    readsBack: false,
     description: 'Présentation ODF (comme LibreOffice Impress) : cadres de titre et de plan, emplacement découpé en portées, tableau à ligne répétée, notes de l’orateur, page maîtresse, métadonnées identifiantes',
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { type: ODP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),
@@ -278,6 +280,8 @@ export const CORPUS: readonly CorpusFile[] = [
     file: 'presentation/note.otp',
     format: 'odp',
     kind: 'valid',
+    // Mission 4 : aucun signet dans une présentation ODF (LibreOffice Impress refuse de l'ouvrir), pas de relecture.
+    readsBack: false,
     description: 'Modèle de présentation ODF : même contenu que note.odp',
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { type: OTP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),

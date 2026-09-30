@@ -189,7 +189,8 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
       const a = after.find((x) => x.name === b.name)!;
       const [ta, tb] = [a.data.toString('utf8'), b.data.toString('utf8')];
       if (TEXT_PARTS.test(b.name)) {
-        const ranks = ['pptx', 'pptm'].includes(format) ? placeholderRanks(tb) : undefined;
+        // Présentations : valeurs générées non balisées (PowerPoint ; ODF depuis la mission 4, aucun signet) : repérées par leur rang.
+        const ranks = ['pptx', 'pptm', 'odp'].includes(format) ? placeholderRanks(tb) : undefined;
         expect(skeleton(ta, ranks), b.name).toBe(skeleton(tb, ranks));
       } else if (cells && SHEET_PARTS.test(b.name)) expect(sheetSkeleton(ta, cells.get(b.name) ?? new Set()), b.name).toBe(sheetSkeleton(tb, cells.get(b.name) ?? new Set()));
       else if (cells && b.name === 'xl/workbook.xml') expect(withoutPosNames(ta), b.name).toBe(tb);
