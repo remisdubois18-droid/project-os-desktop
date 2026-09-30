@@ -38,7 +38,7 @@
 (les fiches d'anomalies ; aucune autre)
 
 ### Q-1 — Anomalie QA-01 : import d'un fichier UTF-16 BE lu comme Windows-1252
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -48,11 +48,11 @@
 - Options : (a) livrer au responsable (`UC06.lecture-conversion` : H clos ; vérification UTF-16 : R, lot R6) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à R (lot R6, vérification UTF-16 de bout en bout) ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-2 — Anomalie QA-02 : import d'un fichier UTF-16 LE sans BOM lu comme Windows-1252
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -62,11 +62,11 @@
 - Options : (a) livrer au responsable (comme Q-1) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à R (lot R6) ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-3 — Anomalie QA-03 : « UTF-16 refusé » affiché pour l'import CSV, qui l'accepte
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -76,11 +76,11 @@
 - Options : (a) livrer au responsable (coordination, NOUVEAU-V7-09) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, corrigée par la coordination (NOUVEAU-V7-09) après la correction de R ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-4 — Anomalie QA-04 : action issue de l'assistant non reliée à la réunion (parcours 3)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7aa9666 — 2026-09-30T15:37Z
@@ -90,7 +90,7 @@
 - Options : (a) livrer à M (`UC41.assistants-ia`) : choix de la réunion source dans l'écran « Assistants » ou lancement depuis la réunion ; (b) consigner comme limite écrite du parcours 3 ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à M ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ## Journal
@@ -124,3 +124,10 @@
   conformes ; concurrence sur un même champ : aucune perte, postes divergents, sans arbitrage = limite C4 (pas une
   anomalie). Aucune nouvelle anomalie. Choix réversibles (à revoir) : point construit par esbuild dans le dossier du
   test ; seconde voie de lancement propre à Q (une option de `tests/e2e/app.ts` l'éviterait).
+- 2026-09-30T18:40Z : **LIV-20260930-1845-Q reçu** (Q-1 à Q-4 retenues : QA-01, QA-02 → R ; QA-03 → coordination ;
+  QA-04 → M). Base `09cba6d` fusionnée. Statuts de Q-1 à Q-4 passés à « répondue ».
+- 2026-09-30T18:55Z : **passage 4** (base `09cba6d`). Fait : `sauvegarde-equipe.spec.ts` (espace d'équipe riche,
+  restauration à l'identique et comme copie sur une installation neuve), `droits-interface.spec.ts` (observateur).
+  Vérifié : suite Q complète rejouée (7 réussis, 4 échecs attendus), deux nouveaux parcours réussis. Aucune nouvelle
+  anomalie ; une observation (« + Action » proposé à un observateur, refus expliqué). Reste : familles Studio,
+  documents, risques et budget, portefeuille ; retour des `test.fail()` après les corrections.
