@@ -48,7 +48,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 ## Demandes au coordinateur
 
 ### P-1 — Révocation des jetons de compte (C7 (c)) : quel écran ?
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
@@ -58,11 +58,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) P ajoute « Révoquer… » (confirmation, jeton d'amorçage) dans la même table ; (2) K le place dans l'écran du point.
 - Bloqué : la révocation seulement (non faite, périmètre non élargi seul).
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (1) : « Révoquer… » dans la même table (LIV-20260930-1845-P, choix réversible de la coordination) ; **fait**
 - Historique des réponses : aucune
 
 ### P-2 — Entrée « Rejoindre une équipe » sur l'accueil sans espace ouvert (NOUVEAU-V7-04)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
@@ -72,11 +72,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) emplacement `welcomeActions` pré-câblé, P y déclare l'entrée ; (2) la coordination importe elle-même le composant (hors frontières actuelles) ; (3) rien : on crée d'abord un espace vide.
 - Bloqué : l'entrée sur l'accueil.
 - Peut continuer : l'entrée dans la section du module (faite).
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (1) : emplacement `welcomeActions` pré-câblé par la coordination au prochain assemblage (LIV-20260930-1845-P) ; déclaration de `JoinWizard` après sa fusion
 - Historique des réponses : aucune
 
 ### P-3 — Renvoi à l'écran de O et remise du jeton d'amorçage (NOUVEAU-V7-03)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit 3f74cbc — 2026-09-30T15:50Z
@@ -85,6 +85,20 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Contexte : choix réversible pris (ADR-P1 point 3) : l'assistant affiche « Ouvrir l'hébergement du point » seulement si une section `hosting` est déclarée au registre ; sinon il dit que le lancement sur ce poste n'est pas encore disponible. Le contrat `hosting.*` est vide à `7644a5a`.
 - Options : (1) clé `hosting` + jeton affiché par O (retenu en attendant) ; (2) autre clé ; (3) O remet le jeton à P par une méthode (contrat à écrire par O).
 - Bloqué : rien (renvoi conditionnel).
+- Peut continuer : tout.
+- Réponse en vigueur : option (1) confirmée : section `hosting` de O, jeton d'amorçage affiché par O (LIV-20260930-1845-P)
+- Historique des réponses : aucune
+
+### P-4 — `sync.revokeAccountToken` rend toujours `revoked: true`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30T19:10Z) — 2026-09-30T19:05Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « K peut-il faire rendre à `sync.revokeAccountToken` la valeur `revoked` du point, au lieu de `true` en dur ? »
+- Contexte : `src/backend/modules/sync/service.ts:932` (K) rend `{ accountId, revoked: true }` ; le point rend `revoked: false` quand aucun jeton actif n'existait (`src/backend/sync-server/authority.ts:324-333`). Constaté par l'e2e de P : une seconde révocation affiche « révoqué » alors que rien ne l'était. L'interface de P affiche déjà les deux cas selon la valeur rendue.
+- Options : (1) K lit le corps de la réponse du point ; (2) rien (message toujours « révoqué »).
+- Bloqué : rien (la révocation elle-même fonctionne : le point refuse le jeton ensuite, vérifié par l'e2e).
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
@@ -115,6 +129,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    l'accueil, P-2). Nom par défaut du dossier : « Espace d'équipe » dans le dossier choisi.
 6. **Sauvegarde** : nom proposé `<espace>-avant-equipe-<date>.posbackup` ; filtre de fichier recopié (une ligne) faute
    de pouvoir importer `features/backup` (frontières).
+7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
+   l'émission ; message selon la valeur `revoked` rendue.
 
 ## Journal
 
@@ -159,3 +175,14 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   sans espace ouvert non fait (P-2) ; lancement d'un point sur ce poste : renvoi à O, écran absent (P-3) ; fichiers non
   synchronisés (limite affichée par l'assistant).
 - **Questions ouvertes** : P-1, P-2, P-3.
+- 2026-09-30T18:45Z : **LIV-20260930-1845-P reçu** (déclencheur de la coordination, reçu à 18:39:20Z). Réponses P-1 à
+  P-3 consignées ; fusion de `origin/claude/cool-curie-c6snmd` (`09cba6d`) sans conflit ; `welcomeActions` pas encore
+  présent à `09cba6d` : P-2 attend l'assemblage suivant.
+- 2026-09-30T19:10Z : **fait** — révocation des jetons de compte (P-1) dans l'étape 4 ; e2e complété (annulation sans
+  effet, révocation confirmée, le point refuse ensuite le jeton de Bob sur `/v1/health`, nouveau jeton émis).
+  Constat P-4 (fichier de K). **Vérifié** : e2e `team-setup.spec.ts` réussi ; `npm run verify` : voir la ligne suivante.
+  **Reste** : P-2 (après l'assemblage avec `welcomeActions`, et vérification de `sync.join` sans espace ouvert), LK6-1.
+- 2026-09-30T19:15Z : `npm run verify` sur l'assemblage (`09cba6d` + P) : **vert** (vitest 156 fichiers réussis, 1 ignoré ;
+  1 886 tests réussis, 7 ignorés ; e2e 77 réussis, 1 ignoré).
+  **Compte rendu de tour** — fait : révocation (P-1), fusion `09cba6d` ; vérifié : `verify` vert, e2e de P réussi ;
+  reste : P-2 (après `welcomeActions`), P-4 (K), intégration de « Rejoindre » après LK6-1, Windows non vérifié.

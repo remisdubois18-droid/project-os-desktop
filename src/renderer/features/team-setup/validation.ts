@@ -4,7 +4,7 @@
  */
 import { syncParams } from '../../../core/contracts/api/sync';
 
-type SchemaKey = 'sync.configure' | 'sync.setToken' | 'sync.join' | 'sync.issueAccountToken';
+type SchemaKey = 'sync.configure' | 'sync.setToken' | 'sync.join' | 'sync.issueAccountToken' | 'sync.revokeAccountToken';
 
 const FIELD_LABELS: Record<string, string> = {
   url: 'Adresse du point : obligatoire, 500 caractères au plus.',

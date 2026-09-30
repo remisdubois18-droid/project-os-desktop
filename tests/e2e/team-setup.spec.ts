@@ -123,6 +123,19 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await expect(page.getByTestId('issued-token')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(bobToken);
 
+  // Révocation (C7 (c), P-1) : confirmation, puis le point refuse le jeton révoqué (vérifié par le point lui-même).
+  await tokens.getByRole('button', { name: 'Révoquer le jeton de Bob' }).click();
+  await page.getByRole('dialog', { name: 'Révoquer le jeton de Bob' }).getByRole('button', { name: 'Annuler' }).click();
+  expect((await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${bobToken}` } })).status).toBe(200);
+  await tokens.getByRole('button', { name: 'Révoquer le jeton de Bob' }).click();
+  await page.getByRole('dialog', { name: 'Révoquer le jeton de Bob' }).getByRole('button', { name: 'Révoquer le jeton' }).click();
+  await expect(page.getByTestId('team-revoked')).toContainText('Jeton de Bob révoqué');
+  expect((await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${bobToken}` } })).status).not.toBe(200);
+  // Nouveau jeton pour la suite (« Rejoindre »).
+  await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
+  const bobToken2 = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+  await page.getByRole('dialog', { name: 'Jeton du compte Bob' }).getByRole('button', { name: 'J’ai remis le jeton' }).click();
+
   // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);
   await expect(page.getByTestId('team-files-limit')).toContainText('les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore');
@@ -142,7 +155,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   const busy = join(s.root, 'dossier-occupe');
   mkdirSync(busy);
   writeFileSync(join(busy, 'fichier.txt'), 'x');
-  await join_.getByLabel('Jeton de votre compte').fill(bobToken);
+  await join_.getByLabel('Jeton de votre compte').fill(bobToken2);
   await join_.getByLabel('Dossier de l’espace rejoint').fill(busy);
   await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
   await expect(join_.getByRole('alert')).toContainText('existe déjà et n’est pas vide');
