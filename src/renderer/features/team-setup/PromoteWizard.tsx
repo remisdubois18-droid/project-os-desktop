@@ -376,9 +376,11 @@ export function PromoteWizard() {
               {issued.token}
             </code>
           </p>
-          <Button size="sm" onClick={() => void navigator.clipboard?.writeText(issued.token)}>
-            Copier le jeton
-          </Button>
+          <p className="small muted" data-testid="team-clipboard-note">
+            Un clic sélectionne tout le jeton ; copiez-le au clavier (Ctrl+C). Une fois copié, il reste dans le presse-papiers du système, que l’application ne
+            peut ni lire ni effacer : son historique peut le garder, et sa synchronisation entre appareils, si elle est activée, l’envoyer hors de ce poste.
+            Remplacez le contenu du presse-papiers après l’avoir remis.
+          </p>
         </Modal>
       )}
     </div>
