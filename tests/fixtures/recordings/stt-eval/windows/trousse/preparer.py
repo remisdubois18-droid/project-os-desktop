@@ -93,11 +93,17 @@ def preparer_fichier(entree: dict, etat: dict) -> None:
             archive.unlink()
             raise RuntimeError(f"{fid} : empreinte SHA-256 différente de celle relevée par M ({h256}) ; fichier supprimé, rien n'est utilisé.")
         controle = "SHA-256 relevé par M : conforme"
-    elif entree.get("sha1_publie"):
-        if h1 != entree["sha1_publie"]:
-            archive.unlink()
-            raise RuntimeError(f"{fid} : empreinte SHA-1 différente de celle publiée par la source ({h1}) ; fichier supprimé.")
-        controle = "SHA-1 publié par la source : conforme"
+    elif entree.get("sha256_publie") or entree.get("sha1_publie"):
+        # Empreintes publiées par la source et lues par M à la source (TW4-3), sans téléchargement du fichier par M.
+        verifies = []
+        for nom, attendu, obtenu in (("SHA-256", entree.get("sha256_publie"), h256), ("SHA-1", entree.get("sha1_publie"), h1)):
+            if not attendu:
+                continue
+            if obtenu != attendu:
+                archive.unlink()
+                raise RuntimeError(f"{fid} : empreinte {nom} différente de celle publiée par la source ({obtenu}) ; fichier supprimé.")
+            verifies.append(nom)
+        controle = " et ".join(verifies) + " publiés par la source : conformes"
     else:
         controle = "aucune empreinte connue à l'avance : empreinte relevée à la première préparation"
     dire(f"    contrôle : {controle}")
