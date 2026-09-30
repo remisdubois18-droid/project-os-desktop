@@ -163,4 +163,17 @@ export interface FeatureModule {
   meetingPanels?: MeetingPanel[];
   /** Panneaux dans l'écran d'un projet ou à l'accueil de l'espace (`ui.panel` des extensions, P3-7). */
   modulePanels?: ModulePanel[];
+  /** Actions sur l'accueil sans espace ouvert (« Rejoindre une équipe », chantier P ; pré-câblage P-2, NOUVEAU-V7-04). */
+  welcomeActions?: WelcomeAction[];
+}
+
+/**
+ * Action ajoutée par un module sur l'accueil **sans espace ouvert** (pré-câblage P-2, NOUVEAU-V7-04) : aucun contexte,
+ * puisqu'aucun espace n'est ouvert ; le module n'appelle que des méthodes permises sans espace. Chaque action est isolée
+ * par une barrière d'erreur : une action en échec n'empêche pas l'accueil de s'afficher.
+ */
+export interface WelcomeAction {
+  key: string;
+  order: number;
+  render(): ReactNode;
 }
