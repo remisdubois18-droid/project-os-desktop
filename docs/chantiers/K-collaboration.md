@@ -1098,7 +1098,9 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
 (aujourd'hui 64 Kio…), valeur lue dans le contrat commun ». K fixe cette valeur dans le contrat commun :
 `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, 4 Mio), avec une route `/v1/contents` bornée à part des 64 Kio
 des autres routes (ADK9-8). M lit la constante ; aucune autre divergence connue de K. Les deux fiches concordent pour le
-reste : la coordination peut publier le lot de contrat unique.
+reste : la coordination peut publier le lot de contrat unique. *(2026-09-30T21:30Z, MC11-K-8 : la coordination a
+désigné cette table, telle qu'à `b30795c` (`recordingShares.*`), comme celle qui fait foi ; M la reprend ; elle n'est plus
+changée ici sans accord de M et de la coordination.)*
 
 **Réponses du point sur `/v1/contents` et action du poste (ADK9-8)** : codes d'erreur propres ; taille bornée par
 une seule constante `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, K), employée par la vérification de M avant
@@ -1116,6 +1118,11 @@ l'envoi et par le serveur (route à part de la borne de 64 Kio).
 
 Limite : le retrait se fait à la prochaine synchronisation ; un poste qui ne se reconnecte plus garde sa copie (le
 chiffrement local, ADR-K5, n'est pas fait).
+
+Note (2026-09-30, MC11-K-6, hors table d'alignement) : la route de protocole `/v1/contents` répond désormais
+`404 unknown_content` pour un contenu dont aucun projet n'est lisible par le compte (existence non révélée). Un poste qui
+détient déjà une copie partagée connaît son existence : la route des partages pourra garder `no_read_access` (403) pour
+déclencher le retrait ci-dessus — choix réversible, à revoir au lot de contrat unique.
 
 **File des opérations nées hors d'un appel (ADK9-9)** : pour chaque élément, `sync` appose le **compte du jeton**,
 valide les paramètres par les schémas de l'API, n'accepte que les méthodes déclarées dans `outboxMethods`, et présente
@@ -1163,24 +1170,38 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   « prendre acte » (la valeur de ce poste y reste, non synchronisée, et c'est dit).
 - **Arbitrage** (`sync.resolveConflict`, écran « Conflits » de la page du point) : « garder la mienne » (nouvelle écriture
   sur l'état actuel, envoyée à la synchronisation suivante : les deux valeurs restent dans l'historique), « garder celle
-  du point » (rien à écrire : déjà appliquée ici), « saisir » (valeurs choisies). Tracé (qui, quand, choix). Seuls les
-  conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le poste). Chaque
-  écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
+  du point » (ce poste est réaligné, pour **toutes** les clés du conflit, par écritures locales non envoyées ; une clé
+  changée ici depuis le constat est gardée ; revue MC11-K-1), « saisir » (valeurs choisies). Tracé (qui, quand,
+  choix). Seuls les conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le
+  poste). Chaque écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
+- **Refus dû à une opération précédente refusée du même poste (revue MC11-K-2)** : jamais classé « droit retiré ». Une
+  proposition de modification acceptée hors ligne dont la création a été refusée (révision dépassée) est présentée comme
+  un conflit `same-field` (valeurs acceptées contre valeurs du point) ou `transition-invalid` ; les autres cas sont
+  refusés avec leur motif réel (« l'opération … qui devait créer l'objet visé a été refusée au point »).
+- **Objets touchés d'une opération (revue MC11-K-7)** : ceux de **toutes** ses transactions sont fusionnés au journal du
+  point (et non seulement ceux de la première).
 
 ### ADR-K10 — Changement de point et sortie d'un poste (C7 (d), (e)) (appliquée, vague 7, 2026-09-30 ; choix réversibles, à revoir)
 
 - **Déménagement du point** (même dossier du point recopié ailleurs, même numéro d'ordre) : le point a une identité
-  (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/health` **sans jeton** rend seulement le
+  (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/identity` **sans jeton** rend seulement le
   protocole et cette identité (aucune donnée de l'espace), pour qu'un poste vérifie la nouvelle adresse **avant** d'y
-  envoyer son jeton. Le poste garde l'identité vue à l'inscription (`sync_state`). `sync.movePoint { url, profile? }` :
+  envoyer son jeton (`/v1/health`, lui, exige un jeton ; correction MC11-K-10). Le poste garde l'identité vue à l'inscription (`sync_state`). `sync.movePoint { url, profile? }` :
   identité lue à la nouvelle adresse ; égale → adresse changée, jeton et nœud **reliés de nouveau** à la nouvelle
   origine dans le coffre (sans réinscription, file conservée) ; différente ou absente → refus avec le motif exact.
+- **Limite (revue MC11-K-5)** : l'identité du point est **publique** (lue sans jeton) ; elle protège d'une erreur
+  d'adresse (autre point réel), **pas d'un serveur hostile** qui la recopierait : celui-ci serait accepté et recevrait le
+  jeton à la synchronisation suivante. La garde reste l'administrateur qui saisit l'adresse (droit d'administration),
+  puis TLS ; une preuve d'identité (certificat épinglé, C6 (d), ou signature du point) n'est pas livrée. Écrit aussi au
+  contrat (`sync.movePoint`).
 - **Nouveau point depuis une archive** (numéro remis à 0, autre identité) : pas de déménagement ; chaque poste rejoint de
   nouveau (`sync.join`) ; les opérations non envoyées restent présentées et renvoyables (« ancien nœud »). Limite.
 - **Sortie d'un poste inscrit** : `sync.leave { confirm: true }` : le point détache le nœud du poste (ses opérations
   suivantes sont refusées « nœud non attribué »), le poste efface son nœud, son jeton et l'adresse du point ; ses
   opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues ; le retour au mode individuel
-  (`access.disableTeam`) redevient possible. Le point garde l'historique des opérations reçues de ce poste.
+  (`access.disableTeam`) redevient possible. Le point garde l'historique des opérations reçues de ce poste. Le poste lit
+  la réponse du point (`left`, MC11-K-4) : « nœud détaché au point » seulement si le point l'a détaché ; sinon « le
+  point n'avait pas ce nœud attribué à ce compte ». Un compte ne détache jamais le nœud d'un autre compte.
 
 ## Journal
 
@@ -2446,3 +2467,54 @@ V7-05 (après P), C5.
   instances au nettoyage (`dispose` dans `afterEach`) ; ils passeront à `env.makeApp` à leur prochaine modification.
 
 ### 2026-09-30T21:40Z — LIV-20260930-2130-K reçu (intégré dans `c893e7b`, levée sous réserves ; relance LK7 : MC11-K-1 à K-11, M-10, MC11-P-3)
+
+### 2026-09-30T22:00Z — LIV-20260930-2130-K : compte rendu (relance LK7)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC11-K-1 (réserve)** : « garder celle du point » (`theirs`) réaligne ce poste pour **toutes** les clés du conflit
+  (`same-field`, `deleted-modified` avec champs), par écritures locales non envoyées (`realignOnPoint`, `index.ts`) ; une
+  clé changée ici depuis le constat est gardée ; transition et suppression/restauration réalignées aussi. Tests E2, E1
+  (proposition acceptée sur A, titre), valeur changée depuis gardée (`sync-conflicts.test.ts`). Contrat et ADR-K9 corrigés.
+- **MC11-K-2 (réserve)** : un refus (`FORBIDDEN`/`NOT_FOUND`) causé par une opération précédente refusée du même poste
+  (objet visé à créer par elle) n'est plus « droit retiré » (`dependentRefusal`, `authority.ts`) : proposition de
+  modification acceptée hors ligne → conflit `same-field` (valeurs acceptées contre valeurs du point ; « garder la
+  mienne » l'applique au point) ou `transition-invalid` ; sinon motif réel. Tests E3 et variante droit retiré.
+- **MC11-K-3** : tests ajoutés — dépôt refusé à une lectrice (Zoé), remises comptées (GET oui, HEAD et refus non),
+  contenu altéré écarté au poste, `leave` d'un nœud d'un autre compte (`left: false`, nœud gardé), message de `leave`.
+- **MC11-K-4** : `sync.leave` lit `left` (« nœud détaché au point » seulement si `true` ; sinon « le point n'avait pas ce
+  nœud attribué à ce compte »). **MC11-K-6** : `/v1/contents` répond `404 unknown_content` quand aucun projet du contenu
+  n'est lisible (réponse identique à une empreinte inconnue). **MC11-K-7** : objets touchés fusionnés sur toutes les
+  transactions d'une opération (références relues). **MC11-K-11** : `PointAuthority.close()` ferme le magasin des
+  contenus, appelée à l'arrêt du serveur (`server.on('close')`), sans effet si refaite.
+- **MC11-K-5, MC11-K-10** : limite de l'identité publique écrite à l'ADR-K10 et au contrat (`sync.movePoint`) ;
+  ADR-K10 corrigée (`/v1/identity`, pas `/v1/health`). **MC11-K-9** : `sync-contents`, `sync-move-leave`,
+  `sync-conflicts` créent leurs applications par `env.makeApp`. **MC11-K-8** : table de l'ADR-K8 inchangée ; note de la
+  désignation ajoutée hors table ; note MC11-K-6 sous le tableau des réponses (choix réversible, à revoir).
+- **M-10** : `connectors.mailAccounts`, `connectors.mailSends` en lecture ; `mailCreate` (projet), `mailArchive`,
+  `mailSetSecret`, `mailTest`, `mailMessages`, `mailPropose`, `mailPreviewSend`, `mailSend` en administration (portée
+  du compte) ; test `access-precisions-mission3.test.ts` (aucune méthode `connectors.mail*` à la règle par défaut).
+- **MC11-P-3** : `sync.revokeAccountToken` rend la réponse du point (`revoked: false` si aucun jeton actif) ; testé.
+
+**Mutations (LK7, `$SP/mut-lk7.py`, sur les trois fichiers d'intégration)** : 12 sur 12 détectées — theirs sans
+réalignement, refus dépendant non classé, entités non fusionnées, `left` non lu (MC11-M18), `leave` d'un autre compte
+(MC11-M16), empreinte non vérifiée au poste (MC11-M11), remise non tracée (MC11-M10), dépôt par un lecteur (MC11-M8),
+403 révélant l'existence, magasin jamais fermé, `revoked` toujours vrai, theirs réécrivant une valeur changée depuis.
+`git status` propre après chacune.
+
+**Vérifications** : `node scripts/controle/check-overlaps.mjs --chantier K` (21:50Z) : 0 bloquant, 3 `UC_PARTAGE` déjà
+connus, verdict « vérification incomplète » dû aux chantiers A à H et CTRL sans base commune (hors K).
+`npm run verify` (21:51Z → 21:59Z) : **exit 0** ; typecheck, frontières, chevauchements statiques conformes ; vitest
+**191 fichiers réussis, 1 ignoré ; 2133 tests réussis, 29 ignorés** ; Playwright **89 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/backend/sync-server/server.ts`, `src/core/access/catalog.ts`,
+`src/core/contracts/api/sync.ts` (commentaires seulement), `src/core/sync/protocol.ts` (commentaire),
+`tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-contents.test.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/unit/access-precisions-mission3.test.ts`, cette fiche. Aucune
+migration nouvelle ; aucune migration modifiée.
+
+**Reste, limites** : [H] `GET /v1/ops` n'est pas dans la file exclusive du point : une opération à plusieurs
+transactions pourrait être distribuée entre deux transactions (aucun cas connu : import et connecteur en une seule) —
+à revoir avec MC11-K-7. Arbitrage `mine` d'un conflit issu d'une proposition : écriture directe du compte (contrôles
+d'accès de `items.update`). Aucun écran pour `movePoint` et `leave` (P) ; fichiers des modules C5 en attente du lot de
+contrat ; 410 avec le partage des enregistrements ; aucun code de partage avant le contrat unique (K-14 ouverte).
