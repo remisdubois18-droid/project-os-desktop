@@ -48,6 +48,8 @@ export interface HostRunOutcome {
   result?: unknown;
   /** Contrôles de l'isolation faits sur le processus avant l'envoi du code ; `null` si aucun processus n'a été créé. */
   isolation: IsolationReport | null;
+  /** Requêtes du processus isolé coupées par l'isolation (session), tracées au journal de l'exécution (X4-3). */
+  blockedRequests?: number;
 }
 
 export interface ExtensionHost {
