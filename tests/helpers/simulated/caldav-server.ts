@@ -17,6 +17,8 @@ export interface CaldavOptions {
   /** Collections présentes mais qui ne sont pas des agendas (resourcetype sans `calendar`). */
   plainCollections: string[];
   hooks: Partial<Record<string, () => Promise<void> | void>>;
+  /** Adresses de ressources ajoutées telles quelles à la réponse PROPFIND de profondeur 1 (autre origine, hors collection…). */
+  extraHrefs: string[];
 }
 
 export interface SimulatedCaldav {
@@ -43,7 +45,7 @@ function body(req: IncomingMessage): Promise<Uint8Array> {
 }
 
 export async function startSimulatedCaldav(initial: Partial<CaldavOptions> = {}): Promise<SimulatedCaldav> {
-  const opts: CaldavOptions = { auth: null, failNext: {}, noEtag: false, plainCollections: [], hooks: {}, ...initial };
+  const opts: CaldavOptions = { auth: null, failNext: {}, noEtag: false, plainCollections: [], hooks: {}, extraHrefs: [], ...initial };
   const resources = new Map<string, Uint8Array>();
   const collections = new Set<string>(['/cal/equipe/projet/']);
   const log: SimulatedCaldav['log'] = [];
@@ -88,6 +90,9 @@ export async function startSimulatedCaldav(initial: Partial<CaldavOptions> = {})
       const type = `<d:resourcetype><d:collection/>${plain ? '' : '<cal:calendar/>'}</d:resourcetype>`;
       const responses = [`<d:response><d:href>${xml(dir)}</d:href><d:propstat><d:prop>${type}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`];
       if (req.headers.depth === '1') {
+        for (const h of opts.extraHrefs) {
+          responses.push(`<d:response><d:href>${xml(h)}</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>"x"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`);
+        }
         for (const [p, b] of resources) {
           if (!p.startsWith(dir) || p.slice(dir.length).includes('/')) continue;
           responses.push(

@@ -49,7 +49,7 @@ function xmlText(s: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#(\d+);/g, (all, n: string) => (Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : all))
     .replace(/&amp;/g, '&')
     .trim();
 }
@@ -145,7 +145,17 @@ export async function caldavGet(remote: RemoteConfig, send: DavSend, problem: Da
   if (res.status === 404) throw new PosError('NOT_FOUND', `Collection d’agenda absente sur « ${hostOf(remote.url)} » (404) : créez-la sur le serveur (Project OS ne crée pas d’agenda). Rien n’a été modifié.`);
   if (res.status !== 207) throw problem(res, 'Lecture de l’agenda CalDAV');
   const self = new URL(remote.url.trim()).pathname;
-  const entries = parseMultistatus(decoder.decode(res.body)).filter((e) => e.ok && !e.collection && decodeURIComponent(new URL(e.href, remote.url.trim()).pathname) !== decodeURIComponent(self));
+  const decoded = (href: string): string | null => {
+    try {
+      return decodeURIComponent(new URL(href, remote.url.trim()).pathname);
+    } catch {
+      return null;
+    }
+  };
+  const all = parseMultistatus(decoder.decode(res.body));
+  const unreadable = all.filter((e) => decoded(e.href) === null);
+  if (unreadable.length) throw new PosError('CONFLICT', `Réponse du serveur illisible (${unreadable.length} adresse(s) de ressource mal formée(s)) : rien n’a été modifié.`);
+  const entries = all.filter((e) => e.ok && !e.collection && decoded(e.href) !== decodeURIComponent(self));
   const ics = entries.filter((e) => /\.ics$/i.test(new URL(e.href, remote.url.trim()).pathname));
   if (ics.length > ICS_MAX_EVENTS) throw new PosError('VALIDATION', `La collection contient plus de ${ICS_MAX_EVENTS} événements : lecture refusée.`);
   const resources: CaldavResource[] = [];
