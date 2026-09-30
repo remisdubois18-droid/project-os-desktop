@@ -5,6 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { utf16le, writeCfb } from './cfb-writer';
 import { writeZip } from './odf-builder';
 
 const put = (path: string, data: string | Buffer): string => {
@@ -106,4 +107,32 @@ export function writeVsdx(path: string): string {
     { name: 'visio/pages/page1.xml', data: Buffer.from(page(['Demande', 'Analyse &amp; cadrage'])) },
     { name: 'visio/pages/page2.xml', data: Buffer.from(page(['Mise en service'])) },
   ]);
+}
+
+/** Message Outlook `.msg` : propriétés en flux, date d'envoi dans les propriétés fixes, une pièce jointe PDF. */
+export function writeMsg(path: string): string {
+  const prop = (id: string, value: string) => ({ name: `__substg1.0_${id}001F`, data: utf16le(value) });
+  const fixed = new Uint8Array(32 + 16);
+  const v = new DataView(fixed.buffer);
+  v.setUint32(32, 0x00390040, true);
+  // 2026-09-30T08:00:00Z en FILETIME (centaines de nanosecondes depuis 1601).
+  v.setBigUint64(40, (BigInt(Date.UTC(2026, 8, 30, 8, 0, 0)) + 11_644_473_600_000n) * 10_000n, true);
+  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+  return put(
+    path,
+    Buffer.from(
+      writeCfb([
+        { name: '__properties_version1.0', data: fixed },
+        prop('0037', 'Compte rendu du comité'),
+        prop('0C1A', 'Camille Martin'),
+        prop('5D01', 'camille@exemple.invalid'),
+        prop('0E04', 'Équipe projet'),
+        prop('1000', 'Bonjour,\r\n\r\nLe comité a validé la phase 2.'),
+        {
+          name: '__attach_version1.0_#00000000',
+          children: [prop('3707', 'compte-rendu.pdf'), prop('370E', 'application/pdf'), { name: '__substg1.0_37010102', data: pdf }],
+        },
+      ]),
+    ),
+  );
 }
