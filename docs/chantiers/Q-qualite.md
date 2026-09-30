@@ -41,7 +41,7 @@
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T16:00Z
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
 - Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
 - Question exacte : « Retenez-vous l'anomalie QA-01 (docs/qualite/ANOMALIES.md) et à qui la livrez-vous ? »
 - Contexte : fichier UTF-16 BE avec BOM lu comme Windows-1252, colonnes illisibles sans explication ; preuve `tests/qualite/import-utf16.spec.ts` (QA-01) ; gravité mineure.
@@ -55,7 +55,7 @@
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T16:00Z
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
 - Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
 - Question exacte : « Retenez-vous l'anomalie QA-02 (docs/qualite/ANOMALIES.md) et à qui la livrez-vous ? »
 - Contexte : fichier UTF-16 LE sans BOM lu comme Windows-1252, une colonne illisible sans explication ; preuve `tests/qualite/import-utf16.spec.ts` (QA-02) ; gravité mineure.
@@ -69,7 +69,7 @@
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T16:00Z
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
 - Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
 - Question exacte : « Retenez-vous l'anomalie QA-03 (docs/qualite/ANOMALIES.md), déjà connue comme NOUVEAU-V7-09, et la rattachez-vous à cette correction ? »
 - Contexte : limite de `src/core/imports/formats.ts` affichée par l'écran « Formats pris en charge » ; l'import lit l'UTF-16 LE avec BOM (prouvé par le premier test de `import-utf16.spec.ts`) ; preuve QA-03 ; gravité mineure.
@@ -79,13 +79,27 @@
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### Q-4 — Anomalie QA-04 : action issue de l'assistant non reliée à la réunion (parcours 3)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7aa9666 — 2026-09-30T15:37Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-04 (docs/qualite/ANOMALIES.md) et la livrez-vous à M ? »
+- Contexte : l'écran « Assistants » n'envoie jamais `sourceItemId` ; l'action validée à partir des notes d'une réunion n'apparaît pas dans « Éléments produits par cette réunion » ; le service le permet (témoin par l'API) ; preuve `tests/qualite/parcours3-reunion-assistee.spec.ts` (QA-04 et témoin) ; gravité mineure.
+- Options : (a) livrer à M (`UC41.assistants-ia`) : choix de la réunion source dans l'écran « Assistants » ou lancement depuis la réunion ; (b) consigner comme limite écrite du parcours 3 ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
 - 2026-09-30T15:14Z : **LIV-20260930-LANCE-Q reçu**. Branche `claude/chantier-q-qualite` créée depuis
   `origin/claude/cool-curie-c6snmd` (`7644a5a`) ; base vérifiée : `npm ci`, `node scripts/build.mjs`, e2e
   `tranche1.spec.ts` (3 réussis) sous Linux.
-- 2026-09-30T16:00Z : **passage 1** (`docs/qualite/passage-2026-09-30.md`). Fait : configuration
+- 2026-09-30T15:26Z : **passage 1** (`docs/qualite/passage-2026-09-30.md`). Fait : configuration
   `tests/qualite/playwright.config.ts`, aides `tests/qualite/aides.ts` (réutilise `tests/e2e/app.ts` ; `QA_PREUVE=1`
   rejoue l'échec réel d'une anomalie), générateur de paramètres valides depuis le contrat (`tests/qualite/params.ts`),
   parcours `import-utf16.spec.ts` et `droits-balayage.spec.ts` ; registre `docs/qualite/ANOMALIES.md` (QA-01 à QA-03) ;
@@ -94,3 +108,14 @@
   réversibles (à revoir) : `testDir` = `tests/qualite`, sorties dans `test-results/qualite` ; gravité en trois niveaux
   (bloquante, majeure, mineure). Reste à faire : parcours 3 et 5 de `STATUS.md`, droits vus depuis l'interface, autres
   familles.
+- 2026-09-30T15:28Z : **LIV-20260930-1540-Q reçu** (vérification Linux à deux instances et un point réel,
+  `UC42.verif-deux-instances`, fichiers `tests/qualite/**`). Base `7aa9666` fusionnée (`d6390a8`).
+- 2026-09-30T15:37Z : **passage 2**. Fait : parcours 3 (`parcours3-reunion-assistee.spec.ts`) et 5
+  (`parcours5-extension.spec.ts`) ; QA-04 et son témoin ; demande Q-4. Vérifié : passage Q sur `7aa9666` (parcours 3 et
+  5 réussis ; QA-04 relu avec `QA_PREUVE=1`). Constat d'environnement : le coffre du poste est indisponible sous Linux
+  sans trousseau ; un vrai trousseau (gnome-keyring dans une session D-Bus) fonctionne dans ce conteneur (essai
+  `secret-tool`) : piste retenue pour les deux instances (choix réversible, à revoir). Reste à faire : deux instances.
+  Correction : les heures du passage 1 et des demandes Q-1 à Q-3 poussées en `037ba00` (« 16:00Z ») étaient fausses ;
+  heures relevées sur l’horloge du conteneur.
+  En cours : `equipe-deux-instances.spec.ts` et `avec-trousseau.sh` écrits et typés, **pas encore exécutés** (aucun
+  résultat à en tirer).

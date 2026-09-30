@@ -59,3 +59,9 @@ export function anomalie(id: string, resume: string): void {
   if (process.env.QA_PREUVE) return;
   test.fail(true, `${id} : ${resume}`);
 }
+
+export async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+}
