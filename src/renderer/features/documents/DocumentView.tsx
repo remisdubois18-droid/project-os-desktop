@@ -8,6 +8,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { concernsDocuments, DIVERGENCE_LABELS, formatSize, SOURCE_LABELS, useRunner } from './common';
+import { ExportPdfAction } from './ExportPdfAction';
 import { GenerateDialog } from './GenerateDialog';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
@@ -175,7 +176,8 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
-  const { run, error, busy } = useRunner();
+  const runner = useRunner();
+  const { run, error, busy } = runner;
 
   if (detail.error) return <ErrorBanner error={detail.error} />;
   const d = detail.data;
@@ -335,6 +337,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Comparer la version ${v.version}`}>
                         Comparer
                       </Button>
+                      {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
                     </td>
                   </tr>
                 ))}

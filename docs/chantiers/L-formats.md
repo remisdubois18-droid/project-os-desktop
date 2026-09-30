@@ -197,6 +197,23 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - **Points ouverts** : format cible des binaires (OOXML proposé, ODF possible) ; conservation de l'original ;
   automatisation de Microsoft Office ; emplacement du réglage du chemin du convertisseur.
 
+## Mission 4 (UC-23 à UC-28, UC-40) — lancée le 2026-09-30 (LIV-20260930-1520-L, vague 7, R-39)
+
+Dans l'ordre du coût : **FMT-4** (export PDF, aperçu fidèle), **FMT-5** (dont `.rtf` ; binaires anciens par conversion),
+puis la **part de L dans FMT-6** (`.odg`/`.fodg`, `.odf`, `.msg`/`.eml`, aperçu et export XML de `.mpp`/`.mpx` en
+réutilisant la lecture unique de R, `src/core/imports/{mpx,mspdi}.ts`, lecture seule ; `.vsdx`, `.one`, `.pub`). Aucune
+conversion prétendue sans preuve : convertisseur réel (LibreOffice) seulement s'il est présent, sinon limite écrite ;
+licence de tout composant nouveau revue avant adoption. Ce qui n'est pas fini à l'échéance : limite écrite. Règle R-42 :
+une question technique n'arrête jamais le travail ; choix réversible le plus sûr noté « choix réversible, à revoir ».
+
+Choix réversibles, à revoir :
+- Convertisseur désigné par la variable `PROJECT_OS_CONVERTER` (chemin, ou `none`), sinon `PATH` et chemins usuels ;
+  un réglage à l'écran pourra la remplacer (point ouvert de l'ADR-L3-2).
+- État « couvert Fn avec convertisseur » : extension du type de déclaration (`converter: true`,
+  `src/core/formats/types.ts`) ; déclarations des conversions à part des adaptateurs (`src/core/formats/conversions.ts`).
+- Export PDF d'une **version** de document (dernière par défaut), jamais de la copie de travail ; fichier dérivé, pas une
+  nouvelle version.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/documents.ts` (méthodes `documents.*` ; transfert)
@@ -349,6 +366,30 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
+
+### L-9 — Mission 4 : précisions d'accès des méthodes neuves (FMT-4)
+- Statut : en attente d'une réponse
+- Répondant attendu : chantier K (catalogue des capacités), par la coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
+- Contexte : ADR-L3-2 (7) ; méthodes ajoutées par la mission 4 (`src/core/contracts/api/documents.ts`).
+- Options : précisions ci-dessus (recommandé) ; règle par défaut (plus stricte, sans risque).
+- Bloqué : rien.
+- Peut continuer : tout.
+
+### L-10 — Mission 4 : report de la matrice, du contrat et du registre à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx`. »
+- Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
+- Options : report à l'intégration (recommandé) ; report différé.
+- Bloqué : rien.
+- Peut continuer : tout.
 
 ## Journal
 
@@ -1270,11 +1311,13 @@ Mesures de la revue de la relance 4 : à la charge 7 à 10, un ralentissement du
 MS20) **n'est pas détecté** (bombes de 22,0 à 26,6 s sous MS20, pour des bornes de 27,5 à 38,4 s) ; un travail
 supplémentaire d'environ 20 s au nominal qui suit la charge (MC20i) **est détecté** 6 fois sur 6, un travail d'environ
 8 s (MC8i) ne l'est pas. Le retrait du plan reste détecté pour les trois moteurs par le manque de mémoire (tas plafonné à
-384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut 15 s (facteur
-1,00 à 1,13 mesuré par L).
+384 Mo), par la borne relative de `-7` et par le délai de 120 s du processus enfant. Au repos, la borne vaut de 15 à 17 s
+(facteur 1,00 à 1,13 mesuré par L). Chiffres de MC20i relevés à la charge de la revue de la relance 4 (5 fois sur 6 à la
+charge 11 à 15, revue suivante, LL6-3). Le plafond de la mesure d'après (LL5-2) limite aussi le suivi d'une charge qui
+monte pendant la bombe : elle n'est suivie que jusqu'à 1,5 fois ; la borne garde le plancher de 15 s (LL6-1).
 
 
-### 2026-09-30T10:51Z — Suites de la relance 4 : compte rendu
+### 2026-09-30T10:50Z — Suites de la relance 4 : compte rendu
 
 **Commit `bdc5e68`** (fixture, test, fiche), compte rendu ensuite. Aucun code du produit, aucune migration, dépendances
 inchangées ; matrice identique à sa régénération.
@@ -1292,3 +1335,10 @@ chevauchement trouvé », 155 fichiers (1 ignoré), **1 870 tests** (7 ignorés)
 **Limites** : le plafond de 1,5 laisse un produit qui garde de la mémoire agrandir la borne de 1,5 fois au plus ; la
 limite LL5-1 reste (compromis accepté). LL5-4 (`verify` de l'assemblage) : coordination. LL3-8, noms `_pos.…` :
 recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC-51 (coordination).
+
+## Mission 4 — journal
+
+### 2026-09-30T15:16Z — LIV-20260930-1520-L reçu
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `7644a5a`). LL6-1 à LL6-3 repris ci-dessus (intertitre 10:50Z, borne
+  « de 15 à 17 s », phrase du plafond).
+

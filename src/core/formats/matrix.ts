@@ -30,6 +30,8 @@ export interface MatrixCell {
   target?: Fidelity;
   proofs: string[];
   detail?: string;
+  /** Couvert seulement avec un convertisseur facultatif du poste (mission 4 de L). */
+  converter?: true;
 }
 
 export interface MatrixRow {
@@ -53,7 +55,7 @@ export function buildMatrix(inventory: readonly InventoryFormat[] = FORMAT_INVEN
         const target = expected.targets[op] ?? null;
         const declared = decl?.operations[op];
         if (declared?.state === 'covered' && declared.proofs.length > 0) {
-          cells[op] = { state: 'covered', fidelity: declared.fidelity, ...(target ? { target } : {}), proofs: [...declared.proofs], detail: declared.detail };
+          cells[op] = { state: 'covered', fidelity: declared.fidelity, ...(target ? { target } : {}), proofs: [...declared.proofs], detail: declared.detail, ...(declared.converter ? { converter: true as const } : {}) };
         } else if (declared) {
           // Une déclaration « couverte » sans preuve n'est jamais affichée couverte.
           cells[op] = { state: 'untested', ...(declared.fidelity ? { fidelity: declared.fidelity } : {}), ...(target ? { target } : {}), proofs: [], detail: declared.detail };
@@ -75,7 +77,7 @@ export function buildMatrix(inventory: readonly InventoryFormat[] = FORMAT_INVEN
 export function cellLabel(cell: MatrixCell): string {
   switch (cell.state) {
     case 'covered':
-      return `couvert F${cell.fidelity}`;
+      return cell.converter ? `couvert F${cell.fidelity} avec convertisseur` : `couvert F${cell.fidelity}`;
     case 'untested':
       return cell.fidelity ? `non testé (F${cell.fidelity} visé)` : 'non testé';
     case 'todo':
@@ -156,8 +158,10 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
   lines.push('`formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;');
   lines.push('« non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;');
   lines.push('« non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;');
-  lines.push('« sans objet » = opération non attendue de ce module. L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée');
-  lines.push('pour aucun format (recette Windows).');
+  lines.push('« sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un');
+  lines.push('convertisseur facultatif (LibreOffice déjà installé) est présent sur le poste : la chaîne du produit est prouvée avec un');
+  lines.push('convertisseur simulé et sans convertisseur (« à faire » affiché, rien d’écrit), la conversion réelle dépend du convertisseur.');
+  lines.push('L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour aucun format (recette Windows).');
   for (const family of FORMAT_FAMILIES) {
     const familyRows = rows.filter((r) => r.format.family === family);
     if (familyRows.length === 0) continue;

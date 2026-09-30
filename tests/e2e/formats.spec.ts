@@ -111,8 +111,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
-  // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues »).
-  await expect(page.locator('tbody tr')).toHaveCount(24);
+  // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur.
+  await expect(page.locator('tbody tr')).toHaveCount(25);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });

@@ -104,6 +104,23 @@ export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv'] as const;
 export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
 
+/** Familles que le convertisseur facultatif du poste sait traiter (mission 4 de L, FMT-4 et FMT-5 ; ADR-L3-2). */
+export type ConverterFamily = 'text' | 'spreadsheet' | 'presentation';
+
+/**
+ * État du convertisseur facultatif (LibreOffice déjà installé, jamais obligatoire) : `available` si la conversion
+ * témoin réussit pour les trois familles, `incomplete` si elle échoue pour au moins une (composant absent), `absent`
+ * sans convertisseur. `detail` est la phrase affichée telle quelle.
+ */
+export interface ConverterStatus {
+  state: 'available' | 'incomplete' | 'absent';
+  name: string | null;
+  version: string | null;
+  path: string | null;
+  families: Record<ConverterFamily, boolean>;
+  detail: string;
+}
+
 /** Emplacement détecté dans un fichier modèle. */
 /**
  * Remarque non bloquante d'une inspection, avec un code stable pour qu'un appelant écarte ce qu'il couvre déjà
@@ -495,6 +512,17 @@ export const documentsParams = {
       })
       .optional(),
   }),
+  /**
+   * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
+   * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
+   */
+  'documents.converterStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
+  /**
+   * Export PDF d'une version de document (FMT-4) par le convertisseur facultatif : fichier dérivé écrit hors de l'espace,
+   * jamais une nouvelle version ; dernière version par défaut. Un fichier existant n'est jamais remplacé. Sans
+   * convertisseur capable de traiter la famille du document : refus expliqué, rien d'écrit.
+   */
+  'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -613,6 +641,9 @@ export interface DocumentsResults {
    * raccourcies à 32 767 caractères, limite d'une cellule de classeur (`.xlsx`, `.ods` ; 0 pour le CSV, écrit en entier).
    */
   'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string };
+  'documents.converterStatus': ConverterStatus;
+  /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
+  'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;
