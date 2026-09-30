@@ -68,6 +68,11 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
   const plan: FieldPlan = { ...planFields(fieldClosure(placedKeys, element.fields), original, typeKeys), skipped: first.skipped };
   const labelOf = (k: string) => element.fields.find((f) => f.key === k)?.label ?? k;
   const notes = planNotes(plan, labelOf, original.label);
+  // Champ du pack ni placé ni nécessaire à une formule placée (pack modifié à la main) : ignoré, et dit (revue LG4-4).
+  const needed = new Set(fieldClosure(placedKeys, element.fields).map((f) => f.key));
+  for (const f of element.fields) {
+    if (!needed.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » du pack non placé dans une section : ignoré.`);
+  }
   let type = enableForm(original);
   if (!original.form && type.form) notes.push(`Les champs existants de « ${original.label} » sont regroupés dans la section « ${type.form.sections[0]!.label} ».`);
   const alreadyPlaced = new Set((type.form?.sections ?? []).flatMap((s) => s.fields));
@@ -78,10 +83,13 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
     const left = keys.filter((k) => alreadyPlaced.has(k));
     if (left.length) notes.push(`Section « ${section.label} » : ${left.map((k) => type.fields.find((f) => f.key === k)?.label ?? k).join(', ')} reste(nt) dans sa section actuelle.`);
     if (kept.length === 0) {
+      // Message exact même pour une section mixte : champs écartés et champs déjà placés (revue LG4-1).
       notes.push(
         keys.length === 0
           ? `Section « ${section.label} » non créée : ses champs ne sont pas insérés.`
-          : `Section « ${section.label} » non créée : tous ses champs sont déjà placés.`,
+          : keys.length < section.fields.length
+            ? `Section « ${section.label} » non créée : ses champs sont déjà placés ou ne sont pas insérés.`
+            : `Section « ${section.label} » non créée : tous ses champs sont déjà placés.`,
       );
       continue;
     }
