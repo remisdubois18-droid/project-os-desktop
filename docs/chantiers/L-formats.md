@@ -413,7 +413,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-12 — Purge des aperçus fidèles à la fermeture de l'espace (MC10-L-1)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-2130-L : faite par la coordination, `6159cfa` : `WorkspaceSession.close()` appelle `dispose()` de chaque service, chacun dans son `try` ; test de L ajouté)
 - Répondant attendu : coordination (`src/backend/workspace/session.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -1476,4 +1476,23 @@ LibreOffice sous Linux »).
 - **Information du relecteur**, telle quelle : le LibreOffice du conteneur de la revue n'a que le noyau (essai ignoré :
   1 réussi, 18 ignorés) ; avec un LibreOffice 24.2.7 complet, 19/19. Chez L (LibreOffice 24.2.7 complet) : 21/21
   après l'ajout des essais « dessins » et « aucun réseau ».
+- **LIV-20260930-2130-L reçu** (21:38Z) : `c490e2d` intégré (levée) ; relance MC11-L-1 à MC11-L-3 ; L-12 faite ; fusion de `c893e7b`.
 
+### 2026-09-30 — Relance MC11 : compte rendu
+
+- **MC11-L-1** : `taskkill` lancé par son chemin absolu (`%SystemRoot%\System32\taskkill.exe`, jamais le `PATH`), avec
+  un écouteur `error` (repli : arrêt du seul processus lancé) ; aucune exception non rattrapée possible.
+- **MC11-L-2** : essais ajoutés : petit-enfant du convertisseur (mode `hang-child` du convertisseur simulé, comme
+  `soffice.bin`) arrêté au délai ; deux `PreviewStore` → deux dossiers distincts ; e2e : dossier des aperçus retiré après
+  la fermeture de l'application ; L-12 : dossier des aperçus retiré par `workspace.close`. Mutations rejouées : LM1 (arrêt
+  du seul processus) et LM3 (dossier commun) **détectées**.
+- **MC11-L-3** : limite commune : « conversion témoin par famille (texte, classeur, présentation, dessin) ».
+- **À regarder à la recette Windows (MC10-L-2)** : lancer un export PDF sur un document qui bloque LibreOffice (ou avec
+  un délai abaissé) ; au délai, le message « la conversion n'a pas abouti dans le délai » s'affiche, aucun `soffice.exe`
+  ni `soffice.bin` ne reste dans le gestionnaire des tâches, le dossier `project-os-conversion-*` du dossier temporaire
+  est retiré (ou laissé sans empêcher le message) ; `taskkill.exe` trouvé sous `%SystemRoot%\System32`.
+- **Contrôle des chevauchements** (21:41Z, `node scripts/controle/check-overlaps.mjs --chantier L`) : sortie 0 ;
+  bloquants nouveaux 0, déjà connus 0 ; 9 « à examiner » (UC-06, 16, 23 à 28, 40 partagés sans découpage au registre :
+  coordination) ; verdict « vérification incomplète » : branches A à F, H, CTRL sans base commune avec l'assemblage
+  (hors L).
+- **`npm run verify`** (21:49Z) : sortie 0 ; frontières conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.

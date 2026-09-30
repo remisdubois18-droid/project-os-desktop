@@ -145,6 +145,10 @@ describe('FMT-4 : aperçu fidèle', () => {
     const b = await app.call('documents.previewPdf', { documentId });
     expect(b.path).toBe(a.path);
     expect(readdirSync(previews)).toEqual([`${documentId}-v1.pdf`]);
+    // L-12 : fermeture de l'espace : dossier des aperçus vidé et retiré (`dispose` des services de la session).
+    await app.call('workspace.close', {});
+    expect(existsSync(previews)).toBe(false);
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
     process.env[CONVERTER_ENV] = 'none';
     await app.call('documents.converterStatus', { refresh: true });
