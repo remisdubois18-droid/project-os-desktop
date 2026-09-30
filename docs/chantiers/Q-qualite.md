@@ -38,7 +38,7 @@
 (les fiches d'anomalies ; aucune autre)
 
 ### Q-1 — Anomalie QA-01 : import d'un fichier UTF-16 BE lu comme Windows-1252
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -48,11 +48,11 @@
 - Options : (a) livrer au responsable (`UC06.lecture-conversion` : H clos ; vérification UTF-16 : R, lot R6) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à R (lot R6, vérification UTF-16 de bout en bout) ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-2 — Anomalie QA-02 : import d'un fichier UTF-16 LE sans BOM lu comme Windows-1252
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -62,11 +62,11 @@
 - Options : (a) livrer au responsable (comme Q-1) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à R (lot R6) ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-3 — Anomalie QA-03 : « UTF-16 refusé » affiché pour l'import CSV, qui l'accepte
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -76,11 +76,11 @@
 - Options : (a) livrer au responsable (coordination, NOUVEAU-V7-09) pour correction ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, corrigée par la coordination (NOUVEAU-V7-09) après la correction de R ; `test.fail()` retourné à l'intégration de la correction
 - Historique des réponses : aucune
 
 ### Q-4 — Anomalie QA-04 : action issue de l'assistant non reliée à la réunion (parcours 3)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7aa9666 — 2026-09-30T15:37Z
@@ -88,6 +88,20 @@
 - Question exacte : « Retenez-vous l'anomalie QA-04 (docs/qualite/ANOMALIES.md) et la livrez-vous à M ? »
 - Contexte : l'écran « Assistants » n'envoie jamais `sourceItemId` ; l'action validée à partir des notes d'une réunion n'apparaît pas dans « Éléments produits par cette réunion » ; le service le permet (témoin par l'API) ; preuve `tests/qualite/parcours3-reunion-assistee.spec.ts` (QA-04 et témoin) ; gravité mineure.
 - Options : (a) livrer à M (`UC41.assistants-ia`) : choix de la réunion source dans l'écran « Assistants » ou lancement depuis la réunion ; (b) consigner comme limite écrite du parcours 3 ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, livrée à M ; `test.fail()` retourné à l'intégration de la correction
+- Historique des réponses : aucune
+
+### Q-5 — Anomalie QA-05 : « Détecté : Windows-1252 » affiché à côté du refus UTF-16
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé ab8496e — 2026-09-30T19:55Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-05 (docs/qualite/ANOMALIES.md), reste de QA-01 et QA-02 après la correction de R, et la livrez-vous à R (lot R6) ? »
+- Contexte : après `746a050`, un fichier UTF-16 BE avec BOM ou LE sans BOM est refusé avec une explication juste, mais l'écran affiche encore « Détecté : Windows-1252 » et un nombre de lignes lu dans cet encodage ; preuve `tests/qualite/import-utf16.spec.ts` (QA-05, deux cas) ; gravité mineure. QA-01 et QA-02 : critère principal satisfait, marques retirées.
+- Options : (a) livrer à R (lot R6) ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : aucune
@@ -124,3 +138,17 @@
   conformes ; concurrence sur un même champ : aucune perte, postes divergents, sans arbitrage = limite C4 (pas une
   anomalie). Aucune nouvelle anomalie. Choix réversibles (à revoir) : point construit par esbuild dans le dossier du
   test ; seconde voie de lancement propre à Q (une option de `tests/e2e/app.ts` l'éviterait).
+- 2026-09-30T18:40Z : **LIV-20260930-1845-Q reçu** (Q-1 à Q-4 retenues : QA-01, QA-02 → R ; QA-03 → coordination ;
+  QA-04 → M). Base `09cba6d` fusionnée. Statuts de Q-1 à Q-4 passés à « répondue ».
+- 2026-09-30T18:55Z : **passage 4** (base `09cba6d`). Fait : `sauvegarde-equipe.spec.ts` (espace d'équipe riche,
+  restauration à l'identique et comme copie sur une installation neuve), `droits-interface.spec.ts` (observateur).
+  Vérifié : suite Q complète rejouée (7 réussis, 4 échecs attendus), deux nouveaux parcours réussis. Aucune nouvelle
+  anomalie ; une observation (« + Action » proposé à un observateur, refus expliqué). Reste : familles Studio,
+  documents, risques et budget, portefeuille ; retour des `test.fail()` après les corrections.
+- 2026-09-30T19:12Z : **LIV-20260930-1940-Q reçu** (revue du moment C de `f766319` : levée). Aperçu sur `84952df` (R,
+  arbre temporaire, rien fusionné) : QA-02 réussit (marque à retourner), QA-01 : fichier refusé avec explication, mais
+  « Détecté : Windows-1252 » reste affiché ; ajustement fait après la fusion de l'assemblage poussé.
+- 2026-09-30T19:55Z : **passage 5** : assemblage `47b597b` fusionné (`ab8496e`, R intégré en `746a050`). Suite Q
+  rejouée : QA-02 réussit (marque retirée) ; QA-01 réussit sur son critère principal (refus expliqué ; marque retirée) ;
+  reste « Détecté : Windows-1252 » affiché → **QA-05** (deux cas, `test.fail()`), demande Q-5 ; QA-03 et QA-04 toujours
+  présentes (corrections non encore intégrées). Autres parcours réussis.
