@@ -59,7 +59,7 @@ choix d'un exploitant (propriétaire).
 Format du protocole `docs/coordination/README.md`.
 
 ### O-1 — Précisions d'accès des méthodes `hosting.*` (catalogue de K)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:25Z
@@ -69,11 +69,11 @@ Format du protocole `docs/coordination/README.md`.
 - Options : (a) la proposition ; (b) `hosting.*` réservées à qui peut `sync.configure` ; (c) règle par défaut conservée.
 - Bloqué : rien (la règle par défaut est prudente).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : LIV-20260930-1845-O (option (a), transmise à K ; rapport REP-20260930-1845-VAGUE7 à publier)
+- Historique des réponses : LIV-20260930-1845-O (option (a), transmise à K ; rapport REP-20260930-1845-VAGUE7 à publier)
 
 ### O-2 — Construction du point dans l'application et l'installateur (NOUVEAU-V7-06)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (commit « contrat seul », voir le journal) — 2026-09-30T15:25Z
@@ -83,8 +83,8 @@ Format du protocole `docs/coordination/README.md`.
 - Options : (a) appel de `build-point.mjs` depuis `build.mjs` ; (b) script `build` du `package.json` enchaîné (`node scripts/build.mjs && node scripts/build-point.mjs`).
 - Bloqué : le point dans l'installateur et dans `npm run dev` (en attendant, l'e2e de O construit lui-même `dist/point`).
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
+- Historique des réponses : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 
 ## ADR proposées (choix réversibles, à revoir ; règle R-42)
 
@@ -127,6 +127,8 @@ Format du protocole `docs/coordination/README.md`.
   `tests/e2e/hosting.spec.ts`). `node scripts/controle/check-overlaps.mjs --chantier O` : 0 bloquant ; 4 à examiner
   (3 × `TECH.precablage-vague7` sur les fichiers cédés à O, NOUVEAU-V7-15, à la coordination ; `UC_PARTAGE` UC-42).
   Aucune dépendance nouvelle (`npm run licenses` non nécessaire).
+- 2026-09-30 18:40Z : **LIV-20260930-1845-O reçu** (O-1 et O-2 répondues ; P-3 confirme la section `hosting`). Lots (2)
+  et (3) déjà livrés (`867689c`). Fusion de `origin/claude/cool-curie-c6snmd` à `09cba6d` ; `npm run verify` : vert (1 899 réussis, 7 ignorés ; e2e 77 réussis). Reste : rien dans la mission ; suites éventuelles après la revue du moment C.
 
 ## Compte rendu (mission de la vague 7)
 
