@@ -113,6 +113,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
+  // R-6 (vague 7) : même règle que `shell.chooseSaveFile` (dialogue du poste) ; sans effet tant que R n'est pas intégré.
+  'shell.chooseSaveTarget': always('Choisir l’emplacement d’un enregistrement', 'workspace', POSTE),
   'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
   'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
@@ -266,6 +268,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.importVersion': w('Importer une version de document', 'documents', item('documentId'), { sources: ['sourcePath'] }),
   'documents.syncExternal': w('Relire les documents modifiés hors de l’application', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
   'documents.pathToOpen': r('Ouvrir un document', 'documents', item('documentId')),
+  // L-9 (vague 7) : convertisseurs facultatifs ; lecture du document visé (comme `documents.pathToOpen`). Sans effet tant
+  // que L n'est pas intégré (précisions préparées, méthodes absentes de l'assemblage).
+  'documents.converterStatus': r('État des convertisseurs de documents', 'documents', WS, { anyScope: true }),
+  'documents.exportPdf': r('Exporter un document en PDF', 'documents', item('documentId')),
+  'documents.previewFile': r('Prévisualiser un document', 'documents', item('documentId')),
+  'documents.previewPdf': r('Prévisualiser un document en PDF', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
   'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
   'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
