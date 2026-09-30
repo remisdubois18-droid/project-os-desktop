@@ -158,6 +158,10 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
     if (PosError.is(e)) throw e;
     const m = e instanceof Error ? e.message : String(e);
     const code = (e as { code?: string }).code;
+    // Certificat refusé (non reconnu, expiré, autre nom) : cause exacte, jamais « injoignable » (MC11-M-3).
+    if (code && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|UNABLE_TO_GET_ISSUER/i.test(code)) {
+      throw new PosError('CONFLICT', `${what} « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
+    }
     throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}. Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
@@ -201,7 +205,7 @@ class Imap {
   }
 
   /** Commande étiquetée : réponses non étiquetées et état final (`OK`, sinon erreur lisible). */
-  async cmd(command: string, what: string): Promise<ImapResponse[]> {
+  async cmd(command: string, what: string, quiet = false): Promise<ImapResponse[]> {
     const tag = `A${++this.n}`;
     this.w.write(`${tag} ${command}\r\n`);
     const out: ImapResponse[] = [];
@@ -210,7 +214,8 @@ class Imap {
       if (r.text.startsWith(`${tag} `)) {
         const status = r.text.slice(tag.length + 1);
         if (/^OK\b/i.test(status)) return out;
-        const detail = status.replace(/^(NO|BAD)\s*/i, '').replace(/\[[^\]]*\]\s*/, '').slice(0, 200);
+        // Identification : le texte du serveur n'est jamais repris (il pourrait citer le mot de passe, MC11-M-2).
+        const detail = quiet ? '' : status.replace(/^(NO|BAD)\s*/i, '').replace(/\[[^\]]*\]\s*/, '').slice(0, 200);
         throw new PosError('CONFLICT', `${what} : refusé par le serveur IMAP${detail ? ` (« ${detail} »)` : ''}.`);
       }
       out.push(r);
@@ -318,7 +323,7 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
       await imap.cmd('STARTTLS', 'Passage en liaison chiffrée (STARTTLS)');
       await upgrade(w, s);
     }
-    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification');
+    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification', true);
     const ex = await imap.cmd(`EXAMINE ${quoted(mailbox)}`, `Ouverture de la boîte « ${mailbox} »`);
     const uidValidity = ex.map((r) => /\[UIDVALIDITY (\d+)\]/i.exec(r.text)?.[1]).find(Boolean) ?? '0';
     const search = await imap.cmd('UID SEARCH ALL', 'Recherche des messages');
@@ -373,7 +378,7 @@ export async function imapProbe(s: MailServer, password: string, mailbox: string
       await imap.cmd('STARTTLS', 'Passage en liaison chiffrée (STARTTLS)');
       await upgrade(w, s);
     }
-    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification');
+    await imap.cmd(`LOGIN ${quoted(s.username)} ${quoted(password)}`, 'Identification', true);
     const ex = await imap.cmd(`EXAMINE ${quoted(mailbox)}`, `Ouverture de la boîte « ${mailbox} »`);
     const count = Number(ex.map((r) => /^\* (\d+) EXISTS/i.exec(r.text)?.[1]).find(Boolean) ?? 0);
     await imap.cmd('LOGOUT', 'Fin de session').catch(() => undefined);
@@ -392,9 +397,13 @@ async function smtpReply(w: Wire): Promise<{ code: number; lines: string[] }> {
   }
 }
 
-async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string): Promise<string[]> {
+async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string, quiet = false): Promise<string[]> {
   if (cmd !== null) w.write(`${cmd}\r\n`);
   const r = await smtpReply(w);
+  if (!ok.includes(r.code) && quiet) {
+    // Identification : le texte du serveur n'est jamais repris (il pourrait citer la ligne envoyée, MC11-M-2).
+    throw new PosError('CONFLICT', `${what} : refusé par le serveur SMTP (${r.code}). Rien n’a été envoyé.`);
+  }
   if (!ok.includes(r.code)) {
     // Après le texte du message, le refus final vaut non-envoi (RFC 5321 : pas de remise sans 250).
     throw new PosError('CONFLICT', `${what} : refusé par le serveur SMTP (${r.code}${r.lines[0] ? ` « ${r.lines[0].slice(0, 160)} »` : ''}). Rien n’a été envoyé.`);
@@ -455,7 +464,7 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
     if (s.username) {
       if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste : rien n’a été envoyé.');
       const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
-      await smtpExpect(w, `AUTH PLAIN ${plain}`, [235], 'Identification');
+      await smtpExpect(w, `AUTH PLAIN ${plain}`, [235], 'Identification', true);
     }
     await smtpExpect(w, `MAIL FROM:<${m.from}>`, [250], 'Expéditeur');
     for (const to of m.to) await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
@@ -484,7 +493,7 @@ export async function smtpProbe(s: MailServer, password: string | null): Promise
     }
     if (s.username) {
       if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste.');
-      await smtpExpect(w, `AUTH PLAIN ${Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')}`, [235], 'Identification');
+      await smtpExpect(w, `AUTH PLAIN ${Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')}`, [235], 'Identification', true);
     }
     w.write('QUIT\r\n');
   });
