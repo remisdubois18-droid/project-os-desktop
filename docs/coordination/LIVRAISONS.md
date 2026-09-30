@@ -1268,3 +1268,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - **1950-L** : MC10-L-1 à L-5.
 - Tous les déclencheurs ont été tirés, avec `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
 - **Remise au propriétaire** : trousse de mesure `trousse-7574d01.zip`, SHA-256 `61f03825…e172272`, avec sa note de remise. Envoyée dans la conversation vers 19:07Z.
+
+### LIV-20260930-2000-K, -N et LIV-20260930-2130-K à -S — Recette Windows ; moment C du soir (journal réduit, R-42)
+- **2000-K, -N** (information) : tests passés à `env.makeApp` par le correctif Windows du propriétaire (`6a5e0db`) ; ne plus créer `new BackendApp` directement.
+- **2130-K, -O, -P, -M, -R, -L, -Q, -N, -G, -S** : intégration dans `c893e7b` (dix chantiers, `npm run verify` : 2120 tests, 89 e2e, sortie 0), suites des revues `revues/2026-09-30-moment-C-MC11-*.md`, réponses `REP-20260930-2130-MC11`. Textes : `scratchpad/gen/mc13/liv/*.txt` de la session de coordination.
+- Tous les déclencheurs ont été tirés vers 21:38Z, avec `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
