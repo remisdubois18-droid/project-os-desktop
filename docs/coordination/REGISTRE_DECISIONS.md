@@ -346,6 +346,10 @@ reste ouverte**.
 - **Confirmé** : « Project OS » reste un **nom provisoire de test** ; vous choisirez le nom définitif et trancherez la
   signature de l'installateur **avant la diffusion** ; cela ne bloque pas le développement ; **aucun achat de
   certificat**.
+- **Fait constaté le 2026-09-30** (recette 0.7.0) : le poste de travail du propriétaire refuse toute application non
+  signée, script d'assemblage compris. La recette se fait sur un autre poste ou avec une autorisation du service
+  informatique ; pour un usage sur des postes gérés, la signature (certificat du commerce, service de signature, ou
+  signature interne par le service informatique) sera à trancher par vous au titre de R-24 ; rien n'est engagé.
 - **Choix réversible** : aucun renommage engagé avant votre choix ; au renommage, identifiants techniques des formats
   (`project-os/…`, `.posext`) conservés pour que les fichiers existants restent lisibles, reprise du dossier des données
   du poste (il dérive du nom), libellés mis à jour sous le contrôle des tests ; signature des extensions (R-29)
