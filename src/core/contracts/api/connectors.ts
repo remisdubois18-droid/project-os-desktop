@@ -112,9 +112,12 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 export const WEBDAV_AUTHS = ['none', 'basic', 'bearer'] as const;
 export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
 
+/** Protocole d'une connexion réseau : fichier d'échange sur WebDAV, ou collection d'agenda CalDAV (mission 4). */
+export const REMOTE_KINDS = ['webdav', 'caldav'] as const;
+
 export const remoteConfigSchema = z.strictObject({
-  kind: z.literal('webdav'),
-  /** Adresse complète du fichier d'échange sur le serveur (extension .csv, .xlsx ou .ics). */
+  kind: z.enum(REMOTE_KINDS),
+  /** WebDAV : adresse complète du fichier d'échange (.csv, .xlsx, .ics). CalDAV : collection d'agenda (terminée par « / »). */
   url: z.string().trim().min(1).max(2000),
   auth: z.enum(WEBDAV_AUTHS),
   /** Identifiant (Basic) ; jamais le mot de passe, gardé dans le coffre du poste. */

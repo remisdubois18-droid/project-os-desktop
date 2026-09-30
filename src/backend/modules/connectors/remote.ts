@@ -20,6 +20,7 @@ import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
+import { caldavGet, caldavProbe, caldavProblems, caldavPut, caldavRestore, type CaldavSnapshot, type DavSend } from './caldav';
 
 export const REMOTE_TIMEOUT_MS = 30_000;
 
@@ -39,6 +40,7 @@ export function remoteProblems(remote: RemoteConfig): string[] {
       problems.push('Adresse invalide : un « % » doit être suivi de deux chiffres hexadécimaux (écrivez « %25 » pour le caractère « % » lui-même).');
     }
   }
+  if (remote.kind === 'caldav') problems.push(...caldavProblems(remote));
   if (remote.auth === 'basic' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du compte (mot de passe d’application gardé dans le coffre du poste).');
   return problems;
 }
@@ -85,8 +87,12 @@ function httpProblem(res: { status: number }, what: string): PosError {
   return new PosError('CONFLICT', `${what} : réponse inattendue du serveur (${s}). Rien n’a été modifié.`);
 }
 
-/** Lecture du fichier distant : octets et ETag ; `bytes: null` si le fichier n'existe pas encore. */
+/** Échanges d'une connexion CalDAV (mêmes authentification, délai, taille et causes que WebDAV). */
+const davSend = (remote: RemoteConfig, secret: string | null): DavSend => (method, extra, body, url) => send(remote, secret, method, extra, body, url);
+
+/** Lecture du fichier distant : octets et ETag ; `bytes: null` si le fichier n'existe pas encore. CalDAV : collection assemblée. */
 export async function remoteGet(remote: RemoteConfig, secret: string | null): Promise<RemoteSnapshot> {
+  if (remote.kind === 'caldav') return caldavGet(remote, davSend(remote, secret), httpProblem);
   const res = await send(remote, secret, 'GET');
   if (res.status === 404) return { bytes: null, etag: null };
   if (res.status !== 200) throw httpProblem(res, 'Lecture du fichier distant');
@@ -98,6 +104,7 @@ export async function remoteGet(remote: RemoteConfig, secret: string | null): Pr
  * (ou `null` si le serveur n'en donne pas).
  */
 export async function remotePut(remote: RemoteConfig, secret: string | null, content: Uint8Array, expected: RemoteSnapshot): Promise<string | null> {
+  if (remote.kind === 'caldav') return caldavPut(remote, davSend(remote, secret), httpProblem, content, expected as CaldavSnapshot);
   const conditions: Record<string, string> = {};
   if (!expected.bytes) conditions['if-none-match'] = '*';
   else if (expected.etag) conditions['if-match'] = expected.etag;
@@ -119,6 +126,7 @@ export async function remotePut(remote: RemoteConfig, secret: string | null, con
  * est toujours celui que Project OS a écrit (`If-Match`, ou relecture sans ETag). `null` si c'est fait, sinon la cause.
  */
 export async function remoteRestore(remote: RemoteConfig, secret: string | null, previous: RemoteSnapshot, written: Uint8Array, writtenEtag: string | null): Promise<string | null> {
+  if (remote.kind === 'caldav') return caldavRestore(remote, davSend(remote, secret), previous as CaldavSnapshot, writtenEtag);
   try {
     if (!writtenEtag) {
       const now = await remoteGet(remote, secret);
@@ -143,6 +151,7 @@ export async function remoteProbe(remote: RemoteConfig, secret: string | null): 
   const problems = remoteProblems(remote);
   steps.push({ label: 'Adresse', ok: problems.length === 0, detail: problems.length ? problems.join(' ') : hostOf(remote.url) });
   if (problems.length) return steps;
+  if (remote.kind === 'caldav') return [...steps, ...(await caldavProbe(remote, davSend(remote, secret), httpProblem))];
   const depth0 = { depth: '0', 'content-type': 'application/xml' };
   const body = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:getcontentlength/></d:prop></d:propfind>';
   const res = await send(remote, secret, 'PROPFIND', depth0, body);
