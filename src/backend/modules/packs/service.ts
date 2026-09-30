@@ -283,7 +283,7 @@ export class PacksService {
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
     const source: PackSource | null = p.via ? { kind: 'extension', extensionId: p.via.extensionId, extensionVersion: p.via.extensionVersion } : null;
-    const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion} (${abs})` : `depuis ${abs}`;
+    const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion}` : `depuis ${abs}`;
     return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
   }
 

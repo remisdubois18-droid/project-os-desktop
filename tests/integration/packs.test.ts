@@ -202,6 +202,8 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     const events = await app.call('history.list', { entityId: 'suivi_taches@1.0.0' });
     const imported = events.find((e) => e.action === 'imported')!;
     expect(imported.data).toMatchObject({ source: { kind: 'extension', ...via }, summary: expect.stringContaining('par l’extension « ext.suivi » version 2.1.0') });
+    // MC10-G-1 : l'extension et le pack sont cités, jamais le chemin temporaire d'extraction.
+    expect((imported.data as { summary: string }).summary).toBe('Pack d’éléments « Suivi des tâches » v1.0.0 importé par l’extension « ext.suivi » version 2.1.0');
     // Réinstallation : identique, rien ne change ; provenance conservée après réouverture.
     expect((await app.call('packs.import', { path: file, checksum: preview.pack.checksum, via })).created).toBe(false);
     await app.call('workspace.close');
