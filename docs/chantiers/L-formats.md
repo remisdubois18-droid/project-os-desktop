@@ -382,7 +382,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace ; `documents.previewFile` — lecture, groupe `documents`, `item('documentId')`. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
+- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace ; `documents.previewFile` et `documents.previewPdf` — lecture, groupe `documents`, `item('documentId')`. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
 - Contexte : ADR-L3-2 (7) ; méthodes ajoutées par la mission 4 (`src/core/contracts/api/documents.ts`).
 - Options : précisions ci-dessus (recommandé) ; règle par défaut (plus stricte, sans risque).
 - Bloqué : rien.
@@ -398,6 +398,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
 - Options : report à l'intégration (recommandé) ; report différé.
 - Bloqué : rien.
+- Peut continuer : tout.
+
+### L-11 — Mission 4 : ouverture directe de l'aperçu fidèle (PDF hors de l'espace)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`src/main/shell-handlers.ts`), avis de K (EC-32)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « `documents.previewPdf` écrit l'aperçu fidèle d'une version dans `<dossier temporaire du système>/project-os-apercus/<document>-v<n>.pdf` (jamais dans l'espace). `shell.openPath` refuse tout fichier hors de l'espace (EC-32) : l'interface montre donc le PDF dans son dossier (`shell.showItemInFolder`). Faut-il permettre l'ouverture directe de ce seul dossier d'aperçus (option a), ou afficher le PDF dans une fenêtre de l'application (option b, réglage de la fenêtre Electron), ou garder l'affichage du dossier (option c, en place) ? »
+- Contexte : ADR-L3-2 (4) ; LIV-20260930-1520-L (FMT-4).
+- Options : (a) exception limitée au dossier d'aperçus (recommandé : simple, aucun fichier de l'espace concerné) ; (b) visionneuse intégrée ; (c) statu quo.
+- Bloqué : rien (option c en place, choix réversible).
 - Peut continuer : tout.
 
 ## Journal
@@ -1383,8 +1395,9 @@ trouvé », 163 fichiers (1 ignoré), **1 942 tests** (8 ignorés), e2e **78** (
 **Limites** :
 - Conversion réelle (PDF, binaires anciens) non vérifiée ici : chaîne prouvée avec un convertisseur simulé et sans
   convertisseur ; effet des réglages du profil jetable (macros, liens) non vérifié ; recette avec un LibreOffice complet.
-- Aperçu fidèle par PDF (FMT-4) : à faire (affichage du PDF dans l'application : réglage de la fenêtre Electron, fichier
-  de la coordination) ; export vers les formats binaires d'origine : à faire ; original d'un binaire converti non gardé.
+- Aperçu fidèle par PDF (FMT-4) : `documents.previewPdf` (PDF dans le dossier temporaire du système), montré dans son
+  dossier (ouverture directe : demande L-11) ; export vers les formats binaires d'origine : à faire ; original d'un
+  binaire converti non gardé.
 - `.rtf` : zones de texte et formes non lues ; conservation des signets `pos:…` par Word et LibreOffice : recette.
 - `.mpp`/`.mpx` (aperçu, export XML) : en attente de l'intégration de la lecture unique de R (`src/core/imports/{mpx,mspdi}.ts`,
   présente seulement sur la branche de R) ; `.one`, `.pub`, `.vsd`, export `.odg`, aperçu fidèle et export du graphe en

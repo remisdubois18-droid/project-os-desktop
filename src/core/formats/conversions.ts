@@ -21,6 +21,13 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     format: 'pdf',
     module: 'documents',
     operations: {
+      preview: {
+        state: 'covered',
+        fidelity: 3,
+        converter: true,
+        proofs: [PDF_FLOW],
+        detail: 'aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste',
+      },
       export: {
         state: 'covered',
         fidelity: 3,
@@ -29,7 +36,7 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
         detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
       },
     },
-    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle par le PDF (lecteur PDF de Chromium) : à faire.'],
+    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; demande L-11) ; les aperçus restent dans le dossier temporaire du système jusqu’à son nettoyage.'],
   },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
   legacy('xls', 'classeur Excel 97-2003 (.xls, .xlt)', 'xlsx', 'Excel', true),
