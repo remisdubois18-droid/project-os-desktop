@@ -83,4 +83,20 @@ describe('rôles de projet (ADR-R7)', () => {
     const project = await app.call('projects.create', { name: 'Sans rôle', methodKey: 'builtin.phases' });
     expect((await app.call('phases.overview', { projectId: project.id })).roles).toEqual([]);
   });
+
+  it('projet clôturé : attribution refusée (M4) ; compte associé inconnu refusé, compte de l’espace accepté (MC11-R-4)', async () => {
+    const project = await app.call('projects.create', { name: 'Refonte', methodKey: 'exemple.roles', methodVersion: '1.0.0' });
+    await expect(app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Alex', accountId: 'pas-un-id' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const o = await app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Alex', accountId: owner.id });
+    expect(o.roles!.find((r) => r.key === 'chef')).toMatchObject({ person: 'Alex', accountId: owner.id });
+    // Projet clôturé (statut posé directement en base pour isoler la règle) : consultable, plus modifiable.
+    app.currentSession!.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", project.id);
+    await expect(app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Autre' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('clôturé ou archivé'),
+    });
+    const after = await app.call('phases.overview', { projectId: project.id });
+    expect(after.roles!.find((r) => r.key === 'chef')!.person).toBe('Alex');
+  });
 });

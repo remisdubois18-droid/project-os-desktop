@@ -116,6 +116,13 @@ describe('vCard (lecture commune, R6)', () => {
 });
 
 describe('vCard : taille et temps de lecture (revue MC10-R-2)', () => {
+  it('retour doux quoted-printable après une ligne repliée (mutation M19)', () => {
+    const text = ['BEGIN:VCARD', 'VERSION:2.1', 'NOTE;ENCODING=QUOTED-PRINTABLE:d=C3=A9but', ' repli=C3=A9 =', 'suite', 'END:VCARD'].join('\r\n');
+    const r = parseVCards(text);
+    expect(r.issues).toEqual([]);
+    expect(vcardContact(r.cards[0]!).note).toBe('débutreplié suite');
+  });
+
   it('2 Mo de quoted-printable à retours doux lus en temps linéaire ; texte trop volumineux refusé sans lecture', () => {
     const line = 'NOTE;ENCODING=QUOTED-PRINTABLE:' + 'Caf=C3=A9 cr=C3=A8me ='.repeat(1);
     const soft = Array.from({ length: 90_000 }, () => 'Caf=C3=A9 cr=C3=A8me =').join('\r\n');
