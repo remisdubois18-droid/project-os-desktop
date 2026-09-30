@@ -5,25 +5,31 @@
  * avec les variables lues par le point de K.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { STALE_MS } from '../../src/backend/point-admin/lock';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-empaquete-0123456789';
+let env: TestEnv;
 let root: string;
+let buildRoot: string;
 let dist: string;
 
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'pos-point-pkg-'));
-  dist = join(process.cwd(), 'dist', `test-point-package-${process.pid}`);
+  env = testEnv();
+  root = env.root;
+  // Hors de dist/ (MC11-O-8) : dossier temporaire absent, seul autre cas accepté par build-point.mjs.
+  buildRoot = mkdtempSync(join(tmpdir(), 'pos-point-pkg-build-'));
+  dist = join(buildRoot, 'point');
   execFileSync(process.execPath, ['scripts/build-point.mjs', dist], { stdio: 'pipe' });
 }, 120_000);
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-  rmSync(dist, { recursive: true, force: true });
+  env.cleanup();
+  rmSync(buildRoot, { recursive: true, force: true });
 });
 
 const admin = (...args: string[]) => spawnSync(process.execPath, [join(dist, 'point-admin.js'), ...args], { encoding: 'utf8' });
@@ -56,23 +62,11 @@ describe('entrée empaquetée du point', () => {
   });
 
   it('lancé seul (conteneur, systemd) : verrou, sauvegarde refusée en marche, arrêt SIGTERM, sauvegarde et restauration par point-admin', async () => {
-    const app = new BackendApp({
-      secrets: new MemorySecretStore(),
-      settingsDir: join(root, 'reglages'),
-      appName: 'Project OS',
-      appVersion: '0.0.0-test',
-      platform: process.platform,
-      desktop: false,
-      defaultWorkspacesDir: join(root, 'espaces'),
-      defaultUserName: 'Camille',
-    });
-    try {
-      await app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-      await app.call('access.enableTeam', { confirm: true });
-      await app.call('backup.create', { destination: join(root, 'etat-initial.posbackup') });
-    } finally {
-      app.dispose();
-    }
+    const app = env.makeApp({ secrets: new MemorySecretStore(), settingsDir: join(root, 'reglages'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille' });
+    await app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    await app.call('access.enableTeam', { confirm: true });
+    await app.call('backup.create', { destination: join(root, 'etat-initial.posbackup') });
+    await app.call('workspace.close');
     const data = join(root, 'point');
     const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: join(root, 'etat-initial.posbackup') });
     const port = await p.port;
@@ -103,6 +97,26 @@ describe('entrée empaquetée du point', () => {
     expect(await again.exit).toBe(0);
   }, 120_000);
 
+  it('battement : point en marche au-delà de STALE_MS toujours verrouillé ; arrêt par demande portant le nonce, pas un autre (MC11-O-3)', async () => {
+    const data = join(root, 'restaure');
+    const p = startPoint({ POS_SYNC_DATA: data });
+    await p.port;
+    await new Promise((r) => setTimeout(r, STALE_MS + 3_000));
+    const second = startPoint({ POS_SYNC_DATA: data });
+    second.port.catch(() => undefined);
+    expect(await second.exit).toBe(2);
+    expect(admin('sauvegarder', data, join(root, 'p2.zip')).status).toBe(1);
+    // Demande d'arrêt d'un autre nonce : ignorée ; puis celle du verrou : arrêt propre, verrou retiré.
+    writeFileSync(join(data, 'point-admin.stop'), '0'.repeat(32));
+    await new Promise((r) => setTimeout(r, 3_000));
+    expect(p.child.exitCode).toBeNull();
+    const { nonce } = JSON.parse(readFileSync(join(data, 'point-admin.lock'), 'utf8')) as { nonce: string };
+    writeFileSync(join(data, 'point-admin.stop'), nonce);
+    expect(await p.exit).toBe(0);
+    expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+    expect(existsSync(join(data, 'point-admin.stop'))).toBe(false);
+  }, 120_000);
+
   it.skipIf(spawnSync('openssl', ['version']).status !== 0)('script de certificat autosigné et empreinte de point-admin : identiques à openssl', () => {
     const out = join(root, 'certs');
     const r = spawnSync('sh', ['deploy/point/generer-certificat.sh', 'point.exemple', out], { encoding: 'utf8' });
@@ -114,9 +128,11 @@ describe('entrée empaquetée du point', () => {
   });
 
   it('build-point.mjs : cible hors de dist/ refusée, rien de supprimé (MC10-O-8)', () => {
+    // Dossier temporaire non vide : refusé, rien supprimé.
     const r = spawnSync(process.execPath, ['scripts/build-point.mjs', root], { encoding: 'utf8' });
     expect(r.status).toBe(64);
     expect(existsSync(join(root, 'point'))).toBe(true);
+    expect(spawnSync(process.execPath, ['scripts/build-point.mjs', tmpdir()], { encoding: 'utf8' }).status).toBe(64);
     expect(spawnSync(process.execPath, ['scripts/build-point.mjs', 'dist'], { encoding: 'utf8' }).status).toBe(64);
   });
 

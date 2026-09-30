@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StreamZipWriter } from '../../src/backend/modules/backup/stream-zip';
 import { backupPointDirectory, POINT_LOCK, POINT_MANIFEST, restorePointDirectory } from '../../src/backend/point-admin/archive';
 import { certificateSha256 } from '../../src/backend/point-admin/certificate';
-import { heldPointLock, newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
+import { heldPointLock, newLockNonce, releasePointLock, requestPointStop, STALE_MS, writePointLock } from '../../src/backend/point-admin/lock';
 import { PosError } from '../../src/core/contracts/errors';
 
 let root: string;
@@ -111,6 +111,25 @@ describe('dossier du point : sauvegarde et restauration', () => {
     expect(heldPointLock(dir)).toBeNull();
     writeFileSync(lock, JSON.stringify({ pid: 999_999_999, nonce: newLockNonce(), startedAt: '' }));
     expect(heldPointLock(dir)).toBeNull();
+  });
+
+  it('retrait du verrou seulement par son nonce ; écritures jamais à travers un lien (MC11-O-3, MC11-O-6)', async () => {
+    const dir = join(root, 'point');
+    point(dir);
+    const mine = newLockNonce();
+    writePointLock(dir, { pid: process.pid, nonce: mine, startedAt: '' });
+    releasePointLock(dir, newLockNonce());
+    expect(heldPointLock(dir)?.nonce).toBe(mine);
+    releasePointLock(dir, mine);
+    expect(heldPointLock(dir)).toBeNull();
+    const { symlinkSync } = await import('node:fs');
+    const victim = join(root, 'victime.txt');
+    writeFileSync(victim, 'intact');
+    symlinkSync(victim, join(dir, 'point-admin.stop'));
+    requestPointStop(dir, mine);
+    symlinkSync(victim, join(dir, POINT_LOCK));
+    writePointLock(dir, { pid: process.pid, nonce: mine, startedAt: '' });
+    expect(readFileSync(victim, 'utf8')).toBe('intact');
   });
 
   it('remplacement réservé à une archive de point ; archive hors du dossier du point sur le chemin réel (MC10-O-2)', async () => {

@@ -112,9 +112,14 @@ Format du protocole `docs/coordination/README.md`.
 - **ADR-O5 — Reprise d'un dossier de point** : `hosting.createLocal` sur un dossier contenant `espace/` du même espace
   (identifiant du manifeste) le reprend tel quel (déménagement sur ce poste, numérotation conservée) ; un dossier d'un
   autre espace est refusé.
-- **ADR-O7 — État initial** : l'archive de l'espace produite par `backup.create` à la création est gardée dans le
-  dossier du point (`etat-initial.posbackup`) : l'événement « sauvegarde créée » désigne un fichier réel (revue
-  MC10-O-6), sans modifier le module `backup`.
+- **ADR-O7 — État initial** (révisée après MC11-O-1, MC11-O-2) : l'archive de l'espace produite par `backup.create`
+  à chaque création, sous un nom propre au point, est gardée dans les **réglages de ce poste**
+  (`<réglages>/hosting/etat-initial-<pointId>.posbackup`), jamais dans le dossier du point ni dans ses sauvegardes
+  (elle porte les données propres au poste, R-35, EC-52) ; retirée par `hosting.forgetLocal` ou à l'échec de la
+  création ; jamais reprise d'un dossier. L'événement « sauvegarde créée » désigne un fichier réel (MC10-O-6). Un
+  ancien `etat-initial.posbackup` du dossier du point (jusqu'à `a951ff8`) est toléré, jamais relu ni sauvegardé.
+  Choix réversible, à revoir : une archive sans données propres au poste exigerait une option de `backup.create`
+  (module d'un autre responsable) ; non demandée tant que l'archive ne quitte pas le poste.
 - **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
   composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
   sur la source ; non distribué par le projet). Tous « non vérifiés ».
@@ -150,6 +155,19 @@ Format du protocole `docs/coordination/README.md`.
   aucun `asarUnpack` nécessaire ; Windows non vérifié), MC10-O-8 (cible de `build-point.mjs` limitée à `dist/`,
   renommage final dans le `try`). `npm run verify` (base `09cba6d` inchangée) : **vert** (1 905 réussis, 7 ignorés ;
   e2e 77 réussis). Reste : rien de connu ; attente du nouveau moment C.
+- 2026-09-30 21:38Z : **LIV-20260930-2130-O reçu** (intégré dans `c893e7b` ; levée sous réserves, revue MC11).
+  Fusion de `c893e7b` à 21:40Z. Traités : MC11-O-1 (état initial dans les réglages du poste, hors du dossier du point
+  et de ses sauvegardes ; ancien fichier exclu ; test : un fichier de `files/recordings` n'apparaît ni dans le dossier
+  ni dans l'archive du point), MC11-O-2 (archive toujours recréée sous un nom propre au point ; test : archive d'un
+  autre espace déposée sur place jamais reprise), MC11-O-3 (tests : point en marche au-delà de `STALE_MS` toujours
+  verrouillé, second lanceur et sauvegarde refusés ; arrêt par demande portant le nonce, pas un autre ; retrait du
+  verrou seulement par son nonce), MC11-O-4 (`env.makeApp` dans les deux fichiers de tests), MC11-O-5 (compte rendu
+  mis à jour), MC11-O-6 (verrou et demande d'arrêt écrits en exclusivité après retrait, jamais à travers un lien ;
+  test), MC11-O-7 (verrou de notre point mort ignoré : « arrêté sur une erreur », arrêt immédiat ; test), MC11-O-8
+  (points d'essai construits dans un dossier temporaire absent ou vide ; `build-point.mjs` sans argument inchangé).
+  O-7 : liste « À regarder en recette Windows » dans le compte rendu. Vérifié à 21:51Z (`date -u`) sur `c893e7b` + O :
+  `npm run verify` **vert** (192 fichiers, 2 124 réussis, 29 ignorés ; e2e 89 réussis) ; `check-overlaps --chantier O` :
+  0 bloquant, 4 à examiner (les mêmes : 3 × `TECH.precablage-vague7`, `UC_PARTAGE` UC-42). Reste : rien de connu.
 
 ## Compte rendu (mission de la vague 7)
 
@@ -191,14 +209,33 @@ restauration du dossier du point, certificat autosigné et empreinte, documentat
 **Limites** (écrites comme telles, non comme faits) :
 - **non vérifié** : Windows (lancement depuis l'application, arrêt propre, service WinSW), conteneur réel, serveur
   systemd réel, tout exploitant ; aucune recette réelle (R-26 : « vérifié » seulement par le propriétaire) ;
-- le point n'est pas encore dans l'installateur ni dans `npm run dev` : demande O-2 ; l'e2e construit `dist/point`
-  lui-même ; l'e2e de l'application empaquetée (`PROJECT_OS_E2E_EXECUTABLE`) ne l'a pas ;
+- construction du point par `scripts/build.mjs` et inclusion dans l'installateur : faites par la coordination à
+  l'intégration (O-2, `c893e7b`) ; application empaquetée **Linux** essayée à la main par le chantier le 2026-09-30
+  (19:05Z, journal) ; **Windows : recette du propriétaire** (voir « À regarder en recette Windows ») ;
 - point du poste non relancé automatiquement au démarrage de l'application ; un point par espace et par poste ;
 - l'épinglage de l'empreinte côté poste et le changement d'adresse sans réinscription sont à K (C7 (d)) ;
-- précisions d'accès de `hosting.*` : règle par défaut en attendant O-1 ;
+- précisions d'accès de `hosting.*` : proposition (a) retenue (O-1), écriture dans le catalogue par K ;
+- une archive d'espace déposée sur un serveur (premier démarrage hors de l'application) contient les données propres
+  au poste qui l'a créée : écrit dans la documentation d'exploitation (§4.3) ;
 - état des profils d'hébergement (`HOSTING_PROFILES`, « conçu ») : texte proposé à K au §8 de la documentation
   d'exploitation (moment B de K).
 
-**Questions ouvertes** : O-1 (accès), O-2 (construction dans `build.mjs` et `electron-builder.yml`). Registre : ligne
-`UC42.hebergements-c6` à passer « en développement » puis « intégré » et fichiers de `TECH.precablage-vague7` cédés à O
-(NOUVEAU-V7-15), par la coordination.
+**Questions ouvertes** : aucune (O-1 et O-2 répondues, LIV-20260930-1845-O). Registre : `UC42.hebergements-c6`
+intégré (`c893e7b`).
+
+**À regarder en recette Windows** (MC10-O-7, O-7 ; laissé à la recette du propriétaire) :
+1. installateur NSIS : `resources/app.asar` contient `dist/point/point.js` et `point-admin.js` ;
+2. « Créer et démarrer le point » : le point démarre par l'exécutable de l'application avec `ELECTRON_RUN_AS_NODE=1`
+   sur un chemin **dans** `app.asar` (vérifié sous Linux seulement) ; pas de fenêtre de console ; message clair si
+   l'antivirus ou le pare-feu bloque (Windows peut demander l'autorisation réseau si « les autres postes du réseau » est
+   choisi) ;
+3. coffre du poste (DPAPI) : jeton d'amorçage « dans le coffre de ce poste », relance du point après redémarrage de
+   l'application sans renouvellement ;
+4. « Arrêter le point » et fermeture de l'application : le point s'arrête (verrou `point-admin.lock` retiré en
+   quelques secondes, aucun processus `Project OS` restant dans le gestionnaire des tâches) ;
+5. arrêt brutal (fin de tâche) du point : état « arrêté sur une erreur », redémarrage possible ;
+6. sauvegarde du dossier du point vers un autre disque, restauration dans un dossier vide, reprise par « Créer le
+   point sur ce poste » ; chemins avec espaces et accents ; casse des chemins (dossier de l'espace refusé) ;
+7. certificat autosigné (script sous WSL ou OpenSSL pour Windows) : empreinte affichée identique à
+   `point-admin empreinte` ; un second PC joint le point par HTTPS (épinglage : K) ;
+8. service WinSW (`deploy/point/windows/`) : installation, démarrage, arrêt propre par Ctrl+C (non vérifié).
