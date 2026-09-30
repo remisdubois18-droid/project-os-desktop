@@ -823,6 +823,8 @@ describe('relance 4 : champs écartés, ordre des retraits, copies orphelines', 
     expect(r.issues).toEqual([]);
     expect(r.definition!.objectTypes[0]!.fields).toEqual([]);
     expect(r.notes.join(' ')).not.toMatch(/Champs ajoutés/);
+    // L'écart du premier plan reste expliqué (revue LG4-2, mutation MG20).
+    expect(r.notes.join(' ')).toMatch(/Champ « Livrable lié » non inséré : le type référencé « livrable » n’existe pas/);
   });
 
   it('LG3-3, LG3-4 — formulaire : entrée d’une copie écartée non ajoutée (E11b) ; section vide expliquée', () => {
@@ -876,3 +878,48 @@ describe('relance 4 : champs écartés, ordre des retraits, copies orphelines', 
     expect(r.notes).toContain('Aucun ajout fait : le workflow est inchangé.');
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Relance 5 (revue de levée de la relance 4 : LG4-1, LG4-2, LG4-4).
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+describe('relance 5 : messages exacts', () => {
+  const livrable = { key: 'livrable', label: 'Livrable lié', type: 'reference' as const, refType: 'livrable' };
+  const cible = (fields: MethodDefinition['objectTypes'][number]['fields']): MethodDefinition => ({
+    ...structuredClone(blankMethod),
+    key: 'user.r5',
+    views: [],
+    phases: [],
+    workflows: [],
+    objectTypes: [typeWith(fields)],
+  });
+
+  it('LG4-1 — section mixte (champ écarté + champ déjà placé) : « déjà placés ou ne sont pas insérés »', () => {
+    const el = {
+      key: 'f',
+      label: 'F',
+      fields: [livrable, { key: 'n', label: 'N', type: 'number' as const }],
+      form: { sections: [{ key: 'liens', label: 'Liens', fields: ['livrable', 'n'] }] },
+    };
+    const r = insertForm(cible([{ key: 'n', label: 'N', type: 'number' }]), el, 'cible');
+    expect(r.issues).toEqual([]);
+    expect(r.notes).toContain('Section « Liens » non créée : ses champs sont déjà placés ou ne sont pas insérés.');
+    expect(r.notes).not.toContain('Section « Liens » non créée : tous ses champs sont déjà placés.');
+  });
+
+  it('LG4-4 — champ du pack ni placé ni nécessaire : ignoré, avec une note', () => {
+    const el = {
+      key: 'f',
+      label: 'F',
+      fields: [
+        { key: 'a', label: 'A', type: 'number' as const },
+        { key: 'libre', label: 'Libre', type: 'text' as const },
+      ],
+      form: { sections: [{ key: 's', label: 'S', fields: ['a'] }] },
+    };
+    const r = insertForm(cible([]), el, 'cible');
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['a']);
+    expect(r.notes).toContain('Champ « Libre » du pack non placé dans une section : ignoré.');
+  });
+});
+
