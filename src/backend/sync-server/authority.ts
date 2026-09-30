@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { isStationEvent, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, isStationEvent, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { restoreWithoutStationData } from '../modules/sync/station';
@@ -197,8 +197,9 @@ export class PointAuthority implements SyncAuthority {
           results.push({ id: op.id, status: 'duplicate', seq: seen.status === 'applied' ? seen.seq : null, original: seen.status, ...refsField(seen.refs) });
           continue;
         }
-        const stored = JSON.stringify({ ...op, accountName: account.accountName });
+        let stored = JSON.stringify({ ...op, accountName: account.accountName });
         let refused: { code: string; message: string } | null = this.refusal(account, req.node, op);
+        let conflict: ConflictDetail | null = null;
         // Heure en avance sur le point (horloge du poste) : réponse transitoire, sans trace au point (revue LK3-2).
         // L'ordre du poste est gardé : les opérations suivantes du lot attendent aussi (une modification ne passe jamais
         // avant la création qu'elle suppose).
@@ -212,13 +213,31 @@ export class PointAuthority implements SyncAuthority {
           held = true;
           continue;
         }
+        // Conflits (C4, ADR-K9) : analyse de l'objet visé avant le rejeu ; fusion automatique (opération réduite aux clés
+        // changées, rejouée sur la révision actuelle et distribuée ainsi) ou conflit présenté, rien d'appliqué.
+        let params = op.params;
+        let note: string | null = null;
+        if (!refused) {
+          const a = this.analyze(op, req.node);
+          if (a.kind === 'conflict') {
+            conflict = a.detail;
+            refused = { code: 'CONFLICT', message: conflictMessage(a.detail) };
+          } else {
+            params = a.params;
+            if (a.merged) note = 'Fusion automatique : modifications de clés différentes appliquées sur l’état actuel.';
+            if (params !== op.params) stored = JSON.stringify({ ...op, params, accountName: account.accountName });
+          }
+        }
         if (!refused) {
           // Journal du point écrit dans la transaction du rejeu (M3-K-2) : l'objet et sa ligne existent ensemble ou pas.
-          this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds });
+          this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds, note });
           try {
             // Nom de l'auteur imposé par le point : celui du compte du jeton dans l'espace du point (M3-K-4).
-            const r = await port.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at });
-            if (!r.ok) refused = { code: r.error.code, message: r.error.message };
+            const r = await port.replay({ id: op.id, method: op.method, params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at });
+            if (!r.ok) {
+              refused = { code: r.error.code, message: r.error.message };
+              conflict = this.conflictOfRefusal(op, r.error.code);
+            }
           } finally {
             this.pending.delete(op.id);
           }
@@ -238,20 +257,58 @@ export class PointAuthority implements SyncAuthority {
             stored,
             refused ? 'refused' : 'applied',
             refused?.code ?? null,
-            refused?.message ?? null,
+            refused?.message ?? note,
             new Date().toISOString(),
           );
           row = this.logRow(op.id)!;
         }
         // Une transaction validée puis un refus à la fin (rejeu divergent) : l'objet existe au point, l'opération est
         // distribuée ; le refus reste lisible dans le journal du point.
-        results.push(row.status === 'applied' ? { id: op.id, status: 'applied', seq: row.seq, ...refsField(row.refs) } : { id: op.id, status: 'refused', code: row.code ?? 'CONFLICT', message: row.message ?? 'Refusée.' });
+        results.push(
+          row.status === 'applied'
+            ? { id: op.id, status: 'applied', seq: row.seq, ...refsField(row.refs) }
+            : { id: op.id, status: 'refused', code: row.code ?? 'CONFLICT', message: row.message ?? 'Refusée.', ...(conflict ? { conflict } : {}) },
+        );
       }
       return { results, pointTime: new Date().toISOString() };
     });
   }
 
-  private readonly pending = new Map<string, { node: string; stored: string; createdIds: readonly string[] }>();
+  private readonly pending = new Map<string, { node: string; stored: string; createdIds: readonly string[]; note: string | null }>();
+
+  /** Analyse de conflit d'une opération sur un objet du noyau (C4, ADR-K9). */
+  private analyze(op: SyncOperation, node: string): UpdateAnalysis {
+    const p = op.params as { id?: unknown; rev?: unknown } | null;
+    const kinds = ['items.update', 'items.transition', 'items.delete', 'items.restore'];
+    if (!kinds.includes(op.method) || !p || typeof p.id !== 'string' || typeof p.rev !== 'number') return { kind: 'apply', params: op.params as Record<string, unknown>, merged: false };
+    const row = this.db.get<{ rev: number; title: string; phase: string | null; state: string; fields: string; deleted_at: string | null; project_id: string }>(
+      'SELECT rev, title, phase, state, fields, deleted_at, project_id FROM items WHERE id = ?',
+      p.id,
+    );
+    if (!row) return { kind: 'apply', params: op.params as Record<string, unknown>, merged: false };
+    const item: ItemSnapshot = { rev: row.rev, title: row.title, phase: row.phase, state: row.state, fields: JSON.parse(row.fields) as Record<string, unknown>, deleted: !!row.deleted_at, projectId: row.project_id };
+    // Base causale (C4) : concurrente si une opération d'un autre nœud sur cet objet a été appliquée après la base.
+    const concurrent =
+      typeof op.baseSeq === 'number'
+        ? !!this.db.get(`SELECT 1 AS x FROM sync_authority_log WHERE status = 'applied' AND seq > ? AND node <> ? AND json_extract(op, '$.params.id') = ? LIMIT 1`, op.baseSeq, node, p.id)
+        : undefined;
+    if (op.method === 'items.update') return analyzeUpdate(op.params as Parameters<typeof analyzeUpdate>[0], op.changes, item, concurrent);
+    if (op.method === 'items.transition') return analyzeTransition(op.params as Parameters<typeof analyzeTransition>[0], op.changes, item, concurrent);
+    if (op.method === 'items.restore') return { kind: 'apply', params: { ...(op.params as object), rev: item.rev }, merged: false };
+    return analyzeDelete(op.params as Parameters<typeof analyzeDelete>[0], item, concurrent);
+  }
+
+  /** Refus du rejeu classé en conflit présentable (droit retiré, transition refusée, objet supprimé, code en double). */
+  private conflictOfRefusal(op: SyncOperation, code: string): ConflictDetail | null {
+    const p = (op.params ?? {}) as { id?: unknown; to?: unknown; code?: unknown; projectId?: unknown };
+    const id = typeof p.id === 'string' ? p.id : (op.createdIds[0] ?? '');
+    const projectOf = (itemId: string) => this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', itemId)?.project_id ?? (typeof p.projectId === 'string' ? p.projectId : null);
+    if (code === 'FORBIDDEN') return { kind: 'right-removed', entityKind: op.method.split('.')[0]!, entityId: id, projectId: projectOf(id), fields: [] };
+    if (code === 'TRANSITION_BLOCKED') return { kind: 'transition-invalid', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [{ key: 'state', base: null, mine: p.to ?? null, theirs: this.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', id)?.state ?? null }] };
+    if (code === 'IMMUTABLE' && op.method.startsWith('items.')) return { kind: 'deleted-modified', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [] };
+    if (code === 'CONFLICT' && op.method === 'projects.create') return { kind: 'project-code', entityKind: 'project', entityId: id, projectId: id, fields: [{ key: 'code', base: null, mine: p.code ?? null, theirs: p.code ?? null }] };
+    return null;
+  }
 
   private logRow(id: string) {
     return this.db.get<{ seq: number; status: 'applied' | 'refused'; code: string | null; message: string | null; refs: string | null }>(
@@ -266,10 +323,11 @@ export class PointAuthority implements SyncAuthority {
     const p = this.pending.get(tx.operationId);
     if (!p || tx.session.db.get('SELECT 1 AS x FROM sync_authority_log WHERE id = ?', tx.operationId)) return;
     tx.session.db.run(
-      `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, 'applied', NULL, NULL, ?, ?)`,
+      `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, 'applied', NULL, ?, ?, ?)`,
       tx.operationId,
       p.node,
       p.stored,
+      p.note,
       new Date().toISOString(),
       JSON.stringify(refsOf(tx.session.db, p.createdIds)),
     );
@@ -368,6 +426,14 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   const owner = db.get<{ id: string }>('SELECT id FROM access_accounts WHERE active = 1 ORDER BY created_at, id LIMIT 1');
   if (!owner) throw new PosError('VALIDATION', 'Aucun compte actif dans l’espace du point.');
   await app.call('access.selectAccount', { accountId: owner.id });
+}
+
+/** Message d'un conflit constaté par le point (C4). */
+function conflictMessage(d: ConflictDetail): string {
+  const keys = d.fields.map((f) => f.key).join(', ');
+  if (d.kind === 'same-field') return `Conflit : ${keys} modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
+  if (d.kind === 'deleted-modified') return 'Conflit : objet supprimé d’un côté, modifié de l’autre ; rien n’est appliqué au point, arbitrage à faire sur ce poste.';
+  return `Conflit : ${CONFLICT_KIND_LABELS[d.kind]}.`;
 }
 
 /** Références lisibles des objets créés (identifiant → référence), lues dans la base donnée. */
