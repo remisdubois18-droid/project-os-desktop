@@ -539,3 +539,20 @@ Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cet
 
 Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
 - 2026-09-30 (coordination, P-6) : clôture de la mission 2 consignée dans cette fiche par la coordination (R-38 ; revue `revues/2026-09-30-levee-suites-relance5-mission2-G.md`, LG6-2).
+
+## Compte rendu de la mission 3 (2026-09-30)
+
+| Point | Réalisé | Preuve |
+|---|---|---|
+| (1) LG6-1 | Test LG5-2 complété : entrée non citée d'une formule citée (ajoutée, jamais « ignorée ») ; champ cité seulement par une transition retirée (« ignoré ») ; MG29 et MG30 **détectées** | `packs.test.ts` « LG6-1 » |
+| (2) Import par une extension | `packs.import` accepte `via: { extensionId, extensionVersion }` (contrat ci-dessus, section « Mission 3 ») : provenance enregistrée (`PackSummary.source`, colonne `source` de la migration `packs.0002_source`), résumé d'historique qui cite l'extension, identique = sans effet, conflit refusé avec un message propre, `targetKey` + `via` refusés ; provenance affichée dans la bibliothèque | `tests/integration/packs.test.ts` « mission 3 » (ajout, historique, réinstallation identique, réouverture, sans extension, conflit, copie refusée) ; mutations `via` détectées |
+
+Choix réversibles, à revoir (règle R-42) : la fonction fournie à N est l'appel `packs.read` / `packs.import` (pas une
+fonction importée : les modules ne s'importent pas) ; une extension ne peut pas importer de copie sous une autre clé ;
+rien n'est retiré à la désinstallation.
+
+Limites : l'appel depuis l'installation des extensions (manifeste, contribution « pack d'éléments ») reste à écrire par
+N ; aucun parcours e2e d'extension n'apporte encore de pack d'éléments (il viendra avec la part de N). Windows non vérifié.
+
+Fichiers modifiés : `src/core/contracts/api/packs.ts`, `src/backend/modules/packs/{migrations,service}.ts`,
+`src/renderer/features/packs/LibraryPage.tsx`, `tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, cette fiche.
