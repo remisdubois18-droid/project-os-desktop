@@ -83,7 +83,17 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Aucune au 2026-09-28T09:4xZ. Les quatre dernières (R-22, R-24, R-25, R-31) ont été répondues vers 09:34Z : section
+Au 2026-09-30 (vers 11:xxZ) : **R-35 (précisions Q1 à Q5)** et **R-38 (clôture de la mission 2 de G, proposée)** ;
+texte dans `REGISTRE_DECISIONS.md` (« Questions de suivi présentées le 2026-09-30 »). Aucune ne bloque le
+développement ; rien n'est partagé entre postes d'ici là. Aussi présentées : les questions de M-8 (mesure de la
+transcription locale sur un poste Windows).
+
+| ID | Statut | Question | Posée par | Bloque |
+|---|---|---|---|---|
+| R-35 (précisions) | en attente d'une réponse | Qui choisit le partage ; qui reçoit une copie ; citation et historique quand rien n'est partagé ; arrêt du partage ; retrait de l'accord | coordination (revue de l'ADR-K8), 2026-09-30 | le code du partage des enregistrements (UC42.partage-enregistrements) |
+| R-38 | en attente d'une réponse | Clôture de la mission 2 du chantier G (packs d'éléments, EC-39), périmètre de la mission seulement | coordination, 2026-09-30 | rien (G continue ses suites mineures) |
+
+Historique (état au 2026-09-28T09:4xZ) : Aucune au 2026-09-28T09:4xZ. Les quatre dernières (R-22, R-24, R-25, R-31) ont été répondues vers 09:34Z : section
 suivante ; leur texte d'origine est archivé plus bas (« Archive — questions R-22, R-24, R-25, R-31 telles que
 posées »).
 
