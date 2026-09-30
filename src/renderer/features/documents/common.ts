@@ -5,10 +5,13 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
-import { templateExtensions } from '../../../core/formats/matrix';
+import { convertedTemplateExtensions, templateExtensions } from '../../../core/formats/matrix';
 
-/** Extensions des modèles pris en charge, tirées des déclarations des formats (textes, classeurs et présentations). */
-export const TEMPLATE_EXTENSIONS = templateExtensions();
+/**
+ * Extensions des modèles pris en charge, tirées des déclarations des formats (textes, classeurs et présentations) ; puis
+ * celles importées par conversion avec le convertisseur facultatif du poste (mission 4, FMT-5 : `.doc`, `.xls`, `.ppt`…).
+ */
+export const TEMPLATE_EXTENSIONS = [...templateExtensions(), ...convertedTemplateExtensions()];
 export const TEMPLATE_FILTERS = [{ name: 'Modèles de document', extensions: TEMPLATE_EXTENSIONS.map((e) => e.slice(1)) }];
 export const isTemplateFile = (path: string) => TEMPLATE_EXTENSIONS.some((e) => path.trim().toLowerCase().endsWith(e));
 export const withoutTemplateExtension = (name: string) => {
