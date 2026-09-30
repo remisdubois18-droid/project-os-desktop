@@ -327,12 +327,26 @@ export const PhaseCheckSchema = z.union([
 ]);
 export type PhaseCheck = z.infer<typeof PhaseCheckSchema>;
 
+/**
+ * Rôle de projet déclaré par une méthode (UC-09, `UC09.roles`, ADR-R7) : distinct des rôles de champs (`RolesSchema`)
+ * et des rôles d'espace (droits, chantier K). Information seulement : attribué dans chaque projet à une personne
+ * nommée ; ne donne ni ne retire aucun droit.
+ */
+export const ProjectRoleSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  description: z.string().max(2000).optional(),
+});
+export type ProjectRoleDef = z.infer<typeof ProjectRoleSchema>;
+
 /** Jalon de décision : prérequis contrôlés, puis décision humaine obligatoire (D-08, UC-20). */
 export const MilestoneSchema = z.strictObject({
   label: z.string().trim().min(1).max(120).optional(),
   checks: z.array(PhaseCheckSchema),
   /** Autorise le passage par dérogation motivée quand des prérequis ne sont pas remplis. */
   derogable: z.boolean().optional(),
+  /** Rôle de projet qui décide de ce jalon (`projectRoles`, ADR-R7) : information, jamais une condition. */
+  deciderRole: keySchema.optional(),
 });
 export type MilestoneDef = z.infer<typeof MilestoneSchema>;
 
@@ -351,6 +365,8 @@ export const PhaseSchema = z.strictObject({
    * l'utilisateur.
    */
   suggestedDurationDays: z.number().int().min(1).max(3650).optional(),
+  /** Rôle de projet qui pilote la phase (`projectRoles`, ADR-R7) : information, jamais une condition. */
+  ownerRole: keySchema.optional(),
 });
 export type PhaseDef = z.infer<typeof PhaseSchema>;
 
@@ -444,6 +460,8 @@ export const MethodDefinitionSchema = z.strictObject({
   objectTypes: z.array(ObjectTypeSchema),
   workflows: z.array(WorkflowSchema),
   phases: z.array(PhaseSchema),
+  /** Rôles de projet (UC-09, ADR-R7) référencés par les phases et les jalons ; absents : aucun rôle. */
+  projectRoles: z.array(ProjectRoleSchema).optional(),
   views: z.array(ViewSchema),
   /** Tableau de bord du projet composé par la méthode (UC-08, écart EC-13) ; absent : tableau de bord par défaut. */
   dashboard: DashboardSchema.optional(),

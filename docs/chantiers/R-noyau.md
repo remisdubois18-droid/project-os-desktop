@@ -59,8 +59,10 @@ vérifié ».
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
 
-Statut : **proposée** (2026-09-30, chantier R). Aucun code avant la revue de cette ADR et le contrat écrit par la
-coordination (demande R-4). Choix techniques réversibles ; rien ici n'est une règle métier d'une organisation.
+Statut : **acceptée** telle quelle par la coordination (R-4, LIV-20260930-1845-R) ; réalisée le 2026-09-30 (voir le
+journal). Écart de réalisation (choix réversible, à revoir) : attribution stockée dans une colonne JSON
+`projects.role_assignments` (migration `core.0009_project_roles`) plutôt qu'une table nouvelle, pour ne pas modifier
+les déclarations de réplication (coordination) ; `phases.roles` remplacé par le champ `roles` de `phases.overview`. Choix techniques réversibles ; rien ici n'est une règle métier d'une organisation.
 
 **Contexte.** UC-09 : « composer phases, activités, livrables, jalons et rôles ». Existant vérifié : les rôles
 d'espace de K (`access.*`, préréglage « valideur » avec `phases.decide`) ; aucun rôle déclaré par une méthode.
@@ -392,3 +394,46 @@ mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.m
   `tests/e2e/imports-formats-extra.spec.ts`, `imports.spec.ts` inchangé et vert. **Reste à la coordination** :
   brancher `IMPORTS_FORMATS_EXTRA` dans la liste agrégée, régénérer la matrice, corriger la limite UTF-16 de
   `formats.ts` (QA-03). **Limite** : prédécesseurs importés comme texte, pas comme liens ; `.mpp` binaire non lu.
+- 2026-09-30T20:50Z — **R7 réalisé** (ADR-R7 acceptée, R-4) : contrat `ProjectRoleSchema`,
+  `MethodDefinition.projectRoles`, `PhaseDef.ownerRole`, `MilestoneDef.deciderRole` (`method.ts`),
+  `ProjectRoleView` et `PhaseOverview.roles` (`entities.ts`), `phases.assignRole` (`core.ts`) ; migration
+  `core.0009_project_roles` (colonne `projects.role_assignments`, table déjà répliquée : aucune déclaration de
+  réplication modifiée) ; service (`phases.ts` : rôles de la méthode et rôles encore attribués absents de la version,
+  attribution tracée, décision de jalon par une autre personne que le décideur attendu acceptée et tracée
+  `expectedDecider`) ; contrôles additifs (`method-validation.ts` : rôle en double, rôle inconnu d'une phase, d'un jalon,
+  de la clôture) ; simulation (`project_role` : rôle jamais cité, phase sans pilote) ; Studio (`ViewsPhasesEditor.tsx` :
+  rôles de projet, pilote et décideur par phase, retrait refusé d'un rôle cité) ; projet (`PhasesTab.tsx` : « Rôles du
+  projet », rappel pilote et décideur dans la phase en cours). **Lignes hors des fichiers de R, rendues nécessaires par
+  les types (à accepter par la coordination)** : `src/backend/modules/core/handlers.ts` (une ligne `phases.assignRole`),
+  `src/renderer/features/studio/SimulationPanel.tsx` (libellé `project_role`), `src/backend/modules/core/migrations.ts`
+  (migration autorisée par R-4). Vérifié : `tests/unit/phase-roles.test.ts` (4, dont « méthodes sans rôle inchangées »),
+  `tests/integration/phase-roles.test.ts` (4), e2e `tests/e2e/phase-roles.spec.ts`. **Reste** : entrée du catalogue des
+  droits de `phases.assignRole` (K ; règle par défaut en attendant) ; tests de G (packs) rejoués par la vérification
+  complète ci-dessous.
+- 2026-09-30T21:00Z — **Vérifié** : fusion de la coordination à jour (`09cba6d`, rien de nouveau) ; `npm run verify`
+  sortie 0 (typecheck, frontières, chevauchements « aucun chevauchement trouvé » ; Vitest 1942 réussis, 8 ignorés, tests
+  de G, M, N compris ; e2e 81 réussis, 1 ignoré). Aucune dépendance nouvelle (`npm run licenses` sans objet).
+
+## Compte rendu final des lots R1 à R7 (2026-09-30T21:00Z)
+
+| Lot | UC | État | Preuves |
+|---|---|---|---|
+| R1 EC-14 | UC-21 | fait : dépendance entrante dans l'historique du projet amont, filtrée par les droits | `tests/integration/history-amont.test.ts`, `tests/e2e/history-amont.spec.ts` |
+| R2 CH-12, CH-15 | transversal | fait : `stripAccents`, `foldText`, libellés de sections uniques | `tests/unit/text-normalisation.test.ts` (équivalence) |
+| R3 EC-51 | UC-25, UC-27, UC-03 | fait côté R : `shell.chooseSaveTarget`, aide `export-target.ts`, note d'usage ; migration des exports : leurs responsables | `tests/unit/save-dialog-*.test.ts`, `tests/e2e/save-dialog.spec.ts` |
+| R4 EC-19 | UC-21 | fait : synthèse gardée sans changement (2 à 7 ms), comparateur unique (R-5) ; à froid encore au-dessus de 200 ms sur les gros jeux générés | `tests/integration/portfolio-bench.test.ts`, mesures du journal |
+| R5 EC-55 | UC-19, UC-18 | fait : coût prévu capturé et comparé, onglet « Références » | `tests/integration/baselines-cost.test.ts`, `tests/e2e/baselines-cost.spec.ts` |
+| R6 EC-45 | UC-06 | fait : UTF-16 LE/BE avec ou sans BOM (QA-01, QA-02), vCard, MPX, MSPDI branchés, déclarations couvertes | `tests/integration/imports-utf16.test.ts`, `imports-formats-extra.test.ts`, `tests/unit/imports-*.test.ts`, `tests/e2e/imports-formats-extra.spec.ts` |
+| R7 UC09.roles | UC-09 | fait : rôles de projet (Studio, projet, trace de la décision), information seulement | `tests/unit/phase-roles.test.ts`, `tests/integration/phase-roles.test.ts`, `tests/e2e/phase-roles.spec.ts` |
+
+**Limites** : rien n'est vérifié sous Windows (fenêtres natives d'enregistrement, mesure du portefeuille :
+`node scripts/bench/portfolio-electron.mjs`) ; R4 : seuil de 200 ms dépassé après une écriture sur les jeux générés
+(pistes restantes hors de R : alertes et prochaine action inutiles au portefeuille dans `cockpit.ts`, lecture des objets) ;
+R6 : prédécesseurs importés comme texte, `.mpp` binaire non lu ; R7 : aucun droit attaché aux rôles (décision du
+propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'est prononcée par R.
+**Reste à la coordination** : branchement de `IMPORTS_FORMATS_EXTRA`, régénération de la matrice et limite UTF-16 de
+`formats.ts` (QA-03) ; journal de `CONTRACTS.md` (contrats ajoutés par R : `history.list.includeIncomingLinks`,
+`BaselineComparison.budgetCaptured/budget`, `ImportSource.format`, `ImportEncoding` += `utf-16be`,
+`shell.chooseSaveTarget`, rôles de projet et `phases.assignRole`) ; acceptation des lignes hors fichiers
+(`shell/index.ts`, `core/handlers.ts`, `SimulationPanel.tsx`) ; catalogue des droits par K (`shell.chooseSaveTarget`,
+`phases.assignRole`) ; signaler à M `connectors/files.ts:107` (UTF-16 BE). **Questions ouvertes** : aucune de R.

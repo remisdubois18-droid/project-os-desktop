@@ -335,6 +335,23 @@ export interface PhaseState {
   suggestionBasis?: string | null;
 }
 
+/**
+ * Rôle de projet dans un projet (UC-09, ADR-R7) : déclaration de la méthode et attribution propre au projet. Un rôle
+ * attribué puis retiré de la méthode (nouvelle version) reste listé avec `inMethod: false`, jamais effacé.
+ */
+export interface ProjectRoleView {
+  key: string;
+  label: string;
+  description: string | null;
+  /** Personne attribuée dans ce projet (nom libre) ; null si non attribué. */
+  person: string | null;
+  /** Compte de l'espace d'équipe associé (facultatif, information). */
+  accountId: string | null;
+  inMethod: boolean;
+  /** Phases pilotées (`owner`) et jalons décidés (`decider`) par ce rôle. */
+  phases: { key: string; label: string; as: 'owner' | 'decider' }[];
+}
+
 export interface PhaseOverview {
   phases: PhaseState[];
   current: string | null;
@@ -345,6 +362,8 @@ export interface PhaseOverview {
   canApprove: boolean;
   derogable: boolean;
   decisions: MilestoneDecision[];
+  /** Rôles de projet de la méthode et leur attribution (ADR-R7) ; vide si la méthode n'en déclare pas. */
+  roles?: ProjectRoleView[];
 }
 
 export interface ClosureOverview {

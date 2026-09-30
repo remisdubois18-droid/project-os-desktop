@@ -3,7 +3,7 @@
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
 import { useEffect, useState } from 'react';
-import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview } from '../../../core/contracts/entities';
+import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -257,6 +257,86 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
   );
 }
 
+/**
+ * Rôles de projet (UC-09, ADR-R7) : rôles déclarés par la méthode, attribués ici à une personne ; information seulement,
+ * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
+ */
+function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleView[] }) {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const writable = ctx.project.status === 'active';
+  const assign = async (r: ProjectRoleView, person: string | null) => {
+    setError(null);
+    try {
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person });
+      setDrafts(({ [r.key]: _d, ...rest }) => rest);
+      toast.success(person ? `Rôle « ${r.label} » attribué à ${person}` : `Attribution du rôle « ${r.label} » retirée`);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  const uses = (r: ProjectRoleView) =>
+    r.phases.map((p) => (p.as === 'owner' ? `pilote de « ${p.label} »` : `décide le jalon de « ${p.label} »`)).join(' ; ');
+  return (
+    <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
+      <h2 id="project-roles-title">Rôles du projet</h2>
+      <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
+      <ErrorBanner error={error} />
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">Rôle</th>
+              <th scope="col">Dans la méthode</th>
+              <th scope="col">Personne</th>
+            </tr>
+          </thead>
+          <tbody>
+            {roles.map((r) => {
+              const draft = drafts[r.key] ?? r.person ?? '';
+              return (
+                <tr key={r.key} data-role={r.key}>
+                  <td>
+                    {r.label}
+                    {!r.inMethod && <Badge tone="warning">absent de la version de la méthode</Badge>}
+                  </td>
+                  <td className="small">{uses(r) || <span className="muted">—</span>}</td>
+                  <td>
+                    {writable && r.inMethod ? (
+                      <form
+                        className="inline-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void assign(r, draft.trim() || null);
+                        }}
+                      >
+                        <input aria-label={`Personne du rôle « ${r.label} »`} value={draft} maxLength={200} onChange={(e) => setDrafts({ ...drafts, [r.key]: e.target.value })} />
+                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '')}>
+                          Enregistrer
+                        </Button>
+                      </form>
+                    ) : (
+                      <>
+                        {r.person ?? <span className="muted">non attribué</span>}
+                        {writable && !r.inMethod && (
+                          <Button size="sm" variant="ghost" onClick={() => void assign(r, null)} aria-label={`Retirer l’attribution du rôle « ${r.label} »`}>
+                            Retirer
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -301,6 +381,25 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               )}
             </>
           )}
+          {(() => {
+            const owner = o.roles?.find((r) => r.key === phaseDef.ownerRole);
+            const decider = o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);
+            return owner || decider ? (
+              <p className="small" data-phases="roles-phase">
+                {owner && (
+                  <>
+                    Pilote : {owner.label} ({owner.person ?? 'non attribué'}).{' '}
+                  </>
+                )}
+                {decider && (
+                  <>
+                    Décideur attendu du jalon : {decider.label} ({decider.person ?? 'non attribué'}) ; une décision prise par une autre personne reste
+                    possible et est tracée.
+                  </>
+                )}
+              </p>
+            ) : null;
+          })()}
           <h3>Jalon : {o.milestoneLabel}</h3>
           <CheckList checks={o.checks} ctx={ctx} />
           {ctx.project.status === 'active' && (
@@ -314,6 +413,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         </section>
       )}
       <MilestonePlanning ctx={ctx} overview={o} />
+      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
         <DecisionHistory decisions={o.decisions} label={(d) => `jalon « ${labelOf(d.phaseKey)} »`} />
