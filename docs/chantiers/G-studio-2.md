@@ -350,6 +350,7 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - 2026-09-30 18:40 — G : LIV-20260930-1845-G reçu ; contrat pour N et LG6-1 déjà réalisés (`5a2e380`, voir le compte rendu
   de la mission 3) ; LG6-3 corrigé dans le journal ; fusion `1cb3ba4` de `09cba6d` (documentation seule).
 - 2026-09-30 19:13 — G : LIV-20260930-1940-G reçu (moment C levé) ; coordination déjà fusionnée ; MC10-G-1/2/3 traités.
+- 2026-09-30 21:40 — G : LIV-20260930-2130-G reçu ; fusion de l'assemblage `c893e7b` (avance rapide) ; MC11-G-1/2 traités.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
@@ -562,8 +563,9 @@ N ; aucun parcours e2e d'extension n'apporte encore de pack d'éléments (il vie
 
 Limite de confiance (MC10-G-3) : `via` est **déclaré par l'appelant**, sans authentification ; `packs.import` ne vérifie
 pas qu'une extension de cet identifiant est installée. La provenance est donc une trace déclarative, pas une preuve. Le
-code d'une extension ne peut pas appeler `packs.*` (extensions déclaratives, sans exécution) : seul le module
-d'installation des extensions (N) et l'interface appellent `packs.import`.
+code d'une extension ne peut pas appeler `packs.*` : le courtier (`BROKER_CAPABILITIES`,
+`src/core/extensions/permissions.ts`) ne l'offre pas ; seul le module d'installation des extensions (N) et l'interface
+appellent `packs.import` (MC11-G-1).
 
 Fichiers modifiés : `src/core/contracts/api/packs.ts`, `src/backend/modules/packs/{migrations,service}.ts`,
 `src/renderer/features/packs/LibraryPage.tsx`, `tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, cette fiche.
@@ -586,3 +588,16 @@ Fichiers modifiés : `src/core/contracts/api/packs.ts`, `src/backend/modules/pac
 - Vérifié : `npm run verify` vert (156 fichiers / 1888 tests Vitest, 76 parcours e2e), `npm run licenses` vert ; test
   d'intégration « mission 3 » : résumé exact attendu.
 - Reste : l'appel depuis l'installation des extensions (part de N) ; Windows non vérifié.
+
+## Compte rendu du tour LIV-20260930-2130-G (2026-09-30)
+
+- Fait : fusion de l'assemblage `c893e7b`. MC11-G-1 — limite corrigée : la protection est l'absence de `packs.*` dans
+  `BROKER_CAPABILITIES`. MC11-G-2 — un import fait par la personne écrit « importé depuis le fichier « nom.json » » ;
+  l'export écrit aussi le nom du fichier seul (résumé et donnée `file` au lieu de `path`) : plus aucun chemin local dans
+  l'historique des packs. Choix réversible, à revoir : l'export suit la même règle que l'import.
+- Vérifié (21:48 UTC) : `npm run verify` vert (191 fichiers / 2120 tests Vitest, 89 parcours e2e) ;
+  `check-overlaps --chantier G` : aucun chevauchement ; `npm run licenses` vert ; test d'intégration « créer, exporter,
+  importer » : données exactes des événements `exported` et `imported` ; mutations (chemin remis dans l'un ou l'autre
+  résumé) détectées. Les tests des packs créent l'application par `env.makeApp()`.
+- Reste : aucune e2e n'installe encore une extension qui apporte un pack (MC11-G-3, après intégration commune avec N) ;
+  Windows non vérifié.
