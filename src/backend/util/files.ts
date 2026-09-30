@@ -238,8 +238,9 @@ export async function publishPartialFile(target: string, opts: { failure: string
  * Publie `temp` sous le nom `target` sans jamais remplacer un fichier existant : lien physique (échoue si la cible
  * existe), puis retrait du temporaire. Système de fichiers sans liens physiques (certains partages réseau, FAT) :
  * contrôle puis renommage — il reste alors une fenêtre de concurrence, limitée par le verrou de l'espace.
+ * Exportée pour les écritures qui ne doivent jamais remplacer un fichier apparu entre-temps (demande R-7).
  */
-function publishWithoutReplace(temp: string, target: string): void {
+export function publishWithoutReplace(temp: string, target: string): void {
   try {
     linkSync(temp, target);
   } catch (e) {
