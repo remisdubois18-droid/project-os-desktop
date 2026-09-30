@@ -1,10 +1,59 @@
 /** Capacités natives du shell desktop (dialogues, ouverture de fichiers) — contrat ShellApi. */
-import { dialog, shell, type BrowserWindow } from 'electron';
-import { resolve } from 'node:path';
+import { dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
+import { existsSync, statSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
+import type { SaveTarget } from '../core/contracts/api/shell';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { isWithinDirectory } from '../backend/util/paths';
+
+
+/** Partie de `dialog` utilisée : remplaçable dans les tests. */
+export interface SaveDialogs {
+  showSaveDialog(window: BrowserWindow, options: SaveDialogOptions): Promise<SaveDialogReturnValue>;
+  showSaveDialog(options: SaveDialogOptions): Promise<SaveDialogReturnValue>;
+  showMessageBox(window: BrowserWindow, options: MessageBoxOptions): Promise<MessageBoxReturnValue>;
+  showMessageBox(options: MessageBoxOptions): Promise<MessageBoxReturnValue>;
+}
+
+/**
+ * Choix de la destination d'un export (décision R-41, mécanisme commun V7-08, LIV-20260930-1540-R ; lot R3 du
+ * chantier R). Windows et macOS demandent d'eux-mêmes « remplacer ? » avant de rendre un nom existant ; sous Linux, la
+ * question est demandée à la fenêtre (`showOverwriteConfirmation`). Sur toute autre plateforme, l'application demande
+ * elle-même avant de rendre la destination ; « Annuler » équivaut à renoncer (`null`). Aucun fichier n'est écrit
+ * ici : le service contrôle et écrit par `src/backend/util/export-target.ts`.
+ */
+export async function chooseSaveTarget(
+  dialogs: SaveDialogs,
+  window: BrowserWindow | undefined,
+  p: { title?: string | undefined; defaultPath?: string | undefined; filters?: { name: string; extensions: string[] }[] | undefined } | undefined,
+  platform: NodeJS.Platform = process.platform,
+): Promise<SaveTarget | null> {
+  const opts: SaveDialogOptions = {
+    title: p?.title ?? 'Enregistrer sous',
+    ...(p?.defaultPath ? { defaultPath: p.defaultPath } : {}),
+    ...(p?.filters ? { filters: p.filters } : {}),
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  };
+  const r = window ? await dialogs.showSaveDialog(window, opts) : await dialogs.showSaveDialog(opts);
+  if (r.canceled || !r.filePath) return null;
+  const path = r.filePath;
+  if (!existsSync(path) || statSync(path).isDirectory()) return { path, replaceConfirmed: false };
+  if (platform === 'win32' || platform === 'darwin' || platform === 'linux') return { path, replaceConfirmed: true };
+  const box: MessageBoxOptions = {
+    type: 'question',
+    buttons: ['Remplacer', 'Annuler'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    title: 'Fichier existant',
+    message: `« ${basename(path)} » existe déjà.`,
+    detail: 'Le remplacer par cet export ? Le contenu actuel du fichier sera perdu.',
+  };
+  const answer = window ? await dialogs.showMessageBox(window, box) : await dialogs.showMessageBox(box);
+  return answer.response === 0 ? { path, replaceConfirmed: true } : null;
+}
 
 export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
@@ -30,6 +79,7 @@ export function createShellHandlers(
         const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
         return r.canceled ? null : (r.filePath ?? null);
       }),
+    'shell.chooseSaveTarget': (p) => withWindow((w) => chooseSaveTarget(dialog, w, p)),
     'shell.openPath': async (p) => {
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.

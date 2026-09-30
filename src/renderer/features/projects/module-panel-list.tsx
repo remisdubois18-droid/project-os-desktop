@@ -5,7 +5,8 @@
 import { Component, type ReactNode } from 'react';
 import type { ModulePanel, ModulePanelContext } from '../types';
 
-class PanelBoundary extends Component<{ panelKey: string; children: ReactNode }, { failed: boolean }> {
+/** Barrière d'erreur d'un panneau ou d'une action de module (réutilisée par l'accueil, pré-câblage P-2). */
+export class PanelBoundary extends Component<{ panelKey: string; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError(): { failed: boolean } {

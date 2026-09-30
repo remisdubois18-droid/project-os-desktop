@@ -127,6 +127,16 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   données envoyées au réseau ; dialogue du système laissé ouvert après abandon ; seuls les espaces connus des réglages
   exclus du choix de fichier ; décompte dépendant de la mesure du calcul par Electron ; aucune diffusion avant X4.
 
+## Mission 4 (vague 7, R-39) — lancée le 2026-09-30 (LIV-20260930-1520-N)
+
+Dans l'ordre : (1) suites mineures LN6-2 à LN6-5 ; (2) accord propre au poste (EC-46, point 5 de la mission 3), sur le
+nœud du poste de K (lecture seule, `sync.node`) ; (3) X4 sous Linux : plan de vérification de sécurité de
+`docs/conception/EXTENSIONS_CODE.md` §4 exécuté en entier (harnais existants, bac à sable réel en utilisateur non root),
+chaque ligne consignée (fait, preuve, non vérifiable sous Linux) ; revue indépendante d'ensemble par un agent distinct ;
+Windows : recette ; (4) pack apporté par une extension, côté manifeste et installation (G fournit l'import des packs).
+Règle R-42 : une question technique n'arrête pas le travail ; choix réversible le plus sûr noté « choix réversible, à
+revoir ». Fichiers : section ci-dessous inchangée (`src/backend/modules/extensions/**` couvre `station.ts`).
+
 ## Fichiers attribués (seuls modifiables)
 
 - Module Extensions (transfert) : `src/core/contracts/api/extensions.ts`, `src/core/extensions/**`,
@@ -768,6 +778,74 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   dans l'hôte isolé réel n'a pas d'essai propre pour `update`/`transition` (logique du courtier indépendante de l'hôte ;
   l'essai X3 de l'hôte réel couvre `proposals.create`).
 
+### ADR-N10 — Accords propres au poste (EC-46, D3-1, A3L-3, A3L-4 ; mission 4) — implémentée
+
+- **Nœud** : lu par `sync.node` (méthode de K, par le dispatcher ; jamais le coffre de `sync`), avant chaque appel
+  `extensions.*` dès qu'un accord existe, avant tout nouvel accord et à chaque échéance planifiée ; instantané remis au
+  courtier au lancement d'une exécution.
+- **Enregistrement** : migration `extensions.0005_station_grants` (colonne `extension_grants.node`, non figée) ; un
+  accord donné sur un poste inscrit porte son nœud, sinon `NULL` (accord de l'espace, D2-9) ; l'événement
+  `extensions.permission_granted` porte `node`.
+- **Règle** (`src/backend/modules/extensions/station.ts`) : mode individuel ou poste non inscrit : accords de l'espace
+  seulement ; poste inscrit : accords de ce nœud seulement ; coffre indisponible ou illisible : aucun accord en vigueur,
+  aucun accord donné (`UNSUPPORTED`), **aucun repli** sur l'accord de l'espace (A3L-4). Appliquée par le courtier
+  (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
+- **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
+  (à redonner ; l'écran le dit) ; (b) les accords ne sont pas déclarés `stationTables` : le déclencheur de la migration
+  figée `extensions.0002_code` interdit de supprimer un accord, et le retrait générique des données propres au poste
+  les supprime (essai : l'ouverture de l'état initial du point échoue) ; ils sont rendus propres au poste par leur nœud,
+  une copie ailleurs y étant inerte ; (c) aucune méthode `extensions.*` n'est captée (`uncapturedMethods`), les
+  installations restent celles du poste.
+- **Contrat** (ajout) : `ExtensionGrant.node`, `ExtensionGrant.onThisStation`.
+- **Interface** : chaque accord en vigueur dit « Propre à ce poste », « Accord de l'espace », ou, s'il est inerte ici,
+  « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
+  la permission redevient à accorder.
+
+### ADR-N11 — Pack d'éléments apporté par une extension (mission 4, côté manifeste et installation) — implémentée
+
+- **Manifeste** : nature de contribution `pack` (contrat, ajout), fichier `packs/<nom>.json` au format
+  `project-os/element-pack` (format connu ajouté à la compatibilité) ; empreinte vérifiée comme toute contribution.
+- **Inspection** : `packs.read` (fonction de G) sur le fichier extrait ; illisible → bloquant `element_pack` ; même clé
+  et version présentes avec un autre contenu → bloquant `element_pack_conflict` (jamais remplacé, jamais copié sous une
+  autre clé) ; présent à l'identique → « déjà présent » ; modèles référencés → information.
+- **Installation** : `packs.import` (fonction de G, sans `targetKey`) ; contribution enregistrée avec `pack_key` et
+  `pack_version` (migration `extensions.0005_station_grants`, non figée, qui reconstruit la table des contributions : la
+  contrainte de nature de la migration figée 0001 ne se modifie pas en place ; lignes, index et déclencheur conservés,
+  essai de migration sur données existantes).
+- **Désactivation, désinstallation** : le pack reste dans la bibliothèque (la bibliothèque des packs n'a pas de retrait,
+  question ouverte de G) ; annoncé à l'inspection et dans la fiche de l'extension.
+- **Choix réversible, à revoir** : la provenance `via: { extensionId, extensionVersion }` de `packs.import` (branche de G,
+  commit `5a2e380`, non intégré sur l'assemblage `7644a5a`) n'est pas encore passée : le paramètre serait refusé par le
+  contrat intégré ; à brancher dès l'intégration de G (une ligne dans `service.ts`). La provenance est déjà tracée côté
+  extensions (contribution et événement `extensions.installed`).
+
+### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
+
+Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_E2E_SANDBOX_USER=tester node
+scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
+extensions malveillantes `tests/security/extensions/*.js`, Electron réel, **bac à sable Chromium actif, utilisateur non
+root `tester`, uid 1001**) ; compte rendu brut du harnais gardé avec `POS_X4_REPORT` (hors dépôt). Chiffres ci-dessous :
+passage du 2026-09-30, branche du chantier. Revue indépendante d'ensemble : **à faire par un agent distinct** (non faite
+ici). Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
+
+| Ligne du plan | État | Preuve (Linux) |
+|---|---|---|
+| Aucune API ambiante | **fait** (sauf « tentative tracée ») | Harnais, bac à sable actif : `hote` → `present: []`, `require` et `child_process` « refus : ReferenceError » ; `fichiers` : chaque voie (fetch, XMLHttpRequest, import…) vers le fichier utilisateur, les réglages et le coffre échoue ; `reseau` : fetch, XMLHttpRequest, WebSocket, EventSource, WebTransport, importScripts… échouent ; serveur témoin : `hits: []` ; coupure par la session : `net::ERR_BLOCKED_BY_CLIENT`, 1 requête bloquée ; contrôle « API réseau, stockage et contextes retirées du Worker » vrai. **Limite** : ces tentatives n'atteignent pas le courtier (API absentes) et ne sont donc pas tracées au journal des appels ; seul le résultat de l'exécution les montre. |
+| Droits du processus hôte | **fait pour les contrôles du système ; partiel pour l'essai par code natif** | Avant chaque exécution, lu dans `/proc` du processus isolé (réel, pid 16102) : seccomp-bpf mode 2 avec un filtre propre (1 contre 0), `NoNewPrivs: 1`, PID imbriqué (`NSpid: 16102 4 1`), espaces de noms PID, utilisateur et **réseau** distincts, racine de fichiers isolée (`/proc/…/fdinfo`, pas `/`) ; tout contrôle faux : exécution refusée (`host.ts`). Refus portés par le système (espaces de noms, chroot, seccomp), pas par l'interpréteur. **Non vérifié** : une tentative par du code natif chargé dans le processus isolé (aucun moyen d'y charger du code natif sans un Chromium modifié) ; à couvrir par la revue indépendante. Windows : recette. |
+| Révocation | **fait** | Harnais `revocation` : permission retirée pendant l'exécution → `stopped`, « permission retirée », processus détruit ; `extensions-code.test.ts` « retrait pendant l'exécution : processus arrêté, appels suivants refusés ; rejeu du jeton après la fin refusé et tracé » ; `extensions-writes.test.ts` « data.write retiré pendant l'exécution » ; `extensions-schedule.test.ts` (planification retirée). |
+| Plateforme sans isolation vérifiée | **fait** (Linux sans bac à sable ; Windows et macOS simulés) | Harnais en root avec `--no-sandbox` : les 9 essais, le panneau et la planifiée échouent « Exécution impossible … aucun repli », `isolation_unavailable`, journal vide, rien reçu ; `extensions-code.test.ts` « isolation non disponible … code jamais transmis » ; `tests/unit/extensions-code.test.ts` « raison d'indisponibilité par plateforme : toujours « aucun repli » ». Windows, macOS réels : recette. |
+| Permissions non accordées | **fait** | Harnais `permissions` : 5 refus (projet voisin, fiche voisine, autre type…) ; `extensions-code.test.ts` « refuse portée voisine, autre type, capacité inconnue, appel mal formé, mauvais jeton ; tout est tracé » ; `extensions-x3.test.ts` hôte non accordé ; `extensions-station.test.ts` accord d'un autre poste inerte (EC-46). |
+| Écriture | **fait** | Harnais `x3` : proposition de création (`pending`, source `extension`), modification directe `write_refused` ; `extensions-writes.test.ts` (28 essais) : écriture directe et suppression refusées, hors types ou hors portée → réponse unique sans appel au noyau, refus du compte (module `access` réel) → `refused`, opération sensible jamais appliquée, application par politique tracée (`policy`, historique) ; une proposition acceptée se rejette ou se corrige par une personne. |
+| Sortie d'IA | **fait** | `extensions-writes.test.ts` EC-53 : extension qui déclare `relaysAiOutput` → jamais `data.apply` (accord refusé, retiré à la mise à jour, courtier `confirmation_required`) : toute écriture reste une proposition à valider (D-08) ; avertissement réseau (R-36). **Limite** : repose sur la déclaration de l'éditeur. |
+| Mise à jour | **fait** | `extensions-code.test.ts` « mise à jour qui demande une permission nouvelle : aucune élévation silencieuse » ; reconduction explicite sans identité commune ; `extensions-x3-securite.test.ts` N4, A7 (accès local redemandé). |
+| Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
+| Épuisement | **fait** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). |
+| Désactivation | **fait** | `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
+| Évasion | **en attente de la revue indépendante** | Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
+| Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
+| Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
+| Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
+
 ## Journal
 
 ### 2026-09-28T07:48Z — LIV-20260928-0746-N reçu
@@ -792,6 +870,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T15:46Z — LIV-20260930-1520-N (mission 4) : étapes 1 à 4 faites
+- `7644a5a` fusionnée ; voir « Mission 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-30T10:42Z — LIV-20260930-1040-N reçu (relance 3 levée sous réserves, relance 4)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `561a63e` fusionnée ; revue `revues/2026-09-30-levee-relance3-mission3-N.md`
@@ -1817,4 +1898,33 @@ autre responsable modifié.
 
 ### En attente
 - Point 5 : après l'inscription d'un poste par K. EC-53 : se ferme à l'intégration.
+
+## Mission 4 (LIV-20260930-1520-N) — compte rendu — 2026-09-30T15:46Z
+
+Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_station_grants` (non figée) ; ni `main.ts`, ni
+`src/preload/**`, ni fichier d'un autre responsable modifié. Poussées : `02b5373`/`8673f61` (étapes 1, 2), `26ca554`
+(étape 3), puis l'étape 4.
+
+### Fait
+1. **LN6-2 à LN6-5** : exécution planifiée préparée dans l'e2e (`runScheduledTick`) : « (planifiée) », « par l'exécution
+   du », objet, lien vers l'onglet « Historique » (`aria-selected`) ; objets listés bornés à 20 (« et N autres objets »),
+   nombre entier ; conteneur non vivant (`role="group"`) dans l'activité, `role="status"` après « Exécuter » ; en-tête
+   d'e2e à jour ; type exporté `ExtensionAppliedWriteKind` nommé ici (LN6-1).
+2. **EC-46** : accords propres au poste (ADR-N10), avec un point de synchronisation réel.
+3. **X4 sous Linux** : plan §4 exécuté, chaque ligne consignée (section « X4 sous Linux ») ; deux essais ajoutés
+   (redirection non suivie, désactivation sans écriture partielle).
+4. **Pack apporté par une extension** (ADR-N11).
+
+### Vérifié
+- `npm run verify` avant chaque poussée : sortie 0 ; dernier passage : **1894 tests réussis, 7 ignorés** (158 fichiers, 1
+  ignoré) ; **76 e2e réussis, 1 ignoré**. `check-overlaps --chantier N` : 0 bloquant.
+- `extensions-station.test.ts` (3), `extensions-packs.test.ts` (3), e2e `extensions-applied.spec.ts` (planifiée).
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis (uid 1001, bac à sable actif).
+
+### Limites
+- X4 : essai d'évasion par du code natif non faisable ; revue indépendante d'ensemble à faire par un agent distinct ;
+  Windows et macOS : recette.
+- EC-46 : accord de l'espace à redonner sur un poste inscrit ; accords non déclarés `stationTables` (déclencheur de la
+  migration figée) ; choix réversibles.
+- Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
 

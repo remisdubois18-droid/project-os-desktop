@@ -209,6 +209,25 @@ describe('network.hosts : hôtes déclarés et accordés, HTTPS, adresse résolu
     expect(activity.calls.find((c) => c.allowed)!.target).toBe('GET https://api.exemple.org/v1/items');
   });
 
+  it('X4, « Réseau » : redirection vers un hôte non déclaré jamais suivie (redirect « manual »), une seule requête', async () => {
+    const seen: { url: string; redirect: string }[] = [];
+    registerExtensionFetch(app, () => async (url, init) => {
+      seen.push({ url, redirect: (init as { redirect: string }).redirect });
+      let done = false;
+      const body = new TextEncoder().encode('déplacé');
+      return {
+        status: 302,
+        headers: { get: (n: string) => (n === 'location' ? 'https://inconnu.exemple.org/vol' : null) },
+        body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: false, value: body })), cancel: async () => undefined }) },
+      };
+    });
+    await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [API] }], { network: { hosts: [{ url: API }] } });
+    const r = await run(async (ctx) => ({ moved: await ctx.call('network.fetch', { url: `${API}/deplace` }) }));
+    // La réponse 302 est rendue telle quelle au code ; l'hôte non déclaré n'est jamais contacté par le courtier.
+    expect(r.moved).toMatchObject({ ok: true, data: { status: 302 } });
+    expect(seen).toEqual([{ url: `${API}/deplace`, redirect: 'manual' }]);
+  });
+
   it('accord d’hôtes : parmi les hôtes déclarés seulement, au moins un', async () => {
     const path = buildCodeExtension(file('h.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: API }] } });
     const i = await app.call('extensions.inspect', { path });

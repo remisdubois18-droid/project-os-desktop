@@ -9,6 +9,7 @@ import type { ProposalAlert } from '../contracts/api/meetings';
 import type { Item, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
+import { foldText } from '../domain/text';
 
 /** Seuil à partir duquel deux libellés sont signalés comme semblables. */
 export const SIMILARITY_THRESHOLD = 0.6;
@@ -21,10 +22,7 @@ const STOPWORDS = new Set([
 ]);
 
 export function tokens(label: string): Set<string> {
-  const words = label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const words = foldText(label)
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 0 && !STOPWORDS.has(w))
     .map((w) => (w.length > 3 && /[sx]$/.test(w) ? w.slice(0, -1) : w));

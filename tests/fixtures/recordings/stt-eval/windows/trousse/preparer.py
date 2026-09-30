@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from commun import EVAL, TRAVAIL, candidats, dire, ecrire_json, empreintes, lire_json, maintenant, sources
+from commun import EVAL, TRAVAIL, Verrou, candidats, dire, ecrire_json, empreintes, lire_json, maintenant, sources
 
 ETAT = TRAVAIL / "preparation.json"
 LICENCE_MOTIFS = ("license*", "licence*", "copying*", "notice*", "readme*", "model_card*")
@@ -179,7 +179,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        main()
+        with Verrou():  # une seule préparation à la fois (TW5-4)
+            main()
     except (RuntimeError, OSError) as e:
         dire(f"ERREUR : {e}")
         sys.exit(1)

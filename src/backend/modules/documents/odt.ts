@@ -153,7 +153,8 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
 
   const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
     const entries = readEntries(template);
-    const renderer = new OdfRenderer(model);
+    // Présentations : aucun signet (LibreOffice Impress refuse de les ouvrir), donc pas de relecture des valeurs.
+    const renderer = new OdfRenderer(model, undefined, kind !== 'presentation');
     const docs = new Map<string, XmlDocument>();
     const out = entries.map((e) => {
       if (isTextPart(e.name)) {
@@ -227,7 +228,7 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
     label: k.label,
     extensions: k.extensions,
     outputExtension: k.outputExtension,
-    readsBack: true,
+    readsBack: kind !== 'presentation',
     declarations: DOCUMENTS_FORMATS.filter((d) => k.keys.includes(d.format)),
 
     inspect(file) {

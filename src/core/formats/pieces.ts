@@ -1,0 +1,36 @@
+/**
+ * Formats importés **comme pièce** d'un projet par le module Documents (mission 4 de L, part de L dans FMT-6) : document
+ * géré (fichier conservé à l'identique, versions, ouverture dans l'éditeur du poste), texte lu en lecture seule pour
+ * l'aperçu (`documents.previewFile`) et la recherche ; ni modèle ni génération. Lecteurs :
+ * `src/backend/modules/documents/readers.ts`.
+ */
+import type { FormatDeclaration } from './types';
+
+const BENCH = 'tests/unit/formats-pieces.test.ts';
+const FLOW = 'tests/integration/formats-pieces.test.ts';
+
+const PIECE_LIMIT = 'Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.';
+
+function piece(format: string, what: string, preview: string, limits: string[]): FormatDeclaration {
+  return {
+    format,
+    module: 'documents',
+    operations: {
+      import: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: `${what} importé comme document géré du projet ; texte lu pour la recherche` },
+      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: preview },
+    },
+    limits: [PIECE_LIMIT, ...limits],
+  };
+}
+
+export const PIECES_FORMATS: readonly FormatDeclaration[] = [
+  piece('wordxml', 'document XML Word 2003 (racine `w:wordDocument`)', 'texte des paragraphes du corps (tabulations et sauts de ligne compris)', [
+    'Un fichier `.xml` qui n’est pas un document Word 2003 est refusé à l’aperçu avec une explication (importé sans texte cherchable).',
+  ]),
+  piece('msg', 'message électronique `.eml` (MIME) ou Outlook `.msg` (fichier composé OLE)', 'expéditeur, destinataires, date, objet, texte du message (texte brut, sinon HTML réduit à son texte) et liste des pièces jointes', [
+    'Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; `.eml` : 16 niveaux de parties imbriquées et 1 000 parties au plus ; `.msg` : fichier composé lu en lecture seule (chaînes de secteurs contrôlées, 100 000 entrées de répertoire au plus), corps RTF compressé seul non lu.',
+  ]),
+  piece('odg', 'dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`)', 'texte de chaque page (cadres, formes, tableaux)', ['Export (copie, PDF) : à faire.']),
+  piece('odf', 'formule ODF', 'texte de la formule (annotation StarMath, sinon texte des éléments MathML)', []),
+  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : à faire ; aperçu fidèle et export du graphe des dépendances : à faire.']),
+];

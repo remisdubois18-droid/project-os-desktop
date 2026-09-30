@@ -90,6 +90,12 @@ export type OperationDeclaration =
       proofs: string[];
       /** Ce qui est couvert, en une phrase. */
       detail: string;
+      /**
+       * Couvert **seulement si un convertisseur facultatif est présent sur le poste** (mission 4 de L, FMT-4 et FMT-5 ;
+       * ADR-L3-2) : la chaîne du produit est prouvée (convertisseur simulé, comportement sans convertisseur) ; la
+       * conversion réelle dépend du convertisseur et de sa version (limite écrite dans la déclaration).
+       */
+      converter?: true;
     }
   | {
       state: 'untested';

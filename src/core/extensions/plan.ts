@@ -18,6 +18,7 @@ import type {
 import { METHOD_DEPRECATION_REASON_MAX } from '../contracts/api/core';
 import type { TemplateRemark } from '../contracts/api/documents';
 import type { PackPreview } from '../contracts/api/studio';
+import type { PackFilePreview } from '../contracts/api/packs';
 import { SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 
@@ -46,12 +47,20 @@ export interface TemplateFacts {
   existingTemplateId: string | null;
 }
 
+/** Pack d'éléments (mission 4) : aperçu par `packs.read` (fonction de G), ou erreur de lecture. */
+export interface PackFacts {
+  contributionId: string;
+  preview: PackFilePreview | null;
+  readError: string | null;
+}
+
 export interface InstallPlanInput {
   manifest: ExtensionManifest;
   /** Extension déjà connue de l'espace : version, état, contributions mises hors service par sa désactivation. */
   installed: { version: string; state: ExtensionState; disabledContributions: number } | null;
   methods: MethodFacts[];
   templates: TemplateFacts[];
+  packs?: PackFacts[];
 }
 
 export interface InstallPlan {
@@ -107,7 +116,40 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
 
   const methods = new Map(input.methods.map((m) => [m.contributionId, m]));
   const templates = new Map(input.templates.map((t) => [t.contributionId, t]));
+  const packs = new Map((input.packs ?? []).map((p) => [p.contributionId, p]));
   const contributions: InspectedContribution[] = manifest.contributions.map((c) => {
+    if (c.kind === 'pack') {
+      // Pack d'éléments (mission 4) : lu par `packs.read` ; jamais remplacé ni copié sous une autre clé.
+      const f = packs.get(c.id);
+      const base = { ...c, method: null, template: null };
+      if (!f || !f.preview) {
+        const message = `Pack d’éléments illisible : ${f?.readError ?? 'aucune information'}`;
+        findings.push({ severity: 'blocking', code: 'element_pack', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+        return { ...base, pack: null, action: 'refused', message };
+      }
+      const p = f.preview;
+      const pack = { key: p.pack.key, version: p.pack.version, name: p.pack.name, counts: p.pack.counts };
+      if (p.state === 'conflict') {
+        const message = `La version ${p.pack.version} du pack « ${p.pack.key} » existe déjà dans la bibliothèque avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
+        findings.push({ severity: 'blocking', code: 'element_pack_conflict', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+        return { ...base, pack, action: 'refused', message };
+      }
+      if (p.pack.counts.templates > 0) {
+        findings.push({
+          severity: 'info',
+          code: 'element_pack_templates',
+          message: `Pack « ${p.pack.name} » : ${p.pack.counts.templates} modèle(s) référencé(s) par empreinte ; ils se rattachent dans la bibliothèque des packs (les modèles eux-mêmes ne sont pas dans le pack).`,
+          contributionId: c.id,
+        });
+      }
+      if (p.state === 'identical') return { ...base, pack, action: 'unchanged', message: p.stateMessage };
+      return {
+        ...base,
+        pack,
+        action: 'add',
+        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${p.pack.counts.workflows} workflow(s), ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque si l’extension est désactivée ou désinstallée.`,
+      };
+    }
     if (c.kind === 'method') {
       const f = methods.get(c.id);
       const base = { ...c, template: null };

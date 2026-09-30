@@ -30,6 +30,7 @@ import { PosError } from '../contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
+import { ELEMENT_PACK_FORMAT, ELEMENT_PACK_FORMAT_VERSION } from '../packs/format';
 import { isSafeArchivePath } from '../domain/archive-paths';
 import { templateExtensions } from '../formats/matrix';
 import { checkEndpoint, originOf } from '../providers/endpoint';
@@ -52,6 +53,7 @@ export const EXTENSION_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 export const KNOWN_FORMATS: Readonly<Record<string, number>> = {
   [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION,
   [METHOD_FORMAT]: METHOD_FORMAT_VERSION,
+  [ELEMENT_PACK_FORMAT]: ELEMENT_PACK_FORMAT_VERSION,
 };
 
 /** Dossier et suffixes de fichier attendus pour chaque nature de contribution. */
@@ -59,6 +61,8 @@ export const CONTRIBUTION_FILES: Readonly<Record<ExtensionContributionKind, { di
   method: { dir: 'methods/', suffixes: ['.json'] },
   // Suffixes des modèles : ceux que le module Documents importe et produit (`templateExtensions()` de L, seule source).
   template: { dir: 'templates/', suffixes: templateExtensions() },
+  // Packs d'éléments (mission 4) : fichier JSON du format `project-os/element-pack` (même suffixe que l'export de G).
+  pack: { dir: 'packs/', suffixes: ['.json'] },
 };
 
 /** Natures qui désignent du code : refusées avec une explication propre (R-17). */

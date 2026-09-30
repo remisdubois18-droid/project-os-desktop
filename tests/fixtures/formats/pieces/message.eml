@@ -1,0 +1,27 @@
+From: =?UTF-8?Q?Camille_Martin?= <camille@exemple.invalid>
+To: equipe@exemple.invalid
+Date: Tue, 30 Sep 2026 10:00:00 +0200
+Subject: =?UTF-8?B?Q29tcHRlIHJlbmR1IGR1IGNvbWl0w6k=?=
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="frontiere-42"
+
+--frontiere-42
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Bonjour,=0A=0ALe comit=C3=A9 a valid=C3=A9 la phase 2.
+--alt
+Content-Type: text/html; charset=utf-8
+
+<p>Bonjour,</p><p>Le comité a validé la phase 2.</p>
+--alt--
+--frontiere-42
+Content-Type: application/pdf; name="compte-rendu.pdf"
+Content-Disposition: attachment; filename="compte-rendu.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJSVFT0YK
+--frontiere-42--
