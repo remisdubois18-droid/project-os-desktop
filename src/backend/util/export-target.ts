@@ -6,11 +6,12 @@
  *   `shell.chooseSaveTarget` → `replaceConfirmed`, ou d'une confirmation explicite de l'écran) ; sinon `CONFLICT` ;
  * - remplacement atomique (temporaire du même dossier, synchronisé, puis renommage) : jamais d'écriture partielle ;
  *   un fichier protégé en écriture n'est jamais remplacé ; le fichier remplacé garde ses droits ;
- * - `replaced` est rendu pour que l'appelant le trace dans l'historique quand son export l'est déjà.
+ * - chemin, taille, empreinte SHA-256 et `replaced` sont rendus pour que l'appelant trace le remplacement dans
+ *   l'historique de son module (l'aide n'écrit aucun historique).
  * Réutilise `writeFileAtomic` et `copyFileAtomic` (`files.ts`) : aucune seconde écriture atomique. Chaque export migre
  * vers cette aide dans les fichiers de son responsable (moments B de L, N, G, M, coordination).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -51,25 +52,35 @@ export function prepareExportTarget(path: string, opts: ExportTargetOptions): Ex
   return { path: target, replacing: true };
 }
 
+/** Ce qu'un export a écrit, pour sa trace. */
+export interface ExportWritten {
+  path: string;
+  size: number;
+  sha256: string;
+  /** Vrai si un fichier existant a été remplacé (remplacement confirmé). */
+  replaced: boolean;
+}
+
 /**
  * Écrit le contenu à la destination contrôlée : création, ou remplacement atomique confirmé. Si un fichier est apparu
  * depuis le contrôle alors que le remplacement n'était pas confirmé, rien n'est remplacé (`CONFLICT`).
  */
-export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): { replaced: boolean } {
+export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): ExportWritten {
   const exists = existsSync(target.path);
   if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
-  writeFileAtomic(target.path, content, { failure });
-  return { replaced: exists };
+  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
+  writeFileAtomic(target.path, bytes, { failure });
+  return { path: target.path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), replaced: exists };
 }
 
 /**
  * Copie en flux d'un fichier produit (archive, document) vers la destination contrôlée : copie atomique vers un
  * temporaire unique du même dossier (`copyFileAtomic`), puis renommage sur la cible (remplacement confirmé seulement).
  */
-export async function copyExportFile(source: string, target: ExportTarget, failure: string): Promise<{ replaced: boolean; size: number; sha256: string }> {
+export async function copyExportFile(source: string, target: ExportTarget, failure: string): Promise<ExportWritten> {
   if (!target.replacing) {
     const r = await copyFileAtomic(source, target.path, { failure });
-    return { replaced: false, ...r };
+    return { path: target.path, replaced: false, ...r };
   }
   const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
   const r = await copyFileAtomic(source, temp, { failure });
@@ -83,7 +94,7 @@ export async function copyExportFile(source: string, target: ExportTarget, failu
     }
     const replaced = existsSync(target.path);
     renameSync(temp, target.path);
-    return { replaced, ...r };
+    return { path: target.path, replaced, ...r };
   } catch (e) {
     rmSync(temp, { force: true });
     if (PosError.is(e)) throw e;

@@ -4,6 +4,7 @@
  */
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { copyExportFile, prepareExportTarget, writeExportFile } from '../../src/backend/util/export-target';
@@ -29,7 +30,12 @@ describe('destination d’un export (EC-51)', () => {
   it('nouveau fichier : créé ; nom existant sans confirmation : refusé, fichier intact', () => {
     const target = prepareExportTarget(join(out, 'a.csv'), opts());
     expect(target.replacing).toBe(false);
-    expect(writeExportFile(target, 'v1', 'échec')).toEqual({ replaced: false });
+    expect(writeExportFile(target, 'v1', 'échec')).toEqual({
+      path: join(out, 'a.csv'),
+      size: 2,
+      sha256: createHash('sha256').update('v1').digest('hex'),
+      replaced: false,
+    });
     expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('v1');
     expect(() => prepareExportTarget(join(out, 'a.csv'), opts())).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
     expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('v1');
@@ -40,7 +46,7 @@ describe('destination d’un export (EC-51)', () => {
     chmodSync(join(out, 'a.csv'), 0o600);
     const target = prepareExportTarget(join(out, 'a.csv'), opts(true));
     expect(target.replacing).toBe(true);
-    expect(writeExportFile(target, 'nouveau', 'échec')).toEqual({ replaced: true });
+    expect(writeExportFile(target, 'nouveau', 'échec')).toMatchObject({ size: 7, replaced: true });
     expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('nouveau');
     expect(statSync(join(out, 'a.csv')).mode & 0o777).toBe(0o600);
     expect(readdirSync(out)).toEqual(['a.csv']);
@@ -84,5 +90,37 @@ describe('destination d’un export (EC-51)', () => {
     expect(second).toMatchObject({ replaced: true, size: 10 });
     expect(readFileSync(join(out, 'z.zip'), 'utf8')).toBe('plus court');
     expect(readdirSync(out)).toEqual(['z.zip']);
+  });
+
+  it('échec au milieu du remplacement : l’ancien fichier reste intact, aucun temporaire laissé', async () => {
+    writeFileSync(join(out, 'a.csv'), 'ancien');
+    // Écriture : un dossier occupe le nom du temporaire, l'écriture échoue avant tout renommage.
+    mkdirSync(join(out, 'a.csv.project-os-tmp'));
+    expect(() => writeExportFile(prepareExportTarget(join(out, 'a.csv'), opts(true)), 'nouveau', 'Écriture impossible.')).toThrow();
+    expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('ancien');
+    rmSync(join(out, 'a.csv.project-os-tmp'), { recursive: true });
+    // Copie : source illisible (absente) au moment de la copie.
+    await expect(copyExportFile(join(root, 'absente.zip'), prepareExportTarget(join(out, 'a.csv'), opts(true)), 'Copie impossible.')).rejects.toMatchObject({
+      code: 'INTERNAL',
+      message: 'Copie impossible.',
+    });
+    expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('ancien');
+    expect(readdirSync(out)).toEqual(['a.csv']);
+  });
+
+  it('deux remplacements simultanés : fichier final complet (l’un ou l’autre, jamais mélangé), aucun temporaire', async () => {
+    writeFileSync(join(out, 'z.bin'), 'ancien');
+    const a = Buffer.alloc(4 * 1024 * 1024, 0x61);
+    const b = Buffer.alloc(3 * 1024 * 1024 + 17, 0x62);
+    writeFileSync(join(root, 'a.bin'), a);
+    writeFileSync(join(root, 'b.bin'), b);
+    const [ra, rb] = await Promise.all([
+      copyExportFile(join(root, 'a.bin'), prepareExportTarget(join(out, 'z.bin'), opts(true)), 'échec'),
+      copyExportFile(join(root, 'b.bin'), prepareExportTarget(join(out, 'z.bin'), opts(true)), 'échec'),
+    ]);
+    expect(ra.replaced && rb.replaced).toBe(true);
+    const final = readFileSync(join(out, 'z.bin'));
+    expect(final.equals(a) || final.equals(b)).toBe(true);
+    expect(readdirSync(out)).toEqual(['z.bin']);
   });
 });

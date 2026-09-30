@@ -1,7 +1,8 @@
 /**
- * EC-51 (décision R-41, V7-08 ; lot R3 du chantier R) : choix de la destination d'un export. Windows et macOS : la
- * fenêtre du système a demandé ; ailleurs, l'application demande avant de rendre un nom existant. Fenêtres simulées
- * (le comportement réel des fenêtres natives de Windows et macOS n'est pas vérifiable ici).
+ * EC-51 (décision R-41, V7-08, LIV-20260930-1540-R ; lot R3 du chantier R) : choix de la destination d'un export.
+ * Windows, macOS et Linux (`showOverwriteConfirmation`) : la fenêtre du système demande ; toute autre plateforme :
+ * l'application demande avant de rendre un nom existant. Fenêtres simulées : le comportement réel des fenêtres
+ * natives n'est pas vérifiable ici.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,25 +39,25 @@ describe('shell.chooseSaveTarget (EC-51)', () => {
       path: join(dir, 'nouveau.csv'),
       replaceConfirmed: false,
     });
-    expect(f.calls.save[0]).toMatchObject({ title: 'Exporter', filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    expect(f.calls.save[0]).toMatchObject({ title: 'Exporter', filters: [{ name: 'CSV', extensions: ['csv'] }], properties: ['showOverwriteConfirmation', 'createDirectory'] });
     expect(f.calls.box).toEqual([]);
   });
 
-  it('nom existant sous Windows et macOS : confirmation de la fenêtre du système, pas de seconde question', async () => {
+  it('nom existant sous Windows, macOS et Linux : confirmation de la fenêtre du système, pas de seconde question', async () => {
     writeFileSync(join(dir, 'a.csv'), 'x');
-    for (const platform of ['win32', 'darwin'] as const) {
+    for (const platform of ['win32', 'darwin', 'linux'] as const) {
       const f = fake(join(dir, 'a.csv'));
       expect(await chooseSaveTarget(f.dialogs, undefined, undefined, platform)).toEqual({ path: join(dir, 'a.csv'), replaceConfirmed: true });
       expect(f.calls.box).toEqual([]);
     }
   });
 
-  it('nom existant ailleurs : l’application demande ; « Remplacer » confirme, « Annuler » renonce', async () => {
+  it('nom existant sur une autre plateforme : l’application demande ; « Remplacer » confirme, « Annuler » renonce', async () => {
     writeFileSync(join(dir, 'a.csv'), 'x');
     const yes = fake(join(dir, 'a.csv'), 0);
-    expect(await chooseSaveTarget(yes.dialogs, undefined, undefined, 'linux')).toEqual({ path: join(dir, 'a.csv'), replaceConfirmed: true });
+    expect(await chooseSaveTarget(yes.dialogs, undefined, undefined, 'freebsd')).toEqual({ path: join(dir, 'a.csv'), replaceConfirmed: true });
     expect(yes.calls.box[0]).toMatchObject({ message: '« a.csv » existe déjà.', buttons: ['Remplacer', 'Annuler'] });
     const no = fake(join(dir, 'a.csv'), 1);
-    expect(await chooseSaveTarget(no.dialogs, undefined, undefined, 'linux')).toBeNull();
+    expect(await chooseSaveTarget(no.dialogs, undefined, undefined, 'freebsd')).toBeNull();
   });
 });
