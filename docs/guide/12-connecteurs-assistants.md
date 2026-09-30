@@ -7,7 +7,9 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur sur un serveur WebDAV (dont Nextcloud) | **Simulé seulement** (serveur simulé ; e2e `connectors-webdav.spec.ts`) |
-| Connecteur CalDAV | **Conçu, non disponible** |
+| Connecteur CalDAV (agenda sur un serveur) | **Simulé seulement** : testé sur serveur simulé (tests d’intégration), aucun parcours e2e ; Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) |
+| Messagerie (IMAP pour lire, SMTP pour envoyer) | **Simulé seulement** : lecture, propositions et envoi prouvés par des tests d’intégration sur serveurs simulés ; à l’écran, seule la création du compte est pilotée (e2e `connectors-mail.spec.ts`) ; Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) |
+| Assistant appliqué à une réunion source | **Simulé seulement** (e2e `providers-meeting-source.spec.ts`, serveur d’assistant simulé) ; Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) |
 | Catalogue des fournisseurs, test de connexion, activation après accord | Intégré sous Linux (e2e `providers.spec.ts`) ; coffre réel du poste et fournisseurs réels non vérifiés |
 | Assistant « Réunion — actions » | **Simulé seulement** (fournisseurs simulés) |
 
@@ -68,6 +70,22 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 > Testé uniquement contre un **serveur simulé**, sans authentification réelle. Aucun vrai serveur n’a été essayé.
 
+## Messagerie — simulé seulement
+
+> Cette fonction a été intégrée le 2026-09-30 et n’est pas encore décrite dans `STATUS.md`. Elle n’a été essayée
+> qu’avec des **serveurs de messagerie simulés** : aucun vrai serveur, aucun chiffrement TLS réel, pas d’OAuth, pas de
+> pièces jointes. Ne la considérez pas comme fonctionnelle avec votre messagerie.
+
+Section **Connecteurs**, région **Messagerie** : **Nouveau compte de messagerie** (nom du compte, serveur et port IMAP,
+sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
+défaut. Le mot de passe (d’application) est gardé dans le **coffre du poste** : si le coffre n’est pas disponible,
+l’application refuse de l’enregistrer et le dit, et **Tester** l’indique aussi.
+
+![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
+
+Lire des messages pour en tirer des propositions, et envoyer un message après accord, sont prouvés seulement par des
+tests d’intégration : ces écrans ne sont pas montrés ici.
+
 ## Fournisseurs
 
 La section **Fournisseurs** liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
@@ -91,6 +109,12 @@ Si un assistant est activé, le projet affiche un onglet **Assistants**. Collez 
 2. **Envoyer à …** : la réponse devient des **propositions**. « Aucun objet n’a été créé » tant qu’une personne n’a
    pas validé ;
 3. **Valider** ou **Rejeter** chaque proposition.
+
+Une **Réunion source (facultatif)** peut être choisie : le compte rendu de la réunion est proposé comme texte envoyé, et
+les propositions validées apparaissent ensuite dans l’onglet **Propositions** de cette réunion (« Éléments produits par
+cette réunion »).
+
+![Assistant appliqué à une réunion](images/m08-assistant-reunion-source.webp)
 
 ![Propositions de l’assistant](images/m03-propositions.webp)
 

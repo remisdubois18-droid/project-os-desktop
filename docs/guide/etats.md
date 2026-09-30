@@ -49,6 +49,21 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
 | UC-42 | Collaboration multi-postes | en développement (C1, C2, C3 intégrés ; C4 à C7 non commencés) | **Non disponible** pour l’utilisateur : réplication testée sur serveur simulé, aucun écran pour rejoindre un espace | [13](13-comptes-equipe.md) |
 
+## Fonctions intégrées le 2026-09-30 au soir, absentes de `STATUS.md`
+
+Ces fonctions sont dans l’assemblage `c893e7b` (revues du moment C : levées sous réserves), mais `STATUS.md` ne les
+décrit pas encore. Le guide n’invente aucun état : il les marque « non encore inscrit dans `STATUS.md` », cite le
+parcours e2e et les limites des fiches (demande S-2).
+
+| Fonction | Chantier | Preuve à l’écran | Limites écrites | Chapitre |
+|---|---|---|---|---|
+| Messagerie IMAP/SMTP | M | e2e `connectors-mail.spec.ts` : création du compte seulement | Serveurs simulés ; TLS, OAuth, pièces jointes non faits ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Connecteur CalDAV | M | aucune (état « testé sur serveur simulé » affiché par l’écran « Fournisseurs ») | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Assistant sur une réunion source | M | e2e `providers-meeting-source.spec.ts` | Serveur d’assistant simulé | [12](12-connecteurs-assistants.md) |
+| Point de synchronisation sur ce poste | O | e2e `hosting.spec.ts` (point réel, 127.0.0.1) | Windows, conteneur, systemd réels non vérifiés | [13](13-comptes-equipe.md) |
+| Mise en place de l’équipe, jetons, révocation | P | e2e `team-setup.spec.ts` | Coffre indisponible en test ; « Rejoindre » réussi non exercé ; Windows non vérifié | [13](13-comptes-equipe.md) |
+| Rôles de projet (UC-09) | R | e2e `phase-roles.spec.ts` (sans capture) | Information seulement, aucun droit ; Windows non vérifié | [5](05-phases-jalons.md) |
+
 ## Parcours transversaux (`STATUS.md`)
 
 | Parcours | État dans `STATUS.md` |
