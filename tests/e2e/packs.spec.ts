@@ -83,6 +83,7 @@ const SOURCE: MethodDefinition = {
 test('packs d’éléments : créer, exporter, importer dans un autre espace, insérer, modifier, publier, relancer', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-taches.json');
+  const fileExt = join(s.root, 'suivi-taches-1.1.0.json');
   let { app, page } = await launch(s);
   page.on('dialog', (d) => void d.accept());
   const dialog = page.getByRole('dialog');
@@ -113,6 +114,18 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(`Pack exporté : ${file}`)).toBeVisible();
+  // Seconde version, qui sera importée par une extension (mission 3, MC10-G-2).
+  await api(page, 'packs.create', {
+    methodKey: 'user.source',
+    methodVersion: '1.0.0',
+    key: 'suivi_des_taches',
+    version: '1.1.0',
+    name: 'Suivi des tâches',
+    workflows: ['suivi'],
+    forms: ['tache'],
+    templates: [],
+  });
+  await api(page, 'packs.export', { key: 'suivi_des_taches', version: '1.1.0', path: fileExt });
 
   // 3. Autre espace : aperçu puis import par copie.
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
@@ -129,6 +142,18 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
+  // Import par une extension (chemin de N) : provenance affichée dans la liste et le détail (MC10-G-2).
+  const read = await api<{ pack: { checksum: string } }>(page, 'packs.read', { path: fileExt });
+  await api(page, 'packs.import', { path: fileExt, checksum: read.pack.checksum, via: { extensionId: 'ext.suivi', extensionVersion: '2.1.0' } });
+  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  const extRow = page.locator('tr[data-pack="suivi_des_taches@1.1.0"]');
+  await expect(extRow).toContainText('Extension « ext.suivi »');
+  await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
+  await extRow.getByRole('button', { name: 'Suivi des tâches' }).click();
+  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('importé par l’extension « ext.suivi » version 2.1.0');
+  await page.locator('tr[data-pack="suivi_des_taches@1.0.0"]').getByRole('button', { name: 'Suivi des tâches' }).click();
+  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' })).not.toContainText('extension');
 
   // 4. Studio : nouvelle méthode avec un type « Action », insertion du formulaire puis du workflow.
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
