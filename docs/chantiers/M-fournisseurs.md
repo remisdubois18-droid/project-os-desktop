@@ -333,7 +333,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : aucune
 
 ### M-10 — Messagerie IMAP/SMTP : précisions d'accès des méthodes `connectors.mail*` et migration `connectors.0003_messagerie` à figer
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (avec K pour le catalogue d'accès)
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (mission 4 (b), messagerie)
@@ -343,11 +343,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) précisions ci-dessus (recommandé) ; (b) règle par défaut conservée.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260930-2130-MC11 (lecture pour `mailAccounts`, `mailSends` ; administration pour les huit autres ; migration figée)
+- Historique des réponses : REP-20260930-2130-MC11
 
 ### M-11 — ADR-K8 : écarts de fond entre la partie de M (`dc749da`) et la table de K r4 (`8a41fb8`)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (avec K)
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-09-30 (MC10-M-2)
@@ -357,8 +357,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) réponses de K r4 appliquées telles quelles (recommandé) ; (b) autre.
 - Bloqué : le code du partage (aucun avant le contrat et la revue).
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260930-2130-MC11 (table de K à `b30795c` ; (1) à (4) appliqués dans l'ADR ci-dessous)
+- Historique des réponses : REP-20260930-2130-MC11
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -680,34 +680,36 @@ dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du cor
 
 ## ADR commune du partage des enregistrements (R-35, ADR-K8) — partie de M
 
-Statut : **proposée, sans code**. La version de M du 2026-09-30 (`dc749da`) se disait « alignée » sur la révision 3 de
-K : **c'était inexact** (MC10-M-2) — K avait publié sa révision 4 (`8a41fb8`, 16:00Z) avec `recordingsTeam.*`. Décision
-de la coordination (choix réversible, R-42, LIV-20260930-1920-M) : **la table de K r4 fait foi** ; elle est reproduite
-ci-dessous et la partie de M en reprend les noms. Revue `2026-09-30-revue-ADR-K8-r3.md` (ADK9-1 à ADK9-18). Décisions du propriétaire :
-REP-20260929-2215-R-35 et REP-20260930-1255-R-35 (Q1 à Q5), appliquées telles que K les résume en (a) de sa révision 3.
-Répartition retenue (ADK9-1) : **noms de M** (M possède méthodes et tables), **forme de contrat de K** (`sharedContent`),
-mise à jour d'une copie **à la façon de K** (nouveau partage, puis arrêt de l'ancien). Le contrat commun sera publié en
-un seul lot par la coordination quand K et M seront alignés ; **aucun contrat partagé n'est modifié ici ; aucun code de
-partage avant la nouvelle revue.** Les choix marqués « choix réversible, à revoir » suivent R-42.
+Statut : **proposée, sans code**. **Table qui fait foi : celle de la fiche de K à `b30795c` (`recordingShares.*`), identique
+à celle de M à `7574d01`, reproduite ci-dessous** (réponse M-11, REP-20260930-2130-MC11 ; elle **remplace** la réponse
+donnée à MC10-M-2 et la reprise de K r4 faite le 2026-09-30 à 19:06Z, MC11-M-5). Décisions du propriétaire :
+REP-20260929-2215-R-35 et REP-20260930-1255-R-35. Réponses de M-11 appliquées : (1) `sync` écrit et vide les copies
+reçues, M les lit ; retrait d'une copie échue par `retire` ; (2) pas d'accusé de suppression dans ce lot : l'écran dit
+« suppressions confirmées : inconnu » ; (3) migration `recordings.0003` (`created_by_account_id`) dans le lot ;
+(4) **aucune écriture de M dans `proposals`** : la citation va dans `recording_excerpts`, propre au poste. Aucun code de
+partage avant le contrat unique.
 
-### Table d'alignement — reprise à l'identique de la révision 4 de K (`8a41fb8`, fiche K), qui fait foi (MC10-M-2)
+### Table d'alignement (à reproduire à l'identique dans la fiche de K, ADK9-1)
 
-| Sujet | Retenu (K et M) |
-|---|---|
-| Espace de méthodes | `recordingsTeam.*` (nouvelle clé de l'API, fichier de contrat attribué à M, préparé par la coordination) ; `recordings.*` reste non capté |
-| Méthodes | `recordingsTeam.setSharePolicy` (portées, administration) ; demande et accord d'« un enregistrement » ; `publish` (auteur) ; `stop` et `purge` (auteur, écriture sur le projet) ; `stopAsManager` et `purgeAsManager` (administration, ADK9-10) ; `retire` (copie échue, ADK9-7) ; `flagConsentWithdrawn` ; `publishProposals` (EC-54, M) |
-| Tables répliquées (M) | `recording_share_policy`, `recording_share_grants`, `recording_shares` (colonnes imposées par le contrat : `id`, `project_id`, `kind`, `author_account_id`, `sha256`, `size`, `state`, `updated_at`) |
-| Tables propres au poste (M, schéma) | `recording_received_copies` (= `contentTable`, écrite et vidée par `sync` seul), `recording_share_outbox` (= `outboxTable`, écrite par M, vidée par `sync`), `recording_excerpts` (citations) |
-| Contrat (un seul lot de la coordination) | `ReplicationDeclaration.stationEventKinds` et `ReplicationDeclaration.sharedContent: SharedContentDeclaration { sharesTable; methods: { publish[]; stop[]; purge[] }; contentTable; outboxTable; outboxMethods }` — formulation de la revue (réponse (1)), reprise sans changement ; clé `recordingsTeam` de l'API ; dérogation écrite de l'historique (ADK9-5) |
-| Mise à jour d'une copie | forme de K : **nouveau partage, puis `stop` de l'ancien** (deux lignes de partage, traçables) |
-| Retrait d'une portée | plus de nouveau partage sous cette portée ; partages en cours **listés** à l'auteur et au responsable, qui peuvent les arrêter (choix prudent, ADK9-17) |
-| Conservation | la copie porte sa règle **et** « application automatique active » ; retrait automatique chez le destinataire seulement si la règle est automatique, sinon « copie échue » présentée et `retire` explicite (R-31, ADK9-7) |
-| Trace | lignes répliquées `recording_shares` (qui, quand, quoi, état) et remises tracées au point ; aucune ligne d'historique des enregistrements (Q3) |
-| Profil et adresse du point | montrés à l'écran de partage (M, à compléter) |
+| Élément | Nom retenu | Forme, droits, répliqué ou propre au poste |
+|---|---|---|
+| Espace de méthodes | `recordingShares.*` (distinct de `recordings.*`, qui reste non capté) | nouvelle clé de l'index de l'API et nouveau fichier de contrat attribué à M, préparés par la coordination (ADK9-3) ; précisions d'accès au catalogue de K |
+| Autoriser (Q1) | `recordingShares.setAuthorization { future: bool, past: bool }` | administration de l'espace ; ligne unique répliquée `recording_share_authorizations` (future, past, date d'effet de chaque portée, compte, date) |
+| Demander / accorder un enregistrement choisi | `recordingShares.requestGrant { recordingId, projectId, meetingTitle, meetingDate }` ; `recordingShares.decideGrant { grantId, accepted }` | demande : auteur du partage (compte, ADK9-4) ; décision : administration ; table répliquée `recording_share_grants` (sans texte) |
+| Partager (Q1) | `recordingShares.publish { shareId, recordingId, projectId, kind: 'transcript', version, sizeBytes, textSha256, meetingTitle, meetingDate, recordingCreatedAt, authorAccountId, retention }` | compte = auteur déclaré (`created_by_account_id`, ADK9-4) ; une portée active couvre l'enregistrement ; pas d'« accord retiré » ; ligne répliquée `recording_shares` (métadonnées seulement) |
+| Mettre à jour | nouveau `publish`, puis `stop` de l'ancien partage (forme de K) | l'écran le fait en un geste (« partager la nouvelle version ») |
+| Arrêter (Q4) | `recordingShares.stop { shareId }` ; `recordingShares.stopAsManager { shareId }` | `stop` : écriture sur le projet, le gestionnaire vérifie « auteur » ; `stopAsManager` : administration (ADK9-10) ; copies gardées et signalées |
+| Faire supprimer partout (Q4) | `recordingShares.purge { shareId }` ; `recordingShares.purgeAsManager { shareId }` | mêmes droits ; copies supprimées, poste hors ligne à la reconnexion |
+| Retrait d'accord (Q5) | `recordingShares.flagConsentWithdrawn { shareId }` | émis depuis la file ; admis au rejeu pour l'auteur déclaré de la ligne (ADK9-9) |
+| Copie échue (R-31) | `recordingShares.retire { shareId }` | admis au rejeu, quel que soit le compte, **seulement** quand l'échéance portée par la ligne répliquée est atteinte (ADK9-7) |
+| Publier les actions extraites (EC-54) | `recordingShares.publishProposals { … }` | droit de proposer sur le type visé ; voir EC-54 |
+| Contenus reçus ou publiés | `recording_share_contents` (share_id, project_id, author_account_id, kind, sha256, size, content, received_at, state) | **propre au poste** ; `sharedContent.contentTable` |
+| File durable | `recording_share_outbox` (id, method, params, account_id, account_name, created_at) | **propre au poste** ; `sharedContent.outboxTable` ; méthodes admises : `flagConsentWithdrawn`, `purge`, `retire` (`outboxMethods`, ADK9-9) |
+| Citation (Q3) | `recording_excerpts` (proposal_id, excerpt, recording_id, created_at) | **propre au poste**, dans tous les modes (ADK9-6) |
+| Contrat | `ReplicationDeclaration.sharedContent` de K, corrigé par ADK9-2 (méthodes en listes pour `stop`/`purge`, `outboxMethods`) | décidé et écrit par la coordination seule |
 
-Écarts de fond entre la version précédente de M (`dc749da`) et cette table : voir **M-11** (demandes à la coordination).
-Les noms de M antérieurs (`recordingShares.*`, `recording_share_authorizations`, `recording_share_contents`) sont
-abandonnés au profit de ceux de la table.
+Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`, `recording_share_policy`,
+`recording_received_copies`, `recording_share_retractions`, `ctx.capture.enqueue` et le geste « mettre à jour la copie ».
 
 ### Partie de M (écrans, tables, conservation, identité, citation)
 
@@ -736,7 +738,7 @@ abandonnés au profit de ceux de la table.
   *choix réversible, à revoir*) ; métadonnées de la table ; `text_sha256` vérifiée avant l'émission. **Taille** : refus
   **avant** l'envoi au-delà de la limite du canal de K (aujourd'hui 64 Kio pour un corps hors de `/v1/ops`,
   `server.ts:136,177`, ADK9-8), valeur lue dans le contrat commun, jamais une borne propre à M.
-- **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_received_copies`, le montre
+- **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_share_contents`, le montre
   « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
   fixent le texte de l'annonce.
 - **(c) Conservation (R-31, ADK9-7)** : la copie porte sa règle **complète** : sorte, durée, justification, échéance et
@@ -755,24 +757,23 @@ abandonnés au profit de ceux de la table.
   (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration ;
   sinon « auteur inconnu » : partage impossible, arrêt et suppression par le responsable seulement, dit à l'écran.
 - **(g) Trace du choix (ADK9-13)** : la trace vit dans les lignes répliquées `recording_shares` et
-  `recording_share_policy`/`grants` (qui, quand, quoi, état) et dans le journal des remises du point (K) ;
-  **aucune ligne d'historique** n'est écrite par `recordingsTeam.*` ; la demande de libellés du journal est retirée.
+  `recording_share_authorizations`/`grants` (qui, quand, quoi, état) et dans le journal des remises du point (K) ;
+  **aucune ligne d'historique** n'est écrite par `recordingShares.*` ; la demande de libellés du journal est retirée.
   Historique des enregistrements hors de l'historique commun : forme de K, sous réserve d'ADK9-5 (K).
-- **(h) Citation (Q3, ADK9-6)** : **dans tous les modes**, dès cette version, l'extraction range la citation dans
-  `recording_excerpts` (fichier de M : `src/backend/modules/providers/service.ts`, création des propositions) ; la
-  proposition ne porte que la mention « issue d'un enregistrement non partagé » (même mention, sans texte, si la
-  transcription est partagée plus tard ; le renvoi vers la copie est un lien d'écran, forme de K). **Migration unique,
-  M responsable**, avec l'accord écrit de la coordination (écriture dans `proposals`), inscrite au registre : à
-  l'origine, elle déplace les citations des propositions repérées par `recording_extractions.proposal_ids`. Affichage
-  chez l'auteur : dans les écrans de M (panneau de la réunion), *choix réversible, à revoir* ; la mention s'affiche
-  sans le libellé « Extrait » (écran de la coordination : demande à faire à l'intégration).
+- **(h) Citation (Q3, ADK9-6 ; réponse M-11 (4))** : **dans tous les modes**, l'extraction range la citation dans
+  `recording_excerpts` (propre au poste ; fichier de M : `src/backend/modules/providers/service.ts`, création des
+  propositions) ; la proposition ne porte que la mention « issue d'un enregistrement non partagé ». **Aucune migration
+  de M n'écrit dans `proposals`** (réponse de la coordination). *Point pour le contrat* : les propositions déjà créées
+  avec une citation avant cette version la gardent dans `proposals` (répliquée) ; leur traitement relève de la
+  coordination (limite écrite, *choix réversible, à revoir*). Affichage chez l'auteur : dans les écrans de M (panneau de
+  la réunion), *choix réversible, à revoir*.
 - **Tests de M** (en plus de la liste de K, (i) de sa révision 3) : portées `future`, `past`, choisie (demande,
   accord, refus ; retrait d'une portée) ; auteur par compte (renommage, homonyme, anciennes lignes, « auteur
   inconnu ») ; `stop`/`purge` par l'auteur et `…AsManager` par le responsable, autre compte refusé ; refus au-delà de la
   limite du canal, avant envoi ; conservation portée : automatique (retrait à l'ouverture) et non automatique (« copie
   échue », application explicite) ; `retire` admis seulement échéance atteinte ; retrait d'accord ; citation absente
   de `proposals` en mode individuel **et** équipe (recherche brute au point après l'archive) ; mention sans « Extrait » ;
-  aucune ligne d'historique écrite par `recordingsTeam.*`. **Aucun code avant la nouvelle revue.**
+  aucune ligne d'historique écrite par `recordingShares.*`. **Aucun code avant la nouvelle revue.**
 
 ## EC-54 — actions extraites après l'inscription du poste (conception, M responsable, K consulté)
 
@@ -784,7 +785,7 @@ est refusée au point (« Proposition introuvable ») et les autres postes ne re
 - **Principe** : l'extraction reste locale et non captée (elle envoie le texte à un moteur ; accord d'envoi à chaque
   fois, R-31). En mode équipe, ses propositions ne sont pas créées par l'appel imbriqué : elles sont présentées, puis
   **publiées** par un appel de premier niveau **capté**
-  `recordingsTeam.publishProposals { extractionId, projectId, proposals: [{ proposalId, targetTypeKey, payload: { title, fields } }] }`,
+  `recordingShares.publishProposals { extractionId, projectId, proposals: [{ proposalId, targetTypeKey, payload: { title, fields } }] }`,
   qui crée les propositions du noyau (identifiants imposés au rejeu ; décision d'accès des écritures de service au nom
   du compte qui publie).
 - **Citation (Q3, ADK9-6)** : jamais dans les paramètres ni dans `proposals` : rangée dans `recording_excerpts` dès
@@ -810,7 +811,7 @@ est refusée au point (« Proposition introuvable ») et les autres postes ne re
   base du second poste (recherche brute), en mode individuel puis équipe (archive d'état initial) ; compte sans droit
   de proposer : toute la publication refusée ; publication rejouée deux fois : pas de doublon ; réunion créée après
   l'inscription (scénario K8-1) ; extraction jamais captée.
-- **Dépend de** : l'espace capté `recordingsTeam.*` et le lot de contrat de la coordination ; nouvelle revue avant
+- **Dépend de** : l'espace capté `recordingShares.*` et le lot de contrat de la coordination ; nouvelle revue avant
   tout code.
 
 ## Journal
@@ -2127,3 +2128,36 @@ compte réel, R-26) :
 
 - **Vérifié** (arbre de ces correctifs) : `npm run verify` → **code 0** : aucun chevauchement ; **1 909 tests
   réussis**, 7 ignorés ; e2e **79 réussis**. Questions : M-10, M-11 (`en attente d'une réponse`).
+
+### 2026-09-30T21:39Z — moment C MC11
+- **LIV-20260930-2130-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c893e7b` (fast-forward). M-10 et M-11
+  répondues (REP-20260930-2130-MC11).
+
+## Relance du 2026-09-30 soir (LIV-20260930-2130-M, moment C MC11) — compte rendu
+
+- **MC11-M-3 (réserve)** : tests ajoutés pour les 11 mutations non détectées. Certificat d'essai auto-signé fixe
+  (`tests/fixtures/connectors/tls/`, avec son `LISEZMOI.md`) ; serveurs simulés : IMAP en TLS directe, STARTTLS (IMAP et
+  SMTP, annoncé ou non), réponse qui reprend la ligne d'identification, réponse qui cite le mot de passe à l'ouverture
+  de la boîte, réponse de 9 Mio. Tests (`connectors-mail.test.ts`, 15 ; `connectors-caldav.test.ts`, 13 ;
+  `tests/unit/connectors-guards.test.ts`, 3) : certificat non reconnu refusé en TLS directe et en STARTTLS (IMAP, SMTP),
+  jamais de `LOGIN` ni d'`AUTH` ; STARTTLS non annoncé refusé ; mot de passe et forme base64 absents des messages, de la
+  trace et de l'espace ; boîte avec retour à la ligne refusée ; réponse trop volumineuse arrêtée ; HTML réduit à du
+  texte ; accord obligatoire ; identifiant dans une adresse CalDAV refusé ; entité hors plage (test direct de
+  `parseMultistatus`, MC11-M-4). Message : « certificat du serveur non reconnu (…) : rien n'a été envoyé ».
+  **Mutations rejouées : 15 sur 15 détectées** (MA4, MA6, MB4, MB6, MB7, MB8, MB9, MB9b, MB10, MB11, MB12, MB13,
+  MC11-M-1, MC11-R-2, message du certificat).
+- **MC11-M-1** : un accord ne sert qu'une fois (même message déjà envoyé dans la minute de l'aperçu → refus) ; test.
+  **MC11-M-2** : à l'étape d'identification (IMAP et SMTP), le texte du serveur n'est plus repris ; le nettoyage masque
+  aussi la forme `AUTH PLAIN` ; test. **MC11-M-8** : commentaire du contrat corrigé.
+- **MC11-R-2** : les connecteurs de fichiers refusent tout encodage `utf-16*` (LE, BE, avec ou sans marque) ; test.
+- **M-10** et **M-11** : répondues (REP-20260930-2130-MC11). **MC11-M-5** : la table de l'ADR-K8 de la fiche de K à
+  `b30795c` (`recordingShares.*`) est reprise (identique à celle de M à `7574d01`) ; réponses (1) à (4) appliquées ;
+  (h) : aucune écriture de M dans `proposals`, limite écrite pour les propositions anciennes.
+- **Limite** : le chemin TLS réussi (certificat reconnu) n'est pas essayé : aucune autorité d'essai n'est injectée dans
+  le client (choix réversible, à revoir : pas de crochet d'essai dans le code du produit).
+- **Vérifié** (commit `f2d354f`) : `npm run verify` (21:53Z, `date -u`) → **code 0** : aucun chevauchement ;
+  **2 133 tests réussis**, 29 ignorés ; e2e **89 réussis**. `node scripts/controle/check-overlaps.mjs --chantier M`
+  (21:54Z) : **0 bloquant** ; 5 points « à examiner » (UC-30, 31, 39, 40, 41 cités par plusieurs fiches, découpage du
+  registre : coordination) ; verdict « incomplète » dû aux branches A à H sans base commune avec l'assemblage (hors M).
+- **Reste** : CardDAV (lecture vCard de R) ; assistants « Projet » et « Administration » (facultatifs). Aucune question
+  en attente.

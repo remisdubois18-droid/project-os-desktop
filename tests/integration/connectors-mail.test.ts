@@ -48,6 +48,7 @@ beforeEach(async () => {
   mail.smtpLog.length = 0;
   mail.received.length = 0;
   mail.fail = {};
+  mail.mode = {};
   env = testEnv();
   app = env.makeApp();
   wsDir = join(env.workspacesDir, 'ws');
@@ -179,5 +180,114 @@ describe('messagerie IMAP/SMTP', () => {
     const archived = await app.call('connectors.mailArchive', { id: a.id, rev: (await app.call('connectors.mailAccounts', { projectId }))[0]!.rev });
     expect(archived).toMatchObject({ hasSecret: false });
     await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+  });
+});
+
+describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
+  const create = (imap: { port: number; security: 'tls' | 'starttls' | 'none'; mailbox?: string }, smtp?: { security: 'tls' | 'starttls' | 'none'; username?: string }) =>
+    app.call('connectors.mailCreate', {
+      projectId,
+      label: 'Boîte',
+      imap: { host: '127.0.0.1', port: imap.port, security: imap.security, username: mail.user, mailbox: imap.mailbox ?? 'INBOX' },
+      ...(smtp ? { smtp: { host: '127.0.0.1', port: mail.smtpPort, security: smtp.security, username: smtp.username ?? mail.user, from: 'alice@exemple.test' } } : {}),
+    });
+
+  it('TLS directe : certificat non reconnu refusé, rien envoyé (aucun LOGIN reçu)', async () => {
+    const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapsPort, security: 'tls' })).id, secret: mail.password });
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t.ok).toBe(false);
+    expect(t.error).toMatch(/certificat du serveur non reconnu \([A-Z_]+\) : rien n’a été envoyé/);
+    expect(mail.imapLog.some((l) => /LOGIN/i.test(l))).toBe(false);
+  });
+
+  it('IMAP STARTTLS : certificat non reconnu refusé ; jamais de LOGIN, ni en clair ni chiffré', async () => {
+    const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'starttls' })).id, secret: mail.password });
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t.error).toMatch(/certificat du serveur non reconnu/);
+    expect(mail.imapLog.some((l) => /STARTTLS/i.test(l))).toBe(true);
+    expect(mail.imapLog.some((l) => /LOGIN/i.test(l))).toBe(false);
+  });
+
+  it('SMTP STARTTLS : non annoncé → refus sans identification ; annoncé avec un certificat non reconnu → refus', async () => {
+    const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'none' }, { security: 'starttls' })).id, secret: mail.password });
+    mail.mode = { smtpStarttlsAnnounced: false };
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t.steps.at(-1)).toMatchObject({ label: 'SMTP', ok: false, detail: expect.stringMatching(/ne propose pas STARTTLS/) });
+    expect(mail.smtpLog.some((l) => /^AUTH/i.test(l))).toBe(false);
+    mail.mode = { smtpStarttlsAnnounced: true };
+    mail.smtpLog.length = 0;
+    const t2 = await app.call('connectors.mailTest', { id: a.id });
+    expect(t2.steps.at(-1)).toMatchObject({ label: 'SMTP', ok: false, detail: expect.stringMatching(/certificat du serveur non reconnu/) });
+    expect(mail.smtpLog.some((l) => /^AUTH/i.test(l))).toBe(false);
+    mail.mode = {};
+  });
+
+  it('serveur qui reprend la ligne d’identification : ni le mot de passe ni sa forme base64 dans les messages, la trace ou l’espace', async () => {
+    mail.mode = { echoSecret: true };
+    const bad = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'none' })).id, secret: 'MotDePasseFaux-Écho-42' });
+    const t = await app.call('connectors.mailTest', { id: bad.id });
+    expect(t.error).toMatch(/Identification : refusé par le serveur IMAP/);
+    expect(t.error).not.toContain('MotDePasseFaux');
+    // SMTP : identifiant différent, refus qui reprend la ligne AUTH PLAIN (base64 de \0identifiant\0mot de passe).
+    const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'none' }, { security: 'none', username: 'autre@exemple.test' })).id, secret: mail.password });
+    const plain = Buffer.from(`\0autre@exemple.test\0${mail.password}`, 'utf8').toString('base64');
+    const t2 = await app.call('connectors.mailTest', { id: a.id });
+    expect(t2.steps.at(-1)!.detail).toMatch(/Identification : refusé par le serveur SMTP \(535\)/);
+    expect(JSON.stringify(t2)).not.toContain(plain);
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Essai', body: 'Texte.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const sends = await app.call('connectors.mailSends', { id: a.id });
+    expect(sends[0]!.outcome).toBe('failed');
+    expect(JSON.stringify(sends)).not.toContain(plain);
+    mail.mode = {};
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) {
+      const b = readFileSync(f);
+      expect(b.includes(Buffer.from(plain)), f).toBe(false);
+      expect(b.includes(Buffer.from(mail.password)), f).toBe(false);
+      expect(b.includes(Buffer.from('MotDePasseFaux')), f).toBe(false);
+    }
+  });
+
+  it('serveur qui cite le mot de passe à une autre étape : message nettoyé (test et lecture)', async () => {
+    const a = await account();
+    mail.mode = { echoSecretOnExamine: true };
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t.error).toMatch(/Ouverture de la boîte « INBOX » : refusé par le serveur IMAP/);
+    expect(t.error).not.toContain(mail.password);
+    await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toSatisfy((e: Error) => !e.message.includes(mail.password));
+    mail.mode = {};
+  });
+
+  it('nom de boîte avec retour à la ligne refusé à la création (injection)', async () => {
+    await expect(create({ port: mail.imapPort, security: 'none', mailbox: 'INBOX\r\nA9 DELETE INBOX' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('réponse du serveur trop volumineuse : lecture arrêtée, message clair', async () => {
+    const a = await account();
+    mail.mode = { hugeFetch: true };
+    await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ message: expect.stringMatching(/trop volumineuse/) });
+    mail.mode = {};
+  });
+
+  it('message HTML : réduit à du texte, aucune balise dans l’extrait', async () => {
+    mail.inbox.push({ uid: 14, headers: 'From: Dan <dan@exemple.test>\r\nSubject: HTML\r\nDate: Wed, 30 Sep 2026 12:00:00 +0200\r\nContent-Type: text/html; charset=utf-8', body: '<p>Bonjour <b>équipe</b></p><img src="https://traceur.test/x.png"><script>alert(1)</script>' });
+    const a = await account();
+    const m = (await app.call('connectors.mailMessages', { id: a.id })).messages.find((x) => x.subject === 'HTML')!;
+    expect(m.snippet).not.toMatch(/[<>]/);
+    expect(m.snippet).toMatch(/^Bonjour équipe/);
+  });
+
+  it('accord obligatoire ; un accord ne sert qu’une fois (même empreinte rejouée → refus, un seul message)', async () => {
+    const a = await account();
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Compte rendu', body: 'Texte du compte rendu.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: false } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(mail.received).toHaveLength(0);
+    await app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true });
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/ne sert qu’une fois/) });
+    expect(mail.received).toHaveLength(1);
   });
 });

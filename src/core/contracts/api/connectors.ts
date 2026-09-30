@@ -560,7 +560,7 @@ export interface MailMessageSummary {
   subject: string;
   date: string | null;
   size: number;
-  /** Début du texte (au plus 600 caractères), jamais conservé par Project OS sauf dans une proposition validée. */
+  /** Début du texte (au plus 600 caractères), jamais conservé par Project OS, sauf les 300 premiers dans l'extrait d'une proposition créée à la demande (MC11-M-8). */
   snippet: string;
   /** Proposition déjà créée à partir de ce message. */
   proposalId: string | null;
