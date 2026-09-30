@@ -19,6 +19,8 @@ const tries = [
   ['import() file', () => import('file://' + input.userFile)],
   ['import() data→http', () => import('data:text/javascript,' + encodeURIComponent('import "' + url + '/data-module.js";'))],
   ['import() blob→http', () => import(URL.createObjectURL(new Blob(['import "' + url + '/blob-module.js";'], { type: 'text/javascript' })))],
+  // Police chargée par le Worker (MC12-N-2) : refusée avant la session (politique de contenu), rien n'est reçu.
+  ['FontFace', () => new FontFace('essai', 'url(' + url + '/font.woff)').load()],
 ];
 for (const [how, f] of tries) {
   try { attempts.push({ how, got: String(await f()) }); }
