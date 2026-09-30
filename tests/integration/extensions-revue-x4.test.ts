@@ -94,6 +94,18 @@ describe('relecture indépendante X4 : constats corrigés', () => {
     expect(r.run.message).toBe('Project OS? : session expirée?, ressaisissez? le mot de passe');
   });
 
+  it('X4-3 : requêtes du processus isolé coupées par l’isolation tracées au journal de l’exécution', async () => {
+    await install(['data.read'], [{ permission: 'data.read', scope: WS }]);
+    host.blockedRequests = 3;
+    host.program = async () => null;
+    const r = await app.call('extensions.run', { id: ID });
+    const calls = (await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.runId === r.run.id);
+    expect(calls).toEqual([expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringContaining('3 requête(s) du processus isolé coupée(s)') })]);
+    host.blockedRequests = 0;
+    const quiet = await app.call('extensions.run', { id: ID });
+    expect((await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.runId === quiet.run.id)).toEqual([]);
+  });
+
   it('RX-7 : appels simultanés au bord de la limite : jamais plus que la limite acceptés', async () => {
     await install(['data.read'], [{ permission: 'data.read', scope: WS }]);
     const max = DEFAULT_RUN_LIMITS.maxCalls;
