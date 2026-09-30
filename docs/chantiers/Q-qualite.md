@@ -131,3 +131,6 @@
   Vérifié : suite Q complète rejouée (7 réussis, 4 échecs attendus), deux nouveaux parcours réussis. Aucune nouvelle
   anomalie ; une observation (« + Action » proposé à un observateur, refus expliqué). Reste : familles Studio,
   documents, risques et budget, portefeuille ; retour des `test.fail()` après les corrections.
+- 2026-09-30T19:12Z : **LIV-20260930-1940-Q reçu** (revue du moment C de `f766319` : levée). Aperçu sur `84952df` (R,
+  arbre temporaire, rien fusionné) : QA-02 réussit (marque à retourner), QA-01 : fichier refusé avec explication, mais
+  « Détecté : Windows-1252 » reste affiché ; ajustement fait après la fusion de l'assemblage poussé.
