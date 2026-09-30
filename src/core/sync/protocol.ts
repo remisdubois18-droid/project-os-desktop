@@ -45,6 +45,13 @@ export const syncOperationSchema = z.strictObject({
   hlc: z.string().min(1).max(200),
   at: z.string().min(1).max(40),
   node: id,
+  /** Changements faits par l'auteur (clé, avant, après), lus dans son historique : détection des conflits (C4, ADR-K9). */
+  changes: z.array(z.strictObject({ key: z.string().min(1).max(200), before: z.unknown(), after: z.unknown() })).max(2000).optional(),
+  /**
+   * Dernier numéro d'ordre du point connu du poste quand l'auteur a écrit (base causale, C4) : une opération d'un autre
+   * nœud sur le même objet, appliquée après ce numéro, est concurrente ; sinon la révision locale est ignorée.
+   */
+  baseSeq: z.number().int().min(0).optional(),
 });
 
 /** Nombre maximal d'opérations par envoi (le poste envoie par lots de ce nombre au plus ; revue LK3-5, L20). */
@@ -54,6 +61,19 @@ export const PULL_TARGET_BYTES = 8 * 1024 * 1024;
 
 export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOperationSchema).max(MAX_PUSH_OPS) });
 
+/**
+ * Conflit constaté par le point (C4, ADR-K9) : sorte, objet, champs (base lue par l'auteur, sa valeur, celle du point).
+ * Joint à un refus ; le poste l'enregistre et le présente jusqu'à son arbitrage.
+ */
+export const conflictDetailSchema = z.strictObject({
+  kind: z.enum(['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed']),
+  entityKind: z.string().max(40),
+  entityId: z.string().max(64),
+  projectId: z.string().max(64).nullable(),
+  fields: z.array(z.strictObject({ key: z.string().max(200), base: z.unknown(), mine: z.unknown(), theirs: z.unknown() })).max(2000),
+});
+export type ConflictDetail = z.infer<typeof conflictDetailSchema>;
+
 /** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
 const refsSchema = z.record(z.string(), z.string()).optional();
 
@@ -61,7 +81,7 @@ export type PushOutcome =
   | { id: string; status: 'applied'; seq: number; refs?: Record<string, string> | undefined }
   /** Déjà reçue (même identifiant) : jamais rejouée une seconde fois (revue P31-10) ; son résultat d'origine est rendu. */
   | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused'; refs?: Record<string, string> | undefined }
-  | { id: string; status: 'refused'; code: string; message: string }
+  | { id: string; status: 'refused'; code: string; message: string; conflict?: ConflictDetail | undefined }
   /**
    * Non traitée pour l'instant, **sans trace au point** (revue LK3-2) : heure de l'opération en avance sur l'heure du
    * point. Le poste la garde « à envoyer » et présente le décalage de son horloge.
@@ -79,7 +99,7 @@ export const pushResponseSchema = z.strictObject({
     z.union([
       z.strictObject({ id, status: z.literal('applied'), seq: z.number().int(), refs: refsSchema }),
       z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']), refs: refsSchema }),
-      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000) }),
+      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000), conflict: conflictDetailSchema.optional() }),
       z.strictObject({ id, status: z.literal('retry'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
   ),
