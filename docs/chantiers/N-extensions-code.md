@@ -2035,6 +2035,11 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   à l'état de l'assemblage (hors attribution, signalé bloquant par `check-overlaps`) et texte demandé à la coordination
   (N-9) ; rapport de la relecture interne versé en annexe de la fiche (le fichier `docs/chantiers/N-relecture-X4-…` est
   retiré). Choix réversible, à revoir.
+- **Vérifié** : `npm run verify` fini à 22:09:03Z, sortie 0 (2125 tests réussis, 29 ignorés ; 89 e2e réussis,
+  1 ignoré) ; parcours non root (2 réussis, 21:53Z) ; `check-overlaps --chantier N` à 22:09:15Z : 2 « hors
+  attribution » (`EXTENSIONS_CODE.md`, `N-relecture-X4-…`) issus du commit `d01e886` puis retirés par `d6f24ee` :
+  `git diff origin/claude/cool-curie-c6snmd...origin/claude/chantier-n-extensions-code` sur ces deux chemins est vide ;
+  1 point « à examiner » (UC-38 partagé, coordination).
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
