@@ -33,6 +33,11 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 /** Routes de contenus (C5, ADR-K8), décrites dans le contrat ; non servies par ce point tant que C5 n'est pas livré. */
 export const CONTENT_ROUTE_PREFIX = '/v1/contents/';
 export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+/**
+ * Taille maximale d'un contenu partagé (ADR-K8 révision 4, ADK9-8) : une seule constante, employée par la vérification
+ * du module avant l'envoi et par le point (route `/v1/contents`, bornée à part des 64 Kio des autres routes).
+ */
+export const SHARED_CONTENT_MAX_BYTES = 4 * 1024 * 1024;
 
 export const syncOperationSchema = z.strictObject({
   id,

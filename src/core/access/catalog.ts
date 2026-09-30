@@ -448,6 +448,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'write',
   ),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
+  // Point lancé sur ce poste (chantier O, demande O-1 ; choix réversible, à revoir) : état en lecture ; tout ce qui lance
+  // un processus sur ce poste ou produit le jeton du premier administrateur du point, en administration.
+  'hosting.localStatus': r('Lire l’état du point lancé sur ce poste', 'sync', WS, { anyScope: true }),
+  'hosting.createLocal': a('Créer le point sur ce poste', 'sync'),
+  'hosting.startLocal': a('Démarrer le point de ce poste', 'sync'),
+  'hosting.stopLocal': a('Arrêter le point de ce poste', 'sync'),
+  'hosting.renewBootstrapToken': a('Renouveler le jeton d’amorçage du point', 'sync'),
+  'hosting.forgetLocal': a('Oublier le point de ce poste', 'sync'),
+  'hosting.backupPoint': a('Sauvegarder le dossier du point', 'sync'),
+  'hosting.restorePoint': { ...a('Restaurer le dossier du point', 'sync'), sources: ['path'] },
   'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 
   /* ---------------------------------------------------------------- Comptes et droits */

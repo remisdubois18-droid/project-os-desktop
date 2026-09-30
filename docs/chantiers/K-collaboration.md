@@ -2276,3 +2276,57 @@ Windows (verrous réels). **Ouvert** : K-14 (ADR-K8 révision 2, ajout de contra
 
 - Fusion de `origin/claude/cool-curie-c6snmd` (`7644a5a`). À lire : levées LK5 (et « bis »), revue ADR-K8 r3, moment A
   de la vague 7 (§4, §8), `AUTOMATISATION.md` (R-42), découpage C4-C7 (§3.3).
+
+### 2026-09-30T15:53Z — Vague 7 (LIV-20260930-1520-K) : compte rendu
+
+UC couverts : UC-42 (C4 conflits, C7 (d) préparé), UC-30, UC-31 ; EC-52 (conception).
+
+1. **LK6-1 (prioritaire)** — *fait, testé* : identifiant de copie tiré à l'ouverture, lié au dossier (`sync_state`),
+   jeton et nœud propres à chaque copie (clés `sync/point-<espace>-<copie>`, `sync/node-<espace>-<copie>`) ;
+   `sync.forget` d'une copie ne touche pas l'autre. Tests E9 (chaque copie garde son nœud, synchronisation sans lecture
+   préalable du journal), **E9f** (seconde copie rejointe avec le jeton de Camille : la première garde le jeton et le
+   compte de Lou, opération appliquée sous Lou), copie de dossier (ni jeton ni nœud repris, opérations « ancien nœud »).
+   Condition de l'assistant « Rejoindre une équipe » de P : remplie de ce côté. Limite écrite : déplacer ou renommer le
+   dossier d'un espace inscrit oblige à ressaisir le jeton et à réinscrire ; inscriptions faites avant cette version à
+   refaire.
+2. **LK6-2, LK6-b1 à LK6-b4, LK6-3, LK6-4, LK6-5** — *faits, testés* : journal en lecture seule, méthodes du poste
+   jamais présentées ; message de synchronisation « N saisie(s) sous un autre nœud » et libellé « autre nœud (poste
+   réinscrit, ou copie de cet espace dans un autre dossier) » ; réouverture de l'espace précédent aussi après un échec
+   d'ouverture de l'espace rejoint (emplacement dit) ; échec de la réouverture dit, jamais absorbé ; échec de
+   l'inscription dans `sync.join` dit ; étape nommée dans les messages ; « Rien n'a été créé dans le dossier choisi » ;
+   dossier vide choisi rendu. Tests E3d (S5, S6), 7 refus `EPERM` puis succès (Q7b, Q7c), R1, R5.
+3. **Contrat seul (poussé tôt, `3bce140`)** : `SyncConflict`, `sync.conflicts`, `sync.resolveConflict`,
+   `certificateSha256` (refusé explicitement tant que l'épinglage n'est pas livré), `pointId` de `/v1/health`
+   (identité gardée dans le dossier du point), routes `/v1/contents` décrites. Additif.
+4. **C4 (conflits) entier** — *fait, testé* (ADR-K9) : détection au point sur base causale (`baseSeq`) et changements
+   de l'auteur ; fusion automatique par clés (opération réduite) ; conflits `same-field`, `deleted-modified`,
+   `transition-invalid`, `right-removed`, `project-code`, `reference` ; réalignement à la réception ; arbitrage
+   (« garder la mienne », « garder celle du point », « saisir ») tracé ; section « Conflits de synchronisation » de
+   l'écran. Tests : tableau §6 (10 scénarios d'intégration, deux postes et un point), analyse pure (8), e2e dans
+   l'application (conflit réel présenté et arbitré). Mutations vérifiées à la main : 12 détectées sur 13 (C1 à C11,
+   L2 ; L1, filtre défensif du journal sans cas atteignable, non détectée).
+5. **ADR-K8 révision 4** — *conception* : table d'alignement avec M (noms de M, forme de contrat de K), réponses du point
+   et actions (ADK9-8), constante `SHARED_CONTENT_MAX_BYTES` (`protocol.ts`), règles de la file (ADK9-9). K-14 cite
+   `f678c97`.
+6. **Précisions d'accès `hosting.*`** (demande O-1) — *fait, testé* : `localStatus` en lecture ; les sept autres en
+   administration (`restorePoint` : source `path`). Choix réversible, à revoir.
+7. **Non fait (limite)** : texte de l'écran du point et ADR-K3 après l'intégration de P (V7-05) ; versions de documents
+   (C5) ; code du partage des enregistrements (après la revue de la révision 4 et le lot de contrat).
+
+**Limites de C4** : l'analyse porte sur `items.update`, `items.transition`, `items.delete`, `items.restore` ;
+`projects.update`, liens, propositions (`proposals.accept` : l'objet visé n'est pas `params.id`) gardent le refus
+simple (révision dépassée), présenté au journal ; une transition reçue qu'un poste ne peut pas appliquer (statut local
+différent, refusé au point) reste « reçue non appliquée » jusqu'à l'arbitrage (« garder celle du point » réaligne si
+le workflow le permet) ; dans le conteneur de test (sans trousseau), l'e2e ne peut pas envoyer depuis l'écran :
+l'envoi est prouvé par les tests d'intégration.
+
+**Fichiers modifiés (vague 7)** : `docs/chantiers/K-collaboration.md`, `src/backend/modules/sync/index.ts`,
+`src/backend/modules/sync/service.ts`, `src/backend/modules/sync/station.ts`, `src/backend/sync-server/authority.ts`,
+`src/backend/sync-server/server.ts`, `src/core/access/catalog.ts`, `src/core/contracts/api/sync.ts`,
+`src/core/sync/conflicts.ts` (nouveau), `src/core/sync/index.ts`, `src/core/sync/journal.ts`,
+`src/core/sync/operations.ts`, `src/core/sync/protocol.ts`, `src/renderer/features/sync/ConflictsSection.tsx`
+(nouveau), `src/renderer/features/sync/SyncPage.tsx`, `tests/e2e/sync-conflicts.spec.ts` (nouveau),
+`tests/integration/sync-conflicts.test.ts` (nouveau), `tests/integration/sync-relance-lk3.test.ts`,
+`tests/integration/sync-station-verrou.test.ts`, `tests/unit/access-precisions-mission3.test.ts`,
+`tests/unit/access.test.ts` (plafond des méthodes toujours permises : 33), `tests/unit/sync-conflicts.test.ts`
+(nouveau). Migration nouvelle : `sync.0005_conflicts`.
