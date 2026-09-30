@@ -23,7 +23,8 @@ La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.p
    dans votre profil, sans droits d’administrateur.
 3. Lancez « Project OS » depuis le menu Démarrer.
 
-> Ces étapes sont celles de la recette Windows ; elles n’ont **pas encore été exécutées sur un vrai PC Windows**.
+> Ces étapes sont celles de la recette humaine Windows (option A), **pas encore faite**. L’installation silencieuse de
+> l’option B, elle, a été exécutée une fois par le propriétaire (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
 > Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
 > [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
 > version.

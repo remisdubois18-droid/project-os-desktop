@@ -36,7 +36,7 @@
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 7644a5a — 2026-09-30T16:00Z
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 7644a5a — 2026-09-30T15:22Z (heure du commit `2203fb9` ; écrite « 16:00Z » par erreur, MC11-S-1)
 - Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
 - Question exacte : « Pouvez-vous corriger dans `STATUS.md` les contradictions listées dans `docs/guide/etats.md` (§ « Contradictions relevées ») et dire quel état le guide doit retenir pour UC-30 (capture du micro), UC-31, UC-42, les parcours 3 et 5, UC-15, UC-19, T1, T2 et UC-06 (UTF-16) ? »
 - Contexte : S prend les états dans `STATUS.md` sans les trancher (NOUVEAU-V7-13). Contradictions : UC-30 (« audio importé (sans capture) », « enregistrement audio absent », puis « capture du micro intégrée le 2026-09-29 ») ; UC-31 (« intégré (Linux), moteur externe testé sur serveur simulé » et « rien d'implémenté ») ; UC-42 (« lots C1 à C7, non commencés » et « réplication C3 intégrée ») ; parcours 3 (« transcription et assistance IA à venir ») et 5 (« Non commencé ») face à UC-31, UC-38 à UC-41 ; UC-15 (« Reste : tableaux de bord configurables » alors qu'EC-13 est fait) ; UC-19 (« pas de coût consolidé tant que le module finance … n'est pas intégré », E intégré) ; T2 (« hors jalons, faute de type jalon fourni », méthode par phases fournie) ; T1 (compte de tests ancien) ; UC-06 : UTF-16 « couvert » dans `STATUS.md`, « refusé » dans la matrice (`docs/formats/MATRICE.md`, moment A §7).
@@ -44,6 +44,20 @@
 - Bloqué : rien ; le guide affiche la mention la plus prudente et renvoie à `docs/guide/etats.md`.
 - Peut continuer : tout le reste du guide.
 - Réponse en vigueur : LIV-20260930-1845-S (option a ; STATUS.md corrigé à 09cba6d ; UTF-16 en cours chez R)
+- Historique des réponses : aucune
+
+### S-2 — Fonctions intégrées le 2026-09-30 au soir sans état dans `STATUS.md`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base c893e7b — 2026-09-30T21:49Z
+- Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
+- Question exacte : « Quel état `STATUS.md` donne-t-il à la messagerie IMAP/SMTP et au CalDAV (M), au point hébergé sur ce poste (O), à l'assistant de mise en place de l'équipe et à la révocation des jetons (P), aux rôles de projet (R7, UC-09 encore « hors rôles »), et à l'assistant appliqué à une réunion source (M) ? »
+- Contexte : LIV-20260930-2130-S demande de recopier les états de `STATUS.md` pour ces fonctions ; `STATUS.md` est inchangé depuis `09cba6d` et ne les cite pas.
+- Options : (a) la coordination inscrit ces fonctions dans `STATUS.md` et S recopie ; (b) S garde la mention « intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; non encore inscrit dans `STATUS.md` », avec l'e2e et les limites des fiches (choix réversible appliqué, à revoir).
+- Bloqué : rien.
+- Peut continuer : tout le guide.
+- Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
 ## Journal
@@ -106,3 +120,25 @@
   15:30Z au lieu de 16:00Z, 16:30Z, 16:45Z) ; les heures sont désormais prises par `date -u`. **Vérifié** :
   `npm run verify` code 0 (1886 tests, 7 ignorés ; 76 e2e, 1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et
   images valides, 93 images, 2,56 Mo. **Reste** : relecture finale sur la dernière intégration avant la remise.
+- 2026-09-30T21:39Z : **LIV-20260930-2130-S reçu** (guide intégré par un commit écrasé dans `c893e7b`). Branche
+  remise sur l'assemblage `c893e7b` sans fusion (aucune ancienne capture PNG), à pousser avec `--force-with-lease`.
+- 2026-09-30T21:58Z : **fait** (relance LIV-20260930-2130-S) : MC11-S-1 (heure de S-1 : 15:22Z, commit `2203fb9`) ;
+  MC11-S-2 (sommaire, annexe, chapitre 1 : option B exécutée une fois par le propriétaire sur Windows 10, base
+  `09cba6d` ; recette humaine non faite ; « Windows non vérifié » gardé comme dans `STATUS.md`) ; MC11-S-3 (UTF-16 avec
+  BOM lu, test d'intégration de R6 ; BE ou sans BOM refusé à l'aperçu) ; MC11-S-4 (`reduire-captures.mjs` contrôle les
+  sources puis écrit dans un dossier temporaire avant de remplacer `images/`). Nouvelles sections : messagerie, CalDAV
+  et assistant sur une réunion source (chap. 12), point sur ce poste et mise en place de l'équipe (chap. 13), rôles de
+  projet (chap. 5), tableau dans `etats.md` ; ces fonctions sont absentes de `STATUS.md` : demande S-2 (choix
+  réversible, à revoir : « intégré le 2026-09-30, non encore inscrit dans `STATUS.md` », e2e et limites des fiches ;
+  aucune mention « vérifié »). 7 captures ajoutées ; images réduites par
+  `CHROMIUM=/opt/pw-browsers/chromium node docs/guide/reduire-captures.mjs 900 0.42` : **100 images, 2,63 Mio
+  (2 761 530 octets)**. **Vérifié** : `npm run verify` sur `c893e7b` + guide, code 0 (2120 tests, 29 ignorés ; 89 e2e,
+  1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides ; `check-overlaps --chantier S` : 0
+  bloquant. **Reste** : réponse à S-2 ; relecture finale sur la dernière intégration.
+- 2026-09-30T22:07Z : **LIV-20260930-2150-S reçu** (rectificatif UTF-16). Vérifié dans `src/core/imports/encoding.ts`
+  (BOM LE ou BE lu ; sans BOM lu si le motif est net ; motif ambigu refusé) et `src/backend/modules/connectors/files.ts`
+  (tableur d'échange : UTF-16 refusé). **Fait** : chapitre 10, annexe et chapitre 12 corrigés ; preuves citées hors e2e
+  (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`) ; limite de l'écran « Formats pris en charge » dite en
+  cours de correction (QA-03), à recopier de `docs/formats/MATRICE.md` après sa fusion. **Vérifié** : `npm run verify`
+  code 0 (2120 tests, 29 ignorés ; 89 e2e, 1 ignoré) ; `verifier-guide.mjs` OK (100 images, 2,63 Mio) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : S-2 ; recopie de la matrice après QA-03 ; relecture finale.

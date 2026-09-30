@@ -2,7 +2,7 @@
 
 Source : `docs/STATUS.md` au commit `09cba6d` (colonne « État », recopiée sans la modifier). La colonne « Mention du
 guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
-lignes : aucune n’a encore été exécutée sur un PC Windows.
+lignes. Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les apports postérieurs ne sont pas vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ».
 
 | UC | Intitulé | État dans `STATUS.md` | Mention du guide | Chapitre |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ lignes : aucune n’a encore été exécutée sur un PC Windows.
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | Vérifié sous Linux | [2](02-espace-sauvegarde.md) |
 | UC-04 | Choisir une méthode | vérifié (Linux) | Vérifié sous Linux | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | Vérifié sous Linux (aide contextuelle minimale) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
-| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux, sauf l’UTF-16 (non vérifié : QA-01, QA-02) | [10](10-import.md) |
+| UC-06 | Importer un projet | vérifié (Linux) | Vérifié sous Linux ; UTF-16 lu (avec BOM, ou sans BOM au motif net), prouvé hors e2e | [10](10-import.md) |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | Vérifié sous Linux | [3](03-methodes-studio.md) |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux, sauf la visibilité selon les droits | [3](03-methodes-studio.md), [4](04-projets-vues.md) |
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), hors rôles | Vérifié sous Linux, sauf les rôles | [5](05-phases-jalons.md) |
@@ -49,6 +49,21 @@ lignes : aucune n’a encore été exécutée sur un PC Windows.
 | UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
 | UC-42 | Collaboration multi-postes | en développement (C1, C2, C3 intégrés ; C4 à C7 non commencés) | **Non disponible** pour l’utilisateur : réplication testée sur serveur simulé, aucun écran pour rejoindre un espace | [13](13-comptes-equipe.md) |
 
+## Fonctions intégrées le 2026-09-30 au soir, absentes de `STATUS.md`
+
+Ces fonctions sont dans l’assemblage `c893e7b` (revues du moment C : levées sous réserves), mais `STATUS.md` ne les
+décrit pas encore. Le guide n’invente aucun état : il les marque « non encore inscrit dans `STATUS.md` », cite le
+parcours e2e et les limites des fiches (demande S-2).
+
+| Fonction | Chantier | Preuve à l’écran | Limites écrites | Chapitre |
+|---|---|---|---|---|
+| Messagerie IMAP/SMTP | M | e2e `connectors-mail.spec.ts` : création du compte seulement | Serveurs simulés ; TLS, OAuth, pièces jointes non faits ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Connecteur CalDAV | M | aucune (état « testé sur serveur simulé » affiché par l’écran « Fournisseurs ») | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Assistant sur une réunion source | M | e2e `providers-meeting-source.spec.ts` | Serveur d’assistant simulé | [12](12-connecteurs-assistants.md) |
+| Point de synchronisation sur ce poste | O | e2e `hosting.spec.ts` (point réel, 127.0.0.1) | Windows, conteneur, systemd réels non vérifiés | [13](13-comptes-equipe.md) |
+| Mise en place de l’équipe, jetons, révocation | P | e2e `team-setup.spec.ts` | Coffre indisponible en test ; « Rejoindre » réussi non exercé ; Windows non vérifié | [13](13-comptes-equipe.md) |
+| Rôles de projet (UC-09) | R | e2e `phase-roles.spec.ts` (sans capture) | Information seulement, aucun droit ; Windows non vérifié | [5](05-phases-jalons.md) |
+
 ## Parcours transversaux (`STATUS.md`)
 
 | Parcours | État dans `STATUS.md` |
@@ -62,8 +77,8 @@ lignes : aucune n’a encore été exécutée sur un PC Windows.
 ## Contradictions relevées dans `STATUS.md` (demande S-1)
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
-commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis cette version. Le point 10 (UTF-16)
-reste ouvert chez le chantier R : le guide garde la mention prudente. Liste conservée pour la traçabilité.
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis cette version. Le point 10 (UTF-16) :
+voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
 S-1 de la fiche `docs/chantiers/S-guide.md`). Elles recoupent l’inventaire du moment A de la vague 7 (§7, NOUVEAU-V7-13),
@@ -88,4 +103,4 @@ que la coordination corrige.
 9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `09cba6d` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
-    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide : UTF-16 « non vérifié » (aucun cas e2e ; UTF-16 BE ou sans BOM non lu, QA-01, QA-02).
+    le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » en cours de correction (QA-03).
