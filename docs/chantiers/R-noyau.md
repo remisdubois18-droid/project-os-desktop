@@ -102,6 +102,22 @@ la revue du moment C rejoue les tests de G (packs : `validateMethodDefinition`).
 lie la méthode à un espace, casse le partage des packs (UC-13). (c) Rôle bloquant au jalon : décision de droits
 réservée au propriétaire.
 
+## Note d'usage — exports sous un nom existant (R3, EC-51, V7-08)
+
+Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à leur moment B :
+
+1. **Interface** : appeler `shell.chooseSaveTarget` (au lieu de `shell.chooseSaveFile`) ; résultat `null` →
+   abandon ; sinon appeler le service d'export avec `path` et `overwrite: replaceConfirmed`.
+2. **Service** : `const target = prepareExportTarget(path, { workspaceDir: s.info.directory, overwrite, what:
+   'L’export', example: 'C:\\Dossier\\export.csv' })` (refus dans l'espace, dossier absent, dossier cible, nom
+   existant sans `overwrite` → `CONFLICT` avec `details.path`) ; puis `writeExportFile(target, contenu, message)` ou
+   `await copyExportFile(fichierProduit, target, message)` ; résultat `{ path, size, sha256, replaced }` ; si
+   `replaced`, tracer le remplacement dans l'historique du module (l'aide n'écrit aucun historique).
+3. **Si `CONFLICT` quand même** (fichier apparu entre-temps, ou appel sans confirmation) : afficher « Le fichier
+   « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
+   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
+4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
+
 ## Demandes au coordinateur
 
 ### R-1 — Paramètre `includeIncomingLinks` de `history.list` (EC-14, lot R1)
@@ -217,27 +233,24 @@ réservée au propriétaire.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
-### R-6 — Pré-câblage de `shell.chooseSaveTarget` (EC-51, lot R3, V7-08)
+### R-6 — Entrée du catalogue des droits pour `shell.chooseSaveTarget` (EC-51, lot R3, V7-08)
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R3) — 2026-09-30T17:20Z
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R3) — 2026-09-30T17:20Z, révisée à 17:50Z après LIV-20260930-1540-R
 - Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
-- Question exacte : « La coordination écrit-elle, dans un seul commit, (1) le contrat additif
-  `'shell.chooseSaveTarget'` (`src/core/contracts/api/shell.ts` : mêmes paramètres que `shell.chooseSaveFile` ;
-  résultat `SaveTarget | null` avec `export interface SaveTarget { path: string; replaceConfirmed: boolean }`),
-  (2) le bouchon `'shell.chooseSaveTarget': unsupported` (`src/backend/modules/shell/index.ts`, coordination) et
-  (3) l'entrée du catalogue des droits `always('Choisir où enregistrer un export', 'workspace', POSTE)`
-  (`src/core/access/catalog.ts`, chantier K) — ou autorise-t-elle R à le faire ? »
-- Contexte : le registre (`UC25.remplacer-export`) range `shell.ts` (ajout seul) parmi les fichiers de R, mais le type
-  `Handlers<keyof ShellApi>` impose le bouchon de la coordination et le catalogue de K dans le même commit ; R ne
-  touche pas ces deux fichiers. Prêt côté R : `chooseSaveTarget` (`src/main/shell-handlers.ts`, exportée, non encore
-  enregistrée) et l'aide commune `src/backend/util/export-target.ts` (`prepareExportTarget`, `writeExportFile`,
-  `copyExportFile`), testées (`tests/unit/save-dialog-*.test.ts`, 9 tests).
-- Options : (a) la coordination fait les trois (recommandé : un seul responsable par contrat) ; (b) R fait (1) et (2)
-  avec une entrée CH, K fait (3).
-- Bloqué : l'enregistrement du gestionnaire et l'e2e `tests/e2e/save-dialog*.spec.ts`.
-- Peut continuer : migration des exports par leurs responsables avec l'aide commune (dès son intégration).
+- Question exacte : « La coordination fait-elle ajouter par K, dans `src/core/access/catalog.ts`, l'entrée
+  `'shell.chooseSaveTarget': always('Choisir où enregistrer un export', 'workspace', POSTE)` (même règle que
+  `shell.chooseSaveFile`), et accepte-t-elle la ligne de bouchon ajoutée par R dans
+  `src/backend/modules/shell/index.ts` ? »
+- Contexte : LIV-20260930-1540-R autorise R à ajouter la méthode au contrat `shell.ts` et son gestionnaire (faits) ;
+  le type `Handlers<keyof ShellApi>` impose aussi le bouchon hors Electron : R a ajouté la seule ligne
+  `'shell.chooseSaveTarget': unsupported` (fichier de la coordination, choix réversible, annoncé ici). Sans entrée au
+  catalogue, la méthode suit la règle par défaut (`status: 'default'`), plus restrictive en espace d'équipe que
+  `shell.chooseSaveFile` : sûr, mais incohérent.
+- Options : (a) entrée `always` par K (recommandé) ; (b) laisser la règle par défaut.
+- Bloqué : rien côté R (la méthode fonctionne en espace personnel ; en équipe, selon la règle par défaut).
+- Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
@@ -322,7 +335,7 @@ réservée au propriétaire.
 |---|---|---|---|---|
 | R1 EC-14 | UC-21 | service fait ; interface bloquée (R-1) | `src/backend/modules/core/history.ts` | `tests/integration/history-amont.test.ts` |
 | R2 CH-12, CH-15 | transversal | fait | `src/core/domain/text.ts`, `studio/editing.ts`, `meetings/similarity.ts`, `meetings/config.ts`, `studio/ModulesEditor.tsx`, `portfolio/workload.ts`, `portfolio/service.ts` | `tests/unit/text-normalisation.test.ts` (équivalence) |
-| R3 EC-51 | UC-25, UC-27, UC-03 | aide et gestionnaire faits ; enregistrement bloqué (R-6) | `src/backend/util/export-target.ts`, `src/main/shell-handlers.ts` | `tests/unit/save-dialog-*.test.ts` |
+| R3 EC-51 | UC-25, UC-27, UC-03 | aide, contrat et méthode `shell.chooseSaveTarget` faits (LIV-20260930-1540-R) ; migration des exports : leurs responsables ; catalogue : R-6 | `src/backend/util/export-target.ts`, `src/main/shell-handlers.ts`, `src/core/contracts/api/shell.ts`, `src/backend/modules/shell/index.ts` (une ligne) | `tests/unit/save-dialog-*.test.ts`, `tests/e2e/save-dialog.spec.ts` |
 | R4 EC-19 | UC-21 | cache fait ; temps « à froid » dépendant de R-5 | `src/backend/modules/portfolio/service.ts`, `scripts/bench/**` | `tests/integration/portfolio-bench.test.ts` ; mesures Node et Electron ci-dessus |
 | R5 EC-55 | UC-19, UC-18 | capture et comparaison faites ; affichage bloqué (R-2) | `src/core/finance/budget.ts`, `src/backend/modules/core/baselines.ts` | `tests/integration/baselines-cost.test.ts` |
 | R6 EC-45 | UC-06 | UTF-16 de bout en bout fait ; lectures faites ; branchement bloqué (R-3) | `src/core/imports/{vcard,mpx,mspdi,formats-extra}.ts`, `src/backend/modules/imports/service.ts` | `tests/integration/imports-utf16.test.ts`, `tests/unit/imports-formats-extra.test.ts` |
@@ -332,3 +345,15 @@ réservée au propriétaire.
 seuil de 200 ms dépassé à froid pour R4) ; rien n'est vérifié sous Windows (fenêtres natives d'enregistrement,
 mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.mjs`). Aucune dépendance nouvelle.
 **Questions ouvertes** : R-1 à R-6 (coordination).
+- 2026-09-30T17:50Z — **LIV-20260930-1540-R reçu** (message déclenché à 15:27:02Z, lu à 17:45Z dans cette
+  session). Appliqué : `shell.chooseSaveTarget` ajoutée au contrat `src/core/contracts/api/shell.ts` (ajout seul,
+  `SaveTarget`) et enregistrée dans `src/main/shell-handlers.ts` ; Linux : question demandée à la fenêtre
+  (`showOverwriteConfirmation`), comme le décrit la livraison (mon choix précédent — question de l'application sous
+  Linux — est remplacé ; l'application ne demande plus elle-même que sur une autre plateforme) ; bouchon d'une ligne
+  dans `src/backend/modules/shell/index.ts` (fichier de la coordination, rendu nécessaire par le type ; annoncé en
+  R-6) ; aide : chemin, taille et empreinte rendus ; tests « échec au milieu du remplacement » et « deux remplacements
+  simultanés » ; e2e `tests/e2e/save-dialog.spec.ts` (Electron réel, fenêtres remplacées) ; note d'usage ci-dessus.
+  Vérifié : `tests/unit/save-dialog-export-target.test.ts` (8), `save-dialog-handler.test.ts` (3), e2e (1). **Non
+  vérifié** : fenêtres natives réelles (Windows, macOS, GTK). Journal de `CONTRACTS.md` : coordination.
+- 2026-09-30T18:00Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1925 réussis, 8 ignorés ; e2e 77 réussis,
+  1 ignoré ; aucun chevauchement).
