@@ -1,9 +1,13 @@
 # Extensions qui exécutent du code — architecture et plan de vérification de sécurité (R-17)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sources :
-`docs/coordination/reponses/REP-20260927-2206-R-17.md`, `REP-20260928-0615-R-29.md` (décision déléguée).
-**Rien de ce document n'est implémenté.** La conception est une recommandation de la coordination ; les choix
-techniques restent réversibles tant qu'ils ne sont pas consignés en ADR.
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-09-30 (LN3-6). Sources :
+`docs/coordination/reponses/REP-20260927-2206-R-17.md`, `REP-20260928-0615-R-29.md` (décision déléguée),
+`REP-20260929-2215-R-36.md` (avertissement au moment des écritures).
+**État au 2026-09-30** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait** (plan de la section 4 exécuté en
+entier, revue indépendante d'ensemble, recette Windows). Les sections 1, 3 et 4 gardent la conception d'origine ; le
+détail en vigueur est dans les ADR du chantier N (`docs/chantiers/N-extensions-code.md`, ADR-N1 à ADR-N9), qui font foi ;
+la section 6 résume l'API offerte au code d'une extension. Les choix techniques restent réversibles tant qu'ils ne sont
+pas consignés en ADR.
 
 ## 1. Besoin confirmé par le propriétaire
 
@@ -14,8 +18,23 @@ techniques restent réversibles tant qu'ils ne sont pas consignés en ADR.
 - **Octroi et signature (R-29, décision déléguée à la coordination le 2026-09-28, en vigueur, révisable par le
   propriétaire)** : voir section 3.2.
 
-## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de N, `ecedcf3`)
+## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de N, `ecedcf3`, et le 2026-09-30)
 
+- **2026-09-29 et 2026-09-30 (mission 3 de N, intégrée ; dernière relance intégrée dans `561a63e`)** : lot X3,
+  partie 2 : propositions de modification et de changement d'état sur le contrat P3-6 et application par politique
+  `data.apply` (ADR-N9) ; exécutions planifiées `schedule` (ADR-N7) ; panneaux `ui.panel` (ADR-N8) ; déclaration
+  `relaysAiOutput` (EC-53) ; compte rendu des écritures appliquées sans confirmation, `appliedWrites` (R-36 ; compte
+  rendu complet dans l'activité demandé à N, LN5-1 ; EC-53 reste ouvert jusque-là).
+- **2026-09-28 (mission 2 de N, `27098fa`)** : lot X3, partie 1 : propositions de création (`data.write`), fichier
+  choisi (`files.choose`), hôtes réseau déclarés (`network.hosts`), plafond des accords (ADR-N6).
+- **Plateformes (ADR-N1)** : le code n'est transmis qu'après une sonde positive du processus isolé ; sinon l'exécution
+  **échoue explicitement** (`isolation_unavailable`), sans repli. **Linux** : isolation vérifiée en utilisateur non root sans
+  `--no-sandbox` ; revérifiée par la coordination le 2026-09-30 sur `dec0a14` (e2e `extensions-host.spec.ts` lancé avec
+  `POS_E2E_SANDBOX_USER=ubuntu` : 2 tests réussis, sortie 0, dont la suite de sécurité avec le bac à sable réellement
+  actif) ; en root avec `--no-sandbox` (harnais e2e du Cloud, où ce second test est ignoré), isolation non vérifiée,
+  donc échec explicite. **Windows et macOS : plateformes non activées** (échec explicite,
+  « aucun repli » vérifié en plateforme simulée ; option B de `docs/VERIFICATION_WINDOWS.md`, pas encore exécutée sur un
+  poste) ; activation de Windows après la recette de X4 seulement.
 - **2026-09-28** : lots X1 et X2 intégrés (chantier N, ADR-0017) : exécution isolée vérifiée, courtier en lecture,
   accords explicites et révocables (modèle de portée de K), signature Ed25519, politique d'espace ; les paragraphes
   ci-dessous décrivent l'état d'avant X1.
@@ -147,3 +166,70 @@ Windows.
 
 **État au 2026-09-28** : X1 et X2 intégrés (`ecedcf3`) ; X3, partie 1 (écritures en propositions de création, fichiers
 choisis, hôtes réseau, plafond des accords) intégrée (`27098fa`, mission 2 du chantier N) ; X3, partie 2 et X4 à venir.
+
+**État au 2026-09-30** : X3, partie 2 intégrée (mission 3 de N ; section 2) ; **X4 à venir** (non lancé). L'installateur
+de recette 0.7.0 contient ce code ; l'exécution d'une extension à code y échoue explicitement sous Windows (plateforme
+non activée) ; les extensions déclaratives restent utilisables.
+
+## 6. API offerte au code d'une extension (état au 2026-09-30, LN3-6)
+
+Résumé tenu par la coordination. Font foi : les ADR-N3 et N6 à N9 de `docs/chantiers/N-extensions-code.md` et le code
+(`src/core/extensions/permissions.ts`, `manifest.ts`, `sensitive.ts`, `panel.ts` ; `src/backend/modules/extensions/broker.ts` ;
+`src/core/contracts/api/extensions.ts`).
+
+**Manifeste** (`project-os/extension` v1 ; champs ajoutés facultatifs, une extension déclarative reste valide) :
+`execution: { entry: "code/main.js", sha256, api: 1 }` ; `permissions` ; `network` (hôtes joints, exigé avec
+`network.hosts`, refusé sans elle) ; **`relaysAiOutput: true`** (l'éditeur déclare que l'extension relaie la sortie
+d'un assistant ; booléen, toute autre valeur rend le manifeste mal formé). Signature `extension.sig` (ADR-N4).
+
+**Permissions et capacités du courtier** (chaque appel vérifié, tracé ; aucune portée par défaut) :
+
+| Permission | Libellé | Portée | Capacités ouvertes |
+|---|---|---|---|
+| `data.read` | Lire des données | espace, projet, type d'objet, objet | `projects.get`, `items.list`, `items.get` (rendent `rev`, révision lue) |
+| `data.write` | Proposer des écritures | idem ; une portée « objet » ne couvre que la modification ou le changement d'état de cet objet | `proposals.create` |
+| `data.apply` | Appliquer sans confirmation | idem | aucune : application par politique après `proposals.create` |
+| `files.choose` | Lire un fichier choisi | espace | `files.choose` (refusé dans une exécution planifiée) |
+| `network.hosts` | Réseau : hôtes déclarés | espace, hôtes accordés | `network.fetch` |
+| `ui.panel` | Panneaux | espace ou projet | `ui.render` (seulement dans une exécution lancée depuis le panneau) |
+| `schedule` | Planification | espace, intervalle choisi de 15 min à 7 jours | aucune : exécution planifiée |
+
+**`proposals.create`** : `kind` `create` (défaut) | `update` { `itemId`, **`baseRev`**, `title?`, `fields?` } |
+`transition` { `itemId`, **`baseRev`**, `to` } ; `excerpt` facultatif ; tout autre champ : `malformed`.
+- **`baseRev`** = révision **remise à l'extension pendant cette exécution** (`items.get`, `items.list`, donc sous
+  `data.read`) ; sinon réponse unique `unavailable`, sans appel au noyau ni proposition créée (LN3-1). Une révision lue
+  dans une exécution précédente n'est pas servie.
+- Objet absent, supprimé ou hors accord : réponse unique `unavailable` (aucun oracle ; texte exact au seul journal).
+- Réponse : `{ id, kind, status, itemId?, pendingReason? }`. Source lisible de la proposition écrite par le courtier
+  (`sourceKind: 'extension'`, jamais par le code) ; création dans une opération de service de l'exécution.
+- **`pendingReason`** : code d'une liste fermée, sans texte (`EXTENSION_PENDING_REASONS`) : `confirmation_required`
+  (accord « Proposer des écritures » absent, extension qui relaie une IA, opération sensible), `not_read` (défense en
+  profondeur, inatteignable depuis LN3-1), `refused` (application refusée par le noyau ou le contrôle d'accès, dont une
+  transition vers un état terminé ou qui exige un commentaire). Absent quand aucun accord `data.apply` ne couvre l'objet
+  (proposition simplement en attente). Dans tous les cas, la proposition attend une personne.
+- **Écritures directes refusées** avec un message clair (`REFUSED_WRITE_CAPABILITIES` : `items.*`, `projects.*`,
+  `links.*`, `proposals.accept`, `proposals.reject`, `phases.decide`) ; jamais de suppression.
+
+**Application par politique (`data.apply`)** : seulement si l'accord `data.apply` en vigueur et dans le plafond couvre
+l'objet, si `data.write` le couvre aussi, hors des catégories confirmées (`sensitive.ts`, liste commune P3-5) et avec une
+révision de base servie ; tout refus laisse la proposition en attente. **Extension qui déclare `relaysAiOutput`** :
+`data.apply` jamais accordé ni appliqué ; accords `data.apply` retirés (motif tracé) à l'installation d'une version qui le
+déclare (LN3-2). `data.apply` avec `network.hosts` : permis (R-36), avertissement à l'inspection et à l'accord.
+
+**Exécution** (`ExtensionRunRecord`) : `trigger` `manual` | `schedule` | `panel` ; issue `completed`, `failed`, `stopped`,
+`limit`, `isolation_unavailable` ; **`appliedWrites`** (R-36) : nombre, objets touchés, origines réseau accordées pendant
+l'exécution, `null` si rien n'a été appliqué sans confirmation. Exécution planifiée seulement sous le compte qui a
+accordé, quand il est le compte actif du poste (sinon report tracé).
+
+**Méthodes de l'application** (`extensions.*`, contrôlées par K) : `inspect`, `install`, `list`, `get`, `disable`,
+`enable`, `uninstall`, `origins`, `create`, `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`,
+`isolation`, `panels`, `panelAction`.
+
+**Non réalisé** : actions de menu et encarts de tableau de bord (ADR à part s'ils sont voulus, ADRN8-11) ; accord
+propre au poste en mode équipe (EC-46 : les accords sont stockés dans l'espace) ; X4.
+
+**Limites connues** (détail dans les ADR de N) : une proposition de création sans `data.read` distingue encore un
+projet actif d'un projet clos (LN4-4) ; une extension qui relit puis écrit décide seule de l'écrasement d'une valeur
+changée avant sa relecture (ADR-N9) ; la déclaration `relaysAiOutput` est celle de l'éditeur ; un réessai crée une
+seconde proposition, le noyau ne dédoublonne pas, et si l'écriture au journal échoue après une proposition créée, le
+code reçoit un refus alors que l'effet a eu lieu (LN3-5, gardés en mémoire par la coordination, chemin non testé [H]).
