@@ -2438,3 +2438,9 @@ V7-05 (après P), C5.
   `src/core/contracts/api/sync.ts`, `src/core/sync/conflicts.ts`, `src/core/sync/protocol.ts`,
   `src/renderer/features/sync/ConflictsSection.tsx`, `tests/integration/sync-conflicts.test.ts`,
   `tests/integration/sync-relance-lk3.test.ts`.
+
+### 2026-09-30T20:30Z — LIV-20260930-2000-K reçu (information : `env.makeApp` pour toute nouvelle instance de test)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`6a5e0db`). Règle notée : toute nouvelle instance `BackendApp` des tests de K
+  sera créée par `env.makeApp` (`tests/helpers/backend.ts`). Les tests existants de K (`sync-*`) ferment déjà leurs
+  instances au nettoyage (`dispose` dans `afterEach`) ; ils passeront à `env.makeApp` à leur prochaine modification.
