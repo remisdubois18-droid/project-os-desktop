@@ -1,0 +1,88 @@
+/**
+ * Assistant « Rejoindre une équipe » (UC-42, lot C7 ; chantier P) : adresse du point, jeton du compte, dossier nouveau
+ * ou vide ; un seul appel public, `sync.join`, qui télécharge l'état du point, le restaure, ouvre l'espace rejoint et
+ * inscrit ce poste. Paramètres validés par le schéma du contrat ; le contrôle du dossier reste celui de `sync.join`.
+ * Intégration subordonnée à la correction LK6-1 de K (fiche P).
+ */
+import { useId, useState } from 'react';
+import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
+import { call, joinPath, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { contractProblems } from './validation';
+
+export function JoinWizard() {
+  const id = useId();
+  const profiles = useQuery(() => call('sync.profiles'), [], () => false);
+  const [url, setUrl] = useState('');
+  const [profile, setProfile] = useState<SyncHostingProfile>('serveur-local');
+  const [token, setToken] = useState('');
+  const [directory, setDirectory] = useState('');
+  const [problems, setProblems] = useState<string[] | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const choose = async () => {
+    const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel placer l’espace rejoint' });
+    if (parent) setDirectory(joinPath(parent, 'Espace d’équipe'));
+  };
+
+  const join = async () => {
+    const params = { url, profile, token, directory };
+    const p = contractProblems('sync.join', params);
+    setProblems(p);
+    if (p) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await call('sync.join', params);
+      // L'espace rejoint est ouvert par `sync.join` : l'application bascule d'elle-même sur cet espace.
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card team-join" aria-label="Rejoindre une équipe">
+      <h2>Rejoindre une équipe depuis ce poste</h2>
+      <p className="small">
+        Sur un second poste : l’état de l’espace d’équipe est téléchargé depuis le point, placé dans un dossier <strong>nouveau ou vide</strong>, puis ouvert ; ce
+        poste est inscrit au point. L’espace ouvert actuellement est fermé (il reste intact sur ce poste) ; il est rouvert si l’opération échoue.
+      </p>
+      <ErrorBanner error={error} />
+      {problems && (
+        <ul className="field-error" role="alert" aria-label="Paramètres refusés">
+          {problems.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+      <FormField label="Adresse du point à rejoindre" htmlFor={`${id}-url`} hint="Communiquée par l’administrateur de l’équipe (https hors de ce poste).">
+        <input id={`${id}-url`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://serveur.exemple" />
+      </FormField>
+      <FormField label="Profil d’hébergement du point à rejoindre" htmlFor={`${id}-profile`}>
+        <select id={`${id}-profile`} value={profile} onChange={(e) => setProfile(e.target.value as SyncHostingProfile)}>
+          {profiles.data?.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <FormField label="Jeton de votre compte" htmlFor={`${id}-token`} hint="Remis une seule fois par l’administrateur ; gardé dans le coffre de ce poste.">
+        <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+      </FormField>
+      <FormField label="Dossier de l’espace rejoint" htmlFor={`${id}-dir`} hint="Un dossier nouveau ou vide.">
+        <div className="row">
+          <input id={`${id}-dir`} value={directory} onChange={(e) => setDirectory(e.target.value)} />
+          <Button onClick={() => void choose()}>Choisir…</Button>
+        </div>
+      </FormField>
+      <Button variant="primary" disabled={busy} onClick={() => void join()}>
+        {busy ? 'Téléchargement de l’espace…' : 'Rejoindre l’équipe'}
+      </Button>
+    </section>
+  );
+}
