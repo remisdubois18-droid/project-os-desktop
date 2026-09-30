@@ -10,7 +10,7 @@ import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { exportPdf } from './conversions';
+import { conversionNote, exportPdf, withImportableSource } from './conversions';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -19,8 +19,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.sources': (p) => d().sources(p.methodKey, p.methodVersion, p.typeKey),
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
-    'documents.importTemplate': (p) => d().importTemplate(p),
-    'documents.inspectFile': (p) => d().inspectFile(p.sourcePath),
+    // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
+    'documents.importTemplate': (p) =>
+      withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
+    'documents.inspectFile': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => (c ? { ...d().inspectFile(sourcePath), convertedFrom: conversionNote(c) } : d().inspectFile(sourcePath))),
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
@@ -31,7 +33,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
-    'documents.importTemplateVersion': (p) => d().importTemplateVersion(p),
+    'documents.importTemplateVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
     'documents.updateTemplate': (p) => d().updateTemplate(p),
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
     'documents.validateBindings': (p) => d().validateBindingsOf(p.versionId, p.methodVersion),
@@ -42,8 +44,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
-    'documents.importFile': (p) => d().importFile(p),
-    'documents.importVersion': (p) => d().importVersion(p),
+    'documents.importFile': (p) => withImportableSource(p.sourcePath, (sourcePath) => d().importFile({ ...p, sourcePath })),
+    'documents.importVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
     'documents.syncExternal': (p) => d().syncExternal(p),
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),

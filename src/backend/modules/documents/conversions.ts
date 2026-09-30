@@ -1,8 +1,13 @@
 /**
- * Opérations du module Documents qui passent par le convertisseur facultatif (mission 4 de L) : FMT-4, export PDF d'une
- * version de document. Le résultat du convertisseur n'est jamais cru : en-tête PDF contrôlé avant toute écriture.
+ * Opérations du module Documents qui passent par le convertisseur facultatif (mission 4 de L) :
+ * - FMT-4 : export PDF d'une version de document ;
+ * - FMT-5 : import des formats binaires anciens (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) par
+ *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
+ *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { writeFileAtomic } from '../../util/files';
@@ -29,4 +34,49 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
   if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
   writeFileAtomic(p.targetPath, pdf, { failure: 'Le fichier PDF n’a pas pu être écrit à cet emplacement.' });
   return { path: p.targetPath, sha256: sha256(pdf), size: pdf.length, version: v.version, converter: converter.title };
+}
+
+/** Formats binaires anciens (FMT-5) : format OOXML produit par la conversion, filtre de LibreOffice. */
+export const LEGACY_FORMATS: Record<string, { ext: 'docx' | 'xlsx' | 'pptx'; filter: string }> = {
+  '.doc': { ext: 'docx', filter: 'docx:MS Word 2007 XML' },
+  '.dot': { ext: 'docx', filter: 'docx:MS Word 2007 XML' },
+  '.xls': { ext: 'xlsx', filter: 'xlsx:Calc MS Excel 2007 XML' },
+  '.xlt': { ext: 'xlsx', filter: 'xlsx:Calc MS Excel 2007 XML' },
+  '.xlsb': { ext: 'xlsx', filter: 'xlsx:Calc MS Excel 2007 XML' },
+  '.ppt': { ext: 'pptx', filter: 'pptx:Impress MS PowerPoint 2007 XML' },
+  '.pot': { ext: 'pptx', filter: 'pptx:Impress MS PowerPoint 2007 XML' },
+  '.pps': { ext: 'pptx', filter: 'pptx:Impress MS PowerPoint 2007 XML' },
+};
+
+/** Conversion d'un fichier binaire ancien, décrite pour la trace (description du modèle, note de version). */
+export interface LegacyConversion {
+  from: string;
+  converter: string;
+}
+
+/** Phrase de trace d'une conversion. */
+export function conversionNote(c: LegacyConversion): string {
+  return `Converti depuis « ${c.from} » par ${c.converter} : relisez la mise en forme.`;
+}
+
+/**
+ * Si `sourcePath` est un format binaire ancien, le convertit (copie isolée) en un fichier temporaire du format OOXML de
+ * la même famille, portant le même nom de base, puis appelle `fn` avec ce fichier ; sinon appelle `fn` avec le fichier
+ * d'origine. Le fichier temporaire est toujours supprimé ; l'original n'est jamais modifié.
+ */
+export async function withImportableSource<T>(sourcePath: string, fn: (path: string, conversion: LegacyConversion | null) => T | Promise<T>): Promise<T> {
+  const legacy = LEGACY_FORMATS[extname(sourcePath).toLowerCase()];
+  if (!legacy) return fn(sourcePath, null);
+  const from = basename(sourcePath);
+  const what = `Import de « ${from} » (format binaire ancien, par conversion)`;
+  const converter = await requireConverter(converterFamilyOf(sourcePath)!, what);
+  const data = await convertFile(converter.path, sourcePath, legacy.filter, what);
+  const dir = mkdtempSync(join(tmpdir(), 'project-os-converti-'));
+  try {
+    const converted = join(dir, `${basename(from, extname(from))}.${legacy.ext}`);
+    writeFileSync(converted, data);
+    return await fn(converted, { from, converter: converter.title });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

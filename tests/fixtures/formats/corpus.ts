@@ -14,6 +14,7 @@ import { excelSerial, writeXlsx } from '../imports/xlsx-builder';
 import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, odtEntries, OTP_TYPE, OTS_TYPE, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
 import { flatImage, writeFlat } from './flat-builder';
 import { POTX_MAIN, PPSX_MAIN, pptxEntries } from './pptx-builder';
+import { rtfDocument, rtfNoteBody, writeRtf } from './rtf-builder';
 
 export const CORPUS_DIR = join(__dirname);
 
@@ -330,6 +331,33 @@ export const CORPUS: readonly CorpusFile[] = [
     description: 'Texte ODF à plat : même contenu que note.odt dans un seul fichier XML (métadonnées, styles, pages maîtresses, corps), image incorporée en base64',
     identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeFlat(p, { meta: IDENTIFYING_META, content: contentXml(`${noteBody()}<text:p>${flatImage('Logo', PNG_1X1.toString('base64'))}</text:p>`) }),
+  },
+  // Mission 4 de L (FMT-5) : texte enrichi, moteur natif.
+  {
+    file: 'texte/note.rtf',
+    format: 'rtf',
+    kind: 'valid',
+    description: 'Texte enrichi dans la forme de Word : en-tête, emplacement coupé par un identifiant de révision, mise en forme dans un emplacement, tableau à ligne répétée, image, accents (\\\'hh, \\uN), bloc \\info identifiant',
+    identifying: ['Auteur', 'Dernière modification par', 'Responsable', 'Société'],
+    build: (p) => writeRtf(p),
+  },
+  {
+    file: 'texte/objet.rtf',
+    format: 'rtf',
+    kind: 'active',
+    description: 'Texte enrichi avec un objet incorporé (\\object\\objemb, données \\objdata), un objet lié mis à jour à l’ouverture et un champ INCLUDEPICTURE vers une adresse externe',
+    activeContent: [
+      'Objet incorporé (RTF, \\objemb) : il peut contenir un programme ou un autre fichier.',
+      'Objet lié (RTF, \\objautlink) : ressource externe chargée ou mise à jour à l’ouverture.',
+      'Ressource externe chargée à l’ouverture (champ INCLUDEPICTURE : http://exemple.invalid/suivi.png).',
+    ],
+    build: (p) =>
+      writeRtf(
+        p,
+        rtfDocument(
+          `${rtfNoteBody()}\n\\pard\\plain {\\object\\objemb\\objw100\\objh100{\\*\\objclass Package}{\\*\\objdata 0105000002000000}{\\result {Objet}}}\\par\n\\pard\\plain {\\object\\objautlink\\objw100\\objh100{\\*\\objclass Excel.Sheet.12}{\\*\\objdata 0105}{\\result {Lien}}}\\par\n\\pard\\plain {\\field{\\*\\fldinst {\\rtlch INCLUDEPICTURE  "http://exemple.invalid/suivi.png" \\\\* MERGEFORMATINET \\\\d }}{\\fldrslt {Image}}}\\par`,
+        ),
+      ),
   },
   {
     file: 'tableur/note.fods',

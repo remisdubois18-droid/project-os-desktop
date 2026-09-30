@@ -204,7 +204,18 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
  * des boîtes de dialogue et contrôles de l'interface ; le module refuse de toute façon ce qu'aucun adaptateur ne lit.
  */
 export function templateExtensions(declarations: readonly FormatDeclaration[] = FORMAT_DECLARATIONS, inventory: readonly InventoryFormat[] = FORMAT_INVENTORY): string[] {
+  // Formats importés seulement par conversion (mission 4, FMT-5) : exclus (modèles des packs et des extensions toujours
+  // dans un format lu nativement ; choix réversible, à revoir) ; voir `convertedTemplateExtensions`.
   return declarations
-    .filter((d) => d.module === 'documents' && d.operations.import && d.operations.generate)
+    .filter((d) => d.module === 'documents' && d.operations.import && d.operations.generate && !isConverted(d))
+    .flatMap((d) => inventory.find((f) => f.key === d.format)?.extensions ?? []);
+}
+
+const isConverted = (d: FormatDeclaration) => d.operations.import?.state === 'covered' && d.operations.import.converter === true;
+
+/** Extensions importées comme modèle **par conversion** (convertisseur facultatif du poste ; mission 4, FMT-5). */
+export function convertedTemplateExtensions(declarations: readonly FormatDeclaration[] = FORMAT_DECLARATIONS, inventory: readonly InventoryFormat[] = FORMAT_INVENTORY): string[] {
+  return declarations
+    .filter((d) => d.module === 'documents' && d.operations.import && isConverted(d))
     .flatMap((d) => inventory.find((f) => f.key === d.format)?.extensions ?? []);
 }
