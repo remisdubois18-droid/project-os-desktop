@@ -1496,3 +1496,18 @@ LibreOffice sous Linux »).
   coordination) ; verdict « vérification incomplète » : branches A à F, H, CTRL sans base commune avec l'assemblage
   (hors L).
 - **`npm run verify`** (21:49Z) : sortie 0 ; frontières conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.
+- **LIV-20260930-2210-L reçu** (21:58Z) : branchement des formats du lot R6 ; fusion de `4c2bf58`.
+
+### 2026-09-30T22:08Z — Branchement des formats du lot R6 (NOUVEAU-V7-09) : compte rendu
+
+- **Fait** : inventaire : cible « Prévisualiser » F1 de l'import pour `vcf` et `mpp` (comme le CSV) ; `IMPORTS_FORMATS_EXTRA`
+  (`src/core/imports/formats-extra.ts`, chantier R, inchangé) branché dans `src/core/formats/declarations.ts` ; attentes de
+  `tests/unit/formats-matrix.test.ts` et de l'e2e `formats.spec.ts` mises à jour (`vcf`, `mpp` : import F2, aperçu F1) ;
+  matrice régénérée. `tests/unit/formats-coordination.test.ts` passe **sans modification** (il écarte déjà les déclarations
+  du module Imports de la liste agrégée) : non modifié. `src/core/imports/formats.ts` et `formats-extra.ts` non modifiés.
+- **Vérifié** : `node scripts/controle/check-overlaps.mjs --chantier L` (22:00Z) : bloquants 0 ; verdict « vérification
+  incomplète » (branches A à F, H, CTRL sans base commune, hors L) ; `npm run verify` (22:08Z) : sortie 0 ; frontières
+  conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.
+- **Reste** : aperçu et export en XML de projet de `.mpp`/`.mpx` dans le module Documents (lecture unique de R désormais dans
+  l'assemblage, à réutiliser en lecture seule).
+
