@@ -12,7 +12,7 @@
  * révision, collision de référence), conservées et présentées au poste émetteur (C4, ADR-0013) ; seul le jeton
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,11 +60,14 @@ export interface SyncAuthority {
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
+  /** Identité du point (C7 (d)), rendue par `/v1/health`. */
+  readonly pointId: string;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
 }
 
 export class PointAuthority implements SyncAuthority {
   private chain: Promise<unknown> = Promise.resolve();
+  readonly pointId: string;
   private readonly tokensPath: string;
 
   /**
@@ -78,6 +81,14 @@ export class PointAuthority implements SyncAuthority {
     private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
   ) {
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
+    // Identité du point, tirée au premier démarrage, gardée dans son dossier (hors de l'espace) : un déménagement du
+    // dossier entier la garde (C7 (d)).
+    const idPath = join(dataDir, 'identite-du-point.json');
+    if (existsSync(idPath)) this.pointId = (JSON.parse(readFileSync(idPath, 'utf8')) as { pointId: string }).pointId;
+    else {
+      this.pointId = randomUUID();
+      writeFileSync(idPath, JSON.stringify({ pointId: this.pointId }), { mode: 0o600 });
+    }
     setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
   }
 

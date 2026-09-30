@@ -131,6 +131,37 @@ export interface SyncJournal {
   lastSeq: number | null;
 }
 
+/** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */
+export const SYNC_CONFLICT_KINDS = ['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed'] as const;
+export type SyncConflictKind = (typeof SYNC_CONFLICT_KINDS)[number];
+
+/**
+ * Conflit de synchronisation (C4) : écriture de ce poste que le point n'a pas pu appliquer telle quelle, ou écart constaté
+ * à la réception. Présenté jusqu'à son arbitrage par une personne ; les deux valeurs restent dans l'historique.
+ */
+export interface SyncConflict {
+  id: string;
+  /** Opération de ce poste en cause (journal du poste). */
+  opId: string;
+  kind: SyncConflictKind;
+  /** Libellé présenté de la sorte. */
+  kindLabel: string;
+  /** Cause dite par le point (ou constatée à la réception). */
+  message: string;
+  entityKind: string;
+  entityId: string;
+  projectId: string | null;
+  /** Champs en conflit : valeur de base (lue par l'auteur), la sienne, celle du point. */
+  fields: { key: string; base: unknown; mine: unknown; theirs: unknown }[];
+  detectedAt: string;
+  state: 'open' | 'resolved';
+  resolution: 'mine' | 'theirs' | 'manual' | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  /** Choix d'arbitrage offerts pour ce conflit (par exemple seulement « theirs » pour un droit retiré). */
+  choices: ('mine' | 'theirs' | 'manual')[];
+}
+
 export interface SyncRunResult {
   ok: boolean;
   message: string;
@@ -153,6 +184,12 @@ export const syncParams = {
   'sync.configure': z.strictObject({
     url: z.string().trim().min(1).max(500),
     profile: z.enum(SYNC_HOSTING_PROFILES),
+    /**
+     * Empreinte SHA-256 du certificat du point (64 caractères hexadécimaux), pour un certificat autosigné ou d'une
+     * autorité interne (C6 (d), sans achat, R-39). Tant que l'épinglage n'est pas livré, la fournir est refusé
+     * (`UNSUPPORTED`) plutôt qu'ignorée.
+     */
+    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,
@@ -178,6 +215,19 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
+    /** Empreinte du certificat du point (voir `sync.configure`). */
+    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+  }),
+  /** Conflits de synchronisation de ce poste (C4), ouverts par défaut, les plus récents d'abord. */
+  'sync.conflicts': z.union([noParams, z.strictObject({ state: z.enum(['open', 'resolved']).optional(), limit: z.number().int().min(1).max(500).optional() })]),
+  /**
+   * Arbitrage d'un conflit (C4) : `mine` (garder sa valeur : nouvelle écriture sur l'état actuel), `theirs` (garder la
+   * valeur du point, déjà appliquée ici), `manual` (valeurs saisies dans `values`, par clé de champ). Tracé.
+   */
+  'sync.resolveConflict': z.strictObject({
+    id: z.string().min(1).max(64),
+    choice: z.enum(['mine', 'theirs', 'manual']),
+    values: z.record(z.string().max(200), z.unknown()).optional(),
   }),
   /**
    * Envoie les opérations en attente, puis reçoit et rejoue celles du point (sous leur compte auteur). `resend` : renvoi
@@ -211,6 +261,8 @@ export interface SyncResults {
   'sync.journal': SyncJournal;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
+  'sync.conflicts': SyncConflict[];
+  'sync.resolveConflict': SyncConflict;
 }
 
 export type SyncApi = ModuleApi<typeof syncParams, SyncResults>;
