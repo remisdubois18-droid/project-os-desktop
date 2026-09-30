@@ -46,6 +46,20 @@
 - Réponse en vigueur : LIV-20260930-1845-S (option a ; STATUS.md corrigé à 09cba6d ; UTF-16 en cours chez R)
 - Historique des réponses : aucune
 
+### S-2 — Fonctions intégrées le 2026-09-30 au soir sans état dans `STATUS.md`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base c893e7b — 2026-09-30T21:49Z
+- Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
+- Question exacte : « Quel état `STATUS.md` donne-t-il à la messagerie IMAP/SMTP et au CalDAV (M), au point hébergé sur ce poste (O), à l'assistant de mise en place de l'équipe et à la révocation des jetons (P), aux rôles de projet (R7, UC-09 encore « hors rôles »), et à l'assistant appliqué à une réunion source (M) ? »
+- Contexte : LIV-20260930-2130-S demande de recopier les états de `STATUS.md` pour ces fonctions ; `STATUS.md` est inchangé depuis `09cba6d` et ne les cite pas.
+- Options : (a) la coordination inscrit ces fonctions dans `STATUS.md` et S recopie ; (b) S garde la mention « intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; non encore inscrit dans `STATUS.md` », avec l'e2e et les limites des fiches (choix réversible appliqué, à revoir).
+- Bloqué : rien.
+- Peut continuer : tout le guide.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
@@ -108,3 +122,16 @@
   images valides, 93 images, 2,56 Mo. **Reste** : relecture finale sur la dernière intégration avant la remise.
 - 2026-09-30T21:39Z : **LIV-20260930-2130-S reçu** (guide intégré par un commit écrasé dans `c893e7b`). Branche
   remise sur l'assemblage `c893e7b` sans fusion (aucune ancienne capture PNG), à pousser avec `--force-with-lease`.
+- 2026-09-30T21:58Z : **fait** (relance LIV-20260930-2130-S) : MC11-S-1 (heure de S-1 : 15:22Z, commit `2203fb9`) ;
+  MC11-S-2 (sommaire, annexe, chapitre 1 : option B exécutée une fois par le propriétaire sur Windows 10, base
+  `09cba6d` ; recette humaine non faite ; « Windows non vérifié » gardé comme dans `STATUS.md`) ; MC11-S-3 (UTF-16 avec
+  BOM lu, test d'intégration de R6 ; BE ou sans BOM refusé à l'aperçu) ; MC11-S-4 (`reduire-captures.mjs` contrôle les
+  sources puis écrit dans un dossier temporaire avant de remplacer `images/`). Nouvelles sections : messagerie, CalDAV
+  et assistant sur une réunion source (chap. 12), point sur ce poste et mise en place de l'équipe (chap. 13), rôles de
+  projet (chap. 5), tableau dans `etats.md` ; ces fonctions sont absentes de `STATUS.md` : demande S-2 (choix
+  réversible, à revoir : « intégré le 2026-09-30, non encore inscrit dans `STATUS.md` », e2e et limites des fiches ;
+  aucune mention « vérifié »). 7 captures ajoutées ; images réduites par
+  `CHROMIUM=/opt/pw-browsers/chromium node docs/guide/reduire-captures.mjs 900 0.42` : **100 images, 2,63 Mio
+  (2 761 530 octets)**. **Vérifié** : `npm run verify` sur `c893e7b` + guide, code 0 (2120 tests, 29 ignorés ; 89 e2e,
+  1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides ; `check-overlaps --chantier S` : 0
+  bloquant. **Reste** : réponse à S-2 ; relecture finale sur la dernière intégration.

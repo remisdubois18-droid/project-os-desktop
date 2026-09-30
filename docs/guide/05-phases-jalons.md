@@ -4,7 +4,8 @@ Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
 | Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
 |---|---|
-| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) ; **rôles non faits** |
+| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) ; `STATUS.md` : « hors rôles » |
+| Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | Intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; **non encore inscrit dans `STATUS.md`** (demande S-2) ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) ; coût consolidé dans les références : non fait (écart EC-55) |
@@ -26,6 +27,19 @@ portefeuille. Si la méthode donne une **durée indicative** à la phase, l’ap
 jamais l’appliquer d’office : **Utiliser la date suggérée…**, puis modifiez-la librement.
 
 ![Date suggérée retenue](images/ec38-01-date-suggeree.webp)
+
+## Rôles de projet — information seulement
+
+> Intégré le 2026-09-30, pas encore décrit dans `STATUS.md` (qui dit encore UC-09 « hors rôles » ; demande S-2).
+> Aucun parcours e2e ne produit de capture pour cette fonction.
+
+Dans le Studio, onglet **Phases** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
+de projet », « Sponsor »). Chaque phase peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
+projet, onglet **Phases et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
+la phase rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
+
+Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Les droits relèvent des comptes et
+rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, seul un administrateur les attribue.
 
 ## Décider un jalon
 
