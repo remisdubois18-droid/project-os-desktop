@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { buildMatrix, cellLabel, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
 import { FAMILY_LABELS, FIDELITY_LABELS, FORMAT_FAMILIES, FORMAT_MODULES, FORMAT_OPERATIONS, OPERATION_LABELS, type Fidelity, type FormatFamily } from '../../../core/formats/types';
 import { Badge, FormField } from '../../components/ui';
+import { ConverterStatusBlock } from './ExportPdfAction';
 
 const TONES: Record<CellState, string> = {
   covered: 'success',
@@ -49,6 +50,7 @@ export function FormatsPage() {
           </p>
         </div>
       </header>
+      <ConverterStatusBlock />
       <div className="documents-block">
         <p className="small">
           Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}. {coveredRows.length} format(s) pris en charge sur{' '}

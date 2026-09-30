@@ -9,6 +9,8 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
+import { converterStatus } from './converter';
+import { exportPdf } from './conversions';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -25,6 +27,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.copyTemplate': (p) => d().copyTemplate(p),
     'documents.exportTemplateFile': (p) => d().exportTemplateFile(p),
     'documents.exportView': (p) => exportView(ctx, p),
+    'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
+    'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.importTemplateVersion': (p) => d().importTemplateVersion(p),
