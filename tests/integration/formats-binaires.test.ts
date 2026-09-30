@@ -4,7 +4,7 @@
  * « convertit » en recopiant un fichier OOXML renommé (jamais une conversion réelle) ; la chaîne du produit est prouvée
  * (copie isolée, contrôle du fichier converti par l'adaptateur, trace, refus sans convertisseur).
  */
-import { copyFileSync, existsSync, mkdtempSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -79,6 +79,23 @@ describe.each(CASES)('$name (convertisseur simulé)', (k) => {
     if (k.generate) {
       const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Généré' });
       expect(g.version.absolutePath.endsWith(k.out)).toBe(true);
+    }
+  });
+});
+
+describe('FMT-5 : dossiers temporaires de la conversion (MC10-L-5)', () => {
+  it('import réussi ou refusé : aucun dossier de conversion ni fichier converti laissé dans le dossier temporaire', async () => {
+    const temp = mkdtempSync(join(env.root, 'tmp-'));
+    const previous = process.env['TMPDIR'];
+    process.env['TMPDIR'] = temp;
+    try {
+      await app.call('documents.importTemplate', { sourcePath: legacyFile('texte/note.docx', 'note.doc'), name: 'Ancien' });
+      await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: legacyFile('tableur/note.xlsx', 'note.xls'), title: 'Classeur' });
+      await expect(app.call('documents.importTemplate', { sourcePath: legacyFile('texte/note.odt', 'faux.ppt'), name: 'Faux' })).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(readdirSync(temp)).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env['TMPDIR'];
+      else process.env['TMPDIR'] = previous;
     }
   });
 });

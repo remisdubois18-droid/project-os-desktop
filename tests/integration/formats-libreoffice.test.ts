@@ -13,7 +13,8 @@
  * dans Word, Excel, PowerPoint ou LibreOffice sous Windows : aucune ligne de la matrice n'est passée à « vérifié » sur ce
  * seul essai (« ouvert par LibreOffice sous Linux »).
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
@@ -21,7 +22,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { readerFor } from '../../src/backend/modules/documents/readers';
-import { conversionArgs, CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
+import { conversionArgs, CONVERTER_ENV, converterStatus, convertFile, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { RenderModel } from '../../src/core/documents/wordml';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -181,6 +182,36 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     const odg = lo(join(CORPUS_DIR, 'pieces/processus.vsdx'), 'odg').out;
     expect(readerFor(odg)!.paragraphs(odg)).toEqual(expect.arrayContaining(['Demande', 'Mise en service']));
   }, 300_000);
+});
+
+describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le profil jetable du produit (MC10-L-3)', () => {
+  it('image liée par HTTP (serveur local) : deux requêtes sans le profil du produit, aucune avec lui', async () => {
+    let hits = 0;
+    const server = createServer((_q, r) => {
+      hits++;
+      r.writeHead(200, { 'content-type': 'image/png' });
+      r.end(Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex'));
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const linked = join(dir, 'image-liee.fodt');
+      writeFileSync(
+        linked,
+        `<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>Image <draw:frame svg:width="1cm" svg:height="1cm"><draw:image xlink:href="http://127.0.0.1:${port}/suivi.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p></office:text></office:body></office:document>`,
+      );
+      // Témoin : profil neuf de LibreOffice (réglages par défaut) : l'image est chargée.
+      const plainOut = mkdtempSync(join(dir, 'reseau-'));
+      await new Promise<void>((r) => spawn(soffice, [`-env:UserInstallation=file://${join(plainOut, 'profil')}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' }).on('close', () => r()));
+      expect(hits).toBeGreaterThan(0);
+      hits = 0;
+      const pdf = await convertFile(soffice, linked, 'pdf', 'Essai réseau');
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      expect(hits).toBe(0);
+    } finally {
+      server.close();
+    }
+  }, 180_000);
 });
 
 describe('LibreOffice : état de l’essai', () => {
