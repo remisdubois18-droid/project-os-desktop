@@ -1,0 +1,23 @@
+# Point de synchronisation Project OS — exemple de composition (chantier O, UC-42, lot C6).
+# EXEMPLE NON VÉRIFIÉ dans un moteur de conteneurs réel. Aucun fournisseur imposé ; aucune image publiée par le projet.
+# Premier démarrage : ajouter POS_SYNC_ARCHIVE (archive .posbackup de l'espace d'équipe, montée en lecture seule),
+# puis la retirer une fois l'espace du point créé.
+services:
+  point:
+    build:
+      context: ../..
+      dockerfile: deploy/point/Containerfile
+    image: project-os-point:local
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    env_file:
+      - ./point.env            # POS_SYNC_TOKEN=… (droits 600, hors du dépôt)
+    volumes:
+      - point-data:/data
+      - ./certs:/certs:ro      # point.crt et point.key (autosigné : scripts de ce dossier)
+      # - ./etat-initial.posbackup:/init/etat-initial.posbackup:ro
+    # environment:
+    #   POS_SYNC_ARCHIVE: /init/etat-initial.posbackup
+volumes:
+  point-data:
