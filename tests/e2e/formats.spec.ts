@@ -104,7 +104,9 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const odt = page.locator('tr[data-format="odt"][data-module="documents"]');
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
-  await expect(page.locator('tr[data-format="wordxml"] td[data-operation="import"]')).toHaveText('à faire (cible F1)');
+  await expect(page.locator('tr[data-format="one"] td[data-operation="import"]')).toHaveText('à faire (cible F1)');
+  // Mission 4 (FMT-6) : formats importés comme pièce, texte lu.
+  await expect(page.locator('tr[data-format="wordxml"] td[data-operation="preview"]')).toHaveText('couvert F1');
   // Mission 4 : texte enrichi natif ; binaires anciens par conversion (convertisseur facultatif).
   await expect(page.locator('tr[data-format="rtf"] td[data-operation="generate"]')).toHaveText('couvert F3');
   await expect(page.locator('tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
@@ -115,8 +117,9 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
   // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur,
-  // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt).
-  await expect(page.locator('tbody tr')).toHaveCount(30);
+  // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt), formats importés comme pièce
+  // (XML Word 2003, message, dessin, formule, diagramme).
+  await expect(page.locator('tbody tr')).toHaveCount(35);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });

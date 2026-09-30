@@ -27,7 +27,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | à faire (cible F2) | FMT-5 |
 | Texte enrichi | `.rtf` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-5 |
 | Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| XML Word 2003 | `.xml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| XML Word 2003 | `.xml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
 ## Tableur
 
@@ -63,13 +63,13 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-6 |
+| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | **couvert F1** [cible F2] | **couvert F1** [cible F2] | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Formules
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Formule ODF | `.odf` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Formule ODF | `.odf` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
 ## Base de données
 
@@ -82,7 +82,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Message électronique — import comme pièce | `.msg`, `.eml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Message électronique — import comme pièce | `.msg`, `.eml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
 ## Agenda et contacts
 
@@ -108,7 +108,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Diagramme — import comme pièce ; export du graphe des dépendances | `.vsdx`, `.vsd` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F2) | FMT-6 |
+| Diagramme — import comme pièce ; export du graphe des dépendances | `.vsdx`, `.vsd` | Documents (chantier L) | **couvert F1** | **couvert F1** [cible F3] | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Notes (produit à part)
 
@@ -233,6 +233,13 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Type d’un paquet OOXML : celui de sa partie principale, lu dans son `Override` de `[Content_Types].xml`, sinon dans le `Default` de son extension (règle de l’OPC) ; une variante avec macros (.docm, .xlsm, .pptm) exige un type principal « macroEnabled », un classeur ou une présentation sans macros un type principal sans macros.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).
+
+### XML Word 2003 (.xml) — Documents
+
+- Importer : couvert F1 — document XML Word 2003 (racine `w:wordDocument`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:wordxml:import`)
+- Prévisualiser : couvert F1 — texte des paragraphes du corps (tabulations et sauts de ligne compris) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:wordxml:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+- Limite : Un fichier `.xml` qui n’est pas un document Word 2003 est refusé à l’aperçu avec une explication (importé sans texte cherchable).
 
 ### Classeur Excel (.xlsx) — Import de projets
 
@@ -490,6 +497,27 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
 
+### Dessin ODF (.odg, .otg, .fodg) — Documents
+
+- Importer : couvert F1 — dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:import`)
+- Prévisualiser : couvert F1 — texte de chaque page (cadres, formes, tableaux) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+- Limite : Export (copie, PDF) : à faire.
+
+### Formule ODF (.odf) — Documents
+
+- Importer : couvert F1 — formule ODF importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odf:import`)
+- Prévisualiser : couvert F1 — texte de la formule (annotation StarMath, sinon texte des éléments MathML) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odf:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+
+### Message électronique (.msg, .eml) — Documents
+
+- Importer : couvert F1 — message électronique `.eml` (MIME) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:import`)
+- Prévisualiser : couvert F1 — expéditeur, destinataires, date, objet, texte du message (`text/plain`, sinon HTML réduit à son texte) et liste des pièces jointes — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+- Limite : `.msg` (format binaire d’Outlook) : à faire (importé comme pièce, sans texte cherchable ni aperçu).
+- Limite : Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; 16 niveaux de parties imbriquées et 1 000 parties au plus.
+
 ### Agenda (iCalendar) (.ics) — Connecteurs
 
 - Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
@@ -502,3 +530,10 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; effet non vérifié ici), délai de 120 s, taille du résultat bornée à 50 Mo.
 - Limite : Conversion réelle non vérifiée dans l’environnement de développement (LibreOffice sans Writer, Calc ni Impress) : chaîne prouvée avec un convertisseur simulé ; fidélité réelle à vérifier en recette.
 - Limite : Aperçu fidèle par le PDF (lecteur PDF de Chromium) : à faire.
+
+### Diagramme (.vsdx, .vsd) — Documents
+
+- Importer : couvert F1 — diagramme Visio `.vsdx` importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:import`)
+- Prévisualiser : couvert F1 — texte des formes de chaque page — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:preview`)
+- Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+- Limite : `.vsd` (binaire) : à faire ; aperçu fidèle et export du graphe des dépendances : à faire.

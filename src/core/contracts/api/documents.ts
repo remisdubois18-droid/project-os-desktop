@@ -616,6 +616,11 @@ export const documentsParams = {
   'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema }), z.strictObject({ documentId: idSchema })]),
   /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
   'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * Aperçu du texte d'une version de document (mission 4 de L ; dernière version par défaut) : paragraphes lus par
+   * l'adaptateur du format ou par un lecteur en lecture seule (formats importés comme pièce, FMT-6). Lecture seule.
+   */
+  'documents.previewFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
@@ -665,6 +670,7 @@ export interface DocumentsResults {
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
   'documents.pathToOpen': { path: string; readOnly: boolean };
+  'documents.previewFile': { version: number; fileName: string; paragraphs: string[] };
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
