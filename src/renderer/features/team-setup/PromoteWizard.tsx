@@ -306,21 +306,26 @@ export function PromoteWizard() {
             <p data-testid="team-station-state">
               Jeton : {TOKEN_LABELS[s.token]}. Inscription : {NODE_LABELS[s.node.state]}.
             </p>
-            {s.token !== 'unavailable' && (
-              <>
-                <FormField label="Jeton du compte de ce poste" htmlFor={`${id}-own`} hint="Le jeton émis pour votre compte à l’étape 4 ; gardé dans le coffre de ce poste seulement.">
-                  <input id={`${id}-own`} type="password" autoComplete="off" value={ownToken} onChange={(e) => setOwnToken(e.target.value)} />
-                </FormField>
-                <div className="row">
-                  <Button disabled={busy} onClick={saveOwnToken}>
-                    Enregistrer le jeton sur ce poste
-                  </Button>
-                  <Button variant="primary" disabled={busy || s.token !== 'ok' || s.node.state === 'registered'} onClick={() => void run(() => call('sync.register'))}>
-                    Inscrire ce poste au point
-                  </Button>
-                </div>
-              </>
-            )}
+            {/* Champ toujours rendu (MC12-P-1) : désactivé, avec la raison, quand le coffre du poste est indisponible. */}
+            <FormField
+              label="Jeton du compte de ce poste"
+              htmlFor={`${id}-own`}
+              hint={
+                s.token === 'unavailable'
+                  ? 'Coffre du poste indisponible : le jeton ne peut pas être enregistré sur ce poste (jamais en clair).'
+                  : 'Le jeton émis pour votre compte à l’étape 4 ; gardé dans le coffre de ce poste seulement.'
+              }
+            >
+              <input id={`${id}-own`} type="password" autoComplete="off" disabled={s.token === 'unavailable'} value={ownToken} onChange={(e) => setOwnToken(e.target.value)} />
+            </FormField>
+            <div className="row">
+              <Button disabled={busy || s.token === 'unavailable'} onClick={saveOwnToken}>
+                Enregistrer le jeton sur ce poste
+              </Button>
+              <Button variant="primary" disabled={busy || s.token !== 'ok' || s.node.state === 'registered'} onClick={() => void run(() => call('sync.register'))}>
+                Inscrire ce poste au point
+              </Button>
+            </div>
           </>
         )}
       </Step>

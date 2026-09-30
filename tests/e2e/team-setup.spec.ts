@@ -129,7 +129,8 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Champs de jeton jamais affichés en clair (MC10-P-5).
   await expect(tokens.getByLabel('Jeton d’amorçage du point')).toHaveAttribute('type', 'password');
   const own = step(page, 5).getByLabel('Jeton du compte de ce poste');
-  if ((await own.count()) > 0) await expect(own).toHaveAttribute('type', 'password');
+  // Toujours rendu, même sans coffre (MC12-P-1) : type contrôlé sans condition.
+  await expect(own).toHaveAttribute('type', 'password');
   await tokens.getByLabel('Jeton d’amorçage du point').fill(BOOTSTRAP);
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const dialog = page.getByRole('dialog', { name: 'Jeton du compte Bob' });
@@ -160,6 +161,8 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
 
   // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);
+  if ((await page.getByTestId('team-station-state').textContent())?.includes('coffre du poste indisponible')) await expect(own).toBeDisabled();
+  else await expect(own).toBeEnabled();
   await expect(page.getByTestId('team-files-limit')).toContainText('les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore');
   await step(page, 6).getByRole('button', { name: 'Ouvrir « Point de synchronisation »' }).click();
   await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
@@ -174,7 +177,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
   await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton : au moins 24 caractères');
   await expect(join_.getByLabel('Jeton de votre compte')).toHaveAttribute('type', 'password');
-  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Dossier où placer l’espace : obligatoire');
+  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Dossier où placer l’espace rejoint : obligatoire');
   const busy = join(s.root, 'dossier-occupe');
   mkdirSync(busy);
   writeFileSync(join(busy, 'fichier.txt'), 'x');
