@@ -83,7 +83,21 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await nav(page, 'Mise en place de l’équipe');
   await expect(page.getByTestId('team-access-state')).toHaveText('Espace d’équipe. Compte sur ce poste : Camille Test. Comptes actifs : 2.');
   await expect(step(page, 4)).toContainText('Disponible quand l’adresse du point est enregistrée');
-  await expect(page.getByTestId('team-hosting-pending')).toBeVisible();
+  // Lancement d'un point sur ce poste : renvoi à l'écran de O quand sa section `hosting` est déclarée (assemblage),
+  // sinon message d'attente (ADR-P1 point 3). Aucun bouton « Démarrer » chez P.
+  // Section de O (clé `hosting`, libellé « Point sur ce poste » sur sa branche) : son entrée dans le menu décide du cas.
+  const hostingNav = page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Point sur ce poste', exact: true });
+  const hostingButton = step(page, 3).getByRole('button', { name: 'Ouvrir l’hébergement du point' });
+  const withHosting = (await hostingNav.count()) > 0;
+  if (withHosting) {
+    await expect(page.getByTestId('team-hosting-pending')).toHaveCount(0);
+    await hostingButton.click();
+    await expect(hostingNav).toHaveAttribute('aria-current', 'page');
+    await nav(page, 'Mise en place de l’équipe');
+  } else {
+    await expect(page.getByTestId('team-hosting-pending')).toBeVisible();
+    await expect(hostingButton).toHaveCount(0);
+  }
 
   // État initial du point : une sauvegarde de l'espace d'équipe, faite par l'assistant.
   const archive = join(s.root, 'etat-initial.posbackup');
