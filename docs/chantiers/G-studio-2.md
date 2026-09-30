@@ -298,6 +298,10 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   `origin/claude/cool-curie-c6snmd` (`03da945`), revue `revues/2026-09-29-levee-relance3-mission2-G.md` lue.
 - 2026-09-29 — G : relance 4 — LG3-1 à LG3-5 et LG3-7 traités ; `npm run verify` vert sur la base `03da945` (153
   fichiers / 1813 tests Vitest, 71 parcours e2e), `npm run licenses` vert.
+- 2026-09-29 23:45 — G : **LIV-20260929-2345-G reçu** (relance 4 intégrée ; relance 5). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`95d065a`), revue `revues/2026-09-29-levee-relance4-mission2-G.md` lue.
+- 2026-09-29 — G : relance 5 — LG4-1, LG4-2, LG4-4 traités ; `npm run verify` vert sur la base `95d065a` (155 fichiers /
+  1842 tests Vitest, 72 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c1e08b1` (documentation seule).
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
@@ -361,6 +365,11 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
   réessai suit l'ordre du pack) ; chaque refus est expliqué et aucun champ sans rapport n'est testé.
 - (LG3-3) Les champs copiés sont ceux encore placés dans une section (formulaire) ou encore cités par une transition
   gardée (workflow), avec les champs dont dépendent leurs formules : aucune copie orpheline.
+  Un champ du pack ni placé ni nécessaire à une formule placée (pack modifié à la main) est ignoré, avec une note
+  (LG4-4) ; une section non créée dit si ses champs sont déjà placés, non insérés, ou les deux (LG4-1).
+- (LG4-3, information) Compléter un workflow : le réessai des transitions retirées double environ le coût (de l'ordre
+  d'une seconde pour 120 transitions toutes en désaccord sur 10 types) ; le calcul est refait à chaque choix dans
+  l'écran d'insertion.
 - (M2-G-5) Deux champs calculés de même clé sont réutilisés même si leurs formules diffèrent (la formule du brouillon
   est gardée).
 - (M2-G-6) L'empreinte couvre l'enveloppe mais n'authentifie personne : un tiers peut produire un pack cohérent sous
@@ -458,3 +467,18 @@ attendu : retirer d'un coup toutes les transitions en désaccord (au lieu d'une 
 puisque le réessai remet celles qui peuvent l'être ; le retrait par ronde n'est plus qu'une économie de calcul.
 
 Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
+
+## Compte rendu de la relance 5 de la mission 2 (2026-09-29)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| LG4-1 | Levé : section mixte → « ses champs sont déjà placés ou ne sont pas insérés » (comparaison avec `section.fields`) | test « section mixte » |
+| LG4-2 | Levé : la note « Champ « Livrable lié » non inséré … » est attendue dans le test E11a ; MG20 **détectée** | test E11a |
+| LG4-4 | Fait (facultatif) : « Champ « … » du pack non placé dans une section : ignoré. » | test « non placé » |
+| LG4-3 | Information (coût) : écrite dans les limites | cette fiche |
+
+Mutations rejouées par script : MG20, message de la section mixte (LG4-1), note du champ non placé (LG4-4) :
+**détectées**.
+
+Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
+
