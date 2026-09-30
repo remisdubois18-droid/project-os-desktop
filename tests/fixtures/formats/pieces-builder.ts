@@ -147,3 +147,41 @@ export function writeMsg(path: string): string {
     ),
   );
 }
+
+/** Planning MPX (en-tête, ordre des dates, titre, ressource, tâches), dans la forme de l'essai de l'import (chantier R). */
+export function writeMpx(path: string): string {
+  return put(
+    path,
+    Buffer.from(
+      [
+        'MPX,Microsoft Project for Windows,4.0,ANSI',
+        '12,1,0,8:00,/,:,am,pm,0,0',
+        '30,Refonte intranet',
+        '40,Nom,Initiales',
+        '41,1,2',
+        '50,Camille Martin,CM',
+        '60,Nom,Début,Fin,Noms des ressources',
+        '61,1,50,51,72',
+        '70,Étude préalable,16/10/26 08:00,22/10/26 17:00,Camille Martin',
+        '70,Recette,02/11/26,06/11/26,',
+        '',
+      ].join('\r\n'),
+      'latin1',
+    ),
+  );
+}
+
+/** XML de projet (MSPDI) enregistré en `.xml`. */
+export function writeMspdi(path: string): string {
+  return put(
+    path,
+    `<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project"><Name>refonte.xml</Name><Title>Refonte intranet</Title>
+<Tasks><Task><UID>0</UID><ID>0</ID><Name>Refonte</Name></Task>
+<Task><UID>1</UID><ID>1</ID><Name>Étude préalable</Name><Start>2026-10-16T08:00:00</Start><Finish>2026-10-22T17:00:00</Finish></Task>
+<Task><UID>2</UID><ID>2</ID><Name>Recette</Name><Start>2026-11-02T08:00:00</Start><Finish>2026-11-06T17:00:00</Finish>
+<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type></PredecessorLink></Task></Tasks>
+<Resources><Resource><UID>1</UID><ID>1</ID><Name>Camille Martin</Name></Resource></Resources>
+<Assignments><Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment></Assignments></Project>`,
+  );
+}
