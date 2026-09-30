@@ -856,9 +856,10 @@ export class SyncService {
               this.recordDivergences(r.id, r.refs);
             } else {
               refused += 1;
-              const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: 'CONFLICT', message: 'Opération déjà refusée par le point.' };
+              // Refus d'origine rendu à l'identique à une reprise (doublon), conflit compris (revue MC10-K-3).
+              const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
-              if (r.status === 'refused' && r.conflict) this.recordConflict(r.id, op.account_id, r.message, r.conflict);
+              if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) this.recordConflict(r.id, op.account_id, error.message, r.conflict);
             }
           }
         });
@@ -1091,7 +1092,7 @@ export class SyncService {
   }
 
   /** Arbitrage enregistré (qui, quand, choix) ; les écritures éventuelles ont déjà été faites et journalisées. */
-  markResolved(id: string, choice: 'mine' | 'theirs' | 'manual'): SyncConflict {
+  markResolved(id: string, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge'): SyncConflict {
     this.s.tx(() =>
       this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND state = 'open'`, choice, this.s.actor.name, new Date().toISOString(), id),
     );
@@ -1294,7 +1295,7 @@ interface ConflictRow {
   account_id: string | null;
   detected_at: string;
   state: 'open' | 'resolved';
-  resolution: 'mine' | 'theirs' | 'manual' | null;
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
   resolved_by: string | null;
   resolved_at: string | null;
 }
@@ -1304,10 +1305,11 @@ const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
   'same-field': ['mine', 'theirs', 'manual'],
   'deleted-modified': ['mine', 'theirs'],
   'transition-invalid': ['mine', 'theirs'],
-  reference: ['theirs'],
-  'project-code': ['manual', 'theirs'],
-  'document-version': ['theirs'],
-  'right-removed': ['theirs'],
+  // Aucun réalignement possible depuis ce poste (revue MC10-K-4) : « prendre acte », jamais « garder celle du point ».
+  reference: ['acknowledge'],
+  'project-code': ['manual', 'acknowledge'],
+  'document-version': ['acknowledge'],
+  'right-removed': ['acknowledge'],
 };
 
 function toConflict(r: ConflictRow): SyncConflict {

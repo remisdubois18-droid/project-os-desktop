@@ -700,3 +700,26 @@ describe('contrat seul de la vague 7 (C4, C6 (d), C7 (d))', () => {
     expect(new PointAuthority(s.p, join(root, 'point')).pointId).toBe(health.pointId);
   });
 });
+
+describe('messages annoncés (revue MC10-K, mineurs : LK6-b2, LK6-4)', () => {
+  it('LK6-b2 : une synchronisation qui passe des opérations « autre nœud » le dit, avec le libellé exact', async () => {
+    const s = await setup();
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Sous un autre nœud' });
+    s.b.requireSession().db.run(`UPDATE sync_ops SET node = 'noeud-d-une-autre-copie' WHERE state = 'pending'`);
+    const run = await s.b.call('sync.syncNow');
+    expect(run.message).toMatch(/1 saisie\(s\) sous un autre nœud, gardée\(s\) ici \(à renvoyer depuis le journal\)/);
+    expect((await s.b.call('sync.journal')).entries.find((e) => e.reason === 'old-node')!.reasonLabel).toBe(
+      'saisie sous un autre nœud (poste réinscrit, ou copie de cet espace dans un autre dossier) : jamais renvoyée en silence',
+    );
+  });
+
+  it('LK6-4 : inscription impossible à la fin de `sync.join` : l’espace rejoint est ouvert et le message le dit', async () => {
+    const s = await setup({ withB: false });
+    const r = await relay(s.url, (m, p) => (m === 'POST' && p === '/v1/register' ? 'before' : null));
+    const dir = join(root, 'espaces', 'B-relais');
+    await expect(s.b.call('sync.join', { url: `http://127.0.0.1:${r.port}`, profile: 'poste', token: s.louToken, directory: dir })).rejects.toMatchObject({
+      message: expect.stringMatching(/L’espace rejoint a été créé et ouvert \(.*\) mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »\./),
+    });
+    expect(s.b.requireSession().info.directory).toBe(dir);
+  });
+});

@@ -101,9 +101,11 @@ export function analyzeUpdate(
     return !sameValue(theirs, c.before) && !sameValue(theirs, c.after);
   });
   if (clashes.length) {
+    // Toute l'opération est présentée (revue MC10-K-2) : les clés en conflit **et** les autres clés changées par l'auteur
+    // (celles-ci ne sont jamais perdues ni appliquées à moitié en silence ; l'arbitrage décide de l'ensemble).
     return {
       kind: 'conflict',
-      detail: { kind: 'same-field', entityKind: 'item', entityId: params.id, projectId: item.projectId, fields: clashes.map((c) => ({ key: c.key, base: c.before ?? null, mine: c.after ?? null, theirs: currentValue(item, c.key) ?? null })) },
+      detail: { kind: 'same-field', entityKind: 'item', entityId: params.id, projectId: item.projectId, fields: changed.map((c) => ({ key: c.key, base: c.before ?? null, mine: c.after ?? null, theirs: currentValue(item, c.key) ?? null })) },
     };
   }
   return { kind: 'apply', params: reduced(item.rev), merged: true };

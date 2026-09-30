@@ -155,11 +155,14 @@ export interface SyncConflict {
   fields: { key: string; base: unknown; mine: unknown; theirs: unknown }[];
   detectedAt: string;
   state: 'open' | 'resolved';
-  resolution: 'mine' | 'theirs' | 'manual' | null;
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
   resolvedBy: string | null;
   resolvedAt: string | null;
-  /** Choix d'arbitrage offerts pour ce conflit (par exemple seulement « theirs » pour un droit retiré). */
-  choices: ('mine' | 'theirs' | 'manual')[];
+  /**
+   * Choix d'arbitrage offerts. `theirs` n'est offert que s'il réaligne vraiment ce poste sur le point ; sinon
+   * `acknowledge` (« prendre acte ») : la valeur de ce poste y reste, **non synchronisée**, et c'est dit (revue MC10-K-4).
+   */
+  choices: ('mine' | 'theirs' | 'manual' | 'acknowledge')[];
 }
 
 export interface SyncRunResult {
@@ -236,7 +239,7 @@ export const syncParams = {
    */
   'sync.resolveConflict': z.strictObject({
     id: z.string().min(1).max(64),
-    choice: z.enum(['mine', 'theirs', 'manual']),
+    choice: z.enum(['mine', 'theirs', 'manual', 'acknowledge']),
     values: z.record(z.string().max(200), z.unknown()).optional(),
   }),
   /**

@@ -95,7 +95,17 @@ const refsSchema = z.record(z.string(), z.string()).optional();
 export type PushOutcome =
   | { id: string; status: 'applied'; seq: number; refs?: Record<string, string> | undefined }
   /** Déjà reçue (même identifiant) : jamais rejouée une seconde fois (revue P31-10) ; son résultat d'origine est rendu. */
-  | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused'; refs?: Record<string, string> | undefined }
+  | {
+      id: string;
+      status: 'duplicate';
+      seq: number | null;
+      original: 'applied' | 'refused';
+      refs?: Record<string, string> | undefined;
+      /** Refus d'origine rendu à l'identique (conflit compris) à une reprise (revue MC10-K-3). */
+      code?: string | undefined;
+      message?: string | undefined;
+      conflict?: ConflictDetail | undefined;
+    }
   | { id: string; status: 'refused'; code: string; message: string; conflict?: ConflictDetail | undefined }
   /**
    * Non traitée pour l'instant, **sans trace au point** (revue LK3-2) : heure de l'opération en avance sur l'heure du
@@ -113,7 +123,16 @@ export const pushResponseSchema = z.strictObject({
   results: z.array(
     z.union([
       z.strictObject({ id, status: z.literal('applied'), seq: z.number().int(), refs: refsSchema }),
-      z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']), refs: refsSchema }),
+      z.strictObject({
+        id,
+        status: z.literal('duplicate'),
+        seq: z.number().int().nullable(),
+        original: z.enum(['applied', 'refused']),
+        refs: refsSchema,
+        code: z.string().max(40).optional(),
+        message: z.string().max(4000).optional(),
+        conflict: conflictDetailSchema.optional(),
+      }),
       z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000), conflict: conflictDetailSchema.optional() }),
       z.strictObject({ id, status: z.literal('retry'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
