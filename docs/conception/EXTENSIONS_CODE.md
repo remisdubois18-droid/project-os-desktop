@@ -167,7 +167,7 @@ Windows.
 **État au 2026-09-28** : X1 et X2 intégrés (`ecedcf3`) ; X3, partie 1 (écritures en propositions de création, fichiers
 choisis, hôtes réseau, plafond des accords) intégrée (`27098fa`, mission 2 du chantier N) ; X3, partie 2 et X4 à venir.
 
-**État au 2026-09-30** : X3, partie 2 intégrée (mission 3 de N ; section 2) ; **X4 à venir** (non lancé). L'installateur
+**État au 2026-09-30** : X3, partie 2 intégrée (mission 3 de N ; section 2) ; **X4 non fait** : revue indépendante faite (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, satisfait sous réserves sous Linux), essai d'évasion par code natif (X4-1) à faire par N. L'installateur
 de recette 0.7.0 contient ce code ; l'exécution d'une extension à code y échoue explicitement sous Windows (plateforme
 non activée) ; les extensions déclaratives restent utilisables.
 

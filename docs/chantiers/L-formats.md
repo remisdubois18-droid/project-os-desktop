@@ -413,7 +413,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-12 — Purge des aperçus fidèles à la fermeture de l'espace (MC10-L-1)
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20260930-2130-L : faite par la coordination, `6159cfa` : `WorkspaceSession.close()` appelle `dispose()` de chaque service, chacun dans son `try` ; test de L ajouté)
 - Répondant attendu : coordination (`src/backend/workspace/session.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
@@ -1476,4 +1476,38 @@ LibreOffice sous Linux »).
 - **Information du relecteur**, telle quelle : le LibreOffice du conteneur de la revue n'a que le noyau (essai ignoré :
   1 réussi, 18 ignorés) ; avec un LibreOffice 24.2.7 complet, 19/19. Chez L (LibreOffice 24.2.7 complet) : 21/21
   après l'ajout des essais « dessins » et « aucun réseau ».
+- **LIV-20260930-2130-L reçu** (21:38Z) : `c490e2d` intégré (levée) ; relance MC11-L-1 à MC11-L-3 ; L-12 faite ; fusion de `c893e7b`.
+
+### 2026-09-30 — Relance MC11 : compte rendu
+
+- **MC11-L-1** : `taskkill` lancé par son chemin absolu (`%SystemRoot%\System32\taskkill.exe`, jamais le `PATH`), avec
+  un écouteur `error` (repli : arrêt du seul processus lancé) ; aucune exception non rattrapée possible.
+- **MC11-L-2** : essais ajoutés : petit-enfant du convertisseur (mode `hang-child` du convertisseur simulé, comme
+  `soffice.bin`) arrêté au délai ; deux `PreviewStore` → deux dossiers distincts ; e2e : dossier des aperçus retiré après
+  la fermeture de l'application ; L-12 : dossier des aperçus retiré par `workspace.close`. Mutations rejouées : LM1 (arrêt
+  du seul processus) et LM3 (dossier commun) **détectées**.
+- **MC11-L-3** : limite commune : « conversion témoin par famille (texte, classeur, présentation, dessin) ».
+- **À regarder à la recette Windows (MC10-L-2)** : lancer un export PDF sur un document qui bloque LibreOffice (ou avec
+  un délai abaissé) ; au délai, le message « la conversion n'a pas abouti dans le délai » s'affiche, aucun `soffice.exe`
+  ni `soffice.bin` ne reste dans le gestionnaire des tâches, le dossier `project-os-conversion-*` du dossier temporaire
+  est retiré (ou laissé sans empêcher le message) ; `taskkill.exe` trouvé sous `%SystemRoot%\System32`.
+- **Contrôle des chevauchements** (21:41Z, `node scripts/controle/check-overlaps.mjs --chantier L`) : sortie 0 ;
+  bloquants nouveaux 0, déjà connus 0 ; 9 « à examiner » (UC-06, 16, 23 à 28, 40 partagés sans découpage au registre :
+  coordination) ; verdict « vérification incomplète » : branches A à F, H, CTRL sans base commune avec l'assemblage
+  (hors L).
+- **`npm run verify`** (21:49Z) : sortie 0 ; frontières conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.
+- **LIV-20260930-2210-L reçu** (21:58Z) : branchement des formats du lot R6 ; fusion de `4c2bf58`.
+
+### 2026-09-30T22:08Z — Branchement des formats du lot R6 (NOUVEAU-V7-09) : compte rendu
+
+- **Fait** : inventaire : cible « Prévisualiser » F1 de l'import pour `vcf` et `mpp` (comme le CSV) ; `IMPORTS_FORMATS_EXTRA`
+  (`src/core/imports/formats-extra.ts`, chantier R, inchangé) branché dans `src/core/formats/declarations.ts` ; attentes de
+  `tests/unit/formats-matrix.test.ts` et de l'e2e `formats.spec.ts` mises à jour (`vcf`, `mpp` : import F2, aperçu F1) ;
+  matrice régénérée. `tests/unit/formats-coordination.test.ts` passe **sans modification** (il écarte déjà les déclarations
+  du module Imports de la liste agrégée) : non modifié. `src/core/imports/formats.ts` et `formats-extra.ts` non modifiés.
+- **Vérifié** : `node scripts/controle/check-overlaps.mjs --chantier L` (22:00Z) : bloquants 0 ; verdict « vérification
+  incomplète » (branches A à F, H, CTRL sans base commune, hors L) ; `npm run verify` (22:08Z) : sortie 0 ; frontières
+  conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.
+- **Reste** : aperçu et export en XML de projet de `.mpp`/`.mpx` dans le module Documents (lecture unique de R désormais dans
+  l'assemblage, à réutiliser en lecture seule).
 

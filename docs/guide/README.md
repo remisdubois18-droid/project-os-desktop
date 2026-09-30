@@ -15,13 +15,13 @@ tableau de suivi du projet (`docs/STATUS.md`) :
 | Mention dans le guide | Ce que cela veut dire |
 |---|---|
 | **Vérifié sous Linux** | Un parcours automatique de bout en bout (test « e2e ») a été exécuté avec succès dans l’application assemblée, sous Linux. Les captures d’écran du guide viennent de ces parcours. |
-| **Windows non vérifié** | La fonction n’a pas encore été essayée sur un vrai PC Windows. Elle devrait se comporter comme sous Linux, mais ce n’est pas prouvé. La recette à faire est décrite dans [`docs/VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md). |
+| **Windows non vérifié** | La fonction n’a pas été vérifiée par la recette humaine sous Windows (voir ci-dessous). Elle devrait se comporter comme sous Linux, mais ce n’est pas prouvé. La recette à faire est décrite dans [`docs/VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md). |
 | **Intégré, non vérifié de bout en bout** | Le code est dans l’application et testé, mais une partie du parcours n’est pas prouvée (par exemple : testé avec un serveur simulé, ou sans l’éditeur réel). |
 | **Simulé seulement** | La fonction a été testée contre un faux service (serveur, fournisseur ou micro simulé). Ne la considérez pas comme fonctionnelle avec un vrai compte. |
 | **Conçu, non disponible** | La fonction est décrite dans la conception mais n’existe pas encore dans l’application. |
 
-**Règle générale** : sur Windows, rien n’est vérifié tant que la recette Windows n’a pas été exécutée. Toutes les
-mentions « vérifié sous Linux » de ce guide s’entendent donc aussi « Windows non vérifié ».
+**Règle générale** : Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les apports postérieurs ne sont pas vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ». Toutes les mentions « vérifié sous Linux » de ce guide s’entendent donc aussi « Windows non
+vérifié ».
 
 Le guide ne contient **aucune règle propre à une organisation**. Les méthodes, seuils, modèles et exemples cités sont
 des **exemples non validés**, que vous pouvez modifier ou ignorer.

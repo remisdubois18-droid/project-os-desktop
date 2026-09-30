@@ -3,35 +3,35 @@
  * point refusé sans y envoyer le jeton ; sortie d'un poste inscrit (nœud détaché au point, file gardée, retour au mode
  * individuel possible).
  */
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let env: TestEnv;
 let root: string;
-const apps: BackendApp[] = [];
 const servers: Server[] = [];
 afterEach(async () => {
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
+/** Application de test (revue MC11-K-9 : toujours par `env.makeApp`). */
 function app(name: string): BackendApp {
-  const a = new BackendApp({ settingsDir: join(root, `reglages-${name}`), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
-  apps.push(a);
-  return a;
+  return env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
 }
+
+const pointNodes = (dir = 'point') => (JSON.parse(readFileSync(join(root, dir, 'jetons-des-comptes.json'), 'utf8')) as { nodes: { node: string; accountId: string }[] }).nodes;
 
 async function point(name: string, dir: string, archive?: string) {
   const p = app(name);
@@ -44,7 +44,8 @@ async function point(name: string, dir: string, archive?: string) {
 }
 
 async function setup() {
-  root = mkdtempSync(join(tmpdir(), 'pos-c7-'));
+  env = testEnv();
+  root = env.root;
   const a = app('Camille');
   await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
   const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
@@ -99,10 +100,49 @@ describe('C7 (e) : sortie d’un poste inscrit', () => {
     const out = await s.a.call('sync.leave', { confirm: true });
     expect(out.message).toMatch(/nœud détaché au point ; 1 opération\(s\) non envoyée\(s\) gardée\(s\) ici/);
     expect(out.status).toMatchObject({ point: null, node: { state: 'not-registered' } });
-    const nodes = (JSON.parse(readFileSync(join(root, 'point', 'jetons-des-comptes.json'), 'utf8')) as { nodes: { node: string }[] }).nodes.map((n) => n.node);
-    expect(nodes).not.toContain(node);
+    expect(pointNodes().map((n) => n.node)).not.toContain(node);
     expect((await s.a.call('sync.journal')).entries).toEqual([expect.objectContaining({ state: 'local', reason: 'not-registered', resendable: true })]);
     await s.a.call('access.disableTeam', { reason: 'fin' });
     expect((await s.a.call('access.status')).team).toBe(false);
+  });
+
+  it('le point n’avait pas ce nœud : dit tel quel, jamais « détaché » (MC11-K-4)', async () => {
+    const s = await setup();
+    const node = (await s.a.call('sync.node')).node!;
+    // Nœud déjà retiré au point (par exemple par son administrateur) : la réponse est `left: false`.
+    const file = join(root, 'point', 'jetons-des-comptes.json');
+    const f = JSON.parse(readFileSync(file, 'utf8')) as { nodes: { node: string }[] };
+    f.nodes = f.nodes.filter((n) => n.node !== node);
+    writeFileSync(file, JSON.stringify(f));
+    const out = await s.a.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/le point n’avait pas ce nœud attribué à ce compte \(rien à détacher\)/);
+    expect(out.message).not.toMatch(/nœud détaché au point/);
+    expect(out.status).toMatchObject({ point: null, node: { state: 'not-registered' } });
+  });
+
+  it('un compte ne détache jamais le nœud d’un autre compte (MC11-K-3)', async () => {
+    const s = await setup();
+    const node = (await s.a.call('sync.node')).node!;
+    const lou = await s.a.call('access.createAccount', { name: 'Lou' });
+    await s.a.call('sync.syncNow');
+    const louToken = (await s.a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+    const res = await fetch(`${s.first.url}/v1/leave`, { method: 'POST', headers: { authorization: `Bearer ${louToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ node }) });
+    expect([res.status, await res.json()]).toEqual([200, { node, left: false }]);
+    expect(pointNodes()).toContainEqual(expect.objectContaining({ node, accountId: s.camille.id }));
+    // Le poste de Camille reste inscrit et synchronise.
+    await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Après la tentative de Lou' });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
+  });
+});
+
+describe('MC11-P-3 : révocation d’un jeton de compte', () => {
+  it('rend `revoked: true` pour un jeton actif, `revoked: false` quand aucun jeton n’était actif', async () => {
+    const s = await setup();
+    const lou = await s.a.call('access.createAccount', { name: 'Lou' });
+    await s.a.call('sync.syncNow');
+    expect(await s.a.call('sync.revokeAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).toEqual({ accountId: lou.id, revoked: false });
+    await s.a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
+    expect(await s.a.call('sync.revokeAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).toEqual({ accountId: lou.id, revoked: true });
+    expect(await s.a.call('sync.revokeAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).toEqual({ accountId: lou.id, revoked: false });
   });
 });

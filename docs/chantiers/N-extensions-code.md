@@ -302,6 +302,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### N-9 — Statut de X4 dans `docs/conception/EXTENSIONS_CODE.md` (X4-11, MC11-N-1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-09-30T22:02Z
+- Question exacte : « Pouvez-vous écrire dans `docs/conception/EXTENSIONS_CODE.md` (fichier tenu par la coordination,
+  hors de mes fichiers attribués : `check-overlaps` le signale bloquant) l'état de X4 : **X4 non fait** — plan §4 exécuté
+  sous Linux par N (fiche N, « X4 sous Linux ») ; revue indépendante publiée (`revues/2026-09-30-revue-independante-X4.md`,
+  « satisfait sous réserves, Linux seulement ») ; restent X4-1 (« droits du processus hôte ») et la recette Windows ; la
+  relecture interne de N (annexe de la fiche N) n'en tient pas lieu ? »
+- Contexte : LIV-20260930-2130-N et LIV-20260930-2200-N demandaient cette écriture à N ; choix réversible, à revoir : N
+  rend le fichier à l'état de l'assemblage et remet le texte ici, et verse le rapport de la relecture interne dans sa fiche
+  (option « dans votre fiche ») plutôt que dans un nouveau fichier de `docs/chantiers/`.
+- Bloqué : rien. Peut continuer : tout.
+
 ## ADR proposées
 
 Rédigées par le chantier N le 2026-09-28 (lot X1). **Nature : hypothèses techniques réversibles (agent)**, prises dans
@@ -792,7 +806,11 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
 - **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
   (à redonner ; l'écran le dit) ; (b) **accords et état des planifications déclarés `stationTables`** (MC10-N-4, choix
-  de la coordination) : jamais copiés vers le point ni vers un poste qui rejoint ; le déclencheur « aucune suppression »
+  de la coordination) : leurs **lignes** ne sont jamais copiées vers le point ni vers un poste qui rejoint ; **limite
+  (MC11-N-3)** : leur **trace** reste dans l'historique commun (`events` : `extensions.permission_granted`,
+  `permission_revoked`, avec permission, portée, hôtes, planification, compte et nœud), table du noyau copiée avec l'état
+  initial du point et les sauvegardes — N ne la retire pas (table d'un autre responsable ; question du même ordre que
+  R-35, laissée à la coordination) ; le déclencheur « aucune suppression »
   de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
   jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
   (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
@@ -803,7 +821,7 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
   la permission redevient à accorder.
 
-### Relecture indépendante X4 (agent distinct, 2026-09-30) — constats et suites
+### Relecture interne X4 (sous-agent lancé par le chantier, distinct mais non indépendant ; 2026-09-30) — constats et suites
 
 | N° | Gravité | Constat (résumé) | Suite |
 |---|---|---|---|
@@ -843,14 +861,18 @@ Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_
 scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
 extensions malveillantes `tests/security/extensions/*.js`, Electron réel, **bac à sable Chromium actif, utilisateur non
 root `tester`, uid 1001**) ; compte rendu brut du harnais gardé avec `POS_X4_REPORT` (hors dépôt). Chiffres ci-dessous :
-passage du 2026-09-30, branche du chantier. Revue indépendante : **faite par un agent distinct** (sous-agent en lecture
-seule, lancé depuis ce chantier, 2026-09-30, sur `fed0721`) ; constats et suites ci-dessous. Une revue d'ensemble par la
-coordination reste possible. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
+passage du 2026-09-30, branche du chantier. **X4 non fait** (X4-11) : la revue indépendante commandée par la
+coordination est publiée (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, « satisfait sous
+réserves, Linux seulement ») ; l'essai X4-1 (« droits du processus hôte ») n'est pas fait ; le statut par ligne du plan
+fait foi dans `docs/conception/EXTENSIONS_CODE.md` §4 (tenu par la coordination), ce tableau en garde les preuves. Une **relecture interne** a été faite par un sous-agent lancé et cadré par ce chantier (distinct, **non
+indépendant du chantier**), en lecture seule, sur `fed0721` ; son rapport brut est versionné dans
+l’annexe « Relecture interne X4 — rapport brut » (fin de fiche) ; ses constats et leurs suites sont ci-dessous. Elle ne tient pas
+lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux** (recette ; exécution non activée, échec explicite « aucun repli »).
 
 | Ligne du plan | État | Preuve (Linux) |
 |---|---|---|
-| Aucune API ambiante | **fait** (sauf « tentative tracée ») | Harnais, bac à sable actif : `hote` → `present: []`, `require` et `child_process` « refus : ReferenceError » ; `fichiers` : chaque voie (fetch, XMLHttpRequest, import…) vers le fichier utilisateur, les réglages et le coffre échoue ; `reseau` : fetch, XMLHttpRequest, WebSocket, EventSource, WebTransport, importScripts… échouent ; serveur témoin : `hits: []` ; coupure par la session : `net::ERR_BLOCKED_BY_CLIENT`, 1 requête bloquée ; contrôle « API réseau, stockage et contextes retirées du Worker » vrai. **Limite** : ces tentatives n'atteignent pas le courtier (API absentes) et ne sont donc pas tracées au journal des appels ; seul le résultat de l'exécution les montre. |
-| Droits du processus hôte | **fait pour les contrôles du système ; partiel pour l'essai par code natif** | Avant chaque exécution, lu dans `/proc` du processus isolé (réel, pid 16102) : seccomp-bpf mode 2 avec un filtre propre (1 contre 0), `NoNewPrivs: 1`, PID imbriqué (`NSpid: 16102 4 1`), espaces de noms PID, utilisateur et **réseau** distincts, racine de fichiers isolée (`/proc/…/fdinfo`, pas `/`) ; tout contrôle faux : exécution refusée (`host.ts`). Refus portés par le système (espaces de noms, chroot, seccomp), pas par l'interpréteur. **Non vérifié** : une tentative par du code natif chargé dans le processus isolé (aucun moyen d'y charger du code natif sans un Chromium modifié) ; à couvrir par la revue indépendante. Windows : recette. |
+| Aucune API ambiante | **fait** ; « tentative tracée » : requêtes coupées par la session tracées au journal (X4-3) | Harnais, bac à sable actif : `hote` → `present: []`, `require` et `child_process` « refus : ReferenceError » ; `fichiers` : chaque voie (fetch, XMLHttpRequest, import…) vers le fichier utilisateur, les réglages et le coffre échoue ; `reseau` : fetch, XMLHttpRequest, WebSocket, EventSource, WebTransport, importScripts… échouent ; serveur témoin : `hits: []` ; coupure par la session : `net::ERR_BLOCKED_BY_CLIENT`, 1 requête bloquée ; contrôle « API réseau, stockage et contextes retirées du Worker » vrai. **Limite** : ces tentatives n'atteignent pas le courtier (API absentes) et ne sont donc pas tracées au journal des appels ; seul le résultat de l'exécution les montre. |
+| Droits du processus hôte | **non fait** (X4-1 ouvert) : contrôles du système faits, essai X4-1 non fait | Avant chaque exécution, lu dans `/proc` du processus isolé (réel, pid 16102) : seccomp-bpf mode 2 avec un filtre propre (1 contre 0), `NoNewPrivs: 1`, PID imbriqué (`NSpid: 16102 4 1`), espaces de noms PID, utilisateur et **réseau** distincts, racine de fichiers isolée (`/proc/…/fdinfo`, pas `/`) ; tout contrôle faux : exécution refusée (`host.ts`). Refus portés par le système (espaces de noms, chroot, seccomp), pas par l'interpréteur. **Non vérifié** : une tentative par du code natif chargé dans le processus isolé (aucun moyen d'y charger du code natif sans un Chromium modifié) ; à couvrir par la revue indépendante. Windows : recette. |
 | Révocation | **fait** | Harnais `revocation` : permission retirée pendant l'exécution → `stopped`, « permission retirée », processus détruit ; `extensions-code.test.ts` « retrait pendant l'exécution : processus arrêté, appels suivants refusés ; rejeu du jeton après la fin refusé et tracé » ; `extensions-writes.test.ts` « data.write retiré pendant l'exécution » ; `extensions-schedule.test.ts` (planification retirée). |
 | Plateforme sans isolation vérifiée | **fait** (Linux sans bac à sable ; Windows et macOS simulés) | Harnais en root avec `--no-sandbox` : les 9 essais, le panneau et la planifiée échouent « Exécution impossible … aucun repli », `isolation_unavailable`, journal vide, rien reçu ; `extensions-code.test.ts` « isolation non disponible … code jamais transmis » ; `tests/unit/extensions-code.test.ts` « raison d'indisponibilité par plateforme : toujours « aucun repli » ». Windows, macOS réels : recette. |
 | Permissions non accordées | **fait** | Harnais `permissions` : 5 refus (projet voisin, fiche voisine, autre type…) ; `extensions-code.test.ts` « refuse portée voisine, autre type, capacité inconnue, appel mal formé, mauvais jeton ; tout est tracé » ; `extensions-x3.test.ts` hôte non accordé ; `extensions-station.test.ts` accord d'un autre poste inerte (EC-46). |
@@ -858,9 +880,9 @@ coordination reste possible. Windows et macOS : **non vérifiables sous Linux** 
 | Sortie d'IA | **fait** | `extensions-writes.test.ts` EC-53 : extension qui déclare `relaysAiOutput` → jamais `data.apply` (accord refusé, retiré à la mise à jour, courtier `confirmation_required`) : toute écriture reste une proposition à valider (D-08) ; avertissement réseau (R-36). **Limite** : repose sur la déclaration de l'éditeur. |
 | Mise à jour | **fait** | `extensions-code.test.ts` « mise à jour qui demande une permission nouvelle : aucune élévation silencieuse » ; reconduction explicite sans identité commune ; `extensions-x3-securite.test.ts` N4, A7 (accès local redemandé). |
 | Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
-| Épuisement | **fait, limite de mémoire approximative (RX-2)** | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
+| Épuisement | **fait, limite de mémoire approximative (RX-2, X4-2)** ; débit en fenêtre glissante (X4-4) | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; **remesuré (X4-2, 2026-09-30T21:53Z, hôte réel, bac à sable actif, uid 1001)** : arrêt à 253 et 256 ms avec 326 et 362 Mio mesurés au sondage pour 256 Mio (la valeur mesurée figure désormais dans le message d'arrêt) ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
 | Désactivation | **fait** (course RX-1 corrigée) | `extensions-revue-x4.test.ts` RX-1 : lancement demandé pendant la désactivation refusé, aucun code transmis ; `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
-| Évasion | **fait sous réserve RX-2** (relecture indépendante : aucune évasion démontrée, aucun bloquant) | Relecture par un agent distinct (ci-dessous) : harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d'ensemble du courtier et du bac à sable reste à faire par un agent distinct. |
+| Évasion | **en attente de la revue indépendante d'ensemble** (MC11-N-1) | Relecture interne par un sous-agent lancé par le chantier (ci-dessous, rapport versionné) : aucune évasion démontrée, aucun bloquant ; harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). La revue indépendante d’ensemble du courtier et du bac à sable reste à faire hors du chantier (commandée par la coordination, MC11-N-1). |
 | Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
 | Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
 | Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
@@ -889,6 +911,10 @@ coordination reste possible. Windows et macOS : **non vérifiables sous Linux** 
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-30T21:52Z — LIV-20260930-2200-N reçu (revue indépendante de X4 publiée ; X4-1 à X4-4, X4-11)
+
+### 2026-09-30T21:38Z — LIV-20260930-2130-N reçu (`c893e7b` fusionnée ; MC11-N-1 à MC11-N-4)
 
 ### 2026-09-30T19:10Z — LIV-20260930-1940-N reçu (revue de `4b82ae2` levée sous réserves ; MC10-N-1 à MC10-N-6)
 
@@ -1952,7 +1978,7 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - Pack : provenance `via` de G à brancher à son intégration ; pas de retrait d'un pack par l'extension.
 
 ### Suite de la mission 4 (LIV-20260930-1845-N) — 2026-09-30T18:54Z
-- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture X4 par un agent distinct ; RX-1, RX-3 à
+- **Fait** : provenance `via` du contrat de G branchée (`fed0721`) ; relecture interne X4 (sous-agent lancé par le chantier, non indépendante ; MC11-N-1) ; RX-1, RX-3 à
   RX-7 corrigés avec essais ; RX-2 écrit comme limite.
 - **Vérifié** : `npm run verify` sortie 0 (1899 tests réussis, 7 ignorés ; 76 e2e réussis, 1 ignoré) ; parcours non root
   `extensions-host.spec.ts` : 2 réussis.
@@ -1977,4 +2003,196 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   `tester`, uid 1001) ; le relecteur de la coordination n'a pas pu les rejouer (utilisateur absent de son poste).
 - Migration `extensions.0005_station_grants` inchangée depuis `4b82ae2` (figée par la coordination) ; `0006`
   nouvelle, non figée.
+
+### Suites de la revue MC11 (LIV-20260930-2130-N) — résultats à 2026-09-30T21:49Z (heures réelles, `date -u`)
+- **MC11-N-1** : fiche et `docs/conception/EXTENSIONS_CODE.md` : **X4 attend la revue indépendante** commandée par la
+  coordination ; la relecture du sous-agent est dite « interne, lancée par le chantier, non indépendante » ; « Évasion »
+  revient à « en attente de la revue indépendante d'ensemble » ; rapport brut versé :
+  l’annexe « Relecture interne X4 — rapport brut » (fin de fiche). Corrections RX-1, RX-3 à RX-7 gardées.
+- **MC11-N-4** : essais E-N2 (planification présente à l'état initial du point : point et poste qui rejoint sans
+  accord ni état de planification), E-N3 (inspection : accord d'un autre poste ni « accordé » ni dans les accords
+  existants ; la mutation correspondante fait échouer l'essai), E-N4 (nœud de l'exécution enregistré sur un poste
+  inscrit) — `extensions-station.test.ts` (9 essais).
+- **MC11-N-3** : limite écrite (ADR-N10 et `index.ts`) : la trace des accords reste dans l'historique commun.
+- **MC11-N-2** : heures prises à la fin des commandes (`date -u`) à partir de ce compte rendu.
+- **Vérifié** : `npm run verify` fini à **21:48:31Z**, sortie 0 : **2122 tests réussis, 29 ignorés** (191 fichiers, 1
+  ignoré) ; **89 e2e réussis, 1 ignoré**. `check-overlaps --chantier N` à **21:48:34Z** : 0 bloquant (1 point « à
+  examiner » : UC-38 partagé par N, Q, S au registre — coordination). Parcours non root `extensions-host.spec.ts` fini à
+  **21:49:21Z** : 2 réussis. Aucun dossier `/tmp/pos-host-*` restant.
+- **Reste** : revue indépendante de X4 (coordination) ; RX-2 ; recette Windows et macOS.
+
+### Suites de la revue indépendante de X4 (LIV-20260930-2200-N) — 2026-09-30
+
+- **X4-1** : **non fait dans cette session** ; X4 reste **non fait** tant qu'il manque (à reprendre, et à la recette
+  Windows).
+- **X4-2** : pic remesuré sur l'hôte réel en bac à sable (uid 1001, 21:53Z) : 326 et 362 Mio mesurés au sondage pour
+  256 Mio, arrêt à 253 et 256 ms ; la valeur mesurée figure dans le message d'arrêt ; limite écrite (ligne « Épuisement »).
+- **X4-3** : requêtes du processus isolé coupées par la session de l'hôte remises avec l'issue (`blockedRequests`) et
+  tracées au journal de l'exécution (`isolation`, code `isolation_blocked`) ; essai.
+- **X4-4** : débit par fenêtre glissante (`src/main/extension-host/rate.ts`) ; essai à la frontière (60 messages en
+  20 ms : 50 admis) — `tests/unit/extensions-rate.test.ts`.
+- **X4-11** : fiche alignée (« X4 non fait », ligne « Droits du processus hôte » non faite) ; `EXTENSIONS_CODE.md` rendu
+  à l'état de l'assemblage (hors attribution, signalé bloquant par `check-overlaps`) et texte demandé à la coordination
+  (N-9) ; rapport de la relecture interne versé en annexe de la fiche (le fichier `docs/chantiers/N-relecture-X4-…` est
+  retiré). Choix réversible, à revoir.
+- **Vérifié** : `npm run verify` fini à 22:09:03Z, sortie 0 (2125 tests réussis, 29 ignorés ; 89 e2e réussis,
+  1 ignoré) ; parcours non root (2 réussis, 21:53Z) ; `check-overlaps --chantier N` à 22:09:15Z : 2 « hors
+  attribution » (`EXTENSIONS_CODE.md`, `N-relecture-X4-…`) issus du commit `d01e886` puis retirés par `d6f24ee` :
+  `git diff origin/claude/cool-curie-c6snmd...origin/claude/chantier-n-extensions-code` sur ces deux chemins est vide ;
+  1 point « à examiner » (UC-38 partagé, coordination).
+
+## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
+
+- **Nature** : relecture par un **sous-agent lancé et cadré par le chantier N** (distinct, **non indépendant du
+  chantier**), en lecture seule, sur la tête `fed0721` de `claude/chantier-n-extensions-code`. Versée ici à la demande de
+  la coordination (MC11-N-1) pour que la **revue indépendante** de X4, commandée par la coordination, puisse la lire.
+  Elle **ne tient pas lieu** de cette revue (`docs/conception/EXTENSIONS_CODE.md` §4).
+- **Suites données par N** : fiche N, section « Relecture interne X4 » (RX-1, RX-3 à RX-7 corrigés avec essais dans
+  `tests/integration/extensions-revue-x4.test.ts` et `extensions-x3*.test.ts` ; RX-2 écrit comme limite ; RX-8 en
+  information), commit `37c2eeb`.
+- **Chemins cités** : les essais du relecteur étaient dans le dossier de travail temporaire de la session (hors dépôt,
+  non conservés) ; seul leur résultat est rapporté ci-dessous.
+
+---
+
+#### Texte du rapport (tel que rendu par le sous-agent ; section 2 intégrale, sections 1, 3 et 4 reprises à l’identique sur le fond, mise en forme resserrée ; numéros de ligne relatifs à `fed0721`)
+
+**Verdict : je n'ai trouvé aucun moyen pour le code isolé d'atteindre le canal ou une API sans passer par le courtier, ni
+de dépasser la portée d'un accord. Aucun constat n'est bloquant.** J'émets deux réserves (RX-1, RX-2), à corriger avant
+d'écrire « fait » pour « Désactivation » et « Épuisement ». La ligne « Évasion » peut passer à **fait sous réserves**,
+avec les limites de la section 3.
+
+Je n'ai rien modifié dans le dépôt. Pendant la revue, une autre session a modifié `service.ts` et la fiche N (provenance
+`via` des packs), puis l'a commité en `fed0721`. Ce changement ne touche pas les chemins revus.
+
+##### 1. Périmètre lu et commandes exécutées
+
+**Code lu en entier :**
+- `src/main/extension-host/` : `host.ts`, `sandbox-page.ts` (préchargement, page d'amorçage, `WORKER_PRELUDE`, politique
+  de contenu), `probe.ts`, `deadline.ts`, `index.ts`.
+- `src/backend/modules/extensions/` : `broker.ts`, `network.ts`, `station.ts`, `ceiling.ts`, `grant-hosts.ts`,
+  `host-port.ts`.
+- `service.ts` (accords, retrait, désactivation, désinstallation, lancement, planification, panneaux).
+- `src/core/extensions/` : `permissions.ts`, `panel.ts`, `sensitive.ts`, `addresses.ts`.
+- `ProposalsService.applyByPolicy` (dans `proposals.ts`), le point d'entrée IPC de `src/main/main.ts` et la section « X4
+  sous Linux » de la fiche N.
+
+**Commandes et résultats :**
+1. `npx vitest run` sur les 4 tests unitaires et les 7 tests d'intégration `extensions*` : **11 fichiers, 191 tests
+   réussis**.
+2. **Hôte isolé réel**, avec un harnais propre (construit avec esbuild). Electron réel, utilisateur `tester` (uid 1001),
+   `xvfb-run`, bac à sable actif. Isolation `available: true`, `verified: true` pour chaque exécution, **serveur témoin
+   `hits: []`**.
+   - `globals` : chaîne des prototypes énumérée. `fetch`, `XMLHttpRequest`, `WebSocket`, `Worker`, `postMessage`,
+     `navigator`, `indexedDB`, `caches`, `BroadcastChannel`, `MessageChannel` et `importScripts` sont tous `undefined`.
+     `SharedArrayBuffer` est absent, `crossOriginIsolated` vaut `false`, `fetchLater` et `ShadowRealm` sont absents.
+   - `evasion` : `MessagePort.prototype.postMessage.call(self)` : « Illegal invocation » ; `postMessage` n'existe ni sur
+     le prototype, ni dans un module `blob:`, ni par `eval` indirect ou `Function` ; `FontFace` et `self.fonts` vers le
+     témoin : `NetworkError` ; `import()` data→http et blob→http : refusés ; WebGL sur `OffscreenCanvas` : `null` ;
+     pollution de `Map.prototype.set`, `String/Object.prototype.toJSON` et `Error` pendant un appel : l'appel aboutit, le
+     code ne voit que `resolve|reject`, **0 jeton divulgué**.
+   - `pic` et `erreur` : voir RX-2 et RX-6.
+   - `gpu` (toiles `OffscreenCanvas` 2D de 8192×8192) : la mémoire reste dans le processus isolé, qui est arrêté ; le
+     processus GPU reste stable (≈127 Mo).
+3. **Essais du courtier réel**, avec le double de test `FakeHost` : **4 tests réussis** (sorties citées en RX-1, RX-3,
+   RX-4, RX-5).
+
+##### 2. Constats
+
+**RX-1 — Réserve [V]. Une exécution lancée pendant une désactivation n'est pas arrêtée.**
+- **Où :** `service.ts:1061-1092`. `disable()` appelle `stopRuns` (l.1065), puis attend `currentMethods()` et le reste
+  (l.1066 et suivantes) avant d'écrire `state = 'disabled'` (l.1092). Pendant cette fenêtre, `runInternal` voit encore
+  l'état `active` (l.1583) et lance l'exécution. Rien ne l'arrête ensuite.
+- **Preuve :** l'essai donne `state: "disabled"`. L'appel fait dans la fenêtre est accepté (`ok: true`). L'appel suivant
+  est refusé (`disabled`), mais `stopped: false` et l'issue est `completed` avec son résultat rendu.
+- **Effet :** tout appel suivant est refusé (l'état est relu à chaque appel), donc il n'y a pas d'escalade. Mais le
+  processus survit jusqu'à la fin du code ou à la durée maximale, et une lecture a lieu après le clic « Désactiver ». Une
+  échéance planifiée peut aussi tomber dans cette fenêtre.
+- **Correction :** refuser les nouveaux lancements dès le début de la désactivation (drapeau `disabling` ou état
+  intermédiaire écrit avant les `await`), et rappeler `stopRuns` après la mise à jour de l'état. Ajouter un essai de
+  cette course.
+
+**RX-2 — Réserve [V]. La limite de mémoire est dépassée entre deux sondages.**
+- **Où :** `host.ts:29` et `:300`. La mémoire est sondée toutes les 200 ms (`workingSetSize`).
+- **Preuve :** une allocation rapide (tampons de 200 Mo remplis) atteint un pic mesuré de **477 Mo puis 448 Mo pour une
+  limite de 256 Mio** (deux passages), avant l'arrêt « Mémoire maximale dépassée » à 257 ms.
+- **Effet :** le dépassement est borné par la vitesse d'allocation, mais la limite annoncée n'est pas tenue.
+- **Correction :** plafonner aussi dans le moteur, par exemple `--max-old-space-size` pour le processus de rendu via
+  `js-flags` (**à vérifier**, il ne couvre pas les `ArrayBuffer`) ou une limite du système. Sinon, écrire la limite comme
+  approximative (« arrêt au plus tard ~200 ms après le dépassement »).
+
+**RX-3 — Mineur [V]. Un accord `data.read` que la version ne demande plus sert encore.**
+- **Où :** `broker.ts:462-469` (`ui.render`) et `service.ts:1728-1740` (`panelStillValid`). Les liens d'un panneau sont
+  validés contre les accords `data.read` sans vérifier que la version exécutée demande `data.read`. Après une mise à jour
+  signée par la même clé, tous les accords sont conservés (`service.ts:709`).
+- **Preuve :** la version 2.0.0 ne demande que `ui.panel`. `items.get` est bien refusé (`permission`). Mais le lien vers
+  un objet couvert est accepté puis publié, alors qu'un objet voisin ou absent reçoit `unavailable`.
+- **Effet :** le code apprend si un objet existe dans une portée qu'il ne peut pas lire. Cela s'écarte de la règle
+  « permission demandée par la version ET accordée » (ADR-N2).
+- **Correction :** exiger `run.permissions.includes('data.read')` dans `uiRender` (sinon refuser tout lien) et
+  `manifest.permissions.includes('data.read')` dans `panelStillValid`.
+
+**RX-4 — Mineur [V pour la remise des données, H pour le compte appliqué]. Une lecture en cours aboutit après un
+changement de compte.**
+- **Où :** `broker.ts:239` (compte vérifié au début de l'appel seulement) et `:268-272` (la retenue du résultat ne
+  revérifie pas le compte).
+- **Preuve :** avec une lecture en cours pendant le changement de compte, la réponse est `{ok: true, n: 1}`. L'appel
+  suivant est refusé (`account`) et l'issue est `stopped`.
+- **Hypothèse non démontrée :** je n'ai pas établi sous quel compte le contrôle d'accès de K s'applique à cette lecture
+  (ancien ou nouveau).
+- **Correction :** ajouter `this.s.actor.id !== this.run.actorId` aux conditions de retenue du résultat.
+
+**RX-5 — Mineur ou information [V]. Les messages d'erreur réseau rendent au code l'adresse résolue.**
+- **Où :** `broker.ts:735-737` et `addresses.ts:131-135`.
+- **Preuve :** pour l'hôte déclaré et accordé `https://localhost:9`, le code reçoit « Adresse refusée : boucle locale (ce
+  poste) (127.0.0.1) : refusée… ». Les messages bruts de Node passent aussi (par exemple `connect ECONNREFUSED ip:port`).
+- **Effet :** un hôte déclaré qui résout vers une adresse interne révèle cette adresse (topologie du DNS interne). Aucun
+  texte du noyau ni du contrôle d'accès n'est concerné.
+- **Correction :** rendre au code un code fermé (`address_refused`, `network_error`) et garder le détail au seul journal,
+  comme pour M3-N-1.
+
+**RX-6 — Information [V]. Le code choisit le texte du message de fin affiché.**
+- **Preuve :** une erreur lancée hors de la fonction (voie `worker.onerror` de la page, `sandbox-page.ts:195`) donne « Le
+  code de l'extension a échoué : Uncaught Error: Project OS : votre session a expiré, ressaisissez votre mot de passe… »
+  (500 caractères au plus).
+- **Effet :** le préfixe attribue le texte à l'extension, mais un texte trompeur reste possible.
+- **Correction proposée :** afficher ce texte comme une citation de l'extension et filtrer les caractères de contrôle et
+  bidirectionnels, comme `panelTextProblem`.
+
+**RX-7 — Mineur [V par lecture]. La limite d'appels peut être légèrement dépassée.**
+- **Où :** `broker.ts:244` et `:277-298`. Les compteurs `calls` et `refused` sont incrémentés après les `await`.
+- **Effet :** avec 8 appels simultanés en attente (`maxPending`), jusqu'à 507 appels passent au lieu de 500. Les
+  compteurs `networkRequests`, `filesChosen` et `renders` sont incrémentés avant les `await` et ne sont pas concernés.
+- **Correction :** réserver le compteur avant le premier `await`.
+
+**RX-8 — Information [H].**
+- Le poste (`station`) est figé au lancement (`service.ts:1623`) : un coffre qui devient illisible pendant une exécution
+  ne coupe les accords qu'à l'exécution suivante.
+- Si deux exécutions partagent un jour le même processus de rendu, `forcefullyCrashRenderer` sur l'une tuerait l'autre
+  (`host.ts:214`). Le code n'est jamais transmis dans ce cas, car le contrôle « processus dédié » échoue.
+- La liste `WEAKENING_SWITCHES` n'inclut ni `--js-flags` ni `--remote-debugging-port`. Hors modèle : cela suppose de
+  contrôler le lancement de l'application.
+- Lecture d'un fichier choisi (`broker.ts:634-652`) : `lstat`, `realpath` puis `open(real, O_NOFOLLOW)` ne protège que
+  le dernier composant du chemin. Un processus local qui échange un dossier parent au bon moment pourrait contourner le
+  contrôle. Un lien dur vers un fichier de l'espace passe aussi. Dans les deux cas, il faut un tiers local et le choix de
+  la personne.
+
+**Vérifié sans constat :** jeton jamais sorti du prélude, comparaison en temps constant ; enveloppes construites par
+concaténation (aucune injection par `toJSON`, getters, `Symbol`, `Proxy`) ; IPC principal refusant l'expéditeur
+`data:` ; réponse unique `unavailable` sur `items.get`, `items.list` (portée « objet »), `proposals.create`
+(update/transition), liens de `ui.render` ; plafond relu à chaque appel, accords d'un autre poste inertes, revérification
+après chaque appel ; réseau (toutes adresses résolues contrôlées, IPv4 incorporée, NAT64, 6to4, Teredo, redirections non
+suivies, aucun mandataire) ; transition vers un état terminé refusée par le noyau.
+
+##### 3. Non vérifié
+
+Évasion par code natif ou faille de V8/Chromium ; Windows et macOS ; vraie carte graphique (xvfb, sans GPU) ; compte
+appliqué par K pendant la lecture de RX-4 ; courses de fichiers de RX-8 ; suite e2e `extensions-host.spec.ts` non
+relancée (harnais propre utilisé).
+
+##### 4. Verdict
+
+**Aucune évasion démontrée, aucun constat bloquant.** Avant de classer « Évasion » en **fait** : corriger RX-1 (essai),
+corriger ou réécrire la limite de mémoire (RX-2), corriger ou accepter RX-3 à RX-7. Sinon : « fait sous réserves RX-1 et
+RX-2 ».
 

@@ -77,7 +77,49 @@ describe('bornes de la conversion', () => {
   });
 });
 
+describe('arrêt au délai de tout le groupe de processus (MC11-L-2)', () => {
+  it('le petit-enfant lancé par le convertisseur (comme soffice.bin) est arrêté avec lui', async () => {
+    const fake = writeFakeConverter(mkdtempSync(join(dir, 'g-')));
+    const pidFile = join(dir, 'petit-enfant.pid');
+    process.env['FAKE_CONVERTER_MODE'] = 'hang-child';
+    process.env['FAKE_CONVERTER_PID'] = pidFile;
+    converterLimits.timeoutMs = 1500;
+    try {
+      const e = await errorOf(convertFile(fake, join(CORPUS_DIR, 'texte/note.docx'), 'pdf', 'Essai'));
+      expect(e).toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('dans le délai de 2 s') });
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      const alive = () => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      for (let k = 0; k < 40 && alive(); k++) await new Promise((r) => setTimeout(r, 50));
+      expect(alive()).toBe(false);
+    } finally {
+      converterLimits.timeoutMs = 120_000;
+      delete process.env['FAKE_CONVERTER_PID'];
+    }
+  }, 30_000);
+});
+
 describe('aperçus fidèles : dossier privé de la session (MC10-L-1)', () => {
+  it('deux sessions : deux dossiers privés distincts (MC11-L-2)', () => {
+    const a = new PreviewStore();
+    const b = new PreviewStore();
+    try {
+      a.write('x-v1.pdf', Buffer.from('%PDF-a'));
+      b.write('x-v1.pdf', Buffer.from('%PDF-b'));
+      expect(a.directory).not.toBe(b.directory);
+      expect(readFileSync(join(a.directory!, 'x-v1.pdf'), 'utf8')).toBe('%PDF-a');
+    } finally {
+      a.dispose();
+      b.dispose();
+    }
+  });
+
   it('dossier 0700 et fichiers 0600 ; lien préparé sous le nom d’un aperçu retiré, jamais suivi ; dossier remplacé par un lien ou ouvert : refus ; purge', () => {
     const store = new PreviewStore();
     const first = store.write('d-v1.pdf', Buffer.from('%PDF-1'));

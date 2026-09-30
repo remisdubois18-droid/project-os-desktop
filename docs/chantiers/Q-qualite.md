@@ -66,7 +66,7 @@
 - Historique des réponses : aucune
 
 ### Q-3 — Anomalie QA-03 : « UTF-16 refusé » affiché pour l'import CSV, qui l'accepte
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7644a5a — 2026-09-30T15:26Z
@@ -77,6 +77,7 @@
 - Bloqué : rien (le test reste marqué `test.fail()` jusqu'à la correction).
 - Peut continuer : tout le reste de la chasse aux anomalies.
 - Réponse en vigueur : LIV-20260930-1845-Q (coordination, choix réversible, rapport REP-20260930-1845-VAGUE7 à publier) : retenue, corrigée par la coordination (NOUVEAU-V7-09) après la correction de R ; `test.fail()` retourné à l'intégration de la correction
+- Travaux : corrigée par la coordination (`f8de8b3`) ; rejouée sur `80c3b04` le 2026-09-30 : test QA-03 réussi, marque retirée.
 - Historique des réponses : aucune
 
 ### Q-4 — Anomalie QA-04 : action issue de l'assistant non reliée à la réunion (parcours 3)
@@ -94,17 +95,17 @@
 - Historique des réponses : aucune
 
 ### Q-5 — Anomalie QA-05 : « Détecté : Windows-1252 » affiché à côté du refus UTF-16
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé ab8496e — 2026-09-30T19:55Z
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé ab8496e — 2026-09-30T19:50Z
 - Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
 - Question exacte : « Retenez-vous l'anomalie QA-05 (docs/qualite/ANOMALIES.md), reste de QA-01 et QA-02 après la correction de R, et la livrez-vous à R (lot R6) ? »
 - Contexte : après `746a050`, un fichier UTF-16 BE avec BOM ou LE sans BOM est refusé avec une explication juste, mais l'écran affiche encore « Détecté : Windows-1252 » et un nombre de lignes lu dans cet encodage ; preuve `tests/qualite/import-utf16.spec.ts` (QA-05, deux cas) ; gravité mineure. QA-01 et QA-02 : critère principal satisfait, marques retirées.
 - Options : (a) livrer à R (lot R6) ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-2130-Q (coordination, `REP-20260930-2130-MC11`, choix réversible) : option (a), QA-05 retenue et livrée à R ; test réécrit sur le cas résiduel (UTF-16 LE sans BOM à majorité cyrillique, MC11-R-8)
 - Historique des réponses : aucune
 
 ## Journal
@@ -140,7 +141,7 @@
   test ; seconde voie de lancement propre à Q (une option de `tests/e2e/app.ts` l'éviterait).
 - 2026-09-30T18:40Z : **LIV-20260930-1845-Q reçu** (Q-1 à Q-4 retenues : QA-01, QA-02 → R ; QA-03 → coordination ;
   QA-04 → M). Base `09cba6d` fusionnée. Statuts de Q-1 à Q-4 passés à « répondue ».
-- 2026-09-30T18:55Z : **passage 4** (base `09cba6d`). Fait : `sauvegarde-equipe.spec.ts` (espace d'équipe riche,
+- 2026-09-30T18:43Z : **passage 4** (base `09cba6d`). Fait : `sauvegarde-equipe.spec.ts` (espace d'équipe riche,
   restauration à l'identique et comme copie sur une installation neuve), `droits-interface.spec.ts` (observateur).
   Vérifié : suite Q complète rejouée (7 réussis, 4 échecs attendus), deux nouveaux parcours réussis. Aucune nouvelle
   anomalie ; une observation (« + Action » proposé à un observateur, refus expliqué). Reste : familles Studio,
@@ -148,7 +149,24 @@
 - 2026-09-30T19:12Z : **LIV-20260930-1940-Q reçu** (revue du moment C de `f766319` : levée). Aperçu sur `84952df` (R,
   arbre temporaire, rien fusionné) : QA-02 réussit (marque à retourner), QA-01 : fichier refusé avec explication, mais
   « Détecté : Windows-1252 » reste affiché ; ajustement fait après la fusion de l'assemblage poussé.
-- 2026-09-30T19:55Z : **passage 5** : assemblage `47b597b` fusionné (`ab8496e`, R intégré en `746a050`). Suite Q
+- 2026-09-30T19:50Z : **passage 5** : assemblage `47b597b` fusionné (`ab8496e`, R intégré en `746a050`). Suite Q
   rejouée : QA-02 réussit (marque retirée) ; QA-01 réussit sur son critère principal (refus expliqué ; marque retirée) ;
   reste « Détecté : Windows-1252 » affiché → **QA-05** (deux cas, `test.fail()`), demande Q-5 ; QA-03 et QA-04 toujours
   présentes (corrections non encore intégrées). Autres parcours réussis.
+- 2026-09-30T21:41Z : **LIV-20260930-2130-Q reçu** (revue MC11-Q : levée ; relance MC10-Q-3, MC11-Q-1 ; Q-5 répondue). Assemblage
+  `c893e7b` fusionné. Fait : `avec-trousseau.sh` retire son dossier de trousseau à la sortie (`trap`, MC10-Q-3 ; 12
+  dossiers laissés par mes passages précédents retirés de `/tmp`) ; heures de trois entrées corrigées à l'heure de leur
+  commit (passage 4 : 18:43Z ; passage 5 et Q-5 : 19:50Z ; MC11-Q-1) ; QA-05 réécrite sur le cas résiduel
+  (UTF-16 LE sans BOM à majorité cyrillique : « octets nuls » à côté de « Détecté : UTF-8 » et de « 4 ligne(s) de
+  données »), rejouée à l'écran avec `QA_PREUVE=1`. QA-01 et QA-02 : fichiers désormais lus.
+- 2026-09-30T21:43Z : **passage 6** (`c893e7b`) : concurrence sur deux instances rejouée après l'intégration de C4 : conflit
+  présenté sur B avec les deux valeurs, arbitrage « mine » par le pont, convergence des deux postes (3 sur 3) ; test mis
+  à jour en conséquence (la limite « divergence sans arbitrage » est levée ; reste : pas d'écran d'arbitrage).
+- 2026-09-30T21:54Z : assemblage `80c3b04` fusionné (QA-03 corrigée par la coordination, `f8de8b3`). Suite Q rejouée avec
+  trousseau : 12 réussis, 2 échecs attendus (QA-04, QA-05) ; QA-03 réussit : marque retirée, Q-3 « traitée ». Un
+  passage précédent s'est arrêté sur une demande de confirmation du trousseau (`SystemPrompter`), non reproduite
+  aux deux passages suivants : incident isolé, à surveiller.
+- 2026-09-30T22:01Z : avant poussée : `npm run verify` vert sur `80c3b04` + travaux de Q (2 120 tests unitaires et d'intégration
+  réussis, 29 ignorés ; 89 e2e réussis) ; `node scripts/controle/check-overlaps.mjs --chantier Q` : 0 bloquant nouveau,
+  0 bloquant connu, 42 « à examiner » (signes « UC partagé » attendus pour Q, CH-41) ; verdict « vérification
+  incomplète » dû seulement aux chantiers clos A à J et CTRL (aucune base commune, branches absentes).

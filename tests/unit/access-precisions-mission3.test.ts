@@ -92,3 +92,27 @@ describe('précisions préparées pour des méthodes pas encore dans l’assembl
     expect(CAPABILITY_PRECISIONS['documents.exportPdf']!.target).toEqual(CAPABILITY_PRECISIONS['documents.pathToOpen']!.target);
   });
 });
+
+describe('M-10 : précisions d’accès de la messagerie (choix prudent de la coordination)', () => {
+  it('lecture pour les comptes et les traces d’envoi ; administration pour lire une boîte, proposer, envoyer, régler', () => {
+    const expected: Record<string, [string, string]> = {
+      'connectors.mailAccounts': ['read', 'optionalProject'],
+      'connectors.mailSends': ['read', 'entity'],
+      'connectors.mailCreate': ['admin', 'project'],
+      'connectors.mailArchive': ['admin', 'entity'],
+      'connectors.mailSetSecret': ['admin', 'entity'],
+      'connectors.mailTest': ['admin', 'entity'],
+      'connectors.mailMessages': ['admin', 'entity'],
+      'connectors.mailPropose': ['admin', 'entity'],
+      'connectors.mailPreviewSend': ['admin', 'entity'],
+      'connectors.mailSend': ['admin', 'entity'],
+    };
+    for (const [method, [nature, target]] of Object.entries(expected)) {
+      const r = RULES.get(method);
+      expect(r, method).toBeDefined();
+      expect([r!.status, r!.nature, r!.target.kind, !!r!.anyScope, !!r!.always], method).toEqual(['precise', nature, target, false, false]);
+    }
+    // Aucune méthode de messagerie laissée à la règle par défaut.
+    expect([...RULES.values()].filter((r) => r.method.startsWith('connectors.mail') && r.status !== 'precise').map((r) => r.method)).toEqual([]);
+  });
+});

@@ -224,6 +224,9 @@ export const syncParams = {
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
    * envoi) ; jeton et nœud reliés de nouveau, sans réinscription. Identité différente : refus (rejoindre de nouveau).
+   * Limite (revue MC11-K-5) : l'identité du point est publique (`/v1/identity`, sans jeton) ; elle protège d'une erreur
+   * d'adresse, **pas** d'un serveur hostile qui la recopierait. La garde reste l'administrateur qui saisit l'adresse,
+   * puis TLS ; une preuve d'identité (certificat épinglé ou signature) n'est pas livrée.
    */
   'sync.movePoint': z.strictObject({ url: z.string().trim().min(1).max(500), profile: z.enum(SYNC_HOSTING_PROFILES).optional() }),
   /**
@@ -235,7 +238,9 @@ export const syncParams = {
   'sync.conflicts': z.union([noParams, z.strictObject({ state: z.enum(['open', 'resolved']).optional(), limit: z.number().int().min(1).max(500).optional() })]),
   /**
    * Arbitrage d'un conflit (C4) : `mine` (garder sa valeur : nouvelle écriture sur l'état actuel), `theirs` (garder la
-   * valeur du point, déjà appliquée ici), `manual` (valeurs saisies dans `values`, par clé de champ). Tracé.
+   * valeur du point : ce poste est réaligné, pour toutes les clés du conflit, par écritures locales non envoyées ; une
+   * valeur changée ici depuis le constat est gardée), `manual` (valeurs saisies dans `values`, par clé de champ),
+   * `acknowledge` (prendre acte, sans réalignement possible). Tracé.
    */
   'sync.resolveConflict': z.strictObject({
     id: z.string().min(1).max(64),

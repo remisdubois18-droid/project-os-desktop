@@ -33,7 +33,8 @@ inexact).
   bout » attribuée au chantier R, lot R6 (`docs/chantiers/R-noyau.md`).
 - **Gravité** : mineure (résultat visiblement illisible, aucune écriture sans action humaine).
 - **Rejeu du 2026-09-30 sur `ab8496e`** (assemblage avec R, `746a050`) : le fichier est refusé avec une explication
-  qui nomme l'UTF-16 ; critère principal satisfait, marque `test.fail()` retirée. Reste : QA-05.
+  qui nomme l'UTF-16 ; critère principal satisfait, marque `test.fail()` retirée. **Sur `c893e7b`** : le fichier est
+  lu (colonnes reconnues). Reste : QA-05 (cas ambigu).
 
 ## QA-02 — Fichier UTF-16 LE sans BOM lu comme du Windows-1252, sans explication (UC-06)
 
@@ -46,7 +47,8 @@ inexact).
 - **Preuve** : `tests/qualite/import-utf16.spec.ts`, test « QA-02 … ».
 - **Responsable selon le registre** : comme QA-01.
 - **Gravité** : mineure.
-- **Rejeu du 2026-09-30 sur `ab8496e`** : refusé avec explication ; marque retirée. Reste : QA-05.
+- **Rejeu du 2026-09-30 sur `ab8496e`** : refusé avec explication ; marque retirée. **Sur `c893e7b`** : lu. Reste :
+  QA-05 (cas ambigu).
 
 ## QA-03 — L'écran « Formats pris en charge » annonce « UTF-16 refusé » pour l'import CSV, qui l'accepte (UC-06)
 
@@ -62,6 +64,8 @@ inexact).
   `docs/chantiers/R-noyau.md` lot R6). Inscrit ici pour la preuve rejouable seulement.
 - **Responsable selon le registre** : coordination (`src/core/imports/formats.ts`, déclarations de l'import, EC-45).
 - **Gravité** : mineure (texte inexact).
+- **Rejeu du 2026-09-30 sur `80c3b04`** (correction de la coordination `f8de8b3`) : la limite affichée est cohérente ;
+  marque `test.fail()` retirée.
 
 ## QA-04 — Parcours 3 : l'action validée depuis l'assistant n'est pas reliée à la réunion (UC-33, UC-41)
 
@@ -85,18 +89,22 @@ inexact).
 - **Responsable selon le registre** : `UC41.assistants-ia` → M.
 - **Gravité** : mineure (l'action est créée et visible dans toutes les vues ; seul le lien à la réunion manque).
 
-## QA-05 — Fichier UTF-16 refusé, mais « Détecté : Windows-1252 » affiché à côté du refus (UC-06)
+## QA-05 — Fichier UTF-16 refusé, mais l'écran affiche l'encodage détecté et des lignes de la lecture refusée (UC-06)
 
-- **Commit testé** : `ab8496e` (assemblage de la coordination `47b597b` avec la correction UTF-16 de R, `746a050`),
-  Linux.
-- **Étapes** : comme QA-01 (UTF-16 BE avec BOM) et QA-02 (UTF-16 LE sans BOM) : « Analyser le fichier ».
-- **Attendu** : un écran cohérent : si le fichier est reconnu comme UTF-16 et refusé, l'encodage affiché ne dit pas
-  « Windows-1252 » (et le nombre de lignes de données ne vient pas d'une lecture que le refus déclare fausse).
-- **Obtenu** (BE avec BOM) : alerte « Ce fichier semble encodé en UTF-16 sans marque d'ordre des octets ou en UTF-16
-  « big-endian », qui ne sont pas lus : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur. »,
-  et au-dessus « Encodage : Automatique (Windows-1252) — Détecté : Windows-1252 », « 5 ligne(s) de données ». Même
-  affichage pour UTF-16 LE sans BOM.
-- **Preuve** : `tests/qualite/import-utf16.spec.ts`, deux tests « QA-05 … » (`QA_PREUVE=1 … -g QA-05`).
-- **Responsable selon le registre** : `UC06.lecture-conversion` et `UC06.assistant` → H (clos) ; correction UTF-16 du
-  lot R6 → R (fichiers `src/renderer/features/imports/**` attribués au lot R6).
-- **Gravité** : mineure (import bloqué, message juste ; seul l'affichage de l'encodage le contredit).
+- **Première constatation** : `ab8496e` (2026-09-30), UTF-16 BE avec BOM et UTF-16 LE sans BOM à majorité latine :
+  refus nommant l'UTF-16 à côté de « Détecté : Windows-1252 ». Ces deux fichiers sont **lus** depuis la tête de R
+  intégrée dans `c893e7b` (revue MC11-R-8) : ce cas n'est plus rejouable, le test a été réécrit sur le cas résiduel.
+- **Commit testé (cas résiduel)** : `c893e7b` fusionné dans la branche de Q, Linux.
+- **Étapes** : « Import », nouveau projet, méthode simple ; fichier texte UTF-16 LE **sans** BOM, tabulations, en-têtes
+  et valeurs en cyrillique (`Название`, `Ответственный`, `Срок`, `Статус`, deux lignes) ; « Analyser le fichier ».
+- **Attendu** : un écran cohérent : si le fichier est refusé parce qu'il n'est pas lu, l'écran n'affiche ni un
+  encodage « détecté » ni un nombre de lignes de données issus de la lecture refusée.
+- **Obtenu** : alerte « Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui
+  n'est pas du texte. Il n'est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur. » ;
+  au-dessus : « suivi-cyrillique.txt — 4 ligne(s) de données (en-tête ligne 1) », « Encodage : Automatique (UTF-8) —
+  Détecté : UTF-8 », « Détecté : tabulation ».
+- **Preuve** : `tests/qualite/import-utf16.spec.ts`, test « QA-05 … » (`QA_PREUVE=1 … -g QA-05`) ; constat de service
+  identique dans la revue `revues/2026-09-30-moment-C-MC11-R.md` (MC11-R-8 : 6 lignes avec son fichier d'essai).
+- **Responsable selon le registre** : `UC06.lecture-conversion` et `UC06.assistant` → H (clos) ; livrée à R (lot R6)
+  par la coordination (LIV-20260930-2130-Q, option (a) de Q-5).
+- **Gravité** : mineure (import bloqué, message juste ; l'affichage autour le contredit).

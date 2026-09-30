@@ -277,5 +277,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       }
     });
   };
-  return opts.tls ? createHttpsServer({ cert: opts.tls.cert, key: opts.tls.key }, handler) : createHttpServer(handler);
+  const server = opts.tls ? createHttpsServer({ cert: opts.tls.cert, key: opts.tls.key }, handler) : createHttpServer(handler);
+  // Arrêt du serveur = arrêt du point : ressources de l'autorité fermées (magasin des contenus, revue MC11-K-11).
+  server.on('close', () => opts.authority?.close?.());
+  return server;
 }

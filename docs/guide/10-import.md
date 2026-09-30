@@ -5,7 +5,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Fonction | État (source : `STATUS.md`, commit `09cba6d`) |
 |---|---|
 | Import CSV (UTF-8, Windows-1252 ; séparateur détecté) et XLSX à feuille simple | Vérifié sous Linux (e2e `imports.spec.ts`) |
-| Import CSV en UTF-16 | **Non vérifié** : aucun cas dans l’e2e ; l’UTF-16 gros-boutiste (BE) ou sans marque d’ordre (BOM) n’est pas lu (anomalies QA-01, QA-02, correction en cours chez le chantier R) |
+| Import CSV en UTF-16 | UTF-16 avec marque d’ordre (BOM, « Texte Unicode » d’Excel), petit- ou gros-boutiste : lu ; UTF-16 sans marque : lu quand son motif d’octets est net ; motif ambigu : refusé, avec le conseil d’enregistrer en CSV UTF-8. Prouvé par des tests unitaires et d’intégration (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`), **pas par un parcours e2e**. La limite affichée par l’écran « Formats pris en charge » est en cours de correction (QA-03) |
 | Aperçu sans écriture, erreurs par ligne et colonne | Vérifié sous Linux |
 | Mise à jour d’un projet existant, rapprochement, annulation d’un lot | Vérifié sous Linux |
 | Import de documents existants d’un dossier | Vérifié sous Linux |
