@@ -75,11 +75,13 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     const a = A.app;
     await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
     const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-    const path = buildCodeExtension(join(root, 'lecture.posext'), 'return 1;', { permissions: ['data.read'] });
+    // Planification accordée au moment de l'état initial du point (E-N2, MC11-N-4) : son état est propre au poste lui aussi.
+    const path = buildCodeExtension(join(root, 'lecture.posext'), 'return 1;', { permissions: ['data.read', 'schedule'] });
     const i = await a.call('extensions.inspect', { path });
-    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant, { permission: 'schedule', scope: WS, schedule: { everyMinutes: 60 } }] });
+    expect(a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_schedule_state')!.n).toBe(1);
     // Mode individuel : accord de l'espace, en vigueur.
-    expect((await grantsOf(a)).map((g) => [g.node, g.onThisStation])).toEqual([[null, true]]);
+    expect((await grantsOf(a)).filter((g) => g.permission === 'data.read').map((g) => [g.node, g.onThisStation])).toEqual([[null, true]]);
     expect(await run(a, projectId)).toMatchObject({ ok: true });
 
     const camilleId = (await a.call('access.enableTeam', { confirm: true })).currentAccount!.id;
@@ -95,11 +97,11 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token });
     // Poste configuré, non inscrit : accord de l'espace toujours en vigueur.
     expect((await a.call('sync.node')).state).toBe('not-registered');
-    expect((await grantsOf(a))[0]).toMatchObject({ node: null, onThisStation: true });
+    expect((await grantsOf(a)).find((g) => g.permission === 'data.read')).toMatchObject({ node: null, onThisStation: true });
     const nodeA = (await a.call('sync.register')).node.node!;
 
     // Poste inscrit : l'accord de l'espace est inerte ici (à redonner), la permission redevient à accorder.
-    expect((await grantsOf(a))[0]).toMatchObject({ node: null, onThisStation: false });
+    expect((await grantsOf(a)).find((g) => g.permission === 'data.read')).toMatchObject({ node: null, onThisStation: false });
     expect(await run(a, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     const detail = await a.call('extensions.grant', { id: ID, grant: readGrant });
     const here = detail.grants.filter((g) => g.revokedAt === null && g.onThisStation);
@@ -123,6 +125,8 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     expect((await b.call('extensions.get', { id: ID })).grants).toEqual([]);
     expect(b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_grants')!.n).toBe(0);
     expect(P.app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_grants')!.n).toBe(0);
+    // État des planifications retiré lui aussi (sans quoi le retrait générique échoue sur sa clé étrangère, E-N2).
+    for (const x of [P.app, b]) expect(x.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_schedule_state')!.n).toBe(0);
     expect(await run(b, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     // Ligne d'accord du nœud A copiée sur B (sauvegarde de A restaurée ailleurs) : inerte sur B.
     const rowA = a.requireSession().db.get<Record<string, unknown>>('SELECT * FROM extension_grants WHERE node = ?', nodeA)!;
@@ -258,6 +262,30 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     nodeResult = () => ({ state: 'registered', node: 'N-ICI', since: null });
     const runs = (await a.call('extensions.activity', { id: ID })).runs;
     expect(runs[0]!.appliedWrites).toMatchObject({ count: 1, networkOrigins: ['https://api.exemple.org'] });
+  });
+
+  it('E-N3 : inspection — un accord d’un autre poste n’est ni « accordé » ni compté parmi les accords existants', async () => {
+    const { a } = await setupStation();
+    const v1 = buildCodeExtension(join(root, 'i1.posext'), 'return 1;', { permissions: ['data.read', 'data.write'] });
+    const i1 = await a.call('extensions.inspect', { path: v1 });
+    await a.call('extensions.install', { path: v1, checksum: i1.checksum, acceptUnsigned: true, grants: [readGrant] });
+    cloneToOtherNode(a, 'data.write');
+    const v2 = buildCodeExtension(join(root, 'i2.posext'), 'return 2;', { version: '1.1.0', permissions: ['data.read', 'data.write'] });
+    const i2 = await a.call('extensions.inspect', { path: v2 });
+    // Paquet non signé : reconfirmation exigée ; l'accord d'un autre poste n'est jamais proposé à reconduire.
+    expect(i2.permissionRequests.find((r) => r.permission === 'data.write')!.granted).toBe(false);
+    expect(i2.existingGrants.map((g) => [g.permission, g.node])).toEqual([['data.read', 'N-ICI']]);
+  });
+
+  it('E-N4 : exécution sur un poste inscrit : son nœud est enregistré', async () => {
+    const { a, host, projectId } = await setupStation();
+    const path = buildCodeExtension(join(root, 'e.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    host.program = async (ctx) => ctx.call('projects.get', { projectId });
+    const r = await a.call('extensions.run', { id: ID, input: { projectId } });
+    expect(r.result).toMatchObject({ ok: true });
+    expect(a.requireSession().db.get<{ node: string | null }>('SELECT node FROM extension_runs WHERE id = ?', r.run.id)!.node).toBe('N-ICI');
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {

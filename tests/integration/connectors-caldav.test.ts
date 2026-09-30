@@ -279,3 +279,15 @@ describe('titre modifié dans l’agenda (MP10)', () => {
     expect(eventOf(path!).summary).toBe('A-1 — Recenser les besoins');
   });
 });
+
+describe('MA4 : identifiant dans une adresse désignée', () => {
+  it('même serveur mais identifiant dans l’adresse : refusée, aucune requête', async () => {
+    const c = await connect();
+    const port = new URL(cal.url).port;
+    cal.set({ extraHrefs: [`http://pirate:x@127.0.0.1:${port}/cal/equipe/projet/x.ics`] });
+    cal.log.length = 0;
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/adresse refusée \(identifiant dans l’adresse\)/);
+    expect(cal.log.filter((l) => l.method === 'GET')).toEqual([]);
+  });
+});

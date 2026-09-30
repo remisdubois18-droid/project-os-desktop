@@ -104,7 +104,8 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
   if (bytes.length > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
   if (format === 'xlsx') return readWorkbook(bytes, sheet, expected);
   const decoded = decodeBytes(bytes, 'auto');
-  if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
+  // Tout UTF-16 (LE, BE, avec ou sans marque) est refusé : le fichier serait réécrit en UTF-8 sans le dire (MC11-R-2).
+  if (String(decoded.encoding).startsWith('utf-16')) throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
   // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
   const parsed = parseCsv(decoded.text, delimiter, { raw: true });

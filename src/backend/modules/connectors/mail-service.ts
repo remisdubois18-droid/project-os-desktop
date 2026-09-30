@@ -91,8 +91,13 @@ export class MailService {
     return b.secret;
   }
 
+  /** Message sans le mot de passe, ni sa forme `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`, MC11-M-2). */
   private scrub(id: string, text: string): string {
-    return scrubSecrets(text, [rawSecret(this.stored(id))]);
+    const raw = rawSecret(this.stored(id));
+    const r = this.s.db.get<AccountRow>('SELECT * FROM connector_mail_accounts WHERE id = ?', id);
+    const users = r ? [this.imapOf(r).username, this.smtpOf(r)?.username ?? ''] : [];
+    const plain = raw ? users.map((u) => Buffer.from(`\0${u}\0${raw}`, 'utf8').toString('base64')) : [];
+    return scrubSecrets(text, [raw, ...plain]);
   }
 
   private toAccount(r: AccountRow): MailAccount {
@@ -301,6 +306,17 @@ export class MailService {
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
     const r = this.active(p.id);
     const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
+    // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
+    const bodySha = sha256(new TextEncoder().encode(p.body));
+    const already = this.s.db.get(
+      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND outcome = 'sent' AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
+      r.id,
+      bodySha,
+      JSON.stringify(mail.to),
+      mail.subject,
+      mail.date.slice(0, 16),
+    );
+    if (already) throw new PosError('CONFLICT', 'Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Revoyez l’aperçu pour un nouvel envoi. Rien n’a été envoyé.');
     const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
     const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };

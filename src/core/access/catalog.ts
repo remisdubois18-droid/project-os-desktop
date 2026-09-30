@@ -350,6 +350,19 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.setPolicy': a('Régler la politique d’une connexion', 'connectors', entity()),
   'connectors.testRemote': w('Tester une connexion distante', 'connectors', entity()),
   'connectors.run': w('Exécuter une connexion distante', 'connectors', entity()),
+  // Messagerie (M-10, choix prudent de la coordination, réversible) : lister les comptes et les traces d'envoi = lecture ;
+  // lire une boîte, en tirer des propositions et envoyer au nom du compte ne sont pas ouverts à tout contributeur :
+  // administration, portée du projet du compte.
+  'connectors.mailAccounts': r('Lister les comptes de messagerie', 'connectors', optProject()),
+  'connectors.mailSends': r('Lire les traces d’envoi d’un compte de messagerie', 'connectors', entity()),
+  'connectors.mailCreate': a('Créer un compte de messagerie', 'connectors', project()),
+  'connectors.mailArchive': a('Archiver un compte de messagerie', 'connectors', entity()),
+  'connectors.mailSetSecret': a('Enregistrer le mot de passe d’un compte de messagerie (coffre du poste)', 'connectors', entity()),
+  'connectors.mailTest': a('Tester un compte de messagerie', 'connectors', entity()),
+  'connectors.mailMessages': a('Lire les messages d’un compte de messagerie', 'connectors', entity()),
+  'connectors.mailPropose': a('Proposer un objet depuis un message', 'connectors', entity()),
+  'connectors.mailPreviewSend': a('Préparer un envoi de message (aperçu)', 'connectors', entity()),
+  'connectors.mailSend': a('Envoyer un message (confirmé)', 'connectors', entity()),
 
   /* ---------------------------------------------------------------- Fournisseurs et assistants (M, mission 2) */
   'providers.catalog': r('Lire le catalogue des fournisseurs', 'providers', WS, { anyScope: true }),

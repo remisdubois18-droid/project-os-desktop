@@ -670,6 +670,8 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 | 2026-09-30 | R-42 : vérification à deux instances (UC-42) confiée à Q (tests hors `verify`), vérification LibreOffice à L, micro simulé et Ollama à M | coordination | registre `UC42.verif-deux-instances`, `UC23.verif-libreoffice`, `UC30.verif-micro-simule` |
 | 2026-09-30 | Réponses aux demandes O-1, O-2, P-1 à P-3, Q-1 à Q-4, R-1 à R-6, L-8 à L-11, M-9, S-1 et au contrat de G pour N | coordination | `reponses/REP-20260930-1845-VAGUE7.md` |
 | 2026-09-30 | Réponses aux demandes R-7, L-12, M-10, M-11, Q-5 ; table de l'ADR-K8 qui fait foi = fiche de K à `b30795c` (remplace la réponse à MC10-M-2) ; accès prudent à la messagerie (administration) ; relecture X4 interne à N non comptée comme revue indépendante (MC11-N-1) ; S intégré par un commit écrasé | coordination | `reponses/REP-20260930-2130-MC11.md` |
+| 2026-09-30 | Branchement des formats du lot R6 (NOUVEAU-V7-09) fait par L, responsable de la liste agrégée et de l'inventaire, avec autorisation ponctuelle sur `tests/unit/formats-coordination.test.ts` ; X4-1 (essai d'évasion par code natif) exigé avant de déclarer X4 fait | coordination | LIV-20260930-2210-L, LIV-20260930-2200-N ; `revues/2026-09-30-revue-independante-X4.md` |
+| 2026-09-30 | Moment C MC12 : table de l'ADR-K8 « 404 → copie retirée » (MC12-K-6) ; QA-05 : un aperçu refusé ne montre que le refus (MC12-Q-1) ; S-2 option (a) ; chevauchements acceptés CH-40 (R, bloc `baselines.compare`) et CH-41 (N, fichiers demandés) ; O non intégré (MC12-O-1) | coordination | `revues/2026-09-30-moment-C-MC12-*.md` ; LIV-20260930-2345 |
 
 ## Questions de suivi ouvertes (à préciser par vous)
 

@@ -22,6 +22,8 @@ export type Program = (ctx: ProgramContext) => Promise<unknown>;
 export class FakeHost implements ExtensionHost {
   isolation: IsolationStatus = { available: true, platform: 'test', mechanism: 'double de test (aucune isolation)', reason: 'Double de test.' };
   program: Program = async () => null;
+  /** Requêtes « coupées par l'isolation » rendues avec l'issue (X4-3). */
+  blockedRequests = 0;
   readonly requests: HostRunRequest[] = [];
   /** Courtier de la dernière exécution, conservé pour rejouer des appels après la fin. */
   lastBroker: ((call: HostCall) => Promise<HostReply>) | null = null;
@@ -68,7 +70,8 @@ export class FakeHost implements ExtensionHost {
       const running = this.program(ctx);
       this.programDone = running.catch(() => undefined);
       const result = await Promise.race([running.then((r) => ({ outcome: 'completed' as const, message: 'Terminée.', result: r, isolation: null })), stoppedPromise]);
-      return this.stops.has(request.runId) ? { outcome: 'stopped', message: `Exécution arrêtée : ${this.stops.get(request.runId)}.`, isolation: null } : result;
+      const out: HostRunOutcome = this.stops.has(request.runId) ? { outcome: 'stopped', message: `Exécution arrêtée : ${this.stops.get(request.runId)}.`, isolation: null } : result;
+      return this.blockedRequests > 0 ? { ...out, blockedRequests: this.blockedRequests } : out;
     } catch (e) {
       return { outcome: 'failed', message: e instanceof Error ? e.message : String(e), isolation: null };
     } finally {

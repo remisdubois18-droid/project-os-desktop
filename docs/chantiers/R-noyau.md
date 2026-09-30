@@ -51,6 +51,7 @@ vérifié ».
 
 - R1 : `src/backend/modules/core/history.ts`, `src/renderer/features/projects/ProjectHistory.tsx`, `tests/integration/history-amont*.test.ts`, `tests/e2e/history-amont*.spec.ts`
 - R2 : `src/core/domain/text.ts`, `src/core/studio/editing.ts`, `src/core/meetings/similarity.ts`, `src/core/meetings/config.ts`, `src/renderer/features/studio/ModulesEditor.tsx`, `src/core/portfolio/workload.ts`, `tests/unit/text*.test.ts`
+- R3 (registre `UC25.remplacer-export`, V7-08, LIV-20260930-1540-R) : `src/backend/util/export-target.ts`, `src/core/contracts/api/shell.ts` (ajout seul), `src/main/shell-handlers.ts`, `tests/unit/save-dialog*.test.ts`, `tests/e2e/save-dialog*.spec.ts`
 - R4 : `src/core/portfolio/indicators.ts`, `src/backend/modules/portfolio/service.ts`, `tests/integration/portfolio-bench*.test.ts`, `scripts/bench/**`
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
@@ -472,3 +473,19 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   coordination, annoncé) ; test en espace d'équipe ; **R-3** ci-dessus ; **mineurs** : test « mesure non configurée
   capturée comme `null`, jamais 0 » (mutation M12) ; fenêtre de `writeExportFile` documentée, demande R-7.
 - 2026-09-30T19:37Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 1945 réussis, 8 ignorés ; e2e 81 réussis ; aucun chevauchement).
+- 2026-09-30T21:38Z — **LIV-20260930-2130-R reçu** ; assemblage `c893e7b` fusionné.
+- 2026-09-30T21:41Z — **Relance MC11** : **R-7** `writeExportFile` publie sans jamais remplacer (`publishWithoutReplace`, exportée par la
+  coordination `6159cfa`) quand le remplacement n'est pas confirmé ; test (lien cassé apparu au dernier moment :
+  `CONFLICT`, lien intact ; le test échoue avec l'ancien code). **MC11-R-1** budget des références décidé par
+  `access.myPermissions` (aucune trace de refus) ; test : aucun événement de refus après `baselines.compare`.
+  **MC11-R-3** tests : attribution sur projet clôturé refusée (M4), `budgetCaptured: false` par l'API (M21), retour doux
+  quoted-printable après une ligne repliée (M19), réglages confirmés sans encodage UTF-16 enregistré (M22) ; M20 déjà
+  couvert (`tasks: []` après `RangeError`). **MC11-R-4** `phases.assignRole` : `accountId` inconnu refusé
+  (`VALIDATION`), compte de l'espace accepté (lecture seule de `access_accounts`, choix réversible, à revoir).
+  **MC11-R-5** message fatal MSPDI une seule fois (test). **QA-05** refus « octets nuls » posé avant toute lecture :
+  ni encodage détecté, ni séparateur, ni lignes (`encoding: null`, `dataRows: 0`) ; tests (motif ambigu, cyrillique
+  sans BOM, encodage imposé). MC11-R-2 : livré à M par la coordination.
+- 2026-09-30T21:50Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2123 réussis, 29 ignorés ; e2e 89 réussis ; chevauchements statiques :
+  aucun) ; `node scripts/controle/check-overlaps.mjs --chantier R` sortie 0, « aucun chevauchement trouvé » (0 bloquant ;
+  7 `UC_PARTAGE` à découper au registre par la coordination ; 21 informations CH-40), après ajout à cette fiche de la
+  ligne des fichiers R3 (registre `UC25.remplacer-export`), qui levait 3 `FICHIER_HORS_ATTRIBUTION`.
