@@ -2155,3 +2155,9 @@ compte réel, R-26) :
   (h) : aucune écriture de M dans `proposals`, limite écrite pour les propositions anciennes.
 - **Limite** : le chemin TLS réussi (certificat reconnu) n'est pas essayé : aucune autorité d'essai n'est injectée dans
   le client (choix réversible, à revoir : pas de crochet d'essai dans le code du produit).
+- **Vérifié** (commit `f2d354f`) : `npm run verify` (21:53Z, `date -u`) → **code 0** : aucun chevauchement ;
+  **2 133 tests réussis**, 29 ignorés ; e2e **89 réussis**. `node scripts/controle/check-overlaps.mjs --chantier M`
+  (21:54Z) : **0 bloquant** ; 5 points « à examiner » (UC-30, 31, 39, 40, 41 cités par plusieurs fiches, découpage du
+  registre : coordination) ; verdict « incomplète » dû aux branches A à H sans base commune avec l'assemblage (hors M).
+- **Reste** : CardDAV (lecture vCard de R) ; assistants « Projet » et « Administration » (facultatifs). Aucune question
+  en attente.
