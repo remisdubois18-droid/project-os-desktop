@@ -128,6 +128,15 @@ function safeFileName(name: string): string {
   return portableFileName(name, 'fichier', 150);
 }
 
+/** Vrai si au moins un octet sur quatre est nul (texte UTF-16 probable) ; un texte CSV ordinaire n'en contient pas. */
+function looksLikeUtf16(bytes: Uint8Array): boolean {
+  const n = Math.min(bytes.length, 4096);
+  if (n < 4) return false;
+  let zeros = 0;
+  for (let i = 0; i < n; i++) if (bytes[i] === 0) zeros++;
+  return zeros * 4 >= n;
+}
+
 export class ImportService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -163,6 +172,10 @@ export class ImportService {
     const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
     const problems: string[] = [];
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
+    // UTF-16 sans BOM ou UTF-16 BE (lot R6, EC-45) : non décodés ; signalés plutôt que lus comme des caractères illisibles.
+    if (decoded.encoding !== 'utf-16le' && looksLikeUtf16(content)) {
+      problems.push('Ce fichier semble encodé en UTF-16 sans marque d’ordre des octets ou en UTF-16 « big-endian », qui ne sont pas lus : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur.');
+    }
     if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
     return {
       table: readTable(decoded.text, delimiter),
