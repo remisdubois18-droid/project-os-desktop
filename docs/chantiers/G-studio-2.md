@@ -304,6 +304,8 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   1842 tests Vitest, 72 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c1e08b1` (documentation seule).
 - 2026-09-30 10:42 (heure réelle, `date -u`) — G : **LIV-20260930-1040-G reçu** (relance 5 intégrée ; clôture de la mission 2
   proposée au propriétaire ; suites mineures LG5-1 à LG5-4). Fusion de `origin/claude/cool-curie-c6snmd` (`561a63e`).
+- 2026-09-30 — G : suites LG5-1 à LG5-4 traitées ; `npm run verify` vert sur la base `561a63e` (155 fichiers / 1871 tests
+  Vitest, 74 parcours e2e), `npm run licenses` vert ; fusion ensuite de `dec0a14` et `d551381` (documentation seule).
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
