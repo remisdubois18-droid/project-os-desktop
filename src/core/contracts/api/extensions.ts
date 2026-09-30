@@ -181,6 +181,13 @@ export interface ExtensionGrant {
   revokedAt: Timestamp | null;
   revokedBy: string | null;
   revokeReason: string | null;
+  /**
+   * Accord propre au poste (EC-46, mission 4 ; ajout) : nœud du poste inscrit qui l'a donné, `null` pour un accord de
+   * l'espace (mode individuel ou poste non inscrit).
+   */
+  node: string | null;
+  /** Vrai si l'accord s'applique sur ce poste (de l'espace hors inscription, ou de ce nœud) ; sinon il est inerte ici. */
+  onThisStation: boolean;
 }
 
 /** Politique de signature de l'espace (R-29) : décidée par le propriétaire de l'espace en attendant les comptes. */

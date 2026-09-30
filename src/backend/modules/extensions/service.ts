@@ -60,6 +60,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { intersectScope, scopeCovers, scopeText } from '../../../core/access';
 import { originOf } from '../../../core/providers/endpoint';
+import { INDIVIDUAL_STATION, grantNodeFor, grantOnStation, stationProblem, type StationView } from './station';
 import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
@@ -161,6 +162,8 @@ interface GrantRow {
   hosts: string | null;
   schedule: string | null;
   granted_by_id: string | null;
+  /** Nœud du poste qui a donné l'accord (EC-46) ; `NULL` : accord de l'espace. */
+  node: string | null;
 }
 
 interface RunRow {
@@ -441,7 +444,7 @@ export class ExtensionService {
         }
       }
       // Accords en vigueur, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire.
-      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null && g.onThisStation) : [];
       if (!manifest.execution && existingGrants.length > 0) {
         findings.push({
           severity: 'warning',
@@ -550,7 +553,7 @@ export class ExtensionService {
   /** Permissions demandées par une extension à code, pour l'accord (aucune élévation silencieuse, R-29). */
   private permissionRequests(manifest: ExtensionManifest, installed: ExtensionRow | null): { requests: ExtensionPermissionRequest[]; findings: ExtensionFinding[] } {
     if (!manifest.execution) return { requests: [], findings: [] };
-    const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => g.revoked_at === null).map((g) => g.permission) : []);
+    const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => this.grantHere(g)).map((g) => g.permission) : []);
     const requests = manifest.permissions.flatMap((p) => {
       const def = permissionDef(p);
       return def ? [{ permission: p, label: def.label, description: def.description, available: def.available, granted: granted.has(p) }] : [];
@@ -1129,6 +1132,29 @@ export class ExtensionService {
 
   /* ------------------------------------------------------------ Extensions à code : accords (R-29) */
 
+  /** Nœud de ce poste (EC-46), relu par `refreshStation` avant chaque appel `extensions.*` et chaque échéance. */
+  private station: StationView = INDIVIDUAL_STATION;
+
+  async refreshStation(): Promise<StationView> {
+    try {
+      const n = await this.app.call('sync.node');
+      this.station = { state: n.state, node: n.node };
+    } catch {
+      // Nœud illisible : aucun accord en vigueur (A3L-4), jamais un repli sur l'accord de l'espace.
+      this.station = { state: 'unavailable', node: null };
+    }
+    return this.station;
+  }
+
+  async refreshStationIfGranted(): Promise<void> {
+    if (this.s.db.get('SELECT 1 AS x FROM extension_grants LIMIT 1')) await this.refreshStation();
+  }
+
+  /** Accord en vigueur SUR CE POSTE (non retiré, de l'espace ou de ce nœud selon l'inscription, EC-46). */
+  private grantHere(g: GrantRow): boolean {
+    return g.revoked_at === null && grantOnStation(g.node, this.station);
+  }
+
   private grantRows(extensionId: string): GrantRow[] {
     // Ordre stable (M2-N-2) : deux accords donnés dans la même milliseconde restent dans l'ordre des permissions.
     return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, permission, id', extensionId);
@@ -1176,12 +1202,16 @@ export class ExtensionService {
         revokedAt: g.revoked_at,
         revokedBy: g.revoked_by,
         revokeReason: g.revoke_reason,
+        node: g.node,
+        onThisStation: grantOnStation(g.node, this.station),
       };
     });
   }
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
   private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<CheckedGrant> {
+    const problem = stationProblem(await this.refreshStation());
+    if (problem) throw new PosError('UNSUPPORTED', problem);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
     const def = permissionDef(g.permission);
     if (!manifest.permissions.includes(g.permission)) {
@@ -1249,13 +1279,14 @@ export class ExtensionService {
     const scope = JSON.stringify(canonicalScope(g.scope));
     const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
     const schedule = g.schedule ? JSON.stringify({ everyMinutes: g.schedule.everyMinutes }) : null;
-    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
+    const node = grantNodeFor(this.station);
+    const same = this.grantRows(extensionId).find((x) => this.grantHere(x) && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
     if (same) return;
     const id = newId();
     const now = this.s.now();
     this.s.db.run(
-      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id,
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id, node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id, node,
     );
     // Première échéance : un intervalle après l'accord (jamais d'exécution immédiate à l'accord).
     if (g.schedule) this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
@@ -1272,6 +1303,8 @@ export class ExtensionService {
         ...(g.hosts ? { hosts: g.hosts } : {}),
         ...(g.schedule ? { schedule: g.schedule, account: { id: this.s.actor.id, name: this.s.actor.name } } : {}),
         version,
+        // Accord propre au poste (EC-46) : nœud du poste inscrit, sinon accord de l'espace.
+        node,
       },
     });
   }
@@ -1383,6 +1416,7 @@ export class ExtensionService {
     if (this.ticking || this.s.isClosed) return out;
     this.ticking = true;
     try {
+      await this.refreshStation();
       const rows = this.s.db.all<GrantRow & { next_due_at: string | null }>(
         `SELECT g.*, st.next_due_at FROM extension_grants g LEFT JOIN extension_schedule_state st ON st.grant_id = g.id
          WHERE g.permission = 'schedule' AND g.revoked_at IS NULL ORDER BY g.granted_at, g.id`,
@@ -1390,6 +1424,8 @@ export class ExtensionService {
       const ceiling = this.policy().ceiling;
       const launches: Promise<void>[] = [];
       for (const g of rows) {
+        // Planification d'un autre poste, ou nœud illisible : rien ici (EC-46).
+        if (!grantOnStation(g.node, this.station)) continue;
         const sched = this.grantSchedule(g);
         if (!sched) continue;
         const due = g.next_due_at ?? addMinutes(g.granted_at, sched.everyMinutes);
@@ -1519,7 +1555,7 @@ export class ExtensionService {
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
     const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, station: this.station, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
@@ -1604,7 +1640,7 @@ export class ExtensionService {
   private panelGrantCovers(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null): boolean {
     const ceiling = this.policy().ceiling;
     return this.grantRows(extensionId).some((g) => {
-      if (g.revoked_at !== null || g.permission !== 'ui.panel') return false;
+      if (!this.grantHere(g) || g.permission !== 'ui.panel') return false;
       const scope = parseJson<AccessScope | null>(g.scope, null);
       if (!scope || !withinCeiling(this.s, ceiling, 'ui.panel', scope)) return false;
       return scope.kind === 'workspace' || (placement === 'project' && scope.kind === 'project' && scope.projectId === projectId);
@@ -1627,7 +1663,7 @@ export class ExtensionService {
   private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
     if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
     const reads = this.grantRows(r.id).flatMap((g) => {
-      if (g.revoked_at !== null || g.permission !== 'data.read') return [];
+      if (!this.grantHere(g) || g.permission !== 'data.read') return [];
       const scope = parseJson<AccessScope | null>(g.scope, null);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [intersectScope({ kind: 'workspace' }, scope)!] : [];
     });
@@ -1668,7 +1704,7 @@ export class ExtensionService {
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
-    const network = this.grantRows(r.id).filter((g) => g.revoked_at === null && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
+    const network = this.grantRows(r.id).filter((g) => this.grantHere(g) && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     return {
       extensionId: r.id,
       name: r.name,
@@ -1800,7 +1836,7 @@ export class ExtensionService {
     if (rows.length === 0) return null;
     const end = r.ended_at ?? this.s.now();
     const origins = this.grantRows(r.extension_id)
-      .filter((g) => g.permission === 'network.hosts' && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
+      .filter((g) => g.permission === 'network.hosts' && grantOnStation(g.node, this.station) && g.granted_at <= end && (g.revoked_at === null || g.revoked_at >= r.started_at))
       .flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     const items = new Map<string, ExtensionAppliedWrites['items'][number]>();
     for (const x of rows) {

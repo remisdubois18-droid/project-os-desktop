@@ -127,6 +127,16 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   données envoyées au réseau ; dialogue du système laissé ouvert après abandon ; seuls les espaces connus des réglages
   exclus du choix de fichier ; décompte dépendant de la mesure du calcul par Electron ; aucune diffusion avant X4.
 
+## Mission 4 (vague 7, R-39) — lancée le 2026-09-30 (LIV-20260930-1520-N)
+
+Dans l'ordre : (1) suites mineures LN6-2 à LN6-5 ; (2) accord propre au poste (EC-46, point 5 de la mission 3), sur le
+nœud du poste de K (lecture seule, `sync.node`) ; (3) X4 sous Linux : plan de vérification de sécurité de
+`docs/conception/EXTENSIONS_CODE.md` §4 exécuté en entier (harnais existants, bac à sable réel en utilisateur non root),
+chaque ligne consignée (fait, preuve, non vérifiable sous Linux) ; revue indépendante d'ensemble par un agent distinct ;
+Windows : recette ; (4) pack apporté par une extension, côté manifeste et installation (G fournit l'import des packs).
+Règle R-42 : une question technique n'arrête pas le travail ; choix réversible le plus sûr noté « choix réversible, à
+revoir ». Fichiers : section ci-dessous inchangée (`src/backend/modules/extensions/**` couvre `station.ts`).
+
 ## Fichiers attribués (seuls modifiables)
 
 - Module Extensions (transfert) : `src/core/contracts/api/extensions.ts`, `src/core/extensions/**`,
@@ -767,6 +777,29 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   préciser par K (P36-1) ; en attendant, un compte limité peut être refusé par K (réponse unique au code). Le parcours
   dans l'hôte isolé réel n'a pas d'essai propre pour `update`/`transition` (logique du courtier indépendante de l'hôte ;
   l'essai X3 de l'hôte réel couvre `proposals.create`).
+
+### ADR-N10 — Accords propres au poste (EC-46, D3-1, A3L-3, A3L-4 ; mission 4) — implémentée
+
+- **Nœud** : lu par `sync.node` (méthode de K, par le dispatcher ; jamais le coffre de `sync`), avant chaque appel
+  `extensions.*` dès qu'un accord existe, avant tout nouvel accord et à chaque échéance planifiée ; instantané remis au
+  courtier au lancement d'une exécution.
+- **Enregistrement** : migration `extensions.0005_station_grants` (colonne `extension_grants.node`, non figée) ; un
+  accord donné sur un poste inscrit porte son nœud, sinon `NULL` (accord de l'espace, D2-9) ; l'événement
+  `extensions.permission_granted` porte `node`.
+- **Règle** (`src/backend/modules/extensions/station.ts`) : mode individuel ou poste non inscrit : accords de l'espace
+  seulement ; poste inscrit : accords de ce nœud seulement ; coffre indisponible ou illisible : aucun accord en vigueur,
+  aucun accord donné (`UNSUPPORTED`), **aucun repli** sur l'accord de l'espace (A3L-4). Appliquée par le courtier
+  (chaque appel), les panneaux, les planifications, le compte rendu R-36 et l'inspection.
+- **Choix réversibles, à revoir** : (a) un accord de l'espace donné avant l'inscription est inerte sur le poste inscrit
+  (à redonner ; l'écran le dit) ; (b) les accords ne sont pas déclarés `stationTables` : le déclencheur de la migration
+  figée `extensions.0002_code` interdit de supprimer un accord, et le retrait générique des données propres au poste
+  les supprime (essai : l'ouverture de l'état initial du point échoue) ; ils sont rendus propres au poste par leur nœud,
+  une copie ailleurs y étant inerte ; (c) aucune méthode `extensions.*` n'est captée (`uncapturedMethods`), les
+  installations restent celles du poste.
+- **Contrat** (ajout) : `ExtensionGrant.node`, `ExtensionGrant.onThisStation`.
+- **Interface** : chaque accord en vigueur dit « Propre à ce poste », « Accord de l'espace », ou, s'il est inerte ici,
+  « Donnée sur un autre poste : sans effet ici » / « Accord de l'espace : sans effet sur ce poste inscrit, à redonner » ;
+  la permission redevient à accorder.
 
 ## Journal
 

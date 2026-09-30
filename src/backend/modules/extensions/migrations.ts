@@ -168,4 +168,15 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0005_station_grants',
+    description: 'Extensions à code, mission 4 : accords propres au poste (EC-46, D3-1)',
+    up(db) {
+      db.exec(`
+        -- Nœud du poste qui a donné l'accord (lu par sync.node) ; NULL : accord de l'espace, donné en mode individuel ou
+        -- avant l'inscription du poste. Un accord d'un autre nœud est inerte sur ce poste.
+        ALTER TABLE extension_grants ADD COLUMN node TEXT;
+      `);
+    },
+  },
 ];
