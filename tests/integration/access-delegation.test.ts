@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -20,7 +20,7 @@ const cap = (method: string, scope: AccessPermission['scope'] = WS): AccessPermi
 
 async function setup(extra: BackendModule[] = []) {
   env = testEnv();
-  const app = new BackendApp({
+  const app = env.makeApp({
     settingsDir: env.settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',

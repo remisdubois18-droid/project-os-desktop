@@ -57,7 +57,7 @@ créé ou modifié par une version plus récente du logiciel… ») ; une sauveg
 d'abord la **section 0** avant d'installer. Conseil : recette sur un **espace neuf** « Recette 0.7 » (sections 1 à 7 et
 9 à 11) et sur une **copie** d'un espace 0.6.0 (section 8), jamais sur l'original. L'installateur 0.6.0 et les
 précédents sont périmés : ne pas les utiliser pour cette recette.
-**Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
+**Les vérifications humaines ci-dessous restent à réaliser ; les résultats automatisés sont consignés dans l'option B.**
 
 Fichiers : les morceaux `Project-OS-Setup-0.7.0.exe.part1` à `.part4`, `assembler-installateur.cmd`, et
 `exemple-methode-documentaire.json` (aussi dans le dépôt : `docs/exemples/`). Il vous faut Microsoft Word et Excel
@@ -245,7 +245,7 @@ Les données de test sont créées dans des dossiers temporaires et n'affectent 
 
 Source : rapport du propriétaire, exécuté sur son poste ; **non rejoué par la coordination**.
 - **Poste** : Windows 10 Famille 10.0.19045, Node.js v24.21.0, npm 11.19.0, dans une copie isolée du dépôt.
-- **Base** : `09cba6d`, version 0.7.0, **avec des corrections locales**, patch `correctifs-windows.patch`, pas encore transmis ni intégré.
+- **Base** : `09cba6d`, version 0.7.0, **avec des corrections locales**. Patch publié sur la branche `claude/recette-windows` (`3f70b1d`, `rapports/2026-09-30-09cba6d-correctifs-windows.patch`), puis intégré par la coordination le 2026-09-30 : il s'applique sans conflit sur `cdcdb77` ; la section de résultats du patch est remplacée par celle-ci.
 - **Option B complète** : sortie 0, huit étapes réussies :
   - `npm ci`, contrôle des types, frontières ;
   - tests : 1 843 réussis, 9 ignorés ;
@@ -262,7 +262,7 @@ Source : rapport du propriétaire, exécuté sur son poste ; **non rejoué par l
   - assertion d'un test de simulation Linux sur un volume Windows ;
   - Vitest limité à quatre processus sous Windows ;
   - installation silencieuse avec fenêtre masquée.
-- **Reste à intégrer** : ces corrections, puis une nouvelle exécution sur la tête courante, qui contient R, Q, N, G et L, non vérifiés sous Windows.
+- **Reste à faire** : une nouvelle exécution de l'option B sur la tête courante, avec ces corrections et les apports de R, Q, N, G et L, qui ne sont pas encore vérifiés sous Windows.
 - **Recette humaine** : sections 0 à 11 de l'option A, **non faite**. L'option B ne la remplace pas.
 
 ## Construire l'installateur dans une session Cloud

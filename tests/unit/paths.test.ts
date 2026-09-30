@@ -55,7 +55,9 @@ describe('chemin dans un dossier (chemin réel)', () => {
     const ws = join(r, 'Espace');
     mkdirSync(ws);
     expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'win32' })).toBe(true);
-    expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'linux' })).toBe(false);
+    // Le vrai système de fichiers résout la casse avant l'option de comparaison :
+    // sous Windows, simuler « linux » ne rend pas le volume sensible à la casse.
+    expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'linux' })).toBe(process.platform === 'win32');
   });
 });
 
