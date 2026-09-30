@@ -14,8 +14,11 @@ import { idSchema, type ModuleApi } from './common';
 /** Encodages reconnus ; `auto` = BOM, sinon UTF-8 s'il est valide, sinon Windows-1252. */
 export const IMPORT_ENCODINGS = ['auto', 'utf-8', 'windows-1252'] as const;
 export type ImportEncodingChoice = (typeof IMPORT_ENCODINGS)[number];
-/** Encodage effectivement utilisé (UTF-16 LE seulement si le fichier commence par son BOM). */
-export type ImportEncoding = 'utf-8' | 'windows-1252' | 'utf-16le';
+/**
+ * Encodage effectivement utilisé. UTF-16 LE ou BE : BOM, ou motif d'octets nuls sans ambiguïté (QA-01, QA-02 ;
+ * `utf-16be` ajouté par le chantier R, LIV-20260930-1845-R).
+ */
+export type ImportEncoding = 'utf-8' | 'windows-1252' | 'utf-16le' | 'utf-16be';
 
 /** Séparateurs reconnus ; `auto` = détection sur les premières lignes. `\t` = tabulation. */
 export const IMPORT_DELIMITERS = ['auto', ';', ',', '\t'] as const;
@@ -235,8 +238,12 @@ export interface ImportRowPreview {
 
 export interface ImportSource {
   fileName: string;
-  /** Format lu : texte délimité (CSV) ou classeur XLSX (feuille simple). */
-  format: 'csv' | 'xlsx';
+  /**
+   * Format lu : texte délimité (CSV), classeur XLSX (feuille simple), contacts vCard, planification MPX ou XML de projet
+   * MSPDI (`vcf`, `mpx`, `mspdi` : ajouts du chantier R, EC-45 ; pour MPX et MSPDI, `sheets` et `sheet` désignent la
+   * table lue : « Tâches » ou « Ressources »).
+   */
+  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi';
   size: number;
   sha256: string;
   /** CSV : encodage retenu (`null` pour un classeur). */

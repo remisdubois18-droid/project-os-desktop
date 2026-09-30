@@ -36,6 +36,7 @@ export const SIMULATION_RULES = [
   'impossible_rule',
   'formula_problem',
   'form_section',
+  'project_role',
 ] as const;
 export type SimulationRule = (typeof SIMULATION_RULES)[number];
 
@@ -331,6 +332,20 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
       }
     }
   });
+
+  // Rôles de projet (ADR-R7, chantier R) : rôle jamais référencé, phases sans pilote quand des rôles existent.
+  const roles = def.projectRoles ?? [];
+  roles.forEach((r, i) => {
+    const used = def.phases.some((ph) => ph.ownerRole === r.key || ph.exit?.deciderRole === r.key) || def.closure?.deciderRole === r.key;
+    if (!used) {
+      findings.push({ rule: 'project_role', severity: 'warning', path: `projectRoles[${i}]`, message: `Le rôle de projet « ${r.label} » n’est cité par aucune phase ni aucun jalon.` });
+    }
+  });
+  if (roles.length > 0) {
+    def.phases.forEach((ph, i) => {
+      if (!ph.ownerRole) findings.push({ rule: 'project_role', severity: 'info', path: `phases[${i}].ownerRole`, message: `La phase « ${ph.label} » n’a pas de rôle pilote.` });
+    });
+  }
 
   return { findings, warnings: findings.filter((f) => f.severity === 'warning').length };
 }

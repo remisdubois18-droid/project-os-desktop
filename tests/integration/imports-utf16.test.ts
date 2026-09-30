@@ -2,8 +2,9 @@
  * EC-45 (lot R6 du chantier R) : l'UTF-16 vérifié de bout en bout pour l'import d'un tableau (UC-06).
  * Fichier « Texte Unicode » d'un tableur (UTF-16 LE avec BOM, tabulations) : aperçu sans écriture, exécution avec la
  * même empreinte, objets créés avec leurs accents, lot tracé avec l'encodage lu, relance identique rapprochée.
- * Limite (non levée ici, `encoding.ts` hors des fichiers de R) : l'UTF-16 BE et l'UTF-16 sans BOM ne sont pas décodés ;
- * l'aperçu le signale par un problème bloquant (octets nuls), aucune écriture.
+ * Anomalies QA-01 et QA-02 (chantier Q, corrigées au lot R6) : UTF-16 BE avec BOM et UTF-16 LE ou BE sans BOM
+ * reconnus et importés ; octets nuls au motif ambigu ou encodage imposé contre le motif : problème bloquant, aucune
+ * écriture, jamais une lecture silencieuse de travers.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,22 +80,40 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     expect(again.counts).toMatchObject({ create: 0, unchanged: 2 });
   });
 
-  it('limites constatées : UTF-16 BE et UTF-16 sans BOM non reconnus (signalés, jamais importés)', async () => {
-    const be = join(env.root, 'be.txt');
-    writeFileSync(be, utf16be(TEXT));
-    const pBe = await preview(be);
-    expect(pBe.source.encoding).not.toBe('utf-16le');
-    expect(pBe.rows.some((r) => r.title === 'Réunion de lancement')).toBe(false);
-    expect(pBe.counts.create).toBe(0);
-    expect(pBe.problems).toContainEqual(expect.stringContaining('UTF-16'));
+  it('QA-01, QA-02 : UTF-16 BE avec BOM, LE et BE sans BOM reconnus, importés sans perte', async () => {
+    const cases: [string, Buffer, string, boolean][] = [
+      ['be.txt', utf16be(TEXT), 'utf-16be', true],
+      ['le-sans-bom.txt', utf16le(TEXT, false), 'utf-16le', false],
+      ['be-sans-bom.txt', utf16be(TEXT).subarray(2), 'utf-16be', false],
+    ];
+    for (const [name, bytes, encoding, bom] of cases) {
+      const path = join(env.root, name);
+      writeFileSync(path, bytes);
+      const p = await preview(path);
+      expect(p.source).toMatchObject({ encoding, bom, encodingDetected: true, delimiter: '\t' });
+      expect(p.problems).toEqual([]);
+      expect(p.rows.map((r) => r.title)).toEqual(['Réunion de lancement', 'Étude « œuvre » 🙂']);
+    }
+    // Import d'un fichier sans BOM : l'exécution relit le fichier avec la même détection (même empreinte).
+    const path = join(env.root, 'le-sans-bom.txt');
+    const batch = await execute(path, await preview(path));
+    expect(batch).toMatchObject({ encoding: 'utf-16le', counts: { created: 2, error: 0 } });
+  });
 
+  it('octets nuls au motif ambigu, ou encodage imposé contre le motif : signalé, jamais importé', async () => {
+    // Motif ambigu : texte chinois en UTF-16 LE (peu d'octets nuls) puis bloc binaire.
+    const ambiguous = join(env.root, 'ambigu.txt');
+    writeFileSync(ambiguous, Buffer.concat([Buffer.from('标题\t负责人\r\n任务\t张三\r\n', 'utf16le'), Buffer.from([0, 0, 0, 1, 2, 0])]));
+    const pa = await preview(ambiguous);
+    expect(pa.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    await expect(execute(ambiguous, pa)).rejects.toBeDefined();
+
+    // Encodage imposé (Windows-1252) sur un UTF-16 sans BOM : le motif n'est pas appliqué, le fichier est signalé.
     const noBom = join(env.root, 'sans-bom.txt');
     writeFileSync(noBom, utf16le(TEXT, false));
-    const pNoBom = await preview(noBom);
-    expect(pNoBom.rows.some((r) => r.title === 'Réunion de lancement')).toBe(false);
-    expect(pNoBom.counts.create).toBe(0);
-    expect(pNoBom.problems).toContainEqual(expect.stringContaining('UTF-16'));
-    // Exécution refusée : un problème bloquant empêche toute écriture.
-    await expect(execute(noBom, pNoBom)).rejects.toBeDefined();
+    const forced = await preview(noBom, { encoding: 'windows-1252' });
+    expect(forced.source.encoding).toBe('windows-1252');
+    expect(forced.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    expect(forced.counts.create).toBe(0);
   });
 });

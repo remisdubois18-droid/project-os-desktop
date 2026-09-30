@@ -2,8 +2,8 @@
  * EC-55 (lot R5 du chantier R) : une référence capture aussi le coût prévu quand la méthode configure un budget
  * (module Finance) ; comparaison du budget avec l'état actuel ; aucun montant inventé.
  *
- * La comparaison passe par le service (`BaselineService.compareBudget`) : son exposition dans `baselines.compare`
- * attend le contrat (demande R-2 à la coordination).
+ * Comparaison par le service (`BaselineService.compareBudget`) et par l'API (`baselines.compare` : `budgetCaptured`,
+ * `budget`, contrat ajouté par R, LIV-20260930-1845-R).
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +50,9 @@ describe('coût prévu dans les références (EC-55)', () => {
     expect(cmp.captured).toBe(true);
     expect(cmp.comparison!.changes).toEqual([{ measure: 'planned', label: 'Total prévu', baseline: 15000.5, current: 18000.5, delta: 3000 }]);
     expect(cmp.comparison!.current).toMatchObject({ planned: 18000.5, committed: 8000 });
+    // Même comparaison par l'API.
+    const viaApi = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
+    expect(viaApi).toMatchObject({ budgetCaptured: true, budget: cmp.comparison });
     // L'instantané est immuable : la référence garde ses montants.
     expect((snapshotOf(baseline.id).budget as { planned: number }).planned).toBe(15000.5);
   });
@@ -107,5 +110,40 @@ describe('comparaison du budget (fonctions pures)', () => {
       actual: null,
       envelope: { label: 'E', value: null },
     });
+  });
+});
+
+describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
+  it('MC10-R-6 : en équipe, le budget n’est rendu qu’au compte qui peut lire le budget du projet', async () => {
+    const project = await app.call('projects.create', { name: 'Confidentiel', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    expect((await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).budget).not.toBeNull();
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', {
+      name: 'Références seulement',
+      permissions: [{ grant: { kind: 'capability', method: 'baselines.compare' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    await expect(app.call('finance.budget', { projectId: project.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const cmp = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
+    expect(cmp).toMatchObject({ budgetCaptured: true, budget: null });
+    void owner;
+  });
+
+  it('mesure non configurée : capturée comme absente (null), jamais comme 0 (mutation M12)', async () => {
+    const def = pilotageSimpleMethod();
+    const finance = def.modules!.finance as { budget: { types: { actualField?: string; committedField?: string }[] } };
+    for (const t of finance.budget.types) {
+      delete t.actualField;
+      delete t.committedField;
+    }
+    await app.call('methods.importDefinition', { definition: { ...def, key: 'exemple.prevu_seul', name: 'Prévu seul' } });
+    const project = await app.call('projects.create', { name: 'Prévu seul', methodKey: 'exemple.prevu_seul', methodVersion: '1.0.0' });
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
+    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
+    expect(snapshotOf(baseline.id).budget).toMatchObject({ planned: 1000, committed: null, actual: null });
   });
 });

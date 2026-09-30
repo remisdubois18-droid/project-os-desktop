@@ -66,6 +66,8 @@ export function unescapeVCard(value: string): string {
   return value.replace(/\\([nN,;:\\])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c));
 }
 
+const UTF8 = new TextEncoder();
+
 function decodeQuotedPrintable(value: string, charset: string): string {
   const bytes: number[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -76,7 +78,7 @@ function decodeQuotedPrintable(value: string, charset: string): string {
     } else {
       const code = c.charCodeAt(0);
       if (code < 0x80) bytes.push(code);
-      else for (const b of new TextEncoder().encode(c)) bytes.push(b);
+      else for (const b of UTF8.encode(c)) bytes.push(b);
     }
   }
   const data = Uint8Array.from(bytes);
@@ -143,32 +145,46 @@ function parseHead(head: string): { group: string | null; name: string; params: 
   return { group, name, params };
 }
 
-/** Lignes logiques : repli (espace ou tabulation) et lignes quoted-printable coupées par `=` final (2.1). */
+/** Lignes logiques : repli (espace ou tabulation en début de ligne) et lignes quoted-printable coupées par `=` final
+ * (2.1). Linéaire (revue MC10-R-2) : morceaux accumulés puis joints une fois ; nature quoted-printable établie une
+ * seule fois, sur l'en-tête de la ligne logique. */
 function logicalLines(text: string): { line: number; text: string }[] {
   const physical = text.split(/\r\n|\n|\r/);
-  const out: { line: number; text: string }[] = [];
+  const out: { line: number; parts: string[]; qp: boolean; softBreak: boolean }[] = [];
   for (let i = 0; i < physical.length; i++) {
     const l = physical[i]!;
     const prev = out[out.length - 1];
     if (prev && (l.startsWith(' ') || l.startsWith('\t'))) {
-      prev.text += l.slice(1);
+      prev.parts.push(l.slice(1));
+      prev.softBreak = prev.qp && l.endsWith('=');
       continue;
     }
     // Quoted-printable : une ligne qui finit par `=` continue sur la suivante (retour à la ligne doux).
-    if (prev && /QUOTED-PRINTABLE/i.test(prev.text.split(':')[0] ?? '') && prev.text.endsWith('=')) {
-      prev.text = prev.text.slice(0, -1) + l;
+    if (prev && prev.softBreak) {
+      const last = prev.parts.length - 1;
+      prev.parts[last] = prev.parts[last]!.slice(0, -1);
+      prev.parts.push(l);
+      prev.softBreak = l.endsWith('=');
       continue;
     }
-    out.push({ line: i + 1, text: l });
+    const colon = l.indexOf(':');
+    const qp = colon > 0 && /QUOTED-PRINTABLE/i.test(l.slice(0, colon));
+    out.push({ line: i + 1, parts: [l], qp, softBreak: qp && l.endsWith('=') });
   }
-  return out;
+  return out.map((x) => ({ line: x.line, text: x.parts.join('') }));
 }
+
+/** Taille maximale du texte d'un fichier de contacts lu (au-delà : refusé, message lisible). */
+export const MAX_VCARD_TEXT = 20 * 1024 * 1024;
 
 export function parseVCards(text: string): VCardParseResult {
   const cards: VCard[] = [];
   const issues: CsvIssue[] = [];
   let current: VCard | null = null;
   let depth = 0; // fiches imbriquées (AGENT de la 2.1) : propriétés gardées dans la fiche englobante
+  if (text.length > MAX_VCARD_TEXT) {
+    return { cards, issues: [{ line: 0, message: `Fichier de contacts trop volumineux (plus de ${MAX_VCARD_TEXT / 1024 / 1024} Mo de texte) : rien n’a été lu.` }] };
+  }
   for (const { line, text: l } of logicalLines(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)) {
     if (!l.trim()) continue;
     const split = splitContentLine(l);

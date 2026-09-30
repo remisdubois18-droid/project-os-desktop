@@ -335,6 +335,23 @@ export interface PhaseState {
   suggestionBasis?: string | null;
 }
 
+/**
+ * Rôle de projet dans un projet (UC-09, ADR-R7) : déclaration de la méthode et attribution propre au projet. Un rôle
+ * attribué puis retiré de la méthode (nouvelle version) reste listé avec `inMethod: false`, jamais effacé.
+ */
+export interface ProjectRoleView {
+  key: string;
+  label: string;
+  description: string | null;
+  /** Personne attribuée dans ce projet (nom libre) ; null si non attribué. */
+  person: string | null;
+  /** Compte de l'espace d'équipe associé (facultatif, information). */
+  accountId: string | null;
+  inMethod: boolean;
+  /** Phases pilotées (`owner`) et jalons décidés (`decider`) par ce rôle. */
+  phases: { key: string; label: string; as: 'owner' | 'decider' }[];
+}
+
 export interface PhaseOverview {
   phases: PhaseState[];
   current: string | null;
@@ -345,6 +362,8 @@ export interface PhaseOverview {
   canApprove: boolean;
   derogable: boolean;
   decisions: MilestoneDecision[];
+  /** Rôles de projet de la méthode et leur attribution (ADR-R7) ; vide si la méthode n'en déclare pas. */
+  roles?: ProjectRoleView[];
 }
 
 export interface ClosureOverview {
@@ -392,6 +411,38 @@ export interface BaselineMilestone {
   plannedEnd: string | null;
 }
 
+/**
+ * Budget capturé dans une référence (EC-55) : totaux des seules mesures disponibles (les autres valent `null`, jamais
+ * 0) et enveloppe du projet si la méthode en déclare une ; `null` quand la méthode ne configure pas de budget.
+ */
+export interface BaselineBudgetSnapshot {
+  currency: string;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  envelope: { label: string; value: number | null } | null;
+}
+
+/** Écart d'une mesure entre la référence et l'état actuel ; `delta` seulement quand les deux montants existent. */
+export interface BaselineBudgetChange {
+  measure: 'planned' | 'committed' | 'actual' | 'envelope';
+  label: string;
+  baseline: number | null;
+  current: number | null;
+  delta?: number;
+}
+
+/**
+ * Comparaison du budget. `baseline` vaut `null` si le budget n'était pas configuré à la capture ; `current` vaut `null`
+ * s'il ne l'est plus. Devises différentes : montants montrés côte à côte, aucun écart calculé (`currencyChanged`).
+ */
+export interface BaselineBudgetComparison {
+  baseline: BaselineBudgetSnapshot | null;
+  current: BaselineBudgetSnapshot | null;
+  currencyChanged: boolean;
+  changes: BaselineBudgetChange[];
+}
+
 export interface BaselineComparison {
   baseline: Baseline;
   /**
@@ -400,6 +451,12 @@ export interface BaselineComparison {
    */
   milestonesCaptured: boolean;
   milestones: { phaseKey: string; label: string; baseline: string | null; current: string | null; days?: number }[];
+  /**
+   * Coût prévu (EC-55, ajout du chantier R) : `budgetCaptured` est faux pour une référence antérieure qui ne capturait
+   * pas le budget ; `budget` vaut `null` si aucun budget n'était ni n'est configuré (rien n'est supposé).
+   */
+  budgetCaptured: boolean;
+  budget: BaselineBudgetComparison | null;
   added: { id: Id; ref: string; title: string }[];
   removed: { id: Id; ref: string; title: string }[];
   changed: {

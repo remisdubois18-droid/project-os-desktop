@@ -1,30 +1,30 @@
 /**
- * Déclarations des formats du lot R6 (chantier R, EC-45) — fichier NOUVEAU et NON BRANCHÉ (NOUVEAU-V7-09) : ni
+ * Déclarations des formats du lot R6 (chantier R, EC-45) — fichier NOUVEAU, non branché dans la liste agrégée (NOUVEAU-V7-09) : ni
  * `formats.ts` ni la liste agrégée (`core/formats/declarations.ts`, chantier L) ni `docs/formats/MATRICE.md` ne sont
  * modifiés par R. Le branchement, la régénération de la matrice et la correction de sa limite UTF-16 sont faits par la
  * coordination.
  *
- * État honnête au lot R6 : les lectures sont écrites et testées (`tests/unit/imports-formats-extra.test.ts`), mais
- * l'import ne les appelle pas encore — le contrat `ImportSource.format` n'admet que `csv` et `xlsx` (demande R-3).
- * Aucune case n'est donc « couverte » : `untested` ne doit PAS être branché tel quel ; à la réponse à R-3, R branche
- * le service, prouve les cases par des tests d'intégration marqués (`formats:vcf:preview`…) et passe ces
- * déclarations à `covered`.
+ * État : branché dans l'import (`imports.preview`, `imports.execute` ; contrat `ImportSource.format`, LIV-20260930-1845-R)
+ * et prouvé par `tests/integration/imports-formats-extra.test.ts` (marques `formats:vcf:*`, `formats:mpp:*`).
  *
  * Clés de l'inventaire (`core/formats/inventory.ts`) : `vcf` (contacts) et `mpp` (planification, extensions `.mpp` et
  * `.mpx`, « et XML de projet »). Le `.mpp` binaire reste hors mission (convertisseur et licence).
  */
 import type { FormatDeclaration } from '../formats/types';
 
-/** Limite commune rappelée pour la matrice (correction de la limite UTF-16 : coordination, NOUVEAU-V7-09). */
-export const UTF16_LIMIT = 'UTF-16 LE avec BOM (« Texte Unicode ») lu de bout en bout ; UTF-16 BE ou sans BOM signalé et refusé (enregistrer en UTF-8).';
+const PROOF = 'tests/integration/imports-formats-extra.test.ts';
+
+/** Limite commune rappelée pour la matrice (correction de la limite UTF-16 de `formats.ts` : coordination, NOUVEAU-V7-09). */
+export const UTF16_LIMIT =
+  'UTF-16 LE ou BE lu de bout en bout (avec BOM, ou sans BOM quand le motif est net) ; octets nuls au motif ambigu signalés et refusés.';
 
 export const IMPORTS_FORMATS_EXTRA: readonly FormatDeclaration[] = [
   {
     format: 'vcf',
     module: 'imports',
     operations: {
-      preview: { state: 'untested', fidelity: 1, detail: 'Lecture vCard 2.1, 3.0 et 4.0 prête (`src/core/imports/vcard.ts`, une fiche = une ligne) ; non branchée à l’import (demande R-3).' },
-      import: { state: 'untested', fidelity: 2, detail: 'Contacts importés comme objets avec les correspondances et contrôles du CSV, après branchement (demande R-3).' },
+      preview: { state: 'covered', fidelity: 1, proofs: [PROOF], detail: 'Contacts vCard 2.1, 3.0 et 4.0 : une fiche = une ligne (nom, organisation, courriels, téléphones, adresse, note), aperçu sans écriture.' },
+      import: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Fiches importées comme objets avec les correspondances, contrôles et traces de l’import CSV.' },
     },
     limits: ['Photos, logos, sons et clés gardés sans être décodés ; fiches imbriquées (AGENT) rattachées à la fiche englobante.', UTF16_LIMIT],
   },
@@ -33,15 +33,16 @@ export const IMPORTS_FORMATS_EXTRA: readonly FormatDeclaration[] = [
     module: 'imports',
     operations: {
       preview: {
-        state: 'untested',
+        state: 'covered',
         fidelity: 1,
-        detail: 'Lecture MPX (`src/core/imports/mpx.ts`) et XML de projet MSPDI (`src/core/imports/mspdi.ts`) prête : tâches, dates, jalons, prédécesseurs, ressources ; non branchée à l’import (demande R-3).',
+        proofs: [PROOF],
+        detail: 'MPX et XML de projet (MSPDI) : table des tâches (dates, jalons, prédécesseurs, ressources) ou des ressources, aperçu sans écriture.',
       },
-      import: { state: 'untested', fidelity: 2, detail: 'Tâches importées comme objets (dates converties, liens de prédécesseurs en texte) après branchement (demande R-3).' },
+      import: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV.' },
     },
     limits: [
       '.mpp binaire non lu (convertisseur et licence, hors mission) : enregistrer en XML depuis l’outil de planification.',
-      'Aucun calendrier appliqué : durées en heures telles que le fichier les donne ; dépendances importées comme texte, pas encore comme liens.',
+      'Aucun calendrier appliqué : durées en heures telles que le fichier les donne ; prédécesseurs importés comme texte, pas encore comme liens.',
       'MPX : dates selon l’ordre déclaré par le fichier (enregistrement 12) ; année sur deux chiffres lue 2000 à 2069 ou 1970 à 1999.',
     ],
   },
