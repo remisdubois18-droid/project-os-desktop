@@ -1,0 +1,197 @@
+/**
+ * Lecture du XML de projet de Microsoft Project (MSPDI, `.xml` enregistré « Format XML » ; aussi produit par
+ * ProjectLibre, GanttProject et d'autres) sans dépendance — lot R6 du chantier R (EC-45, UC-06). Lecture unique du
+ * dépôt, réutilisée en lecture seule par le module Documents (aperçu, chantier L) et par l'import (NOUVEAU-V7-10).
+ * Réutilise l'analyseur XML maîtrisé du dépôt (`core/documents/xml.ts` : sans DTD ni entité externe) et ses bornes de
+ * profondeur et de nombre d'éléments.
+ *
+ * Lu : nom et titre du projet ; tâches (identifiants, nom, niveau et numéro hiérarchique, WBS, début, fin, durée en
+ * heures, jalon, récapitulative, % achevé, notes, prédécesseurs) ; ressources (nom, initiales, groupe, courriel) ;
+ * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
+ * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
+ */
+import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
+import type { CsvIssue, CsvTable } from './csv';
+
+export interface MspdiTask {
+  uid: string;
+  id: string;
+  name: string;
+  outlineLevel: number | null;
+  outlineNumber: string;
+  wbs: string;
+  /** `AAAA-MM-JJ` (partie date de l'horodatage du fichier) ; `null` si absent. */
+  start: string | null;
+  finish: string | null;
+  /** Durée en heures lue d'une durée ISO 8601 (`PT16H0M0S`) ; `null` si absente ou illisible. */
+  durationHours: number | null;
+  milestone: boolean;
+  summary: boolean;
+  percentComplete: number | null;
+  notes: string;
+  /** UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`). */
+  predecessors: { uid: string; type: string }[];
+  resourceNames: string[];
+}
+
+export interface MspdiResource {
+  uid: string;
+  id: string;
+  name: string;
+  initials: string;
+  group: string;
+  email: string;
+}
+
+export interface MspdiProject {
+  name: string;
+  title: string;
+  tasks: MspdiTask[];
+  resources: MspdiResource[];
+  issues: CsvIssue[];
+}
+
+const LINK_TYPES = ['FF', 'FS', 'SF', 'SS']; // valeurs 0 à 3 du format
+
+/** Vrai si le texte ressemble à un XML de projet (racine `Project` de l'espace de noms de Microsoft Project). */
+export function isMspdi(text: string): boolean {
+  return /<Project\b[^>]*xmlns\s*=\s*["']http:\/\/schemas\.microsoft\.com\/project["']/.test(text.slice(0, 4096));
+}
+
+/** Heures d'une durée ISO 8601 (`PT8H30M0S`, `P1DT2H`) ; jours comptés 24 h (valeur brute du fichier). */
+export function isoDurationHours(value: string): number | null {
+  const m = /^-?P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value.trim());
+  if (!m || value.trim() === 'P' || value.trim() === 'PT') return null;
+  const [, d, h, min, s] = m;
+  const hours = Number(d ?? 0) * 24 + Number(h ?? 0) + Number(min ?? 0) / 60 + Number(s ?? 0) / 3600;
+  return Math.round(hours * 100) / 100;
+}
+
+const text = (e: XmlElement | undefined, name: string) => {
+  const c = e ? firstElement(e, name) : undefined;
+  return c ? innerText(c).trim() : '';
+};
+const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+
+export function parseMspdi(xml: string): MspdiProject {
+  const out: MspdiProject = { name: '', title: '', tasks: [], resources: [], issues: [] };
+  if (rawDepthExceeds(xml) || rawElementsExceed(xml)) {
+    out.issues.push({ line: 0, message: 'XML de projet refusé : structure anormale (imbrication ou nombre d’éléments excessif).' });
+    return out;
+  }
+  let root: XmlElement;
+  try {
+    root = rootElement(parseXml(xml));
+  } catch (e) {
+    out.issues.push({ line: 0, message: `XML de projet illisible : ${e instanceof XmlError ? e.message : String(e)}.` });
+    return out;
+  }
+  if (root.name !== 'Project') {
+    out.issues.push({ line: 0, message: `Ce fichier XML n’est pas un XML de projet (racine « ${root.name} »).` });
+    return out;
+  }
+  out.name = text(root, 'Name');
+  out.title = text(root, 'Title');
+  const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
+  for (const r of resources) {
+    if (text(r, 'IsNull') === '1') continue;
+    const uid = text(r, 'UID');
+    const name = text(r, 'Name');
+    if (uid === '0' && !name) continue; // ressource vide réservée par Microsoft Project
+    out.resources.push({ uid, id: text(r, 'ID'), name, initials: text(r, 'Initials'), group: text(r, 'Group'), email: text(r, 'EmailAddress') });
+  }
+  const resourceName = new Map(out.resources.map((r) => [r.uid, r.name]));
+  const assigned = new Map<string, string[]>();
+  for (const a of elements(firstElement(root, 'Assignments') ?? root, 'Assignment')) {
+    const task = text(a, 'TaskUID');
+    const res = text(a, 'ResourceUID');
+    const name = resourceName.get(res);
+    if (!task || !name) continue; // affectation sans ressource (UID -65535) : aucune ressource nommée
+    const list = assigned.get(task) ?? [];
+    if (!list.includes(name)) list.push(name);
+    assigned.set(task, list);
+  }
+  for (const t of elements(firstElement(root, 'Tasks') ?? root, 'Task')) {
+    const uid = text(t, 'UID');
+    if (uid === '0' || text(t, 'IsNull') === '1') continue;
+    const duration = text(t, 'Duration');
+    out.tasks.push({
+      uid,
+      id: text(t, 'ID'),
+      name: text(t, 'Name'),
+      outlineLevel: numOf(text(t, 'OutlineLevel')),
+      outlineNumber: text(t, 'OutlineNumber'),
+      wbs: text(t, 'WBS'),
+      start: dateOf(text(t, 'Start')),
+      finish: dateOf(text(t, 'Finish')),
+      durationHours: duration ? isoDurationHours(duration) : null,
+      milestone: text(t, 'Milestone') === '1',
+      summary: text(t, 'Summary') === '1',
+      percentComplete: numOf(text(t, 'PercentComplete')),
+      notes: text(t, 'Notes'),
+      predecessors: elements(t, 'PredecessorLink')
+        .map((l) => ({ uid: text(l, 'PredecessorUID'), type: LINK_TYPES[Number(text(l, 'Type') || 1)] ?? 'FS' }))
+        .filter((l) => l.uid),
+      resourceNames: assigned.get(uid) ?? [],
+    });
+  }
+  return out;
+}
+
+export const MSPDI_TASK_HEADERS = [
+  'Identificateur unique',
+  'N°',
+  'Nom',
+  'Niveau hiérarchique',
+  'Numéro hiérarchique',
+  'WBS',
+  'Début',
+  'Fin',
+  'Durée (h)',
+  'Jalon',
+  'Récapitulative',
+  '% achevé',
+  'Prédécesseurs',
+  'Noms des ressources',
+  'Notes',
+] as const;
+
+/** Tableau d'import des tâches (une tâche = une ligne), au même format que la lecture CSV. */
+export function mspdiTaskTable(p: MspdiProject): CsvTable {
+  const idOf = new Map(p.tasks.map((t) => [t.uid, t.id || t.uid]));
+  const yesNo = (b: boolean) => (b ? 'Oui' : 'Non');
+  const rows: CsvTable['rows'] = p.tasks.map((t, i) => ({
+    line: i + 1,
+    cells: [
+      t.uid,
+      t.id,
+      t.name,
+      t.outlineLevel === null ? '' : String(t.outlineLevel),
+      t.outlineNumber,
+      t.wbs,
+      t.start ?? '',
+      t.finish ?? '',
+      t.durationHours === null ? '' : String(t.durationHours),
+      yesNo(t.milestone),
+      yesNo(t.summary),
+      t.percentComplete === null ? '' : String(t.percentComplete),
+      t.predecessors.map((l) => `${idOf.get(l.uid) ?? l.uid}${l.type === 'FS' ? '' : l.type}`).join(';'),
+      t.resourceNames.join(', '),
+      t.notes,
+    ],
+    issue: t.name ? null : `Tâche ${t.id || t.uid} sans nom.`,
+  }));
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues: p.issues };
+}
+
+/** Tableau des ressources (une ressource = une ligne). */
+export function mspdiResourceTable(p: MspdiProject): CsvTable {
+  return {
+    headers: ['Identificateur unique', 'N°', 'Nom', 'Initiales', 'Groupe', 'Adresse de messagerie'],
+    headerLine: 0,
+    rows: p.resources.map((r, i) => ({ line: i + 1, cells: [r.uid, r.id, r.name, r.initials, r.group, r.email], issue: null })),
+    emptyLines: 0,
+    issues: [],
+  };
+}
