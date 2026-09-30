@@ -12,6 +12,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, form
 import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { MailPanel } from './MailPanel';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 
@@ -205,6 +206,8 @@ export function ConnectorsPage() {
           <SyncHistory connectionId={selected.id} />
         </section>
       )}
+
+      <MailPanel />
 
       {archiving && <ArchiveDialog connection={archiving} onClose={() => setArchiving(null)} onDone={() => { setArchiving(null); setMode({ kind: 'none' }); }} />}
     </div>

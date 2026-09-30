@@ -82,4 +82,56 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0003_messagerie',
+    description: 'Connecteurs : comptes de messagerie IMAP/SMTP (lecture seule, envoi confirmé), messages proposés, trace des envois',
+    up(db) {
+      db.exec(`
+        -- Compte de messagerie d'un projet : serveurs IMAP (lecture) et SMTP (envoi facultatif) ; jamais de secret ici
+        -- (mot de passe dans le coffre du poste, clé connectors/mail-<id>).
+        CREATE TABLE connector_mail_accounts (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          label TEXT NOT NULL,
+          imap TEXT NOT NULL,
+          smtp TEXT,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        CREATE INDEX connector_mail_accounts_project ON connector_mail_accounts(project_id);
+        -- Message transformé en proposition (jamais son contenu : clé du message et proposition créée).
+        CREATE TABLE connector_mail_proposals (
+          account_id TEXT NOT NULL REFERENCES connector_mail_accounts(id),
+          message_key TEXT NOT NULL,
+          proposal_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          PRIMARY KEY (account_id, message_key)
+        );
+        -- Trace de chaque envoi (destinataires et objet saisis par l'utilisateur, empreinte et taille du texte).
+        CREATE TABLE connector_mail_sends (
+          id TEXT PRIMARY KEY,
+          account_id TEXT NOT NULL REFERENCES connector_mail_accounts(id),
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          recipients TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          body_sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('sent', 'failed')),
+          error TEXT
+        );
+        CREATE TRIGGER connector_mail_sends_no_update BEFORE UPDATE ON connector_mail_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_mail_sends_no_delete BEFORE DELETE ON connector_mail_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];

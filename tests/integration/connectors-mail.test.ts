@@ -1,0 +1,183 @@
+/**
+ * Chantier M, mission 4 (b) — connecteur de messagerie **IMAP/SMTP** contre des serveurs simulés locaux (aucun compte
+ * réel ; R-26 : jamais « vérifié » sans compte réel). Preuve de l'état « testé sur serveur simulé » de `imap-smtp`.
+ * Vérifie : création contrôlée, mot de passe dans le coffre (jamais dans l'espace), test sans lecture ni envoi, lecture
+ * seule (EXAMINE, BODY.PEEK ; aucune commande qui modifie la boîte), décodage des en-têtes et du début du texte,
+ * message → proposition à valider (une seule fois), envoi avec aperçu exact et accord, trace sans le texte, échecs.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let mail: SimulatedMail;
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+
+const MESSAGES = [
+  {
+    uid: 11,
+    headers: 'From: Alice <alice@exemple.test>\r\nSubject: Relance du prestataire\r\nDate: Mon, 28 Sep 2026 09:00:00 +0200\r\nMessage-ID: <a1@exemple.test>\r\nContent-Type: text/plain; charset=utf-8',
+    body: 'Merci de relancer le prestataire avant vendredi.\r\n',
+  },
+  {
+    uid: 12,
+    headers:
+      'From: =?UTF-8?B?QsOpYXRyaWNl?= <beatrice@exemple.test>\r\nSubject: =?UTF-8?Q?D=C3=A9cision_du_comit=C3=A9?=\r\nDate: Tue, 29 Sep 2026 10:00:00 +0200\r\nMessage-ID: <b2@exemple.test>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable',
+    body: 'Le comit=C3=A9 retient l=E2=80=99option B pour le budget r=C3=A9vis=C3=A9.=\r\n Fin.\r\n',
+  },
+  {
+    uid: 13,
+    headers: 'From: Chloé <chloe@exemple.test>\r\nSubject: Planning\r\nDate: Wed, 30 Sep 2026 11:00:00 +0200\r\nMessage-ID: <c3@exemple.test>\r\nContent-Type: multipart/alternative; boundary="xyz"',
+    body: '--xyz\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>HTML</p>\r\n--xyz\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' + Buffer.from('Réunion de lancement le 12 octobre.', 'utf8').toString('base64') + '\r\n--xyz--\r\n',
+  },
+];
+
+beforeAll(async () => {
+  mail = await startSimulatedMail();
+});
+afterAll(() => mail.close());
+
+beforeEach(async () => {
+  mail.inbox.splice(0, mail.inbox.length, ...MESSAGES.map((m) => ({ ...m })));
+  mail.imapLog.length = 0;
+  mail.smtpLog.length = 0;
+  mail.received.length = 0;
+  mail.fail = {};
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
+});
+afterEach(() => env.cleanup());
+
+async function account(opts: { secret?: string | false } = {}) {
+  let a = await app.call('connectors.mailCreate', {
+    projectId,
+    label: 'Boîte du projet',
+    imap: { host: '127.0.0.1', port: mail.imapPort, security: 'none', username: mail.user, mailbox: 'INBOX' },
+    smtp: { host: '127.0.0.1', port: mail.smtpPort, security: 'none', username: mail.user, from: 'alice@exemple.test' },
+  });
+  if (opts.secret !== false) a = await app.call('connectors.mailSetSecret', { id: a.id, secret: opts.secret ?? mail.password });
+  return a;
+}
+const MODIFYING = /^\S+ (UID )?(STORE|COPY|MOVE|EXPUNGE|APPEND|DELETE|SELECT|CREATE|RENAME)\b/i;
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+
+describe('messagerie IMAP/SMTP', () => {
+  it('catalogue : IMAP/SMTP testé sur serveur simulé ; création contrôlée ; test sans lecture ni envoi', async () => {
+    const cat = await app.call('connectors.catalog');
+    expect(cat.find((c) => c.id === 'imap-smtp')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    await expect(
+      app.call('connectors.mailCreate', { projectId, label: 'X', imap: { host: 'mail.exemple.test', port: 143, security: 'none', username: 'a', mailbox: 'INBOX' } }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/liaison en clair vers un autre poste/) })]) });
+    const noSecret = await account({ secret: false });
+    expect(noSecret).toMatchObject({ hasSecret: false, imap: { mailbox: 'INBOX', security: 'none' }, smtp: { from: 'alice@exemple.test' } });
+    expect((await app.call('connectors.mailTest', { id: noSecret.id })).error).toMatch(/Aucun mot de passe/);
+    const a = await app.call('connectors.mailSetSecret', { id: noSecret.id, secret: mail.password });
+    expect(a.hasSecret).toBe(true);
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t).toMatchObject({ ok: true, error: null });
+    expect(t.steps.map((x) => x.label)).toEqual(['IMAP', 'SMTP']);
+    expect(t.steps[0]!.detail).toMatch(/lecture seule \(3 message\(s\)\)/);
+    expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
+    expect(mail.smtpLog.some((l) => /^(MAIL|RCPT|DATA)/i.test(l))).toBe(false);
+    expect(mail.received).toHaveLength(0);
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(mail.password)), f).toBe(false);
+  });
+
+  it('mot de passe refusé : cause lisible, jamais le mot de passe dans le message', async () => {
+    const a = await account({ secret: 'faux-mot-de-passe-XYZ' });
+    const t = await app.call('connectors.mailTest', { id: a.id });
+    expect(t.ok).toBe(false);
+    expect(t.error).toMatch(/Identification : refusé par le serveur IMAP/);
+    expect(t.error).not.toContain('faux-mot-de-passe-XYZ');
+    await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('lecture seule : EXAMINE et BODY.PEEK, en-têtes et début du texte décodés, du plus récent au plus ancien', async () => {
+    const a = await account();
+    const l = await app.call('connectors.mailMessages', { id: a.id });
+    expect(l.mailbox).toBe('INBOX');
+    expect(l.messages.map((m) => [m.key, m.from, m.subject, m.date])).toEqual([
+      ['7/13', 'Chloé <chloe@exemple.test>', 'Planning', '2026-09-30T09:00:00.000Z'],
+      ['7/12', 'Béatrice <beatrice@exemple.test>', 'Décision du comité', '2026-09-29T08:00:00.000Z'],
+      ['7/11', 'Alice <alice@exemple.test>', 'Relance du prestataire', '2026-09-28T07:00:00.000Z'],
+    ]);
+    expect(l.messages[0]!.snippet).toBe('Réunion de lancement le 12 octobre.');
+    expect(l.messages[1]!.snippet).toBe('Le comité retient l’option B pour le budget révisé. Fin.');
+    expect(l.messages[2]!.snippet).toBe('Merci de relancer le prestataire avant vendredi.');
+    expect(l.messages.every((m) => m.proposalId === null)).toBe(true);
+    expect(mail.imapLog.some((l) => /^\S+ EXAMINE "INBOX"$/.test(l))).toBe(true);
+    expect(mail.imapLog.filter((l) => /FETCH/i.test(l)).every((l) => /BODY\.PEEK\[HEADER\.FIELDS/.test(l) && /BODY\.PEEK\[TEXT\]/.test(l) && !/BODY\[/.test(l))).toBe(true);
+    expect(mail.imapLog.filter((l) => MODIFYING.test(l))).toEqual([]);
+    expect(await app.call('connectors.mailMessages', { id: a.id, limit: 1 })).toMatchObject({ messages: [{ key: '7/13' }] });
+  });
+
+  it('message → proposition à valider (une seule fois) ; validation humaine → action créée', async () => {
+    const a = await account();
+    const r = await app.call('connectors.mailPropose', { id: a.id, key: '7/11', targetTypeKey: 'action' });
+    const pending = await app.call('proposals.list', { projectId, status: ['pending'] });
+    const p = pending.find((x) => x.id === r.proposalId)!;
+    expect(p).toMatchObject({ sourceKind: 'mail', targetTypeKey: 'action', payload: { title: 'Relance du prestataire' } });
+    expect(p.sourceExcerpt).toMatch(/Message de Alice <alice@exemple\.test> du 2026-09-28, objet « Relance du prestataire » — « Merci de relancer le prestataire avant vendredi\. »/);
+    expect((await app.call('items.list', { projectId })).length).toBe(0); // aucun objet sans validation
+    await expect(app.call('connectors.mailPropose', { id: a.id, key: '7/11', targetTypeKey: 'action' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await app.call('connectors.mailMessages', { id: a.id })).messages.find((m) => m.key === '7/11')!.proposalId).toBe(r.proposalId);
+    await expect(app.call('connectors.mailPropose', { id: a.id, key: '7/99', targetTypeKey: 'action' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.call('connectors.mailPropose', { id: a.id, key: '7/12', targetTypeKey: 'inexistant' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('proposals.accept', { id: r.proposalId });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Relance du prestataire']);
+    expect(mail.imapLog.filter((l) => MODIFYING.test(l))).toEqual([]);
+  });
+
+  it('envoi : aperçu exact, empreinte exigée, message reçu tel quel ; trace sans le texte', async () => {
+    const a = await account();
+    const input = { id: a.id, to: ['bob@exemple.test', 'chloe@exemple.test'], subject: 'Compte rendu du comité', body: 'Bonjour,\n.\n.point en début de ligne\nDécisions : option B.\n' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    expect(preview).toMatchObject({ destination: `127.0.0.1:${mail.smtpPort}`, from: 'alice@exemple.test', to: input.to, subject: input.subject });
+    expect(preview.message.startsWith(`From: alice@exemple.test\r\nTo: bob@exemple.test, chloe@exemple.test\r\nSubject: =?UTF-8?B?${Buffer.from('Compte rendu du comité', 'utf8').toString('base64')}?=\r\n`)).toBe(true);
+    expect(mail.received).toHaveLength(0);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: 'faux', consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(app.call('connectors.mailSend', { ...input, body: 'autre', fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(mail.received).toHaveLength(0);
+    const trace = await app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true });
+    expect(trace).toMatchObject({ outcome: 'sent', recipients: input.to, subject: input.subject, error: null });
+    expect(mail.received).toHaveLength(1);
+    expect(mail.received[0]).toMatchObject({ from: 'alice@exemple.test', to: input.to });
+    expect(mail.received[0]!.data).toBe(preview.message);
+    const b64 = preview.message.split('\r\n\r\n')[1]!.replace(/\r\n/g, '');
+    expect(Buffer.from(b64, 'base64').toString('utf8')).toBe(input.body.replace(/\n/g, '\r\n'));
+    await app.call('workspace.close');
+    // Le texte envoyé n'est pas conservé dans l'espace (seulement son empreinte).
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from('option B')), f).toBe(false);
+  });
+
+  it('envoi refusé par le serveur (destinataire) : échec tracé, rien de remis ; adresse invalide refusée avant tout envoi', async () => {
+    const a = await account();
+    await expect(app.call('connectors.mailPreviewSend', { id: a.id, to: ['pas-une-adresse'], subject: 'X', body: 'Y' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('connectors.mailPreviewSend', { id: a.id, to: ['bob@exemple.test>\r\nRCPT TO:<x@y.fr'], subject: 'X', body: 'Y' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    mail.fail = { rcpt: 'inconnu@exemple.test' };
+    const input = { id: a.id, to: ['inconnu@exemple.test'], subject: 'Essai', body: 'Texte.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/Destinataire « inconnu@exemple\.test » : refusé par le serveur SMTP \(550/) });
+    expect(mail.received).toHaveLength(0);
+    const sends = await app.call('connectors.mailSends', { id: a.id });
+    expect(sends[0]).toMatchObject({ outcome: 'failed', recipients: ['inconnu@exemple.test'] });
+    const archived = await app.call('connectors.mailArchive', { id: a.id, rev: (await app.call('connectors.mailAccounts', { projectId }))[0]!.rev });
+    expect(archived).toMatchObject({ hasSecret: false });
+    await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+  });
+});
