@@ -153,9 +153,16 @@ describe('entrée empaquetée du point', () => {
       expect(existsSync(join(fake, 'scripts', 'build-point.mjs')), fake).toBe(true);
       expect(existsSync(join(fake, 'src', 'backend', 'point-admin', 'launcher.ts')), fake).toBe(true);
     };
-    // Traces dans le dépôt réel : inventaire du premier niveau, de `src/` et de `scripts/` avant et après, vérifié même si
-    // une assertion échoue (MC18-O-1, MC19-O-4). `dist/` est exclu : d'autres tests y construisent en parallèle.
-    const inventory = () => ['.', 'src', 'scripts'].map((d) => readdirSync(d).filter((n) => !(d === '.' && (n === 'dist' || n === 'test-results'))).sort().join('|')).join('\n');
+    // Traces dans le dépôt réel : inventaire du premier niveau (dont `dist/`), de `src/` et de `scripts/` en entier, et
+    // contenu de `package.json`, avant et après, vérifié même si une assertion échoue (MC18-O-1, MC19-O-4, MC20-O-2).
+    // Seul `test-results/` est exclu (sorties de Playwright, hors de vitest) ; aucun test vitest ne construit dans le
+    // `dist/` du dépôt réel (l'e2e, qui y construit, tourne après vitest).
+    const inventory = () =>
+      [
+        readdirSync('.').filter((n) => n !== 'test-results').sort().join('|'),
+        ...['src', 'scripts'].map((d) => (readdirSync(d, { recursive: true }) as string[]).sort().join('|')),
+        readFileSync('package.json', 'utf8'),
+      ].join('\n');
     const before = inventory();
     const run = (cwd: string, target: string, env: NodeJS.ProcessEnv = process.env) =>
       spawnSync(process.execPath, [join(cwd, 'scripts', 'build-point.mjs'), target], { encoding: 'utf8', cwd, env });
@@ -247,9 +254,20 @@ describe('entrée empaquetée du point', () => {
       // Construction échouée : la cible créée est retirée (MC18-O-3).
       const broken = fakeRepo('casse');
       rmSync(join(broken, 'src', 'backend', 'point-admin', 'launcher.ts'));
+      // Voisins dans dist/ (construits par scripts/build.mjs dans un vrai dépôt) : jamais retirés (MC20-O-1).
+      mkdirSync(join(broken, 'dist', 'voisin'), { recursive: true });
+      writeFileSync(join(broken, 'dist', 'garder.txt'), 'x');
+      writeFileSync(join(broken, 'dist', 'voisin', 'garder.txt'), 'x');
       const failed = run(broken, 'dist/x');
       expect([failed.status, failed.stderr]).toEqual([1, expect.stringMatching(/Construction du point échouée/)]);
       expect(existsSync(join(broken, 'dist', 'x'))).toBe(false);
+      expect(existsSync(join(broken, 'dist', 'garder.txt'))).toBe(true);
+      expect(existsSync(join(broken, 'dist', 'voisin', 'garder.txt'))).toBe(true);
+      // dist/ absent au départ : créé, puis laissé (vide) après l'échec (MC19-O-3).
+      const broken2 = fakeRepo('casse-sans-dist');
+      rmSync(join(broken2, 'src', 'backend', 'point-admin', 'launcher.ts'));
+      expect(run(broken2, 'dist/x').status).toBe(1);
+      expect(readdirSync(join(broken2, 'dist'))).toEqual([]);
     } finally {
       rmSync(work, { recursive: true, force: true });
       expect(inventory(), 'traces dans le dépôt réel').toBe(before);
