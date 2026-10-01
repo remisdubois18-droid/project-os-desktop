@@ -301,8 +301,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.overview': r('Lire le portefeuille', 'portfolio'),
   'portfolio.dependencies': r('Lire les dépendances', 'portfolio', optProject()),
   // Export du graphe des dépendances (MC18-K-7, méthode de la coordination) : même règle que `portfolio.dependencies`,
-  // nature lecture comme les autres exports ; tout le portefeuille exige une lecture sur l'espace.
-  'portfolio.exportDependenciesVsdx': r('Exporter le graphe des dépendances', 'portfolio', optProject()),
+  // nature lecture comme les autres exports ; tout le portefeuille exige une lecture sur l'espace. L'export lit les
+  // dépendances par un appel imbriqué de `portfolio.dependencies` (MC20-COORD-3) : il exige **aussi** « Lire les
+  // dépendances » (une capacité d'export seule est refusée), et ses objets illisibles sont masqués (MC19-K-8).
+  'portfolio.exportDependenciesVsdx': r('Exporter le graphe des dépendances (exige aussi « Lire les dépendances »)', 'portfolio', optProject()),
   'portfolio.targets': r('Chercher une cible de dépendance', 'portfolio', project()),
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),

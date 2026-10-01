@@ -481,13 +481,19 @@ export class AccessService {
   /**
    * Graphe des dépendances masqué pour le compte de l'appel (MC19-K-8, choix réversible de la coordination) : un objet
    * d'un projet que le compte ne peut pas lire (« Lire un projet ») devient « élément d'un projet non accessible ».
-   * Employé par le filtre de `portfolio.dependencies` ; à employer aussi par l'export `.vsdx` avant d'écrire le fichier
-   * (demande K-17). Sans effet hors du mode équipe.
+   * Employé par le filtre de `portfolio.dependencies` ; l'export `.vsdx` lit les dépendances par cet appel (appel
+   * imbriqué de la coordination, K-17 close), il est donc masqué de même. Sans effet hors du mode équipe.
+   * Projet lisible pour le masque (MC20-COORD-5, choix réversible, à revoir) : « Lire un projet », ou une lecture plus
+   * étroite dans le projet (même règle que la liste des projets), ou la lecture des dépendances de ce projet (un compte
+   * qui lit les dépendances de son projet en voit les objets).
    */
   maskDependencies(overview: DependencyOverview, profile: Actor): DependencyOverview {
     if (!this.isTeam()) return overview;
     const account = this.callerAccount(profile.id);
-    return maskDependencyOverview(overview, (projectId) => this.decideFor('projects.get', { projectId }, account).allowed);
+    return maskDependencyOverview(
+      overview,
+      (projectId) => this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId) || this.decideFor('portfolio.dependencies', { projectId }, account).allowed,
+    );
   }
 
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */

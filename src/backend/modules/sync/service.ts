@@ -12,6 +12,9 @@ import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { appliesToType } from '../../../core/domain/workflow';
+import type { TransitionDef, WorkflowDef } from '../../../core/contracts/method';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -1198,7 +1201,7 @@ export class SyncService {
     const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown>; state?: unknown };
     if (prop.kind === 'transition') {
       if (!prop.to_state || prop.to_state === item.state) return;
-      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
+      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${stateLabelOf(this.s, prop.target_item_id, prop.to_state)} ; statut ici : ${stateLabelOf(this.s, prop.target_item_id, item.state)}. Arbitrage à faire sur ce poste.`, {
         kind: 'transition-invalid',
         entityKind: 'item',
         entityId: prop.target_item_id,
@@ -1613,6 +1616,36 @@ export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
 
 /** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
 const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
+
+/** Workflow de l'objet (méthode de son projet sur ce poste), ou `null`. */
+function itemWorkflow(session: WorkspaceSession, itemId: string): { workflow: WorkflowDef; typeKey: string } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const workflow = findWorkflow(session.projects.methodOf(session.projects.get(row.project_id)), row.type_key);
+    return workflow ? { workflow, typeKey: row.type_key } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Libellé d'un statut d'objet (workflow de sa méthode), sinon sa clé (revue MC20-K-3 : messages lisibles). */
+export function stateLabelOf(session: WorkspaceSession, itemId: string, key: string): string {
+  return itemWorkflow(session, itemId)?.workflow.states.find((st) => st.key === key)?.label ?? key;
+}
+
+/**
+ * Passage d'un statut à un autre selon le workflow de l'objet sur ce poste (revue MC20-K-3, détail structuré) :
+ * `{ declared: true, commentRequired }` si le workflow le prévoit (ou est libre), `{ declared: false }` sinon ;
+ * `null` si le workflow est inconnu.
+ */
+export function declaredPassage(session: WorkspaceSession, itemId: string, from: string, to: string): { declared: boolean; commentRequired: boolean } | null {
+  const w = itemWorkflow(session, itemId);
+  if (!w) return null;
+  if (!w.workflow.transitions) return { declared: from !== to, commentRequired: false };
+  const t: TransitionDef | undefined = w.workflow.transitions.find((x) => x.to === to && (x.from === '*' || x.from.includes(from)) && appliesToType(x, w.typeKey));
+  return t ? { declared: true, commentRequired: !!t.commentRequired } : { declared: false, commentRequired: false };
+}
 
 /**
  * Réponse du point lue (revue MC17-K-3) : une réponse illisible (JSON invalide, ou conflit d'une sorte connue mais mal

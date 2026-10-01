@@ -405,7 +405,7 @@ des responsables, en lecture seule.
 
 ### K-17 — Export `.vsdx` du graphe des dépendances : masquer les objets illisibles avant d'écrire le fichier (MC19-K-8)
 
-- Statut : en attente d'une réponse
+- Statut : **close** (LIV-20261001-1650-K)
 - Répondant attendu : coordination (`src/backend/modules/portfolio/export-vsdx.ts`, fichier de la coordination)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK15 — 2026-10-01
@@ -418,11 +418,11 @@ des responsables, en lecture seule.
   `src/backend/modules/access/service.ts`) ; testé pour `portfolio.dependencies`.
 - Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
 
 ### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
 
-- Statut : en attente d'une réponse
+- Statut : **répondue** (LIV-20261001-0230-K, moment C MC15)
 - Répondant attendu : coordination (dispatcher, `src/backend/api/**`, et `ReplicationDeclaration`/`ReplayRequest` dans `src/backend/modules/types.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
@@ -437,7 +437,7 @@ des responsables, en lecture seule.
 - Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
   n'offrir que « prendre acte ».
 - Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (b) gardée (limite écrite) ; option (a) devenue l'écart EC-56 de la coordination, à employer quand il sera livré.
 
 ### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
 
@@ -1292,8 +1292,11 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   pas son libellé.
 - **Graphe des dépendances (MC19-K-8, choix de la coordination, réversible)** : en mode équipe, un objet d'un projet que
   le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
-  « projet non accessible », conflits neutres) par le filtre des résultats ; l'export `.vsdx` attend l'appel de la
-  méthode de masquage de K dans le fichier de la coordination (demande K-17).
+  « projet non accessible », conflits neutres ; statut du projet et indicateur « supprimé » neutres, prédicat
+  `isMaskedEnd` pour l'onglet et l'export, MC20-K-2) par le filtre des résultats ; l'export `.vsdx` lit les dépendances
+  par un appel imbriqué de l'API, donc masqué de même (K-17 close). Projet lisible pour le masque (MC20-COORD-5, choix
+  réversible) : « Lire un projet », une lecture plus étroite dans le projet, ou la lecture des dépendances de ce projet.
+  Limite : identifiants opaques (objet, projet) gardés pour les liens du graphe.
 - **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
   des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
   au point seul (rien à écrire ici).

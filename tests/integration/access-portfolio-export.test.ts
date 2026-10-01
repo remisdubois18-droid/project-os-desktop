@@ -65,3 +65,24 @@ describe('MC19-K-8 : graphe des dépendances, objets d’un projet non lisible m
   });
 });
 
+describe('MC20-COORD-5 : lecture des dépendances d’un projet sans « Lire un projet »', () => {
+  it('les objets de ce projet restent visibles ; ceux d’un projet non lu restent masqués', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const down = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+    const up = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Livrable Beta' });
+    await app.call('links.create', { projectId: alpha.id, fromId: down.id, toId: up.id, kind: 'depends_on' });
+    await app.call('access.enableTeam', { confirm: true });
+    const max = await app.call('access.createAccount', { name: 'Max' });
+    const role = await app.call('access.createRole', { name: 'Portefeuille', permissions: [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: max.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
+    await app.call('access.selectAccount', { accountId: max.id });
+    const e = (await app.call('portfolio.dependencies', { today: '2026-10-01', projectId: alpha.id })).edges[0]!;
+    expect(e.downstream.title).toBe('Action Alpha');
+    expect(e.upstream.title).toBe('élément d’un projet non accessible');
+  });
+});
+
