@@ -5,14 +5,14 @@
  * « Point de synchronisation » (K) pour le détail et le journal ; écran d'hébergement (O) pour lancer un point sur ce
  * poste, dès qu'il existe (NOUVEAU-V7-03). Paramètres validés par les schémas du contrat (NOUVEAU-V7-02).
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import { workspaceSections } from '../registry';
-import { INITIAL_COPY_TRACKING, clearResultMessage, clearsOnClose, copyFailureMessage, trackCopy } from './copy-messages';
+import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
 import { contractProblems } from './validation';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
@@ -81,10 +81,12 @@ export function PromoteWizard() {
   const [bootstrap, setBootstrap] = useState('');
   const [issued, setIssued] = useState<{ accountName: string; token: string } | null>(null);
   /** Résultat de la copie du jeton par le shell (P-8) : délai d'effacement, ou message si la copie est impossible. */
-  const [copy, setCopy] = useState<{ ok: true; clearAfterSeconds: number } | { ok: false; message: string } | null>(null);
+  const [copy, setCopy] = useState<CopyOutcome | null>(null);
   const [clipboardNote, setClipboardNote] = useState<string | null>(null);
-  /** Suivi des copies du jeton affiché : la fermeture efface dès qu'une copie a réussi, même après une copie en échec. */
-  const [tracking, setTracking] = useState(INITIAL_COPY_TRACKING);
+  /** Déroulé copie / fermeture (règle d'effacement, MC20-P-1, MC21-P-1), testé sans React. */
+  const copyFlow = useRef(
+    new TokenCopyFlow({ copy: (secret) => call('shell.copySecret', { secret }), clear: () => call('shell.clearCopiedSecret') }),
+  ).current;
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [revoked, setRevoked] = useState<{ name: string; revoked: boolean } | null>(null);
 
@@ -171,31 +173,16 @@ export function PromoteWizard() {
 
   /** Copie par le processus principal (`shell.copySecret`, P-8) : le moteur de rendu n'a pas accès au presse-papiers. */
   const copyIssued = async () => {
-    if (!issued) return;
-    try {
-      const r = await call('shell.copySecret', { secret: issued.token });
-      setCopy({ ok: true, clearAfterSeconds: r.clearAfterSeconds });
-      setTracking((t) => trackCopy(t, 'copied'));
-    } catch (e) {
-      setCopy({ ok: false, message: copyFailureMessage(toApiError(e)) });
-      setTracking((t) => trackCopy(t, 'copy-failed'));
-    }
+    if (issued) setCopy(await copyFlow.copy(issued.token));
   };
 
-  /** Fermeture : le jeton copié est effacé du presse-papiers s'il s'y trouve encore (`shell.clearCopiedSecret`). */
+  /** Fermeture (bouton, Échap, croix, fond) : le déroulé décide de l'effacement (`shell.clearCopiedSecret`). */
   const closeIssued = async () => {
-    const copied = clearsOnClose(tracking);
     setIssued(null);
     setCopy(null);
-    setTracking((t) => trackCopy(t, 'closed'));
     setClipboardNote(null);
-    if (!copied) return;
-    try {
-      const r = await call('shell.clearCopiedSecret');
-      setClipboardNote(clearResultMessage(r.cleared));
-    } catch (e) {
-      setClipboardNote(`Le presse-papiers n’a pas pu être vidé (${toApiError(e).message}) : remplacez son contenu.`);
-    }
+    const note = await copyFlow.close();
+    if (note) setClipboardNote(note);
   };
 
   return (
