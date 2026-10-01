@@ -39,15 +39,38 @@ for (const image of images) {
 const poids = images.reduce((t, f) => t + statSync(join(guide, 'images', f)).size, 0);
 if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mo, au-delà de 3 Mo`);
 
-const etatsUc = (texte, colonne) => new Map(texte.split('\n')
-  .map((l) => l.split('|').map((c) => c.trim()))
-  .filter((c) => /^UC-\d{2}$/.test(c[1] ?? ''))
-  .map((c) => [c[1], c[colonne]]));
-const statut = etatsUc(readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8'), 5);
-const recopie = etatsUc(readFileSync(join(guide, 'etats.md'), 'utf8'), 3);
-for (const [uc, etat] of statut) {
-  if (recopie.get(uc) !== etat) erreurs.push(`etats.md : ${uc} « ${recopie.get(uc) ?? 'absent'} » ≠ STATUS.md « ${etat} »`);
+// Tableau des UC : celui dont l'en-tête commence par `entete` ; colonne repérée par le titre `colonne` (MC14-S-1).
+const cellules = (ligne) => ligne.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0000/g, '|'));
+function etatsUc(fichier, entete, colonne) {
+  const lignes = readFileSync(fichier, 'utf8').split('\n');
+  const debut = lignes.findIndex((l) => l.startsWith(entete));
+  if (debut < 0) {
+    erreurs.push(`${fichier} : tableau « ${entete} » introuvable`);
+    return new Map();
+  }
+  const titres = cellules(lignes[debut]);
+  const rang = titres.indexOf(colonne);
+  if (rang < 0) erreurs.push(`${fichier} : colonne « ${colonne} » introuvable dans « ${entete} »`);
+  const etats = new Map();
+  for (const ligne of lignes.slice(debut + 2)) {
+    if (!ligne.startsWith('|')) break;
+    const c = cellules(ligne);
+    if (c.length !== titres.length) erreurs.push(`${fichier} : ligne « ${c[0]} » de ${c.length} colonnes au lieu de ${titres.length}`);
+    if (etats.has(c[0])) erreurs.push(`${fichier} : ${c[0]} en double`);
+    etats.set(c[0], c[rang]);
+  }
+  return etats;
 }
+const statut = etatsUc(join(racine, 'docs', 'STATUS.md'), '| UC | Intitulé court |', 'État');
+const recopie = etatsUc(join(guide, 'etats.md'), '| UC | Intitulé |', 'État dans `STATUS.md`');
+if (statut.size === 0) erreurs.push('STATUS.md : aucune ligne de cas d’usage reconnue');
+if (statut.size !== 42) erreurs.push(`STATUS.md : ${statut.size} lignes de cas d’usage reconnues au lieu de 42`);
+if (recopie.size !== statut.size) erreurs.push(`etats.md : ${recopie.size} lignes au lieu de ${statut.size} (STATUS.md)`);
+for (const [uc, etat] of statut) {
+  if (!recopie.has(uc)) erreurs.push(`etats.md : ${uc} absent`);
+  else if (recopie.get(uc) !== etat) erreurs.push(`etats.md : ${uc} « ${recopie.get(uc)} » ≠ STATUS.md « ${etat} »`);
+}
+for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : ${uc} absent de STATUS.md`);
 
 if (erreurs.length) {
   console.error(erreurs.join('\n'));
