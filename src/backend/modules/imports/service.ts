@@ -160,7 +160,7 @@ export class ImportService {
     sourcePath: string,
     content: Uint8Array,
     settings: ImportSettings,
-  ): { table: CsvTable; problems: string[]; source: Omit<ImportSource, 'fileName' | 'size' | 'sha256' | 'headerLine' | 'dataRows' | 'emptyLines'> } {
+  ): { table: CsvTable; problems: string[]; refused?: boolean; source: Omit<ImportSource, 'fileName' | 'size' | 'sha256' | 'headerLine' | 'dataRows' | 'emptyLines'> } {
     const isZip = content.length >= 4 && content[0] === 0x50 && content[1] === 0x4b && content[2] === 0x03 && content[3] === 0x04;
     if (extname(sourcePath).toLowerCase() === '.xlsx' || isZip) return this.loadWorkbook(sourcePath, settings);
     const decoded = decodeBytes(content, settings.encoding ?? 'auto');
@@ -168,6 +168,7 @@ export class ImportService {
     // encodage « détecté » ni lignes affichées qui contrediraient le refus (QA-01, QA-02, QA-05).
     if (!decoded.encoding.startsWith('utf-16') && hasNulBytes(content)) {
       return {
+        refused: true,
         table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
         problems: [
           'Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui n’est pas du texte. Il n’est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur.',
@@ -318,7 +319,8 @@ export class ImportService {
     const existing = project ? this.s.items.list({ projectId: project.id }) : [];
     const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
 
-    const problems = [...loaded.problems, ...plan.problems];
+    // Fichier refusé au chargement (QA-05, MC12-R-3) : seul le refus est montré, sans les problèmes du plan d'une table vide.
+    const problems = loaded.refused ? [...loaded.problems] : [...loaded.problems, ...plan.problems];
     for (const issue of table.issues) problems.push(issue.message);
     if (project && project.status !== 'active') problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, l’import est impossible.');
 
