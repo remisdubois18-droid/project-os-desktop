@@ -175,7 +175,8 @@ const NAME = '[A-Za-z_][\\w.-]*';
 const ROW_START = new RegExp(`<(?:${NAME}:)?row[\\s/>]`, 'g');
 
 /**
- * Texte de la feuille coupé avant son élément `row` numéro `maxRows + 1` (EC-58, MC18-R-1) : une feuille plus longue
+ * Texte de la feuille coupé avant son élément `row` numéro `maxRows + 1` de `sheetData` (EC-58, MC18-R-1 ; les `xdr:row`
+ * d'ancrage des contrôles et objets écrits après `sheetData` ne comptent pas, MC18-XLSX-1) : une feuille plus longue
  * n'est plus analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal).
  * Les éléments ouverts autour des lignes (`sheetData`, racine) sont refermés ; ce qui suit les lignes (fusions, mise en
  * page) n'est pas lu. La coupe n'est faite que si elle est sûre : aucune section `<!…>` (commentaire, CDATA, DTD) ni
@@ -185,13 +186,16 @@ const ROW_START = new RegExp(`<(?:${NAME}:)?row[\\s/>]`, 'g');
 function cutSheetXml(xml: string, maxRows: number): string | null {
   const body = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>/, '');
   if (body.includes('<!') || body.includes('<?')) return null;
-  ROW_START.lastIndex = 0;
+  const data = new RegExp(`<((?:${NAME}:)?sheetData)[\\s/>]`).exec(xml);
+  if (!data) return null;
+  const end = xml.indexOf(`</${data[1]}`, data.index);
+  ROW_START.lastIndex = data.index;
   let count = 0;
   for (let m = ROW_START.exec(xml); m; m = ROW_START.exec(xml)) {
+    if (end < 0 || m.index > end) break;
     if (++count <= maxRows) continue;
-    const data = new RegExp(`<((?:${NAME}:)?sheetData)[\\s/>]`).exec(xml);
     const root = new RegExp(`<((?:${NAME}:)?${NAME})[\\s/>]`).exec(body);
-    if (!data || !root || data.index > m.index) return null;
+    if (!root) return null;
     return `${xml.slice(0, m.index)}</${data[1]}></${root[1]}>`;
   }
   return xml;
