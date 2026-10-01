@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `96e1642`) |
+| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -76,7 +76,8 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
 > simulés** : aucun vrai serveur. Le chiffrement TLS est exigé par l’application, mais n’a jamais été essayé avec un vrai
-> serveur ; pas d’OAuth, pas de pièces jointes. Ne la considérez pas comme fonctionnelle avec votre messagerie.
+> serveur ; pas d’OAuth, pas de pièces jointes. Réserve écrite dans `STATUS.md` (MC16-M-1) : jusqu’à 5 caractères d’un
+> mot de passe renvoyé par le serveur peuvent rester visibles dans un message d’erreur. Ne la considérez pas comme fonctionnelle avec votre messagerie.
 
 Section **Connecteurs**, région **Messagerie** : **Nouveau compte de messagerie** (nom du compte, serveur et port IMAP,
 sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par

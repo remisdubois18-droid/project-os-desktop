@@ -186,3 +186,16 @@
   rétabli) ; référence des états passée à `96e1642`. **Vérifié (07:40Z)** : `npm run verify` code 0 (2202 tests,
   29 ignorés ; 91 e2e, 1 ignoré) ; images refaites sur cet assemblage (102, 2,70 Mio) ; `verifier-guide.mjs` : liens,
   images, 42 états identiques ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T09:59Z : **LIV-20261001-0910-S reçu** (relance MC15 intégrée dans `79f6d36`, revue MC16 levée, lue en
+  entier). Assemblage `79f6d36` fusionné ; aucun état UC changé. **Fait** : MC16-S-1 — `verifier-guide.mjs` compare des
+  ensembles d'identifiants (UC cités en première colonne de `STATUS.md` contre clés du tableau des UC) et garde un
+  plancher de 42 (mutations sur copies : second tableau citant UC-12 → code 0, plus de faux écart ; tableau coupé →
+  code 1 ; UC-42 retiré des deux côtés → code 1 ; fichiers rétablis) ; MC16-S-4 — légende et texte de la capture
+  `extensions-applied-01-activite` fidèles (le compte rendu est hors du cadre ; e2e non modifié, choix réversible, à
+  revoir : une capture faisant défiler jusqu'à l'Activité serait à demander au chantier N) ; MC16-S-5, S-6 —
+  `etats.md` UC-38 « non activé sous Windows ni macOS ; X4 non faite », R-43 citée au chapitre 11 ; MC16-S-7 — double
+  espace retiré, renvoi « Rejoindre une équipe » au chapitre 1 ; textes de `STATUS.md` recopiés : limites de taille
+  de l'import (UC-06 : EC-57, EC-58, MC16-EC58-1), coupures non annoncées (UC-23 : MC16-R-1), réserve MC16-M-1 de la
+  messagerie (UC-39) ; référence des états : `79f6d36`. **Vérifié (10:09Z)** : `npm run verify` code 0 (2227 tests,
+  29 ignorés ; 91 e2e, 1 ignoré) ; images refaites (102, 2,70 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
