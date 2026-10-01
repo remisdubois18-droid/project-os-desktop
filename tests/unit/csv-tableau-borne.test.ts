@@ -2,11 +2,13 @@
  * Tableau lu borné (EC-58, constat MC16-EC57-1) : chaque ligne est complétée à la largeur de l'en-tête, la mémoire
  * croissait comme lignes × colonnes (un CSV de 128 Ko arrêtait le processus sous Electron). Au-delà des bornes, le
  * fichier est refusé avec un message, avant toute complétion ; en deçà, rien ne change. Doublons d'en-tête : noms
- * toujours distincts (MC16-EC57-5).
+ * toujours distincts (MC16-EC57-5). Suite de la revue d'EC-58 : borne de colonnes alignée sur les 500 correspondances du
+ * contrat d'import (MC16-EC58-4), message propre à tout tableau (MC16-EC58-5), garde du coût de la numérotation
+ * (MC16-EC58-3), lecture bornée en nombre d'enregistrements (`maxRecords`, MC16-EC58-1).
  */
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { readTable, TABLE_MAX_CELLS, TABLE_MAX_COLUMNS } from '../../src/core/imports/csv';
+import { parseCsv, readTable, tableFromRecords, TABLE_MAX_CELLS, TABLE_MAX_COLUMNS } from '../../src/core/imports/csv';
 
 function refusal(text: string): PosError {
   try {
@@ -28,6 +30,7 @@ describe('tableau lu borné (EC-58)', () => {
     expect(performance.now() - start).toBeLessThan(2000);
     expect(e.code).toBe('VALIDATION');
     expect(e.message).toContain(`16001 colonnes : la limite est de ${TABLE_MAX_COLUMNS}`);
+    expect(e.message).toContain('Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.');
     // Largeur permise mais trop de lignes pour elle : refus par le nombre de cellules.
     const tall = Array.from({ length: TABLE_MAX_COLUMNS }, (_, i) => `c${i}`).join(';') + '\n' + 'x\n'.repeat(60_000);
     const e2 = refusal(tall);
@@ -35,7 +38,7 @@ describe('tableau lu borné (EC-58)', () => {
     expect(e2.message).toContain(`60000 lignes de ${TABLE_MAX_COLUMNS} colonnes`);
   });
 
-  it('lit sans changement un tableau à la limite exacte (1 000 colonnes × 5 000 lignes) et juste en dessous', () => {
+  it('lit sans changement un tableau à la limite exacte (500 colonnes × 10 000 lignes) et refuse juste au-dessus', () => {
     const header = Array.from({ length: TABLE_MAX_COLUMNS }, (_, i) => `c${i}`).join(';');
     const rows = TABLE_MAX_CELLS / TABLE_MAX_COLUMNS;
     const table = readTable(header + '\n' + 'x;y\n'.repeat(rows), ';');
@@ -54,5 +57,36 @@ describe('tableau lu borné (EC-58)', () => {
     expect(readTable('A;a;;Colonne 3\n', ';').headers).toEqual(['A', 'a (2)', 'Colonne 3', 'Colonne 3 (2)']);
     const many = readTable(Array.from({ length: TABLE_MAX_COLUMNS }, () => 'x').join(';') + '\n', ';').headers;
     expect(new Set(many.map((h) => h.toLowerCase())).size).toBe(TABLE_MAX_COLUMNS);
+  });
+
+  it('garde un coût borné pour des en-têtes identiques nombreux et longs (MC16-EC58-3)', () => {
+    // Enregistrements construits directement : seule la numérotation des en-têtes est mesurée, pas la lecture du texte.
+    const name = 'n'.repeat(20_000);
+    const records = [{ line: 1, cells: Array.from({ length: TABLE_MAX_COLUMNS }, () => name) }];
+    const start = performance.now();
+    const headers = tableFromRecords({ records, issues: [] }).headers;
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(new Set(headers.map((h) => h.toLowerCase())).size).toBe(TABLE_MAX_COLUMNS);
+    expect(headers[TABLE_MAX_COLUMNS - 1]).toBe(`${name} (${TABLE_MAX_COLUMNS})`);
+  });
+
+  it('arrête la lecture après `maxRecords` enregistrements et le signale (`truncated`), sans rien couper en silence', () => {
+    expect(parseCsv('a\nb\nc\n', ';', { maxRecords: 2 })).toMatchObject({ records: [{ cells: ['a'] }, { cells: ['b'] }], truncated: true });
+    // Borne atteinte en fin de texte : rien ne reste, pas de signal.
+    expect(parseCsv('a\nb\nc\n', ';', { maxRecords: 3 }).truncated).toBeUndefined();
+    expect(parseCsv('a\nb\nc', ';', { maxRecords: 3 }).truncated).toBeUndefined();
+    expect(parseCsv('a\nb\nc', ';', { maxRecords: 2 }).truncated).toBe(true);
+    // Sans borne : lecture complète, comme avant.
+    expect(parseCsv('a\nb\nc\n', ';').records).toHaveLength(3);
+    const table = readTable('titre\n' + 'x\n'.repeat(10), ';', { maxRecords: 5 });
+    expect(table).toMatchObject({ headers: ['titre'], truncated: true });
+    expect(table.rows).toHaveLength(4);
+    // Le CSV de la revue d'EC-58 (9,5 Mo, une colonne, 5 millions de lignes) : lecture arrêtée vite, en mémoire bornée.
+    const huge = 'titre\n' + 'x\n'.repeat(4_999_999);
+    const start = performance.now();
+    const bounded = readTable(huge, ';', { maxRecords: 20_001 });
+    expect(performance.now() - start).toBeLessThan(2000);
+    expect(bounded.truncated).toBe(true);
+    expect(bounded.rows).toHaveLength(20_000);
   });
 });
