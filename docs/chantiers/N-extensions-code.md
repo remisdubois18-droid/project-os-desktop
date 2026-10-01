@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-01T11:50Z — LIV-20261001-1200-N reçu (`6221106` fusionnée ; EC-46 fermé ; MC17-S-2)
+
 ### 2026-10-01T09:59Z — LIV-20261001-0910-N reçu (`79f6d36` fusionnée ; N-12 répondue, EC-46, MC11-N-4)
 
 ### 2026-10-01T07:53Z — LIV-20261001-0745-N reçu (`b5340b1` fusionnée ; R-43, MC11-N-3, MC11-N-4)
@@ -2184,6 +2186,21 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 10:08:13Z, sortie 0 (2227 tests réussis, 29 ignorés ; 91 e2e réussis,
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (10:08:58Z) ; `check-overlaps --chantier N`
   (10:09:06Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
+  partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de LIV-20261001-1200-N — 2026-10-01
+
+- **EC-46** : fermé par la coordination avec sa limite écrite (N-12 ; exécutions antérieures à `extensions.0006` sans
+  nœud). MC11-N-4 noté fait.
+- **MC17-S-2** : `tests/e2e/extensions-applied.spec.ts` fait défiler jusqu'au compte rendu de l'exécution manuelle qui a
+  appliqué, vérifie qu'il est **entièrement** dans la fenêtre (`toBeInViewport({ ratio: 1 })`), puis prend la capture
+  `extensions-applied-01-activite` : compte rendu, objet modifié, lien « Voir l'historique du projet » et rappel réseau
+  visibles (capture relue). Le compte rendu de la planifiée n'est visible qu'en partie (au-dessus). S refait l'image du
+  guide.
+- **X4-1** : R-43 inchangée.
+- **Vérifié** : `npm run verify` fini à 12:00:09Z, sortie 0 (2268 tests réussis, 30 ignorés ; 93 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (12:00:54Z) ; `check-overlaps --chantier N`
+  (12:00:58Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
   partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
