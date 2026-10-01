@@ -95,7 +95,7 @@
 - Historique des réponses : aucune
 
 ### Q-5 — Anomalie QA-05 : « Détecté : Windows-1252 » affiché à côté du refus UTF-16
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé ab8496e — 2026-09-30T19:50Z
@@ -106,6 +106,7 @@
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : LIV-20260930-2130-Q (coordination, `REP-20260930-2130-MC11`, choix réversible) : option (a), QA-05 retenue et livrée à R ; test réécrit sur le cas résiduel (UTF-16 LE sans BOM à majorité cyrillique, MC11-R-8)
+- Travaux : corrigée par R (`0b3ec32`) ; rejouée sur `b44cce0` le 2026-10-01 : QA-05 réussie avec et sans `QA_PREUVE=1`, marque retirée, clôturée au registre.
 - Historique des réponses : aucune
 
 ### Q-6 — Anomalie QA-06 : « phases.assignRole » absente du catalogue des droits
@@ -115,7 +116,21 @@
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7ecc59a — 2026-09-30T23:37Z
 - Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
 - Question exacte : « Retenez-vous l'anomalie QA-06 (docs/qualite/ANOMALIES.md) et la livrez-vous à K (précision de `phases.assignRole` au catalogue : écriture, portée projet, comme prévu par l'ADR-R7) ? »
-- Contexte : un responsable du projet est refusé « sur l'espace » ; seule méthode sous la règle par défaut (`tests/unit/access.test.ts`, information) ; preuve `tests/qualite/roles-projet-equipe.spec.ts` (QA-06, témoin réussi) ; gravité majeure.
+- Contexte : un responsable du projet est refusé « sur l'espace » ; seule méthode sous la règle par défaut (`tests/unit/access.test.ts`, information) ; preuve `tests/qualite/roles-projet-equipe.spec.ts` (QA-06, témoin réussi) ; gravité mineure (révisée le 2026-10-01, MC13-Q-1 ; « majeure » au passage 7).
+- Options : (a) livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### Q-7 — Anomalie QA-07 : état d'une proposition contradictoire entre deux postes
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé b44cce0 — 2026-10-01T00:24Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Retenez-vous l'anomalie QA-07 (docs/qualite/ANOMALIES.md) et la livrez-vous à K (`UC42.conflits-c4`) ? »
+- Contexte : acceptation faite sur A reçue « non appliquée ici » sur B (proposition périmée par une modification locale) ; proposition « en attente » puis rejetable sur B, acceptée sur A, sans conflit ni divergence ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-07) ; gravité majeure (proposée).
 - Options : (a) livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
@@ -194,3 +209,15 @@
   réussis, 29 ignorés ; 89 e2e) ; `check-overlaps --chantier Q` : 0 bloquant nouveau ou connu, 42 « à examiner »
   (CH-41, accepté), « vérification incomplète » due aux seuls chantiers clos sans branche. Suite Q avec trousseau :
   parcours réussis ; échecs attendus QA-04, QA-05, QA-06.
+- 2026-10-01T00:21Z : **LIV-20261001-0045-Q reçu** (revue MC13-Q : levée). Assemblage `b44cce0` fusionné. Fait : QA-05 close
+  (réussit, marque retirée, Q-5 « traitée », MC13-Q-3) ; QA-06 : gravité « mineure » (MC13-Q-1), limite déjà écrite
+  citée (`STATUS.md`, guide chap. 5), cause « groupe `default` » et effet sur l'aperçu des permissions (MC13-Q-2)
+  ajoutés. Passage au matin du 2026-10-01 : la fiche du 2026-09-30 23:46Z disait « échecs attendus QA-04, QA-05,
+  QA-06 », exact sur `7ecc59a` seulement.
+- 2026-10-01T00:24Z : **passage 8** (`b44cce0`) : propositions à deux postes (`propositions-deux-postes.spec.ts`) : parcours réussi ;
+  **QA-07** (état de proposition contradictoire entre postes) ; demande Q-7. Aide commune `equipeDeuxPostes`
+  (`tests/qualite/aides.ts`). Non fait : hébergement du point sur ce poste, aperçu MPX.
+- 2026-10-01T00:33Z : avant poussée : `npm run verify` vert sur `b44cce0` + travaux de Q (2 176 tests unitaires et d'intégration
+  réussis, 29 ignorés ; 89 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `166ba52` (coordination, `docs/` seulement, aucun code). Suite Q avec trousseau : échecs attendus QA-04, QA-06,
+  QA-07 ; tout le reste réussi.
