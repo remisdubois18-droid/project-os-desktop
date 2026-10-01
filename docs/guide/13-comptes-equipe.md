@@ -2,12 +2,12 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
+| Fonction | État (source : `STATUS.md`, commit `6221106`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
 | Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
-| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; vérifié sous Linux par l’e2e `hosting.spec.ts` (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
+| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
 | Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
 
 ## Mode individuel (par défaut)

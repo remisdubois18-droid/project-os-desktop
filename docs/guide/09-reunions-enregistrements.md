@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
+| Fonction | État (source : `STATUS.md`, commit `6221106`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
