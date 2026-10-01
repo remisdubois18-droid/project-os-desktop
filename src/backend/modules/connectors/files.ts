@@ -92,13 +92,38 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
  * classeur, texte de la feuille coupé avant l'analyse XML (`readSheet(…, { maxRows })`, MC18-M-1 ; commentaires,
  * sections CDATA et instructions sautés par la coupe, MC19-M-1). Le fichier lui-même est lu (au plus 10 Mo, décompressé
  * au plus 256 Mo), jamais analysé en entier ni modifié — sauf feuille malformée (DTD, section non refermée), analysée
- * puis refusée par l'analyseur XML (MC19-M-2). Classeur coupé dont aucune ligne restante ne porte de valeur
- * (`blankTail`, lignes seulement mises en forme au bas de la feuille, MC19-M-5) : lu comme complet, mais sa réécriture
- * est refusée (elle analyserait toute la feuille). S'y ajoutent les bornes de la lecture commune : 500 colonnes
+ * puis refusée par l'analyseur XML (MC19-M-2). **Feuille petite** (MC20-M-1, choix de la coordination) : partie de la
+ * feuille d'au plus 8 Mio décompressés et d'au plus 100 000 éléments `row` (comptés sur le texte, sans analyse) : lue en
+ * entier, sans coupe, et synchronisée normalement (lignes seulement mises en forme comprises). Au-delà, coupe : classeur
+ * coupé dont aucune ligne restante ne porte de valeur (`blankTail`, MC19-M-5) : lu comme complet, mais sa réécriture
+ * est refusée (elle analyserait toute la feuille) et présentée dans le plan (`truncatedSheetProblem`, MC20-M-2).
+ * S'y ajoutent les bornes de la lecture commune : 500 colonnes
  * (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules (`TABLE_MAX_CELLS`) et 2 000 000 de cellules rendues par feuille de
  * classeur. Choix réversibles, à revoir.
  */
 export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
+
+/**
+ * Feuille lue en entier sans coupe (MC20-M-1) : taille décompressée de la partie (proposition de la coordination) et
+ * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont
+ * l'arbre XML dépasserait le gigaoctet ; 100 000 lignes vides en coûtent quelques dizaines de Mo. Choix réversible, à
+ * revoir.
+ */
+export const EXCHANGE_FULL_SHEET_BYTES = 8 * 1024 * 1024;
+export const EXCHANGE_FULL_SHEET_ROWS = 100_000;
+
+/** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
+function countRowTags(xml: string, limit: number): number {
+  const re = /<(?:[\w.-]+:)?row[\s/>]/g;
+  let n = 0;
+  while (re.exec(xml) && n <= limit) n++;
+  return n;
+}
+
+/** Réécriture refusée d'une feuille coupée à fin vide (MC19-M-5, MC20-M-1) : texte du problème présenté dans le plan. */
+export function truncatedSheetProblem(sheet: string): string {
+  return `La feuille « ${sheet} » est trop grande pour être réécrite (plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes écrites, vides ou seulement mises en forme, et plus de ${countText(EXCHANGE_FULL_SHEET_ROWS)} lignes ou 8 Mio une fois décompressée) : elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Supprimez les lignes vides inutiles au bas de la feuille. Rien n’a été modifié.`;
+}
 
 const tooManyRecords = (format: ExchangeFormat) =>
   new PosError(
@@ -198,9 +223,11 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     const strings = part('xl/sharedStrings.xml', true);
     const styles = part('xl/styles.xml', true);
     const dates = styles ? dateStyles(styles) : new Set<number>();
-    // Feuille coupée avant l'analyse XML (MC18-M-1) : un classeur de quelques Ko à des millions de lignes est refusé
-    // sans construire son arbre.
-    const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904, { maxRows: EXCHANGE_MAX_RECORDS });
+    // Feuille petite : lue en entier (MC20-M-1). Sinon coupée avant l'analyse XML (MC18-M-1) : un classeur de quelques
+    // Ko à des millions de lignes est refusé sans construire son arbre.
+    const sheetXml = part(chosen.path)!;
+    const small = Buffer.byteLength(sheetXml, 'utf8') <= EXCHANGE_FULL_SHEET_BYTES && countRowTags(sheetXml, EXCHANGE_FULL_SHEET_ROWS) <= EXCHANGE_FULL_SHEET_ROWS;
+    const parsed = readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, small ? {} : { maxRows: EXCHANGE_MAX_RECORDS });
     // Lignes restantes toutes sans valeur (MC19-M-5) : feuille lue comme complète ; sinon refus.
     if (parsed.truncated && !parsed.blankTail) throw tooManyRecords('xlsx');
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des
@@ -268,10 +295,7 @@ export function renderWorkbook(
   if (source?.blankTail) {
     // Rien à écrire : classeur rendu tel quel, sans analyser la feuille entière.
     if (!edits.cells.length && !edits.appended.length && !edits.cleared.length) return { bytes: source.bytes, blocked: [], blockedRows: [], cleared: [], tables: 0, appended: 0 };
-    throw new PosError(
-      'VALIDATION',
-      `La feuille « ${source.sheet} » compte plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes écrites (vides ou seulement mises en forme) : elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Supprimez les lignes vides inutiles au bas de la feuille. Rien n’a été modifié.`,
-    );
+    throw new PosError('VALIDATION', truncatedSheetProblem(source.sheet));
   }
   const entries = source
     ? workbookEntries(source.bytes)

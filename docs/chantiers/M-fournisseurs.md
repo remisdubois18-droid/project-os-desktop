@@ -2215,6 +2215,9 @@ compte réel, R-26) :
 ### 2026-10-01T15:02Z — moment C MC19
 - **LIV-20261001-1500-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `20825d9`.
 
+### 2026-10-01T16:49Z — moment C MC20
+- **LIV-20261001-1650-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `d0d6e65`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2395,3 +2398,30 @@ compte réel, R-26) :
   temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 331 tests réussis**, 30 ignorés ; e2e **95
   réussis**. `check-overlaps --chantier M` (15:14Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
   sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1650-M, moment C MC20) — compte rendu
+
+- **MC20-M-1 (choix de la coordination)** : **feuille petite lue en entier** et synchronisée normalement : partie de la
+  feuille d'au plus **8 Mio** décompressés (borne de la coordination) **et** d'au plus **100 000 éléments `row`**
+  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont l'arbre
+  dépasserait le gigaoctet ; **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
+  lue, réécriture refusée ; valeur après la coupe : refus). **Essai par l'API réelle** (`connectors-xlsx-long.test.ts`) :
+  cas MC19-M-5 (100 lignes remplies, mises en forme jusqu'à 20 000, moins de 300 Ko) → analyse sans problème, 100
+  objets créés, références écrites, 20 000 lignes gardées, analyse suivante « rien à faire » ; 120 000 lignes écrites →
+  refus.
+- **MC20-M-2** : refus présenté dans le plan (`fileProblems`, texte `truncatedSheetProblem` : « La feuille « … » est
+  trop grande pour être réécrite (…) : elle est lue, mais Project OS ne la réécrit pas … »), lignes affichées ;
+  `connectors.apply` refusé ; `connectors.run` rend la raison ; application par politique refusée **inscrite à
+  l'historique** (synchronisation `failed`, « Synchronisation refusée : … », colonne `outcome` limitée par la migration
+  figée), fichier et projet inchangés.
+- **MC20-M-3** (facultatif) : **non fait**, choix réversible, à revoir : lire un CSV coupé à fin vide comme complet
+  ferait perdre ses lignes vides finales à la réécriture (le CSV est réécrit à partir des enregistrements lus).
+- Mutations (`connectors-guards.test.ts`, `connectors-xlsx-long.test.ts`) : feuille petite toujours coupée ; borne de
+  taille ignorée ; borne de lignes ignorée ; refus absent du plan ; refus par politique non inscrit : **5 sur 5
+  détectées**.
+
+- **Vérifié** : `npm run verify` (16:54Z → 17:03Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 351 tests réussis**, 30 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (17:03Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente. Guide (S) : la règle « feuille petite lue
+  en entier, au-delà refus de réécriture » est à reporter par S.

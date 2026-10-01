@@ -89,6 +89,7 @@ import {
   readExchange,
   readExchangeBytes,
   renderWorkbook,
+  truncatedSheetProblem,
   writeExchange,
   type ExchangeFile,
   type ExchangeFormat,
@@ -502,10 +503,18 @@ export class ConnectorService {
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
     const account = this.policyAccount(stored);
-    const analysis = this.analyseFull(id, {}, snap, account ?? undefined).public;
+    const full = this.analyseFull(id, {}, snap, account ?? undefined);
+    const analysis = full.public;
     if (stored && !account) return { applied: false, reasons: [POLICY_WITHOUT_ACCOUNT], analysis, sync: null };
     const verdict = policyVerdict(analysis, stored ?? { mode: 'confirm' }, { network: r.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(r) });
-    if (!verdict.allowed) return { applied: false, reasons: verdict.reasons, analysis, sync: null };
+    if (!verdict.allowed) {
+      // Feuille trop grande pour être réécrite (MC20-M-2) : application par politique refusée, inscrite à l'historique.
+      const sheet = full.sheet?.file?.workbook;
+      if (stored?.mode === 'policy' && sheet?.blankTail && analysis.problems.includes(truncatedSheetProblem(sheet.sheet))) {
+        this.recordFailure(full, newId(), `Synchronisation refusée : ${truncatedSheetProblem(sheet.sheet)}`, null, this.howOf(r, 'policy'));
+      }
+      return { applied: false, reasons: verdict.reasons, analysis, sync: null };
+    }
     const sync = await this.applyAny({ id, fingerprint: analysis.fingerprint }, 'policy');
     return { applied: true, reasons: [], analysis, sync };
   }
@@ -949,7 +958,10 @@ export class ConnectorService {
       // Blocages dus au classeur (cellule calculée) : les lignes restent affichées, pour changer une décision (NOUVEAU-D-3).
       const fileProblems: string[] = [];
       let encodingNote: string | null = null;
-      if (file && rows.some((r) => r.fileOp)) {
+      if (file?.workbook?.blankTail && rows.some((r) => r.fileOp)) {
+        // Feuille coupée à fin vide (MC20-M-2) : réécriture refusée, présentée dans le plan (lignes affichées).
+        fileProblems.push(truncatedSheetProblem(file.workbook.sheet));
+      } else if (file && rows.some((r) => r.fileOp)) {
         // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6). Un objet créé est rendu
         // tel que le noyau le créera (valeurs par défaut, statut, phase ; NOUVEAU-J2-2).
         const byId = new Map(items.map((i) => [i.id, i]));
