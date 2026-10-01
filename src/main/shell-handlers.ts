@@ -96,7 +96,7 @@ export function createShellHandlers(
       shell.showItemInFolder(resolve(p.path));
       return null;
     },
-    'shell.copySecret': (p) => secretClipboard.copy(p.text),
+    'shell.copySecret': (p) => secretClipboard.copy(p.secret),
     'shell.clearCopiedSecret': async () => ({ cleared: await secretClipboard.clearIfOwned() }),
   };
 }

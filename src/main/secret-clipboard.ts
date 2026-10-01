@@ -12,6 +12,11 @@ export interface ClipboardLike {
   readText(): Promise<string> | string;
   writeText(text: string): Promise<void> | void;
   clear(): void;
+  /**
+   * Sélection primaire (Linux, X11 : collage au clic du milieu) ; absente ailleurs. La copie d'Electron 44 l'écrit
+   * aussi : elle est vidée de la même façon, seulement si elle contient encore le secret (MC17-P8-1).
+   */
+  selection?: Omit<ClipboardLike, 'selection'> | undefined;
 }
 
 export interface TimerLike {
@@ -52,19 +57,61 @@ export class SecretClipboard {
     return { clearAfterSeconds: this.clearAfterSeconds };
   }
 
-  /** Vide le presse-papiers s'il contient encore le dernier secret copié ; `true` si un effacement a eu lieu. */
+  /**
+   * Vide le presse-papiers (et la sélection primaire sous Linux) s'il contient encore le dernier secret copié ;
+   * `true` si un effacement a eu lieu. Chaque presse-papiers est vérifié à part : un texte copié ou sélectionné
+   * ensuite par la personne n'est jamais effacé.
+   */
   async clearIfOwned(): Promise<boolean> {
     this.cancelTimer();
     const owned = this.owned;
     this.owned = null;
     if (owned === null) return false;
-    if (digest(await this.clipboard.readText()) !== owned) return false;
-    this.clipboard.clear();
-    return true;
+    let cleared = false;
+    for (const board of [this.clipboard, this.clipboard.selection]) {
+      if (!board) continue;
+      if (digest(await board.readText()) !== owned) continue;
+      board.clear();
+      cleared = true;
+    }
+    return cleared;
   }
 
   private cancelTimer(): void {
     if (this.timer !== null) this.timers.clearTimeout(this.timer);
     this.timer = null;
   }
+}
+
+/** Délai maximal d'attente du presse-papiers avant de quitter l'application (MC17-P8-2). */
+export const QUIT_CLEAR_TIMEOUT_MS = 2000;
+
+/**
+ * À la fermeture de l'application (`will-quit`) : si un secret copié est peut-être encore dans le presse-papiers,
+ * l'efface puis demande de nouveau à quitter, **au tour suivant** et au plus tard après `timeoutMs` (lecture qui ne
+ * se termine pas, ou erreur) : l'arrêt n'est jamais perdu (MC17-P8-2). Rend `true` si l'appelant doit différer la
+ * fermeture (`event.preventDefault()`) ; une seule fois par secret copié.
+ */
+export function deferQuitForSecret(
+  secretClipboard: SecretClipboard,
+  quit: () => void,
+  timeoutMs = QUIT_CLEAR_TIMEOUT_MS,
+  timers: TimerLike = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
+  nextTurn: (fn: () => void) => void = (fn) => setImmediate(fn),
+): boolean {
+  if (!secretClipboard.holdsSecret) return false;
+  let done = false;
+  let timer: unknown = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (timer !== null) timers.clearTimeout(timer);
+    nextTurn(quit);
+  };
+  timer = timers.setTimeout(finish, timeoutMs);
+  void secretClipboard
+    .clearIfOwned()
+    .catch(() => false)
+    .then(finish);
+  return true;
 }

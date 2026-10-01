@@ -11,7 +11,7 @@ import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { createShellHandlers } from './shell-handlers';
-import { SecretClipboard } from './secret-clipboard';
+import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 
 const APP_NAME = 'Project OS';
 const DEV_URL = process.env.PROJECT_OS_DEV_URL;
@@ -203,14 +203,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (event) => {
-    // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone,
-    // attendue avant de quitter ; une seule fois).
-    if (secretClipboard.holdsSecret) {
+    // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone
+    // attendue au plus 2 s, puis nouvelle demande de fermeture au tour suivant ; une seule fois, MC17-P8-2).
+    if (deferQuitForSecret(secretClipboard, () => app.quit())) {
       event.preventDefault();
-      void secretClipboard
-        .clearIfOwned()
-        .catch(() => false)
-        .finally(() => app.quit());
       return;
     }
     extensionHost?.dispose();

@@ -101,3 +101,107 @@ describe('secret copié dans le presse-papiers (P-8)', () => {
     expect(clip.text).toBe('premier');
   });
 });
+
+// Suites de la revue `revues/2026-10-01-verification-P8.md` (MC17-P8-1 à P8-4).
+import { deferQuitForSecret } from '../../src/main/secret-clipboard';
+import { createShellHandlers } from '../../src/main/shell-handlers';
+import { shellParams } from '../../src/core/contracts/api/shell';
+
+/** Presse-papiers asynchrone (Electron 44) avec sélection primaire (Linux X11), que la copie écrit aussi. */
+function asyncClipboardWithSelection() {
+  const selection = { text: '', clears: 0, async readText() { return this.text; }, async writeText(t: string) { this.text = t; }, clear() { this.text = ''; this.clears++; } };
+  const main = {
+    text: '',
+    clears: 0,
+    selection,
+    async readText() {
+      return this.text;
+    },
+    async writeText(t: string) {
+      this.text = t;
+      selection.text = t;
+    },
+    clear() {
+      this.text = '';
+      this.clears++;
+    },
+  };
+  return main;
+}
+
+describe('secret copié : sélection primaire, fermeture, gestionnaires (MC17-P8)', () => {
+  it('vide aussi la sélection primaire si elle contient encore le secret (MC17-P8-1)', async () => {
+    const clip = asyncClipboardWithSelection();
+    const sc = new SecretClipboard(clip, fakeTimers());
+    await sc.copy('jeton-secret');
+    expect(clip.selection.text).toBe('jeton-secret');
+    await expect(sc.clearIfOwned()).resolves.toBe(true);
+    expect([clip.text, clip.selection.text]).toEqual(['', '']);
+  });
+
+  it('ne vide jamais une sélection ou un presse-papiers que la personne a changés', async () => {
+    const clip = asyncClipboardWithSelection();
+    const sc = new SecretClipboard(clip, fakeTimers());
+    await sc.copy('jeton-secret');
+    clip.selection.text = 'texte sélectionné par la personne';
+    await expect(sc.clearIfOwned()).resolves.toBe(true);
+    expect(clip.text).toBe('');
+    expect(clip.selection.text).toBe('texte sélectionné par la personne');
+    await sc.copy('jeton-secret');
+    clip.text = 'adresse copiée';
+    await expect(sc.clearIfOwned()).resolves.toBe(true);
+    expect(clip.text).toBe('adresse copiée');
+    expect(clip.selection.text).toBe('');
+  });
+
+  it('fermeture : effacement attendu puis nouvelle demande de quitter au tour suivant, une seule fois (MC17-P8-2)', async () => {
+    const clip = asyncClipboardWithSelection();
+    const timers = fakeTimers();
+    const sc = new SecretClipboard(clip, fakeTimers());
+    expect(deferQuitForSecret(sc, () => undefined, 2000, timers, (fn) => fn())).toBe(false);
+    await sc.copy('jeton-secret');
+    const turns: (() => void)[] = [];
+    let quits = 0;
+    expect(deferQuitForSecret(sc, () => quits++, 2000, timers, (fn) => turns.push(fn))).toBe(true);
+    expect(quits).toBe(0);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clip.text).toBe('');
+    expect(turns).toHaveLength(1);
+    turns.shift()!();
+    expect(quits).toBe(1);
+    timers.fire();
+    expect(turns).toHaveLength(0);
+    // Secret effacé : la fermeture suivante n'est plus différée.
+    expect(deferQuitForSecret(sc, () => quits++, 2000, timers, (fn) => fn())).toBe(false);
+  });
+
+  it('fermeture : une lecture qui ne se termine jamais ou qui échoue ne fait jamais perdre l’arrêt', async () => {
+    const stuck = new SecretClipboard({ readText: () => new Promise<string>(() => undefined), writeText: async () => undefined, clear: () => undefined }, fakeTimers());
+    await stuck.copy('jeton-secret');
+    const timers = fakeTimers();
+    let quits = 0;
+    expect(deferQuitForSecret(stuck, () => quits++, 2000, timers, (fn) => fn())).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(quits).toBe(0);
+    timers.fire();
+    expect(quits).toBe(1);
+    const failing = new SecretClipboard({ readText: async () => { throw new Error('presse-papiers indisponible'); }, writeText: async () => undefined, clear: () => undefined }, fakeTimers());
+    await failing.copy('jeton-secret');
+    let quits2 = 0;
+    expect(deferQuitForSecret(failing, () => quits2++, 2000, fakeTimers(), (fn) => fn())).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(quits2).toBe(1);
+  });
+
+  it('gestionnaires et contrat : paramètre `secret` (MC17-P8-4), réponses `clearAfterSeconds` et `cleared`', async () => {
+    expect(shellParams['shell.copySecret'].safeParse({ secret: 'jeton' }).success).toBe(true);
+    expect(shellParams['shell.copySecret'].safeParse({ text: 'jeton' }).success).toBe(false);
+    expect(shellParams['shell.copySecret'].safeParse({ secret: '' }).success).toBe(false);
+    const clip = asyncClipboardWithSelection();
+    const handlers = createShellHandlers(() => null, () => null, new SecretClipboard(clip, fakeTimers()));
+    await expect(Promise.resolve(handlers['shell.copySecret']!({ secret: 'jeton-secret' } as never))).resolves.toEqual({ clearAfterSeconds: SECRET_CLEAR_AFTER_SECONDS });
+    expect(clip.text).toBe('jeton-secret');
+    await expect(Promise.resolve(handlers['shell.clearCopiedSecret']!(undefined as never))).resolves.toEqual({ cleared: true });
+    await expect(Promise.resolve(handlers['shell.clearCopiedSecret']!(undefined as never))).resolves.toEqual({ cleared: false });
+  });
+});

@@ -30,7 +30,7 @@ export const shellParams = {
    * rendu n'a pas accès au presse-papiers). Effacé après `clearAfterSeconds`, à la fermeture de l'application ou par
    * `shell.clearCopiedSecret`, seulement s'il est encore dans le presse-papiers. Le secret n'est gardé nulle part.
    */
-  'shell.copySecret': z.strictObject({ text: z.string().min(1).max(4096) }),
+  'shell.copySecret': z.strictObject({ secret: z.string().min(1).max(4096) }),
   /** Vide le presse-papiers s'il contient encore le dernier secret copié par `shell.copySecret`. */
   'shell.clearCopiedSecret': noParams,
 } as const;
