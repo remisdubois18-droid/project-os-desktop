@@ -10,7 +10,7 @@
  * fichier `point-admin.stop`, qui porte le nonce du verrou ; seul le lanceur qui détient ce nonce s'arrête.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const POINT_LOCK = 'point-admin.lock';
@@ -57,9 +57,23 @@ export function heldPointLock(directory: string, now = Date.now()): PointLock | 
   return alive(r.lock.pid) ? r.lock : null;
 }
 
+/**
+ * Écrit un fichier neuf, jamais à travers un lien placé à sa place (MC11-O-6) : l'entrée existante (fichier ou lien)
+ * est retirée, puis le fichier est créé en exclusivité (`wx`, droits 600).
+ */
+function writeFresh(path: string, text: string): void {
+  rmSync(path, { force: true });
+  const fd = openSync(path, 'wx', 0o600);
+  try {
+    writeSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Écrit le verrou du lanceur (remplace un verrou non tenu). */
 export function writePointLock(directory: string, lock: PointLock): void {
-  writeFileSync(join(directory, POINT_LOCK), JSON.stringify(lock));
+  writeFresh(join(directory, POINT_LOCK), JSON.stringify(lock));
   rmSync(join(directory, POINT_STOP), { force: true });
 }
 
@@ -71,7 +85,7 @@ export function releasePointLock(directory: string, nonce: string): void {
 
 /** Demande l'arrêt du point qui tient le verrou (nonce), sans aucun signal. */
 export function requestPointStop(directory: string, nonce: string): void {
-  writeFileSync(join(directory, POINT_STOP), nonce);
+  writeFresh(join(directory, POINT_STOP), nonce);
 }
 
 /** Vrai si une demande d'arrêt vise ce nonce. */

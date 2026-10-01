@@ -9,18 +9,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { StreamZipReader } from '../../src/backend/modules/backup/stream-zip';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import { newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
 import { PosError } from '../../src/core/contracts/errors';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 let build: string;
 let root: string;
-const apps: BackendApp[] = [];
+let env: TestEnv | null = null;
+
+/** Nouvel environnement de test (`env.makeApp`, recette Windows ; MC11-O-4). */
+function fresh(): string {
+  env = testEnv();
+  return env.root;
+}
 
 beforeAll(() => {
-  build = join(process.cwd(), 'dist', `test-point-hosting-${process.pid}`);
+  // Hors de dist/ : un passage interrompu ne laisse rien qu'electron-builder empaquetterait (MC11-O-8).
+  build = mkdtempSync(join(tmpdir(), 'pos-point-build-'));
   execFileSync(process.execPath, ['scripts/build-point.mjs', join(build, 'point')], { stdio: 'pipe' });
   process.env.POS_POINT_ENTRY = join(build, 'point', 'point.js');
 }, 120_000);
@@ -32,23 +41,12 @@ afterAll(() => {
 
 afterEach(async () => {
   await stopAllLocalPoints();
-  for (const a of apps.splice(0)) a.dispose();
-  if (root) rmSync(root, { recursive: true, force: true });
+  env?.cleanup();
+  env = null;
 });
 
 function app(name: string, secrets = new MemorySecretStore()): BackendApp {
-  const a = new BackendApp({
-    secrets,
-    settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
-    defaultWorkspacesDir: join(root, 'espaces'),
-    defaultUserName: name,
-  });
-  apps.push(a);
-  return a;
+  return env!.makeApp({ secrets, settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name });
 }
 
 async function code(p: Promise<unknown>): Promise<string> {
@@ -69,7 +67,7 @@ async function teamApp(name = 'Camille') {
 
 describe('point lancé sur ce poste (`hosting.*`)', () => {
   it('création, jeton d’amorçage rendu une seule fois, synchronisation réelle, arrêt, relance à la même adresse', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-'));
+    root = fresh();
     const solo = app('Solo');
     await solo.call('workspace.create', { directory: join(root, 'espaces', 'Solo'), name: 'Seul' });
     expect((await solo.call('hosting.localStatus')).state).toBe('absent');
@@ -146,7 +144,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
   }, 120_000);
 
   it('sauvegarde du dossier du point, restauration telle quelle, reprise du dossier restauré (numérotation conservée)', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-b-'));
+    root = fresh();
     const { a, account } = await teamApp();
     const dir = join(root, 'point');
     const { bootstrapToken: boot, status } = await a.call('hosting.createLocal', { directory: dir });
@@ -199,7 +197,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
   }, 120_000);
 
   it('arrêt inattendu du point : état « arrêté sur une erreur » et message lisible', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-c-'));
+    root = fresh();
     const { a } = await teamApp();
     await a.call('hosting.createLocal', { directory: join(root, 'point') });
     const pid = (JSON.parse(readFileSync(join(root, 'point', 'point-admin.lock'), 'utf8')) as { pid: number }).pid;
@@ -213,7 +211,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
   }, 120_000);
 
   it('coffre sans chiffrement : jeton d’amorçage gardé en mémoire seulement, jamais écrit ; relance dans la session', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-m-'));
+    root = fresh();
     const vault = new MemorySecretStore(false);
     const a = app('Camille', vault);
     await a.call('workspace.create', { directory: join(root, 'espaces', 'Camille'), name: 'Équipe' });
@@ -232,7 +230,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
   }, 120_000);
 
   it('verrou d’un processus étranger : jamais signalé ; périmé, il n’empêche ni le démarrage ni la sauvegarde (MC10-O-1)', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-e-'));
+    root = fresh();
     const { a } = await teamApp();
     const dir = join(root, 'point');
     await a.call('hosting.createLocal', { directory: dir });
@@ -263,15 +261,16 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
   }, 120_000);
 
   it('chemins sur le chemin réel : jamais dans l’espace ouvert, remplacement réservé à une archive de point (MC10-O-2)', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-f-'));
+    root = fresh();
     const { a } = await teamApp();
     const ws = join(root, 'espaces', 'Camille');
     symlinkSync(join(ws, 'files'), join(root, 'lien-espace'));
     expect(await code(a.call('hosting.createLocal', { directory: join(root, 'lien-espace', 'point') }))).toBe('VALIDATION');
     const dir = join(root, 'point');
-    await a.call('hosting.createLocal', { directory: dir });
-    // État initial conservé dans le dossier du point (chemin réel inscrit au journal, MC10-O-6).
-    expect(existsSync(join(dir, 'etat-initial.posbackup'))).toBe(true);
+    const created = await a.call('hosting.createLocal', { directory: dir });
+    // État initial conservé dans les réglages de ce poste, hors du dossier du point (MC10-O-6, MC11-O-1).
+    expect(existsSync(join(root, 'reglages-Camille', 'hosting', `etat-initial-${created.status.point!.pointId}.posbackup`))).toBe(true);
+    expect(existsSync(join(dir, 'etat-initial.posbackup'))).toBe(false);
     await a.call('hosting.stopLocal');
     const base = readFileSync(join(ws, 'workspace.sqlite'));
     expect(await code(a.call('hosting.backupPoint', { destination: join(ws, 'workspace.sqlite'), overwrite: true }))).toBe('VALIDATION');
@@ -286,8 +285,86 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(await code(a.call('hosting.restorePoint', { path: join(root, 'p.zip'), directory: join(root, 'lien-espace', 'restaure') }))).toBe('VALIDATION');
   }, 120_000);
 
+  it('état initial : hors du dossier du point et de ses sauvegardes, jamais repris d’un dossier (MC11-O-1, MC11-O-2)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const ws = join(root, 'espaces', 'Camille');
+    mkdirSync(join(ws, 'files', 'recordings'), { recursive: true });
+    writeFileSync(join(ws, 'files', 'recordings', 'audio-du-poste.bin'), 'donnée propre au poste');
+    // Archive d'un autre espace laissée à l'ancien emplacement : jamais reprise.
+    const other = await teamApp('Dominique');
+    const dir = join(root, 'point');
+    mkdirSync(dir);
+    await other.a.call('backup.create', { destination: join(dir, 'etat-initial.posbackup') });
+    const { status, bootstrapToken } = await a.call('hosting.createLocal', { directory: dir });
+    const camille = (await a.call('access.status')).currentAccount!;
+    await a.call('sync.configure', { url: status.point!.url!, profile: 'poste' });
+    // Le point sert bien cet espace (compte connu), pas celui de l'archive trouvée sur place.
+    expect((await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken })).accountId).toBe(camille.id);
+    const kept = join(root, 'reglages-Camille', 'hosting', `etat-initial-${status.point!.pointId}.posbackup`);
+    expect(existsSync(kept)).toBe(true);
+    await a.call('hosting.stopLocal');
+    const names = (d: string): string[] =>
+      readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(d.length + 1));
+    expect(names(dir).filter((n) => n.includes('audio-du-poste'))).toEqual([]);
+    const archive = join(root, 'point.zip');
+    await a.call('hosting.backupPoint', { destination: archive });
+    const entries = StreamZipReader.open(archive).entries.map((e) => e.name);
+    expect(entries.some((n) => n.includes('audio-du-poste') || n.includes('recordings/'))).toBe(false);
+    expect(entries).not.toContain('etat-initial.posbackup');
+    // Oubli du point : l'état initial gardé sur ce poste est retiré.
+    await a.call('hosting.forgetLocal', { confirm: true });
+    expect(existsSync(kept)).toBe(false);
+  }, 120_000);
+
+  it('création échouée : état initial retiré des réglages ; message lisible, jamais « Node.js v… » (MC12-O-2, MC12-O-5)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const entry = process.env.POS_POINT_ENTRY;
+    process.env.POS_POINT_ENTRY = join(root, 'absent', 'point.js');
+    try {
+      let message = '';
+      try {
+        await a.call('hosting.createLocal', { directory: join(root, 'point') });
+      } catch (e) {
+        message = e instanceof Error ? e.message : String(e);
+      }
+      expect(message).toMatch(/n’a pas démarré : erreur interne du point ou installation incomplète/);
+      expect(message).not.toMatch(/Node\.js v/);
+      const kept = join(root, 'reglages-Camille', 'hosting');
+      expect(existsSync(kept) ? readdirSync(kept) : []).toEqual([]);
+      expect((await a.call('hosting.localStatus')).state).toBe('absent');
+    } finally {
+      process.env.POS_POINT_ENTRY = entry;
+    }
+  }, 120_000);
+
+  it('arrêt brutal puis pid réattribué : notre verrou mort n’est plus « en marche », arrêt immédiat (MC11-O-7)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const dir = join(root, 'point');
+    await a.call('hosting.createLocal', { directory: dir });
+    const lockPath = join(dir, 'point-admin.lock');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as { pid: number; nonce: string; startedAt: string };
+    process.kill(lock.pid, 'SIGKILL');
+    for (let i = 0; i < 50 && (await a.call('hosting.localStatus')).state === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
+    const foreign = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' });
+    const exited = new Promise((r) => foreign.on('exit', r));
+    try {
+      writeFileSync(lockPath, JSON.stringify({ ...lock, pid: foreign.pid }));
+      expect((await a.call('hosting.localStatus')).state).toBe('failed');
+      const t0 = Date.now();
+      await a.call('hosting.stopLocal');
+      expect(Date.now() - t0).toBeLessThan(2_000);
+      expect(foreign.exitCode).toBeNull();
+    } finally {
+      foreign.kill('SIGKILL');
+      await exited;
+    }
+  }, 120_000);
+
   it.skipIf(process.platform !== 'linux')('processus du point : jeton jamais dans la ligne de commande ; variables transmises exactement listées (MC10-O-3)', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-g-'));
+    root = fresh();
     const { a } = await teamApp();
     const dir = join(root, 'point');
     const { bootstrapToken } = await a.call('hosting.createLocal', { directory: dir });
@@ -304,7 +381,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
 
   const hasOpenssl = spawnSync('openssl', ['version']).status === 0;
   it.skipIf(!hasOpenssl)('certificat autosigné : empreinte SHA-256 conforme à openssl, adresse https, clé contrôlée', async () => {
-    root = mkdtempSync(join(tmpdir(), 'pos-hosting-d-'));
+    root = fresh();
     const cert = join(root, 'point.crt');
     const key = join(root, 'point.key');
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'pipe' });

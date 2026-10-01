@@ -112,13 +112,15 @@ export class LocalPointProcess {
         reject(new Error(`Lancement du point impossible (${(e as NodeJS.ErrnoException).code ?? 'erreur'}).`));
       });
       child.on('exit', (code, signal) => {
-        const e: PointExit = { code, signal, message: lastLine(this.stderr) };
+        // Seul le code 2 porte un message du point destiné à la personne (configuration refusée, K) ; tout autre arrêt
+        // (exception non interceptée : dernière ligne « Node.js v… ») reçoit un message générique (MC12-O-5).
+        const e: PointExit = { code, signal, message: code === 2 ? lastLine(this.stderr) : null };
         this.exited = e;
         for (const w of this.exitWaiters.splice(0)) w(e);
         if (!settled) {
           settled = true;
           clearTimeout(timer);
-          reject(new Error(e.message ?? `Le point s’est arrêté au démarrage (code ${code ?? '?'}).`));
+          reject(new Error(e.message ?? `erreur interne du point ou installation incomplète (code ${code ?? signal ?? '?'}).`));
         } else if (!this.stopping) {
           this.onUnexpectedExit?.(e);
         }

@@ -5,9 +5,9 @@
  * dans une table propre au poste ; un point par espace et par poste.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import type { HostingBootstrapResult, HostingLocalPoint, HostingLocalState, HostingLocalStatus, HostingPointArchive } from '../../../core/contracts/api/hosting';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -36,12 +36,19 @@ interface Running {
   proc: LocalPointProcess;
   startedAt: string;
   state: 'starting' | 'running';
+  /** Nonce du verrou écrit par ce point (lu après le démarrage). */
+  nonce?: string;
 }
 
 /** Processus des points de ce poste, par identifiant de point (survivent à la fermeture de l'espace). */
 const processes = new Map<string, Running>();
 /** Jetons d'amorçage gardés en mémoire seulement (coffre sans chiffrement réel : jamais écrits en clair). */
 const memoryTokens = new Map<string, string>();
+/**
+ * Nonce du verrou d'un point lancé ici puis arrêté brutalement : son verrou, encore frais, n'est plus tenu (un pid
+ * réattribué pourrait le faire paraître vivant jusqu'à sa péremption ; MC11-O-7).
+ */
+const deadNonces = new Map<string, string>();
 /** Dernier refus ou arrêt inattendu, par point (mémoire du processus seulement). */
 const lastErrors = new Map<string, string>();
 
@@ -59,8 +66,11 @@ const newToken = () => randomBytes(32).toString('base64url');
 
 /** Chemins réels, liens symboliques résolus (règle commune EC-32 ; revue MC10-O-2). */
 const inside = (parent: string, child: string) => isWithinDirectory(parent, child);
-/** Archive de l'état initial, gardée dans le dossier du point (chemin réel inscrit au journal, MC10-O-6). */
-const INITIAL_ARCHIVE = 'etat-initial.posbackup';
+/**
+ * Ancien emplacement de l'état initial dans le dossier du point (versions intégrées jusqu'à `a951ff8`) : toléré à la
+ * reprise d'un dossier, jamais relu ni sauvegardé (MC11-O-1).
+ */
+const LEGACY_INITIAL_ARCHIVE = 'etat-initial.posbackup';
 
 function urlOf(row: PointRow): string | null {
   if (row.port === null) return null;
@@ -134,7 +144,7 @@ export class HostingService {
       if (r && r.proc.running) {
         state = r.state;
         startedAt = r.startedAt;
-      } else if (heldPointLock(row.directory)) {
+      } else if (this.liveLock(row)) {
         state = 'running';
       } else {
         state = lastErrors.has(row.id) ? 'failed' : 'stopped';
@@ -218,7 +228,7 @@ export class HostingService {
         }
         if (id !== session.info.id) throw new PosError('VALIDATION', 'Ce dossier est le point d’un autre espace.');
         assertPointStopped(directory);
-      } else if (entries.some((e) => e !== 'reglages' && e !== 'jetons-des-comptes.json' && e !== INITIAL_ARCHIVE)) {
+      } else if (entries.some((e) => e !== 'reglages' && e !== 'jetons-des-comptes.json' && e !== LEGACY_INITIAL_ARCHIVE)) {
         throw new PosError('VALIDATION', 'Le dossier du point doit être vide, absent, ou le dossier d’un point existant.');
       }
     }
@@ -235,9 +245,14 @@ export class HostingService {
       let archive: string | undefined;
       if (!existing) {
         mkdirSync(directory, { recursive: true });
-        // État initial conservé dans le dossier du point : l'événement « sauvegarde créée » désigne un fichier réel.
-        archive = join(directory, INITIAL_ARCHIVE);
-        if (!existsSync(archive)) await this.ctx.app.call('backup.create', { destination: archive });
+        // État initial : archive de l'espace, produite à chaque création sous un nom propre à ce point (jamais une
+        // archive trouvée sur place, MC11-O-2), gardée dans les réglages de ce poste, **hors du dossier du point et de
+        // ses sauvegardes** : elle contient aussi les données propres au poste (enregistrements, transcriptions ;
+        // R-35, EC-52 ; MC11-O-1). L'événement « sauvegarde créée » désigne ce fichier réel (MC10-O-6).
+        archive = this.initialArchivePath(id);
+        mkdirSync(dirname(archive), { recursive: true });
+        rmSync(archive, { force: true });
+        await this.ctx.app.call('backup.create', { destination: archive });
       }
       await this.launch(this.requireRow(), token, archive);
     } catch (e) {
@@ -245,9 +260,21 @@ export class HostingService {
       session.db.run('DELETE FROM hosting_local_point WHERE id = ?', id);
       this.dropToken(id);
       lastErrors.delete(id);
+      rmSync(this.initialArchivePath(id), { force: true });
       throw e;
     }
     return { status: this.status(), bootstrapToken: token };
+  }
+
+  /** Verrou tenu par un point en marche, sauf celui de notre point mort (MC11-O-7). */
+  private liveLock(row: PointRow) {
+    const lock = heldPointLock(row.directory);
+    return lock && deadNonces.get(row.id) === lock.nonce ? null : lock;
+  }
+
+  /** Archive de l'état initial de ce point, dans les réglages de ce poste (propre au poste). */
+  private initialArchivePath(pointId: string): string {
+    return join(this.ctx.app.opts.settingsDir, 'hosting', `etat-initial-${pointId}.posbackup`);
   }
 
   private async launch(row: PointRow, token: string, archive?: string): Promise<void> {
@@ -258,6 +285,7 @@ export class HostingService {
     processes.set(row.id, running);
     lastErrors.delete(row.id);
     proc.onUnexpectedExit = (e) => {
+      if (running.nonce) deadNonces.set(row.id, running.nonce);
       lastErrors.set(row.id, clean(e.signal || !e.message ? `Le point s’est arrêté de façon inattendue (${e.signal ?? `code ${e.code ?? '?'}`}).` : `Le point s’est arrêté : ${e.message}`));
       processes.delete(row.id);
     };
@@ -272,6 +300,8 @@ export class HostingService {
         ...(row.certificate_path && row.key_path ? { certificatePath: row.certificate_path, keyPath: row.key_path } : {}),
       });
       running.state = 'running';
+      running.nonce = heldPointLock(row.directory)?.nonce;
+      deadNonces.delete(row.id);
       if (row.port !== port) {
         // Adresse stable : le port choisi au premier démarrage est retenu.
         this.ctx.requireSession().db.run('UPDATE hosting_local_point SET port = ? WHERE id = ?', port, row.id);
@@ -313,7 +343,7 @@ export class HostingService {
     } else {
       // Point lancé par une autre instance de l'application : demande d'arrêt portant le nonce du verrou, jamais un
       // signal à un pid lu sur le disque (MC10-O-1).
-      const lock = heldPointLock(row.directory);
+      const lock = this.liveLock(row);
       if (lock) {
         requestPointStop(row.directory, lock.nonce);
         for (let i = 0; i < 200 && heldPointLock(row.directory)?.nonce === lock.nonce; i++) await new Promise((res) => setTimeout(res, 100));
@@ -340,6 +370,7 @@ export class HostingService {
     this.requireStopped(row);
     session.db.run('DELETE FROM hosting_local_point WHERE id = ?', row.id);
     this.dropToken(row.id);
+    rmSync(this.initialArchivePath(row.id), { force: true });
     lastErrors.delete(row.id);
     processes.delete(row.id);
     return this.status();
@@ -365,5 +396,6 @@ export async function stopAllLocalPoints(): Promise<void> {
   await Promise.all([...processes.values()].map((r) => r.proc.stop()));
   processes.clear();
   lastErrors.clear();
+  deadNonces.clear();
   memoryTokens.clear();
 }
