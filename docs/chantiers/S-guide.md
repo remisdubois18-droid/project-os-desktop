@@ -153,3 +153,11 @@
 - 2026-09-30T23:40Z : **vérifié** sur `7ecc59a` + guide : `npm run verify` code 0 (2157 tests, 29 ignorés ; 89 e2e,
   1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides (100 images WebP, 2,63 Mio) ;
   `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale sur la dernière intégration avant la remise.
+- 2026-10-01T00:20Z : **LIV-20261001-0045-S reçu** (relance `a8ac290` intégrée dans `b44cce0`, revue MC13 levée, lue en
+  entier ; S-2 close). Assemblage `b44cce0` fusionné ; `STATUS.md` identique à `7ecc59a` (aucun état à recopier).
+  **Fait** : MC13-S-1 — messagerie et CalDAV rattachées à la ligne UC-39 de `STATUS.md` (« vérifié (Linux) » pour la
+  ligne entière ; ces connecteurs : serveurs simulés) dans le chapitre 12 et `etats.md` ; MC13-S-2 — doubles espaces du
+  tableau retirés ; alignement tenu par `verifier-guide.mjs`, qui compare maintenant les 42 états de `etats.md` à
+  `STATUS.md` (essai par mutation : UC-37 modifié → code 1, écart nommé). **Vérifié (00:31Z)** : `npm run verify` code
+  0 (2176 tests, 29 ignorés ; 89 e2e, 1 ignoré) ; `verifier-guide.mjs` : liens, 100 images (2,63 Mio), 42 états
+  identiques ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale sur la dernière intégration.
