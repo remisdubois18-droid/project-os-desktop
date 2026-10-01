@@ -697,3 +697,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `formats-pieces.test.ts`, « MPX, champs », au premier `verify` : sortie 1, corrigé) ; tests. MC18-VSDX-7, -8 : hors de mes fichiers, rien fait.
   MC18-R-4, R-10 : coordination et K.
 - 2026-10-01T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME et XDG redirigés vers le dossier temporaire de la session (Tests  2316 passed | 30 skipped (2346) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun). Premier passage (13:35Z) : sortie 1, `formats-pieces.test.ts` (MC18-L-5, double signal), corrigé.
+- 2026-10-01T13:46Z — **check-overlaps après poussée** sur la tête distante `f7f2d9a` (fusion de la coordination `3292034`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
