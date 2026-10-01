@@ -59,3 +59,14 @@ describe('MC15-K-7 : conflit d’une sorte inconnue de ce poste (point plus réc
     expect(r.results[0]).toEqual({ id: 'o1', status: 'refused', code: 'CONFLICT', message: 'Refusée.' });
   });
 });
+
+describe('MC16-K-7 : conflit d’une sorte connue mais mal formé', () => {
+  it('erreur d’analyse dite, jamais écarté sans trace', () => {
+    expect(() =>
+      pushResponseSchema.parse({
+        results: [{ id: 'o1', status: 'refused', code: 'CONFLICT', message: 'Refusée.', conflict: { kind: 'same-field', entityKind: 'item' } }],
+        pointTime: new Date().toISOString(),
+      }),
+    ).toThrow();
+  });
+});

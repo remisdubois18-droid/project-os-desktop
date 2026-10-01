@@ -872,9 +872,15 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     await c.call('proposals.accept', { id: p.id, overrides: { fields: { description: 'Version de Zoé' } } });
     await s.a.call('sync.syncNow');
     await c.call('sync.syncNow');
+    // Refus au point présenté (MC16-K-6) : conflit mémorisé au journal du point, message des faits.
+    const refusal = s.p.requireSession().db.get<{ message: string; conflict: string | null }>(`SELECT message, conflict FROM sync_authority_log WHERE status = 'refused' AND json_extract(op, '$.method') = 'proposals.accept'`)!;
+    expect(refusal.message).toMatch(/^Proposition déjà décidée au point/);
+    expect(JSON.parse(refusal.conflict!)).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Version de Zoé', theirs: 'Version de Camille' }] });
     const conflicts = await c.call('sync.conflicts');
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Version de Zoé', theirs: 'Version de Camille' }] });
+    // Côté poste aussi (acceptation reçue, même décision) : message composé au regroupement.
+    expect(conflicts[0]!.message).toMatch(/Proposition déjà décidée au point.* — Proposition acceptée au point par Camille, non appliquée ici \(acceptée aussi sur ce poste, avec un autre contenu\)/);
     await c.call('sync.resolveConflict', { id: conflicts[0]!.id, choice: 'theirs' });
     expect((await c.call('items.get', { id: s.item.id })).fields.description).toBe('Version de Camille');
     expect(status(c, p.id)).toBe('accepted');
@@ -911,7 +917,7 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     expect(status(s.b, p.id)).toBe('rejected');
     const conflicts = await s.b.call('sync.conflicts');
     const only = conflicts.find((c) => c.fields.some((f) => f.key === 'exists'))!;
-    expect(only).toMatchObject({ kind: 'deleted-modified', entityId: created.id, choices: ['theirs', 'acknowledge'], fields: [{ key: 'exists', mine: true, theirs: false }] });
+    expect(only).toMatchObject({ kind: 'deleted-modified', kindLabel: 'objet présent d’un seul côté', entityId: created.id, choices: ['theirs', 'acknowledge'], fields: [{ key: 'exists', mine: true, theirs: false }] });
     await s.b.call('sync.resolveConflict', { id: only.id, choice: 'theirs' });
     expect((await s.get(s.b, created.id)).deletedAt).not.toBeNull();
     expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
@@ -936,6 +942,9 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
       ].sort(),
     );
     expect(status(c, p.id)).toBe('accepted');
+    // Objet du point absent de C : dit à chaque synchronisation, même après « prendre acte » (MC16-K-8).
+    for (const x of exists.filter((e) => e.entityId === onA.id)) await c.call('sync.resolveConflict', { id: x.id, choice: 'acknowledge' });
+    expect((await c.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
   });
 
   it('MC15-K-3 (QA07r) : valeur « au point » la plus récente après regroupement', async () => {
@@ -954,6 +963,9 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     // Message complété, jamais perdu au regroupement (MC15-K-5).
     expect(conflicts[0]!.message).toMatch(/aussi sur un autre poste/);
     expect(conflicts[0]!.message).toMatch(/Proposition acceptée au point par Camille/);
+    // Carte cohérente (MC16-K-2) : le texte ajouté cite la valeur gardée, jamais la plus ancienne.
+    expect(conflicts[0]!.message).toMatch(/Valeur\(s\) du point : title = « Titre A2 »/);
+    expect(conflicts[0]!.message).not.toMatch(/Valeur\(s\) du point : title = « Titre proposé par Lou »/);
   });
 
   it('MC15-K-4, MC15-K-5 : décision reçue du point inscrite à l’historique ; textes de la décision', async () => {
@@ -988,5 +1000,71 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     db.run(`INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at) SELECT 'autre-compte', 'op-autre', kind, message, entity_kind, entity_id, project_id, fields, ?, detected_at FROM sync_conflicts WHERE id = ?`, s.camille.id, c!.id);
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
     expect(db.get<{ state: string }>(`SELECT state FROM sync_conflicts WHERE id = 'autre-compte'`)!.state).toBe('open');
+  });
+});
+
+describe('revue du moment C (MC16-K-1, MC16-K-4)', () => {
+  it('MC16-K-1 (FB1) : droit retiré pendant une acceptation hors ligne : refus « droit retiré » au code et au message exacts', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.a, s.item.id)).rev, payload: { fields: { description: 'Proposée' } } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    const reader = await s.a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await s.a.call('access.assign', { accountId: s.lou.id, roleId: reader.id, scope: { kind: 'project', projectId: s.alpha } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('proposals.accept', { id: p.id });
+    await s.b.call('sync.syncNow');
+    const log = s.p.requireSession().db.get<{ code: string; message: string }>(`SELECT code, message FROM sync_authority_log WHERE status = 'refused' AND json_extract(op, '$.method') = 'proposals.accept'`)!;
+    expect(log.code).toBe('FORBIDDEN');
+    expect(log.message).not.toMatch(/déjà décidée/);
+    expect(log.message).toMatch(/n’a pas la permission/);
+    const conflicts = await s.b.call('sync.conflicts');
+    expect(conflicts.map((c) => c.kind)).toContain('right-removed');
+    expect(conflicts.find((c) => c.kind === 'right-removed')!.message).not.toMatch(/déjà décidée/);
+  });
+
+  it('MC16-K-1 : proposition périmée au point (en attente) : refus d’origine gardé, jamais « déjà décidée »', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.a, s.item.id)).rev, payload: { fields: { description: 'Proposée' } } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('proposals.accept', { id: p.id });
+    await s.b.call('sync.syncNow');
+    const log = s.p.requireSession().db.get<{ code: string; message: string }>(`SELECT code, message FROM sync_authority_log WHERE status = 'refused' AND json_extract(op, '$.method') = 'proposals.accept'`)!;
+    expect(log.code).toBe('CONFLICT');
+    expect(log.message).toMatch(/périmée/);
+    expect(log.message).not.toMatch(/déjà décidée/);
+  });
+
+  it('MC16-K-1 : seul un refus `CONFLICT` d’une proposition déjà décidée est reformulé (transition bloquée, droit retiré : jamais)', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee' });
+    await s.a.call('proposals.reject', { id: p.id });
+    await s.a.call('sync.syncNow');
+    const auth = s.authority as unknown as { decidedProposalConflict(op: unknown, code: string): unknown };
+    const op = { method: 'proposals.accept', params: { id: p.id }, createdIds: [] };
+    expect(auth.decidedProposalConflict(op, 'TRANSITION_BLOCKED')).toBeNull();
+    expect(auth.decidedProposalConflict(op, 'FORBIDDEN')).toBeNull();
+    expect(auth.decidedProposalConflict(op, 'CONFLICT')).toMatchObject({ kind: 'transition-invalid' });
+  });
+
+  it('MC16-K-4 (RJ2t-wf) : retour au statut du point interdit par le workflow : message exact, « prendre acte » possible', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('proposals.reject', { id: p.id });
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, fields: { decideur: 'Camille', date_decision: '2026-10-01' } });
+    await s.a.call('items.transition', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, to: 'prise', comment: 'Décidé' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('proposals.accept', { id: p.id, note: 'Plus nécessaire' });
+    await s.b.call('sync.syncNow');
+    const t = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'transition-invalid')!;
+    expect(t.fields).toEqual([expect.objectContaining({ key: 'state', theirs: 'prise' })]);
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Le workflow ne permet pas de revenir ici au statut du point/) });
+    expect(await s.b.call('sync.resolveConflict', { id: t.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
   });
 });
