@@ -4,82 +4,80 @@
 // Ne supprime rien d'autre que dist/point ; indépendant de scripts/build.mjs (à appeler après lui, demande O-2).
 // Lancement : `node dist/point/point.js` (Node >= 22.13) ou l'exécutable de l'application avec ELECTRON_RUN_AS_NODE=1.
 import { build } from 'esbuild';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-// Cible : dist/point par défaut (appel de scripts/build.mjs, O-2). Autre cible (revues MC10-O-8, MC11-O-8, MC12-O-1) :
-// - dans le dépôt : seulement un sous-dossier strict de dist/ (vidé puis reconstruit) ; jamais dist lui-même ;
-// - hors du dépôt : seulement, pour les essais, un dossier absent ou vide sous le dossier temporaire du système (rien
-//   n'y est supprimé ; jamais empaqueté). Un dépôt lui-même placé sous le dossier temporaire reste régi par la
-//   première règle.
-const out = process.argv[2] ?? join('dist', 'point');
+/*
+ * Cible (revues MC10-O-8 à MC16-O-6 ; choix réversible, à revoir : règle **fermée** plutôt qu'une résolution générale
+ * des chemins, plus simple à garantir sur tous les systèmes) :
+ * - sans argument : `dist/point` (appel de scripts/build.mjs, O-2) ;
+ * - `dist/<nom>` : un seul segment sûr, `dist` vrai dossier du dépôt (jamais un lien), `<nom>` absent ou vrai dossier
+ *   (jamais un lien), vidé puis reconstruit ;
+ * - hors du dépôt, pour les essais : `<dossier>/<nom>` où `<dossier>` existe, est sous le dossier temporaire du système
+ *   (chemins réels), hors du dépôt, et `<nom>` est **absent** : rien n'est jamais supprimé hors du dépôt.
+ * Tout le reste est refusé (sortie 64, message).
+ */
+const arg = process.argv[2] ?? 'dist/point';
 const refuse = (why) => {
-  console.error(`Cible refusée : ${out} (${why}).`);
+  console.error(`Cible refusée : ${arg} (${why}).`);
   process.exit(64);
 };
-
-/**
- * Chemin réel de `path`, segment par segment comme le système (MC13-O-1, MC14-O-1, MC15-O-1, MC15-O-2) : chaque
- * segment existant est ramené à son nom réel (lien résolu, casse et nom court ramenés au nom réel) **avant** un `..`
- * qui le suit ; les segments absents sont ajoutés tels quels, et un `..` après un segment absent est refusé (le système
- * le refuserait aussi). Lien en boucle ou pendant, chemin qui traverse un fichier : refusés avec un message
- * (MC14-O-3, MC15-O-5).
- */
-function realPath(path) {
-  const absolute = isAbsolute(path);
-  let current = realpathSync.native(absolute ? parse(path).root : process.cwd());
-  let missing = false;
-  for (const seg of (absolute ? path.slice(parse(path).root.length) : path).split(/[\\/]+/)) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') {
-      if (missing) refuse('« .. » après un dossier absent');
-      current = dirname(current);
-      continue;
-    }
-    const next = join(current, seg);
-    if (missing) {
-      current = next;
-      continue;
-    }
-    let st;
-    try {
-      st = lstatSync(next);
-    } catch (e) {
-      if (e?.code === 'ENOTDIR') refuse('le chemin traverse un fichier');
-      missing = true;
-      current = next;
-      continue;
-    }
-    try {
-      current = realpathSync.native(next);
-    } catch (e) {
-      if (st.isSymbolicLink()) refuse(e?.code === 'ELOOP' ? 'lien symbolique en boucle' : 'lien symbolique pendant ou illisible');
-      refuse('chemin illisible');
-    }
+// Nom sûr : un seul segment, caractères simples, ni « . » ni « .. », au plus 255 octets (MC16-O-6), aucun séparateur
+// (barre oblique ni antislash, quel que soit le système : MC16-O-4).
+const SAFE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
+const safeName = (n) => SAFE.test(n) && Buffer.byteLength(n) <= 255;
+const kind = (p) => {
+  try {
+    const st = lstatSync(p);
+    return st.isSymbolicLink() ? 'link' : st.isDirectory() ? 'dir' : 'other';
+  } catch (e) {
+    if (e?.code === 'ENOENT') return 'absent';
+    if (e?.code === 'ENAMETOOLONG') refuse('nom trop long');
+    return 'other';
   }
-  return current;
+};
+const repo = realpathSync.native(process.cwd());
+const within = (root, p) => {
+  const rel = relative(root, p);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+};
+
+let target;
+const m = /^dist[/]([^/\\]+)[/]?$/.exec(arg);
+if (m) {
+  if (!safeName(m[1])) refuse('nom de dossier non admis : un seul segment, lettres, chiffres, « . », « _ », « - », 255 octets au plus');
+  // `dist` : vrai dossier du dépôt, jamais un lien (MC16-O-2) ; créé s'il est absent.
+  const distKind = kind(join(repo, 'dist'));
+  if (distKind === 'link' || distKind === 'other') refuse('dist doit être un vrai dossier du dépôt, jamais un lien ni un fichier');
+  if (distKind === 'absent') mkdirSync(join(repo, 'dist'));
+  if (realpathSync.native(join(repo, 'dist')) !== join(repo, 'dist')) refuse('dist doit être un vrai dossier du dépôt');
+  target = join(repo, 'dist', m[1]);
+  const k = kind(target);
+  if (k === 'link' || k === 'other') refuse('la cible doit être un vrai dossier, jamais un lien ni un fichier');
+} else {
+  if (!isAbsolute(arg)) refuse('attendu : dist/<nom>, ou un chemin absolu dans le dossier temporaire du système, hors du dépôt');
+  const name = basename(arg);
+  if (!safeName(name)) refuse('nom de dossier non admis : un seul segment, lettres, chiffres, « . », « _ », « - », 255 octets au plus');
+  let parent;
+  try {
+    parent = realpathSync.native(dirname(arg));
+  } catch {
+    refuse('le dossier parent doit exister');
+  }
+  if (kind(parent) !== 'dir') refuse('le dossier parent doit être un dossier');
+  const tmp = realpathSync.native(tmpdir());
+  // Hors du dépôt, et ne contenant pas le dépôt (MC16-O-2) ; strictement sous le dossier temporaire.
+  if (within(repo, parent) || within(parent, repo)) refuse('hors de dist/, aucune cible dans le dépôt ni qui le contient');
+  if (!within(tmp, parent)) refuse('hors de dist/, seul le dossier temporaire du système est admis');
+  target = join(parent, name);
+  if (kind(target) !== 'absent') refuse('hors de dist/, la cible doit être absente (rien n’est supprimé hors du dépôt)');
 }
 
-// Sous Windows et macOS (systèmes de fichiers insensibles à la casse par défaut), comparaison sans la casse (MC14-O-2,
-// MC15-O-2) ; les segments existants sont déjà ramenés à leur nom réel.
-const fold = (p) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
-const target = realPath(out);
-if (existsSync(target) && !lstatSync(target).isDirectory()) refuse('la cible est un fichier, pas un dossier');
-const inside = (root, strict) => {
-  const rel = relative(fold(realPath(root)), fold(target));
-  if (rel === '') return !strict;
-  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-};
-const accepted = inside('.', false)
-  ? inside('dist', true)
-  : inside(tmpdir(), true) && (!existsSync(target) || readdirSync(target).length === 0);
-if (!accepted) refuse('un sous-dossier de dist/, ou hors du dépôt un dossier temporaire absent ou vide, est attendu');
-
-// Action sur le chemin contrôlé, jamais sur le texte d'origine (MC14-O-1).
+// Action sur le chemin contrôlé (MC14-O-1) ; le chemin réellement écrit est affiché (MC16-O-4).
 rmSync(target, { recursive: true, force: true });
-mkdirSync(target, { recursive: true });
+mkdirSync(target);
 
 const common = {
   bundle: true,
@@ -96,4 +94,4 @@ const common = {
 await build({ ...common, entryPoints: ['src/backend/point-admin/launcher.ts'], outfile: join(target, 'point.js') });
 await build({ ...common, entryPoints: ['src/backend/point-admin/cli.ts'], outfile: join(target, 'point-admin.js') });
 writeFileSync(join(target, 'package.json'), JSON.stringify({ name: 'project-os-point', version: pkg.version, private: true, main: 'point.js', engines: { node: '>=22.13' } }, null, 2) + '\n');
-console.log(`Point construit : ${out}/`);
+console.log(`Point construit : ${target}`);
