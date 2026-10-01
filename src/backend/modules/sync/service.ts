@@ -789,6 +789,7 @@ export class SyncService {
     let received = 0;
     let receivedFailed = 0;
     let waiting = 0;
+    let resetProposals = 0;
     try {
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
       const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
@@ -828,10 +829,11 @@ export class SyncService {
       for (const part of batches) {
         const res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
-        const out = readPointResponse(pushResponseSchema, res.body, 'envoi');
+        const out = readPointResponse(pushResponseSchema, res.body, 'à l’envoi');
         const now = new Date().toISOString();
         const offset = Date.parse(this.s.now()) - Date.parse(out.pointTime);
         let held = 0;
+        const refusedAccepts: { proposalId: string; opId: string }[] = [];
         this.s.tx(() => {
           if (Number.isFinite(offset)) this.stateSet('clock_offset_ms', String(offset));
           for (const r of out.results) {
@@ -861,9 +863,22 @@ export class SyncService {
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
               if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) this.recordConflict(r.id, op.account_id, error.message, r.conflict);
+              if (op.method === 'proposals.accept') {
+                const id = (JSON.parse(op.params ?? '{}') as { id?: unknown }).id;
+                if (typeof id === 'string') refusedAccepts.push({ proposalId: id, opId: r.id });
+              }
             }
           }
         });
+        // Acceptation faite hors ligne refusée par le point (choix de la coordination MC18-K-1, réversible) : la
+        // proposition est remise « en attente » ici (méthode de R, K-15) ; l'effet resté ici est présenté par le conflit.
+        // Si le point l'a décidée, sa décision, reçue ensuite, est enregistrée ici.
+        for (const a of refusedAccepts) {
+          const st = this.s.db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', a.proposalId)?.status;
+          if (st !== 'accepted') continue;
+          this.s.proposals.resetReplicatedDecision({ id: a.proposalId, pointOperationId: a.opId, decidedBy: { accountId: null, name: 'Point de synchronisation (acceptation refusée)' }, at: now });
+          resetProposals += 1;
+        }
         waiting += held;
         // Ordre du poste gardé : après une opération en attente, les lots suivants attendent aussi le prochain envoi.
         if (held) {
@@ -882,7 +897,7 @@ export class SyncService {
         const after = Number(this.stateGet('last_seq') ?? '0');
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
-        const pull = readPointResponse(pullResponseSchema, res.body, 'réception');
+        const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
@@ -949,6 +964,11 @@ export class SyncService {
     if (pendingOther - waiting > 0) parts.push(`${pendingOther - waiting} en attente (autre compte ou ancien nœud)`);
     // Objets du point absents de ce poste (MC16-K-8) : dits à chaque synchronisation tant qu'ils manquent, même après
     // « prendre acte ».
+    if (resetProposals) parts.push(`${resetProposals} proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste`);
+    // Statut d'un objet que le workflow de ce poste interdit de réaligner (MC16-K-4, MC18-K-1) : dit à chaque
+    // synchronisation tant qu'il dure, même après « prendre acte ».
+    const statusGaps = this.statusGaps();
+    if (statusGaps) parts.push(`${statusGaps} objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)`);
     const missing = this.missingPointObjects();
     if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
     return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
@@ -959,9 +979,24 @@ export class SyncService {
     const missing = new Set<string>();
     for (const r of this.s.db.all<{ entity_id: string; fields: string }>(`SELECT entity_id, fields FROM sync_conflicts WHERE kind = 'deleted-modified'`)) {
       const exists = (JSON.parse(r.fields) as ConflictDetail['fields']).find((f) => f.key === 'exists');
-      if (exists?.theirs === true && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', r.entity_id)) missing.add(r.entity_id);
+      if (exists?.theirs === true && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', r.entity_id) && this.stateGet(`deleted-at-point:${r.entity_id}`) !== '1') missing.add(r.entity_id);
     }
     return missing.size;
+  }
+
+  /**
+   * Objets dont un conflit de statut a été pris en acte et dont le statut ici est encore celui de ce poste (`mine`),
+   * différent de celui du point (MC18-K-1).
+   */
+  private statusGaps(): number {
+    const gaps = new Set<string>();
+    for (const r of this.s.db.all<{ entity_id: string; fields: string }>(`SELECT entity_id, fields FROM sync_conflicts WHERE kind = 'transition-invalid' AND state = 'resolved' AND resolution = 'acknowledge'`)) {
+      const f = (JSON.parse(r.fields) as ConflictDetail['fields']).find((x) => x.key === 'state');
+      if (!f || f.mine === f.theirs) continue;
+      const here = this.s.db.get<{ state: string; deleted_at: string | null }>('SELECT state, deleted_at FROM items WHERE id = ?', r.entity_id);
+      if (here && !here.deleted_at && here.state === f.mine) gaps.add(r.entity_id);
+    }
+    return gaps.size;
   }
 
   /**
@@ -977,25 +1012,17 @@ export class SyncService {
   private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     if (first.ok || !this.replay) return first;
     const code = first.error.code;
-    // Objet du point absent de ce poste, supprimé ensuite au point (MC17-K-4) : l'état concorde (absent des deux côtés) ;
-    // il n'est plus compté « absent de ce poste ».
+    // Objet du point absent de ce poste, supprimé ensuite au point (MC17-K-4) : l'état concorde (absent des deux côtés),
+    // il n'est plus compté « absent de ce poste » ; restauré ensuite au point (MC18-K-4) : de nouveau compté absent. Le
+    // conflit d'origine n'est jamais réécrit (repère à part, propre au poste).
     const target = (op.params as { id?: unknown } | null)?.id;
-    if (op.method === 'items.delete' && typeof target === 'string' && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', target)) {
-      const rows = this.s.db.all<{ id: string; fields: string; state: string }>(`SELECT id, fields, state FROM sync_conflicts WHERE kind = 'deleted-modified' AND entity_id = ?`, target);
-      const missing = rows.filter((r) => (JSON.parse(r.fields) as ConflictDetail['fields']).some((f) => f.key === 'exists' && f.theirs === true));
-      if (missing.length) {
-        this.s.tx(() => {
-          for (const r of missing) {
-            this.s.db.run(
-              `UPDATE sync_conflicts SET fields = ?, state = 'resolved', resolution = COALESCE(resolution, 'theirs'), resolved_by = COALESCE(resolved_by, ?), resolved_at = COALESCE(resolved_at, ?) WHERE id = ?`,
-              JSON.stringify([{ key: 'exists', base: null, mine: false, theirs: false }]),
-              `${op.accountName} (objet supprimé au point)`,
-              new Date().toISOString(),
-              r.id,
-            );
-          }
-        });
-        return { ok: true, data: null } as ApiResponse;
+    if ((op.method === 'items.delete' || op.method === 'items.restore') && typeof target === 'string' && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', target)) {
+      const known = this.s.db
+        .all<{ fields: string }>(`SELECT fields FROM sync_conflicts WHERE kind = 'deleted-modified' AND entity_id = ?`, target)
+        .some((r) => (JSON.parse(r.fields) as ConflictDetail['fields']).some((f) => f.key === 'exists' && f.theirs === true));
+      if (known) {
+        this.s.tx(() => this.stateSet(`deleted-at-point:${target}`, op.method === 'items.delete' ? '1' : '0'));
+        return op.method === 'items.delete' ? ({ ok: true, data: null } as ApiResponse) : first;
       }
     }
     // Proposition reçue (modification ou transition) déjà acceptée par le point, refusée ici pour révision de base dépassée
@@ -1039,8 +1066,9 @@ export class SyncService {
    * rejouée (contenu appliqué). Sinon la décision est enregistrée (événement « décision reçue du point », MC15-K-4) et
    * l'effet est présenté : valeurs du point contre valeurs d'ici (modification, y compris une acceptation faite aussi
    * ici avec un autre contenu), statut (transition), objet créé au point absent d'ici (création). Une décision contraire
-   * de ce poste est présentée (`proposal-decision`). Choix réversible (réponse à K-15) : écriture directe dans
-   * `proposals` et `events` jusqu'à la méthode du noyau de R.
+   * de ce poste est présentée (`proposal-decision`). Écritures par les méthodes du noyau de R (K-15) :
+   * `resetReplicatedDecision`, `recordReplicatedDecision`. Une décision du point de même statut qu'une décision déjà
+   * prise ici ne remplace rien (MC18-R-2).
    */
   private async alignReceivedDecision(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     const q = (op.params ?? {}) as { id?: unknown; note?: unknown };
@@ -1067,7 +1095,7 @@ export class SyncService {
       });
     };
     if (point === 'accepted' && previous === 'rejected') {
-      this.s.tx(() => this.s.db.run(`UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL WHERE id = ?`, prop.id));
+      this.s.proposals.resetReplicatedDecision({ id: prop.id, pointOperationId: op.id, decidedBy: { accountId: op.accountId, name: op.accountName }, at: op.at });
       const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
       if (again.ok) {
         decision();
@@ -1075,33 +1103,23 @@ export class SyncService {
       }
       // Rejeu impossible : la décision du point est enregistrée ci-dessous (jamais laissée « en attente », MC15-K-6).
     }
-    if (point === 'accepted') this.presentReceivedEffect(op, previous === 'pending' ? 'objet modifié sur ce poste depuis sa réception' : 'rejetée sur ce poste');
+    // Acceptation de ce poste refusée par le point puis remise en attente (MC18-K-1) : dite comme telle.
+    const reset = this.s.db.get<{ data: string | null }>(`SELECT data FROM events WHERE entity_id = ? AND action = 'reset_from_point' ORDER BY seq DESC LIMIT 1`, prop.id);
+    const wasAccepted = previous === 'pending' && !!reset && (JSON.parse(reset.data ?? '{}') as { replaced?: string }).replaced === 'accepted';
+    const why = wasAccepted ? 'acceptée aussi sur ce poste, avec un autre contenu ; remise en attente ici après le refus du point' : previous === 'pending' ? 'objet modifié sur ce poste depuis sa réception' : 'rejetée sur ce poste';
+    if (point === 'accepted') this.presentReceivedEffect(op, why);
     // Objet créé au point absent d'ici (création) : décision enregistrée sans objet résultat.
     const result = point === 'accepted' ? (prop.kind === 'create' ? null : prop.target_item_id) : null;
-    this.s.tx(() => {
-      this.s.db.run(
-        'UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, decision_operation = NULL, result_item_id = ? WHERE id = ?',
-        point,
-        op.at,
-        op.accountName,
-        typeof q.note === 'string' ? q.note : null,
-        result,
-        prop.id,
-      );
-      this.s.db.run(
-        'INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        newId(),
-        op.at,
-        op.accountId,
-        `${op.accountName} — décision reçue du point`,
-        prop.project_id,
-        'proposal',
-        prop.id,
-        point,
-        '[]',
-        JSON.stringify({ note: typeof q.note === 'string' ? q.note : null, receivedFromPoint: true, syncOperation: op.id }),
-        prop.id,
-      );
+    // Décision du point enregistrée par la méthode du noyau de R (K-15, MC18-K-6) : historique au nom du décideur du point
+    // (`recordedAs`), idempotente sur l'opération du point.
+    this.s.proposals.recordReplicatedDecision({
+      id: prop.id,
+      status: point,
+      decidedBy: { accountId: op.accountId, name: op.accountName },
+      decidedAt: op.at,
+      pointOperationId: op.id,
+      note: typeof q.note === 'string' ? q.note : null,
+      resultItemId: result,
     });
     decision();
     return first;
@@ -1566,7 +1584,7 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
   } catch (e) {
     const first = e && typeof e === 'object' && 'issues' in e ? (e as { issues: { path: (string | number)[]; message: string }[] }).issues[0] : undefined;
     const where = first ? ` (${first.path.join('.') || 'réponse'} : ${first.message})` : '';
-    throw new PosError('VALIDATION', `Réponse du point illisible à l’${step}${where} : versions différentes du point et de ce poste ? Rien n’est perdu ici ; mettez le point et ce poste à la même version.`);
+    throw new PosError('VALIDATION', `Réponse du point illisible ${step}${where} : versions différentes du point et de ce poste ? Rien n’est perdu ici ; mettez le point et ce poste à la même version.`);
   }
 }
 
