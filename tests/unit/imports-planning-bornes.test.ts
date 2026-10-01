@@ -186,7 +186,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     const longUid = 'U'.repeat(150_000);
     const p: MspdiProject = {
       name: '', title: '', resources: [], issues: [], cut: [],
-      tasks: [task(longUid), task('2', { resourceNames: Array.from({ length: 30 }, (_, i) => `Ressource ${i}`) }), task('3'), task('4')],
+      tasks: [task(longUid, { name: '' }), task('2', { resourceNames: Array.from({ length: 30 }, (_, i) => `Ressource ${i}`) }), task('3'), task('4')],
     };
     const limits = { ...PLANNING_LIMITS, maxValueChars: 100, maxTableChars: 200 };
     const t = mspdiTaskTable(p, limits);
@@ -197,9 +197,19 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     expect(t.rows.length).toBeLessThan(4);
     // MC16-R-4 : identifiant cité coupé dans le message ; MC16-R-5 : un second appel ne double pas les coupures.
     expect(Math.max(...p.cut.map((m) => m.length))).toBeLessThan(300);
+    // MC17-R-2 : tâche sans nom, message à l'identifiant coupé (jamais les 150 000 caractères recopiés).
+    expect(t.rows[0]!.issue).toMatch(/^Tâche U{39}… sans nom\.$/);
     const before = p.cut.length;
     mspdiTaskTable(p, limits);
     expect(p.cut.length).toBe(before);
+  });
+
+  it('MC17-R-3 : nom et titre du projet trop longs, un message par champ', () => {
+    const x = parseMspdi(`<Project><Name>${'n'.repeat(50)}</Name><Title>${'t'.repeat(60)}</Title><Tasks/></Project>`, { ...PLANNING_LIMITS, maxValueChars: 20 });
+    expect(x.cut).toEqual([
+      expect.stringMatching(/^Projet, champ Name : valeur de 50 caractères/),
+      expect.stringMatching(/^Projet, champ Title : valeur de 60 caractères/),
+    ]);
   });
 
   it('MC16-R-4 : message XML qui situe la tâche et le champ ; coupure jamais au milieu d’un caractère', () => {
@@ -220,7 +230,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     }
   });
 
-  it('MC16-R-3 : forme de la revue (tâche à l’identifiant de 10 000 caractères, 1 000 liens × 140 tâches, 9,7 Mo), sous Electron, < 450 Mo', () => {
+  it('MC16-R-3 : forme de la revue (tâche à l’identifiant de 10 000 caractères, 1 000 liens × 140 tâches, environ 11,6 Mo ; MC17-R-6), sous Electron, < 450 Mo', () => {
     const longId = 'L'.repeat(10_000);
     const xml =
       `<Project xmlns="http://schemas.microsoft.com/project"><Tasks><Task><UID>1</UID><ID>${longId}</ID><Name>Racine</Name></Task>` +
