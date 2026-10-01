@@ -3270,3 +3270,106 @@ recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de 
 `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T22:24Z — LIV-20261001-2225-K reçu (LK19 intégrée dans 2ffbfbf, levée ; relance LK20 : MC25-K-1, K-2, K-3, K-5 ; assemblage 2ffbfbf fusionné)
+
+### 2026-10-01T22:36Z — LIV-20261001-2225-K : compte rendu (relance LK20, tests seulement)
+
+**Fait, vérifié**
+- **MC25-K-1** : variante de KN4 dont la condition ne porte pas sur « @moi » (groupe portefeuille sur Beta sous « titre
+  ≠ x », toujours vraie) : tout Beta masqué, onglets et portefeuille, réponse et fichier.
+- **MC25-K-2** : `expectClear` vérifie aussi l'**onglet d'Alpha** : mêmes objets en clair dans l'onglet de Beta, celui
+  d'Alpha et le portefeuille entier (témoin (c) : Beta en clair dans l'onglet d'Alpha).
+- **MC25-K-3** : script de mutations : `TMPDIR` obligatoire (refus sinon), un rapport JSON par mutation, effacé avant
+  le lancement.
+- **MC25-K-5** : titre du bloc de tests de LK18 : « ne lève pas le masque d’un projet non lu dans les cas essayés ».
+- **MC25-K-4** : noté (anciennes attentes du relecteur contraires à la règle définitive).
+- Aucun changement de code applicatif.
+
+**Mutations (LK20)** : **10 sur 10 détectées** par des tests en échec, dont M2b (N2 du relecteur : restriction au
+projet demandé dans un onglet seulement) → témoin (c), et M1b (N4 : seules les conditions « @moi » exclues) → variante
+MC25-K-1.
+
+```python
+#!/usr/bin/env python3
+"""Mutations à la main de K (LK20). Usage : TMPDIR=<dossier privé> python3 mut-lk20.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+MUTS = [
+  ('M1 permission sous condition comptée pour (c) (forme de LK18)', ACC, 'h.rule === null && ', '', [EXP]),
+  ('M2 (b), (c) limitées au projet demandé (forme de LK18)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || (end.projectId === overview.projectId && readsProject(end.projectId)),', [EXP]),
+  ('M2b (b), (c) limitées au projet demandé dans un onglet, portefeuille inchangé (N2 du relecteur)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || ((!overview.projectId || end.projectId === overview.projectId) && readsProject(end.projectId)),', [EXP]),
+  ('M1b seules les conditions « @moi » exclues de (c) (N4 du relecteur)', ACC, 'h.rule === null && ', "(h.rule === null || !JSON.stringify(h.rule).includes('@moi')) && ", [EXP]),
+  ('M3 readsWithin remis dans (b)', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;",
+   "if (this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId)) return true;", [EXP]),
+  ('M4 permission sur l’espace acceptée pour (c)', ACC, "h.scope.kind === 'project' && h.scope.projectId === projectId && ", '', [EXP]),
+  ('M5 clause projects.get retirée', ACC, "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", '', [EXP]),
+  ('M6 clause items.get retirée', ACC,
+   "(end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),",
+   "(end) => void itemsGet || readsProject(end.projectId),", [EXP]),
+  ('M7 passageCheck sans les règles du type', SYN, 'if (rules.length) return { allowed: false', 'if (false) return { allowed: false', [PAS]),
+  ('M8 passageCheck : règles évaluées au statut d’origine', SYN,
+   'evaluateRules(type, { title: row.title, state: to, fields })', 'evaluateRules(type, { title: row.title, state: from, fields })', [PAS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"{name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `2195e0a`, arbre propre) : `check-overlaps --chantier K` (22:24:47Z) : sortie 2, 0 bloquant,
+3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`,
+`XDG_*`, `TMPDIR` et `npm_config_cache` redirigés vers un dossier privé (22:24:59Z → 22:36:00Z) : **exit 0** ; vitest
+**217 fichiers réussis, 1 ignoré ; 2394 tests réussis, 34 ignorés** ; Playwright **95 réussis**. Un premier lancement,
+avec `TMPDIR=/tmp` par erreur, a été arrêté (par son identifiant) avant toute conclusion et n'est pas compté.
+
+**Fichiers modifiés** : `tests/integration/access-portfolio-export.test.ts`, cette fiche.
+
+**Reste, limites** : inchangés depuis LK19 (identifiants opaques, date de création, « entre projets », nombre et genre
+des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée dans l'onglet : coordination, avec
+`isMaskedEnd` ; EC-56 ; K-14 ouverte ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat).
