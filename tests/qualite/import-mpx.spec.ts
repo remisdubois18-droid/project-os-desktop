@@ -44,7 +44,7 @@ test('planification MPX : « ; », mois/jour/année, séparateur « . », date a
   await expect(duree).toHaveValue('');
   const ligneDuree = page.getByRole('row').filter({ has: duree });
   console.log('Colonne Durée :', await ligneDuree.innerText());
-  await expect(ligneDuree).toContainText('5d');
+  await expect(ligneDuree).toContainText('5d · 5d · 0d'); // valeur du jalon comprise (MC19-Q-3)
   await page.getByLabel('Destination de la colonne « Nom »').selectOption('title');
   await page.getByLabel('Destination de la colonne « Début »').selectOption('field:debut');
   await page.getByLabel('Destination de la colonne « Fin »').selectOption('field:echeance');
