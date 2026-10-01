@@ -3,20 +3,18 @@
  * d'un projet demande la lecture de ce projet ; ceux de l'accueil, la lecture de l'espace ; agir sur un panneau demande
  * l'écriture sur le projet du panneau (comme `extensions.run`). Refus avant tout traitement du module.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
+let env: TestEnv;
 let root: string;
 let app: BackendApp;
-afterEach(() => {
-  app?.dispose();
-  rmSync(root, { recursive: true, force: true });
-});
+afterEach(() => env.cleanup());
 
 const code = (p: Promise<unknown>) =>
   p.then(
@@ -25,8 +23,9 @@ const code = (p: Promise<unknown>) =>
   );
 
 it('N-8 : lecture des panneaux par projet ou espace ; action sur un panneau en écriture sur le projet du panneau', async () => {
-  root = mkdtempSync(join(tmpdir(), 'pos-access-panneaux-'));
-  app = new BackendApp({ settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore() });
+  env = testEnv();
+  root = env.root;
+  app = env.makeApp({ settingsDir: join(root, 'settings'), defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'Équipe' });
   const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   const beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' })).id;

@@ -153,6 +153,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'phases.overview': r('Lire les phases et jalons', 'milestones', project()),
   'phases.decide': w('Décider d’un jalon', 'milestones', project()),
   'phases.plan': w('Planifier un jalon', 'milestones', project()),
+  // Rôles de projet (ADR-R7, QA-06) : configuration du projet, écriture sur le projet (même groupe que `projects.update`) :
+  // accordée au responsable de projet, pas au contributeur ; portée du projet (la vue des droits dit la même chose que la
+  // décision, MC13-Q-2).
+  'phases.assignRole': w('Attribuer un rôle de projet', 'projects', project()),
 
   /* ---------------------------------------------------------------- Objets, liens, propositions */
   'items.list': r('Lister les objets', 'items', project('projectId', 'typeKeys')),
