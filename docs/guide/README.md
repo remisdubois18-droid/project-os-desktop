@@ -3,9 +3,10 @@
 Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
 jamais vu l’application.
 
-> **Version du guide** : première version, rédigée le 2026-09-30 par le chantier S sur l’état intégré du commit
-> `7644a5a` (branche de coordination `claude/cool-curie-c6snmd`). L’interface change encore pendant l’échéance : une
-> relecture sur la dernière intégration est prévue avant la remise.
+> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `cde9ca3` de la branche de coordination
+> (`claude/cool-curie-c6snmd`), le 2026-10-01 ; captures produites sur le même assemblage. Guide rédigé par le chantier S
+> à partir du 2026-09-30. L’interface change encore pendant l’échéance : une relecture sur la dernière intégration est
+> prévue avant la remise.
 
 ## Ce que le guide promet, et ce qu’il ne promet pas
 
