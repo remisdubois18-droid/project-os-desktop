@@ -7,10 +7,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { PLANNING_TEXT_LIMITS } from '../../src/backend/modules/documents/readers';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -54,13 +56,30 @@ describe.each(CASES)('$file importé comme pièce', (k) => {
 });
 
 describe('aperçu d’un fichier de document', () => {
-  it('format d’un adaptateur (texte relu) ; format non lu (.vsd) : importé comme pièce, aperçu refusé avec une explication', async () => {
+  it('format d’un adaptateur (texte relu) ; format non lu (.one) : importé comme pièce, aperçu refusé avec une explication ; .vsd sans convertisseur : refus « à faire sur ce poste » (R-44)', async () => {
     const docx = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note' });
     expect((await app.call('documents.previewFile', { documentId: docx.item.id })).paragraphs.join('\n')).toContain('Objectif : {{objectif}}');
+    const one = join(env.root, 'notes.one');
+    writeFileSync(one, Buffer.from([0xe4, 0x52, 0x5c, 0x7b, 0x8c, 0xd8, 0xa7, 0x4d]));
+    const notebook = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: one, title: 'Bloc-notes' });
+    await expect(app.call('documents.previewFile', { documentId: notebook.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu indisponible : le format de « .*\.one » n’est pas lu par Project OS/u) });
+    // `.vsd` : texte lu par conversion seulement (LibreOffice Draw) ; sans convertisseur sur le poste : refus expliqué.
     const vsd = join(env.root, 'schema.vsd');
-    writeFileSync(vsd, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    writeFileSync(vsd, readFileSync(join(TIERS_DIR, 'Visio11TextFieldsWithUnits.vsd')));
     const binary = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: vsd, title: 'Schéma' });
-    await expect(app.call('documents.previewFile', { documentId: binary.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu indisponible : le format de « .*\.vsd » n’est pas lu par Project OS/u) });
+    const saved = process.env[CONVERTER_ENV];
+    process.env[CONVERTER_ENV] = 'none';
+    resetConverterCache();
+    try {
+      await expect(app.call('documents.previewFile', { documentId: binary.item.id })).rejects.toMatchObject({
+        code: 'UNSUPPORTED',
+        message: expect.stringMatching(/^Aperçu du texte de « .*\.vsd » \(par conversion\) : à faire sur ce poste, faute de convertisseur pour les dessins/u),
+      });
+    } finally {
+      if (saved === undefined) delete process.env[CONVERTER_ENV];
+      else process.env[CONVERTER_ENV] = saved;
+      resetConverterCache();
+    }
   });
 });
 

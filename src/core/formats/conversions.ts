@@ -50,7 +50,7 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     limits: [
       ...CONVERSION_LIMITS,
       'Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.',
-      'Lecture non prouvée faute d’échantillon : aucun fichier Publisher réel n’est disponible pour l’essai, ouverture par LibreOffice Draw non vérifiée (recette ; L-13 ; question de licence posée au propriétaire, R-44).',
+      'Lecture non prouvée faute d’échantillon : libmspub, projet libre retenu par la décision R-44, ne publie aucun fichier `.pub` d’essai (`docs/formats/ECHANTILLONS_TIERS.md`) ; ouverture par LibreOffice Draw non vérifiée (recette).',
     ],
   },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
