@@ -125,15 +125,17 @@ const cellLimitOf = (e: unknown): { line: number; cell: string | null } | null =
 /**
  * Éléments `row` placés avant celui de la ligne `line` du tableur, comptés sans analyse : numéro lu dans l'attribut `r`
  * (guillemets doubles ou simples, blancs autour de `=`), sinon numéro implicite (précédent + 1), comme `readSheet`
- * (MC24-M-1). Ligne non trouvée : `line - 1`. Un `row` cité dans un commentaire compte aussi : coupe au plus un peu plus
- * longue, reprise ensuite par un nouvel essai d'un élément plus court.
+ * (MC24-M-1). Commentaires, sections CDATA et instructions sont sautés, comme par la coupe (`cutSheetXml`, MC25-M-1) :
+ * un `<row …>` qui n'y est que du texte ne compte pas. Attribut préfixé (`x:r`, non conforme) : non lu (MC25-M-2).
+ * Ligne non trouvée : `line - 1`.
  */
 function rowsBefore(xml: string, line: number): number {
-  const tag = /<(?:[\w.-]+:)?row(?=[\s/>])([^>]*)>/g;
+  const tag = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<(?:[\w.-]+:)?row(?=[\s/>])([^>]*)>/g;
   let n = 0;
   let current = 0;
   for (let m = tag.exec(xml); m; m = tag.exec(xml)) {
-    const r = /(?:^|\s)r\s*=\s*(["'])(\d+)\1/.exec(m[1]!);
+    if (m[1] === undefined) continue;
+    const r = /(?:^|\s)r\s*=\s*(["'])(\d+)\1/.exec(m[1]);
     current = r ? Number(r[2]) : current + 1;
     if (current >= line) return n;
     n++;
