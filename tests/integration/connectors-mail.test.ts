@@ -292,6 +292,39 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect(mail.received).toHaveLength(1);
   });
 
+  it('MC13-M-1 : coupure après la fin du message → issue inconnue, accord consommé ; refus du destinataire → accord libéré', async () => {
+    const a = await account();
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Coupure', body: 'Texte.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    mail.mode = { cutAfterData: true };
+    const e = await app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true }).catch((x: Error) => x);
+    expect((e as Error).message).toMatch(/^Issue inconnue : le texte complet a été transmis/);
+    expect((e as Error).message).not.toMatch(/Rien n’a été (modifié|envoyé)/);
+    expect(mail.received).toHaveLength(1);
+    const sends = await app.call('connectors.mailSends', { id: a.id });
+    expect(sends[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Issue inconnue/) });
+    mail.mode = {};
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/ne sert qu’une fois/) });
+    expect(mail.received).toHaveLength(1);
+    // Refus explicite au destinataire : rien n'est remis, l'accord est libéré et peut resservir.
+    const input2 = { id: a.id, to: ['inconnu@exemple.test'], subject: 'Refus', body: 'Texte.' };
+    const p2 = await app.call('connectors.mailPreviewSend', input2);
+    mail.fail = { rcpt: 'inconnu@exemple.test' };
+    await expect(app.call('connectors.mailSend', { ...input2, fingerprint: p2.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/Rien n’a été envoyé/) });
+    mail.fail = {};
+    await app.call('connectors.mailSend', { ...input2, fingerprint: p2.fingerprint, consent: true });
+    expect(mail.received).toHaveLength(2);
+    // Refus explicite à la fin du texte (554) : rien n'est remis, issue connue, l'accord est libéré.
+    const input3 = { id: a.id, to: ['bob@exemple.test'], subject: 'Refus final', body: 'Texte.' };
+    const p3 = await app.call('connectors.mailPreviewSend', input3);
+    mail.fail = { data: true };
+    const e3 = await app.call('connectors.mailSend', { ...input3, fingerprint: p3.fingerprint, consent: true }).catch((x: Error) => x);
+    expect((e3 as Error).message).toMatch(/Fin du message : refusé par le serveur SMTP \(554[\s\S]*Rien n’a été envoyé/);
+    mail.fail = {};
+    await app.call('connectors.mailSend', { ...input3, fingerprint: p3.fingerprint, consent: true });
+    expect(mail.received).toHaveLength(3);
+  });
+
   it('MC12-M-1 : envoi réel vers un serveur SMTP qui n’annonce pas STARTTLS → refus, ni identification ni message', async () => {
     const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'none' }, { security: 'starttls' })).id, secret: mail.password });
     mail.mode = { smtpStarttlsAnnounced: false };

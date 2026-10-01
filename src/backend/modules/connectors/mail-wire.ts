@@ -448,10 +448,29 @@ export function buildMessage(m: OutgoingMail): string {
   ].join('\r\n');
 }
 
-/** Envoi d'un message ; rend la réponse finale du serveur (identifiant de file s'il en donne un). */
+/** Préfixe des échecs dont l'issue est inconnue : le texte complet est parti, la réponse finale manque (MC13-M-1). */
+export const OUTCOME_UNKNOWN = 'Issue inconnue';
+
+/**
+ * Envoi d'un message ; rend la réponse finale du serveur (identifiant de file s'il en donne un). Un refus explicite du
+ * serveur signifie que rien n'est remis ; une coupure ou un délai **après** la fin du texte (avant la réponse `250`)
+ * laisse l'issue **inconnue** : le message a pu être remis (erreur commençant par `OUTCOME_UNKNOWN`).
+ */
 export async function smtpSend(s: MailServer, password: string | null, m: OutgoingMail): Promise<string> {
   for (const v of [m.from, m.subject, ...m.to]) if (/[\r\n]/.test(v)) throw new PosError('VALIDATION', 'Adresse ou objet invalide (retour à la ligne) : rien n’a été envoyé.');
   if (password !== null && /[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide : rien n’a été envoyé.');
+  let dataSent = false;
+  let refused = false;
+  try {
+    return await smtpSendSession(s, password, m, () => (dataSent = true), () => (refused = true));
+  } catch (e) {
+    if (!dataSent || refused) throw e;
+    const cause = e instanceof Error ? e.message.replace(/\s*Rien n’a été (modifié|envoyé)\.?/g, '') : String(e);
+    throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : le texte complet a été transmis au serveur SMTP « ${s.host} », mais sa réponse finale manque (${cause}). Le message a pu être remis : vérifiez auprès des destinataires avant tout nouvel envoi.`);
+  }
+}
+
+function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
   return session(s, 'Serveur SMTP', async (w) => {
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
@@ -474,7 +493,15 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
       .map((l) => (l.startsWith('.') ? `.${l}` : l))
       .join('\r\n');
     w.write(`${data}\r\n.\r\n`);
-    const done = await smtpExpect(w, null, [250], 'Fin du message');
+    onDataSent();
+    let done: string[];
+    try {
+      done = await smtpExpect(w, null, [250], 'Fin du message');
+    } catch (e) {
+      // Refus explicite du serveur : rien n'est remis (RFC 5321) ; toute autre erreur laisse l'issue inconnue.
+      if (PosError.is(e) && /refusé par le serveur SMTP/.test(e.message)) onRefused();
+      throw e;
+    }
     w.write('QUIT\r\n');
     return done[0] ?? '';
   });

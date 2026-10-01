@@ -34,7 +34,7 @@ export interface SimulatedMail {
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
-  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean };
+  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -157,6 +157,12 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         if (l === '.') {
           inData = false;
           if (state.fail.data) return void sock.write('554 5.7.1 message refusé\r\n');
+          if (state.mode.cutAfterData) {
+            // Message reçu, puis connexion coupée avant la réponse finale (MC13-M-1).
+            state.received.push({ from, to, data: Buffer.from(data.join('\r\n'), 'latin1').toString('utf8') });
+            data = [];
+            return void sock.destroy();
+          }
           state.received.push({ from, to, data: Buffer.from(data.join('\r\n'), 'latin1').toString('utf8') });
           data = [];
           return void sock.write('250 2.0.0 OK file 42\r\n');
