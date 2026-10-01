@@ -92,6 +92,16 @@ describe('export en XML de projet d’un planning importé comme pièce', () => 
     expect(existsSync(out)).toBe(false);
   });
 
+  it('valeurs au-delà des champs déclarés : coupure annoncée dans l’aperçu, export non refusé (MC19-L-3, choix de la coordination)', async () => {
+    const mpx = join(env.root, 'en-trop.mpx');
+    writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', '70,a,en trop,encore', '70,b'].join('\r\n'), 'latin1');
+    const documentId = await importPiece(mpx);
+    expect((await app.call('documents.previewFile', { documentId })).paragraphs[0]).toMatch(/^Aperçu tronqué \(lecture : .*au-delà des champs déclarés/u);
+    const out = join(env.root, 'en-trop.xml');
+    expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 2 });
+    expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['a', 'b']);
+  });
+
   it('tâche vide ignorée par la lecture (sans perte) : l’export n’est pas refusé (MC17-L-5)', async () => {
     const mpx = join(env.root, 'vide.mpx');
     writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', '70,', '70,Recette'].join('\r\n'), 'latin1');
