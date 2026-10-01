@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `c194e8b`) |
+| Fonction | État (source : `STATUS.md`, commit `2ffbfbf`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -47,9 +47,9 @@ est présenté dans le plan et le fichier reste intact ; quand une politique d�
 inscrit à l’historique, une seule fois par état du fichier. Depuis les moments C MC22 et MC23, une feuille dont les lignes mises en forme
 portent une cellule lointaine (jusqu’à la colonne XFD) est lue coupée, sans perte de valeur en silence ; sa réécriture
 reste fidèle sous la borne de cellules et est refusée au-delà, avec un message qui cite la borne et la cellule où elle
-est atteinte. Depuis le moment C MC24, une feuille dont les numéros de lignes sautent est lue comme la même sans saut.
-**Limite** (`STATUS.md`, UC-39, MC24-M-1) : dans un cas rare d’écriture interne du fichier après un saut de numéros de
-lignes, la feuille est encore refusée, sans perte.
+est atteinte. Depuis les moments C MC24 et MC25, une feuille dont les numéros de lignes sautent est lue comme la même sans saut,
+quelle que soit l’écriture interne de ces numéros. **Limite** (`STATUS.md`, UC-39, MC25-M-1) : un commentaire interne
+du fichier qui contient une balise de ligne, placé avant la ligne en cause, fait encore refuser la feuille, sans perte.
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
