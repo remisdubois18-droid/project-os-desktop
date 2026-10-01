@@ -2576,3 +2576,5 @@ entre la réception de la création et celle de l'acceptation) reste « reçue n
 écrit alors la valeur du constat. Tests d'accès de K (`access*.test.ts`, 4 fichiers) encore en `new BackendApp`, à
 migrer à leur prochaine modification. `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ;
 C5 modules en attente du lot de contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-10-01T00:20Z — LIV-20261001-0045-K reçu (intégré dans `b44cce0`, levée sous réserves ; relance LK9 : MC13-K-1 à K-5, QA-06, MC13-Q-2)
