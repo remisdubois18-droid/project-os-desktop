@@ -199,7 +199,10 @@ Format du protocole `docs/coordination/README.md`.
   Windows), MC15-O-3 (test : cible acceptée à travers un lien, point écrit au chemin contrôlé et rien au texte
   d'origine), MC15-O-4 (si `dist/` était absent, le test retire en échec les fichiers du point qu'il aurait pu y
   construire, puis `dist/` s'il est vide ; un `dist/` qui contient autre chose est laissé : choix réversible, à revoir),
-  MC15-O-5 (cible qui est un fichier ou qui traverse un fichier : 64 et message).
+  MC15-O-5 (cible qui est un fichier ou qui traverse un fichier : 64 et message). Vérifié à 07:43Z (`date -u`) sur
+  `96e1642` + O  depuis un clone placé sous `/tmp` : `npm run verify` **vert** (195 fichiers  2 202 réussis 
+  29 ignorés ; e2e 91 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner  les mêmes). Reste :
+  rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
