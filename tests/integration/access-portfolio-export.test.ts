@@ -176,3 +176,95 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
   });
 });
 
+describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève jamais le masque d’un projet non lu (essais KL6, KM2s du relecteur)', () => {
+  /** Alpha a1 dépend de Beta (b1, b3 supprimé, b4, décision) ; Beta b2 dépend d'Alpha a1 ; b1 dépend de Gamma g1 ; Beta clôturé dans KM2s. */
+  const world = async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'BetaSecret', methodKey: 'builtin.simple' });
+    const gamma = await app.call('projects.create', { name: 'GammaSecret', methodKey: 'builtin.simple' });
+    const a1 = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+    const b1 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Livrable XYZZY' });
+    const b2 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Aval PLUGH' });
+    const b3 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Supprime FROBOZZ' });
+    const b4 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Lisible PLOVER' });
+    const bd = await app.call('items.create', { projectId: beta.id, typeKey: 'decision', title: 'Décision LISIBLE' });
+    const g1 = await app.call('items.create', { projectId: gamma.id, typeKey: 'action', title: 'Gamma QUUX' });
+    for (const to of [b1, b3, b4, bd]) await app.call('links.create', { projectId: alpha.id, fromId: a1.id, toId: to.id, kind: 'depends_on' });
+    await app.call('links.create', { projectId: beta.id, fromId: b2.id, toId: a1.id, kind: 'depends_on' });
+    await app.call('links.create', { projectId: beta.id, fromId: b1.id, toId: g1.id, kind: 'depends_on' });
+    await app.call('items.delete', { id: b3.id, rev: (await app.call('items.get', { id: b3.id })).rev });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    // Max : « Lire les dépendances » (groupe portefeuille) sur tout l'espace, et lecture d'Alpha seulement.
+    const max = await app.call('access.createAccount', { name: 'Max' });
+    const portfolio = await app.call('access.createRole', { name: 'Portefeuille', permissions: [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: max.id, roleId: portfolio.id, scope: { kind: 'workspace' } });
+    const reader = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: max.id, roleId: reader.id, scope: { kind: 'project', projectId: alpha.id } });
+    return { app, alpha, beta, gamma, a1, b1, owner, max };
+  };
+  const today = '2026-10-01';
+  const SECRETS = /XYZZY|PLUGH|FROBOZZ|PLOVER|LISIBLE|QUUX|BetaSecret|GammaSecret|\[supprimé\]/;
+  const ends = (o: { edges: { downstream: DependencyEndLike; upstream: DependencyEndLike }[] }) => o.edges.flatMap((e) => [e.downstream, e.upstream]);
+  type DependencyEndLike = { projectId: string; title: string; projectName: string; ref: string };
+
+  it('KL6 : onglet et export de Beta demandés par Max : tout Beta et Gamma masqués, Alpha en clair, page sans le nom de Beta', async () => {
+    const w = await world();
+    await w.app.call('access.selectAccount', { accountId: w.max.id });
+    expect((await w.app.call('projects.list', {})).map((p: { name: string }) => p.name)).toEqual(['Alpha']);
+    await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const o = await w.app.call('portfolio.dependencies', { today, projectId: w.beta.id });
+    expect(o.edges.length).toBe(6);
+    for (const end of ends(o)) {
+      if (end.projectId === w.alpha.id) expect(end.title).toBe('Action Alpha');
+      else expect(end).toMatchObject({ title: 'élément d’un projet non accessible', ref: '—', projectName: 'projet non accessible' });
+    }
+    expect(JSON.stringify(o)).not.toMatch(SECRETS);
+    const file = join(env.root, 'kl6.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.beta.id, targetPath: file });
+    const text = fileText(file);
+    expect(text).not.toMatch(SECRETS);
+    expect(text).toMatch(/Action Alpha/);
+  });
+
+  it('clause (b) par « Lire un projet » : Max lit aussi Beta (projets.get sur Beta, sans lecture de ses objets) : l’onglet de Beta montre Beta, Gamma reste masqué', async () => {
+    const w = await world();
+    const projectRead = await w.app.call('access.createRole', { name: 'Lire Beta', permissions: [{ grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'workspace' } }] });
+    await w.app.call('access.assign', { accountId: w.max.id, roleId: projectRead.id, scope: { kind: 'project', projectId: w.beta.id } });
+    await w.app.call('access.selectAccount', { accountId: w.max.id });
+    await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const o = await w.app.call('portfolio.dependencies', { today, projectId: w.beta.id });
+    for (const end of ends(o)) {
+      if (end.projectId === w.gamma.id) expect(end.title).toBe('élément d’un projet non accessible');
+      else expect(end.title).not.toBe('élément d’un projet non accessible');
+    }
+    expect(JSON.stringify(o)).toMatch(/XYZZY/);
+    expect(JSON.stringify(o)).not.toMatch(/QUUX|GammaSecret/);
+  });
+
+  it('KM2s : portefeuille entier avec les projets clôturés : tout ce qui est hors d’Alpha est masqué, auteur « — » sur les liens à aval masqué', async () => {
+    const w = await world();
+    const betaRev = (await w.app.call('projects.get', { id: w.beta.id })).project.rev;
+    const closed = await w.app.call('projects.close', { id: w.beta.id, rev: betaRev, kind: 'approved', comment: 'Clôture pour l’essai.' });
+    expect(closed.status).toBe('closed');
+    await w.app.call('access.selectAccount', { accountId: w.max.id });
+    const o = await w.app.call('portfolio.dependencies', { today, includeClosed: true });
+    expect(o.edges.length).toBe(6);
+    for (const end of ends(o)) {
+      if (end.projectId === w.alpha.id) expect(end.title).toBe('Action Alpha');
+      else expect(end.title).toBe('élément d’un projet non accessible');
+    }
+    const maskedDown = o.edges.filter((e: { downstream: DependencyEndLike }) => e.downstream.projectId !== w.alpha.id);
+    expect(maskedDown.length).toBe(2);
+    for (const e of maskedDown) expect(e.createdBy).toBe('—');
+    expect(JSON.stringify(o)).not.toMatch(SECRETS);
+    const file = join(env.root, 'km2s.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, includeClosed: true, targetPath: file });
+    const text = fileText(file);
+    expect(text).not.toMatch(SECRETS);
+    expect(text).toMatch(/Dépendances du portefeuille/);
+  });
+});
+

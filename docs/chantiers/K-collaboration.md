@@ -1294,12 +1294,15 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
   « projet non accessible », conflits neutres ; statut du projet et indicateur « supprimé » neutres, prédicat
   `isMaskedEnd` pour l'onglet et l'export, MC20-K-2) par le filtre des résultats ; l'export `.vsdx` lit les dépendances
-  par un appel imbriqué de l'API, donc masqué de même (K-17 close). **Règle de la coordination (MC21-K-1, MC21-K-2,
-  réversible)** : une extrémité est en clair seulement si le compte peut lire **cet objet** (décision de `items.get`),
-  ou si l'objet appartient au projet demandé et que le compte lit les dépendances de ce projet ; lire les dépendances de
-  tout l'espace, ou un autre objet ou un type du projet, ne lève pas le masque (la clause de la liste des projets,
-  `readsWithin`, est retirée : elle découvrait des objets illisibles). Limites : identifiants opaques gardés ; genre du
-  conflit d'un lien masqué gardé (contrat de la coordination, non affiché, MC21-K-4).
+  par un appel imbriqué de l'API, donc masqué de même (K-17 close). **Règle de la coordination (MC21-K-1, corrigée
+  par LIV-20261001-2015-K après MC23-K-1, choix réversible)** : une extrémité est en clair seulement si (a) le compte
+  peut lire **cet objet** (décision de `items.get`), ou (b) l'objet appartient au projet demandé (`projectId`) **et** le
+  compte lit ce projet (`projects.get`) ou a « Lire les dépendances » attribué **sur ce projet précisément** (portée de
+  projet). Une attribution sur tout l'espace ne lève jamais le masque d'un projet que le compte ne lit pas (essai KL6 :
+  l'onglet d'un projet non lu, demandé à l'API, reste masqué) ; un autre objet ou un type du projet non plus (la clause
+  `readsWithin` est retirée). Limites : sur un lien à extrémité masquée restent les identifiants opaques (objet, projet,
+  projet du lien), la date de création du lien, l'indicateur « entre projets », le nombre et le genre des conflits
+  (contrat de la coordination, non affichés, MC21-K-4, MC23-K-4).
 - **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3, MC21-K-3)** : passage évalué comme au point (workflow,
   conditions, règles) ; non permis → refus des faits (« … le point n'admet pas ce passage depuis « X » : <raison>. Prenez
   acte, ou gardez celle du point. ») ; permis → envoyé au point seul, avec un commentaire (rien à écrire ici).
