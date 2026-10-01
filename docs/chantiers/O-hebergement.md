@@ -120,12 +120,18 @@ Format du protocole `docs/coordination/README.md`.
   ancien `etat-initial.posbackup` du dossier du point (jusqu'à `a951ff8`) est toléré, jamais relu ni sauvegardé.
   Choix réversible, à revoir : une archive sans données propres au poste exigerait une option de `backup.create`
   (module d'un autre responsable) ; non demandée tant que l'archive ne quitte pas le poste.
-- **ADR-O8 — Cible de `scripts/build-point.mjs`** (MC16 ; choix réversible, à revoir) : **règle fermée** au lieu d'une
-  résolution générale des chemins. Sans argument : `dist/point`. Sinon seulement `dist/<nom>` (un segment sûr ;
-  `dist` vrai dossier du dépôt, jamais un lien ; cible absente ou vrai dossier, jamais un lien) ou, hors du dépôt,
-  `<dossier temporaire existant>/<nom>` **absent** (rien n'est supprimé hors du dépôt ; ni dans le dépôt, ni un dossier
-  qui le contient). Les cas des revues MC13 à MC16 (liens, `..`, casse, noms courts, antislash, noms trop longs) ne
-  peuvent plus se présenter : seul un segment final et le parent réel sont examinés.
+- **ADR-O8 — Cible de `scripts/build-point.mjs`** (MC16 à MC18 ; choix réversible, à revoir) : **règle fermée** au lieu
+  d'une résolution générale des chemins.
+  - Dépôt protégé : celui du script (`import.meta.url`), et le script se lance depuis sa racine (sinon refus).
+  - Sans argument : `dist/point`. Sinon seulement `dist/<nom>` (un segment sûr ; `dist` vrai dossier du dépôt, jamais
+    un lien ; cible absente ou vrai dossier, jamais un lien) ou, hors du dépôt, `<dossier temporaire existant>/<nom>`
+    **absent** (rien n'est supprimé hors du dépôt ; ni dans le dépôt, ni un dossier qui le contient).
+  - Noms : lettres, chiffres, `.`, `_`, `-`, 255 octets au plus ; refusés aussi : point final, nom fait de points, noms
+    réservés sous Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM0` à `COM9`, `LPT0` à `LPT9`, avec ou sans extension ;
+    `COM0`/`LPT0` non vérifiés à la source, réseau refusé).
+  - Gardes indépendantes de l'expression des noms : cible enfant direct de `dist` ; jamais une cible égale au dépôt ou
+    qui le contient (deux règles). Construction échouée : la cible créée est retirée.
+  - Limite : ces gardes se recouvrent ; une garde retirée seule n'est pas toujours observable par le test (MC18-O-2).
 - **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
   composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
   sur la source ; non distribué par le projet). Tous « non vérifiés ».
@@ -220,13 +226,23 @@ Format du protocole `docs/coordination/README.md`.
 - 2026-10-01 11:47Z : **LIV-20261001-1200-O reçu** (MC16 intégré dans `6221106`, levée sous réserves). Fusion de
   `6221106`. Traités : MC17-O-1 (deux gardes indépendantes de l'expression des noms : cible enfant direct de `dist`, et
   jamais une cible égale au dépôt ou qui le contient, dans les deux règles ; **tous** les essais du test se font dans des
-  dépôts factices sous un dossier temporaire, jamais avec le dépôt réel comme dossier courant), MC17-O-3 (plus aucune
-  trace possible dans le dépôt réel : il n'est jamais la cible), MC17-O-2 (tests des deux règles de fermeture : cible
+  dépôts factices sous un dossier temporaire, jamais avec le dépôt réel comme dossier courant), MC17-O-3 (le dépôt réel
+  n'est plus le dossier courant des essais ; résidu par le lien `src` du dépôt factice corrigé à MC18-O-1), MC17-O-2 (tests des deux règles de fermeture : cible
   hors du dossier temporaire, dossier temporaire qui contient le dépôt), MC17-O-4 (noms à point final, faits de points
   ou réservés sous Windows refusés ; point 10 de la recette Windows complété), MC17-O-5 (`realpathSync.native` dans le
   test). Vérifié à 12:00Z (`date -u`) sur `6221106` + O, depuis un clone placé sous `/tmp` : `npm run verify` **vert**
   (202 fichiers, 2 268 réussis, 30 ignorés ; e2e 93 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 13:25Z : **LIV-20261001-1330-O reçu** (MC17 intégré dans `dc65187`, levée). Fusion de `dc65187`.
+  Traités : MC18-O-1 (dépôt factice avec une **copie** de `src`, aucun lien vers le dépôt réel ; absence de traces dans
+  le dépôt réel vérifiée dans le `finally`), MC18-O-3 (dépôt protégé = dépôt du script, lancement hors de sa racine
+  refusé ; cible retirée si la construction échoue ; tests), MC18-O-4 (`COM0`, `LPT0` refusés ; page de Microsoft non
+  relue ici, réseau refusé : choix réversible), MC18-O-5 (ADR-O8 à jour). MC18-O-2 : gardé tel quel (limite écrite dans
+  l'ADR-O8). Consigne 6 (`HOME`, `XDG_*` des parcours Electron) : aucun essai Electron hors de l'e2e de la
+  coordination dans ce tour. Vérifié à 13:37Z (`date -u`) sur `dc65187` + O, depuis un clone placé sous `/tmp`, avec
+  `HOME` et `XDG_*` redirigés vers un dossier temporaire : `npm run verify` **vert** (208 fichiers, 2 311 réussis,
+  30 ignorés ; e2e 94 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de
+  connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
