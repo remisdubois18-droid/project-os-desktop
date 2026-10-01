@@ -32,7 +32,7 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
   ]),
   piece('odg', 'dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`)', 'texte de chaque page (cadres, formes, tableaux)', ['Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.']),
   piece('odf', 'formule ODF', 'texte de la formule (annotation StarMath, sinon texte des éléments MathML)', []),
-  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : texte à faire ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.']),
+  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.']),
   {
     // Planification (produit à part) : aperçu du texte d'un planning importé comme pièce ; lecture unique de l'import (R).
     format: 'mpp',
@@ -40,6 +40,6 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
     operations: {
       preview: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: 'planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R)' },
     },
-    limits: [PIECE_LIMIT, '`.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
+    limits: [PIECE_LIMIT, '`.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
   },
 ];

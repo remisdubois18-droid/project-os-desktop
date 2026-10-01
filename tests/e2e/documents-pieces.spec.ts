@@ -80,3 +80,29 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await expect(dialog.locator('.documents-preview p').last()).toHaveText(/^Aperçu tronqué/);
   await app.close();
 });
+
+test('planning coupé par la lecture partagée de R : coupure annoncée dans le bandeau d’aperçu (MC15-L-1, MC16-R-1)', async () => {
+  const s = sandbox();
+  const file = join(mkdtempSync(join(s.userData, '..', 'mpx-')), 'nom-long.mpx');
+  writeFileSync(file, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,Planning coupé', '60,Nom', '61,1', `70,${'n'.repeat(100_001)}`, '70,Recette'].join('\r\n'), 'latin1');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace planning coupé');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace planning coupé'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
+  await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: file, title: 'Planning coupé' });
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await page.locator('.documents-row[data-item-ref="N-1"]').click();
+  const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);
+  await expect(dialog.locator('.documents-preview p').nth(2)).toHaveText('Tâches (2 lues)');
+  await app.close();
+});

@@ -50,7 +50,7 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     limits: [
       ...CONVERSION_LIMITS,
       'Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.',
-      'Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).',
+      'Lecture non prouvée faute d’échantillon : aucun fichier Publisher réel n’est disponible pour l’essai, ouverture par LibreOffice Draw non vérifiée (recette ; L-13 ; question de licence posée au propriétaire, R-44).',
     ],
   },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),
