@@ -192,7 +192,7 @@ function* tags(xml: string, target: string, from: number): Generator<RegExpExecA
       yield m;
       continue;
     }
-    const e = close === null ? -1 : xml.indexOf(close, m.index + m[0].length);
+    const e = close === null ? -1 : xml.indexOf(close, m.index + (m[0] === '<?' ? 1 : m[0].length));
     if (e < 0) {
       yield undefined;
       return;
@@ -221,7 +221,9 @@ function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: bo
   const start = /^﻿?\s*<\?xml\s[^?]*\?>/.exec(xml)?.[0].length ?? 0;
   const data = firstTag(xml, SHEET_DATA, start);
   if (!data) return null;
-  const end = xml.indexOf(`</${data[1]}`, data.index);
+  const close = firstTag(xml, `</${data[1]!.replace(/\./g, '\\.')}\\s*>`, data.index + data[0].length);
+  if (close === undefined) return null;
+  const end = close === null ? -1 : close.index;
   let count = 0;
   for (const m of tags(xml, ROW, data.index + data[0].length)) {
     if (!m) return null;

@@ -19,9 +19,10 @@ function files(dir: string): string[] {
 
 describe('`recordedAs` réservé aux décisions reçues du point (MC18-R-10)', () => {
   it('seuls session.ts (définition) et proposals.ts (K-15) l’emploient', () => {
-    // Emploi réel : clé `recordedAs:` / `recordedAs?:` ou accès `.recordedAs` (une mention dans un commentaire ne compte pas).
-    const USE = /\brecordedAs\??\s*:|\.recordedAs\b/;
-    const users = files('src').filter((f) => USE.test(readFileSync(f, 'utf8'))).map((f) => f.split('\\').join('/'));
+    // Emploi réel : le mot hors des commentaires, sous toute écriture (clé, abrégé `{ recordedAs }`, guillemets, crochets,
+    // accès) ; une mention dans un commentaire ne compte pas (MC19-COORD-7).
+    const code = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
+    const users = files('src').filter((f) => /\brecordedAs\b/.test(code(f))).map((f) => f.split('\\').join('/'));
     expect(users.filter((f) => !ALLOWED.has(f))).toEqual([]);
     expect(users).toContain('src/backend/modules/core/proposals.ts');
   });

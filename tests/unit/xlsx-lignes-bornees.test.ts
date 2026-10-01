@@ -96,6 +96,30 @@ describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
     }
   });
 
+  it('sections dans `sheetData` qui citent `</sheetData>` ou `<row`, instruction `<?>` : coupe juste, `blankTail` juste ; DTD : repli (MC19-COORD-1 à -3)', () => {
+    const r = (i: number) => `<row r="${i}"><c r="A${i}"><v>${i}</v></c></row>`;
+    const body = [1, 2, 3].map(r).join('') + '<!-- </sheetData><row r="99"/> -->' + [4, 5].map(r).join('') + '<?pi </sheetData>?>' + r(6);
+    const xml = sheet(body);
+    const full = read(xml);
+    expect(full.records.map((x) => x.line)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (let k = 0; k <= 6; k++) {
+      const cut = read(xml, k);
+      expect(cut.records).toEqual(full.records.slice(0, k));
+      // Des valeurs suivent toujours la borne : jamais `blankTail`.
+      expect([cut.truncated, cut.blankTail]).toEqual(k < 6 ? [true, undefined] : [undefined, undefined]);
+    }
+    // Ligne vide après la borne, puis un commentaire qui cite `</sheetData>`, puis une valeur : la fin n'est pas vide
+    // (l'ancienne recherche de la fin s'arrêtait dans le commentaire et rendait `blankTail` vrai à tort).
+    const fake = sheet(r(1) + '<row r="2"/>' + '<!-- </sheetData> -->' + r(3));
+    expect([read(fake, 1).truncated, read(fake, 1).blankTail]).toEqual([true, undefined]);
+    // Instruction sans cible après la borne, puis une valeur : la fin n'est pas vide.
+    expect(read(sheet([1, 2].map(r).join('') + '<?>' + r(3)), 2).blankTail).toBeUndefined();
+    // DTD : pas de coupe, l'analyseur refuse la feuille comme en lecture complète.
+    const dtd = `<?xml version="1.0"?>\n<!DOCTYPE worksheet []>${sheet([1, 2, 3].map(r).join('')).replace(/^<\?xml[^>]*>\n/, '')}`;
+    expect(() => read(dtd)).toThrow();
+    expect(() => read(dtd, 1)).toThrow();
+  });
+
   it('éléments `row` hors de `sheetData` (ancrages `xdr:row` des contrôles écrits par Excel) : jamais comptés (MC18-XLSX-1)', () => {
     const XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
     const anchors = Array.from({ length: 50 }, (_, k) => `<control shapeId="${k + 1}"><controlPr><anchor><from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${k}</xdr:row><xdr:rowOff>0</xdr:rowOff></from></anchor></controlPr></control>`).join('');
