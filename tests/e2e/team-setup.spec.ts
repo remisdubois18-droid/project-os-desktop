@@ -154,6 +154,10 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await page.getByRole('dialog', { name: 'Révoquer le jeton de Bob' }).getByRole('button', { name: 'Révoquer le jeton' }).click();
   await expect(page.getByTestId('team-revoked')).toContainText('Jeton de Bob révoqué');
   expect((await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${bobToken}` } })).status).not.toBe(200);
+  // Seconde révocation : aucun jeton actif, rien n'est révoqué ; dit tel quel (P-4, réponse du point lue par K).
+  await tokens.getByRole('button', { name: 'Révoquer le jeton de Bob' }).click();
+  await page.getByRole('dialog', { name: 'Révoquer le jeton de Bob' }).getByRole('button', { name: 'Révoquer le jeton' }).click();
+  await expect(page.getByTestId('team-revoked')).toContainText('Aucun jeton actif pour Bob');
   // Nouveau jeton pour la suite (« Rejoindre »).
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const bobToken2 = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
