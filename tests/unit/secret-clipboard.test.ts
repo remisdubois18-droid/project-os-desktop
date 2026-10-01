@@ -193,6 +193,41 @@ describe('secret copié : sélection primaire, fermeture, gestionnaires (MC17-P8
     expect(quits2).toBe(1);
   });
 
+  it('lecture du presse-papiers en échec : la sélection est quand même examinée et vidée, l’erreur rendue (MC18-COORD-2)', async () => {
+    const clip = asyncClipboardWithSelection();
+    clip.readText = async () => {
+      throw new Error('presse-papiers indisponible');
+    };
+    const sc = new SecretClipboard(clip, fakeTimers());
+    await sc.copy('jeton-secret');
+    await expect(sc.clearIfOwned()).rejects.toThrow('presse-papiers indisponible');
+    expect(clip.selection.text).toBe('');
+    expect(clip.selection.clears).toBe(1);
+    expect(sc.holdsSecret).toBe(false);
+  });
+
+  it('seconde copie : la minuterie de la première est annulée, une seule reste (MC18-COORD-3)', async () => {
+    const pending = new Map<number, () => void>();
+    let next = 0;
+    const timers: TimerLike = {
+      setTimeout: (fn) => {
+        pending.set(++next, fn);
+        return next;
+      },
+      clearTimeout: (h) => void pending.delete(h as number),
+    };
+    const clip = fakeClipboard();
+    const sc = new SecretClipboard(clip, timers);
+    await sc.copy('premier-jeton');
+    await sc.copy('second-jeton');
+    expect([...pending.keys()]).toEqual([2]);
+    clip.text = 'texte de la personne';
+    // La minuterie restante n'efface pas un texte copié ensuite par la personne.
+    pending.get(2)!();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clip.text).toBe('texte de la personne');
+  });
+
   it('gestionnaires et contrat : paramètre `secret` (MC17-P8-4), réponses `clearAfterSeconds` et `cleared`', async () => {
     expect(shellParams['shell.copySecret'].safeParse({ secret: 'jeton' }).success).toBe(true);
     expect(shellParams['shell.copySecret'].safeParse({ text: 'jeton' }).success).toBe(false);
