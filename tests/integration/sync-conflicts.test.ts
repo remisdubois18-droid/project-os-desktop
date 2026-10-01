@@ -793,7 +793,7 @@ describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
     expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
   });
 
-  it('QA-07 (sens inverse) : rejet arrivé au point d’abord, acceptation hors ligne sur A : valeurs et décision présentées, A converge', async () => {
+  it('QA-07 (sens inverse) : rejet arrivé au point d’abord, acceptation hors ligne sur A : remise en attente puis décision du point ; valeurs présentées, A converge', async () => {
     const s = await setup();
     const p = await propose(s.a, s.alpha, s.item.id, { fields: { description: 'Acceptée sur A' } });
     await s.a.call('sync.syncNow');
@@ -803,9 +803,14 @@ describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
     await s.a.call('proposals.accept', { id: p.id });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ refused: 1 });
     expect([status(s.a, p.id), status(s.p, p.id)]).toEqual(['rejected', 'rejected']);
+    // Acceptation refusée : remise en attente (MC18-K-1, méthode de R), puis rejet du point reçu et rejoué ; l'effet
+    // (valeurs acceptées ici) est présenté avec le motif du point.
+    const history = s.a.requireSession().db.all<{ action: string }>(`SELECT action FROM events WHERE entity_id = ? ORDER BY seq`, p.id).map((e) => e.action);
+    expect(history.slice(-2)).toEqual(['reset_from_point', 'rejected']);
     const conflicts = await s.a.call('sync.conflicts');
-    expect(conflicts.map((c) => c.kind).sort()).toEqual(['proposal-decision', 'same-field']);
-    const values = conflicts.find((c) => c.kind === 'same-field')!;
+    expect(conflicts.map((c) => c.kind)).toEqual(['same-field']);
+    const values = conflicts[0]!;
+    expect(values.message).toMatch(/^Proposition déjà décidée au point/);
     expect(values.fields).toEqual([{ key: 'fields.description', base: 'Base', mine: 'Acceptée sur A', theirs: 'Base' }]);
     await s.a.call('sync.resolveConflict', { id: values.id, choice: 'theirs' });
     expect((await s.get(s.a, s.item.id)).fields.description).toBe('Base');
@@ -880,13 +885,13 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Version de Zoé', theirs: 'Version de Camille' }] });
     // Côté poste aussi (acceptation reçue, même décision) : message composé au regroupement.
-    expect(conflicts[0]!.message).toMatch(/Proposition déjà décidée au point.* — Proposition acceptée au point par Camille, non appliquée ici \(acceptée aussi sur ce poste, avec un autre contenu\)/);
+    expect(conflicts[0]!.message).toMatch(/Proposition déjà décidée au point.* — Proposition acceptée au point par Camille, non appliquée ici \(acceptée aussi sur ce poste, avec un autre contenu ; remise en attente ici après le refus du point\)/);
     await c.call('sync.resolveConflict', { id: conflicts[0]!.id, choice: 'theirs' });
     expect((await c.call('items.get', { id: s.item.id })).fields.description).toBe('Version de Camille');
     expect(status(c, p.id)).toBe('accepted');
   });
 
-  it('MC15-K-2 (RJ2t) : transition rejetée au point, acceptée hors ligne sur B : statut présenté et réalignable ; décision présentée', async () => {
+  it('MC15-K-2 (RJ2t) : transition rejetée au point, acceptée hors ligne sur B : statut présenté et réalignable ; décision du point appliquée', async () => {
     const s = await setup();
     const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee' });
     await s.a.call('sync.syncNow');
@@ -897,8 +902,8 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     await s.b.call('sync.syncNow');
     expect(status(s.b, p.id)).toBe('rejected');
     const conflicts = await s.b.call('sync.conflicts');
-    expect(conflicts.map((c) => c.kind).sort()).toEqual(['proposal-decision', 'transition-invalid']);
-    const t = conflicts.find((c) => c.kind === 'transition-invalid')!;
+    expect(conflicts.map((c) => c.kind)).toEqual(['transition-invalid']);
+    const t = conflicts[0]!;
     expect(t).toMatchObject({ fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/Proposition déjà décidée au point/) });
     await s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' });
     expect((await s.get(s.b, s.decision.id)).state).toBe('a_instruire');
@@ -923,7 +928,7 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
   });
 
-  it('MC15-K-2 (T3e) : création acceptée hors ligne sur A et C : objet de C présenté (retirable), objet de A absent de C présenté', async () => {
+  it('MC15-K-2 (T3e) : création acceptée hors ligne sur A et C : objet de C présenté (retirable) ; acceptation de A rejouée sur C', async () => {
     const s = await setup();
     const { c } = await s.third();
     const p = await s.b.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée deux fois' } });
@@ -934,23 +939,42 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     const onC = (await c.call('proposals.accept', { id: p.id })).item;
     await s.a.call('sync.syncNow');
     await c.call('sync.syncNow');
+    // Acceptation de C refusée : proposition remise en attente sur C (MC18-K-1), puis acceptation de A rejouée (objet de A
+    // créé sur C) ; l'objet créé sur C seul est présenté, retirable.
     const exists = (await c.call('sync.conflicts')).filter((x) => x.fields.some((f) => f.key === 'exists'));
-    expect(exists.map((x) => [x.entityId, x.choices]).sort()).toEqual(
-      [
-        [onA.id, ['acknowledge']],
-        [onC.id, ['theirs', 'acknowledge']],
-      ].sort(),
-    );
+    expect(exists.map((x) => [x.entityId, x.choices])).toEqual([[onC.id, ['theirs', 'acknowledge']]]);
+    expect((await c.call('items.get', { id: onA.id })).title).toBe('Créée deux fois');
     expect(status(c, p.id)).toBe('accepted');
-    // Objet du point absent de C : dit à chaque synchronisation, même après « prendre acte » (MC16-K-8).
-    for (const x of exists.filter((e) => e.entityId === onA.id)) await c.call('sync.resolveConflict', { id: x.id, choice: 'acknowledge' });
-    expect((await c.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
-    // Objet supprimé ensuite au point : plus compté absent (MC17-K-4).
+  });
+
+  it('MC16-K-8, MC17-K-4, MC18-K-4 : objet du point absent d’un poste (rejeu impossible) : dit tant qu’il manque, supprimé puis restauré au point', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée sur A' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('proposals.reject', { id: p.id });
+    const onA = (await s.a.call('proposals.accept', { id: p.id })).item;
+    await s.a.call('sync.syncNow');
+    // Rejeu de l'acceptation rendu impossible sur B (déclencheur temporaire, comme l'essai K6 du relecteur).
+    const db = s.b.requireSession().db;
+    db.exec(`CREATE TEMP TRIGGER essai_sans_objet BEFORE INSERT ON items WHEN NEW.id = '${onA.id}' BEGIN SELECT RAISE(ABORT, 'essai : création impossible'); END;`);
+    await s.b.call('sync.syncNow');
+    db.exec('DROP TRIGGER essai_sans_objet;');
+    expect(status(s.b, p.id)).toBe('accepted');
+    const missing = (await s.b.call('sync.conflicts')).find((x) => x.entityId === onA.id)!;
+    expect(missing).toMatchObject({ kindLabel: 'objet présent d’un seul côté', choices: ['acknowledge'] });
+    await s.b.call('sync.resolveConflict', { id: missing.id, choice: 'acknowledge' });
+    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
+    // Supprimé au point : plus compté absent (MC17-K-4).
     await s.a.call('items.delete', { id: onA.id, rev: (await s.get(s.a, onA.id)).rev });
     await s.a.call('sync.syncNow');
-    const after = await c.call('sync.syncNow');
-    expect(after).toMatchObject({ receivedFailed: 0 });
-    expect(after.message).not.toMatch(/absent\(s\) de ce poste/);
+    const afterDelete = await s.b.call('sync.syncNow');
+    expect(afterDelete).toMatchObject({ receivedFailed: 0 });
+    expect(afterDelete.message).not.toMatch(/absent\(s\) de ce poste/);
+    // Restauré ensuite au point : de nouveau compté absent tant qu'il manque (MC18-K-4).
+    await s.a.call('items.restore', { id: onA.id, rev: (await s.get(s.a, onA.id)).rev });
+    await s.a.call('sync.syncNow');
+    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
   });
 
   it('MC15-K-3 (QA07r) : valeur « au point » la plus récente après regroupement', async () => {
@@ -985,7 +1009,9 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     await s.a.call('sync.syncNow');
     await s.b.call('sync.syncNow');
     const row = s.b.requireSession().db.get<{ status: string; decision_mode: string; decision_operation: string | null }>('SELECT status, decision_mode, decision_operation FROM proposals WHERE id = ?', p.id)!;
-    expect(row).toEqual({ status: 'accepted', decision_mode: 'human', decision_operation: null });
+    // Décision enregistrée par la méthode de R (K-15) : identifiant de l'opération du point (MC18-K-6).
+    const pointOp = s.a.requireSession().db.get<{ id: string }>(`SELECT id FROM sync_ops WHERE method = 'proposals.accept'`)!.id;
+    expect(row).toEqual({ status: 'accepted', decision_mode: 'human', decision_operation: pointOp });
     const events = s.b.requireSession().db.all<{ action: string; actor_name: string }>(`SELECT action, actor_name FROM events WHERE entity_id = ? ORDER BY seq`, p.id);
     expect(events.at(-1)).toEqual({ action: 'accepted', actor_name: 'Camille — décision reçue du point' });
     const decision = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'proposal-decision')!;
@@ -1099,7 +1125,15 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
     // Retour à « prise » interdit ici par le workflow : refus exact, conflit gardé ouvert ; « prendre acte » possible.
     await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Le workflow ne permet pas de revenir ici au statut du point/) });
     expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
+    // « Garder la mienne » : ce poste est déjà au statut, le point n'admet pas ce passage : message des faits (MC18-K-3).
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « abandonnee » et le point n’admet pas ce passage/) });
+    // Proposition remise en attente sur B (MC18-K-1) : même statut qu'au point.
+    expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
     expect(await s.b.call('sync.resolveConflict', { id: t.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
+    // Écart de statut non réalignable : dit à chaque synchronisation tant qu'il dure, même après « prendre acte ».
+    const next = await s.b.call('sync.syncNow');
+    expect(next).toMatchObject({ sent: 0 });
+    expect(next.message).toMatch(/1 objet\(s\) au statut différent de celui du point/);
   });
 
   it('MC17-K-3 : réponse du point mal formée (conflit d’une sorte connue) : cause dite, jamais « Synchronisation interrompue. » seule', async () => {
@@ -1134,6 +1168,57 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
       expect(run.ok).toBe(false);
       expect(run.message).toMatch(/^Réponse du point illisible à l’envoi \(results\.0/);
       expect(run.message).toMatch(/versions différentes du point et de ce poste/);
+    } finally {
+      relay.closeAllConnections?.();
+      await new Promise<void>((r) => relay.close(() => r()));
+    }
+  });
+});
+
+describe('revue du moment C (MC18-K-1, MC18-K-2, MC18-K-5)', () => {
+  it('MC18-K-5 (STALEs) : acceptation hors ligne d’une proposition périmée dont les valeurs sont déjà au point : aucun conflit, proposition remise en attente', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'update', itemId: s.item.id, baseRev: (await s.get(s.a, s.item.id)).rev, payload: { fields: { description: 'Proposée' } } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { description: 'Proposée', priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('proposals.accept', { id: p.id });
+    const run = await s.b.call('sync.syncNow');
+    expect(run).toMatchObject({ refused: 1 });
+    expect(run.message).toMatch(/1 proposition\(s\) acceptée\(s\) ici, refusée\(s\) par le point : remise\(s\) en attente sur ce poste/);
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
+    // Les écritures de la remise en attente ne repartent jamais vers le point.
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
+    expect(s.b.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)!.n).toBe(0);
+  });
+
+  it('MC18-K-2 : réponse illisible à la réception : article exact', async () => {
+    const s = await setup();
+    const up = new URL((await s.b.call('sync.status')).point!.url);
+    const relay = createServer((req, res) => {
+      const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        if (req.method === 'GET' && (req.url ?? '').startsWith('/v1/ops')) {
+          r.resume();
+          r.on('end', () => {
+            const out = Buffer.from(JSON.stringify({ ops: 'illisible', last: 0 }));
+            res.writeHead(200, { 'content-type': 'application/json', 'content-length': String(out.length) });
+            res.end(out);
+          });
+          return;
+        }
+        res.writeHead(r.statusCode ?? 500, r.headers);
+        r.pipe(res);
+      });
+      req.pipe(u);
+    });
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    try {
+      await s.b.call('access.selectAccount', { accountId: s.camille.id });
+      await s.b.call('sync.movePoint', { url: `http://127.0.0.1:${(relay.address() as AddressInfo).port}` });
+      await s.b.call('access.selectAccount', { accountId: s.lou.id });
+      expect((await s.b.call('sync.syncNow')).message).toMatch(/^Réponse du point illisible à la réception \(/);
     } finally {
       relay.closeAllConnections?.();
       await new Promise<void>((r) => relay.close(() => r()));

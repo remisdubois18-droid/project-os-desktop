@@ -328,6 +328,19 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
   if (c.kind === 'transition-invalid') {
     const to = c.fields.find((f) => f.key === 'state')?.mine;
     if (typeof to !== 'string') throw new PosError('VALIDATION', 'Statut visé inconnu : arbitrez en gardant celui du point.');
+    // Ce poste est déjà au statut choisi (MC18-K-3) : rien à écrire ici. Refus du point pour transition bloquée : le point
+    // n'admet pas ce passage, le renvoyer échouerait de nouveau ; sinon, le passage est envoyé au point seul.
+    const here = ctx.requireSession().db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', c.entityId)?.state;
+    if (here === to) {
+      const origin = ctx.requireSession().db.get<{ error: string | null }>('SELECT error FROM sync_ops WHERE id = ?', c.opId)?.error;
+      const blocked = origin ? (JSON.parse(origin) as { code?: string }).code === 'TRANSITION_BLOCKED' : false;
+      if (blocked) {
+        throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${to} » et le point n’admet pas ce passage depuis « ${String(c.fields.find((f) => f.key === 'state')?.theirs ?? '?')} » : prenez acte, ou gardez celle du point.`);
+      }
+      const theirs = c.fields.find((f) => f.key === 'state')?.theirs ?? null;
+      s.journalResolution('items.transition', { id: c.entityId, rev: rev(), to }, c.entityId, [{ key: 'state', before: theirs, after: to }]);
+      return s.markResolved(id, choice);
+    }
     await write('items.transition', { id: c.entityId, rev: rev(), to });
     return s.markResolved(id, choice);
   }
