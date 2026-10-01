@@ -225,7 +225,8 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     }
     defined.add(kind);
     let ids = raw.map((c) => Number(c.trim())).filter((n) => Number.isInteger(n) && n > 0);
-    declaredCount.set(kind, raw.length);
+    // Identifiants valides seulement (MC19-R-6) : une virgule finale ou un identifiant invalide ne compte pas.
+    declaredCount.set(kind, ids.length);
     if (ids.length > limits.maxFields) {
       cut(`fields-${kind}`, line, `Ligne ${line} : ${ids.length} champs déclarés ; seuls les ${limits.maxFields} premiers sont lus.`);
       ids = ids.slice(0, limits.maxFields);
