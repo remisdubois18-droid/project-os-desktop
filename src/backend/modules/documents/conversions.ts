@@ -24,7 +24,7 @@ const WHAT = 'Export PDF';
  * 4, FMT-4 ; MC10-L-1) : un dossier **privé par session** dans le dossier temporaire du système (`mkdtemp`, droits 0700),
  * jamais dans l'espace ; fichiers 0600 ; un dossier devenu un lien symbolique ou appartenant à un autre compte est
  * refusé ; un aperçu de la même version remplace le précédent (jamais en suivant un lien). Le dossier est vidé quand la
- * session de l'espace est libérée (`dispose`, demande L-12) et, au plus tard, à la sortie du processus.
+ * session de l'espace est libérée (`dispose`, L-12 faite par la coordination) et, au plus tard, à la sortie du processus.
  */
 export const PREVIEW_PREFIX = 'project-os-apercus-';
 
