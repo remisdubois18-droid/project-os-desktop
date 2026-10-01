@@ -29,6 +29,11 @@ export interface CsvParseResult {
   issues: CsvIssue[];
   /** Avec l'option `maxRecords` seulement : la lecture s'est arrêtée à la borne alors que du texte restait (EC-58). */
   truncated?: true;
+  /**
+   * Feuille XLSX seulement (`readSheet` avec `maxRows`), avec `truncated` : seules des lignes sans valeur (mises en forme,
+   * cellules vides stylées) suivent la coupe ; l'appelant peut alors lire le tableau comme complet (MC19-R-1).
+   */
+  blankTail?: true;
 }
 
 export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
