@@ -56,8 +56,8 @@ Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-
 
 | Fonction | Chantier | État dans `STATUS.md` | Preuve à l’écran | Limites écrites | Chapitre |
 |---|---|---|---|---|---|
-| Messagerie IMAP/SMTP | M | UC-40 « intégré (Linux) » | e2e `connectors-mail.spec.ts` : création du compte et refus sans coffre | Serveurs simulés ; TLS exigé, jamais essayé avec un vrai serveur ; OAuth, pièces jointes non faits | [12](12-connecteurs-assistants.md) |
-| Connecteur CalDAV | M | UC-40 « intégré (Linux) » | aucune | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
+| Messagerie IMAP/SMTP | M | ligne UC-39 (« vérifié (Linux) » pour la ligne ; messagerie sur serveurs simulés) | e2e `connectors-mail.spec.ts` : création du compte et refus sans coffre | Serveurs simulés ; TLS exigé, jamais essayé avec un vrai serveur ; OAuth, pièces jointes non faits | [12](12-connecteurs-assistants.md) |
+| Connecteur CalDAV | M | ligne UC-39 (« vérifié (Linux) » pour la ligne ; CalDAV sur serveur simulé) | aucune | Serveur simulé ; aucun serveur réel | [12](12-connecteurs-assistants.md) |
 | Assistant sur une réunion source | M | UC-41 « intégré (Linux) » (QA-04) | e2e `providers-meeting-source.spec.ts` | Serveur d’assistant simulé ; Ollama non vérifié | [12](12-connecteurs-assistants.md) |
 | Point de synchronisation sur ce poste | O | UC-42 « C6 intégré » | e2e `hosting.spec.ts` | Écoute sur ce poste par défaut ; Windows, conteneur, systemd réels non vérifiés | [13](13-comptes-equipe.md) |
 | Mise en place de l’équipe, jetons, révocation | P | UC-42 « C7 (a) à (c) intégrés » | e2e `team-setup.spec.ts` | « Rejoindre » réussi non exercé ; Windows non vérifié | [13](13-comptes-equipe.md) |

@@ -7,9 +7,9 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur sur un serveur WebDAV (dont Nextcloud) | **Simulé seulement** (serveur simulé ; e2e `connectors-webdav.spec.ts`) |
-| Connecteur CalDAV (agenda sur un serveur) | **Simulé seulement** : testé sur serveur simulé (tests d’intégration), aucun parcours e2e  |
-| Messagerie (IMAP pour lire, SMTP pour envoyer) | UC-40 « intégré (Linux) » dans `STATUS.md` ; **simulé seulement** : lecture, propositions et envoi prouvés par des tests d’intégration sur serveurs simulés ; à l’écran, seule la création du compte est pilotée (e2e `connectors-mail.spec.ts`)  |
-| Assistant appliqué à une réunion source | UC-41 « intégré (Linux) » dans `STATUS.md` ; **simulé seulement** (e2e `providers-meeting-source.spec.ts`, serveur d’assistant simulé)  |
+| Connecteur CalDAV (agenda sur un serveur) | décrit à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : testé sur serveur simulé (tests d’intégration), aucun parcours e2e|
+| Messagerie (IMAP pour lire, SMTP pour envoyer) | décrite à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : lecture, propositions et envoi prouvés par des tests d’intégration sur serveurs simulés ; à l’écran, seule la création du compte est pilotée (e2e `connectors-mail.spec.ts`)|
+| Assistant appliqué à une réunion source | UC-41 « intégré (Linux) » dans `STATUS.md` ; **simulé seulement** (e2e `providers-meeting-source.spec.ts`, serveur d’assistant simulé)|
 | Catalogue des fournisseurs, test de connexion, activation après accord | Intégré sous Linux (e2e `providers.spec.ts`) ; coffre réel du poste et fournisseurs réels non vérifiés |
 | Assistant « Réunion — actions » | **Simulé seulement** (fournisseurs simulés) |
 
@@ -74,7 +74,7 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 ## Messagerie — simulé seulement
 
-> `STATUS.md` : UC-40 « intégré (Linux) ». La messagerie n’a été essayée qu’avec des **serveurs de messagerie
+> `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
 > simulés** : aucun vrai serveur. Le chiffrement TLS est exigé par l’application, mais n’a jamais été essayé avec un vrai
 > serveur ; pas d’OAuth, pas de pièces jointes. Ne la considérez pas comme fonctionnelle avec votre messagerie.
 
