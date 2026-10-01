@@ -13,7 +13,9 @@ import { join } from 'node:path';
 import { buildSync } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PLANNING_LIMITS, parseMpx } from '../../src/core/imports/mpx';
-import { mspdiTaskTable, parseMspdi } from '../../src/core/imports/mspdi';
+import { mspdiTaskTable, parseMspdi, type MspdiProject, type MspdiTask } from '../../src/core/imports/mspdi';
+import { clipValue, joinBounded } from '../../src/core/imports/mpx';
+import { PLANNING_TEXT_LIMITS } from '../../src/backend/modules/documents/readers';
 
 const require = createRequire(import.meta.url);
 let dir: string;
@@ -172,5 +174,65 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     const t = mspdiTaskTable(x, { ...PLANNING_LIMITS, maxValueChars: 20 });
     expect(t.rows[0]!.cells[14]).toHaveLength(20);
     expect(x.cut.join(' ')).toMatch(/valeur de 50 caractères/);
+  });
+
+  it('MC16-R-2 : coupures de mspdiTaskTable visibles dans `cut` seul ; borne de lignes au-dessus de celle de L', () => {
+    expect(PLANNING_LIMITS.maxRows).toBeGreaterThan(PLANNING_TEXT_LIMITS.rowsPerTable);
+    // Projet construit sans `readProject` (aucune coupure en amont) : seules celles de la table peuvent remplir `cut`.
+    const task = (uid: string, extra: Partial<MspdiTask> = {}): MspdiTask => ({
+      uid, id: '', name: 'T', outlineLevel: null, outlineNumber: '', wbs: '', start: null, finish: null, durationHours: null,
+      milestone: false, summary: false, percentComplete: null, notes: '', predecessors: [], resourceNames: [], ...extra,
+    });
+    const longUid = 'U'.repeat(150_000);
+    const p: MspdiProject = {
+      name: '', title: '', resources: [], issues: [], cut: [],
+      tasks: [task(longUid), task('2', { resourceNames: Array.from({ length: 30 }, (_, i) => `Ressource ${i}`) }), task('3'), task('4')],
+    };
+    const limits = { ...PLANNING_LIMITS, maxValueChars: 100, maxTableChars: 200 };
+    const t = mspdiTaskTable(p, limits);
+    const cut = p.cut.join('\n');
+    expect(cut).toMatch(/valeur de 150000 caractères/); // identifiant long : seule valeur que `readProject` ne coupe pas
+    expect(cut).toMatch(/liste des ressources \(30 élément\(s\)\) coupée/);
+    expect(cut).toMatch(/Table des tâches : plus de 200 caractères/);
+    expect(t.rows.length).toBeLessThan(4);
+    // MC16-R-4 : identifiant cité coupé dans le message ; MC16-R-5 : un second appel ne double pas les coupures.
+    expect(Math.max(...p.cut.map((m) => m.length))).toBeLessThan(300);
+    const before = p.cut.length;
+    mspdiTaskTable(p, limits);
+    expect(p.cut.length).toBe(before);
+  });
+
+  it('MC16-R-4 : message XML qui situe la tâche et le champ ; coupure jamais au milieu d’un caractère', () => {
+    const x = parseMspdi(`<Project><Tasks><Task><UID>7</UID><ID>${'I'.repeat(60)}</ID><Name>T</Name><Notes>${'x'.repeat(50)}</Notes></Task></Tasks></Project>`, {
+      ...PLANNING_LIMITS,
+      maxValueChars: 20,
+    });
+    expect(x.cut.join(' ')).toMatch(/Tâche I{39}…, champ Notes : valeur de 50 caractères/);
+    const emoji = '🙂'.repeat(10); // 20 unités UTF-16
+    for (const max of [4, 5, 6, 7]) {
+      const c = clipValue(emoji, max, () => undefined);
+      expect(c).not.toContain('\uFFFD');
+      expect(c.length).toBeLessThanOrEqual(max);
+      expect(/[\uD800-\uDBFF]…$/.test(c)).toBe(false);
+      const j = joinBounded(['a', emoji], ',', max, () => undefined);
+      expect(/[\uD800-\uDBFF]…$/.test(j)).toBe(false);
+      expect(j).not.toContain('\uFFFD');
+    }
+  });
+
+  it('MC16-R-3 : forme de la revue (tâche à l’identifiant de 10 000 caractères, 1 000 liens × 140 tâches, 9,7 Mo), sous Electron, < 450 Mo', () => {
+    const longId = 'L'.repeat(10_000);
+    const xml =
+      `<Project xmlns="http://schemas.microsoft.com/project"><Tasks><Task><UID>1</UID><ID>${longId}</ID><Name>Racine</Name></Task>` +
+      Array.from(
+        { length: 140 },
+        (_, i) => `<Task><UID>${i + 2}</UID><Name>T${i}</Name>${'<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type></PredecessorLink>'.repeat(1_000)}</Task>`,
+      ).join('') +
+      '</Tasks></Project>';
+    const r = run('xml', 'predecesseurs-revue.xml', xml, electronBin ? 'electron' : 'node');
+    results.push({ name: `predecesseurs-revue (${electronBin ? 'electron' : 'node'})`, ...r });
+    expect(r.size).toBeGreaterThan(9_500_000);
+    expect(r.cut.join(' ')).toMatch(/liste des prédécesseurs \(1000 élément\(s\)\) coupée/);
+    expect(r.maxRssMb).toBeLessThan(450);
   });
 });
