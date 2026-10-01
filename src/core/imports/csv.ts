@@ -177,7 +177,7 @@ export const TABLE_MAX_COLUMNS = 500;
 export const TABLE_MAX_CELLS = 5_000_000;
 
 /** Nombre lisible dans un message (« 16 001 », « 5 000 000 ») : même écriture pour tous les nombres (MC17-EC58-6). */
-const num = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const num = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 
 /**
  * Tableau : première ligne non vide = en-têtes (vides → « Colonne N », doublons numérotés jusqu'à un nom libre),

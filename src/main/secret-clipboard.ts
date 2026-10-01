@@ -60,7 +60,9 @@ export class SecretClipboard {
   /**
    * Vide le presse-papiers (et la sélection primaire sous Linux) s'il contient encore le dernier secret copié ;
    * `true` si un effacement a eu lieu. Chaque presse-papiers est vérifié à part : un texte copié ou sélectionné
-   * ensuite par la personne n'est jamais effacé.
+   * ensuite par la personne n'est jamais effacé. Une lecture qui échoue n'empêche pas d'examiner l'autre
+   * presse-papiers (MC18-COORD-2) ; la première erreur est ensuite rendue à l'appelant (aucun nouvel essai : le secret
+   * est oublié).
    */
   async clearIfOwned(): Promise<boolean> {
     this.cancelTimer();
@@ -68,12 +70,18 @@ export class SecretClipboard {
     this.owned = null;
     if (owned === null) return false;
     let cleared = false;
+    let failure: { error: unknown } | null = null;
     for (const board of [this.clipboard, this.clipboard.selection]) {
       if (!board) continue;
-      if (digest(await board.readText()) !== owned) continue;
-      board.clear();
-      cleared = true;
+      try {
+        if (digest(await board.readText()) !== owned) continue;
+        board.clear();
+        cleared = true;
+      } catch (error) {
+        failure ??= { error };
+      }
     }
+    if (failure) throw failure.error;
     return cleared;
   }
 
