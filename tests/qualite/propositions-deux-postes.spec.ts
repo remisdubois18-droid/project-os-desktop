@@ -10,7 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { anomalie, api, equipeDeuxPostes, nav, type EquipeDeuxPostes } from './aides';
+import { anomalie, api, apiRaw, equipeDeuxPostes, nav, type EquipeDeuxPostes } from './aides';
 
 type Item = { id: string; title: string; rev: number };
 type Run = { ok: boolean; sent: number; refused: number; received: number; receivedFailed: number };
@@ -318,44 +318,72 @@ function methodeTb(version: '1.0.0' | '1.1.0'): MethodDefinition {
   return def;
 }
 
-// QA-12 (réserve MC17-K-1 de la revue `revues/2026-10-01-moment-C-MC17-K.md`, essai TB1b, joué dans l'application par
-// une migration de méthode) : A migre le projet vers une version où « À faire » → « En cours » n'existe plus ; B, hors
-// ligne, accepte une proposition de ce changement d'état. Le point refuse (transition bloquée) ; le conflit joint ne
-// porte pas l'objet ni ses valeurs, et « Garder celle du point » le clôt sans rien réaligner.
-test('QA-12 transition devenue impossible au point, acceptée hors ligne sur B : « Garder celle du point » réaligne l’objet et la proposition', async () => {
+/**
+ * Scénario de QA-12 : A migre le projet vers une version où « À faire » → « En cours » n'existe plus ; B, hors ligne,
+ * accepte une proposition de ce changement d'état, puis synchronise ; chaque conflit ouvert de B est arbitré « Garder celle
+ * du point » ou, si ce choix est refusé, « prendre acte » (jamais d'erreur levée, MC18-Q-2) ; synchronisations B, A.
+ */
+async function transitionDevenueImpossible(e: EquipeDeuxPostes) {
+  const { pa, pb, project } = e;
+  const x = await api<Item>(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action à démarrer' });
+  await sync(pa);
+  await sync(pb);
+  const onB = await api<Item>(pb, 'items.get', { id: x.id });
+  const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', kind: 'transition', itemId: x.id, baseRev: onB.rev, to: 'en_cours' });
+  await sync(pb);
+  await sync(pa);
+  await api(pa, 'methods.importDefinition', { definition: methodeTb('1.1.0') });
+  const p = await api<{ project: { rev: number } }>(pa, 'projects.get', { id: project.id });
+  await api(pa, 'projects.migrate', { id: project.id, rev: p.project.rev, toVersion: '1.1.0' });
+  await sync(pa);
+  await api(pb, 'proposals.accept', { id: prop.id });
+  const runB = await sync(pb);
+  const arbitrages: string[] = [];
+  for (const c of await api<(Conflict & { entityId: string; entityKind: string; choices: string[] })[]>(pb, 'sync.conflicts', {})) {
+    if (c.state !== 'open') continue;
+    const t = await apiRaw(pb, 'sync.resolveConflict', { id: c.id, choice: 'theirs' });
+    if (t.ok) arbitrages.push(`${c.kind} (${c.entityId === x.id ? 'objet X' : c.entityId === prop.id ? 'proposition' : c.entityKind}, ${JSON.stringify(c.fields)}) : theirs`);
+    else {
+      arbitrages.push(`${c.kind} : theirs refusé (${t.message}) ; acknowledge`);
+      await api(pb, 'sync.resolveConflict', { id: c.id, choice: 'acknowledge' });
+    }
+  }
+  const apres = { b: await sync(pb), a: await sync(pa), b2: await sync(pb) };
+  const etat = {
+    etatA: (await api<{ state: string }>(pa, 'items.get', { id: x.id })).state,
+    etatB: (await api<{ state: string }>(pb, 'items.get', { id: x.id })).state,
+    propA: await statut(pa, project.id, prop.id),
+    propB: await statut(pb, project.id, prop.id),
+    ouvertsB: (await ouverts(pb)).length,
+    messages: [runB, apres.b, apres.b2].map((r) => (r as unknown as { message: string }).message),
+    arbitrages,
+  };
+  console.log('QA-12 état :', JSON.stringify(etat));
+  return etat;
+}
+
+/** Compte rendu de synchronisation qui ne dit rien de plus que les nombres d'opérations (aucun écart signalé). */
+const COMPTE_RENDU_NU = /^\d+ opération\(s\) envoyée\(s\), \d+ refusée\(s\) par le point, \d+ reçue\(s\) et appliquée\(s\)\.$/;
+
+// QA-12 (réserve MC17-K-1 de la revue `revues/2026-10-01-moment-C-MC17-K.md`, essai TB1b, joué par une migration de
+// méthode). LK13 (MC18-Q-1) : le conflit désigne X avec ses valeurs, « Garder celle du point » est refusé avec un message
+// exact. Décision MC18-Q-1 de la coordination (choix réversible) : l'écart d'état de l'objet que le workflow du poste
+// interdit de réaligner est une limite acceptée **à condition de rester signalé** ; l'écart de statut de la proposition
+// est une anomalie. Deux attendus séparés (MC18-Q-2).
+test('QA-12a transition devenue impossible au point : l’état de X converge, ou l’écart reste signalé après l’arbitrage', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-12', 'refus « transition bloquée » : conflit sans objet ni valeurs ; « Garder celle du point » clôt sans réaligner (MC17-K-1)');
-  await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async ({ pa, pb, project }) => {
-    const x = await api<Item>(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action à démarrer' });
-    await sync(pa);
-    await sync(pb);
-    const onB = await api<Item>(pb, 'items.get', { id: x.id });
-    const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', kind: 'transition', itemId: x.id, baseRev: onB.rev, to: 'en_cours' });
-    await sync(pb);
-    await sync(pa);
-    // A : nouvelle version de la méthode, projet migré, synchronisé (B hors ligne).
-    await api(pa, 'methods.importDefinition', { definition: methodeTb('1.1.0') });
-    const p = await api<{ project: { rev: number } }>(pa, 'projects.get', { id: project.id });
-    await api(pa, 'projects.migrate', { id: project.id, rev: p.project.rev, toVersion: '1.1.0' });
-    const runA = await sync(pa);
-    // B, hors ligne (encore en 1.0.0), accepte ; puis synchronise.
-    const accB = await api<unknown>(pb, 'proposals.accept', { id: prop.id }).then(() => 'acceptée', (e: Error) => `refusée : ${e.message}`);
-    const runB = await sync(pb);
-    const open = await api<(Conflict & { entityId: string; entityKind: string; choices: string[] })[]>(pb, 'sync.conflicts', {});
-    console.log('QA-12 avant arbitrage :', JSON.stringify({ runA, accB, runB, conflits: open.filter((c) => c.state === 'open').map((c) => ({ kind: c.kind, entityKind: c.entityKind, entityIsItem: c.entityId === x.id, entityIsProposal: c.entityId === prop.id, fields: c.fields, message: c.message })) }));
-    expect(accB).toBe('acceptée');
-    for (const c of open.filter((c) => c.state === 'open')) await api(pb, 'sync.resolveConflict', { id: c.id, choice: c.choices.includes('theirs') ? 'theirs' : 'acknowledge' });
-    await sync(pb);
-    await sync(pa);
-    const etat = {
-      etatA: (await api<{ state: string }>(pa, 'items.get', { id: x.id })).state,
-      etatB: (await api<{ state: string }>(pb, 'items.get', { id: x.id })).state,
-      propA: await statut(pa, project.id, prop.id),
-      propB: await statut(pb, project.id, prop.id),
-      ouvertsB: (await ouverts(pb)).length,
-    };
-    console.log('QA-12 après arbitrage :', JSON.stringify(etat));
-    expect(etat.etatB).toBe(etat.etatA);
+  anomalie('QA-12', 'écart d’état de X (en_cours sur B, a_faire au point) plus signalé après « prendre acte » (MC17-K-1, MC18-Q-1)');
+  await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
+    const etat = await transitionDevenueImpossible(e);
+    expect(etat.etatB === etat.etatA || etat.ouvertsB > 0 || !COMPTE_RENDU_NU.test(etat.messages.at(-1)!)).toBe(true);
+  });
+});
+
+test('QA-12b transition devenue impossible au point : le statut de la proposition sur B rejoint celui du point', async () => {
+  test.setTimeout(300_000);
+  anomalie('QA-12', 'proposition « accepted » sur B, « pending » au point et sur A (MC17-K-1, MC18-Q-1 : anomalie livrée à K)');
+  await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
+    const etat = await transitionDevenueImpossible(e);
     expect(etat.propB).toBe(etat.propA);
   });
 });
