@@ -248,6 +248,11 @@ describe('XML de projet MSPDI (lecture commune, R6)', () => {
     expect(bad.issues[0]!.message).toContain('hors d’Unicode');
     const badTask = parseMspdi('<Project><Tasks><Task><UID>1</UID><Name>a&#99999999;</Name></Task></Tasks></Project>');
     expect(badTask).toMatchObject({ tasks: [], issues: [{ message: expect.stringContaining('illisible') }] });
+    // Mutation M20 : l'entité invalide arrive après une tâche valable ; aucun projet partiel n'est rendu.
+    const partial = parseMspdi(
+      '<Project xmlns="http://schemas.microsoft.com/project"><Name>p</Name><Tasks><Task><UID>1</UID><Name>Valable</Name></Task><Task><UID>2</UID><Name>x&#x110000;</Name></Task></Tasks></Project>',
+    );
+    expect(partial).toMatchObject({ name: '', tasks: [], resources: [], issues: [{ message: expect.stringContaining('hors d’Unicode') }] });
   });
 
   it('durées ISO 8601 en heures', () => {
