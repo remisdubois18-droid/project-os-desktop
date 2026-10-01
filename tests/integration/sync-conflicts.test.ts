@@ -525,7 +525,7 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     await s.a.call('sync.syncNow');
     await s.b.call('sync.syncNow');
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'transition-invalid', entityId: s.decision.id, fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/changement de statut accepté sur ce poste \(abandonnee\)/) });
+    expect(c).toMatchObject({ kind: 'transition-invalid', entityId: s.decision.id, fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/changement de statut accepté sur ce poste \(Abandonnée\).*statut du point : À instruire/) });
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
     expect((await s.get(s.b, s.decision.id)).state).toBe('a_instruire');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
@@ -1127,7 +1127,7 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
     await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Le workflow ne permet pas de revenir ici au statut du point/) });
     expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
     // « Garder la mienne » : ce poste est déjà au statut, le point n'admet pas ce passage : message des faits (MC18-K-3).
-    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « Abandonnée » et le workflow n’admet pas ce passage depuis « Prise »/) });
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « Abandonnée », mais le point n’admet pas ce passage depuis « Prise » : Le passage de « Prise » à « Abandonnée » n’est pas prévu par le workflow\./) });
     // Proposition remise en attente sur B (MC18-K-1) : même statut qu'au point.
     expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
     expect(await s.b.call('sync.resolveConflict', { id: t.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
@@ -1351,5 +1351,39 @@ describe('revue du moment C (MC19-K-1 à MC19-K-5)', () => {
     });
     await svc.alignReceivedDecision({ ...(JSON.parse(row.op) as object), seq: row.seq }, { ok: false, error: { code: 'CONFLICT', message: 'Proposition périmée' } });
     expect((await s.b.call('sync.conflicts')).map((c) => c.message)).toEqual(before);
+  });
+});
+
+describe('revue du moment C (MC21-K-3, MC21-K-7)', () => {
+  it('MC21-K-3 (KS1) : refus pour une condition non remplie : « garder la mienne » refusé avec les faits, rien renvoyé', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, fields: { decideur: 'Camille', date_decision: '2026-10-01' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.transition', { id: s.decision.id, rev: (await s.get(s.b, s.decision.id)).rev, to: 'prise', comment: 'Décidée' });
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, fields: { decideur: null } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const t = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'transition-invalid')!;
+    expect(t.fields).toEqual([expect.objectContaining({ key: 'state', mine: 'prise', theirs: 'a_instruire' })]);
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/Ce poste est déjà au statut « Prise », mais le point n’admet pas ce passage depuis « À instruire » : Le champ « Décideur » doit être renseigné\./),
+    });
+    expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0, refused: 0 });
+  });
+
+  it('MC21-K-7 (KS3) : proposition de transition acceptée au point, non appliquée ici : libellés des statuts dans le message', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.decision.id, rev: (await s.get(s.b, s.decision.id)).rev, title: 'Modifiée sur B' });
+    await s.a.call('proposals.accept', { id: p.id, note: 'Plus nécessaire' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const t = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'transition-invalid')!;
+    expect(t.message).toMatch(/Statut du point : Abandonnée ; statut ici : À instruire/);
   });
 });
