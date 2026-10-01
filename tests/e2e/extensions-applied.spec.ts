@@ -13,25 +13,19 @@ import { build } from 'esbuild';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
 
 test('activité : écritures appliquées sans confirmation signalées, avec rappel réseau ; rien pour une exécution sans application', async () => {
   const s = sandbox();
   const directory = join(s.workspaces, 'Appliquées');
-  const backend = new BackendApp({
-    settingsDir: join(s.root, 'preparation'),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
-    defaultWorkspacesDir: s.workspaces,
-    defaultUserName: 'Préparation',
-  });
+  // Préparation par le helper commun (MC18-N-2) ; réglages et espace dans le bac à sable `s` du parcours.
+  const env = testEnv();
+  const backend = env.makeApp({ settingsDir: join(s.root, 'preparation'), defaultWorkspacesDir: s.workspaces, defaultUserName: 'Préparation' });
   const host = new FakeHost();
   registerExtensionHost(backend, host);
   await backend.call('workspace.create', { directory, name: 'Appliquées' });
@@ -75,7 +69,7 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   expect((await runScheduledTick(backend, new Date(Date.parse(granted.grantedAt) + 60 * 60_000).toISOString())).started).toEqual(['exemple.appliquer']);
   const scheduled = (await backend.call('extensions.activity', { id: 'exemple.appliquer' })).runs[0]!;
   expect(scheduled).toMatchObject({ trigger: 'schedule', appliedWrites: { count: 1 } });
-  backend.dispose();
+  env.cleanup();
 
   const { app, page } = await launch(s);
   await page.getByLabel('Chemin d’un espace existant').fill(directory);
