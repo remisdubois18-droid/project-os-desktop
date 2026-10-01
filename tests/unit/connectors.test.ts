@@ -409,7 +409,7 @@ describe('limite d’écriture (NOUVEAU-J-8)', () => {
     const one = [item({ title: 'Nouvelle A' })];
     expect(planSheetSync(input({ first: true, config: cfg, table: t, items: one })).problems).toEqual([]);
     const two = [...one, item({ title: 'Nouvelle B' })];
-    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: two })).problems).toEqual(['Le fichier réécrit compterait 5001 lignes : la limite est de 5000.']);
+    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: two })).problems).toEqual(['Le fichier réécrit compterait 5\u202f001 lignes : la limite est de 5\u202f000.']);
   });
 });
 

@@ -7,12 +7,12 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
-import { CONNECTOR_DEFAULT_SHEET, CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
+import { CONNECTOR_DEFAULT_SHEET, CONNECTOR_MAX_BYTES, CONNECTOR_MAX_ROWS } from '../../../core/contracts/api/connectors';
 import { IMPORT_MAX_XLSX_PART_BYTES, type ImportDelimiter } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
 import { CsvVerbatim, readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
-import { editSheetXml, headerStart, minimalWorkbook, requestRecalcOnLoad, sheetHasFormula, type SheetPart, type SheetTable, type XlsxSheetEdits } from '../../../core/connectors';
+import { countText, editSheetXml, headerStart, minimalWorkbook, requestRecalcOnLoad, sheetHasFormula, type SheetPart, type SheetTable, type XlsxSheetEdits } from '../../../core/connectors';
 import { dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, parseCsv, readSheet, sharedStrings, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
@@ -84,15 +84,21 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
 }
 
 /**
- * Borne de lecture d'un tableur d'échange (EC-58) : 100 000 enregistrements (lignes vides et titre compris). Au-delà, le
- * fichier est refusé avec un message, jamais lu en partie ni en entier (un fichier de 10 Mo peut compter des millions de
- * lignes). S'y ajoutent les bornes de la lecture commune : 500 colonnes (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules
- * (`TABLE_MAX_CELLS`) et, pour un classeur, 2 000 000 de cellules rendues par feuille. Choix réversible, à revoir.
+ * Borne de lecture d'un tableur d'échange (EC-58, MC18-M-2), liée à la limite de la synchronisation
+ * (`CONNECTOR_MAX_ROWS`, 5 000 lignes de données) comme l'import : 2 × (5 000 + 1) = 10 002 enregistrements, lignes
+ * vides et titre compris. Au-delà, le fichier est refusé avant toute analyse complète : CSV, lecture arrêtée à la borne ;
+ * classeur, texte de la feuille coupé avant l'analyse XML (`readSheet(…, { maxRows })`, MC18-M-1). Le fichier lui-même
+ * est lu (au plus 10 Mo, décompressé au plus 256 Mo), jamais analysé en entier ni modifié. S'y ajoutent les bornes de la
+ * lecture commune : 500 colonnes (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules (`TABLE_MAX_CELLS`) et 2 000 000 de
+ * cellules rendues par feuille de classeur. Choix réversible, à revoir.
  */
-export const EXCHANGE_MAX_RECORDS = 100_000;
+export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
 
 const tooManyRecords = () =>
-  new PosError('VALIDATION', `Le fichier compte plus de ${EXCHANGE_MAX_RECORDS.toLocaleString('fr-FR')} lignes : c’est la limite d’un connecteur par fichier. Découpez-le en plusieurs fichiers. Rien n’a été lu ni modifié.`);
+  new PosError(
+    'VALIDATION',
+    `Le fichier compte plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes (lignes vides comprises) : il n’est pas analysé, car une connexion synchronise au plus ${countText(CONNECTOR_MAX_ROWS)} lignes. Découpez-le en fichiers de ${countText(CONNECTOR_MAX_ROWS)} lignes au plus. Rien n’a été modifié.`,
+  );
 
 /**
  * Tableur d'échange. CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
@@ -184,8 +190,10 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     const strings = part('xl/sharedStrings.xml', true);
     const styles = part('xl/styles.xml', true);
     const dates = styles ? dateStyles(styles) : new Set<number>();
-    const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904);
-    if (parsed.records.length > EXCHANGE_MAX_RECORDS) throw tooManyRecords();
+    // Feuille coupée avant l'analyse XML (MC18-M-1) : un classeur de quelques Ko à des millions de lignes est refusé
+    // sans construire son arbre.
+    const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904, { maxRows: EXCHANGE_MAX_RECORDS });
+    if (parsed.truncated) throw tooManyRecords();
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des
     // enregistrements (une colonne ajoutée prend la première colonne libre, NOUVEAU-D-11).
     for (const r of parsed.records) while (r.cells.length && r.cells[r.cells.length - 1] === '') r.cells.pop();
