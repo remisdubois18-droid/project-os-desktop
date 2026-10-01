@@ -724,3 +724,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   propre, même confirmé ; tests ; note d'usage complétée ; motif inexact du journal corrigé. R-8 (coordination), R-9 :
   notés.
 - 2026-10-01T15:16Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés vers le dossier temporaire de la session (Tests  2334 passed | 30 skipped (2364) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun).
+- 2026-10-01T15:16Z — **check-overlaps après poussée** sur la tête distante `6a3d909` (fusion de la coordination `1fbe638`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
