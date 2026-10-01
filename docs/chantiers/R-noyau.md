@@ -56,6 +56,7 @@ vérifié ».
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
+- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : demande R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - `docs/chantiers/R-noyau.md`
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
@@ -121,49 +122,39 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 
-## Proposition K-15 — enregistrer la décision d'une proposition prise au point (signature, avant écriture)
+## K-15 — décision d'une proposition prise au point, enregistrée par le noyau (écrite, révision 3)
 
-Statut : **proposée** (2026-10-01, chantier R ; révision 2 après MC16-K-5), à revoir par la coordination et K ; aucun
-code avant cette revue. Choix réversibles, à revoir.
+Statut : **écrite** (2026-10-01, chantier R ; révision 3 après MC17-R-5 et la réponse R-9, option a) ; branchement par K
+dans son fichier. Choix réversibles, à revoir.
 
-- **Forme** : méthode de **service** du noyau (`ProposalService`, `src/backend/modules/core/proposals.ts`), sans méthode
-  d'API ; appelée par le service de synchronisation de K dans son opération de réception. Elle remplace les deux
-  écritures directes de K (`UPDATE proposals`, `INSERT INTO events`, `sync/service.ts`, `alignReceivedDecision`).
-- **Signature** :
-  ```ts
-  /**
-   * K-15 : enregistre, telle que le point l'a prise, la décision d'une proposition que ce poste ne peut pas rejouer
-   * (proposition périmée ici), avec sa ligne d'historique ; aucun contenu n'est appliqué (ni objet créé ni modifié).
-   */
-  recordReplicatedDecision(params: {
-    id: string;                                  // proposition
-    status: 'accepted' | 'rejected';
-    decidedBy: { accountId: string | null; name: string };   // compte du point
-    decidedAt: string;                           // horodatage de l'opération du point (ISO)
-    pointOperationId: string;                    // opération du point (idempotence, donnée de l'événement)
-    decisionMode?: 'human' | 'policy';           // défaut 'human' ; 'policy' garde la décision d'une politique
-    decisionRef?: string | null;                 // référence de la politique (mode 'policy')
-    note?: string | null;
-    resultItemId?: string | null;                // objet visé s'il existe sur ce poste, sinon null
-  }): Proposal;
-  ```
-- **Règles** : une transaction (`session.tx`) ; proposition inconnue → `NOT_FOUND` ; déjà décidée par la **même**
-  opération du point → rendue telle quelle (rejeu répété) ; déjà décidée autrement → `CONFLICT` (K présente son
-  conflit) ; sinon `status`, `decided_at`, `decided_by`, `decision_note`, `decision_mode`, `decision_ref`,
-  `result_item_id` écrits, `decision_operation = NULL` (aucune opération locale).
-- **Historique (MC16-K-5)** : la ligne est écrite par le chemin normal du noyau, `session.record()` (écouteurs de
-  l'interface avertis), action `accepted` ou `rejected`, auteur « *nom* — décision reçue du point », horodatage du
-  point, données `{ note, receivedFromPoint: true, syncOperation: pointOperationId }`, corrélation = la proposition.
-  **Pas de renvoi au point** : la transaction a lieu dans l'opération de réception de K ; son crochet de capture la
-  reconnaît (`receivedFromPoint`, opération de réception) et ne la publie pas — règle déjà appliquée par K à ses
-  écritures de réception, **à confirmer par K**. **Besoin de contrat** : `session.record()` écrit aujourd'hui l'heure et
-  l'auteur locaux ; il faut une option `recordedAs?: { at: string; actorId: string | null; actorName: string }` dans
-  `RecordInput` (`src/backend/workspace/session.ts`, coordination) — demande R-9.
-- **Retour à « en attente »** (`sync/service.ts:1024`) : méthode sœur `resetReplicatedDecision({ id, pointOperationId })`,
-  même idempotence, ligne d'historique « remise en attente (point) », si K la souhaite.
-- **Tests prévus** (R) : idempotence, conflit, aucun objet créé ni modifié, colonnes et ligne d'historique écrites,
-  écouteurs avertis, mode `policy` conservé ; K remplace ses écritures par ces appels et rejoue ses tests de
-  synchronisation (aucun renvoi au point).
+- **Forme** : méthodes de **service** du noyau (`ProposalService`, `src/backend/modules/core/proposals.ts`), sans
+  méthode d'API, appelées par la synchronisation de K dans son opération de réception. Elles remplacent les écritures
+  directes de K dans `src/backend/modules/sync/service.ts`, méthode `alignReceivedDecision` (lignes 1024 à 1087 à la
+  fusion `6221106` : `UPDATE proposals` l. 1049 et 1062, `INSERT INTO events` l. 1071) — **remplacement à faire par K**.
+- **`recordReplicatedDecision(params: ReplicatedDecision): ReplicatedDecisionResult`**, `ReplicatedDecision` =
+  `{ id, status: 'accepted' | 'rejected', decidedBy: { accountId, name }, decidedAt, pointOperationId, decisionMode?,
+  decisionRef?, note?, resultItemId? }`, résultat `{ proposal, previous, changed }`.
+- **Règles (MC17-R-5)** : une transaction ; proposition inconnue → `NOT_FOUND` ; **idempotence sur l'opération du
+  point** : `decision_operation` = `pointOperationId` et même statut → rien n'est écrit (`changed: false`) ;
+  **une décision locale contraire est remplacée** (« acceptée ici, rejetée au point » : la décision du point fait foi),
+  **jamais de `CONFLICT`**, et l'état local d'avant est rendu (`previous` : statut, date, auteur, objet, mode, opération)
+  pour que K le présente ; colonnes écrites : `status`, `decided_at`, `decided_by`, `decision_note`, `result_item_id`
+  (acceptation seulement), `decision_mode`, `decision_ref` (mode `policy` seulement), `decision_operation` =
+  `pointOperationId`. Aucun contenu appliqué (ni objet créé ni modifié ; un objet déjà créé ici est gardé).
+- **Historique** : `session.record()` (écouteurs avertis), action cohérente avec le noyau : `accepted`, `rejected`, ou
+  `policy_applied` en mode `policy` ; heure et auteur du point par `recordedAs` (R-9), auteur « *nom* — décision reçue
+  du point » ; données `{ note, receivedFromPoint: true, syncOperation, replaced? (statut local remplacé), mode/policy? }` ;
+  corrélation = la proposition. **Pas de renvoi au point** : appel dans l'opération de réception de K, même crochet de
+  capture que ses autres écritures de réception — **à confirmer par K** en rejouant ses tests de synchronisation.
+- **`resetReplicatedDecision({ id, pointOperationId, decidedBy, at })`** : remise « en attente » (chemin de K « rejetée
+  ici, acceptée au point » avant rejeu), colonnes de décision effacées, action `reset_from_point`, idempotente (déjà en
+  attente : rien), rend `previous`.
+- **`RecordInput.recordedAs?`** (`src/backend/workspace/session.ts`, ajout seul autorisé par R-9) : absent, heure et
+  auteur du poste (comportement inchangé).
+- **Vérifié** : `tests/integration/proposals-point-decision.test.ts` (6 tests : colonnes, heure et auteur du point,
+  aucun objet, écouteurs ; idempotence ; décision contraire remplacée sans `CONFLICT`, `previous` rendu ; mode
+  `policy_applied` ; remise en attente tracée et idempotente puis acceptation, `NOT_FOUND` ; sans `recordedAs`, auteur
+  local). **Non vérifié** : branchement dans `sync/service.ts` (fichier de K).
 
 ## Demandes au coordinateur
 
@@ -338,7 +329,7 @@ code avant cette revue. Choix réversibles, à revoir.
 - Historique des réponses : aucune
 
 ### R-9 — Option `recordedAs` de `session.record()` (K-15, MC16-K-5)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01 (heure réelle au journal)
@@ -351,8 +342,28 @@ code avant cette revue. Choix réversibles, à revoir.
   `session.record()` (comme K aujourd'hui), ou dater la ligne de l'heure locale (inexact).
 - Options : (a) l'option ci-dessus (recommandé) ; (b) heure et auteur locaux, ceux du point en données ; (c) écriture
   directe dans `events` par R (écouteurs non avertis).
-- Bloqué : l'écriture de `recordReplicatedDecision` (après la revue de la proposition).
-- Peut continuer : tout le reste.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : option (a), LIV-20261001-1200-R (2026-10-01T11:48Z) : ajout seul de `recordedAs?` à `RecordInput`,
+  comportement inchangé sans l'option, écouteurs avertis, testé. Fait (voir K-15).
+- Historique des réponses : LIV-20261001-1200-R, option (a).
+
+### R-10 — Registre : `proposals.ts` et `session.ts` dans CH-40 (K-15, contrôle des chevauchements)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T12:05Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination ajoute-t-elle `src/backend/modules/core/proposals.ts` (méthodes K-15 seulement) et
+  `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`) à la liste de CH-40 dans
+  `REGISTRE_RESPONSABILITES.md` ? »
+- Contexte : modifications autorisées par LIV-20261001-1200-R (R-9, option a). `check-overlaps --chantier R` : avec ces
+  fichiers dans la fiche, « Bloquants déjà connus (2) » (régression de CH-19 sur `proposals.ts`) ; sans eux,
+  « Bloquants nouveaux (2) » (`HORS_ATTRIBUTION`). Seul le registre (coordination) lève le verdict. Choix réversible, à
+  revoir : fichiers gardés dans la fiche.
+- Options : (a) ajout à CH-40 (recommandé) ; (b) nouvelle entrée du registre pour K-15.
+- Bloqué : verdict vert de `check-overlaps --chantier R`.
+- Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
@@ -641,3 +652,21 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   (`recordedAs`). EC-57, EC-58 : non touchés.
 - 2026-10-01T10:11Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2230 passed | 29 skipped (2259) ; e2e 91 passed (5.9m) ; chevauchements statiques : aucun).
 - 2026-10-01T10:11Z — **check-overlaps après poussée** sur la tête distante `c9bbdd7` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
+- 2026-10-01T11:48Z — **LIV-20261001-1200-R reçu** ; assemblage `6221106` fusionné ; R-9 répondue (option a).
+- 2026-10-01T11:55Z — **K-15** écrite (section K-15, révision 3) : `recordedAs?` dans `RecordInput` (ajout seul),
+  `recordReplicatedDecision` et `resetReplicatedDecision` ; décision locale contraire remplacée et rendue, idempotence
+  sur `decision_operation`, `policy_applied` ; 6 tests d'intégration. Branchement : à faire par K.
+  **EC-58 (MC17-EC58-1)** : CSV lu par `readTable(texte, séparateur, { maxRecords })`, borne `CSV_MAX_RECORDS` =
+  2 × (5 000 + 1) = **10 002 enregistrements, lignes vides comprises** (choix réversible, à revoir : 5 000 lignes suivies
+  de plus de 5 001 lignes vides sont refusées) ; refus `refused` avant le plan et l'aperçu, seul problème : « Le fichier
+  contient plus de 5000 lignes : la limite est de 5000 par import (lecture arrêtée après 10002 lignes du fichier) » ou
+  « (N lignes de données) » ; même borne et même refus pour une feuille XLSX (« La feuille « X » … ») — la feuille est
+  lue entière par `readSheet` (plafond de cellules existant ; `xlsx.ts` est à la coordination), seule la table est
+  bornée. Test `tests/integration/imports-bornes-csv.test.ts` : CSV de 9,5 Mo d'une colonne (4 750 000 lignes) refusé en
+  moins de 3 s, exécution refusée ; 5 000 lignes acceptées, 5 001 refusées ; lignes vides au-delà de la borne ; XLSX de
+  5 001 lignes refusé, 5 000 acceptées. Mutation (lecture sans `maxRecords`) : **détectée** (2 tests en échec).
+  **MC17-R-2** : « `${where} sans nom.` » (identifiant cité coupé à 40 caractères) ; **MC17-R-3** : un message par champ
+  du projet (« Projet, champ Name », « Projet, champ Title ») ; mutations (ancien code) : **détectées**. **MC17-R-6** :
+  titre du test corrigé (« environ 11,6 Mo »). MC17-R-4 : information, rien à faire. `src/core/imports/csv.ts` non touché.
+- 2026-10-01T12:04Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2278 passed | 30 skipped (2308) ; e2e 93 passed (6.2m) ; chevauchements statiques : aucun). Fusion ensuite de la coordination `f57eb75` (`LIVRAISONS.md` seul).
+- 2026-10-01T12:05Z — **check-overlaps après poussée** sur la tête distante `5b21039` : sortie 1, Verdict : chevauchement à résoudre ; Bloquants nouveaux (0) ; Bloquants déjà connus (2) : régression de CH-19 sur `src/backend/modules/core/proposals.ts` (fichier K-15 autorisé par LIV-20261001-1200-R, absent de CH-40) ; À examiner par la revue (7). Sans ce fichier dans la fiche : Bloquants nouveaux (2, `HORS_ATTRIBUTION`, tête `3d82003`). Levée par le registre seul : demande R-10.
