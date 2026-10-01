@@ -239,7 +239,10 @@ Format du protocole `docs/coordination/README.md`.
   refusé ; cible retirée si la construction échoue ; tests), MC18-O-4 (`COM0`, `LPT0` refusés ; page de Microsoft non
   relue ici, réseau refusé : choix réversible), MC18-O-5 (ADR-O8 à jour). MC18-O-2 : gardé tel quel (limite écrite dans
   l'ADR-O8). Consigne 6 (`HOME`, `XDG_*` des parcours Electron) : aucun essai Electron hors de l'e2e de la
-  coordination dans ce tour.
+  coordination dans ce tour. Vérifié à 13:37Z (`date -u`) sur `dc65187` + O, depuis un clone placé sous `/tmp`, avec
+  `HOME` et `XDG_*` redirigés vers un dossier temporaire : `npm run verify` **vert** (208 fichiers, 2 311 réussis,
+  30 ignorés ; e2e 94 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de
+  connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
