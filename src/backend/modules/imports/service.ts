@@ -246,7 +246,7 @@ export class ImportService {
       return {
         refused: true,
         table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
-        problems: [`Ce fichier contient plus de ${IMPORT_MAX_ROWS} lignes dans la table « ${sheet} » : la limite est de ${IMPORT_MAX_ROWS} par import (lecture arrêtée).`],
+        problems: [`Ce fichier contient plus de ${IMPORT_MAX_ROWS} lignes dans la table « ${sheet} » : la limite est de ${IMPORT_MAX_ROWS} par import (lecture arrêtée après ${table.rows.length} lignes).`],
         source: { format, ...base, sheets: TABLES, sheet },
       };
     }
