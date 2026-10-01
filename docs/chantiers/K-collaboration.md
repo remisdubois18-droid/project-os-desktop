@@ -405,7 +405,7 @@ des responsables, en lecture seule.
 
 ### K-17 — Export `.vsdx` du graphe des dépendances : masquer les objets illisibles avant d'écrire le fichier (MC19-K-8)
 
-- Statut : en attente d'une réponse
+- Statut : **close** (LIV-20261001-1650-K)
 - Répondant attendu : coordination (`src/backend/modules/portfolio/export-vsdx.ts`, fichier de la coordination)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK15 — 2026-10-01
@@ -418,11 +418,11 @@ des responsables, en lecture seule.
   `src/backend/modules/access/service.ts`) ; testé pour `portfolio.dependencies`.
 - Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
 
 ### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
 
-- Statut : en attente d'une réponse
+- Statut : **répondue** (LIV-20261001-0230-K, moment C MC15)
 - Répondant attendu : coordination (dispatcher, `src/backend/api/**`, et `ReplicationDeclaration`/`ReplayRequest` dans `src/backend/modules/types.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
@@ -437,7 +437,7 @@ des responsables, en lecture seule.
 - Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
   n'offrir que « prendre acte ».
 - Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (b) gardée (limite écrite) ; option (a) devenue l'écart EC-56 de la coordination, à employer quand il sera livré.
 
 ### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
 
@@ -1287,16 +1287,26 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   point, et le motif « droit retiré » par le poste. Écart de statut comparé au dernier statut connu du point (noté à
   chaque transition reçue, ou constaté par un conflit) : l'alerte s'éteint quand le point rejoint ce poste. « Garder la
   mienne » d'un statut déjà atteint envoie le passage avec un commentaire (celui de l'opération d'origine, sinon un texte
-  d'arbitrage) ; « le point n'admet pas ce passage » seulement pour une transition non prévue (pas un commentaire
-  manquant). Reprise d'une opération du point déjà enregistrée : rien d'ajouté. Limite : messages avec la clé du statut,
-  pas son libellé.
+  d'arbitrage) ; le passage est évalué sur ce poste comme au point (transition prévue, ses conditions sur les valeurs
+  actuelles, règles du type, MC21-K-3) : non permis → refus des faits, rien renvoyé. Reprise d'une opération du point
+  déjà enregistrée : rien d'ajouté. Messages avec les libellés des statuts (MC20-K-3, MC21-K-5).
 - **Graphe des dépendances (MC19-K-8, choix de la coordination, réversible)** : en mode équipe, un objet d'un projet que
   le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
-  « projet non accessible », conflits neutres) par le filtre des résultats ; l'export `.vsdx` attend l'appel de la
-  méthode de masquage de K dans le fichier de la coordination (demande K-17).
-- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
-  des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
-  au point seul (rien à écrire ici).
+  « projet non accessible », conflits neutres ; statut du projet et indicateur « supprimé » neutres, prédicat
+  `isMaskedEnd` pour l'onglet et l'export, MC20-K-2) par le filtre des résultats ; l'export `.vsdx` lit les dépendances
+  par un appel imbriqué de l'API, donc masqué de même (K-17 close). **Règle de la coordination, forme définitive (MC24-K-1,
+  LIV-20261001-2130-K, choix réversible ; remplace celles de MC21 et MC23)** : une extrémité est en clair seulement si
+  (a) le compte peut lire **cet objet** (décision de `items.get`), ou (b) le compte peut lire **le projet de l'objet**
+  (décision de `projects.get`), ou (c) le compte a « Lire les dépendances » attribué **sans condition** et **sur ce
+  projet précisément** (portée de projet). La règle ne dépend pas du projet demandé : l'onglet d'un projet et le
+  portefeuille entier masquent les mêmes objets. Testé (réponse et fichier) : une permission sur tout l'espace (KL6,
+  KM2, KM2s), une permission sous condition (KN6, KN6c, KN4), la lecture d'un type ou d'un objet (KM3, KM3t, KN7, KN1)
+  ne lèvent pas le masque des autres objets ; ce sont les cas essayés, pas une preuve de toutes les combinaisons.
+  Limites : sur un lien à extrémité masquée restent les identifiants opaques (objet, projet, projet du lien), la date
+  de création du lien, l'indicateur « entre projets », le nombre et le genre des conflits (contrat de la coordination, non affichés, MC21-K-4, MC23-K-4).
+- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3, MC21-K-3)** : passage évalué comme au point (workflow,
+  conditions, règles) ; non permis → refus des faits (« … le point n'admet pas ce passage depuis « X » : <raison>. Prenez
+  acte, ou gardez celle du point. ») ; permis → envoyé au point seul, avec un commentaire (rien à écrire ici).
 - **Objet du point absent, supprimé puis restauré au point (MC18-K-4)** : repère propre au poste, le conflit d'origine
   n'est jamais réécrit ; restauré au point, l'objet est de nouveau dit absent tant qu'il manque.
 - **Refus d'une décision de proposition (MC17-K-1, MC17-K-2)** : un refus « transition bloquée » d'une acceptation
@@ -2997,3 +3007,264 @@ cette fiche. Aucune migration.
 réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte
 (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules
 en attente du lot de contrat.
+
+### 2026-10-01T16:50Z — LIV-20261001-1650-K reçu (intégré dans `d0d6e65`, levée sous réserves ; K-17 close ; relance LK16 : MC20-K-2, K-3, MC20-COORD-3, -5, -6)
+
+### 2026-10-01T17:10Z — LIV-20261001-1650-K : compte rendu (relance LK16)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC20-K-2** : extrémité masquée sans statut du projet ni indicateur « supprimé » (valeurs neutres) ; prédicat
+  `isMaskedEnd(end)` exporté (`src/core/access/masking.ts`) pour l'onglet et l'export (coordination) ; test unitaire
+  `access-masking.test.ts`. Limite : identifiants opaques gardés.
+- **MC20-COORD-3** : le catalogue dit que l'export exige aussi « Lire les dépendances » (commentaire et libellé de la
+  capacité : « Exporter le graphe des dépendances (exige aussi « Lire les dépendances ») »).
+- **MC20-COORD-5 (choix réversible, à revoir)** : projet lisible pour le masque = « Lire un projet », ou lecture plus
+  étroite dans le projet (règle de la liste des projets), ou lecture des dépendances de ce projet ; test (Max, groupe
+  portefeuille sur Alpha : objets d'Alpha visibles, ceux de Beta masqués).
+- **MC20-K-3** : libellés des statuts dans les messages de conflit (« Abandonnée », « Prise ») ; « passage non prévu »
+  distingué par le workflow de l'objet (`declaredPassage`), plus par le mot « commentaire » du refus.
+- **MC20-COORD-6** : commentaire de `maskDependencies` à jour ; K-17 close, K-16 répondue (fiche).
+- MC20-K-4 : rien à faire (choix de la coordination).
+
+**Mutations (LK16, `$SP/mut-lk16.py`)** : 5 sur 5 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (16:56Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (16:56Z → 17:08Z) : **exit 0** ; vitest **213 fichiers réussis, 1 ignoré ; 2351 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/core/access/catalog.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `tests/unit/access-masking.test.ts` (nouveau),
+`tests/integration/access-portfolio-export.test.ts`, `tests/integration/sync-conflicts.test.ts`, cette fiche. Aucune
+migration.
+
+**Reste, limites** : identifiants opaques dans le graphe masqué ; l'onglet (bouton, statut d'une extrémité masquée) est à
+la coordination avec `isMaskedEnd` ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent
+d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive
+[H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T18:35Z — LIV-20261001-1835-K reçu (LK16 non intégrée, bloquant MC21-K-1 ; règle de masquage de la coordination ; relance LK17 : MC21-K-1 à K-7)
+
+### 2026-10-01T18:52Z — LIV-20261001-1835-K : compte rendu (relance LK17)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC21-K-1 (bloquant) et MC21-K-2 (règle de la coordination)** : masque décidé **par extrémité** : en clair seulement
+  si le compte peut lire cet objet (`items.get`), ou si l'objet est du projet demandé et que le compte lit les
+  dépendances de ce projet ; clause `readsWithin` retirée. Tests (réponse **et** fichier `.vsdx`) : KM3 (lecture d'un
+  seul objet de Beta : cet objet en clair, les autres masqués), KM3t (lecture du type « décision » de Beta : les actions
+  masquées), KM2 (dépendances de tout l'espace, lecture d'Alpha : Beta et Gamma masqués dans le portefeuille), et le
+  cas MC20-COORD-5 gardé (dépendances d'Alpha seules : Alpha en clair).
+- **MC21-K-3 (réserve)** : « Garder la mienne » évalue le passage comme le point (`passageCheck` : transition prévue,
+  conditions sur les valeurs actuelles, règles du type) ; non permis → refus `VALIDATION` des faits, rien renvoyé.
+  Test KS1 (« Le champ « Décideur » doit être renseigné. » ; synchronisation suivante : rien envoyé ni refusé).
+- **MC21-K-4** : genre du conflit d'un lien masqué : limite écrite (contrat de la coordination, non affiché).
+- **MC21-K-5** : libellés des statuts aussi dans `authority.ts` ; deux lignes de la fiche mises à jour.
+- **MC21-K-6** : aide de l'aperçu des droits réécrite selon la règle de masquage.
+- **MC21-K-7** : tests de l'homonyme (prédicat), de la règle (KM2, KM3, KM3t) et du libellé (KS3).
+
+**Mutations (LK17, `$SP/mut-lk17.py`)** : 7 sur 7 détectées (dont la clause `readsWithin` remise, et la lecture des
+dépendances de l'espace comptée pour tous les projets).
+
+**Vérifications** : `check-overlaps --chantier K` (18:41Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (18:41Z → 18:50Z) : **exit 0** ; vitest **214 fichiers réussis, 1 ignoré ; 2366 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+`tests/unit/access-masking.test.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/integration/sync-conflicts.test.ts`, cette fiche (plus les fichiers de LK16, non intégrés). Aucune migration.
+
+**Reste, limites** : identifiants opaques et genre de conflit sur un lien masqué ; écart de statut non réalignable ici
+(dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de
+partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du
+lot de contrat.
+
+### 2026-10-01T20:16Z — LIV-20261001-2015-K reçu (LK17 non intégrée, MC23-K-1 ; règle de masquage corrigée par la coordination ; relance LK18)
+
+### 2026-10-01T20:34Z — LIV-20261001-2015-K : compte rendu (relance LK18)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC23-K-1 (règle corrigée par la coordination, choix réversible)** : une extrémité est en clair seulement si (a) le
+  compte peut lire cet objet (`items.get`), ou (b) l'objet est du projet demandé **et** le compte lit ce projet
+  (`projects.get`) ou a « Lire les dépendances » attribué **sur ce projet précisément** (portée de projet ; décision
+  accordée **et** détention par une attribution de portée « projet » sur ce projet). Une attribution sur tout l'espace
+  ne lève plus le masque (`access/service.ts`, `readsProjectDependencies`) ; aide de l'aperçu des droits
+  réécrite. **Rectificatif (MC24-K-1)** : inexact pour une permission **sous condition** sur le projet demandé (essais
+  KN6, KN6c, KN4 du relecteur) ; corrigé par LK19. Tests (réponse **et** fichier `.vsdx`) : **KL6** (Max, portefeuille sur l'espace et lecture d'Alpha, onglet
+  et export de Beta : Beta et Gamma masqués, page sans le nom de Beta), **KM2s** (portefeuille entier, Beta clôturé,
+  `includeClosed` : tout hors d'Alpha masqué, auteur « — » sur les 2 liens à aval masqué), clause « lit ce projet »
+  (`projects.get` sur Beta sans lecture de ses objets : Beta en clair dans son onglet, Gamma masqué). KM4 /
+  MC20-COORD-5 (portefeuille attribué sur Alpha) toujours tenu.
+- **MC23-K-3** : `tests/unit/sync-passage.test.ts` : méthode d'essai (règle « responsable si en cours » rendue
+  bloquante) : passage vers « En cours » sans responsable non permis, avec le message de la règle ; permis avec un
+  responsable ou vers « Terminée » ; méthode fournie (alerte seule) : permis.
+- **MC23-K-4** : limites de la fiche complétées (date de création du lien, « entre projets », projet du lien, nombre
+  et genre des conflits).
+- **MC23-K-2** : rien à faire (délivrance).
+
+**Mutations (LK18)** : 6 sur 6 détectées. Script joint ci-dessous (les scripts `$SP/mut-lk7.py` à `mut-lk17.py` cités
+plus haut ne sont pas joints : ils sont restés dans un dossier temporaire de session, perdu ; ne plus les tenir pour
+preuve).
+
+```python
+#!/usr/bin/env python3
+# Mutations à la main de LK18 : chaque mutation est appliquée, les tests visés sont lancés, le fichier est rétabli.
+import os, subprocess, tempfile, sys
+ROOT = '/home/user/project-os-desktop'
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+MUTS = [
+  ('M7 passageCheck sans les règles du type', SYN,
+   "if (rules.length) return { allowed: false", "if (false) return { allowed: false", ['tests/unit/sync-passage.test.ts']),
+  ('M8 attribution sur l’espace acceptée pour (b)', ACC,
+   "h.scope.kind === 'project' && h.scope.projectId === projectId && selectorCovers", "selectorCovers", [EXP]),
+  ('M9 règle de LK17 (décision seule pour (b))', ACC,
+   "this.readsProjectDependencies(account, overview.projectId)", "this.decideFor('portfolio.dependencies', { projectId: overview.projectId }, account).allowed", [EXP]),
+  ('M10 (b) sans la condition « projet demandé »', ACC,
+   "(readsDependencies && end.projectId === overview.projectId)", "readsDependencies", [EXP]),
+  ('M11 (b) toujours vraie pour le projet demandé', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "return true;", [EXP]),
+  ('M12 clause projects.get retirée', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "", [EXP, 'tests/integration/access-phase-roles.test.ts']),
+]
+env = dict(os.environ)
+t = tempfile.mkdtemp()
+env.update(HOME=t, XDG_CONFIG_HOME=t+'/c', XDG_CACHE_HOME=t+'/k', XDG_DATA_HOME=t+'/d', TMPDIR=t, npm_config_cache=t+'/n')
+bad = 0
+for name, f, old, new, tests in MUTS:
+    p = os.path.join(ROOT, f); src = open(p).read()
+    if src.count(old) != 1: print(f'{name}: motif introuvable'); bad += 1; continue
+    open(p, 'w').write(src.replace(old, new))
+    try:
+        r = subprocess.run(['npx', 'vitest', 'run', *tests], cwd=ROOT, env=env, capture_output=True, text=True)
+    finally:
+        open(p, 'w').write(src)
+    print(f"{name}: {'détectée' if r.returncode != 0 else 'NON détectée'}", flush=True)
+sys.exit(bad)
+```
+
+Sortie : M7 à M12 « détectée » (M12, clause `projects.get` retirée, d'abord non détectée : test « clause (b) par
+« Lire un projet » » ajouté, puis détectée).
+
+**Vérifications** : `check-overlaps --chantier K` (20:21:54Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`, `XDG_*`, `TMPDIR` et
+`npm_config_cache` redirigés (20:21:37Z → 20:33:42Z) : **exit 0** ; vitest **217 fichiers réussis, 1 ignoré ; 2384
+tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/unit/sync-passage.test.ts` (nouveau), cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T21:30Z — LIV-20261001-2130-K reçu (LK18 non intégrée, bloquant MC24-K-1 ; règle de masquage, forme définitive ; relance LK19 ; assemblage c194e8b fusionné)
+
+### 2026-10-01T21:44Z — LIV-20261001-2130-K : compte rendu (relance LK19)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC24-K-1 (bloquant), règle de masquage, forme définitive** : une extrémité est en clair seulement si (a) le compte
+  lit cet objet (`items.get`), ou (b) le projet de l'objet (`projects.get`), ou (c) a « Lire les dépendances »
+  attribué **sans condition** sur ce projet précisément (`h.rule === null`, portée de projet). La règle ne dépend plus
+  du projet demandé (décision mémorisée par projet). Aide de l'aperçu des droits réécrite. Tests (onglet de Beta **et**
+  portefeuille entier, réponse **et** fichier `.vsdx`) : **KN6** (lecture de Beta sous « titre = @moi » : seul l'objet
+  « Max » en clair), **KN6c** (« toutes les capacités » sous condition : tout Beta masqué), **KN4** (groupe portefeuille
+  sous condition : tout Beta masqué), témoin (c) sans condition (tout Beta en clair). KM4 / MC20-COORD-5 tenu par (c) ;
+  KL6, KM2, KM2s, KM3, KM3t tenus ; « clause (b) » : le portefeuille entier montre les mêmes objets que l'onglet.
+- **MC24-K-2** : onglet de Beta et portefeuille pour un compte qui lit le type « décision » de Beta (KN7 : seule la
+  décision en clair) ou un seul objet de Beta (KN1 : seul cet objet) ; le retour de `readsWithin` est détecté (M3).
+- **MC24-K-3** : script de mutations ci-dessous : racine en argument, worktree jetable de `HEAD` dans un dossier
+  temporaire privé (`$TMPDIR`, mode 700, retiré à la fin), « détectée » seulement si un test échoue (rapport JSON de
+  vitest), sinon « erreur » ou « NON détectée ».
+- **Fiche** : règle définitive écrite (« cas essayés, pas une preuve de toutes les combinaisons ») ; rectificatif du
+  compte rendu LK18 (« ne lève plus jamais le masque » : inexact pour une permission sous condition).
+- **MC24-K-4** : sans objet avec la forme définitive (même masque dans l'onglet et le portefeuille, testé).
+
+**Mutations (LK19)** : **8 sur 8 détectées**, chacune par des tests en échec nommés : M1 (forme de LK18 : permission
+sous condition comptée) → KN6, KN6c, KN4 ; M2 (dépendance au projet demandé) → « clause (b) », portefeuille ; M3
+(`readsWithin`) → KM3, KN1, KN7… ; M4 (permission sur l'espace) → 10 tests ; M5 (`projects.get`) → « clause (b) » ;
+M6 (`items.get`) → KM3, KN6… ; M7, M8 (`passageCheck`) → `sync-passage`.
+
+```python
+#!/usr/bin/env python3
+"""Mutations à la main de K (LK19). Usage : python3 mut-lk19.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR), jamais dans le dépôt
+donné. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+MUTS = [
+  ('M1 permission sous condition comptée pour (c) (forme de LK18)', ACC, 'h.rule === null && ', '', [EXP]),
+  ('M2 (b), (c) limitées au projet demandé (forme de LK18)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || (end.projectId === overview.projectId && readsProject(end.projectId)),', [EXP]),
+  ('M3 readsWithin remis dans (b)', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;",
+   "if (this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId)) return true;", [EXP]),
+  ('M4 permission sur l’espace acceptée pour (c)', ACC, "h.scope.kind === 'project' && h.scope.projectId === projectId && ", '', [EXP]),
+  ('M5 clause projects.get retirée', ACC, "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", '', [EXP]),
+  ('M6 clause items.get retirée', ACC,
+   "(end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),",
+   "(end) => void itemsGet || readsProject(end.projectId),", [EXP]),
+  ('M7 passageCheck sans les règles du type', SYN, 'if (rules.length) return { allowed: false', 'if (false) return { allowed: false', [PAS]),
+  ('M8 passageCheck : règles évaluées au statut d’origine', SYN,
+   'evaluateRules(type, { title: row.title, state: to, fields })', 'evaluateRules(type, { title: row.title, state: from, fields })', [PAS]),
+]
+
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ.get('TMPDIR') or None)
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for name, f, old, new, tests in MUTS:
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, 'report.json')
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"{name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur le commit `a29be4f`, arbre propre) : `check-overlaps --chantier K` (21:33:05Z) : sortie 2,
+0 bloquant, 3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify`
+avec `HOME`, `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés (21:33:16Z → 21:44:28Z) : **exit 0** ; vitest **217
+fichiers réussis, 1 ignoré ; 2393 tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
