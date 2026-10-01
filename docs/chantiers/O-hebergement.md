@@ -249,7 +249,10 @@ Format du protocole `docs/coordination/README.md`.
   Traités : MC19-O-1 (`COM0`, `LPT0` : refus gardé, nommé « par prudence » dans le script et l'ADR-O8), MC19-O-3 (`dist/`
   vide laissé après un échec : gardé, écrit dans l'ADR-O8), MC19-O-4 (inventaire avant/après du premier niveau du dépôt
   réel, de `src/` et de `scripts/`), MC19-O-2 (cas ajoutés : cible relative hors du dépôt factice, noms à caractère non
-  admis, cibles absolues au nom réservé), MC19-O-5 (point 10 de la recette Windows complété).
+  admis, cibles absolues au nom réservé), MC19-O-5 (point 10 de la recette Windows complété). Vérifié à 15:11Z
+  (`date -u`) sur `20825d9` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*` et `npm_config_cache` redirigés :
+  `npm run verify` **vert** (210 fichiers, 2 331 réussis, 30 ignorés ; e2e 95 réussis) ; `check-overlaps --chantier O` :
+  0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
