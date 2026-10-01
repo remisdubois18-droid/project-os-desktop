@@ -9,18 +9,19 @@ import { expect, test } from '@playwright/test';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { launch, sandbox, shot } from './app';
+import { testEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
 test('conflit de synchronisation présenté et arbitré dans l’application', async () => {
   const s = sandbox();
-  const mk = (name: string) =>
-    new BackendApp({ settingsDir: join(s.root, `reglages-${name}`), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: s.workspaces, defaultUserName: name, secrets: new MemorySecretStore() });
+  // Revue MC13-K-5 : applications créées par `env.makeApp` (recette Windows), dossiers dans le bac à sable.
+  const env = testEnv();
+  const mk = (name: string) => env.makeApp({ settingsDir: join(s.root, `reglages-${name}`), defaultWorkspacesDir: s.workspaces, defaultUserName: name, secrets: new MemorySecretStore() });
   const a = mk('Camille');
   await a.call('workspace.create', { directory: join(s.workspaces, 'A'), name: 'Équipe' });
   const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
@@ -75,5 +76,5 @@ test('conflit de synchronisation présenté et arbitré dans l’application', a
   await app.close();
   server.closeAllConnections?.();
   await new Promise<void>((r) => server.close(() => r()));
-  p.dispose();
+  env.cleanup();
 });
