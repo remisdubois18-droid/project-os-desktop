@@ -659,6 +659,33 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 - **Mise en œuvre** : les choix techniques réversibles des chantiers et de la coordination sont inscrits ci-dessous,
   section « Choix réversibles, à revoir ».
 
+### R-43 — Essai de sécurité X4-1 des extensions à code — **confirmé** (« je suis ta recommandation »)
+- **Question remontée** : la revue indépendante de X4 (`revues/2026-09-30-revue-independante-X4.md`) a laissé une réserve
+  ouverte, X4-1 (ligne « Droits du processus hôte » de `EXTENSIONS_CODE.md` §4) : prouver, par un essai hors du produit,
+  que le confinement que `src/main/extension-host/probe.ts` vérifie sur le vrai processus de rendu isolé fait bien
+  **refuser par le système** les actions interdites (lire un fichier de l'utilisateur, lire les réglages et le coffre des
+  secrets, ouvrir une connexion réseau directe, lancer un sous-processus). L'essai commandé le 2026-10-01 **n'a pas pu
+  être exécuté** : l'environnement Cloud de l'intervenant refuse la construction d'un bac à sable (rapport
+  `revues/2026-10-01-essai-X4-1.md`, sources versées). Deux voies possibles : (1) faire mener l'essai sur un poste de
+  recette Linux où la construction d'un bac à sable est autorisée, ou (2) décider que la preuve par les attributs du
+  noyau lus sur le vrai processus avant chaque exécution (`probe.ts`) suffit sous Linux.
+- **Recommandation de la coordination, présentée au propriétaire** : **voie (1)**, la plus prudente. Ne pas se contenter
+  de `probe.ts`. `probe.ts` lit bien les attributs du confinement sur le vrai processus avant chaque exécution et refuse
+  explicitement sans eux ; mais il **lit** l'état attendu, il ne **prouve pas** qu'une action interdite est effectivement
+  bloquée par le système (seul l'essai de bout en bout l'établit). La preuve empirique vaut la peine d'être faite une
+  fois, sur un poste autorisé, avec les sources déjà prêtes.
+- **Décision du propriétaire (2026-10-01, « je suis ta recommandation »)** : la coordination suit sa recommandation, soit
+  la **voie (1)**. **X4 reste « non fait »** et le **code d'extension reste non activé sous Windows et macOS** (échec
+  explicite) tant que l'essai X4-1 n'a pas été réellement mené sur un poste de recette Linux où la construction d'un bac
+  à sable est autorisée (commande de lancement en annexe de `revues/2026-10-01-essai-X4-1.md` ; sources sous
+  `revues/2026-10-01-essai-X4-1/`). La preuve de pleine fidélité (code natif dans le vrai processus) et Windows restent,
+  comme avant, du ressort de la recette Windows (revue X4, suites coordination du 2026-09-30).
+- **Portée** : décision de méthode de vérification, pas une fonction nouvelle ; rien n'est modifié dans le produit. Elle
+  **ne débloque pas** l'activation ; elle fixe ce qu'il faut encore faire pour lever la réserve X4-1.
+- **Suite** : la coordination transmet la décision au chantier N (responsable de X4 sous Linux) ; `EXTENSIONS_CODE.md` et
+  STATUS (UC-38) le disent. L'essai lui-même attend un poste de recette Linux autorisé (point ouvert, non technique au
+  sens de R-42 : il demande un poste, pas un choix réversible).
+
 ## Choix réversibles, à revoir (R-42)
 
 | Date | Choix | Auteur | Où |
