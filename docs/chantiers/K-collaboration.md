@@ -1253,13 +1253,23 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   avec un message exact (« Le workflow ne permet pas de revenir ici au statut du point… ») ; seul « prendre acte » reste.
 - **Objets du point absents d'un poste (MC16-K-8)** : dits à chaque synchronisation tant qu'ils manquent (« N objet(s) du
   point absent(s) de ce poste »), même après « prendre acte » ; à terme, recopier l'objet du point (non fait).
-- **Écriture directe dans `events` (MC16-K-5, choix provisoire de la coordination)** : `session.record()` n'est pas
-  employé dans `alignReceivedDecision` parce qu'il exige le contexte d'un appel en cours et prévient les écouteurs de la
-  session (crochet de capture, notifications) [H] : l'événement d'une décision **reçue** du point pourrait être capté
-  comme écriture de ce poste (sous l'opération `sync.syncNow`, méthode du poste dont le journal est effacé à la fin de
-  l'appel) sans garantie établie ; l'écriture directe garantit qu'il n'est jamais renvoyé au point. Ce que cela change :
-  aucun écouteur n'est prévenu de cette décision (rafraîchissement d'un écran ouvert à la prochaine lecture). À reprendre
-  dans la méthode du noyau de R (K-15).
+- **Écriture directe dans `events` (MC16-K-5, choix provisoire de la coordination ; texte corrigé MC17-K-5)** :
+  `session.record()` n'est pas employé dans `alignReceivedDecision` parce qu'il inscrit **l'acteur de la session** (le
+  compte choisi sur ce poste), alors que l'événement doit nommer le **décideur du point** (`op.accountId`, « … — décision
+  reçue du point ») ; il exige aussi d'être appelé dans une transaction (`session.ts`). La capture de l'événement au
+  journal de ce poste reste [H]. Ce que cela change : aucun écouteur n'est prévenu de cette décision (rafraîchissement
+  d'un écran ouvert à la prochaine lecture). La coordination a retenu l'option (a) de R-9 (`recordedAs`) : K emploiera la
+  méthode du noyau de R (K-15) dès son intégration ; signature réglée avec R dans sa fiche (une décision du point qui
+  remplace une décision locale contraire n'est pas refusée ; idempotence fondée sur l'identifiant d'opération du point).
+- **Refus d'une décision de proposition (MC17-K-1, MC17-K-2)** : un refus « transition bloquée » d'une acceptation
+  présente le statut réel (objet visé, statut accepté ici contre statut du point, projet) ; « garder celle du point »
+  réaligne ou, si le workflow l'interdit ici, refuse avec un message exact (jamais un « ok » sans effet). Une
+  acceptation hors ligne d'une proposition devenue périmée au point (encore en attente) présente son effet (valeurs
+  acceptées ici contre valeurs du point), son message d'origine gardé. Limite : le statut de la proposition reste
+  « acceptée » ici et « en attente » au point jusqu'à une décision prise au point (alors reçue et appliquée ici).
+- **Réponse du point illisible (MC17-K-3)** : dite avec sa cause (« Réponse du point illisible à l'envoi (…) : versions
+  différentes du point et de ce poste ? »), jamais « Synchronisation interrompue. » seule.
+- **Objet du point supprimé ensuite au point (MC17-K-4)** : n'est plus compté « absent de ce poste » (état concordant).
 - **Version du protocole (MC15-K-7)** : `project-os-sync/1` inchangé ; un conflit d'une sorte inconnue du poste est
   ignoré à l'analyse (refus et message gardés au journal), jamais une erreur qui interromprait la synchronisation.
   Choix réversible, à revoir (postes et point supposés de même version ; sinon version du protocole à augmenter).
@@ -2834,3 +2844,37 @@ ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; 
 C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T11:48Z — LIV-20261001-1200-K reçu (intégré dans `6221106`, levée sous réserves ; `shell.copySecret`, `shell.clearCopiedSecret` au catalogue ; relance LK13 : MC17-K-1 à K-5)
+
+### 2026-10-01T12:05Z — LIV-20261001-1200-K : compte rendu (relance LK13)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **Catalogue (demande de la coordination, P-8)** : `shell.copySecret` et `shell.clearCopiedSecret` toujours permises,
+  nature écriture, motif propre au presse-papiers du poste ; plafond des méthodes toujours permises relevé à 36
+  (`tests/unit/access.test.ts`).
+- **MC17-K-1 (réserve)** : refus « transition bloquée » d'une acceptation : conflit composé depuis la proposition (objet
+  visé, projet, statut accepté ici contre statut du point) ; « garder celle du point » réaligne ou refuse avec le
+  message du workflow (jamais « ok » sans effet). Refus « droit retiré » d'une décision : `entityKind: 'proposal'`,
+  projet de la proposition. Test de bout en bout TB1 (workflow différent au point, simulé par SQL au point).
+- **MC17-K-2** : acceptation hors ligne d'une proposition périmée au point : effet présenté (valeurs), message d'origine
+  « périmée » gardé ; « garder celle du point » réaligne. Limite écrite (statut de la proposition).
+- **MC17-K-3** : réponse du point illisible (envoi, réception) dite avec sa cause (`readPointResponse`) ; test par un
+  relais qui rend un conflit mal formé.
+- **MC17-K-4** : objet du point supprimé ensuite au point : plus compté absent (opération reçue tenue pour appliquée,
+  conflit clos) ; test (T3e).
+- **MC17-K-5** : fiche corrigée (raison réelle : `record()` inscrit le compte du poste ; transaction exigée) ; méthode
+  de R (option (a) de R-9, `recordedAs`) employée dès son intégration.
+
+**Mutations (LK13, `$SP/mut-lk13.py`)** : 8 sur 8 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (11:54Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` (11:54Z → 12:03Z) :
+**exit 0** ; vitest **201 fichiers réussis, 1 ignoré ; 2270 tests réussis, 30 ignorés** ; Playwright **93 réussis**.
+
+**Fichiers modifiés** : `src/core/access/catalog.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `tests/unit/access.test.ts`, `tests/integration/sync-conflicts.test.ts`, cette
+fiche. Aucune migration.
+
+**Reste, limites** : statut d'une proposition acceptée ici et en attente au point (jusqu'à la décision du point) ;
+objet du point absent d'un poste : dit, non recopié ; écritures directes dans `proposals`/`events` jusqu'à la méthode
+de R (K-15) ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun
+écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
