@@ -1,0 +1,45 @@
+/**
+ * QA-05, MC13-R-1 (lot R6 du chantier R) : un fichier refusé au chargement (octets nuls au motif ambigu : UTF-16 LE
+ * sans BOM à majorité cyrillique) ne montre à l'écran que le refus : ni encodage ni séparateur « détectés », ni résumé
+ * « N ligne(s) de données », ni invitation à associer une colonne. Garde de `npm run verify` (le test de Q est hors
+ * `verify`). UC-06.
+ */
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché', async () => {
+  const s = sandbox();
+  const file = join(s.root, 'cyrillique.txt');
+  writeFileSync(file, Buffer.from('Заголовок\tОтветственный\r\nЗадача первая\tИван Петров\r\nЗадача вторая\tМария\r\n', 'utf16le'));
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace refus');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace refus'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('radio', { name: /Nouveau projet/ }).check();
+  await page.getByLabel('Nom du nouveau projet').fill('Reprise refusée');
+  await page.getByLabel('Méthode').selectOption('builtin.simple');
+  await stubOpenDialog(app, file);
+  await page.getByRole('button', { name: 'Parcourir…' }).click();
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+
+  const summary = page.locator('.imports-source');
+  await expect(summary).toContainText('aucune ligne lue (voir le problème signalé)');
+  await expect(summary).not.toContainText(/\d+ ligne\(s\) de données/);
+  await expect(page.getByText(/octets nuls/).first()).toBeVisible();
+  await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
+  await expect(page.getByText('Associez une colonne au titre', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('Le fichier est vide', { exact: false })).toHaveCount(0);
+  // Sélecteurs laissés au choix de la personne, sans valeur donnée comme détectée.
+  await expect(page.getByLabel('Séparateur').locator('option:checked')).toHaveText('Automatique (—)');
+  await expect(page.getByLabel('Encodage').locator('option:checked')).toHaveText('Automatique (—)');
+  await app.close();
+});
