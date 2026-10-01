@@ -528,6 +528,13 @@ export const documentsParams = {
    * temporaire du système (jamais dans l'espace), à montrer dans son dossier ; rend son chemin.
    */
   'documents.previewPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * Export en XML de projet (MSPDI) d'une version de planning importée comme pièce (`.mpx`, ou XML de projet en `.xml` ;
+   * mission 4 de L, FMT-6) : écrit par Project OS sans convertisseur, à partir de la lecture unique de l'import (R) ;
+   * fichier dérivé hors de l'espace, jamais une nouvelle version ; un fichier existant n'est jamais remplacé. Planning
+   * coupé à la lecture (bornes de R) : refus expliqué, rien d'écrit.
+   */
+  'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -662,6 +669,8 @@ export interface DocumentsResults {
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string };
   'documents.previewPdf': { path: string; version: number; converter: string };
+  /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
+  'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

@@ -39,7 +39,13 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
     module: 'documents',
     operations: {
       preview: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: 'planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R)' },
+      export: {
+        state: 'covered',
+        fidelity: 2,
+        proofs: ['tests/unit/formats-mspdi-writer.test.ts', 'tests/integration/formats-planning-export.test.ts'],
+        detail: 'version d’un planning MPX ou XML de projet exportée en XML de projet (MSPDI) par Project OS, sans convertisseur (`documents.exportProjectXml`, « Exporter en XML de projet… ») : tâches (identifiants, nom, hiérarchie, dates, durée, jalon, % achevé, notes, prédécesseurs typés), ressources et affectations ; relu par la lecture unique de R ; fichier dérivé hors de l’espace, jamais une nouvelle version',
+      },
     },
-    limits: [PIECE_LIMIT, '`.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
+    limits: [PIECE_LIMIT, '`.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques renumérotés, planning coupé à la lecture refusé (rien d’écrit) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
   },
 ];

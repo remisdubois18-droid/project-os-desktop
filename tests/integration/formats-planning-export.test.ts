@@ -1,0 +1,79 @@
+/**
+ * Mission 4 de L, réponse L-13 (3), par l'API réelle : export en XML de projet (`documents.exportProjectXml`) d'une
+ * version de planning importée comme pièce ; fichier relu par la lecture unique de R ; refus expliqués (dans l'espace,
+ * fichier existant, pas un planning, planning coupé à la lecture), rien d'écrit.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { sha256 } from '../../src/backend/util/hash';
+import { parseMspdi } from '../../src/core/imports/mspdi';
+import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+let workspace: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  workspace = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: workspace, name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY })).id;
+});
+afterEach(() => env.cleanup());
+
+const importPiece = async (sourcePath: string) => (await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath, title: 'Planning' })).item.id;
+
+describe('export en XML de projet d’un planning importé comme pièce', () => {
+  it.each(['planning.mpx', 'planning-projet.xml'])('%s : fichier écrit hors de l’espace, relu par la lecture de R ; aucune nouvelle version (formats:mpp:export)', async (name) => {
+    const documentId = await importPiece(join(CORPUS_DIR, 'pieces', name));
+    const target = join(env.root, `${name}.export.xml`);
+    const r = await app.call('documents.exportProjectXml', { documentId, targetPath: target });
+    const data = readFileSync(target);
+    expect(r).toMatchObject({ path: target, version: 1, tasks: 2, resources: 1, size: data.length, sha256: sha256(data) });
+    const p = parseMspdi(data.toString('utf8'));
+    expect(p.issues).toEqual([]);
+    expect(p.title).toBe('Refonte intranet');
+    expect(p.tasks.map((t) => [t.name, t.start])).toEqual([
+      ['Étude préalable', '2026-10-16'],
+      ['Recette', '2026-11-02'],
+    ]);
+    expect(p.tasks[0]!.resourceNames).toEqual(['Camille Martin']);
+    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
+  });
+
+  it('refus expliqués, rien d’écrit : dans l’espace, fichier existant, pas un planning, planning coupé à la lecture', async () => {
+    const mpx = await importPiece(join(CORPUS_DIR, 'pieces', 'planning.mpx'));
+    const inside = join(workspace, 'export.xml');
+    await expect(app.call('documents.exportProjectXml', { documentId: mpx, targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(inside)).toBe(false);
+    const taken = join(env.root, 'pris.xml');
+    writeFileSync(taken, 'à garder');
+    await expect(app.call('documents.exportProjectXml', { documentId: mpx, targetPath: taken })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(taken, 'utf8')).toBe('à garder');
+
+    const word = await importPiece(join(CORPUS_DIR, 'pieces', 'compte-rendu.xml'));
+    const out = join(env.root, 'word.xml');
+    await expect(app.call('documents.exportProjectXml', { documentId: word, targetPath: out })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Export en XML de projet : « .*\.xml » n’est pas un planning \(MPX ou XML de projet\)\.$/u),
+    });
+    const docx = await importPiece(join(CORPUS_DIR, 'texte', 'note.docx'));
+    await expect(app.call('documents.exportProjectXml', { documentId: docx, targetPath: out })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+
+    const long = join(env.root, 'nom-long.mpx');
+    writeFileSync(long, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', `70,${'n'.repeat(100_001)}`].join('\r\n'), 'latin1');
+    const cut = await importPiece(long);
+    await expect(app.call('documents.exportProjectXml', { documentId: cut, targetPath: out })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/^Export en XML de projet : le planning n’a pas été lu en entier \(Ligne 5 : valeur de 100\D?001 caractères.*\) ; rien n’a été écrit\.$/u),
+    });
+    expect(existsSync(out)).toBe(false);
+  });
+});

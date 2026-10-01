@@ -448,6 +448,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien côté L.
 - Peut continuer : tout.
 
+### L-15 — Export en XML de projet : contrat, précision d'accès et registre
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (contrats, registre) et K (`src/core/access/catalog.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Nouvelle méthode `documents.exportProjectXml` ({ documentId, versionId?, targetPath } → { path, sha256, size, version, tasks, resources }) : (1) la reporter dans `docs/CONTRACTS.md` ; (2) K : lui donner la même précision que `documents.exportPdf` (`r('Exporter un planning en XML de projet', 'documents', item('documentId'))`, lecture, portée de l'élément) — elle relève aujourd'hui de la règle par défaut (RC-03), sans échec ; (3) registre : ligne des formats de L avec `src/core/formats/mspdi-writer.ts`, `src/backend/modules/documents/planning-export.ts`, `src/renderer/features/documents/ExportProjectXmlAction.tsx`. »
+- Contexte : LIV-20261001-0910-L, réponse L-13 (3).
+- Options : précision identique à `documents.exportPdf` (recommandé) / règle par défaut maintenue.
+- Bloqué : rien côté L.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1596,3 +1608,10 @@ LibreOffice sous Linux »).
 - Limite de la déclaration `vsdx` mise à jour ; matrice régénérée. Contrôle des frontières : la partie `visio/document.xml` est écrite en deux morceaux (le contrôle du noyau pur cherche l'objet `document` du navigateur).
 - `node scripts/controle/check-overlaps.mjs --chantier L` (10:17Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:25Z) : code 0 ; 2 269 tests réussis, 5 ignorés ; e2e 92 réussis.
 - Suite : L-13 (3) export XML de projet (MSPDI) sur la lecture de R intégrée.
+
+### 2026-10-01T10:39Z — LIV-20261001-0910-L, étape 3 : export en XML de projet (L-13 (3)) ; compte rendu du tour
+
+- **Fait.** Écriture pure `src/core/formats/mspdi-writer.ts` (`mspdiXml`) sur le modèle de la lecture unique de R (`MspdiProject`) ; un planning MPX y est ramené par ses **numéros de champ** (`planningFromMpx` : N°, UID, nom, WBS, niveau et numéro hiérarchiques, début, fin, durée, % achevé, jalon, notes, prédécesseurs par N° avec type, noms des ressources ; ressources : N°, UID, nom, initiales, groupe, adresse) — aucune seconde lecture du format. Méthode `documents.exportProjectXml` (`src/backend/modules/documents/planning-export.ts`) : version d'un `.mpx` ou d'un XML de projet `.xml` → fichier MSPDI hors de l'espace (refus dans l'espace, fichier existant jamais remplacé, écriture atomique), jamais une nouvelle version ; pas un planning : refus `UNSUPPORTED` ; planning coupé à la lecture par les bornes de R : refus, rien d'écrit (**choix réversible, à revoir**). Action « Exporter en XML de projet… » sur les versions `.mpx`/`.xml` (`ExportProjectXmlAction.tsx`). Choix réversibles, à revoir : début 08:00 et fin 17:00 ; UID non numériques ou en double renumérotés. Matrice : `mpp` (Documents) export **couvert F2** (sans convertisseur). Contrat, précision d'accès et registre : demande **L-15**.
+- Vérifié : `tests/unit/formats-mspdi-writer.test.ts` (5 : XML de projet relu par R puis réécrit à l'identique ; MPX du corpus ; prédécesseurs typés, durées, jalon, notes, hiérarchie ; UID renumérotés et liens suivis, échappement, affectations ; durées MPX) ; `tests/integration/formats-planning-export.test.ts` par l'API (`env.makeApp`) : `.mpx` et `.xml` exportés et relus par `parseMspdi`, aucune nouvelle version ; refus dans l'espace, fichier existant, XML Word, `.docx`, planning coupé (rien d'écrit) ; e2e `documents-pieces.spec.ts` : bouton, boîte d'enregistrement simulée, fichier écrit, écran des formats « couvert F2 » ; `formats.spec.ts` mis à jour. Mutations (liens, affectations, UID, champ par position, heure de début, refus d'un planning coupé) : **6 sur 6 détectées**. Ouverture dans Microsoft Project ou ProjectLibre : **non vérifiée** (aucun outil de planification ici ; LibreOffice ne lit pas ce format).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (10:31Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:39Z) : code 0 ; 2 277 tests réussis, 5 ignorés ; e2e 93 réussis.
+- **Compte rendu du tour (LIV-20261001-0910-L).** Fait : (1) coupures de R annoncées (bandeau, texte rangé) ; L-13 (1) limites « non prouvée faute d'échantillon » ; (2) écrivain `.vsdx` (ouvert par LibreOffice Draw sous Linux) ; (3) export en XML de projet. Vérifié : ci-dessus, à chaque étape. Reste : réponses L-14 et L-15 ; réponse du propriétaire sur les échantillons (R-44) ; `.mpp` binaire, `.one`, texte des `.vsd`/`.pub` ; recette Windows (Visio, Microsoft Project) non vérifiée.
