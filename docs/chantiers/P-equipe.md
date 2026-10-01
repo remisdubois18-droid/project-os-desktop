@@ -165,7 +165,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    effacement automatique au délai rendu), effacement par `shell.clearCopiedSecret` à la fermeture de la fenêtre du
    jeton, seulement s'il s'y trouve encore ; `UNSUPPORTED` (hors Electron) : message « copiez au clavier » ;
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
-   réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1).
+   réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
+   `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -325,3 +326,18 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   (vitest 212 fichiers réussis, 1 ignoré ; 2 352 tests réussis, 30 ignorés) ; `npm run test:e2e` terminé à 17:00Z :
   95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:00Z : 0 bloquant.
   **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T18:50Z : **LIV-20261001-1835-P reçu** (déclencheur à 18:33:57Z) ; assemblage `5a1d5a5` fusionné (avance
+  rapide, 18:34Z). **Fait** : MC21-P-1 — déroulé copie / fermeture déplacé dans `TokenCopyFlow` (`copy-messages.ts`,
+  sans React, shell injecté) ; l'écran n'appelle plus que `copyFlow.copy` et `copyFlow.close` ; 4 tests avec un shell
+  simulé (copie réussie puis en échec → effacement appelé ; aucune copie réussie → pas d'appel ; remise à zéro ;
+  `UNSUPPORTED` et échec de l'effacement).
+  **Vérifié** (`HOME`, `XDG_*`, `npm_config_cache` redirigés) : les trois mutations de la revue transposées au déroulé
+  (effacement toujours demandé ; suivi remis à zéro sur un échec ; pas de remise à zéro à la fermeture) détectées
+  (2, 1 et 1 tests en échec), fichier restauré ; `npm run test:e2e` terminé à 18:45Z : 95 réussis, 1 ignoré (dont
+  `team-setup.spec.ts`) ; `npm run check` : un premier passage (18:39Z) a échoué sur
+  `tests/unit/formats-conversion.test.ts` (« entrée introuvable : aucun dossier temporaire laissé », attendu 1, reçu 0 ;
+  fichier hors de P, cause non établie, peut-être un autre test qui crée un dossier temporaire en même temps), réussi
+  seul ensuite ; second passage complet terminé à 18:49Z : vert (vitest 213 fichiers réussis, 1 ignoré ; 2 362 tests
+  réussis, 30 ignorés) ; `check-overlaps --chantier P` à 18:50Z : 0 bloquant.
+  **Pour la coordination** (information, hors de P) : échec intermittent observé une fois de
+  `formats-conversion.test.ts` sous `npm run check`, non reproduit. **Reste** : recette Windows (coffre disponible).
