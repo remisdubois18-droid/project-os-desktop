@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `5a1d5a5`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -83,7 +83,7 @@ Section **Mise en place de l’équipe** : un assistant en étapes.
 2. Ouvrir **Membres et rôles** pour passer en espace d’équipe et créer les comptes.
 3. Enregistrer l’**adresse du point** (HTTPS exigé hors de ce poste) ; un lien mène à **Point sur ce poste**.
 4. Émettre le **jeton de chaque compte** (affiché une seule fois ; bouton **Copier le jeton** : le jeton est effacé du
-   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
+   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore ; copié au clavier (Ctrl+C), il n’est pas effacé par l’application), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
    copié, le jeton passe par le presse-papiers du système : son historique peut le garder, et sa synchronisation entre
    appareils, si elle est activée, l’envoyer hors de ce poste.
 
