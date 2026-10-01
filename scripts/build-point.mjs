@@ -6,9 +6,10 @@
 import { build } from 'esbuild';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
-const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /*
  * Cible (revues MC10-O-8 à MC16-O-6 ; choix réversible, à revoir : règle **fermée** plutôt qu'une résolution générale
  * des chemins, plus simple à garantir sur tous les systèmes) :
@@ -29,7 +30,9 @@ const refuse = (why) => {
 const SAFE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 // Noms que Windows normalise ou réserve (MC17-O-4) : point final, nom fait de points, noms de périphériques avec ou
 // sans extension.
-const WINDOWS_UNSAFE = /(^\.+$)|(\.$)|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+// `COM0` et `LPT0` compris (MC18-O-4 ; choix réversible, à revoir : la page de Microsoft n'a pas pu être relue ici,
+// réseau refusé ; refuser un nom de plus est sans coût).
+const WINDOWS_UNSAFE = /(^\.+$)|(\.$)|^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const safeName = (n) => SAFE.test(n) && !WINDOWS_UNSAFE.test(n) && Buffer.byteLength(n) <= 255;
 const kind = (p) => {
   try {
@@ -41,7 +44,9 @@ const kind = (p) => {
     return 'other';
   }
 };
-const repo = realpathSync.native(process.cwd());
+// Dépôt protégé : celui du script (MC18-O-3), et le script se lance depuis sa racine (chemins relatifs d'esbuild).
+const repo = realpathSync.native(fileURLToPath(new URL('..', import.meta.url)));
+if (realpathSync.native(process.cwd()) !== repo) refuse('lancez le script depuis la racine de son dépôt');
 const within = (root, p) => {
   const rel = relative(root, p);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
@@ -99,7 +104,14 @@ const common = {
   define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) },
 };
 
-await build({ ...common, entryPoints: ['src/backend/point-admin/launcher.ts'], outfile: join(target, 'point.js') });
-await build({ ...common, entryPoints: ['src/backend/point-admin/cli.ts'], outfile: join(target, 'point-admin.js') });
-writeFileSync(join(target, 'package.json'), JSON.stringify({ name: 'project-os-point', version: pkg.version, private: true, main: 'point.js', engines: { node: '>=22.13' } }, null, 2) + '\n');
+try {
+  await build({ ...common, entryPoints: ['src/backend/point-admin/launcher.ts'], outfile: join(target, 'point.js') });
+  await build({ ...common, entryPoints: ['src/backend/point-admin/cli.ts'], outfile: join(target, 'point-admin.js') });
+  writeFileSync(join(target, 'package.json'), JSON.stringify({ name: 'project-os-point', version: pkg.version, private: true, main: 'point.js', engines: { node: '>=22.13' } }, null, 2) + '\n');
+} catch (e) {
+  // Construction échouée : la cible créée par ce script est retirée (MC18-O-3), jamais un point à moitié construit.
+  rmSync(target, { recursive: true, force: true });
+  console.error(`Construction du point échouée : ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+}
 console.log(`Point construit : ${target}`);
