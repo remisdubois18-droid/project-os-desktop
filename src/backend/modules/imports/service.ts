@@ -197,8 +197,11 @@ export class ImportService {
     if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
     // EC-58, MC17-EC58-1 : lecture bornée, refus avant le plan et l'aperçu (comme MPX et XML de projet).
     // MC18-R-6 : borne de lignes contrôlée sur les enregistrements lus, avant la borne de cellules de `tableFromRecords`.
-    const parsed = parseCsv(decoded.text, delimiter, { maxRecords: CSV_MAX_RECORDS });
-    const tooLong = this.tooManyRows(parsed, 'Le fichier', 'du fichier');
+    const read = parseCsv(decoded.text, delimiter, { maxRecords: CSV_MAX_RECORDS });
+    // MC19-R-1, MC20-R-1 : lecture arrêtée, mais le reste du texte n'a aucune valeur selon les règles de `parseCsv`
+    // (`blankTail` : fins de ligne et guillemets comme la lecture) : fichier complet, comme une feuille à fin vide.
+    const parsed: CsvParseResult = read.truncated && read.blankTail ? { records: read.records, issues: read.issues } : read;
+    const tooLong = this.tooManyRows(parsed, 'Le fichier', 'du fichier', 'Retirez les lignes vides du fichier ou découpez-le.');
     if (tooLong) return { ...tooLong, source: { format: 'csv', encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter, delimiterDetected: !!detected, sheets: [], sheet: null } };
     const table = tableFromRecords(parsed);
     return {
@@ -305,11 +308,13 @@ export class ImportService {
         const strings = part('xl/sharedStrings.xml', true);
         const styles = part('xl/styles.xml', true);
         // EC-58, MC18-R-1 : même borne que le CSV, la feuille est coupée avant son analyse (`maxRows`, `truncated`).
-        const parsed = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, {
+        const read = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, {
           maxRows: CSV_MAX_RECORDS,
         });
+        // MC19-R-1 : coupe suivie seulement de lignes sans valeur (mise en forme sous le tableau) : feuille complète.
+        const parsed: CsvParseResult = read.truncated && read.blankTail ? { records: read.records, issues: read.issues } : read;
         const sheetSource = { format: 'xlsx' as const, encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name };
-        const tooLong = this.tooManyRows(parsed, `La feuille « ${sheet.name} »`, 'de la feuille');
+        const tooLong = this.tooManyRows(parsed, `La feuille « ${sheet.name} »`, 'de la feuille', 'Retirez la mise en forme ou les formules sous le tableau, ou copiez le tableau dans un nouveau classeur.');
         if (tooLong) return { ...tooLong, source: sheetSource };
         return { table: tableFromRecords(parsed), problems: settingsProblems, source: sheetSource };
       } catch (e) {
@@ -324,18 +329,21 @@ export class ImportService {
   /**
    * Refus d'un tableau trop long (EC-58) : lecture arrêtée à la borne (`truncated`) ou plus de `IMPORT_MAX_ROWS` lignes
    * de données (enregistrements non vides après l'en-tête) ; contrôlé sur les enregistrements lus, avant la borne de
-   * cellules de `tableFromRecords` (MC18-R-6) ; seul ce refus est montré (`refused`), sans plan ni aperçu.
+   * cellules de `tableFromRecords` (MC18-R-6) ; seul ce refus est montré (`refused`), sans plan ni aperçu. Message exact
+   * (MC19-R-1) : lecture arrêtée alors que les lignes de données lues ne dépassent pas la limite : le fichier compte plus
+   * de lignes écrites (vides comprises) que la borne, avec des valeurs au-delà ; jamais « plus de 5 000 lignes ».
    */
-  private tooManyRows(parsed: CsvParseResult, what: string, of: string): { refused: true; table: CsvTable; problems: string[] } | null {
+  private tooManyRows(parsed: CsvParseResult, what: string, of: string, advice: string): { refused: true; table: CsvTable; problems: string[] } | null {
     let dataRows = -1; // l'en-tête : premier enregistrement non vide
     for (const r of parsed.records) if (!isBlankRecord(r)) dataRows++;
     if (!parsed.truncated && dataRows <= IMPORT_MAX_ROWS) return null;
-    const read = parsed.truncated ? `lecture arrêtée après ${fr(CSV_MAX_RECORDS)} lignes ${of}` : `${fr(dataRows)} lignes de données`;
-    return {
-      refused: true,
-      table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
-      problems: [`${what} contient plus de ${fr(IMPORT_MAX_ROWS)} lignes : la limite est de ${fr(IMPORT_MAX_ROWS)} par import (${read}).`],
-    };
+    const message =
+      dataRows > IMPORT_MAX_ROWS
+        ? `${what} contient plus de ${fr(IMPORT_MAX_ROWS)} lignes : la limite est de ${fr(IMPORT_MAX_ROWS)} par import (${
+            parsed.truncated ? `lecture arrêtée après ${fr(CSV_MAX_RECORDS)} lignes ${of}` : `${fr(dataRows)} lignes de données`
+          }).`
+        : `${what} compte plus de ${fr(CSV_MAX_RECORDS)} lignes écrites (lignes vides comprises), avec des valeurs au-delà : la lecture s’arrête là (${fr(Math.max(dataRows, 0))} lignes de données lues ; limite de ${fr(IMPORT_MAX_ROWS)} lignes de données par import). ${advice}`;
+    return { refused: true, table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] }, problems: [message] };
   }
 
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
