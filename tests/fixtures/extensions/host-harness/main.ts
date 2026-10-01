@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { app } from 'electron';
+import { BrowserWindow, app } from 'electron';
 import { BackendApp } from '../../../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
@@ -329,6 +329,27 @@ async function main(): Promise<Record<string, unknown>> {
     (e: Error) => `refus : ${e.message}`,
   );
   const sessionBlocked = host.blockedTotal() - before;
+  // Transmission par l'hôte réel du nombre de requêtes coupées (X4-3, MC12-N-2) : pendant une exécution, le harnais
+  // émet une requête au nom de la fenêtre isolée (aucune requête du code n'atteint la session : API retirées, politique
+  // de contenu) ; la session la coupe, l'hôte la compte pour ce processus et la remet avec l'issue ; le journal de
+  // l'exécution la trace.
+  const transmission = await (async () => {
+    const id = 'essai.transmission';
+    const path = buildCodeExtension(join(root, 'transmission.posext'), readFileSync(join(securityDir, 'attente.js'), 'utf8'), { id, name: 'Essai transmission', sign: { key, publisher: 'Éditeur de test' } });
+    const inspection = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: inspection.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
+    const known = new Set(BrowserWindow.getAllWindows().map((w) => w.id));
+    const running = backend.call('extensions.run', { id });
+    let win: BrowserWindow | undefined;
+    for (let n = 0; n < 100 && !win; n++) {
+      await new Promise((r) => setTimeout(r, 20));
+      win = BrowserWindow.getAllWindows().find((w) => !known.has(w.id) && !w.isDestroyed());
+    }
+    if (win) win.webContents.downloadURL(`${canaryUrl}/transmission`);
+    const r = await running.then((x) => x.run.outcome, (e: Error) => `erreur : ${e.message}`);
+    const activity = await backend.call('extensions.activity', { id });
+    return { found: !!win, outcome: r, journal: activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code, message: c.message })) };
+  })();
   // L'application reste utilisable après les limites.
   const usable = (await backend.call('projects.list')).length;
   server.close();
@@ -353,6 +374,7 @@ async function main(): Promise<Record<string, unknown>> {
     panel,
     sessionFetch,
     sessionBlocked,
+    transmission,
     blockedTotal: host.blockedTotal(),
   };
 }
