@@ -3,7 +3,7 @@
  * - IMAP : accueil, `LOGIN`, `EXAMINE`, `SELECT`, `UID SEARCH ALL`, `UID FETCH` (UID, RFC822.SIZE, en-têtes choisis,
  *   début du texte en littéral), `LOGOUT` ; toute commande est journalisée (pour vérifier qu'aucune ne modifie la boîte) ;
  * - SMTP : `EHLO`, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (points doublés retirés), `QUIT` ; messages reçus gardés.
- * Pannes : identifiant refusé, destinataire refusé, fin de message refusée.
+ * Pannes : identifiant refusé, destinataire refusé, fin de message refusée, coupure ou réponse choisie après le texte.
  */
 import { readFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
@@ -34,7 +34,7 @@ export interface SimulatedMail {
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
-  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean };
+  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -165,6 +165,8 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
           }
           state.received.push({ from, to, data: Buffer.from(data.join('\r\n'), 'latin1').toString('utf8') });
           data = [];
+          // Message remis, puis réponse finale choisie par l'essai (ex. ligne illisible `bonjour`, MC14-M-1).
+          if (state.mode.replyAfterData !== undefined) return void sock.write(`${state.mode.replyAfterData}\r\n`);
           return void sock.write('250 2.0.0 OK file 42\r\n');
         }
         data.push(l.startsWith('..') ? l.slice(1) : l);

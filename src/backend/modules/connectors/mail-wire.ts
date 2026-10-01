@@ -448,13 +448,13 @@ export function buildMessage(m: OutgoingMail): string {
   ].join('\r\n');
 }
 
-/** Préfixe des échecs dont l'issue est inconnue : le texte complet est parti, la réponse finale manque (MC13-M-1). */
+/** Préfixe des échecs dont l'issue est inconnue : le texte est parti, la réponse finale manque ou n'est pas un refus 4yz/5yz (MC13-M-1, MC14-M-1). */
 export const OUTCOME_UNKNOWN = 'Issue inconnue';
 
 /**
  * Envoi d'un message ; rend la réponse finale du serveur (identifiant de file s'il en donne un). Un refus explicite du
- * serveur signifie que rien n'est remis ; une coupure ou un délai **après** la fin du texte (avant la réponse `250`)
- * laisse l'issue **inconnue** : le message a pu être remis (erreur commençant par `OUTCOME_UNKNOWN`).
+ * serveur (4yz, 5yz) signifie que rien n'est remis ; une coupure, un délai ou une réponse autre (illisible, code 0…)
+ * **après** la fin du texte laisse l'issue **inconnue** : le message a pu être remis (erreur commençant par `OUTCOME_UNKNOWN`).
  */
 export async function smtpSend(s: MailServer, password: string | null, m: OutgoingMail): Promise<string> {
   for (const v of [m.from, m.subject, ...m.to]) if (/[\r\n]/.test(v)) throw new PosError('VALIDATION', 'Adresse ou objet invalide (retour à la ligne) : rien n’a été envoyé.');
@@ -465,8 +465,8 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
     return await smtpSendSession(s, password, m, () => (dataSent = true), () => (refused = true));
   } catch (e) {
     if (!dataSent || refused) throw e;
-    const cause = e instanceof Error ? e.message.replace(/\s*Rien n’a été (modifié|envoyé)\.?/g, '') : String(e);
-    throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : le texte complet a été transmis au serveur SMTP « ${s.host} », mais sa réponse finale manque (${cause}). Le message a pu être remis : vérifiez auprès des destinataires avant tout nouvel envoi.`);
+    const cause = (e instanceof Error ? e.message : String(e)).replace(/\s*Rien n’a été (modifié|envoyé)\.?/g, '').replace(/\.\s*$/, '');
+    throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : le texte du message a été confié à la liaison vers le serveur SMTP « ${s.host} », mais sa réponse finale manque ou n’est pas un refus (${cause}). Le message a pu être remis : vérifiez auprès des destinataires avant tout nouvel envoi.`);
   }
 }
 
@@ -494,16 +494,17 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
       .join('\r\n');
     w.write(`${data}\r\n.\r\n`);
     onDataSent();
-    let done: string[];
-    try {
-      done = await smtpExpect(w, null, [250], 'Fin du message');
-    } catch (e) {
-      // Refus explicite du serveur : rien n'est remis (RFC 5321) ; toute autre erreur laisse l'issue inconnue.
-      if (PosError.is(e) && /refusé par le serveur SMTP/.test(e.message)) onRefused();
-      throw e;
+    // Seuls les codes 4yz et 5yz sont des refus (rien n'est remis, RFC 5321) ; toute autre réponse (illisible, code 0,
+    // 2yz autre que 250…), comme une coupure ou un délai, laisse l'issue inconnue (MC14-M-1).
+    const done = await smtpReply(w);
+    const said = done.lines[0] ? ` « ${done.lines[0].slice(0, 160)} »` : '';
+    if (done.code >= 400 && done.code < 600) {
+      onRefused();
+      throw new PosError('CONFLICT', `Fin du message : refusé par le serveur SMTP (${done.code}${said}). Rien n’a été envoyé.`);
     }
+    if (done.code !== 250) throw new PosError('CONFLICT', `Fin du message : réponse inattendue du serveur SMTP (${done.code}${said})`);
     w.write('QUIT\r\n');
-    return done[0] ?? '';
+    return done.lines[0] ?? '';
   });
 }
 
