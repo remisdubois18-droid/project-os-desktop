@@ -114,7 +114,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
+  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
