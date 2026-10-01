@@ -43,13 +43,15 @@ import {
   type DecodedText,
   detectDelimiter,
   normalizeLabel,
+  isBlankRecord,
+  parseCsv,
   readSheet,
-  readTable,
   reportCsv,
   sharedStrings,
   tableFromRecords,
   toPreviewRow,
   workbookSheets,
+  type CsvParseResult,
   type CsvTable,
   type PlannedRow,
 } from '../../../core/imports';
@@ -140,6 +142,9 @@ function safeFileName(name: string): string {
  */
 const CSV_MAX_RECORDS = 2 * (IMPORT_MAX_ROWS + 1);
 
+/** Nombre d'un message écrit comme ceux de `csv.ts` (« 5 000 », espace fine insécable ; MC18-R-5). */
+const fr = (n: number): string => n.toLocaleString('fr-FR');
+
 export class ImportService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -191,9 +196,11 @@ export class ImportService {
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
     if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
     // EC-58, MC17-EC58-1 : lecture bornée, refus avant le plan et l'aperçu (comme MPX et XML de projet).
-    const table = readTable(decoded.text, delimiter, { maxRecords: CSV_MAX_RECORDS });
-    const tooLong = this.tooManyRows(table, 'Le fichier');
+    // MC18-R-6 : borne de lignes contrôlée sur les enregistrements lus, avant la borne de cellules de `tableFromRecords`.
+    const parsed = parseCsv(decoded.text, delimiter, { maxRecords: CSV_MAX_RECORDS });
+    const tooLong = this.tooManyRows(parsed, 'Le fichier', 'du fichier');
     if (tooLong) return { ...tooLong, source: { format: 'csv', encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter, delimiterDetected: !!detected, sheets: [], sheet: null } };
+    const table = tableFromRecords(parsed);
     return {
       table,
       problems,
@@ -257,7 +264,7 @@ export class ImportService {
       return {
         refused: true,
         table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
-        problems: [`Ce fichier contient plus de ${IMPORT_MAX_ROWS} lignes dans la table « ${sheet} » : la limite est de ${IMPORT_MAX_ROWS} par import (lecture arrêtée après ${table.rows.length} lignes).`],
+        problems: [`Ce fichier contient plus de ${fr(IMPORT_MAX_ROWS)} lignes dans la table « ${sheet} » : la limite est de ${fr(IMPORT_MAX_ROWS)} par import (lecture arrêtée après ${fr(table.rows.length)} lignes).`],
         source: { format, ...base, sheets: TABLES, sheet },
       };
     }
@@ -297,19 +304,14 @@ export class ImportService {
         const sheet = chosen ?? sheets[0]!;
         const strings = part('xl/sharedStrings.xml', true);
         const styles = part('xl/styles.xml', true);
-        const parsed = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904);
-        // EC-58 : même borne que le CSV ; la feuille est déjà lue (plafond de cellules de `readSheet`), seule la table
-        // est bornée ici (`readSheet` n'a pas d'option de lignes : fichier de la coordination).
-        const kept = parsed.records.length > CSV_MAX_RECORDS ? { ...parsed, records: parsed.records.slice(0, CSV_MAX_RECORDS), truncated: true as const } : parsed;
-        const sheetTable = tableFromRecords(kept);
+        // EC-58, MC18-R-1 : même borne que le CSV, la feuille est coupée avant son analyse (`maxRows`, `truncated`).
+        const parsed = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, {
+          maxRows: CSV_MAX_RECORDS,
+        });
         const sheetSource = { format: 'xlsx' as const, encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name };
-        const tooLong = this.tooManyRows(sheetTable, `La feuille « ${sheet.name} »`);
+        const tooLong = this.tooManyRows(parsed, `La feuille « ${sheet.name} »`, 'de la feuille');
         if (tooLong) return { ...tooLong, source: sheetSource };
-        return {
-          table: sheetTable,
-          problems: settingsProblems,
-          source: { format: 'xlsx', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name },
-        };
+        return { table: tableFromRecords(parsed), problems: settingsProblems, source: sheetSource };
       } catch (e) {
         if (PosError.is(e)) throw e;
         throw unreadable(e instanceof Error ? e.message : String(e));
@@ -321,15 +323,18 @@ export class ImportService {
 
   /**
    * Refus d'un tableau trop long (EC-58) : lecture arrêtée à la borne (`truncated`) ou plus de `IMPORT_MAX_ROWS` lignes
-   * de données ; seul ce refus est montré (`refused`), sans plan ni aperçu.
+   * de données (enregistrements non vides après l'en-tête) ; contrôlé sur les enregistrements lus, avant la borne de
+   * cellules de `tableFromRecords` (MC18-R-6) ; seul ce refus est montré (`refused`), sans plan ni aperçu.
    */
-  private tooManyRows(table: CsvTable, what: string): { refused: true; table: CsvTable; problems: string[] } | null {
-    if (!table.truncated && table.rows.length <= IMPORT_MAX_ROWS) return null;
-    const read = table.truncated ? `lecture arrêtée après ${CSV_MAX_RECORDS} lignes du fichier` : `${table.rows.length} lignes de données`;
+  private tooManyRows(parsed: CsvParseResult, what: string, of: string): { refused: true; table: CsvTable; problems: string[] } | null {
+    let dataRows = -1; // l'en-tête : premier enregistrement non vide
+    for (const r of parsed.records) if (!isBlankRecord(r)) dataRows++;
+    if (!parsed.truncated && dataRows <= IMPORT_MAX_ROWS) return null;
+    const read = parsed.truncated ? `lecture arrêtée après ${fr(CSV_MAX_RECORDS)} lignes ${of}` : `${fr(dataRows)} lignes de données`;
     return {
       refused: true,
       table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
-      problems: [`${what} contient plus de ${IMPORT_MAX_ROWS} lignes : la limite est de ${IMPORT_MAX_ROWS} par import (${read}).`],
+      problems: [`${what} contient plus de ${fr(IMPORT_MAX_ROWS)} lignes : la limite est de ${fr(IMPORT_MAX_ROWS)} par import (${read}).`],
     };
   }
 

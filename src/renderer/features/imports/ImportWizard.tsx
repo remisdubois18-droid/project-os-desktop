@@ -281,7 +281,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
 
 function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
   const s = preview.source;
-  // Fichier non lu (refus au chargement, QA-05) : aucun résumé de lignes qui contredirait le refus.
+  // Fichier non lu (refus au chargement, QA-05) : aucun résumé de lignes qui contredirait le refus, aucune détection
+  // « Détecté : … » affichée (MC18-R-9, fichier trop long compris).
   const unread = s.headerLine === 0 && s.dataRows === 0 && preview.problems.length > 0;
   return (
     <div className="imports-source">
@@ -319,7 +320,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
                 </select>
               </FormField>
             )}
-            <FormField label="Encodage" htmlFor="imports-encoding" hint={s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
+            <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
                 value={settings.encoding ?? 'auto'}
@@ -331,7 +332,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
               </select>
             </FormField>
             {s.format === 'csv' && (
-            <FormField label="Séparateur" htmlFor="imports-delimiter" hint={s.delimiterDetected && s.delimiter ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
+            <FormField label="Séparateur" htmlFor="imports-delimiter" hint={!unread && s.delimiterDetected && s.delimiter ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
               <select
                 id="imports-delimiter"
                 value={settings.delimiter ?? 'auto'}

@@ -36,7 +36,7 @@ describe('import d’un tableau trop long (EC-58)', () => {
     const p = await preview(path);
     expect(performance.now() - t0).toBeLessThan(3_000);
     expect(p.problems).toEqual([
-      'Le fichier contient plus de 5000 lignes : la limite est de 5000 par import (lecture arrêtée après 10002 lignes du fichier).',
+      'Le fichier contient plus de 5\u202f000 lignes : la limite est de 5\u202f000 par import (lecture arrêtée après 10\u202f002 lignes du fichier).',
     ]);
     expect(p.rows).toEqual([]);
     expect(p.source).toMatchObject({ format: 'csv', dataRows: 0 });
@@ -54,24 +54,47 @@ describe('import d’un tableau trop long (EC-58)', () => {
     const over = join(env.root, 'cinq-mille-un.csv');
     writeFileSync(over, 'Intitulé\n' + Array.from({ length: 5001 }, (_, i) => `Tâche ${i}`).join('\n') + '\n');
     const pover = await preview(over);
-    expect(pover.problems).toEqual(['Le fichier contient plus de 5000 lignes : la limite est de 5000 par import (5001 lignes de données).']);
+    expect(pover.problems).toEqual(['Le fichier contient plus de 5\u202f000 lignes : la limite est de 5\u202f000 par import (5\u202f001 lignes de données).']);
     expect(pover.rows).toEqual([]);
 
     const blanks = join(env.root, 'lignes-vides.csv');
     writeFileSync(blanks, 'Intitulé\n' + Array.from({ length: 5000 }, (_, i) => `Tâche ${i}`).join('\n') + '\n'.repeat(6001));
-    expect((await preview(blanks)).problems).toEqual([expect.stringContaining('lecture arrêtée après 10002 lignes du fichier')]);
+    expect((await preview(blanks)).problems).toEqual([expect.stringContaining('lecture arrêtée après 10\u202f002 lignes du fichier')]);
   });
 
   it('feuille XLSX de 5 001 lignes refusée avant l’aperçu ; 5 000 lignes acceptées', async () => {
     const over = join(env.root, 'long.xlsx');
     writeXlsx(over, [{ name: 'Actions', rows: [['Intitulé'], ...Array.from({ length: 5001 }, (_, i) => [`Tâche ${i}`])] }]);
     const p = await preview(over);
-    expect(p.problems).toEqual(['La feuille « Actions » contient plus de 5000 lignes : la limite est de 5000 par import (5001 lignes de données).']);
+    expect(p.problems).toEqual(['La feuille « Actions » contient plus de 5\u202f000 lignes : la limite est de 5\u202f000 par import (5\u202f001 lignes de données).']);
     expect(p.rows).toEqual([]);
     expect(p.source).toMatchObject({ format: 'xlsx', sheet: 'Actions', dataRows: 0 });
 
     const ok = join(env.root, 'juste.xlsx');
     writeXlsx(ok, [{ name: 'Actions', rows: [['Intitulé'], ...Array.from({ length: 5000 }, (_, i) => [`Tâche ${i}`])] }]);
     expect((await preview(ok)).problems).toEqual([]);
+  });
+
+  it('MC18-R-1, MC18-R-7 : XLSX de 200 000 lignes, feuille coupée avant son analyse, refus « lecture arrêtée » vrai', async () => {
+    const big = join(env.root, 'tres-long.xlsx');
+    writeXlsx(big, [{ name: 'Actions', rows: [['Intitulé'], ...Array.from({ length: 200_000 }, (_, i) => [i])] }]);
+    const t0 = performance.now();
+    const p = await preview(big);
+    // Garde grossière (charge de la machine) ; la coupe elle-même est prouvée par le message : feuille lue entière,
+    // le refus dirait « 200 000 lignes de données » (mutation sans `maxRows` détectée).
+    expect(performance.now() - t0).toBeLessThan(3_000);
+    expect(p.problems).toEqual([
+      'La feuille « Actions » contient plus de 5\u202f000 lignes : la limite est de 5\u202f000 par import (lecture arrêtée après 10\u202f002 lignes de la feuille).',
+    ]);
+    expect(p.rows).toEqual([]);
+  });
+
+  it('MC18-R-6 : CSV de 500 colonnes et 10 200 lignes (sous 10 Mo), refus « plus de 5 000 lignes » avant la borne de cellules', async () => {
+    const wide = join(env.root, 'large.csv');
+    const header = Array.from({ length: 500 }, (_, i) => (i === 0 ? 'Intitulé' : `C${i}`)).join(';');
+    const row = Array.from({ length: 500 }, () => 'v').join(';');
+    writeFileSync(wide, header + '\n' + `${row}\n`.repeat(10_200));
+    const p = await preview(wide);
+    expect(p.problems).toEqual([expect.stringContaining('lecture arrêtée après 10\u202f002 lignes du fichier')]);
   });
 });
