@@ -1739,3 +1739,7 @@ LibreOffice sous Linux »).
 - MC24-L-3 (chronologie) : noté ; ce passage relance `check-overlaps` après le dernier changement, avant la poussée.
 - `npm run verify` (21:41Z ; `HOME`, `XDG_*`, `npm_config_cache` dans le bloc-notes, `TMPDIR` court par `mktemp -d /tmp/lv-XXXX`, supprimé ensuite) : code 0 ; 2 402 tests réussis, 5 ignorés ; e2e 95 réussis. `node scripts/controle/check-overlaps.mjs --chantier L` (21:41Z, après le dernier changement de code) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L).
 - Reste : `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T22:32Z — LIV-20261001-2225-L reçu
+
+- **LIV-20261001-2225-L reçu** (22:22Z) : relance MC24 intégrée (`2ffbfbf`, levée ; revue MC25-L lue) ; MC25-L-1 repris par la coordination ; aucune relance. Fusion de l'assemblage (avance rapide). `npm run verify` (22:32Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 422 tests réussis, 5 ignorés ; e2e 95 réussis. `check-overlaps --chantier L` (22:32Z) : 0 bloquant. Disponible.
