@@ -226,8 +226,10 @@ describe('texte des formats importés comme pièce', () => {
       mspdiParagraphs(`<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Title>X</Title>${body}</Project>`, R(o));
     const tasks = (n: number) => `<Tasks>${Array.from({ length: n }, (_, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>t${i}</Name></Task>`).join('')}</Tasks>`;
     /** Annonce en tête, identique en fin ; rend le texte entre les deux. */
-    const announced = (out: string[], notice: string) => {
-      expect(out[0]).toBe(`Aperçu tronqué (${notice}).`);
+    /** `notice` : texte exact, ou motif quand seule l'annonce de L est vérifiée (formulation de R libre, MC17-L-1). */
+    const announced = (out: string[], notice: string | RegExp) => {
+      if (typeof notice === 'string') expect(out[0]).toBe(`Aperçu tronqué (${notice}).`);
+      else expect(out[0]).toMatch(notice);
       expect(out.at(-1)).toBe(out[0]);
       return out.slice(1, -1);
     };
@@ -246,7 +248,7 @@ describe('texte des formats importés comme pièce', () => {
     it.each([
       ['lignes', tasks(5), { maxRows: 3 }, "lecture : Plus de 3 tâches : la lecture des tâches s'arrête là", 'Tâches (3 lues)'],
       ['budget de la table (mspdiTaskTable)', tasks(5), { maxTableChars: 20 }, 'lecture : Table des tâches : plus de 20 caractères ; seules les 2 premières tâches sont lues', 'Tâches (2 lues)'],
-      ['texte trop long', '<Tasks><Task><UID>1</UID><ID>1</ID><Name>abcdefghijklmnopqrst</Name></Task></Tasks>', { maxValueChars: 10 }, 'lecture : XML de projet : valeur de 20 caractères, au-delà de la limite de 10 caractères d’un texte ; coupée à la lecture', 'Tâches (1 lue)'],
+      ['texte trop long', '<Tasks><Task><UID>1</UID><ID>1</ID><Name>abcdefghijklmnopqrst</Name></Task></Tasks>', { maxValueChars: 10 }, /^Aperçu tronqué \(lecture : .*valeur de 20 caractères, au-delà de la limite de 10 caractères.*\)\.$/u, 'Tâches (1 lue)'],
       [
         'liste des ressources (mspdiTaskTable)',
         `${tasks(1)}<Resources>${[1, 2, 3].map((i) => `<Resource><UID>${i}</UID><ID>${i}</ID><Name>Ressource${i}</Name></Resource>`).join('')}</Resources><Assignments>${[1, 2, 3].map((i) => `<Assignment><TaskUID>1</TaskUID><ResourceUID>${i}</ResourceUID></Assignment>`).join('')}</Assignments>`,
