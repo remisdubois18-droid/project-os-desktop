@@ -9,7 +9,8 @@
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
-  POS_QA_HOME=$(mktemp -d)
+  # Chemin court (MC24-Q-1) : le démon du trousseau coupe le chemin de son socket de contrôle à 107 caractères.
+  POS_QA_HOME=$(mktemp -d /tmp/pos-q-XXXXXX)
   export POS_QA_HOME HOME="$POS_QA_HOME" XDG_CONFIG_HOME="$POS_QA_HOME/.config" XDG_CACHE_HOME="$POS_QA_HOME/.cache" \
     XDG_DATA_HOME="$POS_QA_HOME/.local/share" XDG_STATE_HOME="$POS_QA_HOME/.local/state" XDG_RUNTIME_DIR="$POS_QA_HOME/run" \
     npm_config_cache="$POS_QA_HOME/.npm"
@@ -21,6 +22,9 @@ if [ -z "$POS_QA_TROUSSEAU" ]; then
   rm -rf "$POS_QA_HOME"
   exit $code
 fi
+# Partie interne : seulement après la partie externe (dossier temporaire du lanceur), jamais appelée seule (MC24-Q-2).
+: "${POS_QA_HOME:?lancer sans POS_QA_TROUSSEAU : la partie interne suppose le dossier temporaire du lanceur}"
+if [ ${#XDG_RUNTIME_DIR} -gt 90 ]; then echo "Chemin du dossier temporaire trop long pour le socket du trousseau : $XDG_RUNTIME_DIR" >&2; exit 1; fi
 # Mot de passe fixe d'un trousseau jetable, propre à cette session D-Bus et au dossier temporaire (aucun secret réel).
 eval "$(printf 'trousseau-de-test-jetable\n' | gnome-keyring-daemon --unlock --components=secrets)"
 export GNOME_KEYRING_CONTROL
@@ -28,7 +32,7 @@ export GNOME_KEYRING_CONTROL
 # ne pas encore répondre sur D-Bus : jusqu'à 10 essais à 1 s d'intervalle (MC21-Q-3).
 # La sortie d'erreur du dernier essai est gardée et affichée en cas d'abandon (MC23-Q-1).
 essai=0
-erreur="$XDG_RUNTIME_DIR/secret-tool.err"
+erreur="$POS_QA_HOME/secret-tool.err"
 until printf 'init' | secret-tool store --label=project-os-essai-q application pos-qualite 2>"$erreur"; do
   essai=$((essai + 1))
   if [ "$essai" -ge 10 ]; then
