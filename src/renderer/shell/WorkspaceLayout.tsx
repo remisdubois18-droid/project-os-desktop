@@ -67,7 +67,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <button type="button" className={route.kind !== 'section' ? 'nav-item active' : 'nav-item'} aria-current={route.kind === 'projects' ? 'page' : undefined} onClick={() => setRoute({ kind: 'projects' })}>
                 Projets
               </button>
-              {projects.data && projects.data.length > 0 && (
+              {/* Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12). */}
+              {!projects.error && projects.data && projects.data.length > 0 && (
                 <ul className="sidebar-sub">
                   {projects.data.slice(0, 12).map((p) => (
                     <li key={p.id}>
