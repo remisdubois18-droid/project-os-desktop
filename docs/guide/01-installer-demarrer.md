@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `96e1642`) |
+| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
 |---|---|
 | Installateur Windows (version de recette 0.7.0) | Construit, non signé ; **Windows non vérifié** (installation et lancement à vérifier : `docs/VERIFICATION_WINDOWS.md`) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
@@ -38,6 +38,9 @@ Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Au
 Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
 nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Cliquez **Créer l’espace**. Le nom de
 l’espace apparaît dans le menu latéral. L’espace est détaillé au [chapitre 2](02-espace-sauvegarde.md).
+
+L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe** à partir d’un point de
+synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en bout).
 
 ## Créer un premier projet
 
