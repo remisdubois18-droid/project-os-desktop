@@ -2218,6 +2218,9 @@ compte réel, R-26) :
 ### 2026-10-01T16:49Z — moment C MC20
 - **LIV-20261001-1650-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `d0d6e65`.
 
+### 2026-10-01T18:34Z — moment C MC21
+- **LIV-20261001-1835-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `5a1d5a5`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2403,8 +2406,9 @@ compte réel, R-26) :
 
 - **MC20-M-1 (choix de la coordination)** : **feuille petite lue en entier** et synchronisée normalement : partie de la
   feuille d'au plus **8 Mio** décompressés (borne de la coordination) **et** d'au plus **100 000 éléments `row`**
-  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont l'arbre
-  dépasserait le gigaoctet ; **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
+  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+  lecture entière coûte environ un demi-gigaoctet — 494 Mo mesurés par la revue MC21, motif corrigé (MC21-M-3) ;
+  **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
   lue, réécriture refusée ; valeur après la coupe : refus). **Essai par l'API réelle** (`connectors-xlsx-long.test.ts`) :
   cas MC19-M-5 (100 lignes remplies, mises en forme jusqu'à 20 000, moins de 300 Ko) → analyse sans problème, 100
   objets créés, références écrites, 20 000 lignes gardées, analyse suivante « rien à faire » ; 120 000 lignes écrites →
@@ -2425,3 +2429,23 @@ compte réel, R-26) :
   réussis**. `check-overlaps --chantier M` (17:03Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
   sans base commune avec l'assemblage, hors M). Aucune question en attente. Guide (S) : la règle « feuille petite lue
   en entier, au-delà refus de réécriture » est à reporter par S.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1835-M, moment C MC21) — compte rendu
+
+- **MC21-M-1** : une feuille petite dont la lecture entière dépasse la borne des 2 000 000 de cellules rendues
+  (cellule lointaine sur des lignes seulement mises en forme) est **lue coupée** comme une grande feuille, au lieu du
+  refus : fin vide → lue, réécriture refusée ; valeur après la coupe → refus. Test : 3 lignes + 80 000 lignes portant une
+  cellule en colonne Z (3,3 Mo) → lue, 2 lignes de données, `blankTail` ; même feuille avec une valeur à la ligne 80 010
+  → refus.
+- **MC21-M-3** : motif corrigé dans la fiche et dans `files.ts` : 1,4 million de `<row/>` coûtent environ un
+  demi-gigaoctet (494 Mo mesurés par la revue MC21), pas plus d'un gigaoctet.
+- **MC21-M-4** (facultatif, fait) : le refus d'une application par politique n'est inscrit qu'**une fois par état du
+  fichier** (même cause et même empreinte que la dernière synchronisation : pas de nouvelle inscription). Test : deux
+  appels de `connectors.run` → une inscription ; fichier changé → une seconde.
+- Mutations (`connectors-guards.test.ts`, `connectors-xlsx-long.test.ts`) : refus au lieu de la lecture coupée ; reprise
+  sans coupe ; refus inscrit à chaque appel ; refus jamais réinscrit après changement : **4 sur 4 détectées**.
+
+- **Vérifié** : `npm run verify` (18:36Z → 18:45Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 358 tests réussis**, 30 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (18:45Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente.
