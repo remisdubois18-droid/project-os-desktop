@@ -10,9 +10,9 @@
  *   référence, présentées avec leur provenance ; le report d'une valeur passe par le noyau, sur action humaine.
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type {
   Binding,
   BindingIssue,
@@ -29,10 +29,8 @@ import type {
   SourceCatalog,
   LibraryEntry,
   TemplateDetail,
-  TemplateFormat,
   TemplateOrigin,
   TemplatePreview,
-  TemplateRemark,
   TemplateScope,
   TemplateSlot,
   TemplateSummary,
@@ -64,12 +62,11 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
-import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
+import { makeWritable, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { refuseInsideDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
-import { adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
+import { adapterFor, adapterOf } from './adapters';
 import { writeLibraryPackage } from './docx';
 import { MAX_DOCUMENT_BYTES } from './package';
 import { readerFor } from './readers';

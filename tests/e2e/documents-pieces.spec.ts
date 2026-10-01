@@ -132,6 +132,11 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   expect(xml).toContain('<Project xmlns="http://schemas.microsoft.com/project">');
   expect(xml).toContain('<Name>Étude préalable</Name>');
   await expect(doc.locator('tr[data-version]')).toHaveCount(1);
+  // Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé (R-41), transmis au module (MC18-L-3).
+  writeFileSync(target, 'ancien contenu');
+  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
+  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâche\(s\), 1 ressource\(s\), fichier existant remplacé\)/)).toBeVisible();
+  expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
