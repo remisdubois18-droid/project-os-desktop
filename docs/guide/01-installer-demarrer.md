@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `9f3af10`) |
+| Fonction | État (source : `STATUS.md`, commit `7d2622c`) |
 |---|---|
 | Installateur Windows (version de recette 0.7.0) | Construit, non signé ; **Windows non vérifié** (installation et lancement à vérifier : `docs/VERIFICATION_WINDOWS.md`) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |

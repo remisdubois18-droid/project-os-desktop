@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `9f3af10`) |
+| Fonction | État (source : `STATUS.md`, commit `7d2622c`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -44,10 +44,11 @@ de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes l
 classeur est coupé avant l’analyse. Depuis le moment C MC21, une feuille petite (moins de 8 Mio et de 100 000
 lignes) est lue en entier et réécrite fidèlement, même mise en forme bien au-delà de ses données ; au-delà, le refus
 est présenté dans le plan et le fichier reste intact ; quand une politique d’application l’applique, ce refus est
-inscrit à l’historique, une seule fois par état du fichier. Depuis le moment C MC22, une feuille dont les lignes mises
-en forme portent une cellule lointaine est lue coupée (sa réécriture est refusée dans le plan, aucune valeur n’est
-perdue en silence). **Limites** (`STATUS.md`, UC-39) : une cellule au-delà de la colonne GS (201e) fait encore refuser
-la feuille (MC22-M-2) ; le message de ce refus cite une mauvaise borne (MC22-M-1).
+inscrit à l’historique, une seule fois par état du fichier. Depuis les moments C MC22 et MC23, une feuille dont les lignes mises en forme
+portent une cellule lointaine (jusqu’à la colonne XFD) est lue coupée, sans perte de valeur en silence ; sa réécriture
+reste fidèle sous la borne de cellules et est refusée au-delà, avec un message qui cite la borne et la cellule où elle
+est atteinte. **Limite** (`STATUS.md`, UC-39, MC23-M-1) : une feuille dont les numéros de lignes sautent avant la mise
+en forme peut être refusée, alors que la même sans saut est lue.
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
