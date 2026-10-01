@@ -348,6 +348,12 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
       await ctx.app.call(method, params as never);
     } catch (e) {
       if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
+      // Le compte qui arbitre doit au moins lire l'objet (revue MC13-K-3, E15b) ; sinon : prendre acte.
+      try {
+        await ctx.app.call('items.get', { id: c.entityId });
+      } catch {
+        throw new PosError('VALIDATION', 'Réalignement de ce poste impossible : ce compte ne lit pas cet objet ; prenez acte (la valeur de ce poste y reste, non synchronisée).');
+      }
       const r = await s.realignAsPoint(method, params, c.entityId);
       if (!r.ok) throw new PosError('VALIDATION', `Réalignement de ce poste impossible (${r.error.message}) : prenez acte (la valeur de ce poste y reste, non synchronisée).`);
     }
