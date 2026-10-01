@@ -4,7 +4,7 @@
  * format d'Electron (en-tête JSON, données à la suite), dossier dépaqueté factice.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-type Tree = { [name: string]: Buffer | Tree };
+type Tree = { [name: string]: Buffer | Tree | { unpacked: Buffer } };
 
 /** Archive asar : `Pickle(uint32 taille d'en-tête)` puis `Pickle(chaîne JSON)`, puis les contenus dans l'ordre. */
 function asar(tree: Tree): Buffer {
@@ -27,7 +27,9 @@ function asar(tree: Tree): Buffer {
   const node = (t: Tree): object => ({
     files: Object.fromEntries(
       Object.entries(t).map(([name, v]) => {
-        if (!Buffer.isBuffer(v)) return [name, node(v)];
+        // Fichier dépaqueté : seulement sa taille dans l'en-tête, son contenu sous `app.asar.unpacked`.
+        if (!Buffer.isBuffer(v) && Buffer.isBuffer(v.unpacked)) return [name, { size: v.unpacked.length, unpacked: true }];
+        if (!Buffer.isBuffer(v)) return [name, node(v as Tree)];
         const entry = { size: v.length, offset: String(offset) };
         chunks.push(v);
         offset += v.length;
@@ -100,13 +102,29 @@ describe('MC25-L-1 : inspection du paquet construit', () => {
     expect(inspectUnpacked(dir, prints)).toEqual(['app.asar : entrée « tests » à la racine (seuls dist et package.json sont attendus).', 'app.asar : carte de source dist/main/main.js.map.']);
   });
 
-  it('archive absente ou illisible : refus explicite', () => {
-    const dir = unpacked({ 'package.json': pkg });
-    writeFileSync(join(dir, 'resources', 'app.asar'), Buffer.from('pas une archive asar'));
-    expect(() => inspectUnpacked(dir, prints)).toThrow(/illisible|tronquée/);
-    rmSync(join(dir, 'resources', 'app.asar'));
+  it('archive absente, illisible, vide ou tronquée : refus explicite (MC26-COORD-P-8)', () => {
+    const dir = unpacked({ dist: { main: { 'main.js': main } }, 'package.json': pkg });
+    const path = join(dir, 'resources', 'app.asar');
+    truncateSync(path, readFileSync(path).length - 10);
+    expect(inspectUnpacked(dir, prints)).toEqual(['app.asar : archive tronquée (données de package.json incomplètes).']);
+    writeFileSync(path, asar({}));
+    expect(inspectUnpacked(dir, prints)).toEqual(['app.asar : « dist » absent de la racine (paquet incomplet).', 'app.asar : « package.json » absent de la racine (paquet incomplet).']);
+    writeFileSync(path, Buffer.from('pas une archive asar'));
+    expect(inspectUnpacked(dir, prints)[0]).toMatch(/^app\.asar illisible : .*(illisible|tronquée)/);
+    expect(run(dir).status).toBe(1);
+    rmSync(path);
     expect(inspectUnpacked(dir, prints)[0]).toMatch(/app\.asar absent/);
     expect(run(dir).status).toBe(1);
+  });
+
+  it('fichier d’essai dépaqueté (app.asar.unpacked), autre entrée de racine, lien symbolique : refusés (MC26-COORD-P-4, P-5)', () => {
+    const dir = unpacked({ dist: { main: { 'main.js': main }, 'natif.node': { unpacked: fixture } }, 'package.json': pkg, node_modules: { 'x.js': main } }, { 'resources/app.asar.unpacked/dist/natif.node': fixture });
+    symlinkSync('/etc/hostname', join(dir, 'resources', 'lien'));
+    expect(inspectUnpacked(dir, prints)).toEqual([
+      'app.asar : entrée « node_modules » à la racine (seuls dist et package.json sont attendus).',
+      'resources/app.asar.unpacked/dist/natif.node a le contenu de tests/fixtures/formats/tiers/libvisio/COPYING.MPL.',
+      "resources/lien : lien symbolique (non suivi ; un paquet n'en contient pas).",
+    ]);
   });
 
   it('les empreintes couvrent les fichiers tiers d’essai de R-44', () => {

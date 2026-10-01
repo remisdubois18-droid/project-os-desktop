@@ -4,7 +4,11 @@
 //   1. `resources/app.asar` ne contient à sa racine que `dist/` et `package.json` (motifs `files` ; aucune dépendance
 //      d'exécution) et aucune carte de source `.map` ;
 //   2. aucun fichier du paquet (dans `app.asar` ou hors de lui) n'a le contenu d'un fichier de `tests/` (fichiers tiers
-//      d'essai de R-44 compris) ; les fichiers de moins de 64 octets ne sont pas comparés (contenus trop communs).
+//      d'essai de R-44 compris) ; les fichiers de moins de 64 octets ne sont pas comparés (contenus trop communs) ;
+//   3. archive complète et lisible (`dist/` et `package.json` présents, données entières), aucun lien symbolique dans le
+//      dossier dépaqueté (MC26-COORD-P-4, P-8).
+// Les commandes de construction suppriment le dossier dépaqueté avant electron-builder : un dossier périmé d'une
+// construction précédente n'est jamais inspecté à la place du nouveau (MC26-COORD-P-3).
 // Usage : node scripts/check-package.mjs [dossier-dépaqueté…] (par défaut : `release/*-unpacked`). Sortie 1 si refus.
 import { createHash } from 'node:crypto';
 import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, statSync } from 'node:fs';
@@ -17,11 +21,13 @@ const ASAR_ROOT = new Set(['dist', 'package.json']);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const posix = (p) => p.split(sep).join('/');
 
+/** Fichiers et liens symboliques d'un dossier, dans l'ordre des noms (les liens ne sont pas suivis). */
 function* walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(full);
-    else if (entry.isFile()) yield full;
+    if (entry.isSymbolicLink()) yield { path: full, link: true };
+    else if (entry.isDirectory()) yield* walk(full);
+    else if (entry.isFile()) yield { path: full, link: false };
   }
 }
 
@@ -60,7 +66,8 @@ export function listAsar(path) {
 /** Empreintes des fichiers de `tests/` (au moins MIN_COMPARED octets) : empreinte → chemin. */
 export function testFingerprints(testsDir) {
   const prints = new Map();
-  for (const f of walk(testsDir)) {
+  for (const { path: f, link } of walk(testsDir)) {
+    if (link) continue;
     const buf = readFileSync(f);
     if (buf.length >= MIN_COMPARED && !prints.has(sha256(buf))) prints.set(sha256(buf), posix(relative(join(testsDir, '..'), f)));
   }
@@ -72,22 +79,35 @@ export function inspectUnpacked(dir, prints) {
   const problems = [];
   const asarPath = join(dir, 'resources', 'app.asar');
   if (!existsSync(asarPath)) return [`${dir} : resources/app.asar absent (paquet incomplet ou asar désactivé).`];
-  const asar = listAsar(asarPath);
+  let asar;
+  try {
+    asar = listAsar(asarPath);
+  } catch (e) {
+    return [`app.asar illisible : ${e instanceof Error ? e.message : String(e)}`];
+  }
   for (const name of asar.root) if (!ASAR_ROOT.has(name)) problems.push(`app.asar : entrée « ${name} » à la racine (seuls ${[...ASAR_ROOT].join(' et ')} sont attendus).`);
+  for (const name of ASAR_ROOT) if (!asar.root.includes(name)) problems.push(`app.asar : « ${name} » absent de la racine (paquet incomplet).`);
   const fd = openSync(asarPath, 'r');
   try {
     for (const f of asar.files) {
       if (f.path.endsWith('.map')) problems.push(`app.asar : carte de source ${f.path}.`);
       if (f.offset === null || f.size < MIN_COMPARED) continue;
       const buf = Buffer.alloc(f.size);
-      readSync(fd, buf, 0, f.size, f.offset);
+      if (readSync(fd, buf, 0, f.size, f.offset) !== f.size) {
+        problems.push(`app.asar : archive tronquée (données de ${f.path} incomplètes).`);
+        continue;
+      }
       const hit = prints.get(sha256(buf));
       if (hit) problems.push(`app.asar : ${f.path} a le contenu de ${hit}.`);
     }
   } finally {
     closeSync(fd);
   }
-  for (const f of walk(dir)) {
+  for (const { path: f, link } of walk(dir)) {
+    if (link) {
+      problems.push(`${posix(relative(dir, f))} : lien symbolique (non suivi ; un paquet n'en contient pas).`);
+      continue;
+    }
     if (f === asarPath || statSync(f).size < MIN_COMPARED) continue;
     const hit = prints.get(sha256(readFileSync(f)));
     if (hit) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
