@@ -3075,3 +3075,5 @@ réussis, 30 ignorés** ; Playwright **95 réussis**.
 (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de
 partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du
 lot de contrat.
+
+### 2026-10-01T20:16Z — LIV-20261001-2015-K reçu (LK17 non intégrée, MC23-K-1 ; règle de masquage corrigée par la coordination ; relance LK18)
