@@ -363,7 +363,8 @@ export class PointAuthority implements SyncAuthority {
     const c = this.proposalEffectConflict(op, code);
     if (!c) return null;
     const status = this.db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', (op.params as { id?: unknown }).id)?.status;
-    return { conflict: c, decided: status !== undefined && status !== 'pending' };
+    // Reformulation « déjà décidée » seulement pour un refus `CONFLICT` d'une proposition décidée (MC16-K-1).
+    return { conflict: c, decided: code === 'CONFLICT' && status !== undefined && status !== 'pending' };
   }
 
   /**
@@ -376,7 +377,9 @@ export class PointAuthority implements SyncAuthority {
     // acceptation refusée présente son **effet** resté sur ce poste : valeurs acceptées ici contre valeurs du point
     // (modification, y compris quand le point l'a acceptée avec un autre contenu), statut (transition), objet créé ici
     // seulement (création, retirable). Sinon, un rejet refusé d'une proposition acceptée au point : écart de décision.
-    if (code === 'CONFLICT' && (op.method === 'proposals.accept' || op.method === 'proposals.reject') && typeof p.id === 'string') {
+    // Acceptation refusée pour droit retiré (MC19-K-2) : son effet resté sur le poste est présenté de même.
+    const forbiddenAccept = code === 'FORBIDDEN' && op.method === 'proposals.accept';
+    if ((code === 'CONFLICT' || forbiddenAccept) && (op.method === 'proposals.accept' || op.method === 'proposals.reject') && typeof p.id === 'string') {
       const prop = this.db.get<{ status: string; kind: string; target_item_id: string | null; payload: string; expected: string | null; to_state: string | null; project_id: string }>(
         'SELECT status, kind, target_item_id, payload, expected, to_state, project_id FROM proposals WHERE id = ?',
         p.id,
@@ -405,7 +408,7 @@ export class PointAuthority implements SyncAuthority {
         if (mine === 'accepted' && prop.kind === 'create' && created && !this.db.get('SELECT 1 AS x FROM items WHERE id = ?', created)) {
           return { kind: 'deleted-modified', entityKind: 'item', entityId: created, projectId: prop.project_id, fields: [{ key: 'exists', base: null, mine: true, theirs: false }] };
         }
-        if (prop.status !== 'pending' && prop.status !== mine) return { kind: 'proposal-decision', entityKind: 'proposal', entityId: p.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine, theirs: prop.status }] };
+        if (!forbiddenAccept && prop.status !== 'pending' && prop.status !== mine) return { kind: 'proposal-decision', entityKind: 'proposal', entityId: p.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine, theirs: prop.status }] };
       }
     }
     return null;

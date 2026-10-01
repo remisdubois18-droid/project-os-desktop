@@ -1331,3 +1331,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Intégration poussée : `20825d9` (`npm run verify` de 14:48Z à 14:58Z : 2331 tests réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
+
+### LIV-20261001-1525-L — Décision du propriétaire R-44 (fichiers d'essai sous licence libre)
+- Objet : le propriétaire a répondu « a » à R-44 (demande L-13 (1) de L) : reprise de fichiers d'essai publiés par des projets libres (MPL 2.0, par exemple libvisio et libmspub) pour prouver la lecture des `.vsd`, `.pub`, `.one` et `.mpp` binaires, après une revue de licence fichier par fichier dans `docs/formats/`, fichiers intacts avec leur mention, dans les tests seulement, jamais dans l'installateur, aucune donnée réelle. Consigné : `reponses/REP-20261001-1525-R-44.md`, `REGISTRE_DECISIONS.md` (section R-44), `QUESTIONS.md`, `STATUS.md` (UC-23) ; poussé `03fab63`.
+- Texte : `scratchpad/gen/LIV-20261001-1525-L-R44.txt` de la session de coordination.
+- Mécanisme : déclencheur `trig_01YRSzDf4rdDNKJJfUmNaecx` vers la session de L, créé puis tiré à 15:26:34Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé.
+- Résultat : livrée.
