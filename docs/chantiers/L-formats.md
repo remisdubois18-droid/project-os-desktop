@@ -424,6 +424,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien.
 - Peut continuer : tout.
 
+### L-13 — Suite de la mission 4 : échantillons réels et place de l'export du graphe en `.vsdx`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « (1) Le texte des `.vsd`/`.pub` par conversion (LibreOffice → `.odg`, puis lecteur `odg`), le `.mpp` binaire et le `.one` ne peuvent pas être prouvés ici : LibreOffice ne sait pas écrire ces formats, il n'y a dans le dépôt aucun échantillon, et aucune donnée réelle n'est permise. Pouvez-vous fournir des échantillons fictifs sous une licence libre, ou autoriser L à reprendre des fichiers d'essai d'un projet libre (par exemple les documents d'essai de libvisio/libmspub, licence MPL 2.0) après une revue de licence consignée dans `docs/formats/` ? (2) L'export du graphe des dépendances en `.vsdx` part des données du module Portefeuille (`portfolio.dependencies`, autre chantier) : qui le porte ? Proposition : L fournit un écrivain `.vsdx` pur dans `src/core/formats/` (nœuds, liens → paquet Visio, relu par le lecteur `vsdx` de L et ouvert par LibreOffice sous Linux), et le responsable du Portefeuille ajoute l'action d'export. (3) L'export en XML de projet (`mpp`, F2) suppose une écriture MSPDI à partir de la lecture de R, en cours de changement (MC15-R-1) : à faire après l'intégration de R ? »
+- Contexte : LIV-20261001-0230-L (« passage suivant au choix, selon votre fiche ») ; reste de la mission 4 (`.vsd`, `.pub`, `.one`, `.mpp`, export XML de projet, graphe en `.vsdx`).
+- Options : (1) échantillons fournis / reprise de fichiers MPL après revue / limite écrite (« non prouvé faute d'échantillon ») ; (2) écrivain pur chez L et action chez le Portefeuille (recommandé) / tout chez L / tout chez le Portefeuille ; (3) après R (recommandé) / avant, sur la lecture intégrée.
+- Bloqué : texte des `.vsd`/`.pub`, `.mpp` binaire, `.one` (preuve réelle) ; export du graphe (périmètre) ; export XML de projet (attente de R).
+- Peut continuer : annonce des coupures de R dans l'aperçu dès son intégration (MC15-L-1) ; corrections de revue.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1546,3 +1558,11 @@ LibreOffice sous Linux »).
 - MC14-L-4 (information) : sans action (dépend de MC14-L-1).
 - Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (01:31Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (branches sans base commune, hors L). `npm run verify` (01:39Z) : code 0 ; 2 215 tests réussis, 5 ignorés ; e2e 91 réussis. Aucune dépendance nouvelle, aucune migration ; contrat `documents` : une constante ajoutée, aucune forme modifiée.
 - Reste (mission 4) : export en XML de projet, `.mpp` binaire, `.one`, texte des `.vsd`/`.pub`, export du graphe vers `.vsdx` ; recette Windows non vérifiée.
+
+### 2026-10-01T07:40Z — LIV-20261001-0230-L : compte rendu
+
+- **LIV-20261001-0230-L reçu** (07:29Z) : `a39bf66` intégré sans les fichiers de R (revue MC15-L lue en entier) ; fusion de la tête de l'assemblage `96e1642` (plus récente que `45e3c65`).
+- MC15-L-1 : rien à faire tant que R n'est pas intégré (choix de la coordination) ; ensuite, L annoncera dans le bandeau toute coupure signalée par R (`cut`, coupure de `mspdiTaskTable`) et adaptera l'e2e. MC15-L-2 et MC15-L-3 : information, notées.
+- Passage suivant : le reste de la mission 4 ne peut pas être prouvé ici ou touche un autre chantier → demande **L-13** (échantillons réels, place de l'export du graphe en `.vsdx`, ordre de l'export XML de projet). Aucun code modifié dans ce passage.
+- Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (07:30Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (07:40Z) sur la fusion de `96e1642` : code 0 ; 2 226 tests réussis, 5 ignorés ; e2e 91 réussis.
+- Reste : réponse à L-13 ; intégration de R (MC15-L-1) ; recette Windows non vérifiée.
