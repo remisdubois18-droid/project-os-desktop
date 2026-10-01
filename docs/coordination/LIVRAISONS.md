@@ -1302,3 +1302,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur `trig_01694r15RrRc1QsS7nLQSSZD` vers la session de N, créé puis tiré à 07:52:43Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé.
 - Résultat : livrée.
 
+
+### LIV-20261001-0910-K à -S — Moment C MC16 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC16-{K,O,P,M,Q,S,R}.md` ; vérifications de la coordination `revues/2026-10-01-verification-EC57.md`, `-EC58.md`. Intégrés : K, O, P, M, Q, S, R (relance MC15 de R, levée sous réserves), fiches L, N (et son test), G. Textes : `scratchpad/gen/mc18/liv/*.txt` de la session de coordination.
+- Intégration poussée : `79f6d36` (`npm run verify` de 08:55Z à 09:04Z : 2227 tests réussis, 29 ignorés ; 91 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
+- Déclencheurs tirés de 09:37Z à 09:59Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Le conteneur de la coordination a redémarré vers 09:46Z : le déclencheur de K, tiré vers 09:37Z, montre une dernière exécution à 09:46:11Z ; une remise en double à K est possible (même texte).
+- Réponses portées : L-13 (2) et (3) par choix réversibles, L-13 (1) posée au propriétaire (R-44) ; N-12 (option a) ; MC16-K-5 ; MC16-R-1.
