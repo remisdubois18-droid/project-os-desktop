@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { PLANNING_TEXT_LIMITS } from '../../src/backend/modules/documents/readers';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -60,5 +61,24 @@ describe('aperçu d’un fichier de document', () => {
     writeFileSync(vsd, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
     const binary = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: vsd, title: 'Schéma' });
     await expect(app.call('documents.previewFile', { documentId: binary.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu indisponible : le format de « .*\.vsd » n’est pas lu par Project OS/u) });
+  });
+});
+
+describe('planning MPX piégé importé comme pièce (MC13-L-1)', () => {
+  it('libellés de colonne longs : texte rangé et aperçu bornés, coupure signalée en dernier paragraphe', async () => {
+    // 4 libellés de 2 000 caractères répétés sur 30 000 tâches (≈ 0,6 Mo) : sans borne, environ 240 millions de caractères.
+    const lines = ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,Piège', `60,${[1, 2, 3, 4].map((k) => `${'L'.repeat(1999)}${k}`).join(',')}`, '61,1,2,3,4'];
+    for (let i = 0; i < 30_000; i++) lines.push(`70,tache${i},a,a,a`);
+    const trap = join(env.root, 'piege.mpx');
+    writeFileSync(trap, lines.join('\r\n'), 'latin1');
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: trap, title: 'Planning piégé' });
+    const preview = await app.call('documents.previewFile', { documentId: d.item.id });
+    // Longueur totale bornée, plus la seule ligne de coupure.
+    expect(preview.paragraphs.slice(0, -1).reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(PLANNING_TEXT_LIMITS.totalChars);
+    expect(preview.paragraphs[2]).toMatch(/^L{200}… : tache0 ; /);
+    expect(preview.paragraphs.at(-1)).toMatch(/^Aperçu tronqué \(Tâches : texte arrêté à 5\s000\s000 caractères\)\.$/);
+    // Le texte rangé à l'import est le même texte borné : le début est cherchable, la fin coupée ne l'est pas.
+    expect((await app.call('documents.search', { projectId, query: 'tache0' }))[0]?.matchedIn).toEqual(['text']);
+    expect(await app.call('documents.search', { projectId, query: 'tache29999' })).toEqual([]);
   });
 });

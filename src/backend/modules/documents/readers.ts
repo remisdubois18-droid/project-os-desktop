@@ -4,14 +4,15 @@
  * (F1) et la recherche, sans modèle ni génération. Chacun réutilise les lectures existantes (XML borné `xml.ts`,
  * paquets `package.ts`, moteur ODF `odf.ts`) ; aucun fichier n'est modifié, aucun contenu n'est exécuté.
  *
- * - XML Word 2003 (`.xml`, racine `w:wordDocument`) ; tout autre `.xml` est refusé avec une explication ;
+ * - XML Word 2003 (`.xml`, racine `w:wordDocument`) ; un XML de projet (MSPDI) est lu comme planning (plus bas) ; tout
+ *   autre `.xml` est refusé avec une explication ;
  * - message électronique `.eml` (MIME, `core/documents/mail.ts`) ou Outlook `.msg` (fichier composé OLE,
  *   `core/documents/{cfb,msg}.ts`) ;
  * - dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) : texte de chaque page ;
  * - formule ODF (`.odf`) : texte de la formule (annotation StarMath, sinon texte MathML) ;
  * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire ;
  * - planning MPX (`.mpx`) et XML de projet (MSPDI, en `.xml`) : lecture unique de l'import (`core/imports/{mpx,mspdi}.ts`,
- *   chantier R), réutilisée en lecture seule ; `.mpp` binaire : à faire.
+ *   chantier R), réutilisée en lecture seule ; texte borné (`PLANNING_TEXT_LIMITS`, MC13-L-1) ; `.mpp` binaire : à faire.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
@@ -212,24 +213,89 @@ export const vsdxReader: DocumentReader = {
 
 /* ------------------------------------------------------------------ Planification de projet (MPX, XML de projet) */
 
+/**
+ * Bornes du texte d'un planning (MC13-L-1) : les libellés de colonne d'un MPX viennent du fichier et sont répétés sur
+ * chaque ligne ; sans borne, quelques centaines de Ko produisent des centaines de millions de caractères dès l'import.
+ * Libellé coupé, nombre de lignes par table et longueur totale bornés ; la coupure est écrite en dernier paragraphe
+ * (montrée à l'aperçu, rangée avec le texte de recherche). Valeurs : choix réversible, à revoir.
+ */
+export interface PlanningTextLimits {
+  labelChars: number;
+  rowsPerTable: number;
+  totalChars: number;
+}
+
+export const PLANNING_TEXT_LIMITS: Readonly<PlanningTextLimits> = { labelChars: 200, rowsPerTable: 20_000, totalChars: 5_000_000 };
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+/** Budget partagé par les tables d'un même planning ; coupures notées dans l'ordre. */
+class PlanningBudget {
+  private used = 0;
+  /** Vrai une fois la longueur totale atteinte : plus rien n'est écrit. */
+  full = false;
+  readonly cuts: string[] = [];
+  constructor(private readonly limits: Readonly<PlanningTextLimits>) {}
+  /** Vrai si le paragraphe entre dans la longueur totale (et le compte) ; sinon note la coupure. */
+  take(paragraph: string, what: string): boolean {
+    if (this.full) return false;
+    if (this.used + paragraph.length > this.limits.totalChars) {
+      this.full = true;
+      this.cuts.push(`${what} : texte arrêté à ${this.limits.totalChars.toLocaleString('fr-FR')} caractères`);
+      return false;
+    }
+    this.used += paragraph.length;
+    return true;
+  }
+}
+
 /** Paragraphes d'une table de tâches ou de ressources : une ligne par élément, « colonne : valeur » non vides. */
-function tableParagraphs(label: string, table: CsvTable): string[] {
-  if (table.headers.length === 0) return [];
-  const rows = table.rows.map((r) =>
-    r.cells
-      .map((c, k) => [table.headers[k] ?? '', c.trim()] as const)
+function tableParagraphs(label: string, table: CsvTable, budget: PlanningBudget, limits: Readonly<PlanningTextLimits>): string[] {
+  const out: string[] = [];
+  if (table.headers.length === 0) return out;
+  const title = `${label} (${table.rows.length})`;
+  if (!budget.take(title, label)) return out;
+  out.push(title);
+  const headers = table.headers.map((h) => clip(h, limits.labelChars));
+  const rows = table.rows.slice(0, limits.rowsPerTable);
+  for (const r of rows) {
+    const line = r.cells
+      .map((c, k) => [headers[k] ?? '', c.trim()] as const)
       .filter(([, v]) => v !== '')
       .map(([h, v]) => `${h} : ${v}`)
-      .join(' ; '),
-  );
-  return [`${label} (${table.rows.length})`, ...rows.filter((r) => r !== '')];
+      .join(' ; ');
+    if (line === '') continue;
+    if (!budget.take(line, label)) return out;
+    out.push(line);
+  }
+  if (rows.length < table.rows.length) {
+    budget.cuts.push(`${label} : ${limits.rowsPerTable.toLocaleString('fr-FR')} premières lignes sur ${table.rows.length.toLocaleString('fr-FR')}`);
+  }
+  return out;
+}
+
+/** Paragraphes d'un planning, bornés ; coupure signalée en dernier paragraphe. */
+export function planningParagraphs(
+  title: string,
+  tasks: CsvTable,
+  resources: CsvTable,
+  limits: Readonly<PlanningTextLimits> = PLANNING_TEXT_LIMITS,
+): string[] {
+  const budget = new PlanningBudget(limits);
+  const head = `Projet : ${clip(title, limits.labelChars)}`;
+  budget.take(head, 'Projet');
+  const out = [head, ...tableParagraphs('Tâches', tasks, budget, limits), ...tableParagraphs('Ressources', resources, budget, limits)];
+  if (budget.cuts.length > 0) out.push(`Aperçu tronqué (${budget.cuts.join(' ; ')}).`);
+  return out;
 }
 
 function mspdiParagraphs(text: string): string[] {
   const p = parseMspdi(text);
   const fatal = p.issues.find((i) => i.line === 0);
   if (fatal) throw new PosError('VALIDATION', `Ce fichier n’est pas un XML de projet exploitable : ${fatal.message}`, { detail: fatal.message });
-  return [`Projet : ${p.title || p.name || '(sans titre)'}`, ...tableParagraphs('Tâches', mspdiTaskTable(p)), ...tableParagraphs('Ressources', mspdiResourceTable(p))];
+  return planningParagraphs(p.title || p.name || '(sans titre)', mspdiTaskTable(p), mspdiResourceTable(p));
 }
 
 export const mpxReader: DocumentReader = {
@@ -242,7 +308,7 @@ export const mpxReader: DocumentReader = {
     if (!isMpx(text)) throw new PosError('VALIDATION', 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.', { detail: 'en-tête MPX absent' });
     const p = parseMpx(text);
     if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `Ce fichier n’est pas un planning MPX exploitable : ${p.issues[0]?.message ?? 'aucune table de tâches lisible'}.`, { detail: p.issues[0]?.message ?? '' });
-    return [`Projet : ${p.title || '(sans titre)'}`, ...tableParagraphs('Tâches', p.tasks.table), ...tableParagraphs('Ressources', p.resources.table)];
+    return planningParagraphs(p.title || '(sans titre)', p.tasks.table, p.resources.table);
   },
 };
 

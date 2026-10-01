@@ -25,7 +25,7 @@ function piece(format: string, what: string, preview: string, limits: string[]):
 
 export const PIECES_FORMATS: readonly FormatDeclaration[] = [
   piece('wordxml', 'document XML Word 2003 (racine `w:wordDocument`)', 'texte des paragraphes du corps (tabulations et sauts de ligne compris)', [
-    'Un fichier `.xml` qui n’est pas un document Word 2003 est refusé à l’aperçu avec une explication (importé sans texte cherchable).',
+    'Un fichier `.xml` qui n’est ni un document Word 2003 ni un XML de projet (MSPDI, lu comme planning) est refusé à l’aperçu avec une explication (importé sans texte cherchable).',
   ]),
   piece('msg', 'message électronique `.eml` (MIME) ou Outlook `.msg` (fichier composé OLE)', 'expéditeur, destinataires, date, objet, texte du message (texte brut, sinon HTML réduit à son texte) et liste des pièces jointes', [
     'Pièces jointes listées (nom, type, taille), jamais ouvertes ni extraites ; `.eml` : 16 niveaux de parties imbriquées et 1 000 parties au plus ; `.msg` : fichier composé lu en lecture seule (chaînes de secteurs contrôlées, 100 000 entrées de répertoire au plus), corps RTF compressé seul non lu.',
@@ -40,6 +40,6 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
     operations: {
       preview: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: 'planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R)' },
     },
-    limits: [PIECE_LIMIT, '`.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire.'],
+    limits: [PIECE_LIMIT, '`.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total), coupure signalée en dernier paragraphe.'],
   },
 ];
