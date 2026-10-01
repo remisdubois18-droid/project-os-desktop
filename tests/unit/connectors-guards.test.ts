@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
-import { EXCHANGE_MAX_RECORDS, readExchangeBytes, renderWorkbook } from '../../src/backend/modules/connectors/files';
+import { EXCHANGE_FULL_SHEET_ROWS, EXCHANGE_MAX_RECORDS, readExchangeBytes, renderWorkbook, truncatedSheetProblem } from '../../src/backend/modules/connectors/files';
 import { ZipWriter } from '../../src/backend/util/zip';
 import { minimalWorkbook } from '../../src/core/connectors';
 import { allowedUrl } from '../../src/backend/modules/connectors/remote';
@@ -42,7 +42,12 @@ describe('garde-fous des connecteurs', () => {
     };
     const cells = (n: number) => Array.from({ length: n }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('');
     expect(readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS)), 'xlsx', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
-    expect(() => readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS + 1)), 'xlsx', false)).toThrow(bigSheet);
+    // Feuille petite (au plus 8 Mio et 100 000 éléments `row`) : lue en entier, sans coupe (MC20-M-1) ; la limite de
+    // 5 000 lignes de la synchronisation s'applique ensuite au plan.
+    expect(readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS + 1)), 'xlsx', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS);
+    // Au-delà : coupe à 10 002 lignes ; une valeur après la coupe → refus.
+    expect(EXCHANGE_FULL_SHEET_ROWS).toBe(100_000);
+    expect(() => readExchangeBytes(book(cells(3) + '<row/>'.repeat(EXCHANGE_FULL_SHEET_ROWS) + `<row r="100010"><c r="A100010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(bigSheet);
     // Classeur de quelques dizaines de Ko à 5 000 000 de lignes vides, avec un commentaire XML : coupé sans analyser la
     // feuille (MC18-M-1, MC19-M-1) ; aucune valeur après la coupe (`blankTail`, MC19-M-5) → lu comme une feuille vide.
     const tiny = book('<!-- c -->' + '<row/>'.repeat(5_000_000));
@@ -52,17 +57,26 @@ describe('garde-fous des connecteurs', () => {
     expect(Date.now() - t1).toBeLessThan(3000);
     expect(empty.table.rows).toHaveLength(0);
     expect(empty.workbook?.blankTail).toBe(true);
-    // 3 lignes remplies, puis 20 000 lignes seulement mises en forme : lu (3 lignes de données) ; rendu tel quel s'il n'y a
-    // rien à écrire ; réécriture refusée sinon (elle analyserait toute la feuille).
-    const styled = Array.from({ length: 20_000 }, (_, i) => `<row r="${i + 4}"><c r="A${i + 4}" s="0"/></row>`).join('');
-    const formatted = book(cells(3) + styled);
+    // 3 lignes remplies, puis 20 000 lignes seulement mises en forme : feuille petite, lue en entier et réécrite (MC20-M-1).
+    const styledRows = (n: number) => Array.from({ length: n }, (_, i) => `<row r="${i + 4}"><c r="A${i + 4}" s="0"/></row>`).join('');
+    const small = readExchangeBytes(book(cells(3) + styledRows(20_000)), 'xlsx', false)!;
+    expect(small.table.rows).toHaveLength(2);
+    expect(small.workbook?.blankTail).toBeUndefined();
+    expect(Buffer.from(renderWorkbook(small, [{ cells: ['y'], end: '' }], 'Feuille').bytes).length).toBeGreaterThan(0);
+    // 120 000 lignes mises en forme : coupée, fin vide (`blankTail`) → lue ; rendue telle quelle s'il n'y a rien à écrire ;
+    // réécriture refusée sinon (elle analyserait toute la feuille).
+    const formatted = book(cells(3) + styledRows(120_000));
     const f = readExchangeBytes(formatted, 'xlsx', false)!;
     expect(f.table.rows).toHaveLength(2);
     expect(f.workbook?.blankTail).toBe(true);
     expect(Buffer.from(renderWorkbook(f, [], 'Feuille').bytes).equals(Buffer.from(formatted))).toBe(true);
-    expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(/^La feuille « Feuille » compte plus de 10\u202f002 lignes écrites \(vides ou seulement mises en forme\) : elle est lue, mais Project OS ne la réécrit pas/);
+    expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(truncatedSheetProblem('Feuille'));
+    // Plus de 8 Mio décompressés, moins de 100 000 lignes : coupée aussi (borne de taille).
+    const wideRows = Array.from({ length: 50_000 }, (_, i) => `<row r="${i + 4}">${Array.from({ length: 10 }, (_, k) => `<c r="${String.fromCharCode(65 + k)}${i + 4}" s="0"/>`).join('')}</row>`).join('');
+    expect(Buffer.byteLength(wideRows)).toBeGreaterThan(8 * 1024 * 1024);
+    expect(readExchangeBytes(book(cells(3) + wideRows), 'xlsx', false)?.workbook?.blankTail).toBe(true);
     // Une valeur au-delà de la coupe : refus.
-    expect(() => readExchangeBytes(book(cells(3) + styled + `<row r="20010"><c r="A20010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(bigSheet);
+    expect(() => readExchangeBytes(book(cells(3) + styledRows(120_000) + `<row r="120010"><c r="A120010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(bigSheet);
   });
 
   it('MC11-M-4 : entité numérique hors plage gardée telle quelle (pas d’erreur brute), entité valable décodée', () => {
