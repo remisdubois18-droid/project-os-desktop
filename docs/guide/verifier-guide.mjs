@@ -3,7 +3,8 @@
 // - chaque lien ou image relatif d'un fichier .md de docs/guide existe ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
-// - le poids total des images reste sous 3 Mio (condition d'intégration MC10-S-3) ;
+// - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
+//   confirmée par la coordination, MC25-S-2) ;
 // - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `c194e8b`) |
+| Fonction | État (source : `STATUS.md`, commit `2ffbfbf`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -109,6 +109,8 @@ opérations sont refusées tant que vous n’avez pas choisi votre compte dans *
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée seulement sur serveur simulé. Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
+point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
+méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
 
 ![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)
