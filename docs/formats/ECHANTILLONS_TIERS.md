@@ -29,15 +29,23 @@ pas) :
 
 | Fichier | Propriétés | Autres traces |
 |---|---|---|
-| `Visio5TextFieldsWithUnits.vsd` | auteur « kosiorek » | fragments d'un chemin d'installation de Visio dans le flux `VisioDocument` (`C:\Progr…(x86)\V…isio\Sol…utions\…`) : fichier fait à partir d'un gabarit livré avec Microsoft Visio [à confirmer] |
-| `Visio6TextFieldsWithUnits.vsd` | auteur « kosiorek » | fragments d'un chemin de Visio (`C:\V…isio6\So…lutions\`) : gabarit livré avec Microsoft Visio [à confirmer] |
-| `Visio11TextFieldsWithUnits.vsd` | auteur et dernier auteur « Bartosz Kosiorek » ; société « TomTom » ; application « Microsoft Visio » ; dernier enregistrement 2019-07-11T05:13:43Z | — |
+| `Visio5TextFieldsWithUnits.vsd` | auteur « kosiorek » | gabarit `C:\Program Files (x86)\Visio\Solutions\Forms and Charts\Forms Shapes.VSS` (flux `VisioDocument`, compressé) : gabarit livré avec Microsoft Visio |
+| `Visio6TextFieldsWithUnits.vsd` | auteur « kosiorek » | gabarit `C:\Visio6\Solutions\Forms and Charts\Forms Shapes.VSS` (flux `VisioDocument`, compressé) : gabarit livré avec Microsoft Visio |
+| `Visio11TextFieldsWithUnits.vsd` | auteur et dernier auteur « Bartosz Kosiorek » ; société « TomTom » ; application « Microsoft Visio », version 14.0 (Visio 2010) ; dernier enregistrement 2019-07-11T05:13:43Z ; propriété personnalisée `_TemplateID` « TC010497201033 » (identifiant d'un modèle Microsoft Office, langue 1033) | gabarits `C:\Program Files (x86)\Microsoft Office\Office14\visio content\1033\BASFLO_M.VSS` et `…\1033\XFUNC_M.VSS` (flux `VisioDocument`, compressé) : gabarits livrés avec Microsoft Visio 2010 |
+
+Méthode de lecture (rectifiée, MC21-L-1) : propriétés des flux OLE `SummaryInformation` et `DocumentSummaryInformation`
+(deux jeux, dont les propriétés personnalisées) ; chemins lus après décompression (LZ77, tampon de 4 096 octets, comme
+libvisio) du flux `VisioDocument`, où ils ne paraissent sinon qu'en fragments ; outil de lecture employé hors du dépôt
+(`olefile`, bibliothèque Python sous licence BSD, installée dans le bloc-notes de la session, jamais une dépendance de
+Project OS), recoupé par le lecteur `core/documents/cfb.ts` pour les propriétés. Chaque trace ci-dessus a été relue
+dans les fichiers eux-mêmes ; aucune n'est « à confirmer ».
 
 Conséquences, à trancher par le propriétaire (R-45) : (1) **condition 4 de R-44** : ces propriétés sont des données
 réelles et personnelles (nom d'un contributeur, nom d'une société), publiques dans le dépôt de libvisio ; les fichiers
 devant rester intacts, elles ne peuvent pas être retirées ; (2) **condition 1** : la société « TomTom » laisse ouverte la
-question de qui détenait les droits sur le fichier `Visio11…` quand il a été fait ; des formes maîtres d'un gabarit de
-Microsoft Visio peuvent être incorporées dans `Visio5…` et `Visio6…` ; la déclaration de licence du contributeur auprès
+question de qui détenait les droits sur le fichier `Visio11…` quand il a été fait ; **les trois fichiers** ont été faits avec des modèles ou des gabarits livrés avec Microsoft Visio (`Forms Shapes.VSS` pour
+`Visio5…` et `Visio6…` ; `BASFLO_M.VSS`, `XFUNC_M.VSS` et le modèle `TC010497201033` pour `Visio11…`) : des formes
+maîtres de Microsoft peuvent y être incorporées ; la déclaration de licence du contributeur auprès
 de The Document Foundation n'a pas été vérifiée d'ici. Faits établis par la revue MC20-L-1 : les sources de
 `src/test/` portent l'en-tête MPL, pas les données ; le passage du projet à la seule MPL 2.0 (2014, accord de tous les
 contributeurs) est antérieur aux fichiers (2019, 2024).
