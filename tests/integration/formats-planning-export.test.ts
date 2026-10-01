@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sha256 } from '../../src/backend/util/hash';
+import { PIECES_FORMATS } from '../../src/core/formats/pieces';
 import { parseMspdi } from '../../src/core/imports/mspdi';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -100,6 +101,21 @@ describe('export en XML de projet d’un planning importé comme pièce', () => 
     const out = join(env.root, 'en-trop.xml');
     expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 2 });
     expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['a', 'b']);
+  });
+
+  it('tâche placée avant la définition des champs : perte non annoncée (problème de lecture de R seulement), export écrit sans cette tâche, comme le dit la limite (MC20-L-3)', async () => {
+    const mpx = join(env.root, 'avant-definition.mpx');
+    writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '70,perdue', '60,Nom', '61,1', '70,b'].join('\r\n'), 'latin1');
+    const documentId = await importPiece(mpx);
+    const preview = (await app.call('documents.previewFile', { documentId })).paragraphs;
+    expect(preview.some((p) => p.startsWith('Aperçu tronqué'))).toBe(false);
+    const out = join(env.root, 'avant-definition.xml');
+    expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 1 });
+    expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['b']);
+    // La limite affichée dit exactement ce comportement.
+    const limit = (PIECES_FORMATS.find((d) => d.format === 'mpp')!.limits ?? []).join(' ');
+    expect(limit).toContain('n’est ni annoncée ni refusée : **l’export s’écrit sans cette tâche**');
+    expect(limit).toContain('export refusé (rien d’écrit) si une coupure annoncée dans l’aperçu est aussi une perte');
   });
 
   it('tâche vide ignorée par la lecture (sans perte) : l’export n’est pas refusé (MC17-L-5)', async () => {
