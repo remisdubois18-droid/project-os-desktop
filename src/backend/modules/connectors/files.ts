@@ -123,13 +123,22 @@ const cellLimitOf = (e: unknown): { line: number; cell: string | null } | null =
 };
 
 /**
- * Éléments `row` placés avant celui de la ligne `line` du tableur (attribut `r`), comptés sans analyse ; sans attribut
- * trouvé : `line - 1` (numéros consécutifs). Un `row` cité dans un commentaire compte aussi (coupe un peu plus longue,
- * reprise ensuite par un nouvel essai).
+ * Éléments `row` placés avant celui de la ligne `line` du tableur, comptés sans analyse : numéro lu dans l'attribut `r`
+ * (guillemets doubles ou simples, blancs autour de `=`), sinon numéro implicite (précédent + 1), comme `readSheet`
+ * (MC24-M-1). Ligne non trouvée : `line - 1`. Un `row` cité dans un commentaire compte aussi : coupe au plus un peu plus
+ * longue, reprise ensuite par un nouvel essai d'un élément plus court.
  */
 function rowsBefore(xml: string, line: number): number {
-  const at = new RegExp(`<(?:[\\w.-]+:)?row\\s[^>]*\\br="${line}"`).exec(xml);
-  return at ? countRowTags(xml.slice(0, at.index), Infinity) : line - 1;
+  const tag = /<(?:[\w.-]+:)?row(?=[\s/>])([^>]*)>/g;
+  let n = 0;
+  let current = 0;
+  for (let m = tag.exec(xml); m; m = tag.exec(xml)) {
+    const r = /(?:^|\s)r\s*=\s*(["'])(\d+)\1/.exec(m[1]!);
+    current = r ? Number(r[2]) : current + 1;
+    if (current >= line) return n;
+    n++;
+  }
+  return line - 1;
 }
 
 /** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
