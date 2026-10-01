@@ -640,3 +640,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   rien de plus). **K-15** proposition révisée (événement par `session.record()`, sans renvoi au point) ; demande R-9
   (`recordedAs`). EC-57, EC-58 : non touchés.
 - 2026-10-01T10:11Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2230 passed | 29 skipped (2259) ; e2e 91 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-01T10:11Z — **check-overlaps après poussée** sur la tête distante `c9bbdd7` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
