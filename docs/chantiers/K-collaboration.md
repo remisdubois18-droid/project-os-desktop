@@ -403,6 +403,23 @@ des responsables, en lecture seule.
 - Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
 - Peut continuer : tout le reste.
 
+### K-17 — Export `.vsdx` du graphe des dépendances : masquer les objets illisibles avant d'écrire le fichier (MC19-K-8)
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`src/backend/modules/portfolio/export-vsdx.ts`, fichier de la coordination)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK15 — 2026-10-01
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Le filtre des résultats de K masque désormais `portfolio.dependencies` (objets d'un projet non
+  lisible : « élément d'un projet non accessible »). L'export `.vsdx` écrit son fichier dans le gestionnaire, avant tout
+  filtre de résultat : pouvez-vous y ajouter, avant `dependencyGraph(overview, …)`, l'appel
+  `accessService(session).maskDependencies(overview, session.actor)` (méthode de K, sans effet hors du mode équipe) ? »
+- Contexte : choix MC19-K-8 de la coordination ; méthode et logique pure livrées par K (`src/core/access/masking.ts`,
+  `src/backend/modules/access/service.ts`) ; testé pour `portfolio.dependencies`.
+- Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
+- Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+
 ### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
 
 - Statut : en attente d'une réponse
@@ -1263,6 +1280,20 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   effet resté ici est présenté par le conflit ; une décision du point reçue ensuite est enregistrée ou rejouée. L'écart
   de statut d'un objet que le workflow de ce poste interdit de réaligner reste une limite, **dite à chaque
   synchronisation tant qu'il dure** (« N objet(s) au statut différent de celui du point »), même après « prendre acte ».
+- **Relance LK15 (MC19-K-1 à K-6)** : une décision du point de même statut qu'ici est portée par la méthode de R
+  (`decision_operation`, rien remplacé) ; une proposition dont la décision vient du point n'est jamais remise en attente
+  (poste partagé : acceptation d'un autre compte envoyée plus tard) ; remise en attente écrite dans la transaction du
+  refus. Acceptation refusée pour droit retiré : son effet (valeurs, statut, objet créé ici seul) est présenté par le
+  point, et le motif « droit retiré » par le poste. Écart de statut comparé au dernier statut connu du point (noté à
+  chaque transition reçue, ou constaté par un conflit) : l'alerte s'éteint quand le point rejoint ce poste. « Garder la
+  mienne » d'un statut déjà atteint envoie le passage avec un commentaire (celui de l'opération d'origine, sinon un texte
+  d'arbitrage) ; « le point n'admet pas ce passage » seulement pour une transition non prévue (pas un commentaire
+  manquant). Reprise d'une opération du point déjà enregistrée : rien d'ajouté. Limite : messages avec la clé du statut,
+  pas son libellé.
+- **Graphe des dépendances (MC19-K-8, choix de la coordination, réversible)** : en mode équipe, un objet d'un projet que
+  le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
+  « projet non accessible », conflits neutres) par le filtre des résultats ; l'export `.vsdx` attend l'appel de la
+  méthode de masquage de K dans le fichier de la coordination (demande K-17).
 - **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
   des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
   au point seul (rien à écrire ici).
@@ -2926,3 +2957,43 @@ ce poste est présentée par son effet (valeurs, statut, objet) et le motif du p
 distinct (proposition remise en attente puis décision du point rejouée) — choix réversible, à revoir ; objet du point
 absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la
 file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T15:01Z — LIV-20261001-1500-K reçu (intégré dans `20825d9`, levée sous réserves ; QA-12 levée ; relance LK15 : MC19-K-1 à K-8)
+
+### 2026-10-01T15:21Z — LIV-20261001-1500-K : compte rendu (relance LK15)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC19-K-1 (réserve)** : décision du point de même statut portée par `recordReplicatedDecision` (règle MC19-R-2 de R) ;
+  une proposition dont la décision vient du point (`decision_operation` renseigné) n'est jamais remise en attente.
+  Test R2o (poste partagé : Zoé accepte sur B, jeton posé plus tard, opération renvoyée ; Camille a accepté au point) :
+  « accepted » sur A, B et au point.
+- **MC19-K-2 (réserve)** : acceptation refusée pour droit retiré : effet présenté par le point (valeurs, statut, objet
+  créé ici seul, retirable) et motif « droit retiré » par le poste. Tests FB1xs (modification ; écart toujours présenté
+  après un rejet au point) et FB1cs (création).
+- **MC19-K-8 (choix de la coordination)** : `portfolio.dependencies` masqué en mode équipe par le filtre des résultats de
+  K (`maskDependencyOverview`, `src/core/access/masking.ts` ; `maskDependencies`) ; test : Lou (Alpha) voit « élément d'un
+  projet non accessible » pour l'objet de Beta, Camille le voit en clair. Export `.vsdx` : demande **K-17** (appel à
+  ajouter dans le fichier de la coordination).
+- **MC19-K-3** : écart de statut comparé au dernier statut connu du point (test GAP2 : l'alerte s'éteint).
+- **MC19-K-4** : « Garder la mienne » d'un statut déjà atteint : passage envoyé avec un commentaire (test K3n : appliqué
+  au point) ; « le point n'admet pas ce passage » seulement pour une transition non prévue. Libellés : limite écrite.
+- **MC19-K-5** : reprise d'une opération du point déjà enregistrée : rien d'ajouté (test).
+- **MC19-K-6** : remise en attente dans la transaction du refus ; libellé « Point de synchronisation : acceptation de ce
+  poste refusée » (le suffixe « — décision reçue du point » et le nom `pointOperationId` sont ceux de R : à revoir par R).
+
+**Mutations (LK15, `$SP/mut-lk15.py`)** : 8 sur 8 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (15:10Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (15:10Z → 15:19Z) : **exit 0** ; vitest **209 fichiers réussis, 1 ignoré ; 2338 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/backend/modules/access/service.ts`, `src/core/access/masking.ts` (nouveau),
+`src/core/access/index.ts`, `tests/integration/sync-conflicts.test.ts`, `tests/integration/access-portfolio-export.test.ts`,
+cette fiche. Aucune migration.
+
+**Reste, limites** : K-17 (masquage dans l'export `.vsdx`) ; libellés des statuts dans les messages ; écart de statut non
+réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte
+(aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules
+en attente du lot de contrat.

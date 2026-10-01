@@ -332,13 +332,20 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
     // n'admet pas ce passage, le renvoyer échouerait de nouveau ; sinon, le passage est envoyé au point seul.
     const here = ctx.requireSession().db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', c.entityId)?.state;
     if (here === to) {
-      const origin = ctx.requireSession().db.get<{ error: string | null }>('SELECT error FROM sync_ops WHERE id = ?', c.opId)?.error;
-      const blocked = origin ? (JSON.parse(origin) as { code?: string }).code === 'TRANSITION_BLOCKED' : false;
-      if (blocked) {
+      const db = ctx.requireSession().db;
+      const origin = db.get<{ method: string; params: string | null; error: string | null }>('SELECT method, params, error FROM sync_ops WHERE id = ?', c.opId);
+      const err = origin?.error ? (JSON.parse(origin.error) as { code?: string; message?: string }) : null;
+      // Passage non prévu par le workflow du point (et non un commentaire manquant) : le renvoyer échouerait de nouveau.
+      const commentMissing = !!err?.message && /commentaire/i.test(err.message);
+      if (err?.code === 'TRANSITION_BLOCKED' && !commentMissing) {
         throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${to} » et le point n’admet pas ce passage depuis « ${String(c.fields.find((f) => f.key === 'state')?.theirs ?? '?')} » : prenez acte, ou gardez celle du point.`);
       }
+      // Commentaire envoyé avec le passage (MC19-K-4) : celui de l'opération d'origine (transition ou acceptation), sinon un
+      // texte d'arbitrage ; un workflow qui exige un commentaire l'admet ainsi au point.
+      const params = origin?.params ? (JSON.parse(origin.params) as { comment?: unknown; note?: unknown }) : {};
+      const comment = typeof params.comment === 'string' && params.comment.trim() ? params.comment : typeof params.note === 'string' && params.note.trim() ? params.note : 'Statut gardé sur ce poste (arbitrage d’un conflit de synchronisation).';
       const theirs = c.fields.find((f) => f.key === 'state')?.theirs ?? null;
-      s.journalResolution('items.transition', { id: c.entityId, rev: rev(), to }, c.entityId, [{ key: 'state', before: theirs, after: to }]);
+      s.journalResolution('items.transition', { id: c.entityId, rev: rev(), to, comment }, c.entityId, [{ key: 'state', before: theirs, after: to }]);
       return s.markResolved(id, choice);
     }
     await write('items.transition', { id: c.entityId, rev: rev(), to });
