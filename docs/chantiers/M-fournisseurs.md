@@ -2197,6 +2197,9 @@ compte réel, R-26) :
 ### 2026-10-01T00:20Z — moment C MC13
 - **LIV-20261001-0045-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `b44cce0`.
 
+### 2026-10-01T01:29Z — moment C MC14
+- **LIV-20261001-0125-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `550dcc4` (contient `cde9ca3`).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2215,3 +2218,30 @@ compte réel, R-26) :
 - **Vérifié** (commit `503c42e`) : `npm run verify` (00:30Z) → **code 0** : aucun chevauchement ; **2 177 tests réussis**,
   29 ignorés ; e2e **89 réussis**. `check-overlaps --chantier M` (00:31Z) : **0 bloquant** (verdict « incomplète » : branches
   A à H sans base commune, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 (LIV-20261001-0125-M, moment C MC14) — compte rendu
+
+- **MC14-M-1** : après le texte, le code de la réponse finale est lu directement (`mail-wire.ts`, plus de
+  reconnaissance du texte d'erreur). **Seuls 4yz et 5yz sont des refus** : « Rien n'a été envoyé », accord libéré.
+  Toute autre réponse (ligne illisible, code 0, 2yz autre que `250`), comme une coupure ou un délai, donne une **issue
+  inconnue** : accord consommé. Test : le serveur simulé remet le message puis répond `bonjour` (mode `replyAfterData`)
+  → « Issue inconnue … réponse inattendue du serveur SMTP (0 …) », rejeu refusé, un seul message ; même chose pour `251`.
+- **MC14-M-2** : le rejeu après une issue inconnue répond « Accord déjà consommé : l'envoi fait avec cet accord a une
+  issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel
+  accord : revoyez l'aperçu à partir de HH:MM UTC (avant, l'aperçu redonne ce même accord). Rien n'a été envoyé. »
+  **Durée réelle** : l'accord est l'empreinte de l'aperçu, stable dans la minute ; le refus dure jusqu'à la minute
+  suivante (HH:MM = minute en cours + 1, calculée par l'horloge de l'application). La réservation en mémoire distingue
+  « en cours d'envoi » et « consommé » ; la trace en base (après un redémarrage) donne le même message pour une issue
+  inconnue et « vient d'être envoyé … à partir de HH:MM UTC » seulement pour un envoi réussi. Test (horloge fixée par
+  `env.makeApp({ clock })`) : refus daté « 10:16 UTC », nouvel aperçu à 10:15:55 → même accord, refusé ; à 10:16:00 →
+  nouvel accord, envoyé. **Choix réversible, à revoir** : garder la minute comme durée (pas de nouvel accord dans la
+  même minute) plutôt qu'un sel aléatoire, qui contournerait la seconde couche (trace en base).
+- **MC14-M-3** (facultatif, fait) : « le texte du message a été confié à la liaison vers le serveur SMTP … » ; point
+  final retiré de la cause (plus de « (… .). »).
+- **MC14-M-4** : inchangé (colonne `outcome` limitée par la migration figée `connectors.0003`).
+- Mutations (`connectors-mail.test.ts`, 19 tests) : tout code ≠ 250 traité comme refus ; 2yz accepté comme succès ;
+  ancien message au rejeu ; durée fausse (minute en cours) ; réservation jamais libérée : **5 sur 5 détectées**.
+
+- **Vérifié** : `npm run verify` (01:31Z → 01:39Z) → **code 0** : aucun chevauchement ; **2 191 tests réussis**,
+  29 ignorés ; e2e **90 réussis**. `check-overlaps --chantier M` (01:39Z) : **0 bloquant** (verdict « incomplète » :
+  branches A à F et H sans base commune avec l'assemblage, hors M). Aucune question en attente.
