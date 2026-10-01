@@ -342,18 +342,18 @@ export class PointAuthority implements SyncAuthority {
 
   /**
    * Refus causé par une opération précédente **refusée** de ce même poste (revue MC11-K-2) : l'objet visé devait être créé
-   * par elle (ex. `proposals.accept` d'une proposition dont la création a été refusée pour révision dépassée). Jamais
-   * classé « droit retiré » : motif réel dit ; une proposition acceptée sur ce poste est présentée comme un conflit sur
-   * ses champs (valeurs acceptées contre valeurs du point) ou sur le statut.
+   * par elle (ex. `proposals.accept` d'une proposition dont la création a été refusée). Motif de l'origine repris :
+   * droit retiré → « droit retiré » (MC12-K-1) ; révision dépassée → conflit sur les champs de la proposition acceptée
+   * (valeurs acceptées contre valeurs du point) ou sur le statut ; autre → motif réel.
    */
   private dependentRefusal(node: string, op: SyncOperation, code: string): { refused: { code: string; message: string }; conflict: ConflictDetail | null } | null {
     if (code !== 'FORBIDDEN' && code !== 'NOT_FOUND') return null;
     const params = (op.params ?? {}) as Record<string, unknown>;
     const ids = Object.values(params).filter((v): v is string => typeof v === 'string');
-    let origin: { op: string; message: string | null } | undefined;
+    let origin: { op: string; code: string | null; message: string | null } | undefined;
     for (const id of ids) {
-      origin = this.db.get<{ op: string; message: string | null }>(
-        `SELECT op, message FROM sync_authority_log WHERE node = ? AND status = 'refused'
+      origin = this.db.get<{ op: string; code: string | null; message: string | null }>(
+        `SELECT op, code, message FROM sync_authority_log WHERE node = ? AND status = 'refused'
            AND EXISTS (SELECT 1 FROM json_each(json_extract(op, '$.createdIds')) WHERE value = ?) ORDER BY rowid DESC LIMIT 1`,
         node,
         id,
@@ -363,10 +363,20 @@ export class PointAuthority implements SyncAuthority {
     if (!origin) return null;
     const first = JSON.parse(origin.op) as SyncOperation;
     const created = (first.params ?? {}) as { kind?: unknown; itemId?: unknown; payload?: { title?: unknown; fields?: Record<string, unknown> }; to?: unknown };
-    const why = `l’opération « ${first.method} » de ce poste qui devait créer l’objet visé a été refusée au point (${origin.message ?? 'refusée'})`;
+    const cause = origin.message ?? 'refusée';
+    // Droit retiré à l'origine (revue MC12-K-1) : motif « droit retiré », jamais un conflit de valeurs ; le conflit
+    // « droit retiré » de l'opération d'origine se prend en acte.
+    if (origin.code === 'FORBIDDEN') {
+      return {
+        refused: { code: 'FORBIDDEN', message: `Refusée : droit retiré — l’opération « ${first.method} » de ce poste dont elle dépend a été refusée au point (${cause}) ; rien n’est appliqué au point (voir le conflit « droit retiré »).` },
+        conflict: null,
+      };
+    }
     const itemId = typeof created.itemId === 'string' ? created.itemId : null;
     const item = itemId ? this.db.get<{ title: string; phase: string | null; state: string; fields: string; project_id: string }>('SELECT title, phase, state, fields, project_id FROM items WHERE id = ?', itemId) : undefined;
-    if (op.method === 'proposals.accept' && first.method === 'proposals.create' && itemId && item) {
+    // Révision dépassée à l'origine : la proposition acceptée est présentée comme un conflit sur ses valeurs (MC11-K-2),
+    // avec les faits seulement (MC12-K-4) : valeurs de ce poste non appliquées, valeurs du point.
+    if (origin.code === 'CONFLICT' && op.method === 'proposals.accept' && first.method === 'proposals.create' && itemId && item) {
       const overrides = (params.overrides ?? {}) as { title?: unknown; fields?: Record<string, unknown> };
       if (created.kind === 'update') {
         const values: Record<string, unknown> = {};
@@ -379,20 +389,24 @@ export class PointAuthority implements SyncAuthority {
           .filter(([key, v]) => !sameValue(v, theirsOf(key)))
           .map(([key, v]) => ({ key, base: null, mine: v ?? null, theirs: theirsOf(key) }));
         if (fields.length) {
+          const shown = (v: unknown) => (typeof v === 'string' ? `« ${v} »` : JSON.stringify(v));
           return {
-            refused: { code: 'CONFLICT', message: `Conflit : proposition acceptée sur ce poste, non appliquée au point (${why}) ; ${fields.map((f) => f.key).join(', ')} modifié(s) sur un autre poste depuis ; rien n’est appliqué au point, arbitrage à faire sur ce poste.` },
+            refused: {
+              code: 'CONFLICT',
+              message: `Conflit : proposition acceptée sur ce poste, non appliquée au point (objet changé au point depuis la proposition : révision dépassée). Valeur(s) de ce poste non appliquée(s) : ${fields.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')} ; valeur(s) du point : ${fields.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
+            },
             conflict: { kind: 'same-field', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields },
           };
         }
       }
       if (created.kind === 'transition' && typeof created.to === 'string' && created.to !== item.state) {
         return {
-          refused: { code: 'CONFLICT', message: `Conflit : changement de statut accepté sur ce poste, non appliqué au point (${why}).` },
+          refused: { code: 'CONFLICT', message: `Conflit : changement de statut accepté sur ce poste (${created.to}), non appliqué au point (objet changé au point depuis la proposition : révision dépassée) ; statut du point : ${item.state}. Arbitrage à faire sur ce poste.` },
           conflict: { kind: 'transition-invalid', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields: [{ key: 'state', base: null, mine: created.to, theirs: item.state }] },
         };
       }
     }
-    return { refused: { code, message: `Refusée : ${why} ; aucun droit n’est en cause.` }, conflict: null };
+    return { refused: { code, message: `Refusée : l’opération « ${first.method} » de ce poste dont elle dépend a été refusée au point (${cause}).` }, conflict: null };
   }
 
   private logRow(id: string) {

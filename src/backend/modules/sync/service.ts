@@ -961,8 +961,18 @@ export class SyncService {
   /** Réalignement d'une opération reçue sur un objet du noyau (C4) ; rend le résultat du nouvel essai, ou le premier. */
   private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     if (first.ok || !this.replay) return first;
-    const p = op.params as { id?: unknown; rev?: unknown } | null;
     const code = first.error.code;
+    // Proposition reçue (modification ou transition) déjà acceptée par le point, refusée ici pour révision de base dépassée
+    // (révision locale décalée par une écriture de ce poste non retenue, ou un arbitrage) : rejouée sur la révision
+    // locale, pour que son acceptation, reçue ensuite, s'applique ici (revue MC12-K-2).
+    if (op.method === 'proposals.create' && code === 'CONFLICT') {
+      const q = op.params as { kind?: unknown; itemId?: unknown; baseRev?: unknown } | null;
+      if (!q || (q.kind !== 'update' && q.kind !== 'transition') || typeof q.itemId !== 'string') return first;
+      const item = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', q.itemId);
+      if (!item || item.deleted_at || item.rev === q.baseRev) return first;
+      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+    }
+    const p = op.params as { id?: unknown; rev?: unknown } | null;
     if (!['items.update', 'items.transition', 'items.delete', 'items.restore'].includes(op.method) || !p || typeof p.id !== 'string') return first;
     if (code !== 'CONFLICT' && code !== 'IMMUTABLE') return first;
     const local = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', p.id);
@@ -981,6 +991,21 @@ export class SyncService {
       return { ok: true, data: null } as ApiResponse;
     }
     return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+  }
+
+  /**
+   * Écriture de réalignement de ce poste sur le point (« garder celle du point », revue MC12-K-3), quand le compte choisi
+   * n'écrit plus dans le projet : rejouée localement **comme la réception**, sous le compte auteur de la dernière
+   * écriture d'un autre compte sur cet objet (valeur venue du point), jamais captée ni envoyée. Rend le résultat du rejeu.
+   */
+  async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
+    const author = this.s.db.get<{ actor_id: string; actor_name: string | null }>(
+      'SELECT actor_id, actor_name FROM events WHERE entity_id = ? AND actor_id IS NOT NULL AND actor_id <> ? ORDER BY seq DESC LIMIT 1',
+      entityId,
+      this.s.actor.id,
+    );
+    if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: author.actor_name ?? author.actor_id });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
@@ -1326,9 +1351,10 @@ interface ConflictRow {
 
 /** Choix d'arbitrage offerts par sorte (C4, ADR-K9). */
 const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
-  'same-field': ['mine', 'theirs', 'manual'],
-  'deleted-modified': ['mine', 'theirs'],
-  'transition-invalid': ['mine', 'theirs'],
+  // « Prendre acte » toujours possible (revue MC12-K-3) : aucun conflit sans issue, même sans droit d'écriture.
+  'same-field': ['mine', 'theirs', 'manual', 'acknowledge'],
+  'deleted-modified': ['mine', 'theirs', 'acknowledge'],
+  'transition-invalid': ['mine', 'theirs', 'acknowledge'],
   // Aucun réalignement possible depuis ce poste (revue MC10-K-4) : « prendre acte », jamais « garder celle du point ».
   reference: ['acknowledge'],
   'project-code': ['manual', 'acknowledge'],

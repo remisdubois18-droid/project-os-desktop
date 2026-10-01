@@ -159,8 +159,9 @@ export interface SyncConflict {
   resolvedBy: string | null;
   resolvedAt: string | null;
   /**
-   * Choix d'arbitrage offerts. `theirs` n'est offert que s'il réaligne vraiment ce poste sur le point ; sinon
-   * `acknowledge` (« prendre acte ») : la valeur de ce poste y reste, **non synchronisée**, et c'est dit (revue MC10-K-4).
+   * Choix d'arbitrage offerts. `theirs` n'est offert que s'il réaligne vraiment ce poste sur le point ; `acknowledge`
+   * (« prendre acte ») est toujours offert, sans droit d'écriture : la valeur de ce poste y reste, **non synchronisée**,
+   * et c'est dit (revues MC10-K-4, MC12-K-3).
    */
   choices: ('mine' | 'theirs' | 'manual' | 'acknowledge')[];
 }

@@ -1108,21 +1108,21 @@ l'envoi et par le serveur (route à part de la borne de 64 Kio).
 
 | Réponse | Action du poste |
 |---|---|
-| `no_read_access` (403) | copie retirée, annonce « droit de lecture perdu » |
+| 404 `unknown_content` (droit de lecture perdu, ou contenu inconnu : la route ne les distingue pas) | copie retirée, annonce « contenu plus disponible pour ce compte » (MC12-K-6) |
 | compte désactivé (403) | copie retirée, annonce exacte |
 | jeton refusé (403 « Jeton refusé ») | copies **masquées** jusqu'à un jeton valable, annonce exacte (jamais retirées pour cette cause : un nouveau jeton révoque l'ancien) |
 | `share_stopped` (410) | copie gardée, signalée « partage arrêté » |
 | `share_purged` (410) | copie supprimée, annonce |
-| `unknown_share` (404) | copie masquée, présentée |
 | 5xx, réseau coupé | inchangée, nouvel essai à la synchronisation suivante |
 
 Limite : le retrait se fait à la prochaine synchronisation ; un poste qui ne se reconnecte plus garde sa copie (le
 chiffrement local, ADR-K5, n'est pas fait).
 
-Note (2026-09-30, MC11-K-6, hors table d'alignement) : la route de protocole `/v1/contents` répond désormais
-`404 unknown_content` pour un contenu dont aucun projet n'est lisible par le compte (existence non révélée). Un poste qui
-détient déjà une copie partagée connaît son existence : la route des partages pourra garder `no_read_access` (403) pour
-déclencher le retrait ci-dessus — choix réversible, à revoir au lot de contrat unique.
+Note (2026-09-30, MC11-K-6, puis MC12-K-6) : la route `/v1/contents` répond `404 unknown_content` pour un contenu dont
+aucun projet n'est lisible par le compte (existence non révélée). Choix de la coordination (MC12-K-6, réversible, à
+revoir) : la table suit la route réelle, « 404 → copie retirée » (ligne mise à jour le 2026-09-30T23:30Z ; l'ancienne
+ligne « `no_read_access` (403) » et la ligne « `unknown_share` (404) → copie masquée » sont remplacées). M la reprend à
+l'identique.
 
 **File des opérations nées hors d'un appel (ADK9-9)** : pour chaque élément, `sync` appose le **compte du jeton**,
 valide les paramètres par les schémas de l'API, n'accepte que les méthodes déclarées dans `outboxMethods`, et présente
@@ -1174,10 +1174,19 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   changée ici depuis le constat est gardée ; revue MC11-K-1), « saisir » (valeurs choisies). Tracé (qui, quand,
   choix). Seuls les conflits du compte choisi sont présentés (plus les écarts de références, visibles de tous sur le
   poste). Chaque écriture d'arbitrage passe par les contrôles d'accès de l'objet visé.
-- **Refus dû à une opération précédente refusée du même poste (revue MC11-K-2)** : jamais classé « droit retiré ». Une
-  proposition de modification acceptée hors ligne dont la création a été refusée (révision dépassée) est présentée comme
-  un conflit `same-field` (valeurs acceptées contre valeurs du point) ou `transition-invalid` ; les autres cas sont
-  refusés avec leur motif réel (« l'opération … qui devait créer l'objet visé a été refusée au point »).
+- **Refus dû à une opération précédente refusée du même poste (revues MC11-K-2, MC12-K-1, MC12-K-4)** : le motif de
+  l'origine est repris. Droit retiré → refus « droit retiré » (le conflit « droit retiré » de l'origine se prend en
+  acte). Révision dépassée → une proposition de modification acceptée hors ligne est présentée comme un conflit
+  `same-field` (valeurs de ce poste non appliquées, valeurs du point : les faits seulement) ou `transition-invalid`.
+  Autre → motif réel.
+- **Proposition reçue sur un objet dont la révision locale est décalée (revue MC12-K-2)** : la création d'une
+  proposition de modification ou de transition déjà acceptée par le point, refusée ici pour révision de base dépassée,
+  est rejouée sur la révision locale ; son acceptation, reçue ensuite, s'applique ici. Choix réversible, à revoir : la
+  révision locale n'est pas recopiée de celle du point (compteur propre au poste, table du noyau) ; le rejeu s'adapte.
+- **« Garder celle du point » sans droit d'écriture (revue MC12-K-3)** : si le compte choisi n'écrit plus dans le
+  projet, l'écriture locale de réalignement est rejouée comme la réception, sous le compte auteur de la dernière
+  écriture d'un autre compte sur l'objet (valeur venue du point), jamais envoyée. « Prendre acte » est offert pour
+  toutes les sortes de conflits : aucun conflit sans issue. Choix réversible, à revoir.
 - **Objets touchés d'une opération (revue MC11-K-7)** : ceux de **toutes** ses transactions sont fusionnés au journal du
   point (et non seulement ceux de la première).
 
@@ -2518,3 +2527,52 @@ transactions pourrait être distribuée entre deux transactions (aucun cas connu
 à revoir avec MC11-K-7. Arbitrage `mine` d'un conflit issu d'une proposition : écriture directe du compte (contrôles
 d'accès de `items.update`). Aucun écran pour `movePoint` et `leave` (P) ; fichiers des modules C5 en attente du lot de
 contrat ; 410 avec le partage des enregistrements ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-09-30T23:30Z — LIV-20260930-2345-K reçu (intégré dans `7ecc59a`, levée sous réserves ; relance LK8 : MC12-K-1 à K-7)
+
+### 2026-09-30T23:45Z — LIV-20260930-2345-K : compte rendu (relance LK8)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC12-K-1 (réserve, régression LK7)** : le refus dépendant reprend le motif de l'origine. Origine « droit retiré »
+  → acceptation refusée « Refusée : droit retiré — … » (code `FORBIDDEN`), aucun conflit de valeurs ; le seul conflit
+  présenté est le « droit retiré » de la création, pris en acte. Test E13 (proposition de modification).
+- **MC12-K-2 (réserve)** : à la réception, une `proposals.create` (modification ou transition) refusée ici pour révision
+  de base dépassée est rejouée sur la révision locale ; son acceptation s'applique ensuite (`realign`, `service.ts`).
+  Tests E11b (sans arbitrage), E11 (après « garder celle du point »), E10 (valeur du point changée par une proposition
+  après le constat : « garder celle du point » garde la plus récente, `basse`). Choix réversible, à revoir : la
+  révision locale n'est pas recopiée de celle du point ; le rejeu s'adapte.
+- **MC12-K-3** : « garder celle du point » sans droit d'écriture : l'écriture locale est rejouée comme la réception, sous
+  le compte auteur de la dernière écriture d'un autre compte sur l'objet (`realignAsPoint`), jamais envoyée ; « prendre
+  acte » est offert pour toutes les sortes (plus aucun conflit sans issue). Test E15. Choix réversible, à revoir
+  (l'historique local nomme l'auteur de la valeur du point).
+- **MC12-K-4** : messages des faits — « valeur(s) de ce poste non appliquée(s) : … ; valeur(s) du point : … » (plus de
+  « modifié sur un autre poste » non établi, E12) ; plus de « aucun droit n'est en cause » (E13b).
+- **MC12-K-5** : branche transition du refus dépendant testée (E16 : conflit de statut, réalignement sans envoi).
+- **MC12-K-7** : `sync-relance-lk3`, `sync-replication`, `sync-review-m3`, `sync-station-verrou` créent leurs
+  applications par `env.makeApp` (nettoyage par `env.cleanup`).
+- **MC12-K-6** : ligne de la table des réponses de l'ADR-K8 mise à jour : « 404 `unknown_content` → copie retirée »
+  (lignes « `no_read_access` (403) » et « `unknown_share` (404) → copie masquée » remplacées). Table d'alignement
+  (`recordingShares.*`) inchangée.
+
+**Mutations (LK8, `$SP/mut-lk8.py`, `sync-conflicts.test.ts`)** : 6 sur 7 détectées — origine « droit retiré » non
+reprise, branche transition retirée (MC12-M5), message « modifié sur un autre poste », proposition reçue non
+réalignée, réalignement sans repli sans droit, « prendre acte » retiré. Non détectée : conflit de valeurs quelle que
+soit l'origine (garde `origin.code === 'CONFLICT'`) — quasi équivalente, l'origine `FORBIDDEN` étant traitée avant ;
+une autre origine (ni droit, ni révision) n'a pas de scénario reproductible. `git status` propre après chacune.
+
+**Vérifications** : `check-overlaps --chantier K` (23:36Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune (hors K). `npm run verify` (23:36Z →
+23:44Z) : **exit 0** ; vitest **193 fichiers réussis, 1 ignoré ; 2164 tests réussis, 29 ignorés** ; Playwright **89
+réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/core/contracts/api/sync.ts` (commentaire), `tests/integration/sync-conflicts.test.ts`,
+`tests/integration/sync-relance-lk3.test.ts`, `tests/integration/sync-replication.test.ts`,
+`tests/integration/sync-review-m3.test.ts`, `tests/integration/sync-station-verrou.test.ts`, cette fiche. Aucune
+migration.
+
+**Reste, limites** : une proposition reçue dont l'acceptation échoue ici pour une autre cause (objet modifié localement
+entre la réception de la création et celle de l'acceptation) reste « reçue non appliquée » ; « garder celle du point »
+écrit alors la valeur du constat. Tests d'accès de K (`access*.test.ts`, 4 fichiers) encore en `new BackendApp`, à
+migrer à leur prochaine modification. `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ;
+C5 modules en attente du lot de contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
