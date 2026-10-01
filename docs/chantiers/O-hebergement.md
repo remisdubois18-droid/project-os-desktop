@@ -192,6 +192,17 @@ Format du protocole `docs/coordination/README.md`.
   dans un `finally`, `dist/` vide créé par le test retiré). Vérifié à 01:37Z (`date -u`) sur `cde9ca3` + O, depuis un
   clone placé sous `/tmp` : `npm run verify` **vert** (195 fichiers, 2 190 réussis, 29 ignorés ; e2e 90 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 07:29Z : **LIV-20261001-0230-O reçu** (MC14 intégré, levée sous réserves). Fusion de `96e1642`.
+  Traités : MC15-O-1 (`..` après un segment absent refusé, comme le système ; essais de la revue rejoués : 64, fichier
+  extérieur intact, rien écrit dans le dépôt), MC15-O-2 (tout segment existant ramené à son nom réel par
+  `realpathSync.native` ; comparaison sans casse sous Windows et macOS ; non vérifié hors Linux, point 10 de la recette
+  Windows), MC15-O-3 (test : cible acceptée à travers un lien, point écrit au chemin contrôlé et rien au texte
+  d'origine), MC15-O-4 (si `dist/` était absent, le test retire en échec les fichiers du point qu'il aurait pu y
+  construire, puis `dist/` s'il est vide ; un `dist/` qui contient autre chose est laissé : choix réversible, à revoir),
+  MC15-O-5 (cible qui est un fichier ou qui traverse un fichier : 64 et message). Vérifié à 07:43Z (`date -u`) sur
+  `96e1642` + O, depuis un clone placé sous `/tmp` : `npm run verify` **vert** (195 fichiers, 2 202 réussis,
+  29 ignorés ; e2e 91 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste :
+  rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
@@ -269,4 +280,6 @@ intégré (`c893e7b`).
    « Oublier ce point ». Choix réversible, à revoir selon la recette : dossier local non itinérant
    (`%LOCALAPPDATA%`, demande à la coordination : le dossier des réglages est fixé par `main.ts`) ou retrait après le
    premier démarrage réussi. L'événement « sauvegarde créée » inscrit ce chemin complet dans l'historique (comportement
-   général de `backup.create`).
+   général de `backup.create`) ;
+10. `scripts/build-point.mjs` (MC15-O-2, non exécutable sous Linux) : avec un dépôt sous `%TEMP%` et une cible tapée
+   avec un nom court ou une autre casse (`C:\Users\<court>~1\…\Temp\<dépôt>\autre`), sortie 64 attendue.

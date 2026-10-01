@@ -21,9 +21,11 @@ const refuse = (why) => {
 };
 
 /**
- * Chemin réel de `path`, segment par segment comme le système (MC13-O-1, MC14-O-1) : un lien est résolu **avant** un
- * `..` qui le suit (jamais de simplification textuelle) ; les segments absents sont ajoutés tels quels. Lien en boucle
- * ou pendant : refusé avec un message (MC14-O-3).
+ * Chemin réel de `path`, segment par segment comme le système (MC13-O-1, MC14-O-1, MC15-O-1, MC15-O-2) : chaque
+ * segment existant est ramené à son nom réel (lien résolu, casse et nom court ramenés au nom réel) **avant** un `..`
+ * qui le suit ; les segments absents sont ajoutés tels quels, et un `..` après un segment absent est refusé (le système
+ * le refuserait aussi). Lien en boucle ou pendant, chemin qui traverse un fichier : refusés avec un message
+ * (MC14-O-3, MC15-O-5).
  */
 function realPath(path) {
   const absolute = isAbsolute(path);
@@ -32,6 +34,7 @@ function realPath(path) {
   for (const seg of (absolute ? path.slice(parse(path).root.length) : path).split(/[\\/]+/)) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') {
+      if (missing) refuse('« .. » après un dossier absent');
       current = dirname(current);
       continue;
     }
@@ -43,27 +46,27 @@ function realPath(path) {
     let st;
     try {
       st = lstatSync(next);
-    } catch {
+    } catch (e) {
+      if (e?.code === 'ENOTDIR') refuse('le chemin traverse un fichier');
       missing = true;
       current = next;
       continue;
     }
-    if (st.isSymbolicLink()) {
-      try {
-        current = realpathSync.native(next);
-      } catch (e) {
-        refuse(e?.code === 'ELOOP' ? 'lien symbolique en boucle' : 'lien symbolique pendant ou illisible');
-      }
-    } else {
-      current = next;
+    try {
+      current = realpathSync.native(next);
+    } catch (e) {
+      if (st.isSymbolicLink()) refuse(e?.code === 'ELOOP' ? 'lien symbolique en boucle' : 'lien symbolique pendant ou illisible');
+      refuse('chemin illisible');
     }
   }
   return current;
 }
 
-// Sous Windows, les chemins se comparent sans tenir compte de la casse (MC14-O-2).
-const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+// Sous Windows et macOS (systèmes de fichiers insensibles à la casse par défaut), comparaison sans la casse (MC14-O-2,
+// MC15-O-2) ; les segments existants sont déjà ramenés à leur nom réel.
+const fold = (p) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
 const target = realPath(out);
+if (existsSync(target) && !lstatSync(target).isDirectory()) refuse('la cible est un fichier, pas un dossier');
 const inside = (root, strict) => {
   const rel = relative(fold(realPath(root)), fold(target));
   if (rel === '') return !strict;
