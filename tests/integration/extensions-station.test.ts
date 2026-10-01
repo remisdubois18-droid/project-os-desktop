@@ -275,6 +275,14 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     // Paquet non signé : reconfirmation exigée ; l'accord d'un autre poste n'est jamais proposé à reconduire.
     expect(i2.permissionRequests.find((r) => r.permission === 'data.write')!.granted).toBe(false);
     expect(i2.existingGrants.map((g) => [g.permission, g.node])).toEqual([['data.read', 'N-ICI']]);
+    // MC12-N-1 : sans reconfirmation (même paquet, identique), la règle « accordé » est seule en jeu : l'accord de ce
+    // poste est dit accordé, celui de l'autre poste ne l'est pas.
+    const same = await a.call('extensions.inspect', { path: v1 });
+    expect(same.grantsNeedReconfirmation).toBe(false);
+    expect(same.permissionRequests.map((r) => [r.permission, r.granted])).toEqual([
+      ['data.read', true],
+      ['data.write', false],
+    ]);
   });
 
   it('E-N4 : exécution sur un poste inscrit : son nœud est enregistré', async () => {
