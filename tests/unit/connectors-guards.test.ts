@@ -113,6 +113,16 @@ describe('garde-fous des connecteurs', () => {
       expect(v.table.rows, name).toHaveLength(299);
       expect(v.workbook?.blankTail, name).toBe(true);
     }
+    // `<row …>` cité dans un commentaire ou une section CDATA avant la ligne fautive : sauté, comme par la coupe
+    // (MC25-M-1) ; avec et sans saut de numéros.
+    for (const noise of ['<!-- <row r="999999"> -->', '<![CDATA[ <row r="999999"> ]]>', '<?pi <row r="999999"> ?>']) {
+      for (const start of [301, 2000]) {
+        const tail = Array.from({ length: 20_000 }, (_, i) => `<row r="${start + i}"><c r="XFD${start + i}" s="0"/></row>`).join('');
+        const v = readExchangeBytes(book(cells(300).replace('</row>', `</row>${noise}`) + tail), 'xlsx', false)!;
+        expect(v.table.rows, `${noise} ${start}`).toHaveLength(299);
+        expect(v.workbook?.blankTail, `${noise} ${start}`).toBe(true);
+      }
+    }
     // Toute autre erreur de la lecture entière reste un refus (pas de reprise coupée, MC22-M-4).
     expect(() => readExchangeBytes(book(cells(3) + '<row r="9"><c r="A9"></row>'), 'xlsx', false)).toThrow(/n’est pas un classeur XLSX lisible/);
     // … même quand l'erreur est au-delà de la ligne 10 002, où une lecture coupée réussirait.
