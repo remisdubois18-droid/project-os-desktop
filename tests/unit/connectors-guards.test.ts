@@ -101,6 +101,18 @@ describe('garde-fous des connecteurs', () => {
       expect(j.workbook?.blankTail, String(n)).toBe(true);
       expect(j.workbook?.cellLimitAt, String(n)).toMatch(/^XFD\d+$/);
     }
+    // Écritures XML moins courantes après un saut : `r='N'`, blancs autour de `=`, numéro implicite (MC24-M-1).
+    const variants: Record<string, (n: number) => string> = {
+      quotes: (n) => `<row r='${n}'><c r="XFD${n}" s="0"/></row>`,
+      spaces: (n) => `<row r = "${n}"><c r="XFD${n}" s="0"/></row>`,
+      implicit: (n) => (n === 2000 ? `<row r="2000"><c r="XFD2000" s="0"/></row>` : `<row><c r="XFD${n}" s="0"/></row>`),
+    };
+    for (const [name, row] of Object.entries(variants)) {
+      const jump = Array.from({ length: 20_000 }, (_, i) => row(2000 + i)).join('');
+      const v = readExchangeBytes(book(cells(300) + jump), 'xlsx', false)!;
+      expect(v.table.rows, name).toHaveLength(299);
+      expect(v.workbook?.blankTail, name).toBe(true);
+    }
     // Toute autre erreur de la lecture entière reste un refus (pas de reprise coupée, MC22-M-4).
     expect(() => readExchangeBytes(book(cells(3) + '<row r="9"><c r="A9"></row>'), 'xlsx', false)).toThrow(/n’est pas un classeur XLSX lisible/);
     // … même quand l'erreur est au-delà de la ligne 10 002, où une lecture coupée réussirait.
