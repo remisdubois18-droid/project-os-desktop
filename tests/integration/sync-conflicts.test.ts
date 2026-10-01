@@ -699,3 +699,148 @@ describe('revue du moment C (MC13-K-1 à MC13-K-4)', () => {
     expect((await s.b.call('sync.conflicts'))[0]).toMatchObject({ id: c.id, state: 'open' });
   });
 });
+
+describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
+  const propose = async (x: BackendApp, projectId: string, itemId: string, payload: { title?: string; fields?: Record<string, string> }) =>
+    x.call('proposals.create', { projectId, sourceKind: 'manual', kind: 'update', itemId, baseRev: (await x.call('items.get', { id: itemId })).rev, payload });
+  const status = (x: BackendApp, id: string) => x.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', id)!.status;
+
+  /** Scénario de QA-07 : B propose un titre, A le reçoit ; B modifie le titre hors ligne ; A accepte ; A puis B synchronisent. */
+  const qa07 = async () => {
+    const s = await setup();
+    const p = await propose(s.b, s.alpha, s.item.id, { title: 'Titre proposé par Lou' });
+    await s.b.call('sync.syncNow');
+    await s.a.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre local de Lou' });
+    await s.a.call('proposals.accept', { id: p.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    return { s, p };
+  };
+
+  it('MC14-K-1 (QA07s) : un seul conflit pour le titre ; QA-07 : la proposition est « acceptée » sur B comme sur A et au point', async () => {
+    const { s, p } = await qa07();
+    const conflicts = await s.b.call('sync.conflicts');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({ kind: 'same-field', fields: [{ key: 'title', mine: 'Titre local de Lou', theirs: 'Titre proposé par Lou' }] });
+    expect([status(s.a, p.id), status(s.b, p.id), status(s.p, p.id)]).toEqual(['accepted', 'accepted', 'accepted']);
+    // L'écran ne peut plus inviter à rejeter : la proposition n'est plus en attente, un rejet est refusé.
+    await expect(s.b.call('proposals.reject', { id: p.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('MC14-K-1 (QA07m) : « garder la mienne » puis synchronisations : aucun champ divergent, aucun conflit oublié', async () => {
+    const { s } = await qa07();
+    const [c] = await s.b.call('sync.conflicts');
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    await s.b.call('sync.syncNow');
+    await s.a.call('sync.syncNow');
+    const titles = [(await s.get(s.a, s.item.id)).title, (await s.get(s.b, s.item.id)).title, s.pointItem(s.item.id).title];
+    expect(titles).toEqual(['Titre local de Lou', 'Titre local de Lou', 'Titre local de Lou']);
+  });
+
+  it('MC14-K-1 : deux conflits ouverts sur la même clé (données antérieures) : arbitrer l’un clôt l’autre, jamais en sens contraire', async () => {
+    const { s } = await qa07();
+    const [c] = await s.b.call('sync.conflicts');
+    const db = s.b.requireSession().db;
+    db.run(
+      `INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at) SELECT 'doublon', 'op-ancien', kind, message, entity_kind, entity_id, project_id, fields, NULL, detected_at FROM sync_conflicts WHERE id = ?`,
+      c!.id,
+    );
+    expect(await s.b.call('sync.conflicts')).toHaveLength(2);
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    expect((await s.b.call('sync.conflicts', { state: 'resolved' })).map((x) => x.resolution)).toEqual(['mine', 'mine']);
+  });
+
+  it('MC14-K-1 (E18c) : proposition sur deux clés, l’une changée ici : aucune clé présentée deux fois', async () => {
+    const s = await setup();
+    const p = await propose(s.a, s.alpha, s.item.id, { fields: { description: 'Par la proposition', priorite: 'basse' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { priorite: 'haute' } });
+    await s.a.call('proposals.accept', { id: p.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const keys = (await s.b.call('sync.conflicts')).flatMap((c) => c.fields.map((f) => f.key)).sort();
+    expect(keys).toEqual(['fields.description', 'fields.priorite']);
+  });
+
+  it('QA-07 : rejet hors ligne sur B, acceptation au point : décision du point enregistrée et appliquée sur B, écart présenté', async () => {
+    const s = await setup();
+    const p = await propose(s.a, s.alpha, s.item.id, { fields: { description: 'Acceptée sur A' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('proposals.reject', { id: p.id, note: 'Non' });
+    await s.a.call('proposals.accept', { id: p.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    expect([status(s.a, p.id), status(s.b, p.id), status(s.p, p.id)]).toEqual(['accepted', 'accepted', 'accepted']);
+    expect((await s.get(s.b, s.item.id)).fields.description).toBe('Acceptée sur A');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'proposal-decision', entityId: p.id, choices: ['acknowledge'], fields: [{ key: 'status', mine: 'rejected', theirs: 'accepted' }] });
+    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
+  });
+
+  it('QA-07 (sens inverse) : rejet arrivé au point d’abord, acceptation hors ligne sur A : valeurs et décision présentées, A converge', async () => {
+    const s = await setup();
+    const p = await propose(s.a, s.alpha, s.item.id, { fields: { description: 'Acceptée sur A' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('proposals.reject', { id: p.id });
+    await s.b.call('sync.syncNow');
+    await s.a.call('proposals.accept', { id: p.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ refused: 1 });
+    expect([status(s.a, p.id), status(s.p, p.id)]).toEqual(['rejected', 'rejected']);
+    const conflicts = await s.a.call('sync.conflicts');
+    expect(conflicts.map((c) => c.kind).sort()).toEqual(['proposal-decision', 'same-field']);
+    const values = conflicts.find((c) => c.kind === 'same-field')!;
+    expect(values.fields).toEqual([{ key: 'fields.description', base: 'Base', mine: 'Acceptée sur A', theirs: 'Base' }]);
+    await s.a.call('sync.resolveConflict', { id: values.id, choice: 'theirs' });
+    expect((await s.get(s.a, s.item.id)).fields.description).toBe('Base');
+  });
+
+  it('MC14-K-3 : acceptation avec modification (overrides) reçue sur un poste où l’objet a changé : valeur modifiée présentée', async () => {
+    const s = await setup();
+    const p = await propose(s.a, s.alpha, s.item.id, { fields: { description: 'Proposée' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { priorite: 'haute' } });
+    await s.a.call('proposals.accept', { id: p.id, overrides: { fields: { description: 'Proposée, puis modifiée à l’acceptation' } } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c!.fields).toEqual([{ key: 'fields.description', base: 'Base', mine: 'Base', theirs: 'Proposée, puis modifiée à l’acceptation' }]);
+  });
+
+  it('MC14-K-3 (E17b, E17f) : après un refus sur l’objet, propositions en attente (modification) et de transition émises depuis B : appliquées au point', async () => {
+    const s = await setup();
+    for (const id of [s.item.id, s.decision.id]) {
+      await s.a.call('items.update', { id, rev: (await s.get(s.a, id)).rev, title: `A ${id}` });
+      await s.b.call('items.update', { id, rev: (await s.get(s.b, id)).rev, title: `B ${id}` });
+    }
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const pending = await propose(s.b, s.alpha, s.item.id, { fields: { description: 'En attente, depuis B' } });
+    const t = await s.b.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.b, s.decision.id)).rev, to: 'abandonnee' });
+    await s.b.call('proposals.accept', { id: t.id, note: 'Plus nécessaire' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 0 });
+    expect(s.pointItem(s.decision.id).state).toBe('abandonnee');
+    expect(status(s.p, pending.id)).toBe('pending');
+  });
+
+  it('MC14-K-3 (E15b) : compte qui ne lit plus l’objet : « garder celle du point » refusé avec un message exact ; « prendre acte » possible', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c] = await s.b.call('sync.conflicts');
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B' });
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ce compte ne lit pas cet objet ; prenez acte/) });
+    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
+  });
+});

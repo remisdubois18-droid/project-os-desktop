@@ -975,10 +975,7 @@ export class SyncService {
     }
     // Acceptation reçue d'une proposition périmée ici (objet modifié sur ce poste depuis la réception de la proposition) :
     // jamais un échec silencieux (revue MC13-K-2) ; les clés dont la valeur ici diffère de celle du point sont présentées.
-    if (op.method === 'proposals.accept' && code === 'CONFLICT') {
-      this.presentReceivedAccept(op);
-      return first;
-    }
+    if ((op.method === 'proposals.accept' || op.method === 'proposals.reject') && code === 'CONFLICT') return this.alignReceivedDecision(op, first);
     const p = op.params as { id?: unknown; rev?: unknown } | null;
     if (!['items.update', 'items.transition', 'items.delete', 'items.restore'].includes(op.method) || !p || typeof p.id !== 'string') return first;
     if (code !== 'CONFLICT' && code !== 'IMMUTABLE') return first;
@@ -998,6 +995,66 @@ export class SyncService {
       return { ok: true, data: null } as ApiResponse;
     }
     return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+  }
+
+  /**
+   * Décision d'une proposition reçue du point que ce poste n'a pas pu rejouer (revue MC14-K-2, QA-07) : la décision du
+   * point fait foi et est enregistrée ici, jamais une proposition « en attente » (donc rejetable) alors que l'équipe l'a
+   * acceptée. Rejet local contraire : la proposition est remise en attente puis l'acceptation est rejouée (contenu
+   * appliqué) ; proposition périmée ici (objet modifié depuis sa réception) : décision enregistrée sans le contenu, dont
+   * les valeurs sont présentées en conflit. Une décision contraire de ce poste est présentée (`proposal-decision`).
+   * Choix réversible, à revoir : écriture directe de la décision dans la table des propositions (aucune méthode du noyau
+   * pour enregistrer une décision venue du point ; demande K-15).
+   */
+  private async alignReceivedDecision(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
+    const q = (op.params ?? {}) as { id?: unknown; note?: unknown };
+    if (typeof q.id !== 'string' || !this.replay) return first;
+    const prop = this.s.db.get<{ id: string; status: string; kind: string; target_item_id: string | null; project_id: string }>('SELECT id, status, kind, target_item_id, project_id FROM proposals WHERE id = ?', q.id);
+    if (!prop) return first;
+    const point = op.method === 'proposals.accept' ? 'accepted' : 'rejected';
+    if (prop.status === point) return first;
+    const previous = prop.status;
+    const decision = (message: string) => {
+      if (previous === 'pending') return;
+      this.recordConflict(op.id, null, message, { kind: 'proposal-decision', entityKind: 'proposal', entityId: prop.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine: previous, theirs: point }] });
+    };
+    const verb = point === 'accepted' ? 'acceptée' : 'rejetée';
+    const contrary = `Proposition ${verb} au point par ${op.accountName} ; elle avait été ${previous === 'accepted' ? 'acceptée' : 'rejetée'} sur ce poste (décision refusée au point : une proposition n'est décidée qu'une fois). La décision du point est enregistrée ici.`;
+    if (point === 'accepted' && previous === 'rejected') {
+      this.s.tx(() => this.s.db.run(`UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL WHERE id = ?`, prop.id));
+      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      if (again.ok) {
+        decision(contrary);
+        return again;
+      }
+    }
+    if (point === 'accepted') this.presentReceivedAccept(op);
+    // Proposition de création non rejouée ici : l'objet créé au point n'existe pas sur ce poste ; la décision n'est pas
+    // recopiée (elle ne serait pas vraie ici), l'écart est présenté.
+    if (point === 'accepted' && prop.kind === 'create') {
+      this.recordConflict(op.id, null, `Proposition acceptée au point par ${op.accountName}, non appliquée ici : l'objet créé au point manque sur ce poste.`, {
+        kind: 'proposal-decision',
+        entityKind: 'proposal',
+        entityId: prop.id,
+        projectId: prop.project_id,
+        fields: [{ key: 'status', base: 'pending', mine: previous, theirs: point }],
+      });
+      return first;
+    }
+    this.s.tx(() =>
+      this.s.db.run(
+        'UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, decision_operation = ?, result_item_id = ? WHERE id = ?',
+        point,
+        op.at,
+        op.accountName,
+        typeof q.note === 'string' ? q.note : null,
+        op.id,
+        point === 'accepted' ? prop.target_item_id : null,
+        prop.id,
+      ),
+    );
+    decision(contrary);
+    return first;
   }
 
   /**
@@ -1163,6 +1220,33 @@ export class SyncService {
 
   /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
   private recordConflict(opId: string, accountId: string | null, message: string, d: ConflictDetail): void {
+    // Un seul conflit ouvert par clé divergente d'un objet (revue MC14-K-1) : une clé déjà présentée par un conflit ouvert
+    // de même sorte sur le même objet y est rattachée (valeur du point mise à jour, la plus récente) ; seules les autres
+    // clés forment un nouveau conflit.
+    if (d.kind === 'same-field' || d.kind === 'proposal-decision') {
+      let remaining = d.fields;
+      const open = this.s.db.all<{ id: string; fields: string }>(
+        `SELECT id, fields FROM sync_conflicts WHERE state = 'open' AND kind = ? AND entity_id = ? AND (account_id IS NULL OR ? IS NULL OR account_id = ?) ORDER BY detected_at, id`,
+        d.kind,
+        d.entityId,
+        accountId,
+        accountId,
+      );
+      for (const row of open) {
+        const fields = JSON.parse(row.fields) as ConflictDetail['fields'];
+        const keys = new Set(fields.map((f) => f.key));
+        const shared = remaining.filter((f) => keys.has(f.key));
+        if (!shared.length) continue;
+        const merged = fields.map((f) => {
+          const n = shared.find((x) => x.key === f.key);
+          return n ? { ...f, theirs: n.theirs } : f;
+        });
+        this.s.db.run('UPDATE sync_conflicts SET fields = ? WHERE id = ?', JSON.stringify(merged), row.id);
+        remaining = remaining.filter((f) => !keys.has(f.key));
+      }
+      if (!remaining.length) return;
+      d = { ...d, fields: remaining };
+    }
     this.s.db.run(
       `INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (op_id, kind, entity_id) DO NOTHING`,
@@ -1198,9 +1282,24 @@ export class SyncService {
 
   /** Arbitrage enregistré (qui, quand, choix) ; les écritures éventuelles ont déjà été faites et journalisées. */
   markResolved(id: string, choice: 'mine' | 'theirs' | 'manual' | 'acknowledge'): SyncConflict {
-    this.s.tx(() =>
-      this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND state = 'open'`, choice, this.s.actor.name, new Date().toISOString(), id),
-    );
+    const now = new Date().toISOString();
+    this.s.tx(() => {
+      this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND state = 'open'`, choice, this.s.actor.name, now, id);
+      // Autres conflits ouverts sur le même objet et les mêmes clés (revue MC14-K-1) : ces clés sont arbitrées par ce
+      // choix ; elles en sont retirées, et un conflit qui n'a plus de clé est clos avec le même choix (jamais une clé
+      // arbitrée deux fois en sens contraires).
+      const row = this.s.db.get<{ entity_id: string; fields: string }>('SELECT entity_id, fields FROM sync_conflicts WHERE id = ?', id);
+      if (!row) return;
+      const keys = new Set((JSON.parse(row.fields) as ConflictDetail['fields']).map((f) => f.key));
+      if (!keys.size) return;
+      for (const other of this.s.db.all<{ id: string; fields: string }>(`SELECT id, fields FROM sync_conflicts WHERE state = 'open' AND entity_id = ? AND id <> ?`, row.entity_id, id)) {
+        const fields = JSON.parse(other.fields) as ConflictDetail['fields'];
+        const left = fields.filter((f) => !keys.has(f.key));
+        if (left.length === fields.length) continue;
+        if (left.length) this.s.db.run('UPDATE sync_conflicts SET fields = ? WHERE id = ?', JSON.stringify(left), other.id);
+        else this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ?`, choice, `${this.s.actor.name} (mêmes champs qu’un autre conflit arbitré)`, now, other.id);
+      }
+    });
     return this.conflict(id);
   }
 
@@ -1423,6 +1522,8 @@ const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
   'project-code': ['manual', 'acknowledge'],
   'document-version': ['acknowledge'],
   'right-removed': ['acknowledge'],
+  // Décision du point déjà enregistrée ici (QA-07) : rien d'autre à faire que prendre acte.
+  'proposal-decision': ['acknowledge'],
 };
 
 function toConflict(r: ConflictRow): SyncConflict {
