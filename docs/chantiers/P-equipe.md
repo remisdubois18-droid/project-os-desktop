@@ -341,3 +341,14 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   réussis, 30 ignorés) ; `check-overlaps --chantier P` à 18:50Z : 0 bloquant.
   **Pour la coordination** (information, hors de P) : échec intermittent observé une fois de
   `formats-conversion.test.ts` sous `npm run check`, non reproduit. **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T20:26Z : **LIV-20261001-2015-P reçu** (déclencheur à 20:15:20Z) ; assemblage `7d2622cb` fusionné (avance
+  rapide, 20:15Z). **Fait** : MC23-P-1 — l'e2e fait échouer une seconde copie dans l'application réelle (écriture du
+  presse-papiers du processus principal refusée une fois par `app.evaluate` ; le module de la coordination garde la
+  référence à l'objet `clipboard` d'Electron et appelle `writeText` à chaque copie), vérifie « Copie impossible », le
+  premier jeton encore dans le presse-papiers, puis, après la fermeture, presse-papiers et sélection vides et la note
+  « effacé ». MC23-P-2 : transmis à L par la coordination.
+  **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) : mutation exacte de la revue (PC1 :
+  `const note = copy?.ok ? await copyFlow.close() : null;`) détectée par l'e2e (ligne 212, note « effacé » absente),
+  fichier restauré ; `npm run check` terminé à 20:20Z : vert (vitest 215 fichiers réussis, 1 ignoré ; 2 370 tests
+  réussis, 34 ignorés) ; `npm run test:e2e` terminé à 20:26Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à
+  20:26Z : 0 bloquant. **Reste** : recette Windows (coffre disponible).
