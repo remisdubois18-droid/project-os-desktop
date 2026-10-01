@@ -3,11 +3,13 @@
  * une proposition de modification faite sur B est acceptée sur A pendant que B modifie le même objet hors ligne.
  * Parcours : conflit présenté sur B avec les deux valeurs, arbitrage par l'écran, convergence du titre ; après ce refus,
  * des propositions faites sur B (création, modification, changement d'état) partent et sont acceptées sur A ou sur B.
- * QA-07, QA-08, QA-09, QA-10 RJ2t et RJ2c (corrigées par K, LK10 et LK11) : gardes de non-régression. QA-10 T3e et QA-11
- * (régression MC16-K-1, essai FB1 de la revue de K) : anomalies connues, marquées.
+ * QA-07, QA-08, QA-09, QA-10 RJ2t et RJ2c, QA-11 (corrigées par K, LK10 à LK12) : gardes de non-régression. QA-10 T3e :
+ * anomalie connue, marquée. QA-12 (réserve MC17-K-1 de K) : anomalie connue, marquée.
  * Prérequis : trousseau (`sh tests/qualite/avec-trousseau.sh propositions`).
  */
 import { expect, test, type Page } from '@playwright/test';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { simpleMethod } from '../../src/core/methods/builtin';
 import { anomalie, api, equipeDeuxPostes, nav, type EquipeDeuxPostes } from './aides';
 
 type Item = { id: string; title: string; rev: number };
@@ -112,7 +114,7 @@ test('proposition acceptée sur A pendant une modification locale sur B : confli
 
 // QA-07 (corrigée par K, LK10, assemblage `45e3c65` ; marque retirée, garde de non-régression) : l'acceptation faite
 // sur A arrivait sur B « reçue, non appliquée ici » ; la proposition restait « en attente » sur B, rejetable.
-test('QA-07 proposition acceptée sur A : son état sur B rejoint celui du point, ou l’écart est présenté', async () => {
+test('QA-07 garde : proposition acceptée sur A : son état sur B rejoint celui du point', async () => {
   test.setTimeout(300_000);
   await equipeDeuxPostes({}, async (e) => {
     const { pa, pb, project } = e;
@@ -258,10 +260,11 @@ test('QA-10 T3e : création acceptée hors ligne sur A et sur B : un seul objet,
     await api(pa, 'proposals.accept', { id: prop.id });
     await api(pb, 'proposals.accept', { id: prop.id });
     await sync(pa);
-    await sync(pb);
+    const runB1 = await sync(pb);
     const faits = await aligner(pb);
-    await sync(pb);
+    const runB2 = await sync(pb);
     await sync(pa);
+    console.log('QA-10 T3e comptes rendus de B :', JSON.stringify({ avant: (runB1 as unknown as { message: string }).message, apres: (runB2 as unknown as { message: string }).message }));
     const objets = async (p: Page) => (await api<{ id: string; title: string }[]>(p, 'items.list', { projectId: project.id })).map((i) => `${i.id}:${i.title}`).sort();
     const etat = { a: await objets(pa), b: await objets(pb), faits };
     console.log('QA-10 T3e état :', JSON.stringify(etat));
@@ -270,12 +273,12 @@ test('QA-10 T3e : création acceptée hors ligne sur A et sur B : un seul objet,
   });
 });
 
-// QA-11 (régression MC16-K-1 de la revue `revues/2026-10-01-moment-C-MC16-K.md`, essai FB1) : le droit de Lou passe en
+// QA-11 (régression MC16-K-1 de la revue `revues/2026-10-01-moment-C-MC16-K.md`, essai FB1 ; corrigée par K, LK12,
+// assemblage `6221106` ; marque retirée, garde de non-régression) : le droit de Lou passe en
 // lecture au point pendant que B, hors ligne, accepte une proposition ; le refus du point (droit retiré) est présenté
 // comme « Proposition déjà décidée au point… » avec le code `CONFLICT`, alors que la proposition est en attente.
-test('QA-11 droit retiré pendant une acceptation hors ligne : refus présenté comme droit retiré (FORBIDDEN), pas comme décision déjà prise', async () => {
+test('QA-11 garde : droit retiré pendant une acceptation hors ligne : refus présenté comme droit retiré (FORBIDDEN), pas comme décision déjà prise', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-11', 'refus pour droit retiré présenté « Proposition déjà décidée au point », code CONFLICT (MC16-K-1, FB1)');
   await equipeDeuxPostes({}, async ({ pa, pb, project, lou }) => {
     const prop = await api<{ id: string }>(pa, 'proposals.create', { projectId: project.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Proposée par Camille' } });
     await sync(pa);
@@ -298,5 +301,61 @@ test('QA-11 droit retiré pendant une acceptation hors ligne : refus présenté 
     expect(etat.statutA).toBe('pending');
     expect(refus?.error?.code).toBe('FORBIDDEN');
     for (const c of conflits) expect(c.message).not.toMatch(/déjà décidée/);
+  });
+});
+
+/** Méthode simple copiée (`qualite.tb`) ; en 1.1.0, le passage « À faire » → « En cours » des actions n'existe plus. */
+function methodeTb(version: '1.0.0' | '1.1.0'): MethodDefinition {
+  const d = structuredClone(simpleMethod);
+  const def = { ...d, key: 'qualite.tb', version, name: 'Méthode simple (essai Q, transitions)' };
+  if (version === '1.1.0') {
+    def.workflows = def.workflows.map((w) =>
+      w.key === 'action'
+        ? { ...w, transitions: [{ from: ['a_faire'], to: 'annulee', label: 'Annuler' }, { from: ['annulee'], to: 'a_faire', label: 'Rouvrir' }] }
+        : w,
+    );
+  }
+  return def;
+}
+
+// QA-12 (réserve MC17-K-1 de la revue `revues/2026-10-01-moment-C-MC17-K.md`, essai TB1b, joué dans l'application par
+// une migration de méthode) : A migre le projet vers une version où « À faire » → « En cours » n'existe plus ; B, hors
+// ligne, accepte une proposition de ce changement d'état. Le point refuse (transition bloquée) ; le conflit joint ne
+// porte pas l'objet ni ses valeurs, et « Garder celle du point » le clôt sans rien réaligner.
+test('QA-12 transition devenue impossible au point, acceptée hors ligne sur B : « Garder celle du point » réaligne l’objet et la proposition', async () => {
+  test.setTimeout(300_000);
+  anomalie('QA-12', 'refus « transition bloquée » : conflit sans objet ni valeurs ; « Garder celle du point » clôt sans réaligner (MC17-K-1)');
+  await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async ({ pa, pb, project }) => {
+    const x = await api<Item>(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action à démarrer' });
+    await sync(pa);
+    await sync(pb);
+    const onB = await api<Item>(pb, 'items.get', { id: x.id });
+    const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', kind: 'transition', itemId: x.id, baseRev: onB.rev, to: 'en_cours' });
+    await sync(pb);
+    await sync(pa);
+    // A : nouvelle version de la méthode, projet migré, synchronisé (B hors ligne).
+    await api(pa, 'methods.importDefinition', { definition: methodeTb('1.1.0') });
+    const p = await api<{ project: { rev: number } }>(pa, 'projects.get', { id: project.id });
+    await api(pa, 'projects.migrate', { id: project.id, rev: p.project.rev, toVersion: '1.1.0' });
+    const runA = await sync(pa);
+    // B, hors ligne (encore en 1.0.0), accepte ; puis synchronise.
+    const accB = await api<unknown>(pb, 'proposals.accept', { id: prop.id }).then(() => 'acceptée', (e: Error) => `refusée : ${e.message}`);
+    const runB = await sync(pb);
+    const open = await api<(Conflict & { entityId: string; entityKind: string; choices: string[] })[]>(pb, 'sync.conflicts', {});
+    console.log('QA-12 avant arbitrage :', JSON.stringify({ runA, accB, runB, conflits: open.filter((c) => c.state === 'open').map((c) => ({ kind: c.kind, entityKind: c.entityKind, entityIsItem: c.entityId === x.id, entityIsProposal: c.entityId === prop.id, fields: c.fields, message: c.message })) }));
+    expect(accB).toBe('acceptée');
+    for (const c of open.filter((c) => c.state === 'open')) await api(pb, 'sync.resolveConflict', { id: c.id, choice: c.choices.includes('theirs') ? 'theirs' : 'acknowledge' });
+    await sync(pb);
+    await sync(pa);
+    const etat = {
+      etatA: (await api<{ state: string }>(pa, 'items.get', { id: x.id })).state,
+      etatB: (await api<{ state: string }>(pb, 'items.get', { id: x.id })).state,
+      propA: await statut(pa, project.id, prop.id),
+      propB: await statut(pb, project.id, prop.id),
+      ouvertsB: (await ouverts(pb)).length,
+    };
+    console.log('QA-12 après arbitrage :', JSON.stringify(etat));
+    expect(etat.etatB).toBe(etat.etatA);
+    expect(etat.propB).toBe(etat.propA);
   });
 });
