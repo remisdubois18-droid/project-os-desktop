@@ -13,7 +13,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { editZip, readZipPart, setBookmarkText, writeZip } from '../fixtures/formats/odf-builder';
+import { editZip, readZipPart, writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

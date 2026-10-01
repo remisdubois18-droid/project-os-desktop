@@ -11,13 +11,14 @@ const FLOW = 'tests/integration/formats-pieces.test.ts';
 
 const PIECE_LIMIT = 'Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.';
 
-function piece(format: string, what: string, preview: string, limits: string[]): FormatDeclaration {
+function piece(format: string, what: string, preview: string, limits: string[], more: FormatDeclaration['operations'] = {}): FormatDeclaration {
   return {
     format,
     module: 'documents',
     operations: {
       import: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: `${what} importé comme document géré du projet ; texte lu pour la recherche` },
       preview: { state: 'covered', fidelity: 1, proofs: [BENCH, FLOW], detail: preview },
+      ...more,
     },
     limits: [PIECE_LIMIT, ...limits],
   };
@@ -32,7 +33,16 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
   ]),
   piece('odg', 'dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`)', 'texte de chaque page (cadres, formes, tableaux)', ['Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.']),
   piece('odf', 'formule ODF', 'texte de la formule (annotation StarMath, sinon texte des éléments MathML)', []),
-  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : action « Exporter le graphe (.vsdx)… » de l’onglet « Dépendances » d’un projet et du Portefeuille (`portfolio.exportDependenciesVsdx`, coordination ; destination par la fenêtre commune, R-41), sur l’écrivain pur de L (`core/formats/vsdx-writer.ts` : disposition en couches, liens fléchés qui ne traversent aucune forme) ; preuves `tests/integration/portfolio-export-vsdx.test.ts` et `tests/e2e/portfolio-export-vsdx.spec.ts` ; fichier de l’écrivain relu par Project OS et ouvert par LibreOffice Draw sous Linux (essai `formats-libreoffice`, ignoré sans LibreOffice complet) ; ouverture dans Visio non vérifiée.']),
+  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : action « Exporter le graphe (.vsdx)… » de l’onglet « Dépendances » d’un projet et du Portefeuille (`portfolio.exportDependenciesVsdx`, coordination ; destination par la fenêtre commune, R-41), sur l’écrivain pur de L (`core/formats/vsdx-writer.ts` : disposition en couches, liens fléchés qui ne traversent aucune forme) ; preuves `tests/integration/portfolio-export-vsdx.test.ts` et `tests/e2e/portfolio-export-vsdx.spec.ts` ; fichier de l’écrivain relu par Project OS et ouvert par LibreOffice Draw sous Linux (essai `formats-libreoffice`, ignoré sans LibreOffice complet) ; ouverture dans Visio non vérifiée.'], {
+    // Export du graphe des dépendances (MC19-L-1, choix de la coordination) : action de la coordination sur l'écrivain pur
+    // de L ; preuve marquée par la coordination.
+    export: {
+      state: 'covered',
+      fidelity: 2,
+      proofs: ['tests/integration/portfolio-export-vsdx.test.ts'],
+      detail: 'graphe des dépendances (un élément par objet, une flèche par dépendance, libellés) exporté en `.vsdx` par « Exporter le graphe (.vsdx)… » (onglet « Dépendances » d’un projet et Portefeuille, `portfolio.exportDependenciesVsdx`) ; écrivain pur `core/formats/vsdx-writer.ts` ; relu par le lecteur `vsdx` ; contenu et liens fidèles, mise en page simple (couches), pas un dessin Visio retravaillé',
+    },
+  }),
   {
     // Planification (produit à part) : aperçu du texte d'un planning importé comme pièce ; lecture unique de l'import (R).
     format: 'mpp',
@@ -46,6 +56,6 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
         detail: 'version d’un planning MPX ou XML de projet exportée en XML de projet (MSPDI) par Project OS, sans convertisseur (`documents.exportProjectXml`, « Exporter en XML de projet… ») : tâches (identifiants, nom, hiérarchie, dates, durée, jalon, % achevé, notes, prédécesseurs typés), ressources et affectations ; relu par la lecture unique de R ; fichier dérivé hors de l’espace, jamais une nouvelle version',
       },
     },
-    limits: [PIECE_LIMIT, '`.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques, nuls ou en double (dès le second) renumérotés (un lien vers un UID en double vise sa première occurrence), **décalages des liens non exportés** (`1FS+2d` devient un lien FS sans décalage), planning qui a perdu des données à la lecture refusé (rien d’écrit ; une tâche vide ignorée ne refuse pas), destination par la fenêtre commune (remplacement seulement s’il est confirmé, R-41) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Pertes que la lecture de R signale seulement comme problèmes de lecture, hors de ses coupures (tâche placée avant la définition des champs) : ni annoncées dans l’aperçu, ni bloquantes pour l’export ; valeurs au-delà des champs déclarés : ignorées sans aucun signal par la lecture de R (MC17-L-7, MC18-L-5, classement de R). Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
+    limits: [PIECE_LIMIT, '`.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques, nuls ou en double (dès le second) renumérotés (un lien vers un UID en double vise sa première occurrence), **décalages des liens non exportés** (`1FS+2d` devient un lien FS sans décalage), planning dont la lecture a perdu des données sans les annoncer comme coupure refusé (rien d’écrit) ; une coupure annoncée dans l’aperçu sans problème de lecture (tâche vide ignorée, valeurs au-delà des champs déclarés) ne refuse pas l’export (MC19-L-3, choix de la coordination, réversible), destination par la fenêtre commune (remplacement seulement s’il est confirmé, R-41) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Pertes que la lecture de R signale seulement comme problèmes de lecture, hors de ses coupures (tâche placée avant la définition des champs) : ni annoncées dans l’aperçu, ni bloquantes pour l’export ; valeurs au-delà des champs déclarés : annoncées dans l’aperçu (coupure de R), sans refuser l’export (MC17-L-7, MC18-L-5, MC19-L-3 ; classement de R). Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.'],
   },
 ];
