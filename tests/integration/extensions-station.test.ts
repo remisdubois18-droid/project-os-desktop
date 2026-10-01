@@ -128,6 +128,12 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     // État des planifications retiré lui aussi (sans quoi le retrait générique échoue sur sa clé étrangère, E-N2).
     for (const x of [P.app, b]) expect(x.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_schedule_state')!.n).toBe(0);
     expect(await run(b, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
+    // Limite écrite (MC11-N-3, demande N-12) : la TRACE des accords d'avant le point reste dans l'historique commun
+    // (`events`, table du noyau copiée par l'état initial) ; elle n'ouvre aucun droit (aucun accord, exécution refusée).
+    for (const x of [P.app, b]) {
+      const traces = x.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.permission_granted'");
+      expect(traces.map((t) => JSON.parse(t.data).permission).sort()).toEqual(['data.read', 'schedule']);
+    }
     // Ligne d'accord du nœud A copiée sur B (sauvegarde de A restaurée ailleurs) : inerte sur B.
     const rowA = a.requireSession().db.get<Record<string, unknown>>('SELECT * FROM extension_grants WHERE node = ?', nodeA)!;
     const cols = Object.keys(rowA);
