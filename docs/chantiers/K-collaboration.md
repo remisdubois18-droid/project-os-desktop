@@ -3373,3 +3373,5 @@ avec `TMPDIR=/tmp` par erreur, a été arrêté (par son identifiant) avant tout
 **Reste, limites** : inchangés depuis LK19 (identifiants opaques, date de création, « entre projets », nombre et genre
 des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée dans l'onglet : coordination, avec
 `isMaskedEnd` ; EC-56 ; K-14 ouverte ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat).
+
+### 2026-10-01T23:56Z — LIV-20261001-2355-K reçu (lu à 23:56Z ; LK20 intégrée dans 149bafb, levée ; aucune relance obligatoire ; MC26-K-1 noté : heure de lecture réelle ; MC26-K-2 facultatif, `git worktree prune` en tête du prochain script de mutations ; assemblage 149bafb fusionné)
