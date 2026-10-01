@@ -1,0 +1,102 @@
+/**
+ * Libellés des actions de l'historique (écran « Journal », UC-37), tirés de `history/JournalPage.tsx` pour être partagés
+ * avec l'historique d'un projet (`history-text.ts`, MC26-COORD-7) : une seule table des actions à libeller. Placés dans
+ * `projects`, que les autres modules d'interface peuvent importer (frontières d'architecture).
+ */
+export const ACTION_LABELS: Record<string, string> = {
+  created: 'Création',
+  updated: 'Modification',
+  transitioned: 'Changement d’état',
+  deleted: 'Suppression',
+  restored: 'Rétablissement',
+  accepted: 'Proposition acceptée',
+  policy_applied: 'Proposition appliquée par une politique',
+  rejected: 'Proposition rejetée',
+  // Décision locale remplacée par celle du point : la proposition revient « en attente » (K-15, MC18-R-3).
+  reset_from_point: 'Décision remise en attente (décision reçue du point)',
+  role_assigned: 'Rôle de projet (attribution ou retrait)',
+  renamed: 'Renommage',
+  installed: 'Installation',
+  draft_created: 'Brouillon créé',
+  draft_updated: 'Brouillon modifié',
+  draft_deleted: 'Brouillon supprimé',
+  imported: 'Import',
+  exported: 'Export',
+  published: 'Publication',
+  deprecated: 'Dépréciation',
+  reinstated: 'Remise en service',
+  migrated: 'Migration de méthode',
+  migration_reverted: 'Annulation de migration',
+  'imports.reverted': 'Annulation d’import',
+  milestone_decided: 'Décision de jalon',
+  milestone_planned: 'Planification de jalon',
+  baseline_captured: 'Nouvelle référence',
+  closed: 'Clôture',
+  reopened: 'Réouverture',
+  archived: 'Archivage',
+  unarchived: 'Sortie des archives',
+  'backup.created': 'Sauvegarde',
+  'backup.restored_as_copy': 'Restauration comme copie',
+  'data.exported': 'Export des données',
+  lock_taken_over: 'Reprise de l’espace',
+  // Fournisseurs et connecteurs (demande M-1).
+  tested: 'Test de connexion',
+  enabled: 'Activation',
+  disabled: 'Désactivation',
+  key_set: 'Clé enregistrée',
+  key_cleared: 'Clé retirée',
+  secret_set: 'Secret enregistré',
+  secret_cleared: 'Secret retiré',
+  policy_set: 'Politique d’écriture',
+  // Messagerie d'un projet (M) : message proposé comme objet, envoi accordé (MC26-COORD-6 ; le détail est dans le résumé).
+  proposed: 'Message proposé',
+  sent: 'Message envoyé',
+  send_failed: 'Envoi de message en échec',
+  // Conservation des enregistrements et transcriptions (demande M-6 (2) ; le détail est dans le résumé).
+  applied: 'Application',
+  applied_auto: 'Application automatique',
+  auto_enabled: 'Application automatique activée',
+  auto_disabled: 'Application automatique désactivée',
+  auto_failed: 'Application automatique non faite',
+  discarded: 'Non conservé',
+  // Enregistrements : accords, notice, captures du micro, transcriptions (revue LM4-6 ; le détail est dans le résumé).
+  recording_granted: 'Accord d’enregistrement donné',
+  recording_refused: 'Enregistrement refusé',
+  recording_withdrawn: 'Accord d’enregistrement retiré',
+  notice_set: 'Notice modifiée',
+  rule_set: 'Règle de conservation',
+  send_granted: 'Envoi accordé',
+  started: 'Capture démarrée',
+  paused: 'Capture en pause',
+  resumed: 'Capture reprise',
+  aborted: 'Capture abandonnée',
+  interrupted: 'Interruption',
+  captured: 'Audio capté',
+  captured_partial: 'Audio capté (partie conservée)',
+  open_failed: 'Traitement à l’ouverture non fait',
+  failed: 'Échec',
+  actions_extracted: 'Actions extraites',
+};
+
+/** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
+export const MODULE_ACTION_LABELS: Record<string, string> = {
+  meetings: 'Réunion',
+  backup: 'Sauvegarde',
+  studio: 'Méthode',
+  data: 'Données',
+  documents: 'Document',
+  risks: 'Risques',
+  finance: 'Budget et charge',
+  portfolio: 'Portefeuille',
+  imports: 'Import',
+  extensions: 'Extension',
+  access: 'Comptes et droits',
+  providers: 'Fournisseurs',
+  sync: 'Point de synchronisation',
+  recordings: 'Enregistrements',
+};
+
+/** Libellé d'une action au Journal : actions connues, sinon nom du module (`meetings.agenda_added` → « Réunion »). */
+export function journalActionText(action: string): string {
+  return ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+}
