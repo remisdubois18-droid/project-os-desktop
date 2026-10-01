@@ -81,6 +81,18 @@ export const PLANNING_LIMITS: Readonly<PlanningLimits> = {
   maxTableChars: 20_000_000,
 };
 
+/** Position de coupure qui ne sépare jamais une paire de substitution (emoji : jamais de « � », revue MC16-R-4). */
+function safeEnd(value: string, end: number): number {
+  if (end <= 0) return 0;
+  const c = value.charCodeAt(end - 1);
+  return c >= 0xd800 && c <= 0xdbff ? end - 1 : end;
+}
+
+/** Identifiant ou libellé cité dans un message, coupé (un identifiant de 150 000 caractères n'est pas recopié). */
+export function quoteShort(value: string, max = 40): string {
+  return value.length <= max ? value : `${value.slice(0, safeEnd(value, max - 1))}…`;
+}
+
 /** Copie indépendante d'une chaîne : une tranche ne garde plus vivante la chaîne d'origine (moteur V8, MC15-R-2). */
 function detach(value: string): string {
   return new TextDecoder().decode(new TextEncoder().encode(value));
@@ -91,7 +103,7 @@ export function clipValue(value: string, max: number, cut: (length: number) => v
   if (value.length <= max) return value;
   cut(value.length);
   // Marque « … » comprise dans la limite : une valeur coupée n'est jamais recoupée plus loin.
-  return `${detach(value.slice(0, Math.max(0, max - 1)))}…`;
+  return `${detach(value.slice(0, safeEnd(value, Math.max(0, max - 1))))}…`;
 }
 
 /**
@@ -105,7 +117,7 @@ export function joinBounded(parts: readonly string[], separator: string, max: nu
     if (out.length + piece.length > max) {
       cut(parts.length);
       const room = max - out.length - 1;
-      return room >= 0 ? `${out}${detach(piece.slice(0, room))}…` : `${detach(out.slice(0, Math.max(0, max - 1)))}…`;
+      return room >= 0 ? `${out}${detach(piece.slice(0, safeEnd(piece, room)))}…` : `${detach(out.slice(0, safeEnd(out, Math.max(0, max - 1))))}…`;
     }
     out += piece;
   }
