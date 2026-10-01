@@ -122,6 +122,16 @@ const cellLimitOf = (e: unknown): { line: number; cell: string | null } | null =
   return d && typeof d.maxCells === 'number' && typeof d.line === 'number' ? { line: d.line, cell: typeof d.cell === 'string' ? d.cell : null } : null;
 };
 
+/**
+ * Éléments `row` placés avant celui de la ligne `line` du tableur (attribut `r`), comptés sans analyse ; sans attribut
+ * trouvé : `line - 1` (numéros consécutifs). Un `row` cité dans un commentaire compte aussi (coupe un peu plus longue,
+ * reprise ensuite par un nouvel essai).
+ */
+function rowsBefore(xml: string, line: number): number {
+  const at = new RegExp(`<(?:[\\w.-]+:)?row\\s[^>]*\\br="${line}"`).exec(xml);
+  return at ? countRowTags(xml.slice(0, at.index), Infinity) : line - 1;
+}
+
 /** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
 function countRowTags(xml: string, limit: number): number {
   const re = /<(?:[\w.-]+:)?row[\s/>]/g;
@@ -257,7 +267,9 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
       } catch (e) {
         const limit = cellLimitOf(e);
         if (!limit || attempt >= 16) throw e;
-        const next = Math.min(Math.floor((maxRows ?? EXCHANGE_MAX_RECORDS * 2) / 2), limit.line - 1, EXCHANGE_MAX_RECORDS);
+        // Coupe juste avant l'élément `row` de la ligne où la borne est atteinte : `limit.line` est un numéro de ligne du
+        // tableur, la coupe compte des éléments `row` (numéros qui sautent, MC23-M-1). Toujours strictement plus court.
+        const next = Math.min(rowsBefore(sheetXml, limit.line), (maxRows ?? Infinity) - 1, EXCHANGE_MAX_RECORDS);
         if (next < 1) throw e;
         cellLimitAt = limit.cell ?? '';
         maxRows = next;
