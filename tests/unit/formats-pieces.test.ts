@@ -154,13 +154,32 @@ describe('texte des formats importés comme pièce', () => {
     const trap = join(dir, 'piege.mpx');
     writeFileSync(trap, lines.join('\r\n'), 'latin1');
     const out = read(trap);
-    // Longueur totale bornée, plus la seule ligne de coupure.
-    expect(out.slice(0, -1).reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(PLANNING_TEXT_LIMITS.totalChars);
-    expect(out[2]).toBe([1, 2, 3, 4].map(() => `${'L'.repeat(200)}… : a`).join(' ; '));
-    expect(out.at(-1)).toMatch(/^Aperçu tronqué \(Tâches : texte arrêté à 5\s000\s000 caractères\)\.$/);
+    // Longueur totale bornée (plus le « … » d'une ligne coupée), hors les deux lignes de coupure (en tête et en fin).
+    expect(out.slice(1, -1).reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(PLANNING_TEXT_LIMITS.totalChars + 1);
+    expect(out[3]).toBe([1, 2, 3, 4].map(() => `${'L'.repeat(200)}… : a`).join(' ; '));
+    expect(out[0]).toMatch(/^Aperçu tronqué \(Tâches : texte arrêté à 5\s000\s000 caractères\)\.$/);
+    expect(out.at(-1)).toBe(out[0]);
   });
 
-  it('planning : bornes du nombre de lignes et de la longueur totale, coupure en dernier paragraphe (MC13-L-1)', () => {
+  it('XML de projet piégé (nom de ressource long affecté à de nombreuses tâches) : texte borné, coupure signalée (MC14-L-2)', () => {
+    // Nom de 5 000 caractères recopié dans 2 000 tâches par la lecture de l'import : sans borne, 10 millions de caractères.
+    const name = 'R'.repeat(5_000);
+    const tasks = Array.from({ length: 2_000 }, (_, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>t${i}</Name></Task>`).join('');
+    const assignments = Array.from({ length: 2_000 }, (_, i) => `<Assignment><TaskUID>${i + 1}</TaskUID><ResourceUID>1</ResourceUID></Assignment>`).join('');
+    const trap = join(dir, 'piege-projet.xml');
+    writeFileSync(
+      trap,
+      `<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><Title>Piège</Title><Tasks>${tasks}</Tasks>` +
+        `<Resources><Resource><UID>1</UID><ID>1</ID><Name>${name}</Name></Resource></Resources><Assignments>${assignments}</Assignments></Project>`,
+    );
+    const out = read(trap);
+    expect(out.slice(1, -1).reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(PLANNING_TEXT_LIMITS.totalChars + 1);
+    expect(out[0]).toMatch(/^Aperçu tronqué \(Tâches : texte arrêté à 5\s000\s000 caractères\)\.$/);
+    expect(out[1]).toBe('Projet : Piège');
+    expect(out.at(-1)).toBe(out[0]);
+  });
+
+  it('planning : bornes du nombre de lignes et de la longueur totale, coupure en tête et en dernier paragraphe (MC13-L-1, MC14-L-3)', () => {
     const table = (n: number) => ({
       headers: ['Nom'],
       headerLine: 1,
@@ -170,13 +189,30 @@ describe('texte des formats importés comme pièce', () => {
     });
     const limits = { labelChars: 5, rowsPerTable: 3, totalChars: 1_000 };
     expect(planningParagraphs('P', table(5), table(2), limits)).toEqual([
+      'Aperçu tronqué (Tâches : 3 premières lignes sur 5).',
       'Projet : P', 'Tâches (5)', 'Nom : T0', 'Nom : T1', 'Nom : T2', 'Ressources (2)', 'Nom : T0', 'Nom : T1',
       'Aperçu tronqué (Tâches : 3 premières lignes sur 5).',
     ]);
     const small = { labelChars: 5, rowsPerTable: 100, totalChars: 40 };
     expect(planningParagraphs('P', table(5), table(2), small)).toEqual([
-      'Projet : P', 'Tâches (5)', 'Nom : T0', 'Nom : T1', 'Aperçu tronqué (Tâches : texte arrêté à 40 caractères).',
+      'Aperçu tronqué (Tâches : texte arrêté à 40 caractères).',
+      'Projet : P', 'Tâches (5)', 'Nom : T0', 'Nom : T1', 'Nom …',
+      'Aperçu tronqué (Tâches : texte arrêté à 40 caractères).',
     ]);
+    // Une ligne plus longue que le reste du budget est coupée, pas rejetée (MC14-L-3) ; une ligne d'un million de
+    // colonnes n'est jamais assemblée entière.
+    let accessed = 0;
+    const cells = new Proxy(Array.from({ length: 1_000_000 }, () => 'v'), {
+      get: (t, k, r) => {
+        if (typeof k === 'string' && /^\d+$/.test(k)) accessed++;
+        return Reflect.get(t, k, r) as unknown;
+      },
+    });
+    const wide = { headers: Array.from({ length: 1_000_000 }, (_, k) => `C${k}`), headerLine: 1, rows: [{ line: 2, cells, issue: null }], emptyLines: 0, issues: [] };
+    const cut = planningParagraphs('P', wide, table(0), { labelChars: 5, rowsPerTable: 100, totalChars: 60 });
+    expect(cut.slice(1, -1)).toEqual(['Projet : P', 'Tâches (1)', `${'C0 : v ; C1 : v ; C2 : v ; C3 : v ; C4 : v ; C5 : v'.slice(0, 40)}…`]);
+    expect(cut[0]).toBe('Aperçu tronqué (Tâches : texte arrêté à 60 caractères).');
+    expect(accessed).toBeLessThan(20);
     // Sans dépassement : aucune ligne de coupure.
     expect(planningParagraphs('P', table(1), table(0), limits)).toEqual(['Projet : P', 'Tâches (1)', 'Nom : T0', 'Ressources (0)']);
   });

@@ -1,9 +1,10 @@
 /**
  * Chantier L, mission 4, part de L dans FMT-6 — message `.eml` importé comme pièce d'un projet, depuis l'application
  * assemblée : document géré, « Aperçu du texte » de sa version (en-têtes, texte, pièces jointes listées) ; écran
- * « Formats pris en charge » fidèle à la matrice.
+ * « Formats pris en charge » fidèle à la matrice. Planning trop long : coupure annoncée en tête de l'aperçu (MC14-L-3).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
@@ -47,5 +48,35 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
 
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.locator('tr[data-format="msg"] td[data-operation="preview"]')).toHaveText('couvert F1');
+  await app.close();
+});
+
+test('planning MPX trop long importé comme pièce : coupure annoncée en tête de l’aperçu (MC14-L-3)', async () => {
+  const s = sandbox();
+  const lines = ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,Planning long', '60,Nom', '61,1'];
+  for (let i = 0; i < 20_001; i++) lines.push(`70,t${i}`);
+  const file = join(mkdtempSync(join(s.userData, '..', 'mpx-')), 'long.mpx');
+  writeFileSync(file, lines.join('\r\n'), 'latin1');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace planning');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace planning'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
+  await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: file, title: 'Planning long' });
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await page.locator('.documents-row[data-item-ref="N-1"]').click();
+  const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+  const dialog = page.getByRole('dialog');
+  // Annonce visible au-dessus du texte, avant les 20 000 lignes montrées.
+  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(Tâches : 20\s000 premières lignes sur 20\s001\)\.$/);
+  await expect(dialog.locator('.documents-preview p').nth(1)).toHaveText('Projet : Planning long');
+  await expect(dialog.locator('.documents-preview p').last()).toHaveText(/^Aperçu tronqué/);
   await app.close();
 });
