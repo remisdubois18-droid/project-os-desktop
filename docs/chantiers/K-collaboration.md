@@ -2778,3 +2778,5 @@ hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 module
 de nouveau l'espace le fait venir). Écriture directe dans `proposals` et `events` en attendant la méthode de R (K-15) ;
 `actorId` distinct en attente d'EC-56 (K-16). K-14 ouverte (aucun code de partage). `GET /v1/ops` hors de la file
 exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T09:47Z — LIV-20261001-0910-K reçu (intégré dans `79f6d36`, levée sous réserves ; réponse MC16-K-5 ; relance LK12 : MC16-K-1 à K-8)
