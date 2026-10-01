@@ -352,7 +352,7 @@ dans son fichier. Choix réversibles, à revoir.
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T12:06Z
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T12:05Z
 - Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
 - Question exacte : « La coordination ajoute-t-elle `src/backend/modules/core/proposals.ts` (méthodes K-15 seulement) et
   `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`) à la liste de CH-40 dans
@@ -669,3 +669,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   du projet (« Projet, champ Name », « Projet, champ Title ») ; mutations (ancien code) : **détectées**. **MC17-R-6** :
   titre du test corrigé (« environ 11,6 Mo »). MC17-R-4 : information, rien à faire. `src/core/imports/csv.ts` non touché.
 - 2026-10-01T12:04Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2278 passed | 30 skipped (2308) ; e2e 93 passed (6.2m) ; chevauchements statiques : aucun). Fusion ensuite de la coordination `f57eb75` (`LIVRAISONS.md` seul).
+- 2026-10-01T12:05Z — **check-overlaps après poussée** sur la tête distante `5b21039` : sortie 1, Verdict : chevauchement à résoudre ; Bloquants nouveaux (0) ; Bloquants déjà connus (2) : régression de CH-19 sur `src/backend/modules/core/proposals.ts` (fichier K-15 autorisé par LIV-20261001-1200-R, absent de CH-40) ; À examiner par la revue (7). Sans ce fichier dans la fiche : Bloquants nouveaux (2, `HORS_ATTRIBUTION`, tête `3d82003`). Levée par le registre seul : demande R-10.
