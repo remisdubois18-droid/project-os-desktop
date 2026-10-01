@@ -218,8 +218,9 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // indisponible : l'enregistrement du jeton et l'inscription échouent ensuite (limite écrite en tête), l'espace reste
   // ouvert.
   await expect(second.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe', { timeout: 30_000 });
-  // Le message de l'échec qui suit l'ouverture reste lisible après le changement d'espace (notification).
-  await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText(/chiffrement des secrets|coffre|inscri/i);
+  // Le message de l'échec qui suit l'ouverture reste lisible après le changement d'espace (notification) et dit que
+  // l'espace rejoint est ouvert mais non inscrit (P-9, corrigé par K ; texte de l'assistant exact, MC12-P-2).
+  await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText('mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »');
   await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
   await second.app.close();
 });
