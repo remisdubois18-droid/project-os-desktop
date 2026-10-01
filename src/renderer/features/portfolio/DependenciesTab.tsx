@@ -10,6 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
+import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
@@ -121,6 +122,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
       <p className="portfolio-summary" data-portfolio="conflits-projet">
         {outgoing.length} dépendance(s) de ce projet, dont <strong>{conflicts} en conflit</strong> ; {incoming.length} élément(s) d’autres projets dépendent de ce projet.
       </p>
+      <ExportDependenciesAction today={today} projectId={pid} fileName={`Dépendances ${ctx.project.name}`} disabled={q.data.edges.length === 0} />
       {declaresDates(ctx) ? null : (
         <p className="muted small" data-portfolio="sans-dates">
           La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits d’état (amont supprimé ou

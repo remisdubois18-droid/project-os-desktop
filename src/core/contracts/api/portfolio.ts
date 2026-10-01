@@ -193,6 +193,18 @@ export interface DependencyOverview {
   rules: string[];
 }
 
+/** Export du graphe des dépendances (`portfolio.exportDependenciesVsdx`). */
+export interface DependencyGraphExport {
+  path: string;
+  size: number;
+  sha256: string;
+  /** Un fichier existant a été remplacé (remplacement confirmé). */
+  replaced: boolean;
+  /** Formes (objets) et liens (dépendances) du diagramme. */
+  nodes: number;
+  edges: number;
+}
+
 export interface DependencyTarget {
   itemId: Id;
   ref: string;
@@ -288,6 +300,19 @@ export const portfolioParams = {
    * projet (quel que soit l'état des projets). Sans : vue d'ensemble, limitée aux projets actifs sauf `includeClosed`.
    */
   'portfolio.dependencies': z.strictObject({ today: isoDate, projectId: z.string().min(1).max(64).optional(), includeClosed: z.boolean().optional() }),
+  /**
+   * Exporte en diagramme Visio `.vsdx` le graphe des dépendances que rend `portfolio.dependencies` avec les mêmes
+   * paramètres (écrivain de L, L-13 (2)) : fichier écrit hors du dossier de l'espace ; un fichier existant n'est
+   * remplacé que si `overwrite` (confirmation de `shell.chooseSaveTarget`, R-41), de façon atomique. Aucune dépendance :
+   * refus (`VALIDATION`).
+   */
+  'portfolio.exportDependenciesVsdx': z.strictObject({
+    today: isoDate,
+    projectId: z.string().min(1).max(64).optional(),
+    includeClosed: z.boolean().optional(),
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+  }),
   /** Cibles possibles d'une dépendance : objets non supprimés des projets actifs, filtrés par texte. */
   'portfolio.targets': z.strictObject({
     projectId: z.string().min(1).max(64),
@@ -310,6 +335,7 @@ export const portfolioParams = {
 export interface PortfolioResults {
   'portfolio.overview': PortfolioOverview;
   'portfolio.dependencies': DependencyOverview;
+  'portfolio.exportDependenciesVsdx': DependencyGraphExport;
   'portfolio.targets': DependencyTarget[];
   'portfolio.workload': SharedWorkload;
   'portfolio.capacities': SharedCapacity[];
