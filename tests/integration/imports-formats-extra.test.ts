@@ -132,4 +132,46 @@ describe('formats d’import du lot R6 (EC-45)', () => {
     writeFileSync(empty, 'rien');
     expect((await preview(empty)).problems).toContainEqual(expect.stringContaining('Aucune fiche'));
   });
+
+  it('MC14-R-1 : planning de 20 000 tâches refusé vite, sans construire toute la table ; table trop large signalée', async () => {
+    const many = join(env.root, 'gros.mpx');
+    writeFileSync(many, ['MPX,Outil,4.0,ANSI', '61,1,2', ...Array.from({ length: 20_000 }, (_, i) => `70,Tâche ${i},x`), ''].join('\r\n'));
+    const t0 = performance.now();
+    const p = await preview(many);
+    expect(performance.now() - t0).toBeLessThan(3_000);
+    expect(p.problems).toEqual([expect.stringContaining('plus de 5000 lignes')]);
+    expect(p.rows).toEqual([]);
+    const wide = join(env.root, 'large.mpx');
+    writeFileSync(wide, ['MPX,Outil,4.0,ANSI', `61,${Array.from({ length: 2_000 }, (_, i) => i + 1).join(',')}`, '70,Tâche', ''].join('\r\n'));
+    expect((await preview(wide)).problems).toContainEqual(expect.stringContaining('seuls les 500 premiers'));
+  });
+
+  it('MC15-R-3 : note de 12 000 caractères importée (limite d’un texte long : 100 000) ; au-delà, refus au message exact', async () => {
+    const lines = ['MPX,Outil,4.0,ANSI', '61,1,2', ...Array.from({ length: 400 }, (_, i) => `70,Tâche ${i},x`), ''];
+    lines.splice(4, 0, '71,' + 'n'.repeat(12_000));
+    const ok = join(env.root, 'note-longue.mpx');
+    writeFileSync(ok, lines.join('\r\n'));
+    const mapping = ['title', '', '']; // Nom, WBS, Notes
+    const p = await preview(ok, { mapping });
+    expect(p.problems).toEqual([]);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: ok, typeKey: 'action', fingerprint: p.fingerprint, settings: { mapping } });
+    expect(batch.counts).toMatchObject({ created: 400, error: 0 });
+    const tooLong = join(env.root, 'note-trop-longue.mpx');
+    lines[4] = '71,' + 'n'.repeat(120_000);
+    writeFileSync(tooLong, lines.join('\r\n'));
+    expect((await preview(tooLong, { mapping })).problems).toContainEqual(
+      expect.stringContaining('valeur de 120000 caractères, au-delà de la limite de 100000 caractères d’un texte'),
+    );
+  });
+
+  it('MC15-R-6 : aperçu d’un MPX de 20 000 lignes × 100 champs remplis refusé « plus de 5000 lignes » (lecture arrêtée à 5 001)', async () => {
+    const fields = Array.from({ length: 100 }, (_, i) => i + 1).join(',');
+    const row = Array.from({ length: 100 }, () => 'v').join(',');
+    const big = join(env.root, 'large-et-long.mpx');
+    writeFileSync(big, ['MPX,Outil,4.0,ANSI', `61,${fields}`, ...Array.from({ length: 20_000 }, () => `70,${row}`), ''].join('\r\n'));
+    const p = await preview(big);
+    expect(p.problems).toEqual([expect.stringContaining('plus de 5000 lignes')]);
+    // La lecture s'arrête une ligne après la limite (mutation RM8 : lecture jusqu'à 20 000 lignes).
+    expect(p.problems[0]).toContain('lecture arrêtée après 5001 lignes');
+  });
 });

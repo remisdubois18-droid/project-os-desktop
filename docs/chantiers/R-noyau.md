@@ -121,6 +121,40 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 
+## Proposition K-15 — enregistrer la décision d'une proposition prise au point (signature, avant écriture)
+
+Statut : **proposée** (2026-10-01, chantier R), à revoir par la coordination et K ; aucun code avant cette revue.
+Choix réversibles, à revoir.
+
+- **Forme** : méthode de **service** du noyau, sans méthode d'API (appelée par le service de synchronisation de K, dans
+  le processus de l'espace ; aucun nouveau droit, aucune capture : le rejeu est celui de K).
+- **Signature** (`src/backend/modules/core/proposals.ts`, `ProposalService`) :
+  ```ts
+  /**
+   * K-15 : enregistre, telle que le point l'a prise, la décision d'une proposition que ce poste ne peut pas rejouer
+   * (proposition périmée ici) ; aucun contenu n'est appliqué (ni objet créé, ni objet modifié).
+   */
+  recordReplicatedDecision(params: {
+    id: string;                       // proposition
+    status: 'accepted' | 'rejected';
+    decidedBy: string;                // nom du compte au point
+    decidedAt: string;                // horodatage de l'opération du point (ISO)
+    operationId: string;              // identifiant de l'opération du point
+    note?: string | null;
+    resultItemId?: string | null;     // objet visé s'il existe sur ce poste, sinon null
+  }): Proposal;
+  ```
+- **Règles** : dans une transaction ; proposition inconnue → `NOT_FOUND` ; déjà décidée par la **même** opération →
+  rendue telle quelle (idempotent, rejeu répété) ; déjà décidée autrement → `CONFLICT` (K présente son conflit) ;
+  sinon colonnes `status`, `decided_at`, `decided_by`, `decision_note`, `decision_operation`, `result_item_id`,
+  `decision_mode = 'human'` écrites. Historique du projet : un événement `decided_at_point` (« Proposition « … »
+  acceptée au point par X, non appliquée ici ») — **à confirmer par K** (si son rejeu reproduit déjà l'événement, une
+  option `record: false`).
+- **Retour à « en attente »** (écriture directe de K, `sync/service.ts:1024`) : méthode sœur proposée,
+  `resetReplicatedDecision({ id, operationId }): Proposal` (même idempotence), si K la souhaite.
+- **Tests prévus** (R) : idempotence, conflit, aucun objet créé ni modifié, colonnes écrites, événement ; K remplace
+  ses deux `UPDATE proposals` par ces appels et rejoue ses tests de synchronisation.
+
 ## Demandes au coordinateur
 
 ### R-1 — Paramètre `includeIncomingLinks` de `history.list` (EC-14, lot R1)
@@ -276,7 +310,7 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Historique des réponses : aucune
 
 ### R-8 — Entrée du catalogue des droits pour `phases.assignRole` (QA-06, à coordonner avec K)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T00:21Z (heure réelle)
@@ -290,7 +324,7 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Options : (a) l'entrée ci-dessus (recommandé) ; (b) groupe propre « rôles du projet ».
 - Bloqué : rien côté R.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261001-0125-R (revue MC14-R, MC14-R-2) : entrée ajoutée par K (`4a75ee7`), même libellé, nature écriture, portée projet ; groupe `projects` gardé au lieu de `milestones` (choix réversible de la coordination)
 - Historique des réponses : aucune
 
 ## Journal
@@ -530,3 +564,38 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   Mutation (résumé rétabli, `unread = false`) : **détectée**. **QA-06** : demande R-8 (libellé et nature proposés à K).
 - 2026-10-01T00:31Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2176 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
 - 2026-10-01T00:31Z — **check-overlaps après poussée** sur la tête distante `6a6d5c5` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7) (`UC_PARTAGE`, registre). Ce commit ne change que cette fiche.
+- 2026-10-01T01:28Z — **LIV-20261001-0125-R reçu** ; assemblage `cde9ca3` fusionné.
+- 2026-10-01T01:33Z — **MC14-R-1 (réserve)** : lectures MPX et XML de projet bornées **pendant** l'analyse (`PLANNING_LIMITS`,
+  `src/core/imports/mpx.ts`, choix réversibles, à revoir : 500 champs déclarés, 20 000 lignes par table,
+  1 000 000 de cellules, 10 000 caractères par valeur, 20 000 000 de caractères par table produite) : tâche ou ressource
+  vide ignorée sans cellule construite (information `cut`, pas un problème) ; redéfinition des champs (`61`, `41`)
+  ignorée et signalée, donc colonne « Notes » ajoutée une seule fois ; `mspdiTaskTable` s'arrête avant le budget de
+  caractères (coupure signalée), noms de ressources dédoublonnés par `Set` ; aperçu d'import : au plus 5 001 lignes
+  lues puis refus « plus de 5000 lignes » seul affiché. Mesures (`tests/unit/imports-planning-bornes.test.ts`, processus
+  Node séparé, tas limité à 256 Mo, `maxRSS`) : MPX 2 000 / 12 000 / 30 000 champs × 20 000 tâches vides (89, 141,
+  249 Ko) : 0 cellule, 40 à 56 ms, 67 à 72 Mo ; MPX 8 000 cycles (238 Ko) : 24 000 cellules (linéaire), 68 ms, 77 Mo ;
+  XML 863 Ko (ressource de 500 000 caractères × 3 000 tâches) : 19 999 735 caractères, 1 997 tâches puis coupure
+  signalée, 79 ms, 78 Mo. **Ancienne lecture sur les mêmes fichiers : « JavaScript heap out of memory » pour les trois
+  formes** (rejoué). Aperçu d'un MPX de 20 000 tâches : refus en moins de 3 s (test d'intégration). Tests de L (lecture
+  des pièces) verts. **MC14-R-2** : R-8 passée à « répondue ». **MC14-R-3** (information) : l'écran déduit toujours le
+  refus ; exposer `refused` dans `ImportPreview` relève du contrat (coordination), non demandé.
+- 2026-10-01T01:43Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2195 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
+- 2026-10-01T01:43Z — **check-overlaps après poussée** sur la tête distante `a8622fc` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
+- 2026-10-01T07:29Z — **LIV-20261001-0230-R reçu** (relance MC14 non intégrée) ; assemblage `45e3c65` fusionné.
+- 2026-10-01T07:39Z — **Relance MC15** : **R-1** (bloquant) `PLANNING_LIMITS.maxRows` porté à 50 000 (au-dessus des 20 000 de L) ;
+  en-tête de `mpx.ts` : « tout appelant doit montrer `cut` » ; `mspdiTaskTable` verse ses coupures dans
+  `project.cut` ; vérifié sur la branche fusionnée : `node scripts/run-e2e.mjs tests/e2e/documents-pieces.spec.ts`
+  **2 réussis** (dont « Tâches : 20 000 premières lignes sur 20 001 »). **R-3** `maxValueChars` = `LONGTEXT_MAX`
+  (100 000) ; message exact « valeur de N caractères, au-delà de la limite de 100000 caractères d’un texte ; coupée à
+  la lecture » ; test : planning de 400 tâches avec une note de 12 000 caractères **importé** (400 créées), note de
+  120 000 → refus au message exact. **R-2** `joinBounded` (ressources, prédécesseurs) n'assemble rien au-delà de la
+  limite ; valeur coupée **copiée** (`detach`), marque « … » comprise dans la limite ; mesures (processus séparé, tas
+  256 Mo) : XML 9,7 Mo (200 ressources de 1 000 car. × 620 tâches) : Node 960 ms, 229 Mo ; **Electron 804 ms, 242 Mo**
+  (revue : 1 569 Mo) ; XML 10,1 Mo (400 prédécesseurs × 300 tâches) sous Electron : 844 ms, 236 Mo. **R-4** coupure des
+  cellules XML signalée ; notes cumulées bornées et signalées ; plus de « note sans tâche » après l'arrêt d'une table.
+  **R-6** tests : plafond de cellules (RM4) ; aperçu d'un MPX de 20 000 lignes × 100 champs → refus « plus de 5000
+  lignes ». RM8 rejouée : **d'abord non détectée** (même message de refus quelle que soit la ligne d'arrêt) ; message
+  complété (« lecture arrêtée après N lignes ») et test « arrêtée après 5001 lignes » : RM8 **détectée**. **K-15** : signature
+  proposée ci-dessus (aucun code). MC15-R-5 : non touché (coordination, EC-57).
+- 2026-10-01T08:02Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2211 réussis, 29 ignorés ; e2e 91 réussis, dont `documents-pieces.spec.ts` de L ; chevauchements statiques : aucun).
+- 2026-10-01T08:02Z — **check-overlaps après poussée** sur la tête distante `fca25d1` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
