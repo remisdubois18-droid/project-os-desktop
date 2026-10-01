@@ -1713,3 +1713,7 @@ LibreOffice sous Linux »).
 - MC21-L-1, L-3, L-4 : déjà faits et poussés (`087d55c`, compte rendu de 18:55Z). Ce passage : état de la revue `docs/formats/ECHANTILLONS_TIERS.md` et de `PROVENANCE.md` mis à jour (« acceptés tels quels par R-45 », conditions de R-44 rappelées) ; aucun fichier tiers modifié (empreintes inchangées, test réussi).
 - `node scripts/controle/check-overlaps.mjs --chantier L` (19:00Z) : seul le constat connu `HORS_ATTRIBUTION` sur `.gitattributes` racine, à écart nul (demande L-16). `npm run verify` (19:09Z) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis.
 - Reste : L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T19:31Z — LIV-20261001-1920-L reçu
+
+- **LIV-20261001-1920-L reçu** (19:21Z) : `2220019` et `8da8c53` intégrés (assemblage `9f3af10`) ; relance MC21 (`087d55c` à `e2eb3af`) et demande L-16 relues au moment C MC23 ; aucune relance nouvelle. Fusion de l'assemblage, sans conflit. `check-overlaps --chantier L` (19:22Z) : seul le constat connu `.gitattributes` à écart nul (L-16). `npm run verify` (19:31Z) : code 0 ; 2 393 tests réussis, 5 ignorés ; e2e 95 réussis. Disponible.
