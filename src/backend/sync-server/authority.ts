@@ -23,6 +23,7 @@ import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, 
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
+import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
 import { restoreWithoutStationData } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
@@ -497,7 +498,7 @@ export class PointAuthority implements SyncAuthority {
       }
       if (created.kind === 'transition' && typeof created.to === 'string' && created.to !== item.state) {
         return {
-          refused: { code: 'CONFLICT', message: `Conflit : changement de statut accepté sur ce poste (${created.to}), non appliqué au point (objet changé au point depuis la proposition : révision dépassée) ; statut du point : ${item.state}. Arbitrage à faire sur ce poste.` },
+          refused: { code: 'CONFLICT', message: `Conflit : changement de statut accepté sur ce poste (${stateLabelOf(this.app.requireSession(), itemId, created.to)}), non appliqué au point (objet changé au point depuis la proposition : révision dépassée) ; statut du point : ${stateLabelOf(this.app.requireSession(), itemId, item.state)}. Arbitrage à faire sur ce poste.` },
           conflict: { kind: 'transition-invalid', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields: [{ key: 'state', base: null, mine: created.to, theirs: item.state }] },
         };
       }

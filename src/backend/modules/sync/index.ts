@@ -16,7 +16,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData } from './station';
-import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService, transportMessage } from './service';
+import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -334,11 +334,13 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
     if (here === to) {
       const db = ctx.requireSession().db;
       const origin = db.get<{ method: string; params: string | null; error: string | null }>('SELECT method, params, error FROM sync_ops WHERE id = ?', c.opId);
-      const err = origin?.error ? (JSON.parse(origin.error) as { code?: string; message?: string }) : null;
-      // Passage non prévu par le workflow du point (et non un commentaire manquant) : le renvoyer échouerait de nouveau.
-      const commentMissing = !!err?.message && /commentaire/i.test(err.message);
-      if (err?.code === 'TRANSITION_BLOCKED' && !commentMissing) {
-        throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${to} » et le point n’admet pas ce passage depuis « ${String(c.fields.find((f) => f.key === 'state')?.theirs ?? '?')} » : prenez acte, ou gardez celle du point.`);
+      const pointState = String(c.fields.find((f) => f.key === 'state')?.theirs ?? '');
+      // Passage évalué comme au point (MC21-K-3) : transition prévue, ses conditions sur les valeurs actuelles et les règles
+      // du type. Non permis : refus des faits, rien renvoyé (jamais « réglé » puis refusé de nouveau à chaque envoi) ; seul
+      // un commentaire exigé est joint à l'envoi.
+      const passage = passageCheck(ctx.requireSession(), c.entityId, pointState, to);
+      if (passage && !passage.allowed) {
+        throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${stateLabelOf(ctx.requireSession(), c.entityId, to)} », mais le point n’admet pas ce passage depuis « ${stateLabelOf(ctx.requireSession(), c.entityId, pointState)} » : ${passage.reasons[0] ?? 'passage impossible'} Prenez acte, ou gardez celle du point.`);
       }
       // Commentaire envoyé avec le passage (MC19-K-4) : celui de l'opération d'origine (transition ou acceptation), sinon un
       // texte d'arbitrage ; un workflow qui exige un commentaire l'admet ainsi au point.
@@ -393,7 +395,7 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
       } catch (e) {
         // Retour au statut du point interdit par le workflow (MC16-K-4) : limite écrite ; seul « prendre acte » reste.
         if (PosError.is(e) && e.code === 'TRANSITION_BLOCKED') {
-          throw new PosError('VALIDATION', `Le workflow ne permet pas de revenir ici au statut du point (« ${theirs} ») : prenez acte (le statut de ce poste y reste, non synchronisé). ${e.message}`);
+          throw new PosError('VALIDATION', `Le workflow ne permet pas de revenir ici au statut du point (« ${stateLabelOf(ctx.requireSession(), c.entityId, theirs)} ») : prenez acte (le statut de ce poste y reste, non synchronisé). ${e.message}`);
         }
         throw e;
       }
