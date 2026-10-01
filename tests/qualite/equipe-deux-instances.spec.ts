@@ -8,51 +8,14 @@
  * (trousseau réel et jetable). Sans trousseau, le test est ignoré avec son motif (rien n'est simulé). Les instances
  * sont lancées sans le chargeur Electron de Playwright, qui impose `--password-store=basic` (voir `launchAvecCoffre`).
  *
- * `sync.join`, l'émission et la révocation des jetons n'ont pas encore d'écran (assistant « Rejoindre une équipe » du
- * chantier P) : appelés par le pont de l'interface, comme le ferait l'écran. Le reste passe par l'interface quand elle
- * existe (création d'objets, « Synchroniser maintenant », listes).
+ * `sync.join`, l'émission et la révocation des jetons sont appelés par le pont de l'interface (parcours préparé avant
+ * l'écran « Rejoindre une équipe » du chantier P). Le reste passe par l'interface : création d'objets,
+ * « Synchroniser maintenant », listes, arbitrage d'un conflit (« Garder la mienne »).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { build } from 'esbuild';
-import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox } from './aides';
-
-const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
-
-async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[] }> {
-  const entry = join(dir, 'point.cjs');
-  await build({
-    entryPoints: [resolve('src/backend/sync-server/main.ts')],
-    outfile: entry,
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node22',
-    external: ['electron'],
-    logLevel: 'error',
-  });
-  const log: string[] = [];
-  const proc = spawn(process.execPath, [entry], {
-    env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: '0', POS_SYNC_DATA: join(dir, 'donnees'), POS_SYNC_ARCHIVE: archive },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const port = await new Promise<number>((res, rej) => {
-    const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
-    proc.stdout!.on('data', (b: Buffer) => {
-      log.push(b.toString());
-      const m = /LISTENING (\d+)/.exec(log.join(''));
-      if (m) {
-        clearTimeout(t);
-        res(Number(m[1]));
-      }
-    });
-    proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
-    proc.on('exit', (code) => rej(new Error(`point arrêté (${code}) : ${log.join('')}`)));
-  });
-  return { proc, url: `http://127.0.0.1:${port}`, log };
-}
+import { join } from 'node:path';
+import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
 
 /** « Synchroniser maintenant » depuis l'écran du point ; rend le message affiché. */
 async function syncUi(page: Page): Promise<string> {
@@ -163,9 +126,15 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
     const conflict = conflictsB.find((x) => x.state === 'open' && x.kind === 'same-field')!;
     expect(conflict.fields).toEqual([{ key: 'title', base: 'Action de Camille', mine: 'Titre de Lou (B)', theirs: 'Titre de Camille (A)' }]);
     expect(JSON.stringify(histB)).toContain('Titre de Lou (B)');
-    // Arbitrage sur B (par le pont : aucun écran d'arbitrage dans cet assemblage) : garder la valeur de B, puis
-    // synchroniser : les deux postes convergent.
-    await api(pb, 'sync.resolveConflict', { id: conflict.id, choice: 'mine' });
+    // Arbitrage sur B par l'écran « Point de synchronisation » (section « Conflits de synchronisation »,
+    // `ConflictsSection.tsx`) : « Garder la mienne », puis synchronisation : les deux postes convergent.
+    await nav(pb).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+    const card = pb.getByTestId('sync-conflict');
+    await expect(card).toHaveCount(1);
+    await expect(card.getByRole('table', { name: 'Valeurs en conflit' })).toContainText('Titre de Lou (B)');
+    await expect(card.getByRole('table', { name: 'Valeurs en conflit' })).toContainText('Titre de Camille (A)');
+    await card.getByRole('button', { name: 'Garder la mienne' }).click();
+    await expect(pb.getByTestId('sync-conflict')).toHaveCount(0);
     expect(await api<{ ok: boolean; sent: number }>(pb, 'sync.syncNow', undefined)).toMatchObject({ ok: true, sent: 1 });
     expect(await api<{ ok: boolean; received: number }>(pa, 'sync.syncNow', undefined)).toMatchObject({ ok: true, received: 1 });
     expect((await api<{ title: string }>(pa, 'items.get', { id: target.id })).title).toBe('Titre de Lou (B)');
