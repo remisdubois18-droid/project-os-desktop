@@ -224,7 +224,9 @@ Format du protocole `docs/coordination/README.md`.
   trace possible dans le dépôt réel : il n'est jamais la cible), MC17-O-2 (tests des deux règles de fermeture : cible
   hors du dossier temporaire, dossier temporaire qui contient le dépôt), MC17-O-4 (noms à point final, faits de points
   ou réservés sous Windows refusés ; point 10 de la recette Windows complété), MC17-O-5 (`realpathSync.native` dans le
-  test).
+  test). Vérifié à 12:00Z (`date -u`) sur `6221106` + O, depuis un clone placé sous `/tmp` : `npm run verify` **vert**
+  (202 fichiers, 2 268 réussis, 30 ignorés ; e2e 93 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
