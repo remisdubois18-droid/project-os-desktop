@@ -104,7 +104,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Historique des réponses : aucune
 
 ### P-8 — Presse-papiers refusé par le shell : méthode `shell.*` pour copier et effacer un secret ?
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (commit de la relance MC11, voir journal) — 2026-09-30T21:51Z
@@ -114,7 +114,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) `shell.copySecret({ text })` et `shell.clearClipboardIf({ text })` ; (2) autoriser `clipboard-sanitized-write` dans la politique de permissions ; (3) rien (copie au clavier).
 - Bloqué : le bouton de copie et l'effacement à la fermeture.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : `shell.copySecret` et `shell.clearCopiedSecret` (coordination, `ad21cb0`, choix réversible ; LIV-20261001-1200-P) ; bouton « Copier le jeton » à remettre seulement après la levée des réserves MC17-P8-1, P8-2, P8-4 (paramètre renommé `secret`), sur nouvel avis
 - Historique des réponses : aucune
 
 ### P-9 — `sync.join` : échec de `setToken` après l'ouverture de l'espace rejoint, message incomplet (fichier de K)
@@ -282,3 +282,10 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   recette Windows. **Reste** : P-8 (coordination).
   **Vérifié** : `npm run verify` sur `79f6d36` + fiche, terminé à 10:06Z : **vert** (2 227 tests réussis, 29 ignorés ;
   e2e 91 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+- 2026-10-01T11:48Z : **LIV-20261001-1200-P reçu** (déclencheur à 11:47:44Z) ; assemblage fusionné (avance rapide). P-8 passée
+  « répondue » (sur demande de la coordination). Bouton « Copier le jeton » **non rebranché** (consigne : attendre la
+  levée de MC17-P8-1, P8-2, P8-4). Aucun changement de code. **Reste** : rebrancher « Copier le jeton »
+  (`shell.copySecret`, effacement par `shell.clearCopiedSecret` à la fermeture du panneau) sur nouvel avis ; recette
+  Windows (coffre disponible).
+  **Vérifié** : `npm run verify` sur `6221106` + fiche, terminé à 11:57Z : **vert** (2 268 tests réussis, 30 ignorés ;
+  e2e 93 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
