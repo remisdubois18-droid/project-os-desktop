@@ -99,8 +99,9 @@ function rng(seed: number): () => number {
 }
 
 // Morceaux choisis pour piéger la règle du guillemet ouvrant : blancs de toutes sortes (espace, tabulation,
-// insécable, BOM, séparateurs Unicode), guillemets simples et doublés, séparateurs, fins de ligne des trois systèmes.
-const PIECES = ['a', 'é', '"', '""', ' ', '\t', ' ', '﻿', ' ', '　', '\v', ';', ',', '\n', '\r', '\r\n', 'x"y', '" '];
+// insécable, BOM, séparateurs Unicode), faux blancs que `trim` garde (U+180E, U+200B), guillemets simples et doublés,
+// séparateurs, fins de ligne des trois systèmes. Écrits en échappements : aucun caractère invisible dans ce fichier.
+const PIECES = ['a', '\u00e9', '"', '""', ' ', '\t', '\u00a0', '\ufeff', '\u2028', '\u3000', '\v', '\u180e', '\u200b', ';', ',', '\n', '\r', '\r\n', 'x"y', '" '];
 const DELIMITERS: ImportDelimiter[] = [';', ',', '\t'];
 
 describe('lecture CSV en temps linéaire (EC-57)', () => {
@@ -121,10 +122,13 @@ describe('lecture CSV en temps linéaire (EC-57)', () => {
   });
 
   it('garde les cas connus : blancs avant le guillemet ouvrant ignorés, guillemet au milieu d’un champ conservé', () => {
-    expect(parseCsv('  "a;b";c', ';').records[0]!.cells).toEqual(['a;b', 'c']);
+    expect(parseCsv(' \u00a0"a;b";c', ';').records[0]!.cells).toEqual(['a;b', 'c']);
     expect(parseCsv('x"y;"z"', ';').records[0]!.cells).toEqual(['x"y', 'z']);
     expect(parseCsv('"abc"def;g', ';').records[0]!.cells).toEqual(['abcdef', 'g']);
     expect(parseCsv('a"', ';').records[0]!.cells).toEqual(['a"']);
+    // Faux blancs : `trim` ne les retire pas, le guillemet qui les suit n'ouvre donc pas un champ entre guillemets.
+    expect(parseCsv('\u180e"a;b"', ';').records[0]!.cells).toEqual(['\u180e"a', 'b"']);
+    expect(parseCsv('\u200b"a"', ';').records[0]!.cells).toEqual(['\u200b"a"']);
   });
 
   it('lit en moins de 4 s des fichiers piégés d’environ 1 Mo (la lecture d’avant prenait 23,5 s pour 320 Ko)', () => {
