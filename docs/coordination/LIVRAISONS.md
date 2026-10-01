@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261001-1920-M, -R, -S, -L — Moment C MC22 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC22-{M,R,S}.md` (levée) ; L : relance MC20 (`8da8c53`) relue au moment C MC21 (`…-MC21-L.md`, levée sous réserves), intégrée avec `2220019` après R-45 (« a »). Textes : `scratchpad/gen/mc24/liv/<X>.txt` de la session de coordination.
+- Intégration poussée : `9f3af10` (`npm run verify` de 19:10Z à 19:19Z : 2362 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheurs tirés de 19:20Z à 19:22Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : M (MC22-M-1 message du refus, MC22-M-2 colonne au-delà de GS) ; R (MC22-R-1 C2 discriminant) ; S (alignement sur `STATUS.md` : UC-23, UC-39) ; L (relance MC21 et demande L-16 relues au moment C MC23). K, P, Q : relances poussées pendant MC22, relues au moment C MC23.
+
 ### LIV-20261001-1850-L — Décision du propriétaire R-45 (trois `.vsd` de libvisio acceptés)
 - Objet : le propriétaire a répondu « a » à R-45 : les trois fichiers d'essai de libvisio sont acceptés tels quels (licence MPL 2.0 du projet, modèles ou gabarits Microsoft et propriétés gardés), dans les tests seulement ; `2220019` et `8da8c53` de L entrent au moment C MC22 ; MC21-L-1 (traces exactes dans la revue de licence) en priorité. Rapport `reponses/REP-20261001-1850-R-45.md`.
 - Texte : `scratchpad/gen/LIV-20261001-1850-L-R45.txt` de la session de coordination.
