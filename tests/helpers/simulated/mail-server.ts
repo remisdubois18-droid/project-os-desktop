@@ -34,7 +34,7 @@ export interface SimulatedMail {
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
-  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
+  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -102,6 +102,8 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       }
       if (!authed) return w(`${tag} BAD not authenticated\r\n`);
       if (cmd.startsWith('EXAMINE ') || cmd.startsWith('SELECT ')) {
+        // Chaîne : texte placé avant le mot de passe (position choisie par l'essai, MC17-M-1).
+        if (typeof state.mode.echoSecretOnExamine === 'string') return w(`${tag} NO ${state.mode.echoSecretOnExamine}${state.password}\r\n`);
         if (state.mode.echoSecretOnExamine) return w(`${tag} NO boîte indisponible pour le mot de passe ${state.password}\r\n`);
         if (!/"INBOX"/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
         w(`* ${state.inbox.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
