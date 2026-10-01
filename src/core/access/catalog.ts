@@ -86,6 +86,7 @@ const a = (label: string, group: string, target: TargetRule = WS): P => ({ label
 const always = (label: string, group: string, reason: string, nature: AccessNature = 'read'): P => ({ label, nature, group, target: WS, always: reason });
 
 const POSTE = 'Concerne le poste (profil, espaces récents, dialogues), pas les données de l’espace.';
+const PRESSE_PAPIERS = 'Concerne le presse-papiers du poste (secret copié puis effacé par le processus principal, jamais gardé), pas les données de l’espace.';
 const OPENING = 'Ouvrir, créer ou fermer un espace : le contrôle s’applique ensuite aux données de l’espace ouvert.';
 /** Limite de l'extraction (décision M2R3-K-1) : appels imbriqués vers l'assistant, permission du projet. */
 const EXTRACTION_NOTE = 'demande aussi « Préparer une demande à un assistant » (préparation) ou « Envoyer une demande à un assistant » (extraction) sur le projet : une permission limitée à la réunion ne suffit pas';
@@ -115,6 +116,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
   // R-6 (vague 7) : même règle que `shell.chooseSaveFile` (dialogue du poste) ; sans effet tant que R n'est pas intégré.
   'shell.chooseSaveTarget': always('Choisir l’emplacement d’un enregistrement', 'workspace', POSTE),
+  // Presse-papiers du poste (demande P-8) : copie d'un secret (jeton) par le processus principal, effacée après un délai ;
+  // concerne le poste, aucune donnée de l'espace lue ni écrite. Écriture (presse-papiers modifié).
+  'shell.copySecret': always('Copier un secret dans le presse-papiers du poste', 'workspace', PRESSE_PAPIERS, 'write'),
+  'shell.clearCopiedSecret': always('Vider le presse-papiers du secret copié', 'workspace', PRESSE_PAPIERS, 'write'),
   'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
   'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
