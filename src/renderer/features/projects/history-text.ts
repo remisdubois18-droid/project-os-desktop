@@ -12,6 +12,9 @@ export const ACTION_LABELS: Record<string, string> = {
   accepted: 'proposition acceptée',
   policy_applied: 'proposition appliquée par une politique',
   rejected: 'proposition rejetée',
+  // Décision locale remplacée par celle du point : la proposition revient « en attente » (K-15, MC18-R-3).
+  reset_from_point: 'décision remise en attente (décision reçue du point)',
+  role_assigned: 'attribution de rôle',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
   'imports.reverted': 'annulation d’import',
