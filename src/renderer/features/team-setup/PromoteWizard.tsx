@@ -79,6 +79,9 @@ export function PromoteWizard() {
   const [ownToken, setOwnToken] = useState('');
   const [bootstrap, setBootstrap] = useState('');
   const [issued, setIssued] = useState<{ accountName: string; token: string } | null>(null);
+  /** Résultat de la copie du jeton par le shell (P-8) : délai d'effacement, ou message si la copie est impossible. */
+  const [copy, setCopy] = useState<{ ok: true; clearAfterSeconds: number } | { ok: false; message: string } | null>(null);
+  const [clipboardNote, setClipboardNote] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [revoked, setRevoked] = useState<{ name: string; revoked: boolean } | null>(null);
 
@@ -160,6 +163,39 @@ export function PromoteWizard() {
       const r = await call('sync.revokeAccountToken', params);
       setRevoked({ name: account.name, revoked: r.revoked });
     });
+  };
+
+  /** Copie par le processus principal (`shell.copySecret`, P-8) : le moteur de rendu n'a pas accès au presse-papiers. */
+  const copyIssued = async () => {
+    if (!issued) return;
+    try {
+      const r = await call('shell.copySecret', { secret: issued.token });
+      setCopy({ ok: true, clearAfterSeconds: r.clearAfterSeconds });
+    } catch (e) {
+      const err = toApiError(e);
+      setCopy({
+        ok: false,
+        message:
+          err.code === 'UNSUPPORTED'
+            ? 'Copie impossible dans cet environnement : sélectionnez le jeton et copiez-le au clavier.'
+            : `Copie impossible : ${err.message}`,
+      });
+    }
+  };
+
+  /** Fermeture : le jeton copié est effacé du presse-papiers s'il s'y trouve encore (`shell.clearCopiedSecret`). */
+  const closeIssued = async () => {
+    const copied = copy?.ok === true;
+    setIssued(null);
+    setCopy(null);
+    setClipboardNote(null);
+    if (!copied) return;
+    try {
+      const r = await call('shell.clearCopiedSecret');
+      setClipboardNote(r.cleared ? 'Le jeton copié a été effacé du presse-papiers.' : 'Le presse-papiers ne contenait plus le jeton copié : rien n’a été effacé.');
+    } catch (e) {
+      setClipboardNote(`Le presse-papiers n’a pas pu être vidé (${toApiError(e).message}) : remplacez son contenu.`);
+    }
   };
 
   return (
@@ -363,12 +399,18 @@ export function PromoteWizard() {
         </Modal>
       )}
 
+      {clipboardNote && (
+        <p className="small" role="status" data-testid="team-clipboard-cleared">
+          {clipboardNote}
+        </p>
+      )}
+
       {issued && (
         <Modal
           title={`Jeton du compte ${issued.accountName}`}
-          onClose={() => setIssued(null)}
+          onClose={() => void closeIssued()}
           footer={
-            <Button variant="primary" onClick={() => setIssued(null)}>
+            <Button variant="primary" onClick={() => void closeIssued()}>
               J’ai remis le jeton
             </Button>
           }
@@ -381,10 +423,21 @@ export function PromoteWizard() {
               {issued.token}
             </code>
           </p>
+          <div className="row">
+            <Button size="sm" onClick={() => void copyIssued()}>
+              Copier le jeton
+            </Button>
+            {copy && (
+              <span className="small" role="status" data-testid="team-copy-state">
+                {copy.ok
+                  ? `Jeton copié : il sera effacé du presse-papiers dans ${copy.clearAfterSeconds} s, à la fermeture de cette fenêtre ou de l’application, s’il s’y trouve encore.`
+                  : copy.message}
+              </span>
+            )}
+          </div>
           <p className="small muted" data-testid="team-clipboard-note">
-            Un clic sélectionne tout le jeton ; copiez-le au clavier (Ctrl+C). Une fois copié, il reste dans le presse-papiers du système, que l’application ne
-            peut ni lire ni effacer : son historique peut le garder, et sa synchronisation entre appareils, si elle est activée, l’envoyer hors de ce poste.
-            Remplacez le contenu du presse-papiers après l’avoir remis.
+            Le jeton peut aussi être sélectionné en un clic et copié au clavier (Ctrl+C) ; l’application ne l’efface alors pas. Une fois copié, il passe par le
+            presse-papiers du système : son historique peut le garder, et sa synchronisation entre appareils, si elle est activée, l’envoyer hors de ce poste.
           </p>
         </Modal>
       )}
