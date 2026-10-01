@@ -489,21 +489,21 @@ export const documentsParams = {
   /**
    * Écrit hors de l'espace une copie du fichier d'une version de modèle (partage, création d'une extension : revue du
    * lancement de I, NOUVEAU-3) ; `anonymize` retire les métadonnées identifiantes par l'adaptateur du format. Aucune
-   * écriture dans l'espace ; un fichier existant n'est jamais remplacé.
+   * écriture dans l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus.
    */
-  'documents.exportTemplateFile': z.strictObject({ versionId: idSchema, targetPath: pathParam, anonymize: z.boolean().optional() }),
+  'documents.exportTemplateFile': z.strictObject({ versionId: idSchema, targetPath: pathParam, anonymize: z.boolean().optional(), overwrite: z.boolean().optional() }),
   /**
    * Export d'une vue de la méthode (mission 3 de L, point 4 ; UC-16, fin de FMT-2) : colonnes et lignes **telles
    * qu'affichées** (table calculée par le noyau, `core/domain/view-table.ts`, avec les options de l'écran), écrites en
    * `.xlsx`, `.ods` ou `.csv` à l'emplacement choisi. Chaque valeur est écrite comme du texte : une valeur qui commence
-   * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant
-   * n'est jamais remplacé. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
+   * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
    */
   'documents.exportView': z.strictObject({
     projectId: idSchema,
     viewKey: z.string().min(1).max(120),
     format: z.enum(VIEW_EXPORT_FORMATS),
     targetPath: pathParam,
+    overwrite: z.boolean().optional(),
     options: z
       .strictObject({
         query: z.string().max(500),
@@ -519,10 +519,10 @@ export const documentsParams = {
   'documents.converterStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   /**
    * Export PDF d'une version de document (FMT-4) par le convertisseur facultatif : fichier dérivé écrit hors de l'espace,
-   * jamais une nouvelle version ; dernière version par défaut. Un fichier existant n'est jamais remplacé. Sans
+   * jamais une nouvelle version ; dernière version par défaut ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Sans
    * convertisseur capable de traiter la famille du document : refus expliqué, rien d'écrit.
    */
-  'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
+  'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /**
    * Aperçu fidèle d'une version de document (FMT-4) : PDF produit par le convertisseur facultatif dans le dossier
    * temporaire du système (jamais dans l'espace), à montrer dans son dossier ; rend son chemin.
@@ -531,10 +531,10 @@ export const documentsParams = {
   /**
    * Export en XML de projet (MSPDI) d'une version de planning importée comme pièce (`.mpx`, ou XML de projet en `.xml` ;
    * mission 4 de L, FMT-6) : écrit par Project OS sans convertisseur, à partir de la lecture unique de l'import (R) ;
-   * fichier dérivé hors de l'espace, jamais une nouvelle version ; un fichier existant n'est jamais remplacé. Planning
+   * fichier dérivé hors de l'espace, jamais une nouvelle version ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Planning
    * coupé à la lecture (bornes de R) : refus expliqué, rien d'écrit.
    */
-  'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam }),
+  'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -659,18 +659,19 @@ export interface DocumentsResults {
   'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview; convertedFrom?: string };
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
-  'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string; replaced: boolean };
   /**
    * Fichier écrit, nombre de colonnes et de lignes exportées (en-tête non compris), empreinte ; `truncated` : cellules
    * raccourcies à 32 767 caractères, limite d'une cellule de classeur (`.xlsx`, `.ods` ; 0 pour le CSV, écrit en entier).
    */
-  'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string };
+  'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string; replaced: boolean };
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
-  'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string };
+  'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
   'documents.previewPdf': { path: string; version: number; converter: string };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
-  'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number };
+  'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

@@ -5,7 +5,7 @@
  * neutralisée. UC-16.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
@@ -101,13 +101,14 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   expect(existsSync(long)).toBe(true);
   await page.getByRole('tab', { name: 'Actions', exact: true }).click();
 
-  // 4. Fichier existant : refus expliqué, fichier intact.
-  const before = readFileSync(csv);
+  // 4. Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé par la fenêtre commune
+  // (`shell.chooseSaveTarget`, décision R-41, MC17-L-2) : remplacé et signalé.
+  writeFileSync(csv, 'ancien contenu');
   await stubSaveDialog(app, csv);
   await page.locator('[data-view-export="actions"]').click();
   await page.getByRole('dialog').getByLabel('Format').selectOption('csv');
   await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Un fichier porte déjà ce nom');
-  expect(readFileSync(csv).equals(before)).toBe(true);
+  await expect(page.getByText(/Vue exportée : 3 ligne\(s\), 6 colonne\(s\) ; fichier existant remplacé/)).toBeVisible();
+  expect(readFileSync(csv, 'utf8')).toContain('Recenser les besoins');
   await app.close();
 });

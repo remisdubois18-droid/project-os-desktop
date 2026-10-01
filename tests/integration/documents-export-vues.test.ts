@@ -158,7 +158,7 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
 });
 
 describe('relance 1 de la mission 3 (M3-L-1, M3-L-2, M3-L-4, M3-L-7)', () => {
-  it('M3-L-1 : un « .part » de l’utilisateur à côté de la cible est conservé ; dossier absent créé comme pour le CSV (formats:xlsx:export)', async () => {
+  it('M3-L-1 : un « .part » de l’utilisateur à côté de la cible est conservé ; dossier absent refusé, rien d’écrit (aide commune R-41) (formats:xlsx:export)', async () => {
     for (const format of ['xlsx', 'ods'] as const) {
       const target = join(env.root, `voisin.${format}`);
       writeFileSync(`${target}.part`, 'fichier de l’utilisateur');
@@ -166,8 +166,8 @@ describe('relance 1 de la mission 3 (M3-L-1, M3-L-2, M3-L-4, M3-L-7)', () => {
       expect(readFileSync(`${target}.part`, 'utf8')).toBe('fichier de l’utilisateur');
       expect(existsSync(target)).toBe(true);
       const nested = join(env.root, 'absent', format, `vue.${format}`);
-      await app.call('documents.exportView', { projectId, viewKey: 'actions', format, targetPath: nested });
-      expect(existsSync(nested)).toBe(true);
+      await expect(app.call('documents.exportView', { projectId, viewKey: 'actions', format, targetPath: nested })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(existsSync(join(env.root, 'absent'))).toBe(false);
     }
     // Aucun temporaire laissé.
     expect(readdirSync(env.root).filter((n) => n.includes('project-os-tmp'))).toEqual([]);

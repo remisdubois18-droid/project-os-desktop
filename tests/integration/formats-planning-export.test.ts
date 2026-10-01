@@ -76,4 +76,28 @@ describe('export en XML de projet d’un planning importé comme pièce', () => 
     });
     expect(existsSync(out)).toBe(false);
   });
+
+  it('XML de projet coupé à la lecture (note de 100 001 caractères) : refus, rien d’écrit (MC17-L-3)', async () => {
+    const xml = join(env.root, 'note-longue.xml');
+    writeFileSync(
+      xml,
+      `<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><Title>P</Title><Tasks><Task><UID>1</UID><ID>1</ID><Name>A</Name><Notes>${'n'.repeat(100_001)}</Notes></Task></Tasks></Project>`,
+    );
+    const documentId = await importPiece(xml);
+    const out = join(env.root, 'coupe.xml');
+    await expect(app.call('documents.exportProjectXml', { documentId, targetPath: out })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/^Export en XML de projet : le planning n’a pas été lu en entier \(.*valeur de 100\D?001 caractères.*\) ; rien n’a été écrit\.$/u),
+    });
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('tâche vide ignorée par la lecture (sans perte) : l’export n’est pas refusé (MC17-L-5)', async () => {
+    const mpx = join(env.root, 'vide.mpx');
+    writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', '70,', '70,Recette'].join('\r\n'), 'latin1');
+    const documentId = await importPiece(mpx);
+    const out = join(env.root, 'vide.xml');
+    expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 1 });
+    expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['Recette']);
+  });
 });

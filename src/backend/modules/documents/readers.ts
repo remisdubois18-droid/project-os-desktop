@@ -330,8 +330,16 @@ export const MAX_SOURCE_CUTS_SHOWN = 5;
  * Coupures signalées par la lecture partagée de R (`cut` de `parseMpx`, `parseMspdi`, `mspdiTaskTable` ; MC15-L-1,
  * MC16-R-1) : toutes annoncées, les premières en clair (sans le point final), les autres comptées.
  */
-function sourceCutsNotice(sourceCuts: readonly string[], limits: Readonly<PlanningTextLimits>): string[] {
-  if (sourceCuts.length === 0) return [];
+/**
+ * Coupures de R qui ne touchent qu'une valeur (valeur coupée, liste coupée) ou qui n'ôtent rien (ligne vide ignorée) ;
+ * toutes les autres (lignes, plafond de valeurs, budget de la table, champs, redéfinition, et toute coupure inconnue)
+ * arrêtent une table ou des colonnes et sont montrées en premier (MC17-L-4).
+ */
+const VALUE_CUT = /valeur de \d+ caractères|liste des .* coupée|vide ignorée/u;
+
+function sourceCutsNotice(allCuts: readonly string[], limits: Readonly<PlanningTextLimits>): string[] {
+  if (allCuts.length === 0) return [];
+  const sourceCuts = [...allCuts.filter((c) => !VALUE_CUT.test(c)), ...allCuts.filter((c) => VALUE_CUT.test(c))];
   const shown = sourceCuts.slice(0, MAX_SOURCE_CUTS_SHOWN).map((c) => `lecture : ${clip(c.replace(/\.$/, ''), limits.labelChars)}`);
   const more = sourceCuts.length - shown.length;
   return more > 0 ? [...shown, `et ${more} autre${more > 1 ? 's' : ''} coupure${more > 1 ? 's' : ''} de la lecture`] : shown;
@@ -368,9 +376,17 @@ export const mpxReader: DocumentReader = {
 
 /**
  * Modèle d'un planning importé comme pièce (`.mpx`, ou XML de projet en `.xml`), lu par la lecture unique de R, pour
- * l'export en XML de projet : refus expliqué si ce n'est pas un planning lisible ou s'il a été coupé à la lecture (un
- * export partiel passerait pour complet : choix réversible, à revoir).
+ * l'export en XML de projet : refus expliqué si ce n'est pas un planning lisible ou s'il a perdu des données à la
+ * lecture (un export partiel passerait pour complet : choix réversible, à revoir). Une coupure **sans perte** (ligne
+ * vide ignorée) ne refuse pas l'export (MC17-L-5) : R ne la verse que dans `cut`, alors qu'une perte est aussi dans
+ * `issues` (signal de structure, indépendant de la formulation).
  */
+/** Coupures qui ont fait perdre des données : celles que R a aussi versées dans `issues`. */
+function lossy(cut: readonly string[], issues: readonly { message: string }[]): string[] {
+  const lost = new Set(issues.map((i) => i.message));
+  return cut.filter((c) => lost.has(c));
+}
+
 export function planningOf(file: string, fileName: string, what: string): Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'> {
   const text = decodeBytes(readBounded(file)).text;
   const notPlanning = () => new PosError('UNSUPPORTED', `${what} : « ${fileName} » n’est pas un planning (MPX ou XML de projet).`, { fileName });
@@ -380,12 +396,12 @@ export function planningOf(file: string, fileName: string, what: string): Pick<M
     if (!isMpx(text)) throw notPlanning();
     const p = parseMpx(text);
     if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `${what} : ce planning MPX n’a aucune table de tâches lisible.`, { fileName });
-    [model, cut] = [planningFromMpx(p), p.cut];
+    [model, cut] = [planningFromMpx(p), lossy(p.cut, p.issues)];
   } else if (fileName.toLowerCase().endsWith('.xml') && isMspdi(text)) {
     const p = parseMspdi(text);
     const fatal = p.issues.find((i) => i.line === 0);
     if (fatal) throw new PosError('VALIDATION', `${what} : ${fatal.message}`, { fileName });
-    [model, cut] = [p, p.cut];
+    [model, cut] = [p, lossy(p.cut, p.issues)];
   } else throw notPlanning();
   if (cut.length > 0) throw new PosError('VALIDATION', `${what} : le planning n’a pas été lu en entier (${cut.slice(0, MAX_SOURCE_CUTS_SHOWN).join(' ; ')}) ; rien n’a été écrit.`, { fileName, cut });
   return model;

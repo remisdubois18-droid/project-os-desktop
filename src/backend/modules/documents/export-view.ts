@@ -19,10 +19,10 @@ import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { xmlSafeText } from '../../../core/documents/xml';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
-import { refuseInsideDirectory } from '../../util/paths';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
-import { writeEntries } from './package';
+import { packageBytes } from './package';
 
 /**
  * Cellules au plus dans un export (lignes × colonnes, en-tête compris ; relance 1 de la mission 3, M3-L-4) : au-delà,
@@ -73,9 +73,8 @@ export function checkExportCells(rows: number, columns: number, max = MAX_EXPORT
 
 export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exportView'>): Promise<ApiResult<'documents.exportView'>> {
   const session = ctx.requireSession();
-  // Jamais dans le dossier de l'espace ; un fichier existant n'est jamais remplacé (mêmes règles que l'export d'un modèle).
-  refuseInsideDirectory(session.info.directory, p.targetPath, 'Le fichier de la vue exportée');
-  if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
+  // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier de la vue exportée', example: `C:\\Users\\vous\\Documents\\vue.${p.format}` });
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
   const def = detail.method.definition;
@@ -106,21 +105,23 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     );
   }
 
+  let written;
   try {
-    if (p.format === 'csv') {
-      writeFileAtomic(p.targetPath, toCsv(header, rows), { failure: 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.' });
-    } else if (p.format === 'xlsx') {
+    let content: string | Buffer;
+    if (p.format === 'csv') content = toCsv(header, rows);
+    else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
       const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });
       parts['xl/worksheets/sheet1.xml'] = sheet.xml;
-      writeEntries(p.targetPath, Object.entries(parts).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
+      content = packageBytes(Object.entries(parts).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
     } else {
       const parts = odsTablePackage(sheetNameOf(view.label), header, rows);
-      writeEntries(p.targetPath, parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);
+      content = packageBytes(parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);
     }
+    written = writeExportFile(target, content, 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.');
   } catch (e) {
     if (PosError.is(e)) throw e;
     throw new PosError('INTERNAL', 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
   }
-  return { path: p.targetPath, format: p.format, columns: header.length, rows: rows.length, truncated, sha256: sha256(readFileSync(p.targetPath)) };
+  return { path: written.path, format: p.format, columns: header.length, rows: rows.length, truncated, sha256: written.sha256, replaced: written.replaced };
 }
