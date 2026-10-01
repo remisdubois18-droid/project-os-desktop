@@ -199,7 +199,7 @@
 - Historique des réponses : aucune
 
 ### Q-12 — Anomalie QA-12 : transition devenue impossible au point (réserve MC17-K-1), prouvée par une migration de méthode
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 6221106 — 2026-10-01T11:54Z
@@ -209,7 +209,7 @@
 - Options : (a) rattacher à MC17-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261001-1330-Q (coordination, décision MC18-Q-1, choix réversible) : statut de la proposition = anomalie livrée à K ; écart d'état de l'objet non réalignable = limite acceptée à condition de rester signalé (demandé à K)
 - Historique des réponses : aucune
 
 ## Journal
@@ -329,3 +329,13 @@
 - 2026-10-01T12:03Z : avant poussée : `npm run verify` vert sur `6221106` + travaux de Q (2 268 tests unitaires et d'intégration
   réussis, 30 ignorés ; 93 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q
   (propositions, MPX) : échecs attendus QA-10 T3e et QA-12 (relus avec `QA_PREUVE=1`) ; le reste réussit.
+- 2026-10-01T13:27Z : **LIV-20261001-1330-Q reçu** (revue MC18-Q : levée). Assemblage `dc65187` fusionné.
+- 2026-10-01T13:30Z : **passage 13** (`dc65187`). Fait : `HOME` et `XDG_*` redirigés pour tout parcours Electron de Q (consigne 6 ;
+  vérifié) ; QA-12 en deux attendus (QA-12a écart d'état de X signalé, QA-12b statut de la proposition), arbitrage sans
+  erreur levée (MC18-Q-2), rejouée : LK13 lève une partie, les deux attendus restent en échec, marqués ; MPX : colonne
+  « Durée » lue (MC18-Q-5) ; passage § 14 corrigé (MC18-Q-4) ; Q-12 « répondue ». Choix réversible, à revoir : la
+  condition « l'écart reste signalé » est jugée sur l'état de X, un conflit ouvert, ou un compte rendu de B qui dit plus
+  que les nombres d'opérations.
+- 2026-10-01T13:39Z : avant poussée : `npm run verify` vert sur `dc65187` + travaux de Q (2 311 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 94 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q
+  (propositions QA-12, MPX, point hébergé) : échecs attendus QA-12a et QA-12b ; le reste réussit.
