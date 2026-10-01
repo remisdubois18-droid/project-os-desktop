@@ -558,7 +558,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — diagramme Visio `.vsdx` importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:import`)
 - Prévisualiser : couvert F1 — texte des formes de chaque page — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.
+- Limite : `.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : écrivain livré (`core/formats/vsdx-writer.ts`, `writeGraphVsdx` ; disposition en couches, liens fléchés qui ne traversent aucune forme ; relu par Project OS, ouvert par LibreOffice Draw sous Linux, ouverture dans Visio non vérifiée), action d’export dans l’onglet « Dépendances » du Portefeuille : à faire (coordination, L-13).
 
 ### Publication (.pub) — Documents
 
