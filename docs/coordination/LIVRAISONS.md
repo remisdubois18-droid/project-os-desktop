@@ -1332,6 +1332,17 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261001-1850-L — Décision du propriétaire R-45 (trois `.vsd` de libvisio acceptés)
+- Objet : le propriétaire a répondu « a » à R-45 : les trois fichiers d'essai de libvisio sont acceptés tels quels (licence MPL 2.0 du projet, modèles ou gabarits Microsoft et propriétés gardés), dans les tests seulement ; `2220019` et `8da8c53` de L entrent au moment C MC22 ; MC21-L-1 (traces exactes dans la revue de licence) en priorité. Rapport `reponses/REP-20261001-1850-R-45.md`.
+- Texte : `scratchpad/gen/LIV-20261001-1850-L-R45.txt` de la session de coordination.
+- Déclencheur créé et tiré à 18:51Z, un seul tir, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
+### LIV-20261001-1835-K à -S — Moment C MC21 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC21-{K,O,P,M,R,L,QSNG}.md`. O, P, M, R, Q, N, G, S intégrés et levés (R : MC20-R-1 et MC19-R-1 levés ; M : MC20-M-1 et M-2 levés) ; **K non intégré** (`cdccdef`, non levée : MC21-K-1, un compte qui lit un objet ou un type d'un projet voyait en clair tous les objets liés de ce projet) ; **L en attente de R-45** (`8da8c53`, levée sous réserves, posée sur les fichiers tiers de `2220019`). Règle de masquage précisée par la coordination (ligne « Moment C MC21 » de `REGISTRE_DECISIONS.md`). Textes : `scratchpad/gen/mc23/liv/<X>.txt` de la session de coordination.
+- Intégration poussée : `5a1d5a5` (`npm run verify` de 18:23Z à 18:32Z : 2358 tests réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheurs tirés de 18:33Z à 18:36Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
+- Demandes portées : K (MC21-K-1, K-2 selon la règle de masquage ; MC21-K-3 ; mineurs) ; L (MC21-L-1 traces exactes des fichiers ; mineurs ; rien à réécrire) ; R, M, P, Q (mineurs) ; S (alignement sur `STATUS.md`) ; O, N, G (aucune relance).
+
 ### LIV-20261001-1650-K à -S — Moment C MC20 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC20-{K,O,P,M,R,L,QSNG}.md` ; correctifs de la coordination `revues/2026-10-01-moment-C-MC20-COORD-K17.md` (levée) et `…-COORD-CSV.md` (levée sous réserves). K, O, P, M, Q, N, G, S intégrés (O, P, Q, S, N, G levés ; K, M levés sous réserves) ; **L intégré jusqu'à `b7c02c4`** : `2220019` (trois `.vsd` de libvisio, R-44) attend la question **R-45** au propriétaire (licence tirée du projet, gabarit Microsoft Visio, propriétés portant le nom d'un contributeur) ; **R non intégré** (`4964b6e`, MC20-R-1 : perte silencieuse de valeurs dans un CSV à fin vide). Coordination intégrée : `d7191dc`, `a87f272` (export `.vsdx` masqué selon les droits, K-17 close) ; `4da4aa4` (`blankTail` de la lecture CSV, à employer par R). Textes : `scratchpad/gen/mc22/liv/<X>.txt` de la session de coordination.
 - Intégration poussée : `d0d6e65` (`npm run verify` de 16:37Z à 16:46Z : 2349 tests réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
