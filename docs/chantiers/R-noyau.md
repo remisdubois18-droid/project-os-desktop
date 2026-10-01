@@ -529,3 +529,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   « Détecté : », ni « Associez une colonne au titre » ni « fichier vide » ; sélecteurs sur « Automatique (—) ».
   Mutation (résumé rétabli, `unread = false`) : **détectée**. **QA-06** : demande R-8 (libellé et nature proposés à K).
 - 2026-10-01T00:31Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2176 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
+- 2026-10-01T00:31Z — **check-overlaps après poussée** sur la tête distante `6a6d5c5` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7) (`UC_PARTAGE`, registre). Ce commit ne change que cette fiche.
