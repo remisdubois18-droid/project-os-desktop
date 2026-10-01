@@ -12,9 +12,11 @@ import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { findWorkflow } from '../../../core/domain/method-model';
-import { appliesToType } from '../../../core/domain/workflow';
-import type { TransitionDef, WorkflowDef } from '../../../core/contracts/method';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { checkTransition } from '../../../core/domain/workflow';
+import { evaluateRules } from '../../../core/domain/rules';
+import type { FieldValues } from '../../../core/contracts/entities';
+import type { WorkflowDef } from '../../../core/contracts/method';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -1635,16 +1637,27 @@ export function stateLabelOf(session: WorkspaceSession, itemId: string, key: str
 }
 
 /**
- * Passage d'un statut à un autre selon le workflow de l'objet sur ce poste (revue MC20-K-3, détail structuré) :
- * `{ declared: true, commentRequired }` si le workflow le prévoit (ou est libre), `{ declared: false }` sinon ;
- * `null` si le workflow est inconnu.
+ * Passage du statut du point au statut visé, évalué sur ce poste comme le point le ferait (revues MC20-K-3, MC21-K-3) :
+ * workflow de l'objet (transition prévue **et** ses conditions sur les valeurs actuelles de l'objet) et règles du type.
+ * `allowed` faux : raisons des faits ; le commentaire exigé n'empêche pas (il est joint à l'envoi). `null` : inconnu.
  */
-export function declaredPassage(session: WorkspaceSession, itemId: string, from: string, to: string): { declared: boolean; commentRequired: boolean } | null {
-  const w = itemWorkflow(session, itemId);
-  if (!w) return null;
-  if (!w.workflow.transitions) return { declared: from !== to, commentRequired: false };
-  const t: TransitionDef | undefined = w.workflow.transitions.find((x) => x.to === to && (x.from === '*' || x.from.includes(from)) && appliesToType(x, w.typeKey));
-  return t ? { declared: true, commentRequired: !!t.commentRequired } : { declared: false, commentRequired: false };
+export function passageCheck(session: WorkspaceSession, itemId: string, from: string, to: string): { allowed: boolean; reasons: string[]; commentRequired: boolean } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string; title: string; fields: string }>('SELECT project_id, type_key, title, fields FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const def = session.projects.methodOf(session.projects.get(row.project_id));
+    const type = findType(def, row.type_key);
+    const workflow = findWorkflow(def, row.type_key);
+    if (!type || !workflow) return null;
+    const fields = JSON.parse(row.fields) as FieldValues;
+    const check = checkTransition(workflow, { title: row.title, state: from, fields }, to, type.fields, row.type_key);
+    if (!check.allowed) return { allowed: false, reasons: check.reasons, commentRequired: false };
+    const rules = evaluateRules(type, { title: row.title, state: to, fields }).errors;
+    if (rules.length) return { allowed: false, reasons: rules.map((e) => e.message), commentRequired: false };
+    return { allowed: true, reasons: [], commentRequired: check.commentRequired };
+  } catch {
+    return null;
+  }
 }
 
 /**
