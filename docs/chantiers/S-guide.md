@@ -199,3 +199,13 @@
   messagerie (UC-39) ; référence des états : `79f6d36`. **Vérifié (10:09Z)** : `npm run verify` code 0 (2227 tests,
   29 ignorés ; 91 e2e, 1 ignoré) ; images refaites (102, 2,70 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
   `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T11:50Z : **LIV-20261001-1200-S reçu** (relance MC16 intégrée dans `6221106`, revue MC17 levée, lue en
+  entier). Assemblage `6221106` fusionné ; aucun état UC changé. **Fait** : MC17-S-3 — chapitre 13 : C6 « intégré »
+  (`STATUS.md`), e2e `hosting.spec.ts` réussi sous Linux ; textes de `STATUS.md` recopiés : UC-06 (lecture bornée
+  disponible, pas encore employée par l'import), UC-23 (MC16-R-1 levée ; export MSPDI d'un planning importé, réserve
+  MC17-L-2), UC-39 (MC16-M-1 levé, mineur MC17-M-2, tableur d'échange de plus de 500 colonnes refusé) ; UC-38 et UC-42 :
+  aucun texte du guide n'en dépend. MC17-S-1 : contrôle laissé tel quel (choix réversible, à revoir : un UC cité hors du
+  catalogue fait échouer, sens prudent). MC17-S-2 : capture R-36 à refaire quand N aura fait défiler son e2e (demande
+  de la coordination à N). Référence des états : `6221106`. **Vérifié (12:00Z)** : `npm run verify` code 0 (2268 tests,
+  30 ignorés ; 93 e2e, 1 ignoré) ; images refaites (102, 2,70 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : capture R-36 après N ; relecture finale avant la remise.
