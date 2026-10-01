@@ -3,8 +3,7 @@
  * une proposition de modification faite sur B est acceptée sur A pendant que B modifie le même objet hors ligne.
  * Parcours : conflit présenté sur B avec les deux valeurs, arbitrage par l'écran, convergence du titre ; après ce refus,
  * des propositions faites sur B (création, modification, changement d'état) partent et sont acceptées sur A ou sur B.
- * QA-07, QA-08, QA-09, QA-10 RJ2t et RJ2c, QA-11 (corrigées par K, LK10 à LK12) : gardes de non-régression. QA-10 T3e :
- * anomalie connue, marquée. QA-12 (réserve MC17-K-1 de K) : anomalie connue, marquée.
+ * QA-07 à QA-12 (corrigées par K, LK10 à LK14) : gardes de non-régression.
  * Prérequis : trousseau (`sh tests/qualite/avec-trousseau.sh propositions`).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -206,7 +205,7 @@ test('QA-09 garde : même proposition acceptée hors ligne sur deux postes aux v
 });
 
 // QA-10 (réserve MC15-K-2, scénarios RJ2t, RJ2c, T3e, joués à deux postes). RJ2t et RJ2c corrigés par K (LK11,
-// assemblage `79f6d36`) : marques retirées, gardes de non-régression. T3e : toujours présent (voir le registre).
+// assemblage `79f6d36`), T3e par K-15 (assemblage `20825d9`) : marques retirées, gardes de non-régression.
 test('QA-10 garde RJ2t : transition rejetée sur A, acceptée hors ligne sur B : l’état de l’objet converge après arbitrage', async () => {
   test.setTimeout(300_000);
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
@@ -250,9 +249,8 @@ test('QA-10 garde RJ2c : création rejetée sur A, acceptée hors ligne sur B : 
   });
 });
 
-test('QA-10 T3e : création acceptée hors ligne sur A et sur B : un seul objet, le même sur les deux postes', async () => {
+test('QA-10 garde T3e : création acceptée hors ligne sur A et sur B : un seul objet, le même sur les deux postes', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-10', 'création acceptée sur deux postes : l’objet de A, signalé sur B, n’y vient pas (seul choix « prendre acte ») (MC15-K-2, T3e)');
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée deux fois ?' } });
     await sync(pb);
@@ -362,26 +360,23 @@ async function transitionDevenueImpossible(e: EquipeDeuxPostes) {
   return etat;
 }
 
-/** Compte rendu de synchronisation qui ne dit rien de plus que les nombres d'opérations (aucun écart signalé). */
-const COMPTE_RENDU_NU = /^\d+ opération\(s\) envoyée\(s\), \d+ refusée\(s\) par le point, \d+ reçue\(s\) et appliquée\(s\)\.$/;
-
 // QA-12 (réserve MC17-K-1 de la revue `revues/2026-10-01-moment-C-MC17-K.md`, essai TB1b, joué par une migration de
 // méthode). LK13 (MC18-Q-1) : le conflit désigne X avec ses valeurs, « Garder celle du point » est refusé avec un message
 // exact. Décision MC18-Q-1 de la coordination (choix réversible) : l'écart d'état de l'objet que le workflow du poste
 // interdit de réaligner est une limite acceptée **à condition de rester signalé** ; l'écart de statut de la proposition
-// est une anomalie. Deux attendus séparés (MC18-Q-2).
-test('QA-12a transition devenue impossible au point : l’état de X converge, ou l’écart reste signalé après l’arbitrage', async () => {
+// est une anomalie. Deux attendus séparés (MC18-Q-2). Corrigées par K (LK14, assemblage `20825d9`) : marques retirées,
+// gardes de non-régression.
+test('QA-12a garde : transition devenue impossible au point : l’état de X converge, ou l’écart de statut reste dit à chaque synchronisation', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-12', 'écart d’état de X (en_cours sur B, a_faire au point) plus signalé après « prendre acte » (MC17-K-1, MC18-Q-1)');
   await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
     const etat = await transitionDevenueImpossible(e);
-    expect(etat.etatB === etat.etatA || etat.ouvertsB > 0 || !COMPTE_RENDU_NU.test(etat.messages.at(-1)!)).toBe(true);
+    // Texte exact de l'écart (MC19-Q-2) : chaque compte rendu suivant de B le dit, tant que X diffère du point.
+    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/1 objet\(s\) au statut différent de celui du point/);
   });
 });
 
-test('QA-12b transition devenue impossible au point : le statut de la proposition sur B rejoint celui du point', async () => {
+test('QA-12b garde : transition devenue impossible au point : le statut de la proposition sur B rejoint celui du point', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-12', 'proposition « accepted » sur B, « pending » au point et sur A (MC17-K-1, MC18-Q-1 : anomalie livrée à K)');
   await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
     const etat = await transitionDevenueImpossible(e);
     expect(etat.propB).toBe(etat.propA);

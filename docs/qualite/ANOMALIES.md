@@ -270,6 +270,10 @@ inexact).
     offert pour l'objet de A). Le compte rendu de synchronisation de B ajoute désormais, à chaque synchronisation :
     « 1 objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n'y sont pas appliquées ; rejoindre de
     nouveau l'espace les fait venir). ». L'écart est donc dit, mais aucun choix ne réaligne : marque conservée.
+  - **T3e clos (2026-10-01, assemblage `20825d9`, K-15 de K)** : l'acceptation de B, refusée par le point, repasse « en attente »,
+    puis celle de A est rejouée sur B : **le même objet** (même identifiant) sur A et sur B ; arbitrages faits
+    (`reference` : prendre acte ; `deleted-modified` : theirs). Test « QA-10 garde T3e … » réussi ; marque retirée.
+    **QA-10 close** (RJ2t, RJ2c, T3e).
 
 ## QA-11 — Refus pour droit retiré présenté comme « proposition déjà décidée » (UC-36, UC-42)
 
@@ -329,3 +333,10 @@ inexact).
     branchement K-15) : attendu, même statut sur B qu'au point. Obtenu : « accepted » / « pending ». Marque conservée.
   - Le test arbitre sans lever d'erreur (« theirs » essayé, refus journalisé, puis « prendre acte ») ; chaque attendu a
     son test (« QA-12a … », « QA-12b … »), qui se retournera seul à la correction correspondante.
+- **Clôture (2026-10-01, assemblage `20825d9`, LK14 de K)** :
+  - **QA-12a** : X reste « en_cours » sur B et « a_faire » au point (limite acceptée, MC18-Q-1), et **chaque compte
+    rendu suivant de B le dit** : « 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non
+    réalignable ici). ». Le test exige désormais ce texte exact (MC19-Q-2).
+  - **QA-12b** : à la synchronisation, B dit « 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en
+    attente sur ce poste. » ; proposition « pending » sur A et sur B.
+  - Marques retirées ; tests renommés « garde ». **QA-12 close.**
