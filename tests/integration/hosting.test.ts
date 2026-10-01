@@ -339,6 +339,26 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     }
   }, 120_000);
 
+  it('refus de configuration du point (code 2) : message du point conservé (MC13-O-2)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const fake = join(root, 'point-refus.js');
+    writeFileSync(fake, "process.stderr.write('Configuration refusée : essai du code 2.\\n'); process.exit(2);\n");
+    const entry = process.env.POS_POINT_ENTRY;
+    process.env.POS_POINT_ENTRY = fake;
+    try {
+      let message = '';
+      try {
+        await a.call('hosting.createLocal', { directory: join(root, 'point') });
+      } catch (e) {
+        message = e instanceof Error ? e.message : String(e);
+      }
+      expect(message).toBe('Le point n’a pas démarré : Configuration refusée : essai du code 2.');
+    } finally {
+      process.env.POS_POINT_ENTRY = entry;
+    }
+  }, 120_000);
+
   it('arrêt brutal puis pid réattribué : notre verrou mort n’est plus « en marche », arrêt immédiat (MC11-O-7)', async () => {
     root = fresh();
     const { a } = await teamApp();

@@ -177,6 +177,13 @@ Format du protocole `docs/coordination/README.md`.
   de recette Windows). Vérifié à 23:39Z (`date -u`) sur `7ecc59a` + O (`9d314d5`), **depuis un clone placé sous
   `/tmp`** : `npm run verify` **vert** (194 fichiers, 2 162 réussis, 29 ignorés ; e2e 89 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu.
+- 2026-10-01 00:19Z : **LIV-20261001-0045-O reçu** (MC11 et MC12 intégrés dans `b44cce0`, levée). Fusion de
+  `b44cce0`. Traités : MC13-O-1 (`build-point.mjs` compare les chemins réels, liens résolus, plus proche parent
+  existant ; test : lien hors du dépôt vers le dépôt, cibles `dist` et `autre-dossier` refusées), MC13-O-2 (test : une
+  entrée qui sort au code 2 garde son message exact). MC13-O-3 noté (seul le code 2 porte un message destiné à la
+  personne ; à revoir si K ajoute un autre code de refus). Vérifié à 00:29Z (`date -u`) sur `b44cce0` + O, depuis un clone
+  placé sous `/tmp` : `npm run verify` **vert** (194 fichiers, 2 177 réussis, 29 ignorés ; e2e 89 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
