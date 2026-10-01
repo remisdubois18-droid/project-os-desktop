@@ -82,7 +82,7 @@ export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOpe
  * Joint à un refus ; le poste l'enregistre et le présente jusqu'à son arbitrage.
  */
 export const conflictDetailSchema = z.strictObject({
-  kind: z.enum(['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed']),
+  kind: z.enum(['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed', 'proposal-decision']),
   entityKind: z.string().max(40),
   entityId: z.string().max(64),
   projectId: z.string().max(64).nullable(),

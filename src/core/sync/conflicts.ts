@@ -148,4 +148,5 @@ export const CONFLICT_KIND_LABELS: Record<ConflictDetail['kind'], string> = {
   'project-code': 'code de projet déjà utilisé',
   'document-version': 'deux versions d’un même document',
   'right-removed': 'droit retiré pendant le travail hors ligne',
+  'proposal-decision': 'décision d’une proposition différente au point',
 };
