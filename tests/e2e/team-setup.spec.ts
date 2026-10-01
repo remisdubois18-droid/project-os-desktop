@@ -190,6 +190,28 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     expect(await readClip(app, 'clipboard'), how).toBe('');
     if (linux) expect(await readClip(app, 'selection'), how).toBe('');
   }
+  // Seconde copie en échec (MC23-P-1) : l'écriture du presse-papiers du processus principal est refusée une fois ; la
+  // fermeture efface encore le jeton de la première copie réussie (règle de MC20-P-1, dans l'application réelle).
+  await tokens.getByRole('button', { name: 'Émettre le jeton de Camille Test' }).click();
+  const failDialog = page.getByRole('dialog', { name: 'Jeton du compte Camille Test' });
+  const firstCopied = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+  await failDialog.getByRole('button', { name: 'Copier le jeton' }).click();
+  await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié');
+  await app.evaluate(({ clipboard }) => {
+    const board = clipboard as unknown as { writeText: (t: string) => unknown };
+    const original = board.writeText;
+    board.writeText = () => {
+      board.writeText = original;
+      throw new Error('presse-papiers refusé (essai)');
+    };
+  });
+  await failDialog.getByRole('button', { name: 'Copier le jeton' }).click();
+  await expect(page.getByTestId('team-copy-state')).toContainText('Copie impossible');
+  expect(await readClip(app, 'clipboard')).toBe(firstCopied);
+  await failDialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
+  await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le jeton copié a été effacé du presse-papiers.');
+  expect(await readClip(app, 'clipboard')).toBe('');
+  if (linux) expect(await readClip(app, 'selection')).toBe('');
   // Nouveau jeton pour la suite (« Rejoindre »).
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const bobToken2 = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
