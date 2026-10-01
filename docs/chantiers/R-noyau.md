@@ -56,12 +56,8 @@ vérifié ».
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
-- K-15 : `tests/integration/proposals-point-decision*.test.ts`
+- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : demande R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - `docs/chantiers/R-noyau.md`
-
-Modifications autorisées hors attribution (les fichiers restent à la coordination, registre inchangé) : K-15, R-9
-option a, LIV-20261001-1200-R — ajout seul de `recordedAs?` à `RecordInput` (session du poste) et méthodes
-`recordReplicatedDecision`, `resetReplicatedDecision` dans le service des propositions du noyau.
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
 
@@ -351,6 +347,25 @@ dans son fichier. Choix réversibles, à revoir.
 - Réponse en vigueur : option (a), LIV-20261001-1200-R (2026-10-01T11:48Z) : ajout seul de `recordedAs?` à `RecordInput`,
   comportement inchangé sans l'option, écouteurs avertis, testé. Fait (voir K-15).
 - Historique des réponses : LIV-20261001-1200-R, option (a).
+
+### R-10 — Registre : `proposals.ts` et `session.ts` dans CH-40 (K-15, contrôle des chevauchements)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T12:06Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination ajoute-t-elle `src/backend/modules/core/proposals.ts` (méthodes K-15 seulement) et
+  `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`) à la liste de CH-40 dans
+  `REGISTRE_RESPONSABILITES.md` ? »
+- Contexte : modifications autorisées par LIV-20261001-1200-R (R-9, option a). `check-overlaps --chantier R` : avec ces
+  fichiers dans la fiche, « Bloquants déjà connus (2) » (régression de CH-19 sur `proposals.ts`) ; sans eux,
+  « Bloquants nouveaux (2) » (`HORS_ATTRIBUTION`). Seul le registre (coordination) lève le verdict. Choix réversible, à
+  revoir : fichiers gardés dans la fiche.
+- Options : (a) ajout à CH-40 (recommandé) ; (b) nouvelle entrée du registre pour K-15.
+- Bloqué : verdict vert de `check-overlaps --chantier R`.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## Journal
 
