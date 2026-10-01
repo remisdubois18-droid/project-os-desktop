@@ -1296,3 +1296,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - **Livraison retardée** : la création des déclencheurs a été refusée vers 02:28Z par le contrôle des permissions de la session de coordination (motif « Containment Escape ») ; aucun contournement tenté. Le propriétaire a fait sortir la session du mode automatique vers 07:25Z ; les dix déclencheurs ont alors été créés et tirés (07:29Z), `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Texte de N complété du résultat de l'essai X4-1.
 - Essai indépendant X4-1 (N-11) : non exécuté, même motif côté environnement (`revues/2026-10-01-essai-X4-1.md`).
 
+### LIV-20261001-0745-N — Décision du propriétaire R-43 (essai X4-1)
+- Objet : le propriétaire a tranché la question X4-1 (« je suis ta recommandation ») : voie (1). L'essai doit être mené sur un poste de recette Linux autorisant la construction d'un bac à sable ; `probe.ts` seul ne suffit pas. X4 reste « non fait », code d'extension non activé sous Windows et macOS. Consigné : `REGISTRE_DECISIONS.md` section R-43, `EXTENSIONS_CODE.md` (en-tête), `STATUS.md` UC-38 ; poussé `b5340b1`.
+- Texte : `scratchpad/gen/LIV-20261001-0745-N-R43.txt` de la session de coordination.
+- Mécanisme : déclencheur `trig_01694r15RrRc1QsS7nLQSSZD` vers la session de N, créé puis tiré à 07:52:43Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé.
+- Résultat : livrée.
+
