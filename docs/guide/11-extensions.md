@@ -2,13 +2,14 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `7ecc59a`) |
+| Fonction | État (source : `STATUS.md`, commit `cde9ca3`) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
 | Extensions qui exécutent du code : inspection, signature, accords de permissions | Intégré sous Linux (e2e `extensions-code.spec.ts`, `extensions-x3.spec.ts`, `extensions-schedule.spec.ts`, `extensions-apply.spec.ts`) |
-| Exécution isolée du code | Intégré sous Linux (vérifié hors de l’écran, en utilisateur non root) ; **non activée sous Windows** (refus explicite) |
-| Avertissement au moment des écritures d’une extension (R-36) | **Conçu, non disponible** (« à faire » dans `STATUS.md`) |
+| Exécution isolée du code | Intégré sous Linux (parcours isolé rejoué hors de l’écran, en utilisateur non root) ; **non activée sous Windows ni macOS** (refus explicite) |
+| Vérification de sécurité des extensions à code (X4) | **Non terminée** (`STATUS.md`, UC-38 : « X4 non fait » ; revue indépendante « satisfait sous réserves sous Linux » ; essai d’évasion par code natif X4-1 à faire) |
+| Compte rendu des écritures appliquées sans confirmation, avec rappel de l’accès au réseau (décision R-36) | Intégré sous Linux (`STATUS.md`, UC-38 : relance 3 de N « levée sous réserves » ; e2e `extensions-applied.spec.ts` avec un hôte d’essai simulé) ; réserve : objets et lien absents à l’écran pour une exécution planifiée (LN5-1) |
 
 Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
 
@@ -54,7 +55,9 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 
 ## Extensions qui exécutent du code
 
-> **Intégré sous Linux, non activé sous Windows.** Sur un poste où aucun environnement isolé n’est vérifié,
+> **Intégré sous Linux, non activé sous Windows ni macOS.** La **vérification de sécurité (X4) n’est pas terminée**
+> (`STATUS.md`, UC-38) : l’essai d’évasion par code natif n’est pas fait. N’installez que des extensions dont vous
+> connaissez l’auteur. Sur un poste où aucun environnement isolé n’est vérifié,
 > l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous viennent d’un environnement de test
 > où c’est le cas.
 
@@ -71,7 +74,8 @@ Permissions possibles, telles que les écrans les présentent :
 - **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
 - **Lire un fichier choisi** : chaque fichier est choisi par vous ;
 - **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
-- **Planification** : exécutions à intervalle (30 minutes au moins dans le parcours testé) ;
+- **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
+  choisit 30 minutes) ;
 - **Appliquer sans confirmation** (`data.apply`) : un avertissement rappelle que tout ce que l’extension reçoit du
   réseau, y compris la réponse d’un assistant (IA), pourrait être appliqué sans confirmation.
 
@@ -80,6 +84,12 @@ Permissions possibles, telles que les écrans les présentent :
 Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé dans l’« Activité de l’extension ».
 
 ![Exécution refusée sans environnement isolé](images/extensions-code-02-echec-explicite.webp)
+
+Quand une extension a reçu l’accord `data.apply`, ses écritures appliquées sans confirmation sont rendues visibles dans
+son **Activité** (« appliquée(s) sans confirmation »), avec un rappel de son accès au réseau et un lien vers
+l’historique du projet. La capture vient d’un parcours de test où l’hôte d’exécution est simulé.
+
+![Écritures appliquées sans confirmation](images/extensions-applied-01-activite.webp)
 
 La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
 
