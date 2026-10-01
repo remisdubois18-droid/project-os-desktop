@@ -2,11 +2,12 @@
 
 Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `6221106`) |
+| Fonction | État (source : `STATUS.md`, commit `dc65187`) |
 |---|---|
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
+| Export du graphe des dépendances en `.vsdx` (onglet « Dépendances » d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré, e2e `portfolio-export-vsdx.spec.ts` (fichier relu par le lecteur du produit) ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, réservé aux comptes qui ont toutes les capacités ; Windows non vérifié |
 
 ## Indicateurs
 
@@ -25,6 +26,15 @@ de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont v
 Pour une méthode sans dates, l’onglet l’indique.
 
 ![Dépendance en conflit](images/f01-dependances-projet.webp)
+
+### Exporter le graphe des dépendances
+
+Le bouton **Exporter le graphe (.vsdx)…**, dans l’onglet **Dépendances** d’un projet et dans le **Portefeuille**,
+enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
+fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
+Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
+
+![Export du graphe des dépendances](images/l13-export-vsdx-projet.webp)
 
 ## Charge partagée
 

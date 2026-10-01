@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `6221106`) |
+| Fonction | État (source : `STATUS.md`, commit `dc65187`) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
@@ -87,11 +87,14 @@ Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé d
 
 Quand une extension a reçu l’accord `data.apply`, ses écritures appliquées sans confirmation sont rendues visibles dans
 son **Activité** (« appliquée(s) sans confirmation »), avec un rappel de son accès au réseau et un lien vers
-l’historique du projet. La capture, prise par un parcours de test où l’hôte d’exécution est simulé, montre le détail de
-l’extension (permissions, avertissement « Aucun environnement isolé vérifié ») ; le compte rendu se trouve plus bas,
-dans l’Activité, hors du cadre de la capture.
+l’historique du projet. La capture, prise par un parcours de test où l’hôte d’exécution est simulé, montre l’Activité
+d’une extension : « 1 appliquée(s) sans confirmation — accès au réseau », le compte rendu « 1 écriture appliquée sans
+confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historique du projet** et le rappel de l’accès au réseau.
 
-![Extension ayant l’accord data.apply ; le compte rendu est plus bas, dans l’Activité (non visible sur la capture)](images/extensions-applied-01-activite.webp)
+![Activité d’une extension : compte rendu d’une écriture appliquée sans confirmation, lien vers l’historique et rappel de l’accès au réseau](images/extensions-applied-01-activite.webp)
+
+Les accords et les planifications d’une extension valent **pour ce poste seulement** : un accord donné sur un autre
+poste n’ouvre aucun droit ici (`STATUS.md`, UC-38 : EC-46, limite écrite).
 
 La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
 
