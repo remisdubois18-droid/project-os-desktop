@@ -1290,9 +1290,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Revues : `revues/2026-10-01-moment-C-MC14-{K,Q,M,O,L,R,P,S,N}.md` (G : accusé de réception seul). Les dix chantiers sont intégrés : K, L, R levées sous réserves ; Q, M, O, P, S levées ; N non levée (X4-1), fiche seule. Textes : `scratchpad/gen/mc16/liv/*.txt` de la session de coordination.
 - Intégration poussée : `cde9ca3` (`npm run verify` : 2190 tests réussis, 29 ignorés ; 90 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide (`node docs/guide/verifier-guide.mjs`) : 42 états identiques à `STATUS.md`. Déclencheurs tirés vers 01:28Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
 
-### LIV-20261001-0230-K à -S — Moment C MC15 (journal réduit, R-42) : **non livrées**
+### LIV-20261001-0230-K à -S — Moment C MC15 (journal réduit, R-42) : livrées à 07:29Z après déblocage par le propriétaire
 - Revues : `revues/2026-10-01-moment-C-MC15-{K,Q,M,O,L,R,S,N}.md`. Intégrés : K, O, P, M, L, Q, N, G, S ; **R non intégré** (non levée). Textes prêts : `scratchpad/gen/mc17/liv/*.txt` de la session de coordination.
 - Intégration poussée : `45e3c65` (`npm run verify` : 2202 tests réussis, 29 ignorés ; 91 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
-- **Livraison non faite** : la création des déclencheurs a été refusée vers 02:28Z par le contrôle des permissions de la session de coordination (motif « Containment Escape »). Aucun contournement tenté ; en attente de la décision du propriétaire. Les chantiers n'ont donc pas reçu LIV-20261001-0230.
+- **Livraison retardée** : la création des déclencheurs a été refusée vers 02:28Z par le contrôle des permissions de la session de coordination (motif « Containment Escape ») ; aucun contournement tenté. Le propriétaire a fait sortir la session du mode automatique vers 07:25Z ; les dix déclencheurs ont alors été créés et tirés (07:29Z), `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Texte de N complété du résultat de l'essai X4-1.
 - Essai indépendant X4-1 (N-11) : non exécuté, même motif côté environnement (`revues/2026-10-01-essai-X4-1.md`).
 
