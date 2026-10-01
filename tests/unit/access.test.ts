@@ -85,8 +85,15 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // Plafond relevé à 31 (mission 3, revue M3-K-5) : `sync.register` s'ajoute, motif écrit dans le catalogue ; chaque
     // méthode toujours permise a son motif (vérifié ci-dessus). Relevé à 33 (vague 7, C4) : `sync.conflicts` et
     // `sync.resolveConflict` (conflits de ses propres écritures, présentés même après un retrait de droits). 34 à
-    // l'intégration de R (`shell.chooseSaveTarget`, R-6, même motif que `shell.chooseSaveFile`).
-    expect(always.length).toBeLessThanOrEqual(34);
+    // l'intégration de R (`shell.chooseSaveTarget`, R-6, même motif que `shell.chooseSaveFile`). 36 (P-8, coordination) :
+    // `shell.copySecret` et `shell.clearCopiedSecret` (presse-papiers du poste, nature écriture).
+    expect(always.length).toBeLessThanOrEqual(36);
+    for (const m of ['shell.copySecret', 'shell.clearCopiedSecret']) {
+      const r = RULES.get(m)!;
+      expect(r, m).toBeDefined();
+      expect([r.status, r.nature, r.target.kind], m).toEqual(['always', 'write', 'workspace']);
+      expect(r.always, m).toMatch(/presse-papiers du poste/);
+    }
     for (const r of always) expect(r.always!.length).toBeGreaterThan(10);
     expect(always.map((r) => r.method)).toEqual(expect.arrayContaining(['app.info', 'workspace.open', 'access.status', 'access.selectAccount']));
     expect(always.map((r) => r.method)).not.toContain('items.create');

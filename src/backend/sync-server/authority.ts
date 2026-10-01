@@ -260,8 +260,10 @@ export class PointAuthority implements SyncAuthority {
                 // (MC15-K-5) ; tout autre refus (droit retiré, transition bloquée…) garde son code et son message (MC16-K-1).
                 const decided = this.decidedProposalConflict(op, r.error.code);
                 if (decided) {
-                  conflict = decided;
-                  refused = { code: 'CONFLICT', message: decisionRefusalMessage(decided) };
+                  conflict = decided.conflict;
+                  // Message reformulé seulement pour une décision réellement prise au point ; une proposition périmée
+                  // encore en attente garde son message (MC16-K-1), son effet est présenté (MC17-K-2).
+                  if (decided.decided) refused = { code: 'CONFLICT', message: decisionRefusalMessage(decided.conflict) };
                 } else conflict = this.conflictOfRefusal(op, r.error.code);
               }
             }
@@ -357,7 +359,18 @@ export class PointAuthority implements SyncAuthority {
    * de la décision (MC14-K-2, MC15-K-1, MC15-K-2) ; `null` pour tout autre refus (proposition encore en attente, droit
    * retiré, transition bloquée : MC16-K-1).
    */
-  private decidedProposalConflict(op: SyncOperation, code: string): ConflictDetail | null {
+  private decidedProposalConflict(op: SyncOperation, code: string): { conflict: ConflictDetail; decided: boolean } | null {
+    const c = this.proposalEffectConflict(op, code);
+    if (!c) return null;
+    const status = this.db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', (op.params as { id?: unknown }).id)?.status;
+    return { conflict: c, decided: status !== undefined && status !== 'pending' };
+  }
+
+  /**
+   * Effet d'une acceptation refusée `CONFLICT` (proposition déjà décidée, ou périmée au point et encore en attente,
+   * MC17-K-2), ou écart de décision.
+   */
+  private proposalEffectConflict(op: SyncOperation, code: string): ConflictDetail | null {
     const p = (op.params ?? {}) as { id?: unknown };
     // Décision d'une proposition déjà prise au point (revues MC14-K-2, MC15-K-1, MC15-K-2) : jamais un refus muet. Une
     // acceptation refusée présente son **effet** resté sur ce poste : valeurs acceptées ici contre valeurs du point
@@ -369,7 +382,7 @@ export class PointAuthority implements SyncAuthority {
         p.id,
       );
       const mine = op.method === 'proposals.accept' ? 'accepted' : 'rejected';
-      if (prop && prop.status !== 'pending') {
+      if (prop && (prop.status !== 'pending' || mine === 'accepted')) {
         const item = prop.target_item_id ? this.db.get<{ title: string; state: string; fields: string }>('SELECT title, state, fields FROM items WHERE id = ?', prop.target_item_id) : undefined;
         if (mine === 'accepted' && prop.kind === 'update' && item) {
           const payload = JSON.parse(prop.payload) as { title?: unknown; fields?: Record<string, unknown> };
@@ -392,7 +405,7 @@ export class PointAuthority implements SyncAuthority {
         if (mine === 'accepted' && prop.kind === 'create' && created && !this.db.get('SELECT 1 AS x FROM items WHERE id = ?', created)) {
           return { kind: 'deleted-modified', entityKind: 'item', entityId: created, projectId: prop.project_id, fields: [{ key: 'exists', base: null, mine: true, theirs: false }] };
         }
-        if (prop.status !== mine) return { kind: 'proposal-decision', entityKind: 'proposal', entityId: p.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine, theirs: prop.status }] };
+        if (prop.status !== 'pending' && prop.status !== mine) return { kind: 'proposal-decision', entityKind: 'proposal', entityId: p.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine, theirs: prop.status }] };
       }
     }
     return null;
@@ -403,6 +416,16 @@ export class PointAuthority implements SyncAuthority {
     const p = (op.params ?? {}) as { id?: unknown; to?: unknown; code?: unknown; projectId?: unknown };
     const id = typeof p.id === 'string' ? p.id : (op.createdIds[0] ?? '');
     const projectOf = (itemId: string) => this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', itemId)?.project_id ?? (typeof p.projectId === 'string' ? p.projectId : null);
+    // Décision d'une proposition (MC17-K-1) : conflit composé depuis la proposition (objet visé, projet, statut visé).
+    if ((op.method === 'proposals.accept' || op.method === 'proposals.reject') && typeof p.id === 'string') {
+      const prop = this.db.get<{ kind: string; target_item_id: string | null; to_state: string | null; project_id: string }>('SELECT kind, target_item_id, to_state, project_id FROM proposals WHERE id = ?', p.id);
+      if (code === 'FORBIDDEN') return { kind: 'right-removed', entityKind: 'proposal', entityId: p.id, projectId: prop?.project_id ?? null, fields: [] };
+      if (code === 'TRANSITION_BLOCKED') {
+        if (!prop || prop.kind !== 'transition' || !prop.target_item_id) return null;
+        const state = this.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', prop.target_item_id)?.state ?? null;
+        return { kind: 'transition-invalid', entityKind: 'item', entityId: prop.target_item_id, projectId: prop.project_id, fields: [{ key: 'state', base: null, mine: prop.to_state, theirs: state }] };
+      }
+    }
     if (code === 'FORBIDDEN') return { kind: 'right-removed', entityKind: op.method.split('.')[0]!, entityId: id, projectId: projectOf(id), fields: [] };
     if (code === 'TRANSITION_BLOCKED') return { kind: 'transition-invalid', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [{ key: 'state', base: null, mine: p.to ?? null, theirs: this.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', id)?.state ?? null }] };
     if (code === 'IMMUTABLE' && op.method.startsWith('items.')) return { kind: 'deleted-modified', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [] };

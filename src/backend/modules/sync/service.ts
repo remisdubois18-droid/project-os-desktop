@@ -828,7 +828,7 @@ export class SyncService {
       for (const part of batches) {
         const res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
-        const out = pushResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
+        const out = readPointResponse(pushResponseSchema, res.body, 'envoi');
         const now = new Date().toISOString();
         const offset = Date.parse(this.s.now()) - Date.parse(out.pointTime);
         let held = 0;
@@ -882,7 +882,7 @@ export class SyncService {
         const after = Number(this.stateGet('last_seq') ?? '0');
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
-        const pull = pullResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
+        const pull = readPointResponse(pullResponseSchema, res.body, 'réception');
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
@@ -977,6 +977,27 @@ export class SyncService {
   private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     if (first.ok || !this.replay) return first;
     const code = first.error.code;
+    // Objet du point absent de ce poste, supprimé ensuite au point (MC17-K-4) : l'état concorde (absent des deux côtés) ;
+    // il n'est plus compté « absent de ce poste ».
+    const target = (op.params as { id?: unknown } | null)?.id;
+    if (op.method === 'items.delete' && typeof target === 'string' && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', target)) {
+      const rows = this.s.db.all<{ id: string; fields: string; state: string }>(`SELECT id, fields, state FROM sync_conflicts WHERE kind = 'deleted-modified' AND entity_id = ?`, target);
+      const missing = rows.filter((r) => (JSON.parse(r.fields) as ConflictDetail['fields']).some((f) => f.key === 'exists' && f.theirs === true));
+      if (missing.length) {
+        this.s.tx(() => {
+          for (const r of missing) {
+            this.s.db.run(
+              `UPDATE sync_conflicts SET fields = ?, state = 'resolved', resolution = COALESCE(resolution, 'theirs'), resolved_by = COALESCE(resolved_by, ?), resolved_at = COALESCE(resolved_at, ?) WHERE id = ?`,
+              JSON.stringify([{ key: 'exists', base: null, mine: false, theirs: false }]),
+              `${op.accountName} (objet supprimé au point)`,
+              new Date().toISOString(),
+              r.id,
+            );
+          }
+        });
+        return { ok: true, data: null } as ApiResponse;
+      }
+    }
     // Proposition reçue (modification ou transition) déjà acceptée par le point, refusée ici pour révision de base dépassée
     // (révision locale décalée par une écriture de ce poste non retenue, ou un arbitrage) : rejouée sur la révision
     // locale, pour que son acceptation, reçue ensuite, s'applique ici (revue MC12-K-2).
@@ -1533,6 +1554,21 @@ export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
 
 /** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
 const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
+
+/**
+ * Réponse du point lue (revue MC17-K-3) : une réponse illisible (JSON invalide, ou conflit d'une sorte connue mais mal
+ * formé) est dite avec sa cause, jamais « Synchronisation interrompue. » seule. Hypothèse : point et postes de même
+ * version (`project-os-sync/1`).
+ */
+function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array, step: string): T {
+  try {
+    return schema.parse(JSON.parse(new TextDecoder().decode(body)));
+  } catch (e) {
+    const first = e && typeof e === 'object' && 'issues' in e ? (e as { issues: { path: (string | number)[]; message: string }[] }).issues[0] : undefined;
+    const where = first ? ` (${first.path.join('.') || 'réponse'} : ${first.message})` : '';
+    throw new PosError('VALIDATION', `Réponse du point illisible à l’${step}${where} : versions différentes du point et de ce poste ? Rien n’est perdu ici ; mettez le point et ce poste à la même version.`);
+  }
+}
 
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
