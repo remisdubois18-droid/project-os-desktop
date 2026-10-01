@@ -1510,4 +1510,19 @@ LibreOffice sous Linux »).
   conformes ; « aucun chevauchement trouvé » ; vitest 2 146 réussis, 5 ignorés ; e2e 89 réussis.
 - **Reste** : aperçu et export en XML de projet de `.mpp`/`.mpx` dans le module Documents (lecture unique de R désormais dans
   l'assemblage, à réutiliser en lecture seule).
+- **LIV-20260930-2345-L reçu** (23:28Z) : `6415555` intégré (levée) ; relance MC12-L-2 ; fusion de `7ecc59a`.
+
+### 2026-09-30T23:40Z — Relance MC12 et aperçu des plannings : compte rendu
+
+- **MC12-L-2** : limite des aperçus : « vidé à la fermeture de l'espace (L-12) et, au plus tard, à la sortie de
+  l'application » ; commentaire de `PreviewStore` à jour ; matrice régénérée. En-tête de `formats-extra.ts` : à R.
+- **Passage suivant (FMT-6, part de L)** : aperçu du texte d'un planning importé comme pièce : `.mpx` (lecteur `mpxReader`)
+  et XML de projet (MSPDI) enregistré en `.xml` (reconnu avant le XML Word 2003), par la **lecture unique de l'import**
+  (`core/imports/{mpx,mspdi}.ts`, chantier R, lecture seule, aucune seconde implémentation) ; matrice : `mpp` (Documents)
+  aperçu F1 ; export en XML de projet et `.mpp` binaire : à faire.
+- **Vérifié** : `check-overlaps --chantier L` (23:32Z) : bloquants 0 ; verdict « vérification incomplète » (branches A à F,
+  H, CTRL sans base commune, hors L) ; `npm run verify` (23:40Z) : sortie 0 ; frontières conformes ; « aucun chevauchement
+  trouvé » ; vitest 2 184 réussis, 5 ignorés ; e2e 89 réussis.
+- **Reste** : export XML de projet, `.mpp` binaire, `.one`, texte de `.vsd` et `.pub`, graphe des dépendances en `.vsdx` ;
+  recette Windows.
 

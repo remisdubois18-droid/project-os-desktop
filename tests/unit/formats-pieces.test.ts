@@ -111,6 +111,24 @@ describe('texte des formats importés comme pièce', () => {
     expect(read(c('formule.odf'))).toEqual(['E = m c^2']);
   });
 
+  it('planning MPX et XML de projet (lecture unique de l’import, chantier R) : tâches et ressources (formats:mpp:preview)', () => {
+    expect(read(c('planning.mpx'))).toEqual([
+      'Projet : Refonte intranet',
+      'Tâches (2)',
+      'Nom : Étude préalable ; Début : 2026-10-16 ; Fin : 2026-10-22 ; Noms des ressources : Camille Martin',
+      'Nom : Recette ; Début : 2026-11-02 ; Fin : 2026-11-06',
+      'Ressources (1)',
+      'Nom : Camille Martin ; Initiales : CM',
+    ]);
+    const xml = read(c('planning-projet.xml'));
+    expect(xml[0]).toBe('Projet : Refonte intranet');
+    expect(xml.join('\n')).toContain('Étude préalable');
+    expect(xml.join('\n')).toContain('Camille Martin');
+    const bad = join(dir, 'faux.mpx');
+    writeFileSync(bad, 'pas un planning');
+    expect(errorOf(() => read(bad))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.' });
+  });
+
   it('diagramme Visio : texte des formes, page par page (formats:vsdx:import, formats:vsdx:preview)', () => {
     expect(read(c('processus.vsdx'))).toEqual(['Page 1', 'Demande', 'Analyse & cadrage', 'Page 2', 'Mise en service']);
     expect(readerFor('schema.vsd')).toBeUndefined();

@@ -1,0 +1,10 @@
+MPX,Microsoft Project for Windows,4.0,ANSI
+12,1,0,8:00,/,:,am,pm,0,0
+30,Refonte intranet
+40,Nom,Initiales
+41,1,2
+50,Camille Martin,CM
+60,Nom,Début,Fin,Noms des ressources
+61,1,50,51,72
+70,Étude préalable,16/10/26 08:00,22/10/26 17:00,Camille Martin
+70,Recette,02/11/26,06/11/26,

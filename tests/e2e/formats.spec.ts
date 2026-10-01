@@ -115,13 +115,14 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
+  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
   // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur,
   // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt), formats importés comme pièce
   // (XML Word 2003, message, dessin, formule, diagramme), publication (aperçu et export PDF avec convertisseur).
-  // Lot R6 : contacts (vCard) et planification (MPX, XML de projet) dans l'import.
-  await expect(page.locator('tbody tr')).toHaveCount(38);
+  // Lot R6 : contacts (vCard) et planification (MPX, XML de projet) dans l'import ; aperçu d'un planning (Documents).
+  await expect(page.locator('tbody tr')).toHaveCount(39);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });

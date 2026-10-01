@@ -36,7 +36,7 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
         detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
       },
     },
-    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la sortie de l’application (à la fermeture de l’espace : demande L-12).'],
+    limits: [...CONVERSION_LIMITS, 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’espace (L-12) et, au plus tard, à la sortie de l’application.'],
   },
   {
     // Mission 4 (FMT-6) : publication importée comme pièce (fichier conservé), aperçu fidèle et export en PDF par le

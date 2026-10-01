@@ -9,7 +9,9 @@
  *   `core/documents/{cfb,msg}.ts`) ;
  * - dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) : texte de chaque page ;
  * - formule ODF (`.odf`) : texte de la formule (annotation StarMath, sinon texte MathML) ;
- * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire.
+ * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire ;
+ * - planning MPX (`.mpx`) et XML de projet (MSPDI, en `.xml`) : lecture unique de l'import (`core/imports/{mpx,mspdi}.ts`,
+ *   chantier R), réutilisée en lecture seule ; `.mpp` binaire : à faire.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
@@ -19,6 +21,10 @@ import { parseMsg } from '../../../core/documents/msg';
 import { FLAT_ROOT, odfSlides } from '../../../core/documents/odf';
 import { attr, elements, innerText, rootElement, type XmlElement } from '../../../core/documents/xml';
 import { PIECES_FORMATS } from '../../../core/formats/pieces';
+import type { CsvTable } from '../../../core/imports/csv';
+import { decodeBytes } from '../../../core/imports/encoding';
+import { isMpx, parseMpx } from '../../../core/imports/mpx';
+import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import type { FormatDeclaration } from '../../../core/formats/types';
 import { checkNodeBudget, invalidPackage, MAX_DOCUMENT_BYTES, parsePart, readEntries, type Entry } from './package';
 
@@ -80,6 +86,10 @@ export const wordXmlReader: DocumentReader = {
   extensions: ['.xml'],
   declarations: declarationsOf('wordxml'),
   paragraphs(file) {
+    // XML de projet (MSPDI) enregistré en `.xml` : aperçu par la lecture unique de l'import (chantier R, lecture seule).
+    const head = readBounded(file);
+    const decoded = decodeBytes(head).text;
+    if (isMspdi(decoded)) return mspdiParagraphs(decoded);
     const invalid = invalidPackage('un document XML Word 2003 (.xml)');
     const root = singleXml(file, invalid);
     if (root.name !== 'w:wordDocument' || attr(root, 'xmlns:w') !== WORDML_2003) throw invalid(`racine « ${root.name.slice(0, 100)} » (w:wordDocument de l’espace de noms Word 2003 attendu)`);
@@ -200,7 +210,43 @@ export const vsdxReader: DocumentReader = {
   },
 };
 
-export const READERS: readonly DocumentReader[] = [wordXmlReader, emlReader, odgReader, formulaReader, vsdxReader];
+/* ------------------------------------------------------------------ Planification de projet (MPX, XML de projet) */
+
+/** Paragraphes d'une table de tâches ou de ressources : une ligne par élément, « colonne : valeur » non vides. */
+function tableParagraphs(label: string, table: CsvTable): string[] {
+  if (table.headers.length === 0) return [];
+  const rows = table.rows.map((r) =>
+    r.cells
+      .map((c, k) => [table.headers[k] ?? '', c.trim()] as const)
+      .filter(([, v]) => v !== '')
+      .map(([h, v]) => `${h} : ${v}`)
+      .join(' ; '),
+  );
+  return [`${label} (${table.rows.length})`, ...rows.filter((r) => r !== '')];
+}
+
+function mspdiParagraphs(text: string): string[] {
+  const p = parseMspdi(text);
+  const fatal = p.issues.find((i) => i.line === 0);
+  if (fatal) throw new PosError('VALIDATION', `Ce fichier n’est pas un XML de projet exploitable : ${fatal.message}`, { detail: fatal.message });
+  return [`Projet : ${p.title || p.name || '(sans titre)'}`, ...tableParagraphs('Tâches', mspdiTaskTable(p)), ...tableParagraphs('Ressources', mspdiResourceTable(p))];
+}
+
+export const mpxReader: DocumentReader = {
+  format: 'mpp',
+  label: 'plannings MPX',
+  extensions: ['.mpx'],
+  declarations: declarationsOf('mpp'),
+  paragraphs(file) {
+    const text = decodeBytes(readBounded(file)).text;
+    if (!isMpx(text)) throw new PosError('VALIDATION', 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.', { detail: 'en-tête MPX absent' });
+    const p = parseMpx(text);
+    if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `Ce fichier n’est pas un planning MPX exploitable : ${p.issues[0]?.message ?? 'aucune table de tâches lisible'}.`, { detail: p.issues[0]?.message ?? '' });
+    return [`Projet : ${p.title || '(sans titre)'}`, ...tableParagraphs('Tâches', p.tasks.table), ...tableParagraphs('Ressources', p.resources.table)];
+  },
+};
+
+export const READERS: readonly DocumentReader[] = [wordXmlReader, emlReader, odgReader, formulaReader, vsdxReader, mpxReader];
 
 export function readerFor(fileName: string): DocumentReader | undefined {
   const lower = fileName.toLowerCase();
