@@ -2832,3 +2832,5 @@ exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du 
 « prendre acte » seulement ; écriture directe dans `proposals` et `events` (K-15, provisoire) ; EC-56 (K-16) ; K-14
 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ;
 C5 modules en attente du lot de contrat.
+
+### 2026-10-01T11:48Z — LIV-20261001-1200-K reçu (intégré dans `6221106`, levée sous réserves ; `shell.copySecret`, `shell.clearCopiedSecret` au catalogue ; relance LK13 : MC17-K-1 à K-5)
