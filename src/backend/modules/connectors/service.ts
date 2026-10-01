@@ -511,7 +511,10 @@ export class ConnectorService {
       // Feuille trop grande pour être réécrite (MC20-M-2) : application par politique refusée, inscrite à l'historique.
       const sheet = full.sheet?.file?.workbook;
       if (stored?.mode === 'policy' && sheet?.blankTail && analysis.problems.includes(truncatedSheetProblem(sheet.sheet))) {
-        this.recordFailure(full, newId(), `Synchronisation refusée : ${truncatedSheetProblem(sheet.sheet)}`, null, this.howOf(r, 'policy'));
+        // Un seul refus inscrit par état du fichier (MC21-M-4) : un nouvel appel sur le même fichier ne répète pas la trace.
+        const cause = `Synchronisation refusée : ${truncatedSheetProblem(sheet.sheet)}`;
+        const last = this.lastSync(r.id);
+        if (!(last?.outcome === 'failed' && last.error === cause && last.file_before === full.fileSha)) this.recordFailure(full, newId(), cause, null, this.howOf(r, 'policy'));
       }
       return { applied: false, reasons: verdict.reasons, analysis, sync: null };
     }
