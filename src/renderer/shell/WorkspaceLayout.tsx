@@ -18,7 +18,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
   // permise. Relue à chaque navigation et à chaque changement de compte ou de mode.
   const access = useQuery(() => call('access.status'), [route], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const projects = useQuery(() => call('projects.list', { status: ['active'] }), [], (n) => n.some((x) => x.entityKind === 'project'));
+  // Projets lisibles par le compte courant : relus aussi au changement de compte ou de droits (MC26-COORD-1 : la liste
+  // du compte précédent restait affichée jusqu'au rechargement de la fenêtre).
+  const projects = useQuery(
+    () => call('projects.list', { status: ['active'] }),
+    [],
+    (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
   const toast = useToast();
   const [editingName, setEditingName] = useState<string | null>(null);
 
@@ -61,7 +67,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <button type="button" className={route.kind !== 'section' ? 'nav-item active' : 'nav-item'} aria-current={route.kind === 'projects' ? 'page' : undefined} onClick={() => setRoute({ kind: 'projects' })}>
                 Projets
               </button>
-              {projects.data && projects.data.length > 0 && (
+              {/* Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12). */}
+              {!projects.error && projects.data && projects.data.length > 0 && (
                 <ul className="sidebar-sub">
                   {projects.data.slice(0, 12).map((p) => (
                     <li key={p.id}>

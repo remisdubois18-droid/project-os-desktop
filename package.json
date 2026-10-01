@@ -23,7 +23,7 @@
     "check": "npm run typecheck && npm run lint:boundaries && npm run lint:overlaps && npm run test",
     "verify": "npm run check && npm run test:e2e",
     "dist:win": "node scripts/dist-win.mjs",
-    "dist:linux": "node scripts/build.mjs && electron-builder --linux dir --publish never"
+    "dist:linux": "node scripts/dist-linux.mjs"
   },
   "engines": {
     "node": ">=22.13"

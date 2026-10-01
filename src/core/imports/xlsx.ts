@@ -12,7 +12,7 @@
  */
 import { PosError } from '../contracts/errors';
 import { attr, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
-import type { CsvIssue, CsvParseResult, CsvRecord } from './csv';
+import { formatCount, type CsvIssue, type CsvParseResult, type CsvRecord } from './csv';
 
 const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
 
@@ -323,7 +323,7 @@ export function readSheet(
         if (total > maxCells) {
           throw new PosError(
             'VALIDATION',
-            `Feuille trop grande : plus de ${maxCells.toLocaleString('fr-FR')} cellules à lire (atteint à la ligne ${line}, cellule ${ref ?? col + 1}). Réduisez la zone utilisée du classeur (lignes ou colonnes vides mises en forme) ou découpez-le.`,
+            `Feuille trop grande : plus de ${formatCount(maxCells)} cellules à lire (atteint à la ligne ${line}, cellule ${ref ?? col + 1}). Réduisez la zone utilisée du classeur (lignes ou colonnes vides mises en forme) ou découpez-le.`,
             { line, cell: ref ?? null, maxCells },
           );
         }
