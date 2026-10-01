@@ -1,7 +1,9 @@
 /**
  * Chantier Q — configuration Playwright des parcours exploratoires (hors `npm run verify`).
- * Lancement : `node scripts/build.mjs && node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts`, ou avec un
- * trousseau réel : `sh tests/qualite/avec-trousseau.sh`.
+ * Lancement **toujours par `scripts/run-e2e.mjs`** (son dossier temporaire reçoit HOME et XDG_*, puis est retiré) :
+ * `node scripts/build.mjs && node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts`, ou avec un trousseau
+ * réel : `sh tests/qualite/avec-trousseau.sh` (qui redirige aussi le cache de `npx`, `npm_config_cache`). Lancé
+ * directement par `npx playwright test`, le dossier `pos-q-home-*` resterait dans le dossier temporaire du système.
  * Un test qui prouve une anomalie est marqué `test.fail()` : la suite reste verte et se retourne à la correction.
  */
 import { defineConfig } from '@playwright/test';
@@ -16,9 +18,9 @@ if (!process.env.POS_QA_HOME) {
   const home = mkdtempSync(join(tmpdir(), 'pos-q-home-'));
   process.env.POS_QA_HOME = home;
   process.env.HOME = home;
-  for (const [k, d] of [['XDG_CONFIG_HOME', '.config'], ['XDG_CACHE_HOME', '.cache'], ['XDG_DATA_HOME', '.local/share'], ['XDG_STATE_HOME', '.local/state']] as const) {
+  for (const [k, d] of [['XDG_CONFIG_HOME', '.config'], ['XDG_CACHE_HOME', '.cache'], ['XDG_DATA_HOME', '.local/share'], ['XDG_STATE_HOME', '.local/state'], ['XDG_RUNTIME_DIR', 'run']] as const) {
     process.env[k] = join(home, d);
-    mkdirSync(process.env[k]!, { recursive: true });
+    mkdirSync(process.env[k]!, { recursive: true, mode: 0o700 });
   }
 }
 

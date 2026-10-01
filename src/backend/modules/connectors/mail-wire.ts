@@ -429,8 +429,9 @@ const EDGE_MIN = 2;
 /**
  * Masque, sur le texte des lignes mis bout à bout, chaque occurrence entière d'un secret (même coupée entre deux lignes)
  * et rend les lignes masquées (une suite masquée devient « •••• » dans chaque ligne touchée). En bord de ligne, une fin
- * égale au début d'un secret, ou un début égal à sa fin, est aussi masquée (au moins `EDGE_MIN` caractères) : le reste
- * du secret a pu partir sur une ligne non lue (ligne illisible qui arrête la lecture, MC18-M-3).
+ * égale au début d'un secret, ou un début égal à sa fin, blancs non comptés, est aussi masquée (au moins `EDGE_MIN`
+ * caractères) : le reste du secret a pu partir sur une ligne non lue (ligne illisible qui arrête la lecture, MC18-M-3,
+ * MC19-M-6).
  */
 function maskAcross(texts: string[], secrets: readonly string[]): string[] {
   const joined = texts.join('');
@@ -438,16 +439,20 @@ function maskAcross(texts: string[], secrets: readonly string[]): string[] {
   for (const s of secrets) if (s) for (let i = joined.indexOf(s); i >= 0; i = joined.indexOf(s, i + 1)) cover.fill(1, i, i + s.length);
   let start = 0;
   for (const t of texts) {
+    // Bords comparés sans les blancs, qui sont masqués avec la tête ou la queue (MC19-M-6).
+    const tail = t.trimEnd();
+    const lead = t.length - t.trimStart().length;
+    const body = t.slice(lead);
     for (const s of secrets) {
-      for (let k = Math.min(s.length - 1, t.length); k >= EDGE_MIN; k--) {
-        if (t.endsWith(s.slice(0, k))) {
-          cover.fill(1, start + t.length - k, start + t.length);
+      for (let k = Math.min(s.length - 1, tail.length); k >= EDGE_MIN; k--) {
+        if (tail.endsWith(s.slice(0, k))) {
+          cover.fill(1, start + tail.length - k, start + t.length);
           break;
         }
       }
-      for (let k = Math.min(s.length - 1, t.length); k >= EDGE_MIN; k--) {
-        if (t.startsWith(s.slice(-k))) {
-          cover.fill(1, start, start + k);
+      for (let k = Math.min(s.length - 1, body.length); k >= EDGE_MIN; k--) {
+        if (body.startsWith(s.slice(-k))) {
+          cover.fill(1, start, start + lead + k);
           break;
         }
       }

@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `dc65187`) |
+| Fonction | État (source : `STATUS.md`, commit `20825d9`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -40,8 +40,9 @@ Lors des synchronisations suivantes, l’analyse présente :
 ![Analyse avec conflit](images/j02-analyse-conflit.webp)
 
 Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ». Un tableur d’échange
-de plus de 500 colonnes, ou un tableur d’échange CSV de plus de 100 000 lignes, est refusé avec un message (EC-58) ;
-un classeur XLSX trop long est encore lu en entier avant le refus (limite écrite dans `STATUS.md`, UC-39).
+de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes lues), est refusé avec un message ; un
+classeur est coupé avant l’analyse. **Limite** (`STATUS.md`, UC-39, MC19-M-5) : un classeur mis en forme au-delà de
+10 002 lignes est refusé même s’il contient peu de données.
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
