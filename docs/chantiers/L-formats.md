@@ -425,7 +425,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-13 — Suite de la mission 4 : échantillons réels et place de l'export du graphe en `.vsdx`
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20261001-0910-L : (1) question de licence posée au propriétaire, R-44 ; d'ici là, limite « lecture non prouvée faute d'échantillon », aucun fichier tiers ; (2) écrivain `.vsdx` pur chez L dans `src/core/formats/`, action d'export ajoutée par la coordination dans l'onglet « Dépendances » du Portefeuille ; (3) export XML de projet sur la lecture de R intégrée, après MC15-L-1)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
@@ -435,6 +435,30 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (1) échantillons fournis / reprise de fichiers MPL après revue / limite écrite (« non prouvé faute d'échantillon ») ; (2) écrivain pur chez L et action chez le Portefeuille (recommandé) / tout chez L / tout chez le Portefeuille ; (3) après R (recommandé) / avant, sur la lecture intégrée.
 - Bloqué : texte des `.vsd`/`.pub`, `.mpp` binaire, `.one` (preuve réelle) ; export du graphe (périmètre) ; export XML de projet (attente de R).
 - Peut continuer : annonce des coupures de R dans l'aperçu dès son intégration (MC15-L-1) ; corrections de revue.
+
+### L-14 — Écrivain `.vsdx` livré : registre et branchement de l'action d'export
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « L'écrivain `.vsdx` est livré (réponse L-13 (2)) : `src/core/formats/vsdx-writer.ts` (`vsdxParts(graph)`, `layerOf`, `VSDX_LIMITS`, types `VsdxGraph`/`VsdxNode`/`VsdxEdge`) et `src/backend/modules/documents/vsdx.ts` (`writeGraphVsdx(out, graph)`, écriture atomique). Graphe : `{ title, nodes: { id, label }[], edges: { from, to, label? }[] }` ; refus `VALIDATION` expliqués (élément en double, lien vers un élément inconnu, plus de 2 000 éléments ou 10 000 liens). Pouvez-vous l'inscrire au registre (ligne des formats de L) et brancher l'action d'export de l'onglet « Dépendances » du Portefeuille (liens `depends_on` → nœuds et liens) ? Aucun contrat d'API n'est ajouté par L. »
+- Contexte : LIV-20261001-0910-L, réponse L-13 (2).
+- Options : (a) action dans le Portefeuille appelant `writeGraphVsdx` après une boîte d'enregistrement (recommandé) ; (b) méthode d'API du module Documents prenant le graphe (contrat à ajouter par L sur demande).
+- Bloqué : rien côté L.
+- Peut continuer : tout.
+
+### L-15 — Export en XML de projet : contrat, précision d'accès et registre
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (contrats, registre) et K (`src/core/access/catalog.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Nouvelle méthode `documents.exportProjectXml` ({ documentId, versionId?, targetPath } → { path, sha256, size, version, tasks, resources }) : (1) la reporter dans `docs/CONTRACTS.md` ; (2) K : lui donner la même précision que `documents.exportPdf` (`r('Exporter un planning en XML de projet', 'documents', item('documentId'))`, lecture, portée de l'élément) — elle relève aujourd'hui de la règle par défaut (RC-03), sans échec ; (3) registre : ligne des formats de L avec `src/core/formats/mspdi-writer.ts`, `src/backend/modules/documents/planning-export.ts`, `src/renderer/features/documents/ExportProjectXmlAction.tsx`. »
+- Contexte : LIV-20261001-0910-L, réponse L-13 (3).
+- Options : précision identique à `documents.exportPdf` (recommandé) / règle par défaut maintenue.
+- Bloqué : rien côté L.
+- Peut continuer : tout.
 
 ## Journal
 
@@ -1566,3 +1590,32 @@ LibreOffice sous Linux »).
 - Passage suivant : le reste de la mission 4 ne peut pas être prouvé ici ou touche un autre chantier → demande **L-13** (échantillons réels, place de l'export du graphe en `.vsdx`, ordre de l'export XML de projet). Aucun code modifié dans ce passage.
 - Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (07:30Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (07:40Z) sur la fusion de `96e1642` : code 0 ; 2 226 tests réussis, 5 ignorés ; e2e 91 réussis.
 - Reste : réponse à L-13 ; intégration de R (MC15-L-1) ; recette Windows non vérifiée.
+
+### 2026-10-01T10:12Z — LIV-20261001-0910-L, étape 1 : coupures de R annoncées ; limites « non prouvée »
+
+- **LIV-20261001-0910-L reçu** (09:58Z) : `9628123` intégré ; R intégré (`48cc4a2`) ; fusion de `79f6d36`. L-13 répondue.
+- **MC15-L-1 / MC16-R-1 — fait.** Toute coupure signalée par la lecture partagée de R (`cut` de `parseMpx` et `parseMspdi`, et celles que `mspdiTaskTable` y verse, lues après elle) est annoncée dans « Aperçu tronqué (…) », en tête et en fin du texte : donc dans le bandeau d'aperçu et dans le texte rangé pour la recherche. Chaque coupure de R est préfixée « lecture : » ; les cinq premières en clair, les suivantes comptées (« et n autres coupures de la lecture ») ; les coupures de L suivent. Table coupée par la lecture : compte « Tâches (n lues) » (nombre de lignes lues, pas celui du fichier). Les tâches vides ignorées (information de R, sans perte) sont aussi annoncées : **choix réversible, à revoir**. Nouvelles fonctions `mpxParagraphs`/`mspdiParagraphs` (bornes de R injectables pour les essais), aucune lecture recopiée.
+  - Tests : une coupure de chaque sorte, bornes de R injectées : MPX (lignes, champs, plafond de valeurs, texte trop long, redéfinition, ligne vide) ; XML de projet (lignes, budget de la table `mspdiTaskTable`, texte trop long, liste des ressources) ; plus de cinq coupures ; fichier réel aux bornes par défaut (nom de 100 001 caractères). Intégration par l'API (`env.makeApp`) : annonce en tête et en fin, recherche de « coupée à la lecture » trouvée dans le texte rangé. e2e `documents-pieces.spec.ts` : bandeau d'aperçu avec la coupure de R, « Tâches (2 lues) » ; l'e2e des 20 001 tâches (coupure de L) réussit tel quel (borne de R à 50 000).
+  - Mutations (copie `.mutbak` restaurée) : coupures de R retirées (MPX ; XML), coupures de R lues avant `mspdiTaskTable`, compte des coupures au-delà de cinq retiré, « lues » retiré : **5 sur 5 détectées**.
+- **L-13 (1) — fait.** Limite « lecture non prouvée faute d'échantillon (L-13 ; question de licence posée au propriétaire, R-44) » écrite pour `.vsd`, `.mpp` binaire (déclarations), `.pub` (déclaration de conversion) et `.one` (note de l'inventaire) ; matrice régénérée. Aucun fichier tiers repris.
+- Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (10:04Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:12Z) : code 0 ; 2 264 tests réussis, 5 ignorés ; e2e 92 réussis.
+- Suite : L-13 (2) écrivain `.vsdx` pur ; puis (3) export XML de projet.
+
+### 2026-10-01T10:25Z — LIV-20261001-0910-L, étape 2 : écrivain `.vsdx` (L-13 (2))
+
+- **Fait.** Écrivain pur `src/core/formats/vsdx-writer.ts` : graphe (nœuds, liens) → parties d'un paquet Visio (une page, formes rectangulaires, connecteurs fléchés rattachés par `Connects`, libellés de liens) ; disposition en couches (plus long chemin depuis une source, Kahn ; nœuds d'un cycle dans une dernière colonne) ; liens entre colonnes voisines droits ou coudés, autres liens (saut de colonne, retour, cycle) par un couloir propre au-dessus des formes : **aucun lien ne traverse une forme** ; bornes 2 000 éléments, 10 000 liens, libellés coupés à 300 caractères (« … ») : **choix réversible, à revoir**. Archive écrite par `src/backend/modules/documents/vsdx.ts` (`writeGraphVsdx`, écriture commune `writeEntries`, atomique). Aucune dépendance nouvelle, aucun contrat d'API ajouté ; registre et action d'export : demande **L-14**.
+- Vérifié : `tests/unit/formats-vsdx-writer.test.ts` (4 essais : couches, relu par le lecteur `vsdx` de Project OS avec échappement XML, aucun segment de lien dans une forme, refus et bornes) ; mutations (liens toujours droits, cycle non placé, échappement retiré) : **3 sur 3 détectées**. **Ouvert par LibreOffice Draw sous Linux** (24.2, profil jetable) : `tests/integration/formats-libreoffice.test.ts` « graphe des dépendances écrit en .vsdx… » : PDF produit, `.odg` produit et relu (textes des formes et du lien retrouvés, 3 liens dessinés, flèches) ; rendu PNG contrôlé à l'œil (formes alignées, liens coudés, couloirs). Ouverture dans Visio sous Windows : **non vérifiée**.
+- Limite de la déclaration `vsdx` mise à jour ; matrice régénérée. Contrôle des frontières : la partie `visio/document.xml` est écrite en deux morceaux (le contrôle du noyau pur cherche l'objet `document` du navigateur).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (10:17Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:25Z) : code 0 ; 2 269 tests réussis, 5 ignorés ; e2e 92 réussis.
+- Suite : L-13 (3) export XML de projet (MSPDI) sur la lecture de R intégrée.
+
+### 2026-10-01T10:39Z — LIV-20261001-0910-L, étape 3 : export en XML de projet (L-13 (3)) ; compte rendu du tour
+
+- **Fait.** Écriture pure `src/core/formats/mspdi-writer.ts` (`mspdiXml`) sur le modèle de la lecture unique de R (`MspdiProject`) ; un planning MPX y est ramené par ses **numéros de champ** (`planningFromMpx` : N°, UID, nom, WBS, niveau et numéro hiérarchiques, début, fin, durée, % achevé, jalon, notes, prédécesseurs par N° avec type, noms des ressources ; ressources : N°, UID, nom, initiales, groupe, adresse) — aucune seconde lecture du format. Méthode `documents.exportProjectXml` (`src/backend/modules/documents/planning-export.ts`) : version d'un `.mpx` ou d'un XML de projet `.xml` → fichier MSPDI hors de l'espace (refus dans l'espace, fichier existant jamais remplacé, écriture atomique), jamais une nouvelle version ; pas un planning : refus `UNSUPPORTED` ; planning coupé à la lecture par les bornes de R : refus, rien d'écrit (**choix réversible, à revoir**). Action « Exporter en XML de projet… » sur les versions `.mpx`/`.xml` (`ExportProjectXmlAction.tsx`). Choix réversibles, à revoir : début 08:00 et fin 17:00 ; UID non numériques ou en double renumérotés. Matrice : `mpp` (Documents) export **couvert F2** (sans convertisseur). Contrat, précision d'accès et registre : demande **L-15**.
+- Vérifié : `tests/unit/formats-mspdi-writer.test.ts` (5 : XML de projet relu par R puis réécrit à l'identique ; MPX du corpus ; prédécesseurs typés, durées, jalon, notes, hiérarchie ; UID renumérotés et liens suivis, échappement, affectations ; durées MPX) ; `tests/integration/formats-planning-export.test.ts` par l'API (`env.makeApp`) : `.mpx` et `.xml` exportés et relus par `parseMspdi`, aucune nouvelle version ; refus dans l'espace, fichier existant, XML Word, `.docx`, planning coupé (rien d'écrit) ; e2e `documents-pieces.spec.ts` : bouton, boîte d'enregistrement simulée, fichier écrit, écran des formats « couvert F2 » ; `formats.spec.ts` mis à jour. Mutations (liens, affectations, UID, champ par position, heure de début, refus d'un planning coupé) : **6 sur 6 détectées**. Ouverture dans Microsoft Project ou ProjectLibre : **non vérifiée** (aucun outil de planification ici ; LibreOffice ne lit pas ce format).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (10:31Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:39Z) : code 0 ; 2 277 tests réussis, 5 ignorés ; e2e 93 réussis.
+- **Compte rendu du tour (LIV-20261001-0910-L).** Fait : (1) coupures de R annoncées (bandeau, texte rangé) ; L-13 (1) limites « non prouvée faute d'échantillon » ; (2) écrivain `.vsdx` (ouvert par LibreOffice Draw sous Linux) ; (3) export en XML de projet. Vérifié : ci-dessus, à chaque étape. Reste : réponses L-14 et L-15 ; réponse du propriétaire sur les échantillons (R-44) ; `.mpp` binaire, `.one`, texte des `.vsd`/`.pub` ; recette Windows (Visio, Microsoft Project) non vérifiée.
+
+### 2026-10-01T11:15Z — LIV-20261001-1150-L (MC17-L-1) : test indépendant de la formulation de R
+
+- **LIV-20261001-1150-L reçu** (11:06Z) ; MC17-L-1 fait : le cas « XML de projet, texte trop long » de `tests/unit/formats-pieces.test.ts` vérifie l'annonce de L (« Aperçu tronqué (lecture : » … « valeur de 20 caractères, au-delà de la limite de 10 caractères » …, « Tâches (1 lue) ») et non plus le texte exact de R. Vérifié : `npx vitest run tests/unit/formats-pieces.test.ts` 25 réussis sur la branche L, et 25 réussis dans un worktree jetable avec `src/core/imports/` de R pris à `525dacd` (branche de R non fusionnée, worktree retiré) ; `check-overlaps --chantier L` (11:07Z) : 0 bloquant ; `npm run verify` (11:15Z) : code 0, 2 277 réussis, 5 ignorés, e2e 93 réussis.
