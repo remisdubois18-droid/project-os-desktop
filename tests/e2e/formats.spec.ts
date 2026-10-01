@@ -115,6 +115,11 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
+  // Ligne `.vsdx` : export du graphe des dépendances couvert, libellé et case cohérents (MC19-L-1, MC19-L-4).
+  const vsdx = page.locator('tr[data-format="vsdx"][data-module="documents"]');
+  await expect(vsdx).toContainText('export du graphe des dépendances');
+  await expect(vsdx.locator('td[data-operation="export"]')).toHaveText('couvert F2');
+  await expect(vsdx.locator('td[data-operation="import"]')).toHaveText('couvert F1');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
