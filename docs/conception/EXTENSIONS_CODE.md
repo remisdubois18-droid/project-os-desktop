@@ -8,7 +8,9 @@ est exécuté par le chantier N (fiche N, « X4 sous Linux »), **sauf la ligne 
 contrôles de confinement du système sont faits, mais l'essai d'évasion simulée par code natif (X4-1) reste à faire par N.
 La revue indépendante est faite (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md` : « satisfait
 sous réserves », Linux seulement ; réserve ouverte : X4-1). Restent X4-1, puis la recette Windows (plan de la section 4
-sous Windows). Le code d'extension reste non activé sous Windows et macOS (échec explicite). Les sections 1, 3 et 4 gardent la conception d'origine ; le
+sous Windows). X4-1 : essai indépendant commandé par la coordination le 2026-10-01, non exécuté (l'environnement Cloud
+refuse la construction d'un bac à sable) ; sources prêtes pour un poste de recette Linux
+(`docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md`). Le code d'extension reste non activé sous Windows et macOS (échec explicite). Les sections 1, 3 et 4 gardent la conception d'origine ; le
 détail en vigueur est dans les ADR du chantier N (`docs/chantiers/N-extensions-code.md`, ADR-N1 à ADR-N9), qui font foi ;
 la section 6 résume l'API offerte au code d'une extension. Les choix techniques restent réversibles tant qu'ils ne sont
 pas consignés en ADR.

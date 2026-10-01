@@ -152,6 +152,9 @@ inexact).
   l'espace » : l'aperçu des permissions contredit la décision pour cette seule méthode.
 - **Gravité** : **mineure** (choix réversible de la coordination, MC13-Q-1 : refus explicite, rien d'écrit,
   contournement simple, limite déjà écrite). Gravité « majeure » du passage 7 retirée.
+- **Clôture (2026-10-01, assemblage `cde9ca3`, correction de K LK9)** : test « QA-06 … » réussi (Lou, responsable du
+  projet, attribue « Chef de projet » par l'écran sur B ; l'attribution arrive sur A, tracée au nom de Lou ; Obs refusé).
+  Marque `test.fail()` retirée ; le test reste comme garde de non-régression.
 
 ## QA-07 — Proposition acceptée sur un poste, « en attente » puis rejetable sur l'autre, sans écart présenté (UC-34, UC-42)
 
@@ -180,6 +183,32 @@ inexact).
   titre, nouvelle proposition après le refus) réussit.
 - **Responsable selon le registre** : `UC42.conflits-c4` et `UC42.synchronisation` → K (rejeu d'une opération reçue
   refusée, présentation des écarts).
+- **Rejeu du 2026-10-01 sur `cde9ca3`** (avec LK9) : toujours présente : après l'arbitrage de **chaque** conflit ouvert
+  (« Garder celle du point »), proposition « accepted » sur A, « pending » sur B, `divergences: []`. LK9 ouvre désormais
+  deux conflits pour ce scénario (QA-08) ; le test arbitre chaque carte, il échoue sur sa propre vérification.
 - **Gravité** : majeure (résultat faux : l'onglet « Propositions » de B montre un état contraire à celui de l'équipe et
   permet une décision contradictoire ; seul avertissement : une ligne « reçue, non appliquée ici » du journal de
   synchronisation ; aucune donnée d'objet perdue).
+
+## QA-08 — Deux conflits pour une même divergence ; des choix différents laissent les postes divergents sans signalement (UC-42)
+
+- **Déjà connu** : régression MC14-K-1 de la revue `revues/2026-10-01-moment-C-MC14-K.md` (essais QA07s, QA07m au
+  niveau du service). Inscrit ici pour la preuve rejouable dans l'application assemblée (demande de la coordination,
+  MC14-Q-1).
+- **Commit testé** : `cde9ca3` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : scénario de QA-07 (proposition de B acceptée sur A pendant une modification locale de B ;
+  synchronisation de A puis de B) ; puis, sur B, choix différents sur les conflits ouverts : « garder la mienne » sur le
+  conflit issu de l'acceptation, « garder celle du point » sur l'autre (`sync.resolveConflict`) ; synchronisations B, A,
+  B.
+- **Attendu** : une divergence (le titre de X) donne **un** conflit ; quels que soient les choix, les postes convergent
+  ou l'écart reste présenté.
+- **Obtenu** : **deux** conflits `same-field` ouverts sur `title`, aux mêmes valeurs (`mine` « Titre local de Lou »,
+  `theirs` « Titre proposé par Lou ») : « Proposition acceptée au point par Camille, non appliquée ici : objet modifié
+  sur ce poste depuis sa réception… » et « Conflit : title modifié(s) aussi sur un autre poste depuis votre lecture… ».
+  Après les choix mixtes : **A « Titre local de Lou », B « Titre proposé par Lou »**, 0 conflit ouvert, 0 divergence.
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, test « QA-08 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-08`) ; le parcours voisin arbitre chaque carte par l'écran et
+  converge.
+- **Responsable selon le registre** : `UC42.conflits-c4` → K.
+- **Gravité** : majeure (résultat faux sans avertissement : les deux postes gardent des valeurs différentes, aucun
+  conflit ni divergence présentés ; contournement : arbitrer les deux cartes de la même façon).

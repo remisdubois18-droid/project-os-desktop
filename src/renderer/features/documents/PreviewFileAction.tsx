@@ -4,6 +4,7 @@
  * Fidélité F1 (texte seul) ; le fichier s'ouvre dans l'éditeur du poste pour le reste.
  */
 import { useState } from 'react';
+import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -15,6 +16,11 @@ function PreviewModal({ documentId, versionId, version, onClose }: { documentId:
       <p className="muted small">Texte seul (fidélité F1) : la mise en forme, les images et les pièces jointes ne sont pas montrées.</p>
       {preview.error && <ErrorBanner error={preview.error} />}
       {!preview.data && !preview.error && <Spinner />}
+      {preview.data?.paragraphs[0]?.startsWith(PREVIEW_TRUNCATED_PREFIX) && (
+        <p className="documents-preview-truncated" role="status">
+          {preview.data.paragraphs[0]}
+        </p>
+      )}
       {preview.data && (
         <div className="documents-preview" data-preview-file={preview.data.fileName}>
           {preview.data.paragraphs.map((p, k) => (

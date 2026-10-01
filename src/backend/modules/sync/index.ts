@@ -259,11 +259,12 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       }
       const s = svc();
       s.prepareJoined(seq);
-      s.configure(p.url, p.profile);
-      s.setToken(p.token);
       // Rejoindre est l'acte explicite : l'inscription est confirmée (LK4-3 : rejoindre de nouveau le même espace). Un
-      // échec ici laisse l'espace rejoint ouvert, non inscrit : c'est dit (LK6-4).
+      // échec ici (adresse, jeton — coffre indisponible —, inscription) laisse l'espace rejoint ouvert, non inscrit :
+      // c'est dit (LK6-4, P-9).
       try {
+        s.configure(p.url, p.profile);
+        s.setToken(p.token);
         await s.register({ confirm: true });
       } catch (e) {
         const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');

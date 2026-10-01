@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { BOOT, anomalie, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
+import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
 
 function methodeARoles(): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -92,11 +92,10 @@ test('rôles de projet : attribution faite sur un poste (administrateur), reçue
   });
 });
 
-// QA-06 : `phases.assignRole` est absente du catalogue des droits (règle par défaut : portée « espace », permission
+// QA-06 (corrigée par K, LK9, assemblage `cde9ca3` ; marque retirée) : `phases.assignRole` était absente du catalogue des droits (règle par défaut : portée « espace », permission
 // explicite) : un responsable de projet ne peut pas attribuer les rôles de son projet ; seul un administrateur le peut.
 test('QA-06 rôles de projet : un responsable du projet attribue un rôle (écran), l’autre poste le reçoit ; observateur refusé', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-06', '« phases.assignRole » refusée à un responsable du projet (évaluée sur l’espace, règle par défaut)');
   await deuxPostes(async ({ pa, pb, project, lou, obs }) => {
     await nav(pb).getByRole('button', { name: 'Projets', exact: true }).click();
     await pb.getByRole('button', { name: 'Projet à rôles' }).first().click();

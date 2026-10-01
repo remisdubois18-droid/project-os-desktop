@@ -1,7 +1,8 @@
 /**
  * Conflits de synchronisation de ce poste (C4, ADR-K9) : écritures du compte choisi que le point n'a pas pu appliquer
  * telles quelles, et écarts de références. Pour chacun : sorte, cause, champs (base, sa valeur, celle du point) et
- * arbitrage (« garder la mienne », « garder celle du point », « saisir »). L'état du point est déjà appliqué ici.
+ * arbitrage (« garder la mienne », « garder celle du point », « saisir », « prendre acte »). Selon le cas, la valeur de
+ * ce poste y reste jusqu'à l'arbitrage (modification refusée au point), ou celle du point y est déjà reçue.
  */
 import { useState } from 'react';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
@@ -12,7 +13,10 @@ import { Button, formatDateTime } from '../../components/ui';
 const CHOICE_LABELS = { mine: 'Garder la mienne', theirs: 'Garder celle du point', manual: 'Saisir…', acknowledge: 'Prendre acte (reste sur ce poste, non synchronisée)' } as const;
 
 /** Valeur présentée (texte, liste, valeur absente). */
-function shown(v: unknown): string {
+const STATUS_LABELS: Record<string, string> = { pending: 'en attente', accepted: 'acceptée', rejected: 'rejetée' };
+
+function shown(v: unknown, key?: string): string {
+  if (key === 'status' && typeof v === 'string') return STATUS_LABELS[v] ?? v;
   if (v === null || v === undefined || v === '') return '(vide)';
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'oui' : 'non';
@@ -27,6 +31,7 @@ function keyLabel(key: string): string {
   if (key === 'deleted') return 'supprimé';
   if (key === 'ref') return 'référence';
   if (key === 'code') return 'code du projet';
+  if (key === 'status') return 'décision de la proposition';
   return key.startsWith('fields.') ? key.slice('fields.'.length) : key;
 }
 
@@ -52,8 +57,9 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
       ) : (
         <>
           <p className="banner banner-warning" role="status">
-            {list.length} conflit(s) à arbitrer. L’état du point est déjà appliqué ici ; « Garder la mienne » envoie votre valeur à la prochaine synchronisation
-            (les deux valeurs restent dans l’historique).
+            {list.length} conflit(s) à arbitrer. Sur ce poste, chaque champ garde la valeur indiquée dans la colonne « La vôtre » (votre modification refusée
+            par le point y reste jusqu’à l’arbitrage) ou a déjà reçu celle du point ; « Garder celle du point » l’aligne ici, « Garder la mienne » envoie votre
+            valeur à la prochaine synchronisation (les deux valeurs restent dans l’historique).
           </p>
           {list.map((c) => (
             <article key={c.id} className="card" aria-label={`Conflit : ${c.kindLabel}`} data-testid="sync-conflict">
@@ -76,9 +82,9 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                       {c.fields.map((f) => (
                         <tr key={f.key}>
                           <td>{keyLabel(f.key)}</td>
-                          <td>{shown(f.base)}</td>
-                          <td>{shown(f.mine)}</td>
-                          <td>{shown(f.theirs)}</td>
+                          <td>{shown(f.base, f.key)}</td>
+                          <td>{shown(f.mine, f.key)}</td>
+                          <td>{shown(f.theirs, f.key)}</td>
                           {editing === c.id && (
                             <td>
                               <input
