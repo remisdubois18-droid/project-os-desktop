@@ -12,7 +12,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
-import { refuseInsideDirectory } from '../../util/paths';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import type { DocumentService } from './service';
@@ -84,19 +84,17 @@ export class PreviewStore {
 
 export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportPdf'>): Promise<ApiResult<'documents.exportPdf'>> {
   const session = ctx.requireSession();
-  // Jamais dans le dossier de l'espace ; un fichier existant n'est jamais remplacé (règles des autres exports).
-  refuseInsideDirectory(session.info.directory, p.targetPath, 'Le fichier PDF exporté');
-  if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
+  // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier PDF exporté', example: 'C:\\Users\\vous\\Documents\\document.pdf' });
   const v = d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
   if (!family) throw new PosError('UNSUPPORTED', `${WHAT} : le format de « ${v.fileName} » n’est pas pris en charge par la conversion en PDF.`, { fileName: v.fileName });
   const converter = await requireConverter(family, WHAT);
   const pdf = await convertFile(converter.path, v.path, 'pdf', WHAT);
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${WHAT} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
-  // Le dossier cible a pu être créé entre-temps : contrôle refait juste avant l'écriture.
-  if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
-  writeFileAtomic(p.targetPath, pdf, { failure: 'Le fichier PDF n’a pas pu être écrit à cet emplacement.' });
-  return { path: p.targetPath, sha256: sha256(pdf), size: pdf.length, version: v.version, converter: converter.title };
+  // Un fichier apparu depuis le contrôle n'est jamais remplacé sans confirmation (`writeExportFile`, R-7).
+  const w = writeExportFile(target, pdf, 'Le fichier PDF n’a pas pu être écrit à cet emplacement.');
+  return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter.title, replaced: w.replaced };
 }
 
 /** Aperçu fidèle d'une version de document : PDF écrit dans le dossier temporaire du système, chemin rendu. */

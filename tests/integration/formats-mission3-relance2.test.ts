@@ -74,13 +74,16 @@ describe('R1-L-4 : coupe à 32 767 sans séparer une paire de substitution', () 
   });
 });
 
-describe('R1-L-7 : export d’un modèle sans anonymisation vers un dossier absent', () => {
-  it('dossier créé, comme avec l’anonymisation ; fichier identique au modèle conservé', async () => {
+describe('R1-L-7 : export d’un modèle vers un dossier absent (aide commune R-41, MC17-L-2)', () => {
+  it('dossier absent refusé, avec ou sans anonymisation, rien d’écrit ; dossier existant : fichier identique au modèle conservé', async () => {
     const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.odt'), name: 'Note', metadata: 'keep' });
     const target = join(env.root, 'absent', 'plus-loin', 'note.odt');
-    const out = await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: target });
-    expect(existsSync(target)).toBe(true);
-    expect(out.sha256).toBe(sha256(readFileSync(join(CORPUS_DIR, 'texte/note.odt'))));
+    for (const anonymize of [false, true]) {
+      await expect(app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: target, anonymize })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect(existsSync(join(env.root, 'absent'))).toBe(false);
+    const out = await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(env.root, 'note.odt') });
+    expect(out).toMatchObject({ replaced: false, sha256: sha256(readFileSync(join(CORPUS_DIR, 'texte/note.odt'))) });
   });
 });
 

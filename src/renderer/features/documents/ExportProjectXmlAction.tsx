@@ -1,6 +1,7 @@
 /**
  * Action « Exporter en XML de projet… » d'une version de planning importée comme pièce (`.mpx`, XML de projet en `.xml` ;
- * mission 4 de L, FMT-6) : fichier MSPDI écrit par Project OS à l'emplacement choisi, jamais une nouvelle version ; un
+ * mission 4 de L, FMT-6) : fichier MSPDI écrit par Project OS à l'emplacement choisi (fenêtre commune R-41 : un fichier
+ * existant n'est remplacé que si la personne l'a confirmé), jamais une nouvelle version ; un
  * fichier qui n'est pas un planning ou un planning coupé à la lecture : refus du module affiché tel quel.
  */
 import { portableFileName } from '../../../core/domain/archive-paths';
@@ -17,12 +18,12 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>
-      call('shell.chooseSaveFile', { title: `Exporter en XML de projet la version ${version}`, defaultPath: `${portableFileName(title, 'Planning', 120)} v${version}.xml`, filters: [{ name: 'XML de projet (.xml)', extensions: ['xml'] }] }),
+      call('shell.chooseSaveTarget', { title: `Exporter en XML de projet la version ${version}`, defaultPath: `${portableFileName(title, 'Planning', 120)} v${version}.xml`, filters: [{ name: 'XML de projet (.xml)', extensions: ['xml'] }] }),
     );
     if (!target) return;
     await run(
-      () => call('documents.exportProjectXml', { documentId, versionId, targetPath: target }),
-      (r) => `Version ${r.version} exportée en XML de projet (${r.tasks} tâche(s), ${r.resources} ressource(s)) — ${r.path}`,
+      () => call('documents.exportProjectXml', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }),
+      (r) => `Version ${r.version} exportée en XML de projet (${r.tasks} tâche(s), ${r.resources} ressource(s))${r.replaced ? ', fichier existant remplacé' : ''} — ${r.path}`,
     );
   };
   return (
