@@ -110,8 +110,9 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     return;
   }
   const textC = (e: XmlElement | undefined, name: string, where?: string) => (where ? clipAt(text(e, name), `${where}, champ ${name}`) : clip(text(e, name)));
-  out.name = textC(root, 'Name');
-  out.title = textC(root, 'Title');
+  // Un message par champ du projet (MC17-R-3).
+  out.name = textC(root, 'Name', 'Projet');
+  out.title = textC(root, 'Title', 'Projet');
   const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
@@ -235,7 +236,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       break;
     }
     chars += size;
-    rows.push({ line, cells, issue: t.name ? null : `Tâche ${t.id || t.uid} sans nom.` });
+    rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
   }
   return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues };
 }

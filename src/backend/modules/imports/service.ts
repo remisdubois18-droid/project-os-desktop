@@ -133,6 +133,13 @@ function safeFileName(name: string): string {
   return portableFileName(name, 'fichier', 150);
 }
 
+/**
+ * Enregistrements lus au plus dans un CSV ou une feuille (EC-58) : la limite d'un import (5 000 lignes de données) plus
+ * l'en-tête, doublée pour laisser place aux lignes vides, qui comptent dans `maxRecords`. Choix réversible, à revoir :
+ * un fichier de 5 000 lignes suivies de plus de 5 001 lignes vides est refusé.
+ */
+const CSV_MAX_RECORDS = 2 * (IMPORT_MAX_ROWS + 1);
+
 export class ImportService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -183,8 +190,12 @@ export class ImportService {
     const problems: string[] = [];
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
     if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
+    // EC-58, MC17-EC58-1 : lecture bornée, refus avant le plan et l'aperçu (comme MPX et XML de projet).
+    const table = readTable(decoded.text, delimiter, { maxRecords: CSV_MAX_RECORDS });
+    const tooLong = this.tooManyRows(table, 'Le fichier');
+    if (tooLong) return { ...tooLong, source: { format: 'csv', encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter, delimiterDetected: !!detected, sheets: [], sheet: null } };
     return {
-      table: readTable(decoded.text, delimiter),
+      table,
       problems,
       source: {
         format: 'csv',
@@ -287,8 +298,15 @@ export class ImportService {
         const strings = part('xl/sharedStrings.xml', true);
         const styles = part('xl/styles.xml', true);
         const parsed = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904);
+        // EC-58 : même borne que le CSV ; la feuille est déjà lue (plafond de cellules de `readSheet`), seule la table
+        // est bornée ici (`readSheet` n'a pas d'option de lignes : fichier de la coordination).
+        const kept = parsed.records.length > CSV_MAX_RECORDS ? { ...parsed, records: parsed.records.slice(0, CSV_MAX_RECORDS), truncated: true as const } : parsed;
+        const sheetTable = tableFromRecords(kept);
+        const sheetSource = { format: 'xlsx' as const, encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name };
+        const tooLong = this.tooManyRows(sheetTable, `La feuille « ${sheet.name} »`);
+        if (tooLong) return { ...tooLong, source: sheetSource };
         return {
-          table: tableFromRecords(parsed),
+          table: sheetTable,
           problems: settingsProblems,
           source: { format: 'xlsx', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name },
         };
@@ -299,6 +317,20 @@ export class ImportService {
     } finally {
       zip.close();
     }
+  }
+
+  /**
+   * Refus d'un tableau trop long (EC-58) : lecture arrêtée à la borne (`truncated`) ou plus de `IMPORT_MAX_ROWS` lignes
+   * de données ; seul ce refus est montré (`refused`), sans plan ni aperçu.
+   */
+  private tooManyRows(table: CsvTable, what: string): { refused: true; table: CsvTable; problems: string[] } | null {
+    if (!table.truncated && table.rows.length <= IMPORT_MAX_ROWS) return null;
+    const read = table.truncated ? `lecture arrêtée après ${CSV_MAX_RECORDS} lignes du fichier` : `${table.rows.length} lignes de données`;
+    return {
+      refused: true,
+      table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
+      problems: [`${what} contient plus de ${IMPORT_MAX_ROWS} lignes : la limite est de ${IMPORT_MAX_ROWS} par import (${read}).`],
+    };
   }
 
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
