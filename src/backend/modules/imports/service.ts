@@ -26,7 +26,7 @@ import type {
   ImportSource,
   ImportTarget,
 } from '../../../core/contracts/api/imports';
-import { IMPORT_MAX_BYTES, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -60,7 +60,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
-import { isMpx, parseMpx } from '../../../core/imports/mpx';
+import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
@@ -225,20 +225,30 @@ export class ImportService {
     const sheet = settings.sheet ?? 'Tâches';
     if (!TABLES.includes(sheet)) problems.push(`Table inconnue : « ${sheet} » (tables : ${TABLES.join(', ')}).`);
     let table: CsvTable;
+    // Lecture bornée (MC14-R-1) : au plus une ligne de plus que la limite d'un import, jamais toute la table.
+    const limits = { ...PLANNING_LIMITS, maxRows: IMPORT_MAX_ROWS + 1 };
     if (format === 'mpx') {
-      const project = parseMpx(text);
+      const project = parseMpx(text, limits);
       table = sheet === 'Ressources' ? project.resources.table : project.tasks.table;
       table = { ...table, issues: project.issues };
       if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
     } else {
-      const project = parseMspdi(text);
-      table = sheet === 'Ressources' ? mspdiResourceTable(project) : mspdiTaskTable(project);
+      const project = parseMspdi(text, limits);
+      table = sheet === 'Ressources' ? mspdiResourceTable(project) : mspdiTaskTable(project, limits);
       const fatal = project.issues.find((i) => i.line === 0);
       if (fatal) {
         problems.push(fatal.message);
         // Message fatal repris une seule fois (revue MC11-R-5).
         table = { ...table, issues: table.issues.filter((i) => i !== fatal) };
       }
+    }
+    if (table.rows.length > IMPORT_MAX_ROWS) {
+      return {
+        refused: true,
+        table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
+        problems: [`Ce fichier contient plus de ${IMPORT_MAX_ROWS} lignes dans la table « ${sheet} » : la limite est de ${IMPORT_MAX_ROWS} par import (lecture arrêtée après ${table.rows.length} lignes).`],
+        source: { format, ...base, sheets: TABLES, sheet },
+      };
     }
     return { table, problems, source: { format, ...base, sheets: TABLES, sheet } };
   }
@@ -321,7 +331,7 @@ export class ImportService {
 
     // Fichier refusé au chargement (QA-05, MC12-R-3) : seul le refus est montré, sans les problèmes du plan d'une table vide.
     const problems = loaded.refused ? [...loaded.problems] : [...loaded.problems, ...plan.problems];
-    for (const issue of table.issues) problems.push(issue.message);
+    if (!loaded.refused) for (const issue of table.issues) problems.push(issue.message);
     if (project && project.status !== 'active') problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, l’import est impossible.');
 
     // Contrôle par le noyau, dans une transaction annulée.
