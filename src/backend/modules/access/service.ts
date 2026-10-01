@@ -17,6 +17,7 @@ import type {
   EffectivePermissions,
 } from '../../../core/contracts/api/access';
 import type { Actor, FieldValues } from '../../../core/contracts/entities';
+import type { DependencyOverview } from '../../../core/contracts/api/portfolio';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
@@ -36,6 +37,7 @@ import {
   heldPermissions,
   selectorCovers,
   ME,
+  maskDependencyOverview,
   type GrantedPermission,
   scopeText,
   type AccessState,
@@ -440,7 +442,10 @@ export class AccessService {
    * sont des définitions de l'espace (méthodes, modèles), non filtrées (limite écrite dans l'aperçu).
    */
   filterResult(method: string, result: unknown, profile: Actor): unknown {
-    if (!this.isTeam() || !Array.isArray(result)) return result;
+    if (!this.isTeam()) return result;
+    // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
+    if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
+    if (!Array.isArray(result)) return result;
     const account = this.callerAccount(profile.id);
     const readable = new Map<string, boolean>();
     const canRead = (method: string, projectId: string | null) => {
@@ -471,6 +476,18 @@ export class AccessService {
       default:
         return result;
     }
+  }
+
+  /**
+   * Graphe des dépendances masqué pour le compte de l'appel (MC19-K-8, choix réversible de la coordination) : un objet
+   * d'un projet que le compte ne peut pas lire (« Lire un projet ») devient « élément d'un projet non accessible ».
+   * Employé par le filtre de `portfolio.dependencies` ; à employer aussi par l'export `.vsdx` avant d'écrire le fichier
+   * (demande K-17). Sans effet hors du mode équipe.
+   */
+  maskDependencies(overview: DependencyOverview, profile: Actor): DependencyOverview {
+    if (!this.isTeam()) return overview;
+    const account = this.callerAccount(profile.id);
+    return maskDependencyOverview(overview, (projectId) => this.decideFor('projects.get', { projectId }, account).allowed);
   }
 
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */
