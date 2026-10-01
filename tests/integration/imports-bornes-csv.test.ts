@@ -126,9 +126,11 @@ describe('import d’un tableau trop long (EC-58)', () => {
     const data = Array.from({ length: 4000 }, (_, i) => `Tâche ${i}`);
     const crLines = 'Intitulé\r' + data.map((t) => `${t}\r`).join('');
     // C2 : en-tête et 4 000 lignes en CR seul, une ligne d'espace, 6 000 lignes vides en LF : « Tardive » est le 10 003e
-    // enregistrement, juste après la coupe ; une règle qui compterait les lignes par « \n » seul la perdrait.
+    // enregistrement, juste après la coupe, suivi de 5 000 lignes vides en LF (MC22-R-1). L'ancienne règle `csvBlankTail`
+    // (lignes comptées par « \n » seul) cherchait la fin 4 001 lignes trop loin, au milieu de ces lignes vides, et
+    // perdait « Tardive » sans message ; sans ces 5 000 lignes, elle refusait aussi (ne trouvait pas assez de « \n »).
     const c2 = join(env.root, 'c2.csv');
-    writeFileSync(c2, crLines + ' \n' + '\n'.repeat(6000) + 'Tardive\n');
+    writeFileSync(c2, crLines + ' \n' + '\n'.repeat(6000) + 'Tardive\n' + '\n'.repeat(5000));
     const p2 = await preview(c2);
     expect(p2.problems).toEqual([expect.stringContaining('avec des valeurs au-delà')]);
     expect(p2.counts.create).toBe(0);
