@@ -1,7 +1,8 @@
 /**
  * MC26-COORD-1 (coordination) : la barre latérale relit la liste des projets au changement de compte, sans rechargement
  * de la fenêtre. Avant : le compte choisi voyait encore les projets du compte précédent (nom d'un projet qu'il ne lit
- * pas) jusqu'au rechargement. Application Electron réelle, mode équipe.
+ * pas) jusqu'au rechargement ; après « Quitter ce compte », la liste précédente restait (MC26-COORD-12). Application
+ * Electron réelle, mode équipe.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -65,5 +66,11 @@ test('barre latérale : projets du compte choisi, relus au changement de compte 
   // Retour au propriétaire : Bêta revient.
   await useAccount(page, 'Camille Test');
   await expect(sidebar).toContainText('Bêta confidentiel');
+
+  // Compte quitté (aucun compte choisi, lecture des projets refusée) : plus rien de la liste précédente (MC26-COORD-12).
+  await nav(page, 'Membres et rôles');
+  await page.getByRole('button', { name: 'Quitter ce compte' }).click();
+  await expect(sidebar).not.toContainText('Bêta confidentiel');
+  await expect(sidebar).not.toContainText('Alpha');
   await app.close();
 });
