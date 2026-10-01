@@ -261,7 +261,9 @@ Format du protocole `docs/coordination/README.md`.
   `XDG_*` et `npm_config_cache` redirigés : `npm run verify` **vert** (213 fichiers, 2 349 réussis, 30 ignorés ; e2e 95
   réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 - 2026-10-01 18:33Z : **LIV-20261001-1835-O reçu** (MC20 intégré dans `5a1d5a5`, levée ; aucune relance). Fusion de
-  `5a1d5a5` ; disponible.
+  `5a1d5a5` ; disponible. Vérifié à 18:43Z (`date -u`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (214 fichiers, 2 358 réussis, 30 ignorés ; e2e 95 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
