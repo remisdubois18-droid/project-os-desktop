@@ -2224,6 +2224,9 @@ compte réel, R-26) :
 ### 2026-10-01T19:21Z — moment C MC22
 - **LIV-20261001-1920-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `9f3af10`.
 
+### 2026-10-01T20:16Z — moment C MC23
+- **LIV-20261001-2015-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `7d2622c`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2477,3 +2480,23 @@ compte réel, R-26) :
   réussis**. `check-overlaps --chantier M` (19:32Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
   sans base commune avec l'assemblage, hors M). Aucune question en attente. Limite UC-39 « colonne GS et au-delà » de
   `STATUS.md` : levée par ce tour, à reformuler par la coordination et S.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2015-M, moment C MC23) — compte rendu
+
+- **MC23-M-1** : la coupe resserrée compte maintenant des **éléments `row`** : elle s'arrête juste avant l'élément de la
+  ligne où la borne de cellules est atteinte (repéré par son attribut `r`, compté sans analyse ; `rowsBefore`), au lieu
+  de comparer un numéro de ligne du tableur à un nombre d'éléments et de diviser par deux. Test : 300 lignes de données
+  puis lignes mises en forme en colonne XFD numérotées à partir de 2 000 (20 000 et 120 000 lignes) → lue, 299 lignes de
+  données, `blankTail`, cause « cellules ».
+- **MC23-M-3** : test par l'API réelle : feuille petite à cellule en colonne Z (80 000 lignes), politique d'application :
+  `connectors.run` rend la raison « … dépasserait 2 000 000 cellules (atteinte à la cellule Z…) » ; deux appels → **une**
+  synchronisation `failed` inscrite, texte « cellules » (mutation MM6 désormais détectée).
+- Mutations : ancienne comparaison numéro de ligne / nombre d'éléments ; repérage sans attribut `r` ; inscription
+  comparée au texte générique (MM6) : **3 sur 3 détectées**.
+
+- **Vérifié** : `npm run verify` (20:22Z → 20:30Z) → **code 0** : aucun chevauchement ; **2 371 tests réussis**,
+  34 ignorés ; e2e **95 réussis**. `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` redirigés vers un dossier temporaire
+  **court** (`/tmp/mXXXX`, retiré ensuite) : un premier essai (20:17Z → 20:22Z) avec `TMPDIR` sous le bloc-notes a donné
+  **code 1**, 92 parcours e2e en échec (« Socket path too long … SingletonSocket » : chemin du socket d'Electron trop
+  long), tests unitaires et d'intégration réussis. `check-overlaps --chantier M` (20:30Z) : **0 bloquant** (verdict
+  « incomplète » : branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.

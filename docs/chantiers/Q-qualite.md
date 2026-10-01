@@ -365,3 +365,12 @@
 - 2026-10-01T18:53Z : avant poussée : `npm run verify` vert sur `5a1d5a5` + travaux de Q (2 358 tests unitaires et d'intégration
   réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `a9cf7c8` (coordination, `docs/` seulement).
+- 2026-10-01T20:16Z : **LIV-20261001-2015-Q reçu** (revue MC23-Q : levée). Assemblage `7d2622cb` fusionné.
+- 2026-10-01T20:20Z : passage 17 (compte rendu écrit à cette heure) : MC23-Q-1 (`avec-trousseau.sh` garde la sortie d'erreur du
+  dernier essai de `secret-tool` et l'affiche à l'abandon ; essai avec un `secret-tool` simulé en échec : message et
+  erreur affichés, code de sortie 1, dossier temporaire retiré). Vérifié sur `7d2622c` : suite Q complète avec
+  trousseau, 31 tests conformes dont 1 échec attendu (QA-04), durée 187 s.
+- 2026-10-01T20:32Z : avant poussée : `npm run verify` vert sur `7d2622c` + travaux de Q, lancé avec HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés vers un dossier temporaire retiré ensuite (2 370 tests unitaires et d'intégration
+  réussis, 34 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `657dceb` (coordination, `docs/` seulement).

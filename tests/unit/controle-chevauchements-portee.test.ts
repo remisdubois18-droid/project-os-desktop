@@ -14,7 +14,24 @@ describe('check-overlaps --chantier : portée', () => {
     expect(lower.output).toBe(upper.output);
   });
 
-  it('lettre inconnue : refus explicite', () => {
+  it('lettre inconnue ou partielle : refus explicite', () => {
     expect(() => run(['--chantier', 'zz', '--statique'])).toThrow(/Chantier inconnu : zz/);
+    expect(() => run(['--chantier', 'CO', '--statique'])).toThrow(/Chantier inconnu : CO/);
+    expect(run(['--chantier', 'coord', '--statique']).output).toContain('Portée : chantier COORD');
+  });
+
+  it('le contrôle d’un chantier garde ses constats, quelle que soit la casse (MC24-COORD-1)', () => {
+    const all = run(['--statique']).findings ?? [];
+    const lower = run(['--chantier', 'q', '--statique']).findings ?? [];
+    expect(lower.length).toBeGreaterThan(0);
+    expect(lower).toEqual(run(['--chantier', 'Q', '--statique']).findings);
+    expect(lower.length).toBeLessThanOrEqual(all.length);
+  });
+
+  it('valeur vide : refusée pour toute option, jamais prise pour l’option absente (MC24-COORD-2)', () => {
+    for (const opt of ['--chantier', '--base', '--racine', '--registre']) {
+      expect(() => run([opt, '', '--statique']), opt).toThrow(/Valeur manquante après/);
+      expect(() => run([opt, '  ', '--statique']), opt).toThrow(/Valeur manquante après/);
+    }
   });
 });

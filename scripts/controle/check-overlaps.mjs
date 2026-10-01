@@ -40,7 +40,8 @@ function parseArgs(argv) {
     const a = argv[i];
     const value = () => {
       const v = argv[++i];
-      if (v === undefined) throw new Error(`Valeur manquante après ${a}.`);
+      // Valeur vide refusée : elle était prise pour l'option absente (`--chantier ""` élargissait le contrôle, MC24-COORD-2).
+      if (v === undefined || v.trim() === '') throw new Error(`Valeur manquante après ${a}.`);
       return v;
     };
     if (a === '--chantier') opts.scope = value();
