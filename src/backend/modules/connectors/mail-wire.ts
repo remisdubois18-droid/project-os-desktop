@@ -54,6 +54,8 @@ class Wire {
   private total = 0;
   /** Masquage du mot de passe dans toute ligne du serveur citée, appliqué **avant** de la couper (MC16-M-1). */
   hide: (text: string) => string = (t) => t;
+  /** Secrets de la session (mot de passe, forme `AUTH PLAIN`) : masqués aussi sur une réponse entière (MC17-M-2). */
+  secrets: string[] = [];
 
   constructor(public socket: Socket | TLSSocket) {
     this.attach(socket);
@@ -320,7 +322,7 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
 export async function imapList(s: MailServer, password: string, mailbox: string, limit: number): Promise<{ uidValidity: string; messages: MailHeader[] }> {
   if (/[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide (retour à la ligne) : rien n’a été envoyé.');
   return session(s, 'Serveur IMAP', async (w) => {
-    w.hide = hider(s, password);
+    guard(w, s, password);
     const imap = new Imap(w);
     await imap.greeting();
     if (s.security === 'starttls') {
@@ -376,7 +378,7 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
 /** Test : liaison, identification, ouverture de la boîte en lecture seule ; aucun message lu. */
 export async function imapProbe(s: MailServer, password: string, mailbox: string): Promise<{ count: number }> {
   return session(s, 'Serveur IMAP', async (w) => {
-    w.hide = hider(s, password);
+    guard(w, s, password);
     const imap = new Imap(w);
     await imap.greeting();
     if (s.security === 'starttls') {
@@ -401,18 +403,43 @@ export async function imapProbe(s: MailServer, password: string, mailbox: string
 async function smtpReply(w: Wire): Promise<{ code: number; lines: string[]; quote: string }> {
   const lines: string[] = [];
   let code: number | null = null;
-  let bad: string | null = null;
+  let bad: { index: number; prefix: string } | null = null;
+  // Citation tirée de la réponse **entière** masquée (MC17-M-2) : un mot de passe coupé par le serveur sur deux lignes
+  // est reconnu sur leur texte mis bout à bout, avant tout découpage.
+  const quoteOf = (texts: string[], i: number, prefix = '') => prefix + maskAcross(texts, w.secrets)[i]!;
   for (;;) {
     const l = await w.line();
     // Grammaire de RFC 5321 (§ 4.2) : premier chiffre 2 à 5, deuxième 0 à 5 (MC16-M-4) ; sinon ligne illisible.
     const m = /^([2-5][0-5]\d)([ -]|$)/.exec(l);
-    if (!m) return { code: 0, lines, quote: l };
+    if (!m) return { code: 0, lines, quote: quoteOf([...lines, l], lines.length) };
     lines.push(l.slice(4));
     // Codes mêlés : la citation est la première ligne dont le code diffère (MC16-M-2).
-    if (code !== null && Number(m[1]) !== code && bad === null) bad = l;
+    if (code !== null && Number(m[1]) !== code && bad === null) bad = { index: lines.length - 1, prefix: l.slice(0, 4) };
     code = Number(m[1]);
-    if (m[2] !== '-') return bad === null ? { code, lines, quote: lines[0] ?? '' } : { code: 0, lines, quote: bad };
+    if (m[2] !== '-') {
+      if (bad === null) return { code, lines, quote: lines.length ? quoteOf(lines, 0) : '' };
+      return { code: 0, lines, quote: quoteOf(lines, bad.index, bad.prefix) };
+    }
   }
+}
+
+/**
+ * Masque, sur le texte des lignes mis bout à bout, chaque occurrence entière d'un secret (même coupée entre deux lignes)
+ * et rend les lignes masquées (une suite masquée devient « •••• » dans chaque ligne touchée).
+ */
+function maskAcross(texts: string[], secrets: readonly string[]): string[] {
+  const joined = texts.join('');
+  const cover = new Uint8Array(joined.length);
+  for (const s of secrets) if (s) for (let i = joined.indexOf(s); i >= 0; i = joined.indexOf(s, i + 1)) cover.fill(1, i, i + s.length);
+  let at = 0;
+  return texts.map((t) => {
+    let out = '';
+    for (let k = 0; k < t.length; k++, at++) {
+      if (!cover[at]) out += t[k];
+      else if (k === 0 || !cover[at - 1]) out += '••••';
+    }
+    return out;
+  });
 }
 
 /** Ligne du serveur citée : mot de passe masqué d'abord, puis coupée (MC16-M-1). */
@@ -425,6 +452,12 @@ function hider(s: MailServer, password: string | null): (text: string) => string
   if (!password) return (t) => t;
   const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
   return (t) => scrubSecrets(t, [password, plain]);
+}
+
+/** Masquage de la session : par ligne citée (`hide`) et sur une réponse entière (`secrets`). */
+function guard(w: Wire, s: MailServer, password: string | null): void {
+  w.hide = hider(s, password);
+  w.secrets = password ? [password, Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')] : [];
 }
 
 async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string, quiet = false): Promise<string[]> {
@@ -503,7 +536,7 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
 
 function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
   return session(s, 'Serveur SMTP', async (w) => {
-    w.hide = hider(s, password);
+    guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     if (s.security === 'starttls') {
@@ -543,7 +576,7 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
 /** Test : liaison, présentation, identification ; aucun message envoyé. */
 export async function smtpProbe(s: MailServer, password: string | null): Promise<void> {
   await session(s, 'Serveur SMTP', async (w) => {
-    w.hide = hider(s, password);
+    guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     const ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     if (s.security === 'starttls') {
