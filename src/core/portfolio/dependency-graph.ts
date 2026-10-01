@@ -17,7 +17,8 @@ export function dependencyGraph(overview: DependencyOverview, title: string): Vs
   const several = projects.size > 1;
   const label = (end: DependencyEnd) => {
     // Extrémité masquée (projet que le compte ne lit pas, MC19-K-8) : le seul libellé neutre, sans référence ni projet.
-    if (end.title === MASKED_ITEM_LABEL && end.projectName === MASKED_PROJECT_LABEL) return MASKED_ITEM_LABEL;
+    // Reconnue aussi à sa référence « — » : un vrai objet a toujours une référence `préfixe-numéro` (MC20-COORD-1).
+    if (end.ref === '—' && end.title === MASKED_ITEM_LABEL && end.projectName === MASKED_PROJECT_LABEL) return MASKED_ITEM_LABEL;
     const head = `${oneLine(end.ref)} — `;
     const tail = `${several ? ` (${oneLine(end.projectName)})` : ''}${end.deleted ? ' [supprimé]' : ''}`;
     const room = Math.max(1, VSDX_LIMITS.labelChars - head.length - tail.length);
