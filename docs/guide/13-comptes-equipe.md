@@ -2,13 +2,13 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `cde9ca3`) |
+| Fonction | État (source : `STATUS.md`, commit `96e1642`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : aucun « Rejoindre » réussi à l’écran, fichiers non synchronisés |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; vérifié sous Linux par l’e2e `hosting.spec.ts` (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
-| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; **« Rejoindre une équipe » : seuls les refus sont montrés**, aucun « Rejoindre » réussi à l’écran ; Windows non vérifié |
+| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
 
 ## Mode individuel (par défaut)
 
@@ -57,9 +57,10 @@ sans droit de lecture : aucun projet visible).
 ## Travailler à plusieurs postes — non disponible de bout en bout
 
 > `STATUS.md` décrit UC-42 comme « en développement » : le point sur ce poste (C6) et les assistants d’équipe (C7 (a)
-> à (c)) sont intégrés. **Rejoindre une équipe depuis un autre PC n’est pas prouvé** :
-> le parcours e2e ne montre que des refus, le coffre du poste étant indisponible dans l’environnement de test. Les
-> fichiers (documents, pièces jointes, enregistrements) ne sont pas synchronisés.
+> à (c)) sont intégrés. **Rejoindre une équipe depuis un autre PC n’est pas prouvé de bout en bout** : le parcours
+> e2e ouvre bien l’espace d’équipe rejoint, mais l’enregistrement du jeton et l’inscription du poste échouent, le coffre
+> du poste étant indisponible dans l’environnement de test. Les fichiers (documents, pièces jointes, enregistrements)
+> ne sont pas synchronisés.
 
 ### Héberger le point sur ce poste
 
@@ -88,10 +89,18 @@ Section **Mise en place de l’équipe** : un assistant en étapes.
 
 ![Jeton d’un compte, affiché une seule fois](images/team-setup-02-jeton.webp)
 
-L’onglet **Rejoindre une équipe** demande l’adresse du point, le jeton du compte et un dossier vide. Il n’est
-accessible que depuis un espace déjà ouvert. Seuls ses refus (jeton trop court, dossier non vide) sont vérifiés.
+**Rejoindre une équipe** demande l’adresse du point, le jeton du compte et un dossier vide. Il est proposé dans
+l’assistant (onglet **Rejoindre une équipe**) et sur l’**accueil**, sans espace ouvert. Les refus sont expliqués
+(jeton trop court ou révoqué, dossier non vide).
 
 ![Rejoindre : refus d’un dossier non vide](images/team-setup-03-rejoindre.webp)
+
+Avec un jeton valide, l’espace d’équipe est téléchargé depuis le point, restauré et ouvert. Dans l’environnement de
+test, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
+l’application le dit (notifications « Rejoindre une équipe »). Aucun compte n’étant choisi sur ce poste, les
+opérations sont refusées tant que vous n’avez pas choisi votre compte dans **Membres et rôles**.
+
+![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre](images/team-setup-04-rejoint-depuis-accueil.webp)
 
 ### Point de synchronisation
 
