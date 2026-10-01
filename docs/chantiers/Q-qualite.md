@@ -374,3 +374,12 @@
   `npm_config_cache` redirigés vers un dossier temporaire retiré ensuite (2 370 tests unitaires et d'intégration
   réussis, 34 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `657dceb` (coordination, `docs/` seulement).
+- 2026-10-01T21:30Z : **LIV-20261001-2130-Q reçu** (revue MC24-Q : levée). Assemblage `c194e8b1` fusionné.
+- 2026-10-01T21:34Z : passage 18 (compte rendu écrit à cette heure) : MC24-Q-1 (dossier du lanceur à chemin court
+  `/tmp/pos-q-XXXXXX` ; refus avec message si le chemin du socket du trousseau risque d'être coupé) ; MC24-Q-2 (partie
+  interne refusée sans le dossier du lanceur ; `secret-tool.err` dans ce dossier ; essai avec `POS_QA_TROUSSEAU=1`
+  posé : refus, rien écrit à la racine). Vérifié sur `c194e8b` : suite Q complète avec trousseau, 31 tests conformes
+  dont 1 échec attendu (QA-04), 168 s ; aucun dossier ni socket laissé dans `/tmp`.
+- 2026-10-01T21:45Z : avant poussée : `npm run verify` vert sur `c194e8b` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 373 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `4de4d807` (coordination).
