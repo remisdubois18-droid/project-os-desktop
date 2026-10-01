@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `6221106`) |
+| Fonction | État (source : `STATUS.md`, commit `dc65187`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -40,7 +40,8 @@ Lors des synchronisations suivantes, l’analyse présente :
 ![Analyse avec conflit](images/j02-analyse-conflit.webp)
 
 Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ». Un tableur d’échange
-de plus de 500 colonnes est refusé avec un message (EC-58).
+de plus de 500 colonnes, ou un tableur d’échange CSV de plus de 100 000 lignes, est refusé avec un message (EC-58) ;
+un classeur XLSX trop long est encore lu en entier avant le refus (limite écrite dans `STATUS.md`, UC-39).
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
@@ -78,8 +79,8 @@ l’application sans confirmation de certains changements ; les créations d’o
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
 > simulés** : aucun vrai serveur. Le chiffrement TLS est exigé par l’application, mais n’a jamais été essayé avec un vrai
 > serveur ; pas d’OAuth, pas de pièces jointes. Un mot de passe renvoyé par le serveur est masqué dans les messages
-> d’erreur (MC16-M-1 levé) ; réserve écrite dans `STATUS.md` (MC17-M-2) : un mot de passe de 3 caractères, ou coupé
-> par le serveur sur deux lignes, peut ne pas être masqué. Ne la considérez pas comme fonctionnelle avec votre messagerie.
+> d’erreur (MC16-M-1 levé) ; un mot de passe de moins de 4 caractères est refusé au réglage. `STATUS.md` garde le
+> mineur MC17-M-2 : « mot de passe de 3 caractères jamais masqué ; mot de passe coupé par le serveur sur deux lignes ». Ne la considérez pas comme fonctionnelle avec votre messagerie.
 
 Section **Connecteurs**, région **Messagerie** : **Nouveau compte de messagerie** (nom du compte, serveur et port IMAP,
 sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
