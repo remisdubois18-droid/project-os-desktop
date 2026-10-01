@@ -21,8 +21,8 @@ describe('check-overlaps --chantier : portée', () => {
   });
 
   it('le contrôle d’un chantier garde ses constats, quelle que soit la casse (MC24-COORD-1)', () => {
-    const all = run(['--statique']).findings;
-    const lower = run(['--chantier', 'q', '--statique']).findings;
+    const all = run(['--statique']).findings ?? [];
+    const lower = run(['--chantier', 'q', '--statique']).findings ?? [];
     expect(lower.length).toBeGreaterThan(0);
     expect(lower).toEqual(run(['--chantier', 'Q', '--statique']).findings);
     expect(lower.length).toBeLessThanOrEqual(all.length);
