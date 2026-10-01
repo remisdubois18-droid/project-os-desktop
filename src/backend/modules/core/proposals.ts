@@ -430,11 +430,11 @@ export class ProposalService {
    * est rendu (`previous`) pour que K le présente. Idempotent sur l'opération du point (`decision_operation`) : un
    * second appel avec la même opération ne change rien (`changed: false`). Décision du point **de même statut** qu'une
    * décision locale déjà prise (autre opération, MC18-R-2, règle de la coordination, choix réversible) : rien n'est
-   * remplacé (objet résultat, auteur, date et note locaux gardés, aucune ligne d'historique), seule l'opération du point
-   * est inscrite (`decision_operation`) ; `changed: false`. **À appeler** par la synchronisation de K
-   * (`alignReceivedDecision`, `src/backend/modules/sync/service.ts`) dans son opération de réception, où la transaction
-   * suivra le même crochet de capture que les écritures de réception de K (aucun renvoi au point) ; branchement non
-   * fait à ce jour (MC18-R-8).
+   * remplacé (objet résultat, auteur, date et note locaux gardés, aucune ligne d'historique) ; seule l'opération du point
+   * est inscrite (`decision_operation`), et seulement si la proposition n'en porte aucune et que la décision locale ne
+   * vient pas d'une politique (MC19-R-2) ; `changed: false`. Appelée par la synchronisation de K (`alignReceivedDecision`,
+   * `src/backend/modules/sync/service.ts`) dans son opération de réception, où la transaction suit le même crochet de
+   * capture que les écritures de réception de K (aucun renvoi au point) (MC19-R-5).
    */
   recordReplicatedDecision(params: ReplicatedDecision): ReplicatedDecisionResult {
     return this.s.tx(() => {
@@ -445,7 +445,11 @@ export class ProposalService {
         return { proposal: this.get(row.id), previous, changed: false };
       }
       if (row.status === params.status) {
-        this.s.db.run('UPDATE proposals SET decision_operation = ? WHERE id = ?', params.pointOperationId, row.id);
+        // MC19-R-2 : une opération déjà portée (du point, ou d'une politique) ou une décision de politique n'est jamais
+        // écrasée (les écritures d'une exécution d'extension se comptent par `decision_operation`).
+        if (row.decision_operation === null && row.decision_mode !== 'policy') {
+          this.s.db.run('UPDATE proposals SET decision_operation = ? WHERE id = ?', params.pointOperationId, row.id);
+        }
         return { proposal: this.get(row.id), previous, changed: false };
       }
       const mode: ProposalDecisionMode = params.decisionMode ?? 'human';
