@@ -30,8 +30,9 @@ export interface CsvParseResult {
   /** Avec l'option `maxRecords` seulement : la lecture s'est arrêtée à la borne alors que du texte restait (EC-58). */
   truncated?: true;
   /**
-   * Feuille XLSX seulement (`readSheet` avec `maxRows`), avec `truncated` : seules des lignes sans valeur (mises en forme,
-   * cellules vides stylées) suivent la coupe ; l'appelant peut alors lire le tableau comme complet (MC19-R-1).
+   * Avec `truncated` : seules des lignes sans valeur suivent la coupe ; l'appelant peut alors lire le tableau comme
+   * complet. Feuille XLSX (`readSheet` avec `maxRows` : lignes mises en forme, cellules vides stylées, MC19-R-1) ou CSV
+   * (`parseCsv` avec `maxRecords` : blancs, séparateurs, fins de ligne, champs entre guillemets blancs, MC20-R-1).
    */
   blankTail?: true;
 }
@@ -122,7 +123,9 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
       recordStart = i;
       line++;
       recordLine = line;
-      if (opts.maxRecords !== undefined && records.length >= opts.maxRecords && i < n) return { records, issues, truncated: true };
+      if (opts.maxRecords !== undefined && records.length >= opts.maxRecords && i < n) {
+        return { records, issues, truncated: true, ...(blankRest(text, i, delimiter) ? { blankTail: true as const } : {}) };
+      }
       continue;
     }
     // Caractère après un guillemet fermant (ex. `"abc"def`) : conservé tel quel, comme le font les tableurs.
@@ -135,6 +138,38 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
   }
   if (cell !== '' || cells.length > 0 || wasQuoted) endRecord('');
   return { records, issues };
+}
+
+/**
+ * Reste du texte, après une coupe de `parseCsv` (début d'enregistrement), sans aucune valeur : seulement des blancs, des
+ * séparateurs, des fins de ligne (CR, LF, CRLF) et des champs entre guillemets blancs (MC20-R-1). Mêmes règles que la
+ * lecture : un guillemet doublé (valeur `"`), un caractère non blanc après un guillemet fermant ou un guillemet jamais
+ * refermé comptent comme une valeur. Un seul passage, arrêté à la première valeur ; rien n'est gardé en mémoire.
+ */
+function blankRest(text: string, from: number, delimiter: ImportDelimiter): boolean {
+  let quoted = false; // à l'intérieur d'un champ entre guillemets
+  let closed = false; // le champ courant a été fermé par un guillemet
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        // Fermant, ou premier d'un guillemet doublé : le second suit alors un guillemet fermant, c'est une valeur.
+        quoted = false;
+        closed = true;
+      } else if (!BLANK_CHAR.test(ch)) return false;
+      continue;
+    }
+    if (ch === delimiter || ch === '\r' || ch === '\n') {
+      closed = false;
+      continue;
+    }
+    if (ch === '"' && !closed) {
+      quoted = true;
+      continue;
+    }
+    if (!BLANK_CHAR.test(ch)) return false;
+  }
+  return !quoted;
 }
 
 /** Enregistrement vide : aucune cellule non blanche. */

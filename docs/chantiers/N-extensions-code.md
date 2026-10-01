@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-01T15:04Z — LIV-20261001-1500-N reçu (`20825d9` fusionnée ; MC19 levée, aucune relance ; parcours Electron avec `HOME`, `XDG_*` dont `XDG_RUNTIME_DIR` et `npm_config_cache` redirigés)
+- Vérifié : `npm run verify` fini à 15:12:44Z, sortie 0 (2331 réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré) ; non root 2 réussis (15:13:29Z) ; `check-overlaps --chantier N` (15:13:36Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*`.
+
 ### 2026-10-01T13:28Z — LIV-20261001-1330-N reçu (`dc65187` fusionnée ; MC18 levée ; MC18-N-2)
 
 ### 2026-10-01T11:50Z — LIV-20261001-1200-N reçu (`6221106` fusionnée ; EC-46 fermé ; MC17-S-2)

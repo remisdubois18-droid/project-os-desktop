@@ -7,7 +7,7 @@
  * Limite écrite : dans l'Electron du conteneur Linux, le coffre du poste est indisponible ; l'enregistrement du jeton de
  * ce poste, l'inscription et un « Rejoindre » complet ne sont donc pas exercés ici (non vérifiés sous Windows).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -17,6 +17,11 @@ import { launch, sandbox, shot } from './app';
 const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 const step = (page: Page, n: number) => page.getByRole('region', { name: new RegExp(`^Étape ${n} :`) });
+
+/** Presse-papiers et, sous Linux, sélection primaire (MC17-P8-1, MC19-P-3), lus par le processus principal. */
+const readClip = (app: ElectronApplication, which: 'clipboard' | 'selection') =>
+  app.evaluate(async ({ clipboard }, w: 'clipboard' | 'selection') => ((w === 'selection' ? clipboard.selection : clipboard)?.readText() ?? null), which);
+const linux = process.platform === 'linux';
 
 const children: ChildProcess[] = [];
 test.afterAll(() => {
@@ -143,11 +148,13 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await expect(page.getByTestId('team-clipboard-note')).toContainText('son historique peut le garder');
   await dialog.getByRole('button', { name: 'Copier le jeton' }).click();
   await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié : il sera effacé du presse-papiers dans');
-  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(bobToken);
+  expect(await readClip(app, 'clipboard')).toBe(bobToken);
+  if (linux) expect(await readClip(app, 'selection')).toBe(bobToken);
   await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
   await expect(page.getByTestId('issued-token')).toHaveCount(0);
   await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le jeton copié a été effacé du presse-papiers.');
-  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('');
+  expect(await readClip(app, 'clipboard')).toBe('');
+  if (linux) expect(await readClip(app, 'selection')).toBe('');
   await expect(page.locator('body')).not.toContainText(bobToken);
 
   // Révocation (C7 (c), P-1) : confirmation, puis le point refuse le jeton révoqué (vérifié par le point lui-même).
@@ -162,6 +169,25 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await tokens.getByRole('button', { name: 'Révoquer le jeton de Bob' }).click();
   await page.getByRole('dialog', { name: 'Révoquer le jeton de Bob' }).getByRole('button', { name: 'Révoquer le jeton' }).click();
   await expect(page.getByTestId('team-revoked')).toContainText('Aucun jeton actif pour Bob');
+  // Fermetures de la fenêtre du jeton autres que le bouton (MC19-P-1) : Échap, croix, fond ; chaque fois, le jeton
+  // encore copié est effacé (presse-papiers et sélection primaire). Jetons du compte de ce poste (Bob reste inchangé).
+  const closings: [string, () => Promise<void>][] = [
+    ['Échap', () => page.keyboard.press('Escape')],
+    ['croix', () => page.getByRole('dialog', { name: 'Jeton du compte Camille Test' }).getByRole('button', { name: 'Fermer' }).click()],
+    ['fond', () => page.locator('.modal-backdrop').click({ position: { x: 5, y: 5 } })],
+  ];
+  for (const [how, close] of closings) {
+    await tokens.getByRole('button', { name: 'Émettre le jeton de Camille Test' }).click();
+    const own = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+    await page.getByRole('dialog', { name: 'Jeton du compte Camille Test' }).getByRole('button', { name: 'Copier le jeton' }).click();
+    await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié');
+    expect(await readClip(app, 'clipboard'), how).toBe(own);
+    await close();
+    await expect(page.getByTestId('issued-token'), how).toHaveCount(0);
+    await expect(page.getByTestId('team-clipboard-cleared'), how).toHaveText('Le jeton copié a été effacé du presse-papiers.');
+    expect(await readClip(app, 'clipboard'), how).toBe('');
+    if (linux) expect(await readClip(app, 'selection'), how).toBe('');
+  }
   // Nouveau jeton pour la suite (« Rejoindre »).
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const bobToken2 = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
@@ -171,7 +197,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await app.evaluate(({ clipboard }) => clipboard.writeText('autre contenu'));
   await page.getByRole('dialog', { name: 'Jeton du compte Bob' }).getByRole('button', { name: 'J’ai remis le jeton' }).click();
   await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le presse-papiers ne contenait plus le jeton copié : rien n’a été effacé.');
-  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('autre contenu');
+  expect(await readClip(app, 'clipboard')).toBe('autre contenu');
 
   // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);

@@ -30,8 +30,8 @@ const refuse = (why) => {
 const SAFE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 // Noms que Windows normalise ou réserve (MC17-O-4) : point final, nom fait de points, noms de périphériques avec ou
 // sans extension.
-// `COM0` et `LPT0` compris (MC18-O-4 ; choix réversible, à revoir : la page de Microsoft n'a pas pu être relue ici,
-// réseau refusé ; refuser un nom de plus est sans coût).
+// `COM0` et `LPT0` refusés **par prudence** (MC18-O-4, MC19-O-1 : absents de la liste de Microsoft lue par la revue
+// MC19 le 2026-10-01, `MicrosoftDocs/win32` à `e103fa4` ; refuser deux noms de plus est sans coût ; choix réversible).
 const WINDOWS_UNSAFE = /(^\.+$)|(\.$)|^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const safeName = (n) => SAFE.test(n) && !WINDOWS_UNSAFE.test(n) && Buffer.byteLength(n) <= 255;
 const kind = (p) => {
@@ -59,6 +59,7 @@ if (m) {
   // `dist` : vrai dossier du dépôt, jamais un lien (MC16-O-2) ; créé s'il est absent.
   const distKind = kind(join(repo, 'dist'));
   if (distKind === 'link' || distKind === 'other') refuse('dist doit être un vrai dossier du dépôt, jamais un lien ni un fichier');
+  // Créé s'il est absent ; laissé (vide) si la construction échoue : dist/ est partagé avec scripts/build.mjs (MC19-O-3).
   if (distKind === 'absent') mkdirSync(join(repo, 'dist'));
   if (realpathSync.native(join(repo, 'dist')) !== join(repo, 'dist')) refuse('dist doit être un vrai dossier du dépôt');
   target = join(repo, 'dist', m[1]);
