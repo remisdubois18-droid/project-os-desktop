@@ -3,7 +3,9 @@
  * implémentation) ; ajoute seulement la création d'un espace, l'appel du pont et les dialogues natifs simulés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { join } from 'node:path';
+import { build } from 'esbuild';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, type Sandbox } from '../e2e/app';
 
@@ -74,7 +76,6 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
  */
 export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close: () => Promise<void> }> {
   const { spawn } = await import('node:child_process');
-  const { resolve } = await import('node:path');
   const { chromium } = await import('@playwright/test');
   const electronPath = (await import('electron')).default as unknown as string;
   const proc = spawn(electronPath, ['--no-sandbox', '--remote-debugging-port=0', resolve('dist/main/main.js')], {
@@ -108,3 +109,44 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
     },
   };
 }
+
+/** Jeton d'amorçage jetable du point de synchronisation des parcours de Q (aucun secret réel). */
+export const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
+
+/**
+ * Point de synchronisation réel : construit par esbuild depuis `src/backend/sync-server/main.ts` (sources jamais
+ * modifiées), lancé en processus séparé sur la boucle locale, dossier `dir`, état initial = archive de sauvegarde.
+ */
+export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[] }> {
+  const entry = join(dir, 'point.cjs');
+  await build({
+    entryPoints: [resolve('src/backend/sync-server/main.ts')],
+    outfile: entry,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    logLevel: 'error',
+  });
+  const log: string[] = [];
+  const proc = spawn(process.execPath, [entry], {
+    env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: '0', POS_SYNC_DATA: join(dir, 'donnees'), POS_SYNC_ARCHIVE: archive },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const port = await new Promise<number>((res, rej) => {
+    const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
+    proc.stdout!.on('data', (b: Buffer) => {
+      log.push(b.toString());
+      const m = /LISTENING (\d+)/.exec(log.join(''));
+      if (m) {
+        clearTimeout(t);
+        res(Number(m[1]));
+      }
+    });
+    proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
+    proc.on('exit', (code) => rej(new Error(`point arrêté (${code}) : ${log.join('')}`)));
+  });
+  return { proc, url: `http://127.0.0.1:${port}`, log };
+}
+
