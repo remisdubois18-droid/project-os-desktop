@@ -90,7 +90,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Historique des réponses : aucune
 
 ### P-4 — `sync.revokeAccountToken` rend toujours `revoked: true`
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit e9f569c — 2026-09-30T18:49Z
@@ -100,7 +100,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) K lit le corps de la réponse du point ; (2) rien (message toujours « révoqué »).
 - Bloqué : rien (la révocation elle-même fonctionne : le point refuse le jeton ensuite, vérifié par l'e2e).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : corrigé par K (`service.ts` lit la réponse du point, MC11-P-3), présent dans `b44cce0` ; e2e de P rétabli (seconde révocation : « Aucun jeton actif pour Bob »)
 - Historique des réponses : aucune
 
 ### P-8 — Presse-papiers refusé par le shell : méthode `shell.*` pour copier et effacer un secret ?
@@ -254,3 +254,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   fichiers réussis, 1 ignoré ; 2 157 tests réussis, 29 ignorés ; e2e 89 réussis, 1 ignoré) ;
   `check-overlaps --chantier P` (après `git fetch --all --prune`) : 0 bloquant ; 3 « à examiner » inchangés.
   **Reste** : P-4 et P-9 (K), P-8 (coordination) ; Windows non vérifié ; inscription non exercée (coffre).
+- 2026-10-01T00:28Z : **LIV-20261001-0045-P reçu** (déclencheur à 00:19:58Z) ; assemblage `b44cce0` fusionné (avance rapide, 00:20Z).
+  **Fait** : P-4 corrigé par K constaté dans `b44cce0` (`revokeAccountToken` lit la réponse du point) ; e2e rétabli :
+  seconde révocation → « Aucun jeton actif pour Bob » ; P-4 passée à « traitée ». P-9 non corrigé à `b44cce0`
+  (`s.setToken` hors du bloc qui complète le message, `sync/index.ts:263`) : MC12-P-2 attend toujours.
+  **Vérifié** : e2e `team-setup.spec.ts` réussi ; `npm run verify` terminé à 00:28Z : **vert** (2 176 tests réussis,
+  29 ignorés ; e2e 89 réussis, 1 ignoré) ; `check-overlaps --chantier P` : 0 bloquant, 3 « à examiner » inchangés.
+  **Reste** : P-8 (coordination), P-9 (K) ; à la recette Windows : champ du jeton de l'étape 5 actif, enregistrement du
+  jeton et inscription (MC13-P-1).
