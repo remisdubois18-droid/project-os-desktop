@@ -367,7 +367,17 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
   if (c.kind === 'transition-invalid') {
     // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné si le workflow le permet.
     const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
-    if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) await localWrite('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
+    if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) {
+      try {
+        await localWrite('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
+      } catch (e) {
+        // Retour au statut du point interdit par le workflow (MC16-K-4) : limite écrite ; seul « prendre acte » reste.
+        if (PosError.is(e) && e.code === 'TRANSITION_BLOCKED') {
+          throw new PosError('VALIDATION', `Le workflow ne permet pas de revenir ici au statut du point (« ${theirs} ») : prenez acte (le statut de ce poste y reste, non synchronisé). ${e.message}`);
+        }
+        throw e;
+      }
+    }
     return;
   }
   // Objet présent d'un seul côté (création acceptée ici seulement, MC15-K-2) : « garder celle du point » le retire ici
