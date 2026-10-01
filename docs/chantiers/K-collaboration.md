@@ -1246,6 +1246,20 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   plus récent du point) n'est pas remplacée par celle d'une opération reçue ; le message est complété, jamais perdu ; un
   nouveau conflit ne cite que ses clés ; à l'arbitrage, seuls les conflits du compte qui arbitre et ceux sans compte
   sont clos avec lui.
+- **Refus reformulé (MC16-K-1)** : seul un refus `CONFLICT` d'une acceptation ou d'un rejet d'une proposition
+  **réellement déjà décidée au point** reçoit le message « Proposition déjà décidée au point… » ; tout autre refus (droit
+  retiré `FORBIDDEN`, transition bloquée, proposition périmée encore en attente) garde son code et son message exacts.
+- **Retour au statut du point interdit par le workflow (MC16-K-4)** : limite écrite — « garder celle du point » échoue
+  avec un message exact (« Le workflow ne permet pas de revenir ici au statut du point… ») ; seul « prendre acte » reste.
+- **Objets du point absents d'un poste (MC16-K-8)** : dits à chaque synchronisation tant qu'ils manquent (« N objet(s) du
+  point absent(s) de ce poste »), même après « prendre acte » ; à terme, recopier l'objet du point (non fait).
+- **Écriture directe dans `events` (MC16-K-5, choix provisoire de la coordination)** : `session.record()` n'est pas
+  employé dans `alignReceivedDecision` parce qu'il exige le contexte d'un appel en cours et prévient les écouteurs de la
+  session (crochet de capture, notifications) [H] : l'événement d'une décision **reçue** du point pourrait être capté
+  comme écriture de ce poste (sous l'opération `sync.syncNow`, méthode du poste dont le journal est effacé à la fin de
+  l'appel) sans garantie établie ; l'écriture directe garantit qu'il n'est jamais renvoyé au point. Ce que cela change :
+  aucun écouteur n'est prévenu de cette décision (rafraîchissement d'un écran ouvert à la prochaine lecture). À reprendre
+  dans la méthode du noyau de R (K-15).
 - **Version du protocole (MC15-K-7)** : `project-os-sync/1` inchangé ; un conflit d'une sorte inconnue du poste est
   ignoré à l'analyse (refus et message gardés au journal), jamais une erreur qui interromprait la synchronisation.
   Choix réversible, à revoir (postes et point supposés de même version ; sinon version du protocole à augmenter).
@@ -2758,7 +2772,9 @@ hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 module
   point pour un refus de décision (« Proposition déjà décidée au point … ») ; message complété au regroupement ; un
   nouveau conflit ne cite que ses clés.
 - **MC15-K-6** : rejeu impossible après remise en attente : décision du point enregistrée (« acceptée », sans objet
-  résultat pour une création), jamais laissée « en attente ». Non testé (aucun scénario reproductible) [H].
+  résultat pour une création), jamais laissée « en attente ». *(Correction du 2026-10-01, revue MC16 : « non testé »
+  était inexact — la branche est exercée pour une modification par le test « MC15-K-4, MC15-K-5 » (mutation MC16-M8
+  détectée) ; pour une création, l'essai K6 du relecteur la reproduit.)*
 - **MC15-K-7** : conflit d'une sorte inconnue ignoré à l'analyse (`tolerantConflict`, test unitaire) ; protocole
   `project-os-sync/1` inchangé (choix réversible, à revoir).
 - **MC15-K-8** : arbitrage limité aux conflits du compte qui arbitre et à ceux sans compte (test) ;
@@ -2780,3 +2796,39 @@ de nouveau l'espace le fait venir). Écriture directe dans `proposals` et `event
 exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T09:47Z — LIV-20261001-0910-K reçu (intégré dans `79f6d36`, levée sous réserves ; réponse MC16-K-5 ; relance LK12 : MC16-K-1 à K-8)
+
+### 2026-10-01T10:06Z — LIV-20261001-0910-K : compte rendu (relance LK12)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC16-K-1 (réserve, régression de LK11)** : la reformulation « Proposition déjà décidée au point… » (code `CONFLICT`)
+  ne s'applique plus qu'à un refus `CONFLICT` d'une proposition réellement décidée au point (`decidedProposalConflict`,
+  séparé de `conflictOfRefusal`). Tests : FB1 (droit retiré : `FORBIDDEN`, message « n'a pas la permission »),
+  proposition périmée encore en attente (message « périmée » gardé), transition bloquée et droit retiré jamais
+  reformulés (niveau de l'autorité).
+- **MC16-K-2** : texte ajouté au regroupement composé avec la valeur gardée (QA07r : « Titre A2 », jamais l'ancienne).
+- **MC16-K-3** : carte d'un objet présent d'un seul côté titrée « objet présent d'un seul côté » (sans changer le contrat).
+- **MC16-K-4** : limite écrite et message exact quand le workflow interdit le retour au statut du point ; « prendre
+  acte » possible (test RJ2t-wf).
+- **MC16-K-5** : raison de l'écriture directe dans `events` écrite à l'ADR-K9 (crochet de capture et écouteurs) ;
+  `session.record()` non employé.
+- **MC16-K-6** : T3b vérifie aussi le refus au point (message, conflit mémorisé) et le message composé sur le poste.
+- **MC16-K-7** : seule une sorte **inconnue** est écartée ; un conflit d'une sorte connue mais mal formé reste une erreur
+  d'analyse (test unitaire) ; hypothèse « même version » écrite au protocole.
+- **MC16-K-8** : objets du point absents d'un poste dits à chaque synchronisation tant qu'ils manquent (T3e, après
+  « prendre acte »).
+- **Fiche** : « non testé » corrigé pour MC15-K-6 ; MC16-K-1 mentionné à l'ADR-K9.
+
+**Mutations (LK12, `$SP/mut-lk12.py`)** : 8 sur 8 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (09:55Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` (09:55Z → 10:05Z) :
+**exit 0** ; vitest **197 fichiers réussis, 1 ignoré ; 2232 tests réussis, 29 ignorés** ; Playwright **91 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/core/sync/protocol.ts`, `tests/integration/sync-conflicts.test.ts`,
+`tests/unit/sync-conflicts.test.ts`, cette fiche. Aucune migration.
+
+**Reste, limites** : objet du point absent d'un poste : dit, non recopié ; retour de statut interdit par le workflow :
+« prendre acte » seulement ; écriture directe dans `proposals` et `events` (K-15, provisoire) ; EC-56 (K-16) ; K-14
+ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ;
+C5 modules en attente du lot de contrat.
