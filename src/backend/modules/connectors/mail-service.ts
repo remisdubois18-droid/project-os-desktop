@@ -22,7 +22,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+import { OUTCOME_UNKNOWN, buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
 
 export const MAIL_ENTITY = 'mail_account';
 /**
@@ -312,10 +312,15 @@ export class MailService {
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
     if (RESERVED.has(p.fingerprint)) throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
     RESERVED.add(p.fingerprint);
+    let release = true;
     try {
       return await this.sendReserved(p, preview);
+    } catch (e) {
+      // Issue inconnue (le serveur a pu remettre le message) : l'accord reste consommé (MC13-M-1).
+      if (PosError.is(e) && e.message.startsWith(OUTCOME_UNKNOWN)) release = false;
+      throw e;
     } finally {
-      RESERVED.delete(p.fingerprint);
+      if (release) RESERVED.delete(p.fingerprint);
     }
   }
 
@@ -325,8 +330,9 @@ export class MailService {
     // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
     const bodySha = sha256(new TextEncoder().encode(p.body));
     const already = this.s.db.get(
-      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND outcome = 'sent' AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
+      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
       r.id,
+      `${OUTCOME_UNKNOWN}%`,
       bodySha,
       JSON.stringify(mail.to),
       mail.subject,
