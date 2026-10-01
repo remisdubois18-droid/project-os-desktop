@@ -546,3 +546,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   des pièces) verts. **MC14-R-2** : R-8 passée à « répondue ». **MC14-R-3** (information) : l'écran déduit toujours le
   refus ; exposer `refused` dans `ImportPreview` relève du contrat (coordination), non demandé.
 - 2026-10-01T01:43Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2195 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
+- 2026-10-01T01:43Z — **check-overlaps après poussée** sur la tête distante `a8622fc` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
