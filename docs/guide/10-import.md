@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `96e1642`) |
+| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
 |---|---|
 | Import CSV (UTF-8, Windows-1252 ; séparateur détecté) et XLSX à feuille simple | Vérifié sous Linux (e2e `imports.spec.ts`) |
 | Import CSV en UTF-16 | UTF-16 avec marque d’ordre (BOM, « Texte Unicode » d’Excel), petit- ou gros-boutiste : lu ; UTF-16 sans marque : lu quand son motif d’octets est net ; motif ambigu : refusé, avec le conseil d’enregistrer en CSV UTF-8. Prouvé par des tests unitaires et d’intégration (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`), **pas par un parcours e2e**. La limite affichée par l’écran « Formats pris en charge » est corrigée (QA-03, `f8de8b3`) |
@@ -10,6 +10,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Mise à jour d’un projet existant, rapprochement, annulation d’un lot | Vérifié sous Linux |
 | Import de documents existants d’un dossier | Vérifié sous Linux |
 | Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
+| Limites de taille (EC-57, EC-58, relance MC15 de R) | CSV lu en temps linéaire ; tableau de plus de 1 000 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; **limite connue** : un CSV de plusieurs millions de lignes, sous la limite de 10 Mo, peut encore figer puis arrêter l’application (MC16-EC58-1, correction à venir) |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « formats du lot R6 intégrés (Linux) » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
 ## Importer un tableau de suivi
