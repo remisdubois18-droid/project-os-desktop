@@ -7,6 +7,7 @@ import type { SaveTarget } from '../core/contracts/api/shell';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { isWithinDirectory } from '../backend/util/paths';
+import type { SecretClipboard } from './secret-clipboard';
 
 
 /** Partie de `dialog` utilisée : remplaçable dans les tests. */
@@ -58,6 +59,7 @@ export async function chooseSaveTarget(
 export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
   getWorkspaceDir: () => string | null,
+  secretClipboard: SecretClipboard,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   return {
@@ -94,5 +96,7 @@ export function createShellHandlers(
       shell.showItemInFolder(resolve(p.path));
       return null;
     },
+    'shell.copySecret': (p) => secretClipboard.copy(p.text),
+    'shell.clearCopiedSecret': async () => ({ cleared: await secretClipboard.clearIfOwned() }),
   };
 }

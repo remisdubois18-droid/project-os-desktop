@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
@@ -11,6 +11,7 @@ import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { createShellHandlers } from './shell-handlers';
+import { SecretClipboard } from './secret-clipboard';
 
 const APP_NAME = 'Project OS';
 const DEV_URL = process.env.PROJECT_OS_DEV_URL;
@@ -25,6 +26,8 @@ let mainWindow: BrowserWindow | null = null;
 let backend: BackendApp | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
 let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
+/** Secret copié dans le presse-papiers du poste (`shell.copySecret`, P-8) : effacé s'il y est encore. */
+const secretClipboard = new SecretClipboard(clipboard);
 
 function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
@@ -174,6 +177,7 @@ if (!app.requestSingleInstanceLock()) {
       createShellHandlers(
         () => mainWindow,
         () => b.currentSession?.info.directory ?? null,
+        secretClipboard,
       ),
       { override: true },
     );
@@ -199,6 +203,16 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (event) => {
+    // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone,
+    // attendue avant de quitter ; une seule fois).
+    if (secretClipboard.holdsSecret) {
+      event.preventDefault();
+      void secretClipboard
+        .clearIfOwned()
+        .catch(() => false)
+        .finally(() => app.quit());
+      return;
+    }
     extensionHost?.dispose();
     const b = backend;
     if (!b) return;

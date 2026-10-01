@@ -20,5 +20,7 @@ export const shellModule: BackendModule = {
     'shell.chooseSaveTarget': unsupported,
     'shell.openPath': unsupported,
     'shell.showItemInFolder': unsupported,
+    'shell.copySecret': unsupported,
+    'shell.clearCopiedSecret': unsupported,
   }),
 };
