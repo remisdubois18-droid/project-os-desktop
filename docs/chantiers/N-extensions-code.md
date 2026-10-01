@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-01T13:28Z — LIV-20261001-1330-N reçu (`dc65187` fusionnée ; MC18 levée ; MC18-N-2)
+
 ### 2026-10-01T11:50Z — LIV-20261001-1200-N reçu (`6221106` fusionnée ; EC-46 fermé ; MC17-S-2)
 
 ### 2026-10-01T09:59Z — LIV-20261001-0910-N reçu (`79f6d36` fusionnée ; N-12 répondue, EC-46, MC11-N-4)
@@ -2201,6 +2203,21 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 12:00:09Z, sortie 0 (2268 tests réussis, 30 ignorés ; 93 e2e réussis,
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (12:00:54Z) ; `check-overlaps --chantier N`
   (12:00:58Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
+  partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de la revue MC18 (LIV-20261001-1330-N) — 2026-10-01
+
+- **MC18-N-2** : la préparation de `tests/e2e/extensions-applied.spec.ts` passe par `testEnv().makeApp(...)`
+  (`tests/helpers/backend.ts`) avec `settingsDir` et `defaultWorkspacesDir` dans le bac à sable `s` du parcours ;
+  `env.cleanup()` remplace `backend.dispose()` (et retire le dossier `pos-test-` du helper). Plus aucun
+  `new BackendApp` dans `tests/e2e`.
+- **Commun 6** : parcours Electron de N lancés avec `HOME` et `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
+  `XDG_STATE_HOME` redirigés vers un dossier temporaire de la session (`npm run verify` compris) ; le parcours non root
+  garde le compte `tester` et le dossier temporaire de `run-e2e.mjs`.
+- **MC18-N-1** : pour S (image et légende du guide).
+- **Vérifié** : `npm run verify` fini à 13:36:52Z, sortie 0 (2311 tests réussis, 30 ignorés ; 94 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (13:37:36Z) ; `check-overlaps --chantier N`
+  (13:37:43Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
   partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
