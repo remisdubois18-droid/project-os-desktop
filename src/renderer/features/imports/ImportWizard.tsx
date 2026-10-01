@@ -266,8 +266,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         <section className="imports-card" aria-labelledby="imports-done-title">
           <h2 id="imports-done-title">4. Compte rendu</h2>
           <p role="status" className="imports-done">
-            Import terminé : {result.counts.created} créé(s), {result.counts.updated} mis à jour, {result.counts.unchanged} inchangé(s), {result.counts.skipped} ignoré(s),{' '}
-            {result.counts.error} en erreur.
+            Import terminé : {fr(result.counts.created)} créé(s), {fr(result.counts.updated)} mis à jour, {fr(result.counts.unchanged)} inchangé(s), {fr(result.counts.skipped)} ignoré(s),{' '}
+            {fr(result.counts.error)} en erreur.
           </p>
           <BatchReport batch={result} />
           <div className="imports-actions">
