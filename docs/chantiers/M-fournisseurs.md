@@ -2212,3 +2212,6 @@ compte réel, R-26) :
 - **MC13-M-2** : réponses du point dans (b2) de l'ADR-K8 = table de K à `24013e0` à l'identique (six lignes, sans
   `no_read_access` ni `unknown_share`).
 
+- **Vérifié** (commit `503c42e`) : `npm run verify` (00:30Z) → **code 0** : aucun chevauchement ; **2 177 tests réussis**,
+  29 ignorés ; e2e **89 réussis**. `check-overlaps --chantier M` (00:31Z) : **0 bloquant** (verdict « incomplète » : branches
+  A à H sans base commune, hors M). Aucune question en attente.
