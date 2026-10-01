@@ -460,6 +460,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien côté L.
 - Peut continuer : tout.
 
+### L-16 — `check-overlaps` : `.gitattributes` racine signalé hors attribution malgré un écart nul
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Pour MC20-L-5, `8da8c53` a ajouté une ligne au `.gitattributes` racine (non attribué à L). `087d55c` l'en retire et la remplace par `tests/fixtures/formats/tiers/.gitattributes` (fichier de L) : l'écart net avec l'assemblage est nul (`git diff origin/claude/cool-curie-c6snmd HEAD -- .gitattributes` vide). `check-overlaps` le signale encore (`HORS_ATTRIBUTION`, bloquant), car `aggregateNameStatus` réunit les chemins de chaque commit depuis la base commune, et `8da8c53` n'est pas intégré (règle 7 : pas de réécriture). Pouvez-vous consigner ce constat comme connu (registre) jusqu'à l'intégration de `8da8c53`, ou ne compter que l'écart net ? »
+- Contexte : LIV-20261001-1835-L ; MC20-L-5 ; `scripts/controle/overlaps-lib.mjs` (`aggregateNameStatus`, `detectBranchOverlaps`).
+- Options : (a) constat inscrit comme connu (recommandé) ; (b) outil sur l'écart net ; (c) la coordination reprend la ligne à la racine et L retire son fichier local.
+- Bloqué : rien.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1692,3 +1704,5 @@ LibreOffice sous Linux »).
 - **MC21-L-5 (facultatif) — fait.** Espion sur `versionFile` : une seule résolution par aperçu ; mutation LM8 : détectée. **MC21-L-6 (facultatif) — fait** : `**` retirés des textes de limites affichés (`pieces.ts`, `conversions.ts`).
 - Fiche : « MC20-L-2 fait » corrigé en « fait en partie » ; « LT6 détectée » précisé (seulement avec LibreOffice Draw).
 - **Hors attribution corrigé** : `check-overlaps` (18:40Z) signalait `.gitattributes` (racine, non attribué à L) modifié pour MC20-L-5. Ligne retirée de la racine (nouveau commit) et remplacée par `tests/fixtures/formats/tiers/.gitattributes` (`** -text`, fichier de L) ; `git check-attr` : `text: unset` pour `COPYING.MPL` et `PROVENANCE.md` ; le test lit ce fichier. **Choix réversible, à revoir** : si la coordination préfère la racine, elle reprend la ligne.
+- Vérifié : `npm run verify` (18:59Z, sur `087d55c`) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis. `node scripts/controle/check-overlaps.mjs --chantier L` (18:59Z, après la poussée) : 1 bloquant nouveau, `HORS_ATTRIBUTION` sur `.gitattributes` racine — écart net nul ; dû à `8da8c53` (non intégré) dans l'historique de la branche ; demande **L-16**. Aucun autre bloquant.
+- Reste : R-45 ; L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
