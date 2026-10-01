@@ -221,3 +221,14 @@
   dossier temporaire. **Vérifié (13:39Z)** : `npm run verify` code 0 (2311 tests, 30 ignorés ; 94 e2e, 1 ignoré) ;
   images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` : 0
   bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T15:04Z : **LIV-20261001-1500-S reçu** (relance `49bb062` intégrée dans `20825d9`, revue MC19 levée, lue en
+  entier, suites comprises). Assemblage `20825d9` fusionné ; aucun état UC changé. **Fait** : MC19-S-1 — UC-06 : classeur
+  XLSX lu de façon bornée, limite MC19-R-1 (classeur mis en forme) ; UC-21 : export déclaré au catalogue (limite du mode
+  équipe retirée), limite MC19-K-8 (élément d'un projet non lu encore visible) ; UC-39 : tableur d'échange borné à
+  5 000 lignes de données (10 002 lues), classeur coupé, limite MC19-M-5 ; UC-42 : bouton « Copier le jeton » et
+  avertissement de l'écran sur le presse-papiers (chapitre 13 ; capture `team-setup-02-jeton` refaite, bouton visible) ;
+  MC19-S-2 — limite provisoire du mode équipe remplacée par l'état actuel ; MC19-S-3 — relecture du `.vsdx` attribuée au
+  test d'intégration. Parcours Electron avec `HOME`, `XDG_*` et `npm_config_cache` dans un dossier temporaire.
+  **Vérifié (15:13Z)** : `npm run verify` code 0 (2331 tests, 30 ignorés ; 95 e2e, 1 ignoré) ; images refaites (103,
+  2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` : 0 bloquant. **Reste** :
+  relecture finale avant la remise.
