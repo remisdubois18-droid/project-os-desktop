@@ -8,99 +8,10 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { journalActionText } from '../projects/action-labels';
 import './history.css';
 
 const PAGE_SIZE = 25;
-
-export const ACTION_LABELS: Record<string, string> = {
-  created: 'Création',
-  updated: 'Modification',
-  transitioned: 'Changement d’état',
-  deleted: 'Suppression',
-  restored: 'Rétablissement',
-  accepted: 'Proposition acceptée',
-  policy_applied: 'Proposition appliquée par une politique',
-  rejected: 'Proposition rejetée',
-  renamed: 'Renommage',
-  installed: 'Installation',
-  draft_created: 'Brouillon créé',
-  draft_updated: 'Brouillon modifié',
-  draft_deleted: 'Brouillon supprimé',
-  imported: 'Import',
-  exported: 'Export',
-  published: 'Publication',
-  deprecated: 'Dépréciation',
-  reinstated: 'Remise en service',
-  migrated: 'Migration de méthode',
-  migration_reverted: 'Annulation de migration',
-  'imports.reverted': 'Annulation d’import',
-  milestone_decided: 'Décision de jalon',
-  milestone_planned: 'Planification de jalon',
-  baseline_captured: 'Nouvelle référence',
-  closed: 'Clôture',
-  reopened: 'Réouverture',
-  archived: 'Archivage',
-  unarchived: 'Sortie des archives',
-  'backup.created': 'Sauvegarde',
-  'backup.restored_as_copy': 'Restauration comme copie',
-  'data.exported': 'Export des données',
-  lock_taken_over: 'Reprise de l’espace',
-  // Fournisseurs et connecteurs (demande M-1).
-  tested: 'Test de connexion',
-  enabled: 'Activation',
-  disabled: 'Désactivation',
-  key_set: 'Clé enregistrée',
-  key_cleared: 'Clé retirée',
-  secret_set: 'Secret enregistré',
-  secret_cleared: 'Secret retiré',
-  policy_set: 'Politique d’écriture',
-  // Conservation des enregistrements et transcriptions (demande M-6 (2) ; le détail est dans le résumé).
-  applied: 'Application',
-  applied_auto: 'Application automatique',
-  auto_enabled: 'Application automatique activée',
-  auto_disabled: 'Application automatique désactivée',
-  auto_failed: 'Application automatique non faite',
-  discarded: 'Non conservé',
-  // Enregistrements : accords, notice, captures du micro, transcriptions (revue LM4-6 ; le détail est dans le résumé).
-  recording_granted: 'Accord d’enregistrement donné',
-  recording_refused: 'Enregistrement refusé',
-  recording_withdrawn: 'Accord d’enregistrement retiré',
-  notice_set: 'Notice modifiée',
-  rule_set: 'Règle de conservation',
-  send_granted: 'Envoi accordé',
-  started: 'Capture démarrée',
-  paused: 'Capture en pause',
-  resumed: 'Capture reprise',
-  aborted: 'Capture abandonnée',
-  interrupted: 'Interruption',
-  captured: 'Audio capté',
-  captured_partial: 'Audio capté (partie conservée)',
-  open_failed: 'Traitement à l’ouverture non fait',
-  failed: 'Échec',
-  actions_extracted: 'Actions extraites',
-};
-
-/** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
-const MODULE_ACTION_LABELS: Record<string, string> = {
-  meetings: 'Réunion',
-  backup: 'Sauvegarde',
-  studio: 'Méthode',
-  data: 'Données',
-  documents: 'Document',
-  risks: 'Risques',
-  finance: 'Budget et charge',
-  portfolio: 'Portefeuille',
-  imports: 'Import',
-  extensions: 'Extension',
-  access: 'Comptes et droits',
-  providers: 'Fournisseurs',
-  sync: 'Point de synchronisation',
-  recordings: 'Enregistrements',
-};
-
-function actionText(action: string): string {
-  return ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
-}
 
 const KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
@@ -327,7 +238,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{actionText(ev.action)}</td>
+                    <td>{journalActionText(ev.action)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}
