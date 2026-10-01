@@ -15,6 +15,7 @@
 import { connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
+import { scrubSecrets } from '../../../core/providers/transport';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 
@@ -51,6 +52,8 @@ class Wire {
   private waiters: (() => void)[] = [];
   private ended: Error | null = null;
   private total = 0;
+  /** Masquage du mot de passe dans toute ligne du serveur citée, appliqué **avant** de la couper (MC16-M-1). */
+  hide: (text: string) => string = (t) => t;
 
   constructor(public socket: Socket | TLSSocket) {
     this.attach(socket);
@@ -215,7 +218,7 @@ class Imap {
         const status = r.text.slice(tag.length + 1);
         if (/^OK\b/i.test(status)) return out;
         // Identification : le texte du serveur n'est jamais repris (il pourrait citer le mot de passe, MC11-M-2).
-        const detail = quiet ? '' : status.replace(/^(NO|BAD)\s*/i, '').replace(/\[[^\]]*\]\s*/, '').slice(0, 200);
+        const detail = quiet ? '' : cite(this.w, status.replace(/^(NO|BAD)\s*/i, '').replace(/\[[^\]]*\]\s*/, ''), 200);
         throw new PosError('CONFLICT', `${what} : refusé par le serveur IMAP${detail ? ` (« ${detail} »)` : ''}.`);
       }
       out.push(r);
@@ -317,6 +320,7 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
 export async function imapList(s: MailServer, password: string, mailbox: string, limit: number): Promise<{ uidValidity: string; messages: MailHeader[] }> {
   if (/[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide (retour à la ligne) : rien n’a été envoyé.');
   return session(s, 'Serveur IMAP', async (w) => {
+    w.hide = hider(s, password);
     const imap = new Imap(w);
     await imap.greeting();
     if (s.security === 'starttls') {
@@ -372,6 +376,7 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
 /** Test : liaison, identification, ouverture de la boîte en lecture seule ; aucun message lu. */
 export async function imapProbe(s: MailServer, password: string, mailbox: string): Promise<{ count: number }> {
   return session(s, 'Serveur IMAP', async (w) => {
+    w.hide = hider(s, password);
     const imap = new Imap(w);
     await imap.greeting();
     if (s.security === 'starttls') {
@@ -393,22 +398,33 @@ export async function imapProbe(s: MailServer, password: string, mailbox: string
  * (ligne non finale) ou de la fin de ligne. Une ligne mal formée (`4e2 …`, `450bonjour`, `4501 x`) ou des codes
  * différents d'une ligne à l'autre donnent le code 0 (réponse illisible) ; la ligne mal formée est citée telle quelle.
  */
-async function smtpReply(w: Wire): Promise<{ code: number; lines: string[] }> {
+async function smtpReply(w: Wire): Promise<{ code: number; lines: string[]; quote: string }> {
   const lines: string[] = [];
   let code: number | null = null;
-  let mixed = false;
+  let bad: string | null = null;
   for (;;) {
     const l = await w.line();
-    const m = /^(\d{3})([ -]|$)/.exec(l);
-    if (!m) {
-      lines.push(l.slice(0, 160));
-      return { code: 0, lines };
-    }
+    // Grammaire de RFC 5321 (§ 4.2) : premier chiffre 2 à 5, deuxième 0 à 5 (MC16-M-4) ; sinon ligne illisible.
+    const m = /^([2-5][0-5]\d)([ -]|$)/.exec(l);
+    if (!m) return { code: 0, lines, quote: l };
     lines.push(l.slice(4));
-    if (code !== null && Number(m[1]) !== code) mixed = true;
+    // Codes mêlés : la citation est la première ligne dont le code diffère (MC16-M-2).
+    if (code !== null && Number(m[1]) !== code && bad === null) bad = l;
     code = Number(m[1]);
-    if (m[2] !== '-') return { code: mixed ? 0 : code, lines };
+    if (m[2] !== '-') return bad === null ? { code, lines, quote: lines[0] ?? '' } : { code: 0, lines, quote: bad };
   }
+}
+
+/** Ligne du serveur citée : mot de passe masqué d'abord, puis coupée (MC16-M-1). */
+function cite(w: Wire, text: string, max = 160): string {
+  return w.hide(text).slice(0, max);
+}
+
+/** Masquage du mot de passe et de sa forme `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`). */
+function hider(s: MailServer, password: string | null): (text: string) => string {
+  if (!password) return (t) => t;
+  const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
+  return (t) => scrubSecrets(t, [password, plain]);
 }
 
 async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string, quiet = false): Promise<string[]> {
@@ -420,7 +436,7 @@ async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: strin
   }
   if (!ok.includes(r.code)) {
     // Après le texte du message, le refus final vaut non-envoi (RFC 5321 : pas de remise sans 250).
-    throw new PosError('CONFLICT', `${what} : refusé par le serveur SMTP (${r.code}${r.lines[0] ? ` « ${r.lines[0].slice(0, 160)} »` : ''}). Rien n’a été envoyé.`);
+    throw new PosError('CONFLICT', `${what} : refusé par le serveur SMTP (${r.code}${r.quote ? ` « ${cite(w, r.quote)} »` : ''}). Rien n’a été envoyé.`);
   }
   return r.lines;
 }
@@ -479,13 +495,15 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
     return await smtpSendSession(s, password, m, () => (dataSent = true), () => (refused = true));
   } catch (e) {
     if (!dataSent || refused) throw e;
-    const cause = (e instanceof Error ? e.message : String(e)).replace(/\s*Rien n’a été (modifié|envoyé)\.?/g, '').replace(/\.\s*$/, '');
+    // Seule la fin propre au code est retirée, jamais une citation du serveur (MC16-M-2).
+    const cause = (e instanceof Error ? e.message : String(e)).replace(/\s*Rien n’a été (modifié|envoyé)\.?\s*$/, '').replace(/\.\s*$/, '');
     throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : le texte du message a été confié à la liaison vers le serveur SMTP « ${s.host} », mais sa réponse finale manque ou n’est pas un refus (${cause}). Le message a pu être remis : vérifiez auprès des destinataires avant tout nouvel envoi.`);
   }
 }
 
 function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
   return session(s, 'Serveur SMTP', async (w) => {
+    w.hide = hider(s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     if (s.security === 'starttls') {
@@ -511,7 +529,7 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
     // Seuls les codes 4yz et 5yz sont des refus (rien n'est remis, RFC 5321) ; toute autre réponse (illisible, code 0,
     // 2yz autre que 250…), comme une coupure ou un délai, laisse l'issue inconnue (MC14-M-1).
     const done = await smtpReply(w);
-    const said = done.lines[0] ? ` « ${done.lines[0].slice(0, 160)} »` : '';
+    const said = done.quote ? ` « ${cite(w, done.quote)} »` : '';
     if (done.code >= 400 && done.code < 600) {
       onRefused();
       throw new PosError('CONFLICT', `Fin du message : refusé par le serveur SMTP (${done.code}${said}). Rien n’a été envoyé.`);
@@ -525,6 +543,7 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
 /** Test : liaison, présentation, identification ; aucun message envoyé. */
 export async function smtpProbe(s: MailServer, password: string | null): Promise<void> {
   await session(s, 'Serveur SMTP', async (w) => {
+    w.hide = hider(s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     const ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     if (s.security === 'starttls') {

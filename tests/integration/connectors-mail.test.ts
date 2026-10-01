@@ -61,7 +61,9 @@ beforeEach(async () => {
 const TZ0 = process.env.TZ;
 afterEach(() => {
   env.cleanup();
-  process.env.TZ = TZ0;
+  // Fuseau remis tel quel : supprimé s'il n'était pas défini (sinon la chaîne « undefined » vaut GMT, MC16-M-5).
+  if (TZ0 === undefined) delete process.env.TZ;
+  else process.env.TZ = TZ0;
 });
 
 async function account(opts: { secret?: string | false } = {}) {
@@ -349,7 +351,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect((await app.call('connectors.mailSends', { id: a.id }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Issue inconnue/) });
     mail.mode = {};
     // Rejeu du même accord : refusé, avec la raison exacte et la durée réelle (minute suivante de l'aperçu).
-    const consumed = /^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*demandez un nouvel accord : revoyez l’aperçu à partir de 12:16 \(heure du poste\)[\s\S]*Rien n’a été envoyé\.$/;
+    const consumed = /^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*demandez un nouvel accord : revoyez l’aperçu à partir de 12:16, heure du poste \(avant, l’aperçu redonne ce même accord\)[\s\S]*Rien n’a été envoyé\.$/;
     await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(consumed) });
     // Nouvel aperçu dans la même minute : même accord, même refus.
     clockAt = '2026-10-01T10:15:55.000Z';
@@ -380,7 +382,14 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       ['5e2', /\(0 « 5e2 »\)/],
       ['450bonjour', /\(0 « 450bonjour »\)/],
       ['4501 x', /\(0 « 4501 x »\)/],
-      ['250-OK\r\n550 non', /\(0 « OK »\)/],
+      ['250-OK\r\n550 non', /\(0 « 550 non »\)/],
+      ['550-a\r\nbonjour\r\n550 b', /\(0 « bonjour »\)/],
+      ['499 x', /\(0 « 499 x »\)/],
+      ['590 x', /\(0 « 590 x »\)/],
+      ['600 x', /\(0 « 600 x »\)/],
+      ['199 x', /\(0 « 199 x »\)/],
+      // Citation gardée entière, même si le serveur y écrit « Rien n’a été envoyé » (MC16-M-2).
+      ['bonjour Rien n’a été envoyé.', /\(0 « bonjour Rien n’a été envoyé\. »\)/],
       ['354 encore', /\(354 « encore »\)/],
     ];
     for (const [i, [reply, quoted]] of cases.entries()) {
@@ -390,7 +399,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       const e = await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }).catch((x: Error) => x);
       expect((e as Error).message, reply).toMatch(/^Issue inconnue : [\s\S]*réponse inattendue du serveur SMTP/);
       expect((e as Error).message, reply).toMatch(quoted);
-      expect((e as Error).message, reply).not.toMatch(/refusé|Rien n’a été/);
+      expect((e as Error).message.replace(/« [^»]*»/g, ''), reply).not.toMatch(/refusé|Rien n’a été/);
       mail.mode = {};
       await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }), reply).rejects.toMatchObject({ message: expect.stringMatching(/^Accord déjà consommé/) });
       expect(mail.received, reply).toHaveLength(i + 1);
@@ -402,6 +411,44 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/refusé par le serveur SMTP \(550 « 5\.7\.1 premier »\)\. Rien n’a été envoyé\./) });
     mail.mode = {};
     await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true });
+  });
+
+  it('MC16-M-6 : `250` seul, et `250-OK` puis `250`, après le texte → envoyé', async () => {
+    const a = await account();
+    for (const [i, reply] of ['250', '250-OK\r\n250'].entries()) {
+      const input = { id: a.id, to: ['bob@exemple.test'], subject: `Fin courte ${i}`, body: 'Texte.' };
+      const p = await app.call('connectors.mailPreviewSend', input);
+      mail.mode = { replyAfterData: reply };
+      await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }), reply).resolves.toMatchObject({ outcome: 'sent' });
+    }
+    expect(mail.received).toHaveLength(2);
+  });
+
+  it('MC16-M-1 : mot de passe renvoyé par le serveur près de la borne de citation → aucun fragment dans le message, la trace ni l’historique', async () => {
+    const a = await account();
+    const pw = mail.password;
+    const b64 = Buffer.from(`\0${mail.user}\0${pw}`, 'utf8').toString('base64');
+    const pad = 'x'.repeat(155);
+    // Le mot de passe (ou sa forme AUTH PLAIN) commence à la 156e position de la ligne citée : la borne de 160 en garderait 5.
+    const cases: { mode: SimulatedMail['mode']; expect: RegExp }[] = [
+      { mode: { replyAfterData: `${pad}${pw}` }, expect: /^Issue inconnue/ },
+      { mode: { replyAfterData: `550 ${pad}${pw}` }, expect: /refusé par le serveur SMTP \(550/ },
+      { mode: { replyAfterData: `550 ${pad}${b64}` }, expect: /refusé par le serveur SMTP \(550/ },
+      { mode: { replyMailFrom: `${pad}${pw}` }, expect: /^Expéditeur : refusé par le serveur SMTP \(0/ },
+      { mode: { replyMailFrom: `550 ${pad}${pw}` }, expect: /^Expéditeur : refusé par le serveur SMTP \(550/ },
+    ];
+    const fragments = (secret: string) => Array.from({ length: secret.length - 4 }, (_, i) => secret.slice(i, i + 5));
+    for (const [i, c] of cases.entries()) {
+      const input = { id: a.id, to: ['bob@exemple.test'], subject: `Écho ${i}`, body: 'Texte.' };
+      const p = await app.call('connectors.mailPreviewSend', input);
+      mail.mode = c.mode;
+      const e = await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }).catch((x: Error) => x);
+      mail.mode = {};
+      expect((e as Error).message, String(i)).toMatch(c.expect);
+      expect((e as Error).message, String(i)).toContain('xxxx');
+      const visible = JSON.stringify([(e as Error).message, await app.call('connectors.mailSends', { id: a.id }), (await app.call('history.list', { limit: 1000 })).filter((x) => x.action.startsWith('send'))]);
+      for (const f of [...fragments(pw), ...fragments(b64)]) expect(visible.includes(f), `${i} : « ${f} »`).toBe(false);
+    }
   });
 
   it('MC15-M-3 : après un redémarrage dans la même minute, la trace en base refuse le rejeu avec le même texte', async () => {
@@ -425,10 +472,10 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       await app2.call('workspace.open', { directory: wsDir });
       clockAt = '2026-10-01T10:15:50.000Z';
       await expect(app2.call('connectors.mailSend', { ...unknown, fingerprint: pu.fingerprint, consent: true })).rejects.toMatchObject({
-        message: expect.stringMatching(/^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*à partir de 12:16 \(heure du poste\)/),
+        message: expect.stringMatching(/^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*à partir de 12:16, heure du poste \(avant/),
       });
       await expect(app2.call('connectors.mailSend', { ...sent, fingerprint: ps.fingerprint, consent: true })).rejects.toMatchObject({
-        message: expect.stringMatching(/^Ce message vient d’être envoyé avec cet accord[\s\S]*à partir de 12:16 \(heure du poste\)\. Rien n’a été envoyé\.$/),
+        message: expect.stringMatching(/^Ce message vient d’être envoyé avec cet accord[\s\S]*à partir de 12:16, heure du poste\. Rien n’a été envoyé\.$/),
       });
       expect(mail.received).toHaveLength(2);
     } finally {

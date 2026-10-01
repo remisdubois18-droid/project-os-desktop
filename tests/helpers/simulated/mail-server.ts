@@ -34,7 +34,7 @@ export interface SimulatedMail {
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
-  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string };
+  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -190,6 +190,8 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (u.startsWith('MAIL FROM:')) {
         from = /<([^>]*)>/.exec(l)?.[1] ?? '';
         to = [];
+        // Réponse choisie par l'essai avant le texte (ex. refus qui reprend le mot de passe, MC16-M-1).
+        if (state.mode.replyMailFrom !== undefined) return void sock.write(`${state.mode.replyMailFrom}\r\n`);
         return void sock.write('250 OK\r\n');
       }
       if (u.startsWith('RCPT TO:')) {
