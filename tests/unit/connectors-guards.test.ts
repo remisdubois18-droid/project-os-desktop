@@ -16,30 +16,38 @@ const utf16 = (text: string, be: boolean, bom: boolean) => {
 };
 
 describe('garde-fous des connecteurs', () => {
-  it('EC-58 : tableur d’échange borné à 100 000 lignes et 500 colonnes : refus avec un message, jamais lu en partie', () => {
+  it('EC-58, MC18-M-1 et M-2 : tableur d’échange borné à 10 002 lignes (2 × (5 000 + 1)) et 500 colonnes ; classeur coupé avant l’analyse', () => {
+    const big = /^Le fichier compte plus de 10\u202f002 lignes \(lignes vides comprises\) : il n’est pas analysé, car une connexion synchronise au plus 5\u202f000 lignes\. Découpez-le en fichiers de 5\u202f000 lignes au plus\. Rien n’a été modifié\.$/;
     const csv = (lines: number) => new TextEncoder().encode('Titre;Statut\r\n' + 'a;b\r\n'.repeat(lines - 1));
-    expect(EXCHANGE_MAX_RECORDS).toBe(100_000);
+    expect(EXCHANGE_MAX_RECORDS).toBe(10_002);
     expect(readExchangeBytes(csv(EXCHANGE_MAX_RECORDS), 'csv', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
-    expect(() => readExchangeBytes(csv(EXCHANGE_MAX_RECORDS + 1), 'csv', false)).toThrow(/plus de 100\s000 lignes : c’est la limite d’un connecteur par fichier\. Découpez-le en plusieurs fichiers\. Rien n’a été lu ni modifié\./);
+    expect(() => readExchangeBytes(csv(EXCHANGE_MAX_RECORDS + 1), 'csv', false)).toThrow(big);
     // Fichier de 9 Mo fait de lignes vides : des millions d'enregistrements, refusé à la borne.
     const t0 = Date.now();
-    expect(() => readExchangeBytes(new Uint8Array(Buffer.alloc(9 * 1024 * 1024, 0x0a)), 'csv', false)).toThrow(/plus de 100\s000 lignes/);
+    expect(() => readExchangeBytes(new Uint8Array(Buffer.alloc(9 * 1024 * 1024, 0x0a)), 'csv', false)).toThrow(big);
     expect(Date.now() - t0).toBeLessThan(5000);
     // 500 colonnes : lues ; 501 : refusées par la lecture commune (EC-58).
     const wide = (n: number) => new TextEncoder().encode(Array.from({ length: n }, (_, i) => `C${i + 1}`).join(';') + '\r\n' + 'x;'.repeat(n - 1) + 'x\r\n');
     expect(readExchangeBytes(wide(500), 'csv', false)?.table.headers).toHaveLength(500);
     expect(() => readExchangeBytes(wide(501), 'csv', false)).toThrow(/compte 501 colonnes : la limite est de 500/);
-    // Classeur : même borne de lignes.
-    const book = (rows: number) => {
+    // Classeur : même borne de lignes, à la ligne près (MC18-M-4, MU3).
+    const book = (rows: string) => {
       const parts = minimalWorkbook('Feuille');
-      parts['xl/worksheets/sheet1.xml'] = parts['xl/worksheets/sheet1.xml']!.replace('<sheetData/>', `<sheetData>${Array.from({ length: rows }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('')}</sheetData>`);
+      parts['xl/worksheets/sheet1.xml'] = parts['xl/worksheets/sheet1.xml']!.replace('<sheetData/>', `<sheetData>${rows}</sheetData>`);
       const z = new ZipWriter(null);
       for (const [name, text] of Object.entries(parts)) z.add(name, Buffer.from(text, 'utf8'));
       z.finish();
       return new Uint8Array(z.bytes());
     };
-    expect(readExchangeBytes(book(10), 'xlsx', false)?.table.rows).toHaveLength(9);
-    expect(() => readExchangeBytes(book(EXCHANGE_MAX_RECORDS + 1), 'xlsx', false)).toThrow(/plus de 100\s000 lignes/);
+    const cells = (n: number) => Array.from({ length: n }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('');
+    expect(readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS)), 'xlsx', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
+    expect(() => readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS + 1)), 'xlsx', false)).toThrow(big);
+    // Classeur de quelques dizaines de Ko à 5 000 000 de lignes vides : refusé sans analyser la feuille (MC18-M-1).
+    const tiny = book('<row/>'.repeat(5_000_000));
+    expect(tiny.length).toBeLessThan(200_000);
+    const t1 = Date.now();
+    expect(() => readExchangeBytes(tiny, 'xlsx', false)).toThrow(big);
+    expect(Date.now() - t1).toBeLessThan(3000);
   });
 
   it('MC11-M-4 : entité numérique hors plage gardée telle quelle (pas d’erreur brute), entité valable décodée', () => {
