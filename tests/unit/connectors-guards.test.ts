@@ -92,6 +92,15 @@ describe('garde-fous des connecteurs', () => {
       // Une valeur après la coupe : refus, avec la vraie cause (borne de cellules).
       expect(() => readExchangeBytes(book(cells(3) + rows + `<row r="20010"><c r="A20010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false), col).toThrow(/^Feuille trop grande : plus de 2\s000\s000 cellules à lire/);
     }
+    // Numéros de lignes qui sautent (300 lignes de données, puis lignes mises en forme en XFD à partir de la ligne 2 000) :
+    // coupe juste avant l'élément `row` fautif, pas sous les données (MC23-M-1) ; grande feuille aussi (120 000 lignes).
+    for (const n of [20_000, 120_000]) {
+      const jump = Array.from({ length: n }, (_, i) => `<row r="${2000 + i}"><c r="XFD${2000 + i}" s="0"/></row>`).join('');
+      const j = readExchangeBytes(book(cells(300) + jump), 'xlsx', false)!;
+      expect(j.table.rows, String(n)).toHaveLength(299);
+      expect(j.workbook?.blankTail, String(n)).toBe(true);
+      expect(j.workbook?.cellLimitAt, String(n)).toMatch(/^XFD\d+$/);
+    }
     // Toute autre erreur de la lecture entière reste un refus (pas de reprise coupée, MC22-M-4).
     expect(() => readExchangeBytes(book(cells(3) + '<row r="9"><c r="A9"></row>'), 'xlsx', false)).toThrow(/n’est pas un classeur XLSX lisible/);
     // … même quand l'erreur est au-delà de la ligne 10 002, où une lecture coupée réussirait.
