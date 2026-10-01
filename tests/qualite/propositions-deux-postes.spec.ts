@@ -3,8 +3,8 @@
  * une proposition de modification faite sur B est acceptée sur A pendant que B modifie le même objet hors ligne.
  * Parcours : conflit présenté sur B avec les deux valeurs, arbitrage par l'écran, convergence du titre ; après ce refus,
  * des propositions faites sur B (création, modification, changement d'état) partent et sont acceptées sur A ou sur B.
- * QA-07 et QA-08 (corrigées par K, LK10) : gardes de non-régression. QA-09 et QA-10 : réserves MC15-K-1 et MC15-K-2 de
- * la revue de K, jouées dans l'application assemblée à deux postes (anomalies connues).
+ * QA-07, QA-08, QA-09, QA-10 RJ2t et RJ2c (corrigées par K, LK10 et LK11) : gardes de non-régression. QA-10 T3e et QA-11
+ * (régression MC16-K-1, essai FB1 de la revue de K) : anomalies connues, marquées.
  * Prérequis : trousseau (`sh tests/qualite/avec-trousseau.sh propositions`).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -123,31 +123,37 @@ test('QA-07 proposition acceptée sur A : son état sur B rejoint celui du point
     const etat = { a: await statut(pa, project.id, prop.id), b: await statut(pb, project.id, prop.id), divergences: (await api<{ divergences: unknown[] }>(pb, 'sync.journal', {})).divergences };
     console.log('QA-07 état :', JSON.stringify(etat));
     expect(etat.a).toBe('accepted');
-    // Attendu : B montre la proposition acceptée, ou présente l'écart (conflit ou divergence à arbitrer).
-    expect(etat.b === 'accepted' || etat.divergences.length > 0 || (await ouverts(pb)).length > 0).toBe(true);
+    // Attendu : B montre la proposition acceptée (`divergences` ne porte que les écarts de références, MC16-Q-2).
+    expect(etat.b).toBe('accepted');
+    expect(await ouverts(pb)).toEqual([]);
   });
 });
 
 // QA-08 (régression MC14-K-1 ; corrigée par K, LK10, assemblage `45e3c65` ; marque retirée) : une même divergence
 // ouvrait deux conflits sur B, et des choix différents laissaient les postes divergents. Garde de non-régression (MC15-Q-2) :
 // un seul conflit pour le titre, et chaque choix fait converger les deux postes sur la valeur choisie.
-for (const [choix, attendu] of [
-  ['mine', 'Titre local de Lou'],
-  ['theirs', 'Titre proposé par Lou'],
+// « manual » (valeur saisie) converge sur la valeur saisie ; « acknowledge » (MC16-Q-3) : B garde sciemment sa valeur,
+// A garde celle du point, la carte est close (écart voulu par la personne, non synchronisé).
+for (const [choix, attenduA, attenduB] of [
+  ['mine', 'Titre local de Lou', 'Titre local de Lou'],
+  ['theirs', 'Titre proposé par Lou', 'Titre proposé par Lou'],
+  ['manual', 'Titre saisi à l’arbitrage', 'Titre saisi à l’arbitrage'],
+  ['acknowledge', 'Titre proposé par Lou', 'Titre local de Lou'],
 ] as const) {
-  test(`QA-08 garde : un conflit pour le titre ; « ${choix} » fait converger les deux postes`, async () => {
+  test(`QA-08 garde : un conflit pour le titre ; « ${choix} »`, async () => {
     test.setTimeout(300_000);
     await equipeDeuxPostes({}, async (e) => {
       const { pa, pb } = e;
       const { x } = await acceptationApresModificationLocale(e);
       const open = await ouverts(pb);
-      expect(open.filter((c) => c.fields.some((f) => f.key === 'title'))).toHaveLength(1);
-      await api(pb, 'sync.resolveConflict', { id: open[0]!.id, choice: choix });
+      expect(open).toHaveLength(1);
+      expect(open[0]!.fields).toEqual([expect.objectContaining({ key: 'title' })]);
+      await api(pb, 'sync.resolveConflict', { id: open[0]!.id, choice: choix, ...(choix === 'manual' ? { values: { title: 'Titre saisi à l’arbitrage' } } : {}) });
       await sync(pb);
       await sync(pa);
       await sync(pb);
-      expect((await api<Item>(pa, 'items.get', { id: x.id })).title).toBe(attendu);
-      expect((await api<Item>(pb, 'items.get', { id: x.id })).title).toBe(attendu);
+      expect((await api<Item>(pa, 'items.get', { id: x.id })).title).toBe(attenduA);
+      expect((await api<Item>(pb, 'items.get', { id: x.id })).title).toBe(attenduB);
       expect(await ouverts(pb)).toEqual([]);
     });
   });
@@ -165,12 +171,11 @@ async function aligner(p: Page): Promise<string[]> {
   return faits;
 }
 
-// QA-09 (réserve MC15-K-1 de la revue `revues/2026-10-01-moment-C-MC15-K.md`, scénario T3b, joué à deux postes) : la
-// même proposition acceptée hors ligne sur A et sur B avec des modifications différentes : B garde sa version, sans
-// conflit ni divergence.
-test('QA-09 même proposition acceptée hors ligne sur deux postes avec des valeurs différentes : convergence ou écart présenté', async () => {
+// QA-09 (réserve MC15-K-1, scénario T3b à deux postes ; corrigée par K, LK11, assemblage `79f6d36` ; marque retirée,
+// garde de non-régression, MC16-Q-2) : la même proposition acceptée hors ligne sur A et sur B avec des valeurs
+// différentes ouvre un conflit sur le titre portant les deux valeurs ; « theirs » fait converger les deux postes.
+test('QA-09 garde : même proposition acceptée hors ligne sur deux postes aux valeurs différentes : conflit du titre, puis convergence', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-09', 'deux acceptations hors ligne aux valeurs différentes : B garde sa version, sans conflit (MC15-K-1)');
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const x = await api<Item>(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Titre initial' });
     await sync(pa);
@@ -184,16 +189,24 @@ test('QA-09 même proposition acceptée hors ligne sur deux postes avec des vale
     await sync(pa);
     await sync(pb);
     await sync(pa);
-    const etat = { a: (await api<Item>(pa, 'items.get', { id: x.id })).title, b: (await api<Item>(pb, 'items.get', { id: x.id })).title, ouvertsB: (await ouverts(pb)).length, divergences: (await api<{ divergences: unknown[] }>(pb, 'sync.journal', {})).divergences.length };
-    console.log('QA-09 état :', JSON.stringify(etat));
-    expect(etat.a === etat.b || etat.ouvertsB > 0 || etat.divergences > 0).toBe(true);
+    const open = await ouverts(pb);
+    console.log('QA-09 conflits :', JSON.stringify(open.map((c) => ({ kind: c.kind, fields: c.fields }))));
+    const titre = open.filter((c) => c.fields.some((f) => f.key === 'title'));
+    expect(titre).toHaveLength(1);
+    expect(titre[0]!.fields).toEqual([expect.objectContaining({ key: 'title', mine: 'Version de Lou', theirs: 'Version de Camille' })]);
+    for (const c of open) await api(pb, 'sync.resolveConflict', { id: c.id, choice: 'theirs' });
+    await sync(pb);
+    await sync(pa);
+    expect((await api<Item>(pa, 'items.get', { id: x.id })).title).toBe('Version de Camille');
+    expect((await api<Item>(pb, 'items.get', { id: x.id })).title).toBe('Version de Camille');
+    expect(await ouverts(pb)).toEqual([]);
   });
 });
 
-// QA-10 (réserve MC15-K-2, scénarios RJ2t, RJ2c, T3e, joués à deux postes) : la décision converge, l'effet non.
-test('QA-10 RJ2t : transition rejetée sur A, acceptée hors ligne sur B : l’état de l’objet converge après arbitrage', async () => {
+// QA-10 (réserve MC15-K-2, scénarios RJ2t, RJ2c, T3e, joués à deux postes). RJ2t et RJ2c corrigés par K (LK11,
+// assemblage `79f6d36`) : marques retirées, gardes de non-régression. T3e : toujours présent (voir le registre).
+test('QA-10 garde RJ2t : transition rejetée sur A, acceptée hors ligne sur B : l’état de l’objet converge après arbitrage', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-10', 'transition rejetée au point, acceptée sur B : objet « en_cours » sur B seul, non réalignable (MC15-K-2, RJ2t)');
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const x = await api<Item>(pa, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Objet de la transition' });
     await sync(pa);
@@ -215,9 +228,8 @@ test('QA-10 RJ2t : transition rejetée sur A, acceptée hors ligne sur B : l’�
   });
 });
 
-test('QA-10 RJ2c : création rejetée sur A, acceptée hors ligne sur B : l’objet créé sur B seul est présenté ou retiré', async () => {
+test('QA-10 garde RJ2c : création rejetée sur A, acceptée hors ligne sur B : l’objet créé sur B seul est présenté ou retiré', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-10', 'création rejetée au point, acceptée sur B : objet présent sur B seul, sans signalement (MC15-K-2, RJ2c)');
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée par proposition' } });
     await sync(pb);
@@ -238,7 +250,7 @@ test('QA-10 RJ2c : création rejetée sur A, acceptée hors ligne sur B : l’ob
 
 test('QA-10 T3e : création acceptée hors ligne sur A et sur B : un seul objet, le même sur les deux postes', async () => {
   test.setTimeout(300_000);
-  anomalie('QA-10', 'création acceptée sur deux postes : B garde son propre objet, absent du point, sans signalement (MC15-K-2, T3e)');
+  anomalie('QA-10', 'création acceptée sur deux postes : l’objet de A, signalé sur B, n’y vient pas (seul choix « prendre acte ») (MC15-K-2, T3e)');
   await equipeDeuxPostes({}, async ({ pa, pb, project }) => {
     const prop = await api<{ id: string }>(pb, 'proposals.create', { projectId: project.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Créée deux fois ?' } });
     await sync(pb);
@@ -255,5 +267,36 @@ test('QA-10 T3e : création acceptée hors ligne sur A et sur B : un seul objet,
     console.log('QA-10 T3e état :', JSON.stringify(etat));
     expect(etat.b).toEqual(etat.a);
     expect(etat.a).toHaveLength(1);
+  });
+});
+
+// QA-11 (régression MC16-K-1 de la revue `revues/2026-10-01-moment-C-MC16-K.md`, essai FB1) : le droit de Lou passe en
+// lecture au point pendant que B, hors ligne, accepte une proposition ; le refus du point (droit retiré) est présenté
+// comme « Proposition déjà décidée au point… » avec le code `CONFLICT`, alors que la proposition est en attente.
+test('QA-11 droit retiré pendant une acceptation hors ligne : refus présenté comme droit retiré (FORBIDDEN), pas comme décision déjà prise', async () => {
+  test.setTimeout(300_000);
+  anomalie('QA-11', 'refus pour droit retiré présenté « Proposition déjà décidée au point », code CONFLICT (MC16-K-1, FB1)');
+  await equipeDeuxPostes({}, async ({ pa, pb, project, lou }) => {
+    const prop = await api<{ id: string }>(pa, 'proposals.create', { projectId: project.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Proposée par Camille' } });
+    await sync(pa);
+    await sync(pb);
+    // A retire à Lou l'écriture sur Alpha (rôle « Lecture » à la place de « Responsable ») et synchronise.
+    const attributions = await api<{ id: string; accountId: string; roleId: string }[]>(pa, 'access.assignments', undefined);
+    const roles = await api<{ id: string; name: string }[]>(pa, 'access.roles', undefined);
+    const lecture = roles.find((r) => r.name === 'Lecture')!;
+    for (const a of attributions.filter((x) => x.accountId === lou.id)) await api(pa, 'access.unassign', { id: a.id });
+    await api(pa, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: project.id } });
+    await sync(pa);
+    // B, hors ligne (droit local encore en place), accepte ; puis synchronise.
+    await api(pb, 'proposals.accept', { id: prop.id });
+    const run = await sync(pb);
+    const journal = await api<{ entries: { method: string; state: string; error?: { code: string; message: string } }[] }>(pb, 'sync.journal', {});
+    const refus = journal.entries.find((x) => x.method === 'proposals.accept');
+    const conflits = (await api<Conflict[]>(pb, 'sync.conflicts', {})).filter((c) => c.state === 'open');
+    const etat = { run, refus, conflits: conflits.map((c) => ({ kind: c.kind, message: c.message })), statutA: await statut(pa, project.id, prop.id) };
+    console.log('QA-11 état :', JSON.stringify(etat));
+    expect(etat.statutA).toBe('pending');
+    expect(refus?.error?.code).toBe('FORBIDDEN');
+    for (const c of conflits) expect(c.message).not.toMatch(/déjà décidée/);
   });
 });
