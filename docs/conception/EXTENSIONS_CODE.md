@@ -1,10 +1,14 @@
 # Extensions qui exécutent du code — architecture et plan de vérification de sécurité (R-17)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-09-30 (LN3-6). Sources :
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28, le 2026-09-30 (LN3-6) et le 2026-10-01 (N-10). Sources :
 `docs/coordination/reponses/REP-20260927-2206-R-17.md`, `REP-20260928-0615-R-29.md` (décision déléguée),
 `REP-20260929-2215-R-36.md` (avertissement au moment des écritures).
-**État au 2026-09-30** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait** (plan de la section 4 exécuté en
-entier, revue indépendante d'ensemble, recette Windows). Les sections 1, 3 et 4 gardent la conception d'origine ; le
+**État au 2026-10-01** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait.** Sous Linux, le plan de la section 4
+est exécuté par le chantier N (fiche N, « X4 sous Linux »), **sauf la ligne « Droits du processus hôte »** : les
+contrôles de confinement du système sont faits, mais l'essai d'évasion simulée par code natif (X4-1) reste à faire par N.
+La revue indépendante est faite (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md` : « satisfait
+sous réserves », Linux seulement ; réserve ouverte : X4-1). Restent X4-1, puis la recette Windows (plan de la section 4
+sous Windows). Le code d'extension reste non activé sous Windows et macOS (échec explicite). Les sections 1, 3 et 4 gardent la conception d'origine ; le
 détail en vigueur est dans les ADR du chantier N (`docs/chantiers/N-extensions-code.md`, ADR-N1 à ADR-N9), qui font foi ;
 la section 6 résume l'API offerte au code d'une extension. Les choix techniques restent réversibles tant qu'ils ne sont
 pas consignés en ADR.
