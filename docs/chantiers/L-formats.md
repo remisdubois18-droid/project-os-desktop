@@ -460,6 +460,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien côté L.
 - Peut continuer : tout.
 
+### L-16 — `check-overlaps` : `.gitattributes` racine signalé hors attribution malgré un écart nul
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Pour MC20-L-5, `8da8c53` a ajouté une ligne au `.gitattributes` racine (non attribué à L). `087d55c` l'en retire et la remplace par `tests/fixtures/formats/tiers/.gitattributes` (fichier de L) : l'écart net avec l'assemblage est nul (`git diff origin/claude/cool-curie-c6snmd HEAD -- .gitattributes` vide). `check-overlaps` le signale encore (`HORS_ATTRIBUTION`, bloquant), car `aggregateNameStatus` réunit les chemins de chaque commit depuis la base commune, et `8da8c53` n'est pas intégré (règle 7 : pas de réécriture). Pouvez-vous consigner ce constat comme connu (registre) jusqu'à l'intégration de `8da8c53`, ou ne compter que l'écart net ? »
+- Contexte : LIV-20261001-1835-L ; MC20-L-5 ; `scripts/controle/overlaps-lib.mjs` (`aggregateNameStatus`, `detectBranchOverlaps`).
+- Options : (a) constat inscrit comme connu (recommandé) ; (b) outil sur l'écart net ; (c) la coordination reprend la ligne à la racine et L retire son fichier local.
+- Bloqué : rien.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1657,3 +1669,47 @@ LibreOffice sous Linux »).
 - Parcours Electron et `npx` avec `HOME`, `XDG_*` et `npm_config_cache` dirigés vers le bloc-notes de la session.
 - `node scripts/controle/check-overlaps.mjs --chantier L` (15:06Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (15:15Z) : code 0 ; 2 357 tests réussis, 5 ignorés ; e2e 95 réussis.
 - Reste : réponse R-44 ; `.mpp` binaire, `.one`, texte des `.vsd`/`.pub` ; recette Windows (Visio, Project, fenêtre « Remplacer ? ») non vérifiée.
+
+### 2026-10-01T15:41Z — LIV-20261001-1525-L (décision R-44, option (a)) : compte rendu
+
+- **LIV-20261001-1525-L reçu** (15:26Z) : décision du propriétaire R-44, option (a) ; rapport `REP-20261001-1525-R-44.md` lu ; fusion de la tête de l'assemblage.
+- **Revue de licence d'abord** : `docs/formats/ECHANTILLONS_TIERS.md`, fichier par fichier (projet, dépôt, révision, chemin, commits, licence, fondement, contenu). Constats : libvisio (révision `49fb9d3a`) publie 18 `.vsd` d'essai [rectifié : « 19 » écrit d'abord, MC20-L-7] ; **libmspub n'en publie aucun `.pub`** ; `.one` et `.mpp` binaire : **aucun lecteur libre disponible ici** (LibreOffice ne les lit pas), donc aucun échantillon repris. Point d'appréciation écrit pour le relecteur : un `.vsd` binaire ne peut pas porter l'en-tête MPL ; la licence vient de la déclaration du projet (`README`, `COPYING.MPL` à la racine, Exhibit A de la MPL 2.0) ; si elle est jugée insuffisante, les trois fichiers sont retirés et la limite revient.
+- **Fichiers repris** (3, intacts) : `Visio5TextFieldsWithUnits.vsd`, `Visio6TextFieldsWithUnits.vsd`, `Visio11TextFieldsWithUnits.vsd` (Visio 5, 2000, 2003), faits pour les tests de libvisio par un contributeur du projet ; ~~propriétés du document vides~~ **[rectifié, MC20-L-2 : faux ; propriétés réelles : auteur « kosiorek » (Visio 5, 6), auteur « Bartosz Kosiorek » et société « TomTom » (Visio 2003), traces de gabarits de Microsoft Visio ; lues d'abord après conversion par LibreOffice, qui ne les reporte pas]** ; textes d'essai ; les fichiers nommés d'après un rapport d'anomalie (auteur premier non établi) ne sont pas repris. Rangés dans `tests/fixtures/formats/tiers/libvisio/` avec `COPYING.MPL` (intact) et `PROVENANCE.md` (empreintes SHA-256).
+- **Lecture** : aperçu du texte d'un `.vsd` importé comme pièce **par conversion** (`CONVERTED_PIECES`, `previewFileText` dans `backend/modules/documents/conversions.ts` : convertisseur facultatif, copie isolée, profil jetable, `.odg` temporaire privé lu par le lecteur `.odg`, puis supprimé) ; sans convertisseur : refus « à faire sur ce poste ». Texte non lu à l'import (non cherchable) : limite écrite.
+- Vérifié : `tests/integration/formats-libreoffice.test.ts` (3 essais, **ouvert par LibreOffice sous Linux**, 24.2) : texte attendu de chaque fichier, original intact (empreinte) ; `tests/integration/formats-pieces.test.ts` : `.vsd` sans convertisseur → refus expliqué, `.one` → « n'est pas lu » ; `tests/unit/formats-tiers.test.ts` : fichiers intacts (empreintes de `PROVENANCE.md`), licence à côté, aucun fichier non listé, configuration de l'installateur réduite à `dist/**` et `package.json`. **Paquet construit** (`npm run dist:linux`, `HOME`/`XDG_*`/`npm_config_cache` redirigés) : `app.asar` = 15 entrées, toutes sous `dist/` plus `package.json` ; aucun `.vsd`, aucun `COPYING.MPL`, aucun chemin `tests/` ; `release/` et `dist/` retirés ensuite.
+- Limites : `.vsd` « non prouvée » retirée (lecture par conversion prouvée) ; `.pub` (aucun échantillon publié par libmspub), `.one` et `.mpp` binaire (aucun lecteur) : limites gardées et motivées. Matrice régénérée.
+- `node scripts/controle/check-overlaps.mjs --chantier L` (15:32Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (15:41Z) : code 0 ; 2 362 tests réussis, 5 ignorés ; e2e 95 réussis.
+- Reste : relecture indépendante de la revue de licence (moment C) ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T17:02Z — LIV-20261001-1650-L (relance MC20) : compte rendu
+
+- **LIV-20261001-1650-L reçu** (16:49Z) : relance MC19 intégrée (`d0d6e65`, levée sous réserves) ; **`2220019` (R-44) non intégré**, décision du propriétaire attendue (R-45) ; revue MC20-L lue en entier ; fusion de l'assemblage. Le commit reste sur la branche ; aucun historique réécrit.
+- **MC20-L-2 — fait en partie (rectification ; complétée au tour suivant, MC21-L-1 : traces de Microsoft de `Visio11…`, chemins complets).** Mon compte rendu de 15:41Z disait les propriétés des trois `.vsd` « vides » et concluait « aucune donnée réelle ni personnelle » : **c'était faux**. Je les avais lues dans le `meta.xml` produit par LibreOffice, qui ne les reporte pas. Lues cette fois dans les fichiers (flux OLE `SummaryInformation` et `DocumentSummaryInformation`, décodés par `core/documents/cfb.ts`) : `Visio5…` et `Visio6…` : auteur « kosiorek » ; `Visio11…` : auteur et dernier auteur « Bartosz Kosiorek », société « TomTom », application « Microsoft Visio », enregistré le 2019-07-11T05:13:43Z ; traces de chemins de gabarits de Microsoft Visio dans `Visio5…` et `Visio6…` [complété au tour suivant, MC21-L-1 : les trois fichiers portent des gabarits ou un modèle de Microsoft Visio]. `docs/formats/ECHANTILLONS_TIERS.md` (état « en attente de R-45 », propriétés, société, gabarits, faits de MC20-L-1), `PROVENANCE.md` et cette fiche rectifiés.
+- **MC20-L-3 (réserve) — fait.** Limite `mpp` réécrite pour dire le produit : export refusé si une coupure annoncée est aussi une perte comptée par R comme problème de lecture ; coupure annoncée sans problème de lecture : pas de refus ; perte signalée seulement comme problème de lecture (tâche avant la définition des champs) : ni annoncée ni refusée, **l'export s'écrit sans cette tâche**. Test d'intégration (E1b) : aperçu sans annonce, export d'une tâche sur deux, et texte de la limite vérifié. Matrice régénérée.
+- **MC20-L-4 — fait.** `formats-tiers.test.ts` refuse aussi `extraResources`, `extraFiles`, `asarUnpack`, `extraMetadata` et toute mention de `tests/`, `fixtures`, `tiers` dans `electron-builder.yml`. Mutation LT1 (`extraResources` vers les fichiers tiers) : détectée.
+- **MC20-L-5 — fait.** `.gitattributes` : `tests/fixtures/formats/tiers/** -text` (`git check-attr` : `text: unset`) ; vérifié par le test.
+- **MC20-L-6 — fait.** `formats-libreoffice.test.ts` : `TMPDIR` dirigé vers un dossier de l'essai, aucun `project-os-piece-*` après l'aperçu par conversion. Mutation LT6 (`rmSync` retiré) : détectée **seulement avec LibreOffice Draw** (essai ignoré sans lui ; garde sur tout poste ajoutée au tour suivant, MC21-L-4).
+- **MC20-L-7 — fait.** « aucun lecteur libre adopté par Project OS » (lecteurs libres hors JavaScript cités : MPXJ, libone, Apache Tika) ; « 18 » `.vsd` ; Apache POI noté pour `.pub`, non vérifié.
+- **MC20-L-9 — fait.** `previewFile` accepte la version déjà résolue : une seule empreinte par aperçu.
+- MC20-L-8 (preuve LibreOffice à rejouer par la coordination) : noté ; ici, LibreOffice 24.2 complet : 4 essais `.vsd` réussis.
+- `node scripts/controle/check-overlaps.mjs --chantier L` (16:54Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (17:02Z) : code 0 ; 2 381 tests réussis, 5 ignorés ; e2e 95 réussis.
+- Reste : décision R-45 (garder ou retirer les trois `.vsd` ; retrait par un nouveau commit, sur instruction) ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T18:55Z — LIV-20261001-1835-L (relance MC21) : compte rendu
+
+- **LIV-20261001-1835-L reçu** (18:35Z) : relance MC20 en attente de R-45 (non intégrée, MC21-L-2) ; revue MC21-L lue en entier ; fusion de l'assemblage. Rien de réécrit.
+- **MC21-L-1 (réserve) — fait.** Traces relues dans les fichiers eux-mêmes et écrites dans `docs/formats/ECHANTILLONS_TIERS.md` (plus aucun « à confirmer ») : `Visio11…` : `_TemplateID` « TC010497201033 » (propriétés personnalisées de `DocumentSummaryInformation`), version d'application 14.0 (Visio 2010), gabarits `C:\Program Files (x86)\Microsoft Office\Office14\visio content\1033\BASFLO_M.VSS` et `…\XFUNC_M.VSS` ; `Visio5…` : `C:\Program Files (x86)\Visio\Solutions\Forms and Charts\Forms Shapes.VSS` ; `Visio6…` : `C:\Visio6\Solutions\Forms and Charts\Forms Shapes.VSS`. Chemins lus après décompression (LZ77, comme libvisio) du flux `VisioDocument` ; outil : `olefile` (BSD) installé dans le bloc-notes de la session seulement, jamais une dépendance. Conséquence (2) étendue : **les trois fichiers** portent des gabarits ou un modèle de Microsoft Visio.
+- **MC21-L-3 — fait.** Test de l'installateur : refuse aussi une clé `files` indentée (propre à une plateforme) et toute clé entre guillemets (`files`, `extraResources`, `extraFiles`, `asarUnpack`, `extraMetadata`). Mutations LM3 (`files: ['**/*']` sous `linux:`) et LM4 (`'extraResources':` avec un filtre `**/*.vsd`) : détectées.
+- **MC21-L-4 — fait.** `formats-pieces.test.ts` : aperçu par conversion d'un `.vsd` avec le convertisseur simulé (dessin ODF du corpus nommé `.vsd`) : texte lu, et aucun `project-os-piece-*` dans le `TMPDIR` de l'essai — sur tout poste. Mutation LM6 (`rmSync` retiré) : détectée sans LibreOffice.
+- **MC21-L-5 (facultatif) — fait.** Espion sur `versionFile` : une seule résolution par aperçu ; mutation LM8 : détectée. **MC21-L-6 (facultatif) — fait** : `**` retirés des textes de limites affichés (`pieces.ts`, `conversions.ts`).
+- Fiche : « MC20-L-2 fait » corrigé en « fait en partie » ; « LT6 détectée » précisé (seulement avec LibreOffice Draw).
+- **Hors attribution corrigé** : `check-overlaps` (18:40Z) signalait `.gitattributes` (racine, non attribué à L) modifié pour MC20-L-5. Ligne retirée de la racine (nouveau commit) et remplacée par `tests/fixtures/formats/tiers/.gitattributes` (`** -text`, fichier de L) ; `git check-attr` : `text: unset` pour `COPYING.MPL` et `PROVENANCE.md` ; le test lit ce fichier. **Choix réversible, à revoir** : si la coordination préfère la racine, elle reprend la ligne.
+- Vérifié : `npm run verify` (18:59Z, sur `087d55c`) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis. `node scripts/controle/check-overlaps.mjs --chantier L` (18:59Z, après la poussée) : 1 bloquant nouveau, `HORS_ATTRIBUTION` sur `.gitattributes` racine — écart net nul ; dû à `8da8c53` (non intégré) dans l'historique de la branche ; demande **L-16**. Aucun autre bloquant.
+- Reste : R-45 ; L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T19:09Z — LIV-20261001-1850-L (décision R-45, option (a)) : compte rendu
+
+- **LIV-20261001-1850-L reçu** (18:51Z) : R-45 (a), les trois `.vsd` de libvisio acceptés tels quels ; `2220019` et `8da8c53` entrent au moment C MC22 ; fusion de l'assemblage ; `docs/DEPENDENCIES.md` et `docs/juridique/POINTS_A_VALIDER_LICENCE.md` non touchés.
+- MC21-L-1, L-3, L-4 : déjà faits et poussés (`087d55c`, compte rendu de 18:55Z). Ce passage : état de la revue `docs/formats/ECHANTILLONS_TIERS.md` et de `PROVENANCE.md` mis à jour (« acceptés tels quels par R-45 », conditions de R-44 rappelées) ; aucun fichier tiers modifié (empreintes inchangées, test réussi).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (19:00Z) : seul le constat connu `HORS_ATTRIBUTION` sur `.gitattributes` racine, à écart nul (demande L-16). `npm run verify` (19:09Z) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis.
+- Reste : L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
