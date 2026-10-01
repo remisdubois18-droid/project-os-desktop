@@ -833,7 +833,6 @@ export class SyncService {
         const now = new Date().toISOString();
         const offset = Date.parse(this.s.now()) - Date.parse(out.pointTime);
         let held = 0;
-        const refusedAccepts: { proposalId: string; opId: string }[] = [];
         this.s.tx(() => {
           if (Number.isFinite(offset)) this.stateSet('clock_offset_ms', String(offset));
           for (const r of out.results) {
@@ -863,22 +862,26 @@ export class SyncService {
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
               if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) this.recordConflict(r.id, op.account_id, error.message, r.conflict);
+              if ((r.status === 'refused' || r.status === 'duplicate') && error.code === 'FORBIDDEN' && op.method === 'proposals.accept' && r.conflict && r.conflict.kind !== 'right-removed') {
+                // Droit retiré : l'effet resté ici est présenté par le conflit du point ; le motif l'est aussi (MC19-K-2).
+                const pid = (JSON.parse(op.params ?? '{}') as { id?: unknown }).id;
+                const project = typeof pid === 'string' ? (this.s.db.get<{ project_id: string }>('SELECT project_id FROM proposals WHERE id = ?', pid)?.project_id ?? null) : null;
+                if (typeof pid === 'string') this.recordConflict(r.id, op.account_id, error.message, { kind: 'right-removed', entityKind: 'proposal', entityId: pid, projectId: project, fields: [] });
+              }
               if (op.method === 'proposals.accept') {
                 const id = (JSON.parse(op.params ?? '{}') as { id?: unknown }).id;
-                if (typeof id === 'string') refusedAccepts.push({ proposalId: id, opId: r.id });
+                // Acceptation faite hors ligne refusée par le point (choix de la coordination MC18-K-1, réversible) : remise
+                // « en attente » ici (méthode de R, K-15), dans la transaction du refus (MC19-K-6) ; jamais une proposition
+                // dont la décision vient déjà du point (MC19-K-1).
+                const local = typeof id === 'string' ? this.s.db.get<{ status: string; decision_operation: string | null }>('SELECT status, decision_operation FROM proposals WHERE id = ?', id) : undefined;
+                if (typeof id === 'string' && local?.status === 'accepted' && !local.decision_operation) {
+                  this.s.proposals.resetReplicatedDecision({ id, pointOperationId: r.id, decidedBy: { accountId: null, name: 'Point de synchronisation : acceptation de ce poste refusée' }, at: now });
+                  resetProposals += 1;
+                }
               }
             }
           }
         });
-        // Acceptation faite hors ligne refusée par le point (choix de la coordination MC18-K-1, réversible) : la
-        // proposition est remise « en attente » ici (méthode de R, K-15) ; l'effet resté ici est présenté par le conflit.
-        // Si le point l'a décidée, sa décision, reçue ensuite, est enregistrée ici.
-        for (const a of refusedAccepts) {
-          const st = this.s.db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', a.proposalId)?.status;
-          if (st !== 'accepted') continue;
-          this.s.proposals.resetReplicatedDecision({ id: a.proposalId, pointOperationId: a.opId, decidedBy: { accountId: null, name: 'Point de synchronisation (acceptation refusée)' }, at: now });
-          resetProposals += 1;
-        }
         waiting += held;
         // Ordre du poste gardé : après une opération en attente, les lots suivants attendent aussi le prochain envoi.
         if (held) {
@@ -933,6 +936,7 @@ export class SyncService {
             }
             if (row || r.ok) received += 1;
             else receivedFailed += 1;
+            if (r.ok) this.notePointState(op);
           }
           this.s.tx(() => {
             this.stateSet('last_seq', String(op.seq));
@@ -985,6 +989,23 @@ export class SyncService {
   }
 
   /**
+   * Dernier statut connu du point pour un objet (MC19-K-3) : noté à chaque changement de statut reçu et appliqué ici
+   * (transition, acceptation d'une proposition de transition) ; sert à éteindre l'alerte d'écart quand le point rejoint
+   * ce poste.
+   */
+  private notePointState(op: SyncOperation): void {
+    const q = (op.params ?? {}) as { id?: unknown; to?: unknown };
+    let itemId: string | null = null;
+    let state: string | null = null;
+    if (op.method === 'items.transition' && typeof q.id === 'string' && typeof q.to === 'string') [itemId, state] = [q.id, q.to];
+    if (op.method === 'proposals.accept' && typeof q.id === 'string') {
+      const p = this.s.db.get<{ kind: string; target_item_id: string | null; to_state: string | null }>('SELECT kind, target_item_id, to_state FROM proposals WHERE id = ?', q.id);
+      if (p?.kind === 'transition' && p.target_item_id && p.to_state) [itemId, state] = [p.target_item_id, p.to_state];
+    }
+    if (itemId && state) this.s.tx(() => this.stateSet(`point-state:${itemId}`, state));
+  }
+
+  /**
    * Objets dont un conflit de statut a été pris en acte et dont le statut ici est encore celui de ce poste (`mine`),
    * différent de celui du point (MC18-K-1).
    */
@@ -994,7 +1015,9 @@ export class SyncService {
       const f = (JSON.parse(r.fields) as ConflictDetail['fields']).find((x) => x.key === 'state');
       if (!f || f.mine === f.theirs) continue;
       const here = this.s.db.get<{ state: string; deleted_at: string | null }>('SELECT state, deleted_at FROM items WHERE id = ?', r.entity_id);
-      if (here && !here.deleted_at && here.state === f.mine) gaps.add(r.entity_id);
+      // Statut actuel du point (MC19-K-3) : le dernier reçu, sinon celui constaté au conflit.
+      const pointState = this.stateGet(`point-state:${r.entity_id}`) ?? (typeof f.theirs === 'string' ? f.theirs : null);
+      if (here && !here.deleted_at && here.state === f.mine && pointState !== here.state) gaps.add(r.entity_id);
     }
     return gaps.size;
   }
@@ -1073,13 +1096,28 @@ export class SyncService {
   private async alignReceivedDecision(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     const q = (op.params ?? {}) as { id?: unknown; note?: unknown };
     if (typeof q.id !== 'string' || !this.replay) return first;
-    const prop = this.s.db.get<{ id: string; status: string; kind: string; target_item_id: string | null; project_id: string }>('SELECT id, status, kind, target_item_id, project_id FROM proposals WHERE id = ?', q.id);
+    const prop = this.s.db.get<{ id: string; status: string; kind: string; target_item_id: string | null; project_id: string; decision_operation: string | null }>(
+      'SELECT id, status, kind, target_item_id, project_id, decision_operation FROM proposals WHERE id = ?',
+      q.id,
+    );
     if (!prop) return first;
+    // Décision de cette opération du point déjà enregistrée ici (reprise après un arrêt) : rien à présenter (MC19-K-5).
+    if (prop.decision_operation === op.id) return first;
     const point = op.method === 'proposals.accept' ? 'accepted' : 'rejected';
     const previous = prop.status;
-    // Même décision prise ici et au point (deux acceptations hors ligne) : contenus éventuellement différents (MC15-K-1).
+    // Même décision prise ici et au point (deux acceptations hors ligne) : contenus éventuellement différents (MC15-K-1) ;
+    // l'opération du point est portée ici par la méthode de R, sans rien remplacer (MC19-K-1, règle MC19-R-2).
     if (previous === point) {
       if (point === 'accepted') this.presentReceivedEffect(op, 'acceptée aussi sur ce poste, avec un autre contenu');
+      this.s.proposals.recordReplicatedDecision({
+        id: prop.id,
+        status: point,
+        decidedBy: { accountId: op.accountId, name: op.accountName },
+        decidedAt: op.at,
+        pointOperationId: op.id,
+        note: typeof q.note === 'string' ? q.note : null,
+        resultItemId: point === 'accepted' && prop.kind !== 'create' ? prop.target_item_id : null,
+      });
       return first;
     }
     const decision = () => {
@@ -1337,6 +1375,9 @@ export class SyncService {
       if (!remaining.length) return;
       d = { ...d, fields: remaining };
     }
+    // Statut du point constaté par ce conflit : dernier statut connu du point pour l'objet (MC19-K-3).
+    const pointState = d.kind === 'transition-invalid' ? d.fields.find((f) => f.key === 'state')?.theirs : undefined;
+    if (typeof pointState === 'string') this.stateSet(`point-state:${d.entityId}`, pointState);
     this.s.db.run(
       `INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (op_id, kind, entity_id) DO NOTHING`,
