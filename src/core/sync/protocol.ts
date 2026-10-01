@@ -91,11 +91,18 @@ export const conflictDetailSchema = z.strictObject({
 export type ConflictDetail = z.infer<typeof conflictDetailSchema>;
 
 /**
- * Conflit d'une réponse du point, toléré (revue MC15-K-7) : un conflit illisible pour ce poste (sorte ajoutée par une
- * version plus récente du point) est ignoré, jamais une erreur d'analyse qui interromprait la synchronisation ; le refus
+ * Conflit d'une réponse du point, toléré (revues MC15-K-7, MC16-K-7) : un conflit d'une sorte inconnue de ce poste (sorte
+ * ajoutée par une version plus récente du point) est ignoré, jamais une erreur d'analyse qui interromprait la synchronisation ; le refus
  * reste présenté au journal avec son message. Choix réversible, à revoir : `project-os-sync/1` inchangé, ajouts tolérés.
  */
-const tolerantConflict = conflictDetailSchema.optional().catch(undefined);
+const KNOWN_CONFLICT_KINDS: readonly string[] = conflictDetailSchema.shape.kind.options;
+const tolerantConflict = z.preprocess(
+  // Seule une sorte **inconnue** est écartée (MC16-K-7) ; un conflit d'une sorte connue mais mal formé reste une erreur
+  // d'analyse, dite (jamais perdu sans trace). Hypothèse écrite : postes et point de même version (`project-os-sync/1`) ;
+  // la tolérance ne protège que les postes qui la portent.
+  (v) => (v && typeof v === 'object' && typeof (v as { kind?: unknown }).kind === 'string' && !KNOWN_CONFLICT_KINDS.includes((v as { kind: string }).kind) ? undefined : v),
+  conflictDetailSchema.optional(),
+);
 
 /** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
 const refsSchema = z.record(z.string(), z.string()).optional();
