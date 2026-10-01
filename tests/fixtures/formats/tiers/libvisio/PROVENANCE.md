@@ -2,7 +2,9 @@
 
 Fichiers **intacts** (copie octet pour octet ; empreintes ci-dessous, vérifiées par `tests/unit/formats-tiers.test.ts`),
 utilisés **dans les essais seulement** (jamais dans l'installateur ni dans le produit : `electron-builder.yml` ne
-reprend que `dist/**` et `package.json`). Aucune donnée réelle : textes d'essai écrits pour les tests de libvisio.
+reprend que `dist/**` et `package.json`). Contenu : textes d'essai écrits pour les tests de libvisio ; **propriétés du
+document non vides** (auteur « kosiorek » ou « Bartosz Kosiorek », société « TomTom » pour `Visio11…`), publiques dans le
+dépôt, laissées intactes. Reprise soumise à la décision du propriétaire (R-45).
 
 - Projet : libvisio (The Document Foundation / LibreOffice), bibliothèque de lecture des fichiers Visio.
 - Dépôt : `https://github.com/LibreOffice/libvisio` (miroir de `https://git.libreoffice.org/libvisio`).

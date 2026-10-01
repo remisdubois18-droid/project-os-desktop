@@ -196,6 +196,20 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     expect(sha256(readFileSync(d.versions[0]!.absolutePath))).toBe(sha256(readFileSync(join(TIERS_DIR, sample.file))));
   }, 300_000);
 
+  it('aperçu par conversion : dossier temporaire privé « project-os-piece-* » supprimé après la lecture (MC20-L-6)', async () => {
+    const tmp = mkdtempSync(join(dir, 'tmp-systeme-'));
+    const saved = process.env['TMPDIR'];
+    process.env['TMPDIR'] = tmp;
+    try {
+      const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(TIERS_DIR, LIBVISIO_SAMPLES[0].file), title: 'Temporaire' });
+      expect((await app.call('documents.previewFile', { documentId: d.item.id })).paragraphs.length).toBeGreaterThan(0);
+      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-piece-'))).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env['TMPDIR'];
+      else process.env['TMPDIR'] = saved;
+    }
+  }, 300_000);
+
   it('graphe des dépendances écrit en .vsdx par Project OS (écrivain pur, L-13) : ouvert par LibreOffice Draw sous Linux, PDF et .odg, textes et liens retrouvés', () => {
     const file = join(dir, 'dependances.vsdx');
     writeGraphVsdx(file, {

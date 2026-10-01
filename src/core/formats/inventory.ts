@@ -102,7 +102,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
   { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
-  { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecture non prouvée : aucun lecteur libre disponible (LibreOffice ne lit pas ce format), donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; formats d’échange à évaluer' },
+  { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; des lecteurs libres existent hors JavaScript, par exemple libone), donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; formats d’échange à évaluer' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },
 ];
 

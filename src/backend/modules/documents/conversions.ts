@@ -168,7 +168,7 @@ export const CONVERTED_PIECES: Readonly<Record<string, string>> = { '.vsd': 'odg
 export async function previewFileText(d: DocumentService, p: ApiParams<'documents.previewFile'>): Promise<ApiResult<'documents.previewFile'>> {
   const v = d.versionFile(p.documentId, p.versionId);
   const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
-  if (!target) return d.previewFile(p.documentId, p.versionId);
+  if (!target) return d.previewFile(p.documentId, p.versionId, v);
   const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
   const converter = await requireConverter(converterFamilyOf(v.fileName)!, what);
   const data = await convertFile(converter.path, v.path, target, what);
