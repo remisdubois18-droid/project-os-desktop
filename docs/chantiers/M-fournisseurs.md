@@ -2212,6 +2212,9 @@ compte réel, R-26) :
 ### 2026-10-01T13:26Z — moment C MC18
 - **LIV-20261001-1330-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `dc65187`.
 
+### 2026-10-01T15:02Z — moment C MC19
+- **LIV-20261001-1500-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `20825d9`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2338,7 +2341,8 @@ compte réel, R-26) :
 
 - **MC18-M-1 (EC-58, classeur)** : `files.ts` emploie `readSheet(…, { maxRows })` de la coordination : le texte de la
   feuille est coupé avant l'analyse XML et `truncated` → refus. Commentaire corrigé : le fichier est lu (au plus 10 Mo,
-  décompressé au plus 256 Mo), **jamais analysé en entier** ni modifié. Test : classeur de moins de 200 Ko à 5 000 000
+  décompressé au plus 256 Mo), **jamais analysé en entier** ni modifié (précision MC19-M-2 : depuis la
+  correction de la coordination `47b9d5e` ; sauf feuille malformée — DTD, section non refermée — analysée puis refusée). Test : classeur de moins de 200 Ko à 5 000 000
   de lignes vides refusé en moins de 3 s.
 - **MC18-M-2** : borne **liée à la synchronisation**, comme l'import : `EXCHANGE_MAX_RECORDS = 2 × (CONNECTOR_MAX_ROWS
   + 1)` = **10 002** enregistrements (lignes vides et titre compris ; la synchronisation refuse au-delà de 5 000 lignes
@@ -2362,3 +2366,32 @@ compte réel, R-26) :
   bloc-notes) → **code 0** : aucun chevauchement ; **2 312 tests réussis**, 30 ignorés ; e2e **94 réussis**.
   `check-overlaps --chantier M` (13:38Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL sans base
   commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 fin d'après-midi (LIV-20261001-1500-M, moment C MC19) — compte rendu
+
+- **MC19-M-5** : un classeur coupé à la borne (10 002 lignes) dont **aucune ligne restante ne porte de valeur**
+  (`blankTail` de la lecture commune ; lignes seulement mises en forme au bas de la feuille) est **lu comme complet**.
+  Sa **réécriture est refusée** (elle analyserait toute la feuille) : « La feuille « … » compte plus de 10 002 lignes
+  écrites (vides ou seulement mises en forme) : elle est lue, mais Project OS ne la réécrit pas … Supprimez les lignes
+  vides inutiles au bas de la feuille. Rien n'a été modifié. » ; s'il n'y a rien à écrire, le classeur est rendu tel
+  quel. **Choix réversible, à revoir.** Une valeur au-delà de la borne : refus, conseil adapté : « La feuille compte des
+  valeurs au-delà de 10 002 lignes (lignes vides ou seulement mises en forme comprises) … Supprimez les lignes vides
+  inutiles, ou découpez le fichier en feuilles de 5 000 lignes au plus. » (CSV : même conseil, « lignes vides
+  comprises »). Tests : 5 000 000 de lignes vides avec un commentaire XML (moins de 200 Ko) → feuille vide en moins de
+  3 s ; 3 lignes remplies et 20 000 lignes mises en forme → lu, rendu identique sans écriture, réécriture refusée ; une
+  valeur à la ligne 20 010 → refus.
+- **MC19-M-2** : commentaire de `files.ts` et fiche exacts depuis la correction de la coordination (`47b9d5e` :
+  commentaires, CDATA et instructions sautés) : jamais analysé en entier, sauf feuille malformée (DTD, section non
+  refermée), analysée puis refusée par l'analyseur XML. Le message (« n'est pas analysé ») reste vrai.
+- **MC19-M-3** : test de la queue du mot de passe (2 à 5 caractères) en début de ligne illisible, après le texte et à
+  `MAIL FROM`, la tête sur une ligne déjà lue.
+- **MC19-M-6** : bords de ligne comparés sans les blancs, masqués avec la tête ou la queue ; test d'une tête suivie
+  d'une espace (2 à 5 caractères).
+- Mutations (`connectors-mail.test.ts` 26 tests, `connectors-guards.test.ts` 5 tests) : `blankTail` ignoré ; feuille
+  toujours acceptée ; réécriture `blankTail` permise ; refus sans rien à écrire ; queue en début de ligne non masquée
+  (MV8) ; blancs comptés en fin, puis en début de ligne : **7 sur 7 détectées**.
+
+- **Vérifié** : `npm run verify` (15:06Z → 15:14Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 331 tests réussis**, 30 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (15:14Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente.
