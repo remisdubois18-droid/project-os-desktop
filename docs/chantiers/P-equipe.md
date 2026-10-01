@@ -114,8 +114,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) `shell.copySecret({ text })` et `shell.clearClipboardIf({ text })` ; (2) autoriser `clipboard-sanitized-write` dans la politique de permissions ; (3) rien (copie au clavier).
 - Bloqué : le bouton de copie et l'effacement à la fermeture.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : `shell.copySecret` et `shell.clearCopiedSecret` (coordination, `ad21cb0`, choix réversible ; LIV-20261001-1200-P) ; bouton « Copier le jeton » à remettre seulement après la levée des réserves MC17-P8-1, P8-2, P8-4 (paramètre renommé `secret`), sur nouvel avis
-- Historique des réponses : aucune
+- Réponse en vigueur : `shell.copySecret` et `shell.clearCopiedSecret` (coordination, `ad21cb0` ; réserves levées, LIV-20261001-1330-P) ; **fait** par P : « Copier le jeton » rebranché (`98e6fa2`), tests des fermetures et du message `UNSUPPORTED` (relance MC19)
+- Historique des réponses : LIV-20261001-1200-P (méthodes livrées, bouton à ne pas rebrancher) ; LIV-20261001-1330-P (réserves levées, bouton à rebrancher)
 
 ### P-9 — `sync.join` : échec de `setToken` après l'ouverture de l'espace rejoint, message incomplet (fichier de K)
 - Statut : répondue
@@ -297,6 +297,20 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   **Vérifié** (`HOME` et `XDG_*` redirigés vers un dossier temporaire du bac à sable) : e2e `team-setup.spec.ts` réussi
   — copie (presse-papiers du système = jeton, lu par le processus principal), fermeture → presse-papiers vide et message
   « effacé » ; copie puis presse-papiers remplacé → rien n'est effacé, message dit ; `npm run verify` terminé à 13:36Z :
-  **vert** (2 311 tests réussis, 30 ignorés ; e2e 94 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+  **vert** (2 311 tests réussis, 30 ignorés ; e2e 94 réussis, 1 ignoré) ; `check-overlaps --chantier P` (vers 13:36Z, heure non relevée : MC19-P-4) : 0 bloquant.
   **Limites** : effacement automatique au délai (60 s) non exercé par l'e2e de P (garanti et testé par la coordination) ;
   message `UNSUPPORTED` non exercé (seulement hors Electron) ; Windows non vérifié. **Reste** : recette Windows.
+- 2026-10-01T15:21Z : **LIV-20261001-1500-P reçu** (déclencheur à 15:00:57Z) ; assemblage `20825d9` fusionné (avance
+  rapide, 15:01Z). **Fait** : MC19-P-1 — l'e2e ferme la fenêtre du jeton par Échap, croix et fond (jeton du compte de ce
+  poste) et vérifie chaque fois presse-papiers et sélection vides et le message « effacé » ; MC19-P-2 — messages extraits
+  dans `copy-messages.ts` (fonctions pures), test `tests/integration/team-setup-messages.test.ts` (`UNSUPPORTED`,
+  autre échec, résultat de l'effacement) ; MC19-P-3 — l'e2e lit aussi `clipboard.selection` sous Linux (la lecture
+  précédente prenait l'argument pour rien : corrigé) ; MC19-P-4 — P-8 complétée (fait, historique). En plus : la
+  fermeture efface aussi après une seconde copie en échec si une première copie avait réussi (`copiedOnce`, information
+  MC19-P-5 côté écran).
+  **Vérifié** (`HOME`, `XDG_*`, `npm_config_cache` redirigés) : mutation « fermeture par Échap/croix/fond sans
+  effacement » détectée par l'e2e (presse-papiers non vide), fichier restauré ; `npm run check` vert (vitest 210
+  fichiers réussis, 1 ignoré ; 2 334 tests réussis, 30 ignorés), puis `npm run test:e2e` terminé à 15:21Z : 95 réussis,
+  1 ignoré (le `verify` d'un seul tenant a été coupé par le délai de ma commande pendant les e2e, à 15:14Z : relancé en
+  deux temps) ; `check-overlaps --chantier P` à 15:21Z : 0 bloquant.
+  **Reste** : recette Windows (coffre disponible).
