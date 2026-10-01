@@ -44,6 +44,11 @@ export interface RecordInput {
   changes?: Change[];
   data?: unknown;
   correlationId?: string | null;
+  /**
+   * Heure et auteur à inscrire à la place de ceux du poste (R-9, K-15 : décision reçue du point, écrite par le chemin
+   * normal, écouteurs avertis). Absent : heure et auteur du poste, comportement inchangé. Ajout du chantier R.
+   */
+  recordedAs?: { at: string; actorId: string | null; actorName: string };
 }
 
 export type Clock = () => Date;
@@ -281,9 +286,9 @@ export class WorkspaceSession {
       `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
-      this.now(),
-      this.actor.id,
-      this.actor.name,
+      input.recordedAs?.at ?? this.now(),
+      input.recordedAs ? input.recordedAs.actorId : this.actor.id,
+      input.recordedAs?.actorName ?? this.actor.name,
       input.projectId,
       input.entityKind,
       input.entityId,

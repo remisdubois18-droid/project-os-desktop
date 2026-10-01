@@ -421,4 +421,129 @@ export class ProposalService {
       return this.get(p.id);
     });
   }
+
+  /**
+   * K-15, MC16-K-5, MC17-R-5 (chantier R) : enregistre, telle que le point l'a prise, la décision d'une proposition que ce
+   * poste ne peut pas rejouer (proposition périmée ici), avec sa ligne d'historique écrite par `session.record()`
+   * (heure et auteur du point, `recordedAs` ; écouteurs avertis). Aucun contenu n'est appliqué (ni objet créé ni
+   * modifié). Une décision locale contraire est **remplacée** (la décision de l'équipe fait foi) et l'état local d'avant
+   * est rendu (`previous`) pour que K le présente. Idempotent sur l'opération du point (`decision_operation`) : un
+   * second appel avec la même opération ne change rien (`changed: false`). Appelé par la synchronisation de K
+   * (`alignReceivedDecision`, `src/backend/modules/sync/service.ts`), dans son opération de réception : la transaction y
+   * suit le même crochet de capture que les écritures de réception de K (aucun renvoi au point).
+   */
+  recordReplicatedDecision(params: ReplicatedDecision): ReplicatedDecisionResult {
+    return this.s.tx(() => {
+      const row = this.s.db.get<ProposalRow>('SELECT * FROM proposals WHERE id = ?', params.id);
+      if (!row) throw notFound('Proposition', params.id);
+      const previous = snapshotDecision(row);
+      if (row.decision_operation === params.pointOperationId && row.status === params.status) {
+        return { proposal: this.get(row.id), previous, changed: false };
+      }
+      const mode: ProposalDecisionMode = params.decisionMode ?? 'human';
+      const note = params.note?.trim() || null;
+      const result = params.status === 'accepted' ? (params.resultItemId ?? null) : null;
+      this.s.db.run(
+        `UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, result_item_id = ?, decision_mode = ?, decision_ref = ?, decision_operation = ? WHERE id = ?`,
+        params.status,
+        params.decidedAt,
+        params.decidedBy.name,
+        note,
+        result,
+        mode,
+        mode === 'policy' ? (params.decisionRef ?? null) : null,
+        params.pointOperationId,
+        row.id,
+      );
+      this.s.record({
+        projectId: row.project_id,
+        entityKind: 'proposal',
+        entityId: row.id,
+        // Action cohérente avec `accept` et `reject` du noyau (`policy_applied` pour une politique).
+        action: params.status === 'rejected' ? 'rejected' : mode === 'policy' ? 'policy_applied' : 'accepted',
+        data: {
+          note,
+          receivedFromPoint: true,
+          syncOperation: params.pointOperationId,
+          ...(previous.status !== 'pending' && previous.status !== params.status ? { replaced: previous.status } : {}),
+          ...(mode === 'policy' ? { mode: 'policy', policy: params.decisionRef ?? null } : {}),
+        },
+        correlationId: row.id,
+        recordedAs: { at: params.decidedAt, actorId: params.decidedBy.accountId, actorName: `${params.decidedBy.name} — décision reçue du point` },
+      });
+      return { proposal: this.get(row.id), previous, changed: true };
+    });
+  }
+
+  /**
+   * Remise « en attente » d'une proposition décidée sur ce poste, avant le rejeu d'une acceptation du point (chemin de K :
+   * rejetée ici, acceptée au point). Idempotente : une proposition déjà en attente est rendue telle quelle. Tracée
+   * (heure et auteur du point). Rend l'état d'avant.
+   */
+  resetReplicatedDecision(params: { id: string; pointOperationId: string; decidedBy: { accountId: string | null; name: string }; at: string }): ReplicatedDecisionResult {
+    return this.s.tx(() => {
+      const row = this.s.db.get<ProposalRow>('SELECT * FROM proposals WHERE id = ?', params.id);
+      if (!row) throw notFound('Proposition', params.id);
+      const previous = snapshotDecision(row);
+      if (row.status === 'pending') return { proposal: this.get(row.id), previous, changed: false };
+      this.s.db.run(
+        `UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL, result_item_id = NULL, decision_mode = 'human', decision_ref = NULL, decision_operation = NULL WHERE id = ?`,
+        row.id,
+      );
+      this.s.record({
+        projectId: row.project_id,
+        entityKind: 'proposal',
+        entityId: row.id,
+        action: 'reset_from_point',
+        data: { receivedFromPoint: true, syncOperation: params.pointOperationId, replaced: previous.status },
+        correlationId: row.id,
+        recordedAs: { at: params.at, actorId: params.decidedBy.accountId, actorName: `${params.decidedBy.name} — décision reçue du point` },
+      });
+      return { proposal: this.get(row.id), previous, changed: true };
+    });
+  }
+}
+
+/** Décision reçue du point (K-15) : voir `ProposalService.recordReplicatedDecision`. */
+export interface ReplicatedDecision {
+  id: string;
+  status: 'accepted' | 'rejected';
+  decidedBy: { accountId: string | null; name: string };
+  /** Horodatage de l'opération du point (ISO). */
+  decidedAt: string;
+  /** Opération du point : idempotence, inscrite dans `decision_operation` et dans la ligne d'historique. */
+  pointOperationId: string;
+  decisionMode?: ProposalDecisionMode;
+  decisionRef?: string | null;
+  note?: string | null;
+  /** Objet visé s'il existe sur ce poste (acceptation), sinon `null`. */
+  resultItemId?: string | null;
+}
+
+/** État de la décision d'une proposition sur ce poste, avant l'enregistrement de celle du point. */
+export interface DecisionSnapshot {
+  status: ProposalStatus;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  resultItemId: string | null;
+  decisionMode: ProposalDecisionMode;
+  decisionOperationId: string | null;
+}
+
+export interface ReplicatedDecisionResult {
+  proposal: Proposal;
+  previous: DecisionSnapshot;
+  /** Faux si rien n'a été écrit (même opération du point déjà enregistrée, ou déjà en attente). */
+  changed: boolean;
+}
+
+function snapshotDecision(row: ProposalRow): DecisionSnapshot {
+  return {
+    status: row.status,
+    decidedAt: row.decided_at,
+    decidedBy: row.decided_by,
+    resultItemId: row.result_item_id,
+    decisionMode: row.decision_mode ?? 'human',
+    decisionOperationId: row.decision_operation ?? null,
+  };
 }
