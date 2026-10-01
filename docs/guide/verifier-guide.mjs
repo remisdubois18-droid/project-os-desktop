@@ -64,9 +64,12 @@ function etatsUc(fichier, entete, colonne) {
 const statut = etatsUc(join(racine, 'docs', 'STATUS.md'), '| UC | Intitulé court |', 'État');
 const recopie = etatsUc(join(guide, 'etats.md'), '| UC | Intitulé |', 'État dans `STATUS.md`');
 if (statut.size === 0) erreurs.push('STATUS.md : aucune ligne de cas d’usage reconnue');
-// Nombre attendu : celui des lignes `| UC-nn |` de STATUS.md (MC15-S-3), quel que soit le tableau qui les porte.
-const attendu = readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8').split('\n').filter((l) => /^\|\s*\**UC-\d+\**\s*\|/.test(l)).length;
-if (statut.size !== attendu) erreurs.push(`STATUS.md : ${statut.size} lignes reconnues dans le tableau des cas d’usage, ${attendu} lignes UC dans le fichier`);
+// Identifiants attendus : ceux cités en première colonne d'une ligne de STATUS.md (MC16-S-1, ensembles et non nombre
+// de lignes) ; un UC cité ailleurs mais absent du tableau des cas d'usage (tableau coupé, en-tête changé) est signalé.
+const cites = new Set(readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8').split('\n')
+  .map((l) => /^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1]).filter(Boolean));
+for (const uc of cites) if (!statut.has(uc)) erreurs.push(`STATUS.md : ${uc} cité hors du tableau des cas d’usage`);
+if (statut.size < 42) erreurs.push(`STATUS.md : ${statut.size} cas d’usage dans le tableau, moins que le périmètre UC-01 à UC-42`);
 if (recopie.size !== statut.size) erreurs.push(`etats.md : ${recopie.size} lignes au lieu de ${statut.size} (STATUS.md)`);
 for (const [uc, etat] of statut) {
   if (!recopie.has(uc)) erreurs.push(`etats.md : ${uc} absent`);

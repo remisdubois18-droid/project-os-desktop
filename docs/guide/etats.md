@@ -1,6 +1,6 @@
 # Annexe — états des cas d’usage repris par le guide
 
-Source : `docs/STATUS.md` au commit `96e1642` (colonne « État », recopiée sans la modifier). La colonne « Mention du
+Source : `docs/STATUS.md` au commit `79f6d36` (colonne « État », recopiée sans la modifier). La colonne « Mention du
 guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
 lignes. Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les apports postérieurs ne sont pas vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ».
 
@@ -43,7 +43,7 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-35 | Intégrer les éléments validés | vérifié (Linux) | Vérifié sous Linux | [9](09-reunions-enregistrements.md) |
 | UC-36 | Comptes, rôles, droits | intégré (Linux) | Intégré sous Linux (contrôle local, sans authentification) | [13](13-comptes-equipe.md) |
 | UC-37 | Historique | vérifié (Linux) | Vérifié sous Linux | [14](14-historique.md) |
-| UC-38 | Extensions | vérifié (Linux) ; code isolé intégré (Linux) | Extensions déclaratives vérifiées sous Linux ; code isolé intégré sous Linux, **non activé sous Windows** | [11](11-extensions.md) |
+| UC-38 | Extensions | vérifié (Linux) ; code isolé intégré (Linux) | Extensions déclaratives vérifiées sous Linux ; code isolé intégré sous Linux, **non activé sous Windows ni macOS** ; vérification de sécurité X4 **non faite** (R-43 : essai X4-1 sur un poste de recette Linux autorisé) | [11](11-extensions.md) |
 | UC-39 | Connecteurs | vérifié (Linux) | Connecteurs par fichiers vérifiés sous Linux ; connecteurs réseau **simulés seulement** | [12](12-connecteurs-assistants.md) |
 | UC-40 | Fournisseurs | intégré (Linux) | Intégré sous Linux ; coffre réel et fournisseurs réels non vérifiés | [12](12-connecteurs-assistants.md) |
 | UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
@@ -52,7 +52,7 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 ## Fonctions intégrées le 2026-09-30 au soir
 
 Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-2) ; la coordination les y a inscrites
-(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `96e1642` :
+(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `79f6d36` :
 
 | Fonction | Chantier | État dans `STATUS.md` | Preuve à l’écran | Limites écrites | Chapitre |
 |---|---|---|---|---|---|
@@ -78,7 +78,7 @@ Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-
 ## Contradictions relevées dans `STATUS.md` (demande S-1)
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
-commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `96e1642`). Le point 10 (UTF-16) :
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `79f6d36`). Le point 10 (UTF-16) :
 voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
@@ -101,7 +101,7 @@ que la coordination corrige.
    chantier E est intégré (UC-18).
 8. **Tranche T2** : « hors jalons, faute de type jalon fourni », alors que la méthode fournie « par phases » et UC-15
    citent le prochain jalon issu des phases.
-9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `96e1642` (voir la fiche S,
+9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `79f6d36` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
     le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » corrigée (QA-03, `f8de8b3`).
