@@ -271,3 +271,16 @@
   (2370 tests, 34 ignorés ; 95 e2e) ; images refaites (103, 2,73 Mo) ; `verifier-guide.mjs` OK (42 états identiques) ;
   `check-overlaps --chantier S` (20:32Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
   commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-01T21:31Z : **LIV-20261001-2130-S reçu** (relance `0e29d93` intégrée dans `c194e8b`, revue MC24 levée, lue en
+  entier, suites comprises). Assemblage `c194e8b` fusionné ; aucun état UC changé. **Fait** : MC24-S-1 — UC-39
+  (chapitre 12) : limite MC23-M-1 retirée (feuille aux numéros de lignes qui sautent lue comme la même sans saut,
+  `STATUS.md` du moment C MC24) ; reste rare MC24-M-1 (refus sans perte dans un cas d'écriture interne après un saut) ;
+  MC24-S-2 — unité « Mio » dans la fiche et dans les messages de `verifier-guide.mjs` et `reduire-captures.mjs` (le
+  calcul était déjà en 1024 × 1024 ; aucune règle de contrôle changée) ; MC24-S-3 — `TMPDIR` des parcours redirigé vers
+  un dossier court et neutre hors de `$SP` (`/tmp/pos-s`, comme admis par MC24-R-2), retiré à la fin avec l'ancien
+  `/tmp/claude-0/sT` : la capture `j01` montre « /tmp/pos-s/pos-e2e-run-…/suivi-partage.csv », sans chemin de la
+  session (choix réversible, à revoir) ; référence des états passée à `c194e8b`. **Vérifié (21:40Z)** : `npm run verify`
+  code 0 (2373 tests, 34 ignorés ; 95 e2e ; `HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) ; images refaites
+  (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` (21:40Z) : 0 bloquant,
+  verdict « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale
+  avant la remise.
