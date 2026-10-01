@@ -114,7 +114,7 @@ describe('export en XML de projet d’un planning importé comme pièce', () => 
     expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['b']);
     // La limite affichée dit exactement ce comportement.
     const limit = (PIECES_FORMATS.find((d) => d.format === 'mpp')!.limits ?? []).join(' ');
-    expect(limit).toContain('n’est ni annoncée ni refusée : **l’export s’écrit sans cette tâche**');
+    expect(limit).toContain('n’est ni annoncée ni refusée : l’export s’écrit sans cette tâche');
     expect(limit).toContain('export refusé (rien d’écrit) si une coupure annoncée dans l’aperçu est aussi une perte');
   });
 

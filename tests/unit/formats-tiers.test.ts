@@ -22,7 +22,8 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(readFileSync(join(TIERS_DIR, 'COPYING.MPL'), 'utf8')).toMatch(/^Mozilla Public License Version 2\.0/u);
     expect(provenance).toContain('49fb9d3a9d21d4374cad782925e48c577a41f5be');
     // Fins de ligne figées (sinon `core.autocrlf=true` sous Windows modifie COPYING.MPL et PROVENANCE.md, MC20-L-5).
-    expect(readFileSync(join(__dirname, '..', '..', '.gitattributes'), 'utf8')).toMatch(/^tests\/fixtures\/formats\/tiers\/\*\* -text$/mu);
+    // Attribut propre au répertoire des fichiers tiers (fichier de L ; `.gitattributes` racine hors attribution).
+    expect(readFileSync(join(TIERS_DIR, '..', '.gitattributes'), 'utf8')).toMatch(/^\*\* -text$/mu);
   });
 
   it('jamais dans le produit livré : la configuration de l’installateur ne reprend que dist/** et package.json, sans extraResources, extraFiles ni asarUnpack', () => {
@@ -30,7 +31,10 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     const files = /^files:\n((?: {2}- .*\n)+)/mu.exec(builder)![1]!.trim().split('\n').map((l) => l.replace(/^\s*- /u, '').replace(/^'|'$/gu, ''));
     expect(files).toEqual(['dist/**/*', '!dist/**/*.map', 'package.json']);
     // Aucune autre voie d'inclusion de fichiers dans l'installateur (MC20-L-4).
-    for (const key of ['extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata']) expect(builder, key).not.toMatch(new RegExp(`^\\s*${key}\\s*:`, 'mu'));
+    for (const key of ['extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata']) expect(builder, key).not.toMatch(new RegExp(`^\\s*['"]?${key}['"]?\\s*:`, 'mu'));
+    // Ni `files` propre à une plateforme (`win:`, `linux:`, `nsis:`…, clé indentée), ni clé entre guillemets (MC21-L-3).
+    expect(builder).not.toMatch(/^\s+['"]?files['"]?\s*:/mu);
+    expect(builder).not.toMatch(/^['"]files['"]\s*:/mu);
     expect(builder).not.toMatch(/tests\/|fixtures|tiers/u);
   });
 });

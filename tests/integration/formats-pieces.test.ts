@@ -3,15 +3,17 @@
  * fichier conservé à l'identique), texte cherchable et aperçu (`documents.previewFile`) ; format non lu : aperçu refusé
  * avec une explication ; aucun modèle possible pour ces formats.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
+import { DocumentService } from '../../src/backend/modules/documents/service';
 import { PLANNING_TEXT_LIMITS } from '../../src/backend/modules/documents/readers';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -78,6 +80,46 @@ describe('aperçu d’un fichier de document', () => {
     } finally {
       if (saved === undefined) delete process.env[CONVERTER_ENV];
       else process.env[CONVERTER_ENV] = saved;
+      resetConverterCache();
+    }
+  });
+});
+
+describe('aperçu du texte : version résolue une seule fois (MC20-L-9, MC21-L-5)', () => {
+  it('une seule résolution de la version (empreinte calculée une fois) par aperçu', async () => {
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note' });
+    const spy = vi.spyOn(DocumentService.prototype, 'versionFile');
+    try {
+      await app.call('documents.previewFile', { documentId: d.item.id });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('aperçu par conversion d’un .vsd avec le convertisseur simulé (tout poste, MC21-L-4)', () => {
+  it('texte lu par le lecteur du format produit ; dossier temporaire privé « project-os-piece-* » supprimé, dans le TMPDIR de l’essai', async () => {
+    const tmp = join(env.root, 'tmp-systeme');
+    mkdirSync(tmp);
+    const saved = { converter: process.env[CONVERTER_ENV], tmp: process.env['TMPDIR'], mode: process.env['FAKE_CONVERTER_MODE'] };
+    process.env[CONVERTER_ENV] = writeFakeConverter(mkdtempSync(join(env.root, 'conv-')));
+    delete process.env['FAKE_CONVERTER_MODE'];
+    resetConverterCache();
+    try {
+      // Le convertisseur simulé recopie l'entrée sous l'extension demandée : un dessin ODF nommé `.vsd` devient un `.odg`.
+      const vsd = join(env.root, 'organisation.vsd');
+      copyFileSync(join(CORPUS_DIR, 'pieces', 'organisation.odg'), vsd);
+      const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: vsd, title: 'Organisation' });
+      process.env['TMPDIR'] = tmp;
+      const preview = await app.call('documents.previewFile', { documentId: d.item.id });
+      expect(preview.paragraphs).toEqual(['Page « Organisation »', 'Direction', 'Service projet']);
+      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-piece-'))).toEqual([]);
+    } finally {
+      for (const [k, v] of [[CONVERTER_ENV, saved.converter], ['TMPDIR', saved.tmp], ['FAKE_CONVERTER_MODE', saved.mode]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
       resetConverterCache();
     }
   });

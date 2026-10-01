@@ -3,4 +3,3 @@ docs/formats/MATRICE.md text eol=lf
 tests/fixtures/formats/**/*.fodt text eol=lf
 tests/fixtures/formats/**/*.fods text eol=lf
 tests/fixtures/formats/**/*.fodp text eol=lf
-tests/fixtures/formats/tiers/** -text
