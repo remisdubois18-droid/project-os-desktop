@@ -13,6 +13,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
+import { readerFor } from './readers';
 import type { DocumentService } from './service';
 
 const WHAT = 'Export PDF';
@@ -148,6 +149,36 @@ export async function withImportableSource<T>(sourcePath: string, fn: (path: str
     const converted = join(dir, `${basename(from, extname(from))}.${legacy.ext}`);
     writeFileSync(converted, data);
     return await fn(converted, { from, converter: converter.title });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Pièces binaires dont le texte n'est lu que par conversion (décision R-44, preuve sur des fichiers d'essai sous licence
+ * libre) : extension → format ODF produit par le convertisseur (lu ensuite par le lecteur en lecture seule de ce format).
+ */
+export const CONVERTED_PIECES: Readonly<Record<string, string>> = { '.vsd': 'odg' };
+
+/**
+ * Aperçu du texte d'une version (`documents.previewFile`) : lecture directe ; pour une pièce de `CONVERTED_PIECES`,
+ * conversion par le convertisseur facultatif (copie isolée, profil jetable) en un fichier temporaire privé, lu par le
+ * lecteur du format produit, puis supprimé. Sans convertisseur : refus expliqué (« à faire sur ce poste »).
+ */
+export async function previewFileText(d: DocumentService, p: ApiParams<'documents.previewFile'>): Promise<ApiResult<'documents.previewFile'>> {
+  const v = d.versionFile(p.documentId, p.versionId);
+  const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
+  if (!target) return d.previewFile(p.documentId, p.versionId);
+  const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
+  const converter = await requireConverter(converterFamilyOf(v.fileName)!, what);
+  const data = await convertFile(converter.path, v.path, target, what);
+  const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-'));
+  try {
+    const converted = join(dir, `piece.${target}`);
+    writeFileSync(converted, data);
+    const reader = readerFor(converted);
+    if (!reader) throw new PosError('INTERNAL', `${what} : aucun lecteur pour le format produit.`);
+    return { version: v.version, fileName: v.fileName, paragraphs: reader.paragraphs(converted) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
