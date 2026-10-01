@@ -6,7 +6,6 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
@@ -54,8 +53,7 @@ describe('mode individuel', () => {
 
   it('migration additive : un espace créé sans le module access s’ouvre, reste individuel et intact', async () => {
     env = testEnv();
-    const base = { settingsDir: env.settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: env.workspacesDir, defaultUserName: 'Testeur' };
-    const old = new BackendApp({ ...base, modules: BACKEND_MODULES.filter((m) => m.id !== 'access') });
+    const old = env.makeApp({ modules: BACKEND_MODULES.filter((m) => m.id !== 'access') });
     const dir = join(env.workspacesDir, 'ancien');
     await old.call('workspace.create', { directory: dir, name: 'Ancien' });
     const p = await old.call('projects.create', { name: 'Existant', methodKey: 'builtin.simple' });

@@ -42,6 +42,7 @@ import {
   type JournalReason,
   type JournalState,
   type SyncOperation,
+  sameValue,
 } from '../../../core/sync';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
@@ -972,6 +973,12 @@ export class SyncService {
       if (!item || item.deleted_at || item.rev === q.baseRev) return first;
       return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
     }
+    // Acceptation reçue d'une proposition périmée ici (objet modifié sur ce poste depuis la réception de la proposition) :
+    // jamais un échec silencieux (revue MC13-K-2) ; les clés dont la valeur ici diffère de celle du point sont présentées.
+    if (op.method === 'proposals.accept' && code === 'CONFLICT') {
+      this.presentReceivedAccept(op);
+      return first;
+    }
     const p = op.params as { id?: unknown; rev?: unknown } | null;
     if (!['items.update', 'items.transition', 'items.delete', 'items.restore'].includes(op.method) || !p || typeof p.id !== 'string') return first;
     if (code !== 'CONFLICT' && code !== 'IMMUTABLE') return first;
@@ -994,9 +1001,63 @@ export class SyncService {
   }
 
   /**
+   * Conflit présenté pour une acceptation reçue que ce poste ne peut pas appliquer (proposition périmée ici, MC13-K-2) :
+   * valeurs du point (contenu de la proposition et modifications de l'acceptation) contre valeurs de ce poste, clé par
+   * clé ; statut pour une transition. Visible de tous les comptes du poste (comme un écart de référence).
+   */
+  private presentReceivedAccept(op: SyncOperation & { seq: number }): void {
+    const q = op.params as { id?: unknown; overrides?: { title?: unknown; fields?: Record<string, unknown> } } | null;
+    if (!q || typeof q.id !== 'string') return;
+    const prop = this.s.db.get<{ kind: string; target_item_id: string | null; payload: string; expected: string | null; to_state: string | null; project_id: string }>(
+      'SELECT kind, target_item_id, payload, expected, to_state, project_id FROM proposals WHERE id = ?',
+      q.id,
+    );
+    if (!prop || !prop.target_item_id) return;
+    const item = this.s.db.get<{ title: string; phase: string | null; state: string; fields: string; deleted_at: string | null }>(
+      'SELECT title, phase, state, fields, deleted_at FROM items WHERE id = ?',
+      prop.target_item_id,
+    );
+    if (!item) return;
+    const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown>; state?: unknown };
+    const by = `acceptée au point par ${op.accountName}`;
+    if (prop.kind === 'transition') {
+      if (!prop.to_state || prop.to_state === item.state) return;
+      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici : objet modifié sur ce poste depuis sa réception. Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
+        kind: 'transition-invalid',
+        entityKind: 'item',
+        entityId: prop.target_item_id,
+        projectId: prop.project_id,
+        fields: [{ key: 'state', base: expected.state ?? null, mine: item.state, theirs: prop.to_state }],
+      });
+      return;
+    }
+    if (prop.kind !== 'update') return;
+    const payload = JSON.parse(prop.payload) as { title?: unknown; fields?: Record<string, unknown> };
+    const point: Record<string, unknown> = {};
+    const overrides = q.overrides ?? {};
+    if (overrides.title !== undefined || expected.title !== undefined) point.title = overrides.title ?? payload.title;
+    for (const [k, v] of Object.entries({ ...(payload.fields ?? {}), ...(overrides.fields ?? {}) })) point[`fields.${k}`] = v;
+    const here = JSON.parse(item.fields) as Record<string, unknown>;
+    const local = (key: string) => (key === 'title' ? item.title : (here[key.slice('fields.'.length)] ?? null));
+    const base = (key: string) => (key === 'title' ? (expected.title ?? null) : (expected.fields?.[key.slice('fields.'.length)] ?? null));
+    const fields = Object.entries(point)
+      .filter(([key, v]) => !sameValue(local(key), v))
+      .map(([key, v]) => ({ key, base: base(key), mine: local(key), theirs: v ?? null }));
+    if (!fields.length) return;
+    const shown = (v: unknown) => (typeof v === 'string' ? `« ${v} »` : JSON.stringify(v));
+    this.recordConflict(
+      op.id,
+      null,
+      `Proposition ${by}, non appliquée ici : objet modifié sur ce poste depuis sa réception. Valeur(s) du point : ${fields.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')} ; valeur(s) ici : ${fields.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
+      { kind: 'same-field', entityKind: 'item', entityId: prop.target_item_id, projectId: prop.project_id, fields },
+    );
+  }
+
+  /**
    * Écriture de réalignement de ce poste sur le point (« garder celle du point », revue MC12-K-3), quand le compte choisi
-   * n'écrit plus dans le projet : rejouée localement **comme la réception**, sous le compte auteur de la dernière
-   * écriture d'un autre compte sur cet objet (valeur venue du point), jamais captée ni envoyée. Rend le résultat du rejeu.
+   * n'écrit plus dans le projet : rejouée localement **comme la réception**, jamais captée ni envoyée. Contrôle d'accès du
+   * rejeu : compte auteur de la dernière écriture d'un autre compte sur cet objet ; historique : nom du compte qui
+   * arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) » (MC13-K-3). Rend le résultat du rejeu.
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
     const author = this.s.db.get<{ actor_id: string; actor_name: string | null }>(
@@ -1005,7 +1066,9 @@ export class SyncService {
       this.s.actor.id,
     );
     if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
-    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: author.actor_name ?? author.actor_id });
+    // Historique (revue MC13-K-3) : l'écriture est nommée au compte qui arbitre, avec la mention du réalignement ; le
+    // compte auteur d'une valeur du point ne sert qu'au contrôle d'accès du rejeu.
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)` });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */

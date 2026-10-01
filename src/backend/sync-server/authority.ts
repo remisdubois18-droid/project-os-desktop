@@ -299,6 +299,20 @@ export class PointAuthority implements SyncAuthority {
 
   /** Analyse de conflit d'une opération sur un objet du noyau (C4, ADR-K9). */
   private analyze(op: SyncOperation, node: string): UpdateAnalysis {
+    // Proposition de modification ou de transition (revue MC13-K-1) : même référence causale que les écritures directes.
+    // Aucune opération d'un autre nœud sur l'objet depuis la base du poste : `baseRev` (révision locale, qui peut différer
+    // de celle du point après un refus ou un arbitrage) est réécrite à la révision du point ; sinon, rejouée telle quelle
+    // (révision dépassée : refus, présenté au poste).
+    if (op.method === 'proposals.create') {
+      const q = op.params as { kind?: unknown; itemId?: unknown; baseRev?: unknown } | null;
+      if (q && (q.kind === 'update' || q.kind === 'transition') && typeof q.itemId === 'string' && typeof q.baseRev === 'number' && typeof op.baseSeq === 'number') {
+        const row = this.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', q.itemId);
+        if (row && !row.deleted_at && row.rev !== q.baseRev && !this.concurrent(op.baseSeq, node, q.itemId)) {
+          return { kind: 'apply', params: { ...(op.params as Record<string, unknown>), baseRev: row.rev }, merged: false };
+        }
+      }
+      return { kind: 'apply', params: op.params as Record<string, unknown>, merged: false };
+    }
     const p = op.params as { id?: unknown; rev?: unknown } | null;
     const kinds = ['items.update', 'items.transition', 'items.delete', 'items.restore'];
     if (!kinds.includes(op.method) || !p || typeof p.id !== 'string' || typeof p.rev !== 'number') return { kind: 'apply', params: op.params as Record<string, unknown>, merged: false };
@@ -309,23 +323,25 @@ export class PointAuthority implements SyncAuthority {
     if (!row) return { kind: 'apply', params: op.params as Record<string, unknown>, merged: false };
     const item: ItemSnapshot = { rev: row.rev, title: row.title, phase: row.phase, state: row.state, fields: JSON.parse(row.fields) as Record<string, unknown>, deleted: !!row.deleted_at, projectId: row.project_id };
     // Base causale (C4) : concurrente si une opération d'un autre nœud sur cet objet a été appliquée après la base.
-    const concurrent =
-      typeof op.baseSeq === 'number'
-        ? !!this.db.get(
-            `SELECT 1 AS x FROM sync_authority_log
-             WHERE status = 'applied' AND seq > ? AND node <> ?
-               AND (json_extract(op, '$.params.id') = ? OR EXISTS (SELECT 1 FROM json_each(COALESCE(entities, '[]')) WHERE value = ?))
-             LIMIT 1`,
-            op.baseSeq,
-            node,
-            p.id,
-            p.id,
-          )
-        : undefined;
+    const concurrent = typeof op.baseSeq === 'number' ? this.concurrent(op.baseSeq, node, p.id) : undefined;
     if (op.method === 'items.update') return analyzeUpdate(op.params as Parameters<typeof analyzeUpdate>[0], op.changes, item, concurrent);
     if (op.method === 'items.transition') return analyzeTransition(op.params as Parameters<typeof analyzeTransition>[0], op.changes, item, concurrent);
     if (op.method === 'items.restore') return { kind: 'apply', params: { ...(op.params as object), rev: item.rev }, merged: false };
     return analyzeDelete(op.params as Parameters<typeof analyzeDelete>[0], item, concurrent);
+  }
+
+  /** Vrai si une opération d'un autre nœud touchant l'objet a été appliquée après la base causale `baseSeq` du poste. */
+  private concurrent(baseSeq: number, node: string, entityId: string): boolean {
+    return !!this.db.get(
+      `SELECT 1 AS x FROM sync_authority_log
+       WHERE status = 'applied' AND seq > ? AND node <> ?
+         AND (json_extract(op, '$.params.id') = ? OR EXISTS (SELECT 1 FROM json_each(COALESCE(entities, '[]')) WHERE value = ?))
+       LIMIT 1`,
+      baseSeq,
+      node,
+      entityId,
+      entityId,
+    );
   }
 
   /** Refus du rejeu classé en conflit présentable (droit retiré, transition refusée, objet supprimé, code en double). */
