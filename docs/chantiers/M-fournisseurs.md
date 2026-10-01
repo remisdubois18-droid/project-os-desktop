@@ -741,10 +741,17 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
 - **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_share_contents`, le montre
   « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
   fixent le texte de l'annonce.
-  Réponses du point retenues par M (table de K, ADK9-8) : `no_read_access` (403) → copie retirée, annoncée ; compte
-  désactivé (403) → retirée ; jeton refusé (403) → copies masquées ; `share_stopped` (410) → gardée, signalée ;
-  `share_purged` (410) → supprimée ; **`unknown_content` / `unknown_share` (404) pour une copie détenue → copie retirée**
-  (MC12-K-6, K met à jour sa table ; choix réversible, à revoir) ; 5xx, réseau coupé → inchangée.
+  Réponses du point et action du poste : **table de K à `24013e0`, reprise à l'identique** (MC13-M-2) :
+
+| Réponse | Action du poste |
+|---|---|
+| 404 `unknown_content` (droit de lecture perdu, ou contenu inconnu : la route ne les distingue pas) | copie retirée, annonce « contenu plus disponible pour ce compte » (MC12-K-6) |
+| compte désactivé (403) | copie retirée, annonce exacte |
+| jeton refusé (403 « Jeton refusé ») | copies **masquées** jusqu'à un jeton valable, annonce exacte (jamais retirées pour cette cause : un nouveau jeton révoque l'ancien) |
+| `share_stopped` (410) | copie gardée, signalée « partage arrêté » |
+| `share_purged` (410) | copie supprimée, annonce |
+| 5xx, réseau coupé | inchangée, nouvel essai à la synchronisation suivante |
+
 - **(c) Conservation (R-31, ADK9-7)** : la copie porte sa règle **complète** : sorte, durée, justification, échéance et
   « application automatique active » au moment du partage. Chez le destinataire : **retrait automatique seulement si la
   règle portée est automatique** ; sinon la copie est présentée « copie échue » et retirée par une application
@@ -2186,3 +2193,25 @@ compte réel, R-26) :
   29 ignorés ; e2e **89 réussis**. `node scripts/controle/check-overlaps.mjs --chantier M` (23:39Z) : **0 bloquant** ;
   points « à examiner » et verdict « incomplète » comme au tour précédent (UC cités par plusieurs fiches ; branches A à H
   sans base commune). Aucune question en attente.
+
+### 2026-10-01T00:20Z — moment C MC13
+- **LIV-20261001-0045-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `b44cce0`.
+
+## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
+
+- **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
+  a une **issue inconnue** : message « Issue inconnue : le texte complet a été transmis… Le message a pu être remis :
+  vérifiez auprès des destinataires avant tout nouvel envoi » (plus de « Rien n'a été modifié ») ; trace `failed`
+  commençant par « Issue inconnue » ; **accord consommé** (réservation gardée et trace comptée : rejeu refusé).
+  **Règle** : un refus explicite du serveur (destinataire, fin du texte, identification…) signifie que rien n'est remis
+  et **libère** l'accord ; une issue inconnue le **consomme**. Tests : coupure après le texte (1 message, rejeu
+  refusé), refus du destinataire puis renvoi (accord libéré), refus 554 en fin de texte puis renvoi (accord libéré).
+  Mutations : réservation jamais libérée (MN5), issue inconnue non reconnue, refus final traité comme inconnu, deux
+  couches de l'accord consommé retirées : **détectées** ; une seule couche retirée (réservation libérée, trace en base
+  gardée) : **non détectée, sans effet observable** (la trace refuse le rejeu ; défense en profondeur).
+- **MC13-M-2** : réponses du point dans (b2) de l'ADR-K8 = table de K à `24013e0` à l'identique (six lignes, sans
+  `no_read_access` ni `unknown_share`).
+
+- **Vérifié** (commit `503c42e`) : `npm run verify` (00:30Z) → **code 0** : aucun chevauchement ; **2 177 tests réussis**,
+  29 ignorés ; e2e **89 réussis**. `check-overlaps --chantier M` (00:31Z) : **0 bloquant** (verdict « incomplète » : branches
+  A à H sans base commune, hors M). Aucune question en attente.
