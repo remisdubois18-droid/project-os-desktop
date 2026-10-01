@@ -1645,3 +1645,15 @@ LibreOffice sous Linux »).
 - Parcours Electron (e2e, `npm run verify`) lancés avec `HOME` et `XDG_*` dirigés vers un dossier du bloc-notes de la session (règle commune 6).
 - `node scripts/controle/check-overlaps.mjs --chantier L` (13:31Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (13:39Z) : code 0 ; 2 337 tests réussis, 5 ignorés ; e2e 94 réussis.
 - Reste : réponse R-44 ; `.mpp` binaire, `.one`, texte des `.vsd`/`.pub` ; recette Windows (fenêtre « Remplacer ? », Visio, Project) non vérifiée.
+
+### 2026-10-01T15:15Z — LIV-20261001-1500-L (relance MC19) : compte rendu
+
+- **LIV-20261001-1500-L reçu** (15:02Z) : `984e01f` intégré (levée sous réserves ; revue MC19-L lue en entier, suites comprises) ; fusion de `20825d9`.
+- **MC19-L-1 — fait** (choix de la coordination). `piece('vsdx')` déclare l'opération `export` : **couvert F2** (contenu et liens fidèles, mise en page simple en couches), preuve `tests/integration/portfolio-export-vsdx.test.ts` (marque `formats:vsdx:export` posée par la coordination) ; `piece()` reçoit des opérations en plus. Matrice régénérée : case « Exporter » de la ligne `.vsdx` couverte, cohérente avec son libellé.
+- **MC19-L-4 — fait.** e2e `formats.spec.ts` : la ligne `.vsdx` de l'écran « Formats pris en charge » contient « export du graphe des dépendances », case « Exporter » « couvert F2 », case « Importer » « couvert F1 ».
+- **MC19-L-3 — fait** (choix de la coordination, réversible). Limite `mpp` réécrite : une coupure annoncée dans l'aperçu sans problème de lecture (tâche vide ignorée, valeurs au-delà des champs déclarés) ne refuse pas l'export ; seule une perte que R verse aussi dans ses problèmes de lecture refuse. Test d'intégration : MPX à valeurs en trop : coupure annoncée en tête de l'aperçu, export écrit (2 tâches). Mutation (toutes les coupures refusent l'export) : détectée (2 échecs).
+- **MC19-L-2 — fait.** En-tête de `core/formats/vsdx-writer.ts` : parties pures ; archive de l'export composée et écrite par `portfolio/export-vsdx.ts` (R-41) ; `writeGraphVsdx` pour les essais.
+- **MC19-L-5 — fait.** `setBookmarkText` retiré des importations de `tests/integration/formats-presentations.test.ts`.
+- Parcours Electron et `npx` avec `HOME`, `XDG_*` et `npm_config_cache` dirigés vers le bloc-notes de la session.
+- `node scripts/controle/check-overlaps.mjs --chantier L` (15:06Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (15:15Z) : code 0 ; 2 357 tests réussis, 5 ignorés ; e2e 95 réussis.
+- Reste : réponse R-44 ; `.mpp` binaire, `.one`, texte des `.vsd`/`.pub` ; recette Windows (Visio, Project, fenêtre « Remplacer ? ») non vérifiée.
