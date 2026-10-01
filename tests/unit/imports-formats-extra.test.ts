@@ -190,6 +190,12 @@ describe('MPX (lecture commune, R6)', () => {
     // Valeurs d'un champ déclaré mais coupé par la borne : seule la coupure des champs est annoncée (pas de double signal).
     const q = parseMpx(['MPX,Outil,4.0,ANSI', '61,1,2', '70,a,b'].join('\n'), { ...PLANNING_LIMITS, maxFields: 1 });
     expect(q.cut).toEqual(['Ligne 2 : 2 champs déclarés ; seuls les 1 premiers sont lus.']);
+    // MC19-R-6 : virgule finale ou identifiant invalide dans la définition : la valeur perdue est annoncée.
+    for (const def of ['61,1,', '61,1,abc']) {
+      const r = parseMpx(['MPX,Outil,4.0,ANSI', def, '70,a,perdue'].join('\n'));
+      expect(r.tasks.table.rows[0]!.cells).toEqual(['a']);
+      expect(r.cut).toEqual(['Ligne 3 : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les tâches suivantes).']);
+    }
   });
 
   it('dates : ordres, séparateurs, années sur deux ou quatre chiffres, jour de semaine en tête', () => {

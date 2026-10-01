@@ -178,10 +178,12 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   ];
   for (const [how, close] of closings) {
     await tokens.getByRole('button', { name: 'Émettre le jeton de Camille Test' }).click();
-    const own = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+    const ownToken = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
     await page.getByRole('dialog', { name: 'Jeton du compte Camille Test' }).getByRole('button', { name: 'Copier le jeton' }).click();
     await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié');
-    expect(await readClip(app, 'clipboard'), how).toBe(own);
+    expect(await readClip(app, 'clipboard'), how).toBe(ownToken);
+    // La note de la fermeture précédente a disparu à l'émission : la suivante vient bien de cette fermeture (MC20-P-2).
+    await expect(page.getByTestId('team-clipboard-cleared'), how).toHaveCount(0);
     await close();
     await expect(page.getByTestId('issued-token'), how).toHaveCount(0);
     await expect(page.getByTestId('team-clipboard-cleared'), how).toHaveText('Le jeton copié a été effacé du presse-papiers.');
@@ -198,6 +200,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await page.getByRole('dialog', { name: 'Jeton du compte Bob' }).getByRole('button', { name: 'J’ai remis le jeton' }).click();
   await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le presse-papiers ne contenait plus le jeton copié : rien n’a été effacé.');
   expect(await readClip(app, 'clipboard')).toBe('autre contenu');
+  if (linux) expect(await readClip(app, 'selection')).toBe('autre contenu');
 
   // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);

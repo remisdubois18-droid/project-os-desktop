@@ -232,3 +232,12 @@
   **Vérifié (15:13Z)** : `npm run verify` code 0 (2331 tests, 30 ignorés ; 95 e2e, 1 ignoré) ; images refaites (103,
   2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` : 0 bloquant. **Reste** :
   relecture finale avant la remise.
+- 2026-10-01T16:51Z : **LIV-20261001-1650-S reçu** (relance `b91631e` intégrée dans `d0d6e65`, revue MC20 levée, lue en
+  entier, suites comprises). Assemblage `d0d6e65` fusionné ; aucun état UC changé. **Fait** : MC20-S-1 — UC-21 : élément
+  d'un projet non lisible masqué dans l'onglet et le `.vsdx`, limite MC20-K-2 ; UC-39 : classeur à fin vide lu comme
+  complet, écriture refusée (MC20-M-1, MC20-M-2) ; UC-06 : limite MC19-R-1 gardée (relance de R non intégrée) ; UC-42 :
+  réserves MC19-K-1, K-2 levées, aucun texte du guide n'en dépendait ; UC-23 : rien d'annoncé (`.vsd` d'essai non
+  intégrés) ; MC20-S-2 — jeton copié effacé après 60 s, à la fermeture du panneau ou de l'application, s'il est encore
+  dans le presse-papiers. **Vérifié (17:00Z)** : `npm run verify` code 0 (2349 tests, 30 ignorés ; 95 e2e, 1 ignoré ;
+  `HOME`, `XDG_*`, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états
+  identiques) ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.

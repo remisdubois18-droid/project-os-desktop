@@ -121,6 +121,13 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
    « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
+5. **Extension (MC18-VSDX-7)** : option facultative `extension: '.vsdx'` de `prepareExportTarget`, qui complète le nom
+   choisi s'il ne porte pas cette extension (la fenêtre GTK ne l'ajoute pas) ; à passer par chaque responsable
+   d'export. **Limite** : sans cette option, l'extension n'est pas imposée. Nom complété déjà existant : `CONFLICT`
+   (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
+   corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
+6. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
+   emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
 
 ## K-15 — décision d'une proposition prise au point, enregistrée par le noyau (écrite, révision 3)
 
@@ -148,7 +155,10 @@ dans son fichier. Choix réversibles, à revoir.
   capture que ses autres écritures de réception — **à confirmer par K** en rejouant ses tests de synchronisation.
 - **Même statut, autre opération du point (MC18-R-2, règle de la coordination, choix réversible)** : rien n'est
   remplacé (objet résultat, auteur, date, note locaux gardés ; aucune ligne d'historique) ; seule `decision_operation`
-  reçoit l'opération du point ; `changed: false`. Testé (mutation : branche retirée → **détectée**).
+  reçoit l'opération du point ; `changed: false`. Testé (mutation : branche retirée → **détectée**). **Précision
+  MC19-R-2** (coordination, choix réversible) : rien du tout n'est écrit si la proposition porte déjà une opération
+  (du point ou d'une politique) ou si la décision locale vient d'une politique ; testé (mutation : écriture toujours
+  faite → **détectée**).
 - **Libellé proposé pour `reset_from_point` (MC18-R-3)** : « Décision remise en attente (décision reçue du point) »,
   à ajouter par la coordination aux tables de libellés de l'historique (`history-text.ts`, `JournalPage.tsx`).
 - **`resetReplicatedDecision({ id, pointOperationId, decidedBy, at })`** : remise « en attente » (chemin de K « rejetée
@@ -159,8 +169,9 @@ dans son fichier. Choix réversibles, à revoir.
 - **Vérifié** : `tests/integration/proposals-point-decision.test.ts` (6 tests : colonnes, heure et auteur du point,
   aucun objet, écouteurs ; idempotence ; décision contraire remplacée sans `CONFLICT`, `previous` rendu ; mode
   `policy_applied` ; remise en attente tracée et idempotente puis acceptation, `NOT_FOUND` ; sans `recordedAs`, auteur
-  local ; même statut, autre opération). **Non vérifié** : branchement dans `sync/service.ts` (fichier de K) ; le
-  commentaire de la méthode dit « à appeler » tant que K ne l'appelle pas (MC18-R-8).
+  local ; même statut, autre opération ; opération déjà portée, politique). **Branchement** : fait par K
+  (`sync/service.ts`, intégré à l'assemblage `20825d9`) ; commentaire de la méthode mis à jour (« appelée par… »,
+  MC19-R-5) ; l'appel de K pour le même statut (MC19-K-1) est à faire par K.
 
 ## Demandes au coordinateur
 
@@ -694,7 +705,38 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `writeFileAtomic`. **MC18-L-5** : valeurs MPX au-delà des champs déclarés annoncées aussi dans `cut` (une fois par
   table, information), en plus du problème de la ligne ; seules les valeurs au-delà du nombre de champs **déclarés**
   (avant la borne `maxFields`) comptent, sinon double signal avec la coupure des champs (vu par le test de L
-  `formats-pieces.test.ts`, « MPX, champs », au premier `verify` : sortie 1, corrigé) ; tests. MC18-VSDX-7, -8 : hors de mes fichiers, rien fait.
+  `formats-pieces.test.ts`, « MPX, champs », au premier `verify` : sortie 1, corrigé) ; tests. MC18-VSDX-7, -8 : hors de mes fichiers, rien fait [motif **inexact**, corrigé le 2026-10-01T15:07Z (MC19-R-4) : `export-target.ts` et `shell-handlers.ts` sont de mon lot R3 ; traités au tour MC19].
   MC18-R-4, R-10 : coordination et K.
 - 2026-10-01T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME et XDG redirigés vers le dossier temporaire de la session (Tests  2316 passed | 30 skipped (2346) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun). Premier passage (13:35Z) : sortie 1, `formats-pieces.test.ts` (MC18-L-5, double signal), corrigé.
 - 2026-10-01T13:46Z — **check-overlaps après poussée** sur la tête distante `f7f2d9a` (fusion de la coordination `3292034`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T15:02Z — **LIV-20261001-1500-R reçu** ; assemblage `20825d9` (déjà contenu par la branche, avance rapide).
+- 2026-10-01T15:07Z — **Relance MC19** (écrit à 15:07Z, après le travail) : **R-1** classeur `truncated` avec
+  `blankTail` lu comme complet ; même règle pour un CSV (`csvBlankTail` : texte après le dernier enregistrement lu fait
+  seulement de blancs, séparateurs, guillemets ; dernier enregistrement vide sur sa ligne, sinon refus — choix prudent,
+  réversible) ; message exact sinon : « … compte plus de 10 002 lignes écrites (lignes vides comprises), avec des
+  valeurs au-delà : la lecture s'arrête là (N lignes de données lues ; limite de 5 000 …). » + conseil ; « plus de
+  5 000 lignes » seulement si les lignes de données lues dépassent la limite. Tests : classeur de 4 000 lignes mis en
+  forme jusqu'à 20 000 **importé** (4 000 créées) ; valeur au-delà → message exact ; CSV de 5 000 lignes + 6 001 lignes
+  vides désormais **accepté** ; 4 000 lignes + 7 000 vides + une valeur → message exact. Mutations (`blankTail` ignoré ;
+  `csvBlankTail` toujours vrai) : **détectées**. **R-2** règle précisée appliquée, testée, mutation **détectée**.
+  **R-5** commentaire « appelée par » (K branché). **R-6** `declaredCount` = identifiants valides ; test `61,1,` et
+  `61,1,abc`. **R-7** nombres de l'écran d'import (`ImportWizard.tsx`) mis en forme. **R-4** (VSDX-7, -8, lot R3) :
+  option `extension` de `prepareExportTarget` (limite : à passer par les appelants) ; lien pendant refusé au message
+  propre, même confirmé ; tests ; note d'usage complétée ; motif inexact du journal corrigé. R-8 (coordination), R-9 :
+  notés.
+- 2026-10-01T15:16Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés vers le dossier temporaire de la session (Tests  2334 passed | 30 skipped (2364) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun).
+- 2026-10-01T15:16Z — **check-overlaps après poussée** sur la tête distante `6a3d909` (fusion de la coordination `1fbe638`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T16:49Z — **LIV-20261001-1650-R reçu** (relance `4964b6e` non intégrée : réserve MC20-R-1) ; assemblage `d0d6e65` fusionné.
+- 2026-10-01T16:52Z — **Relance MC20** : **R-1** (réserve, perte silencieuse) : ma règle `csvBlankTail` (lignes comptées
+  par « \n » seul, guillemets admis comme blancs) **retirée** ; fin vide d'un CSV jugée par `read.blankTail` de
+  `parseCsv` (coordination, `4da4aa4`), mêmes fins de ligne et guillemets que la lecture. **R-2** : condition « dernier
+  enregistrement vide » retirée. Tests par l'API réelle : C2b (20 notes entre guillemets avec CR seul, « Total;4000 »
+  juste après la coupe) **refusé** ; C3 (`""""`, `";"` après la coupe) **refusés** ; C4 (valeur au 10 002e
+  enregistrement, fin vide) **accepté** (4 001) ; CSV et classeur à fin vide légitimes toujours acceptés. Mutation (toute
+  coupe lue comme fin vide) : **détectée**. **R-3** : nom complété par l'extension et déjà existant : `CONFLICT` quel que
+  soit `overwrite` ; test, mutation **détectée** ; note d'usage corrigée. **R-5** : conseil « retirez la mise en forme
+  ou les formules sous le tableau ». **R-6** : compte rendu « Import terminé : 4 000 créé(s) » mis en forme ; limite
+  écrite : le nombre de lignes vides annoncé ne compte que celles lues avant la coupe (aucun signal du nombre sauté,
+  choix réversible, à revoir). R-4 (décalage des valeurs après un identifiant invalide, MPX), R-7 : notés.
+- 2026-10-01T17:02Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2353 passed | 30 skipped (2383) ; e2e 95 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-01T17:02Z — **check-overlaps après poussée** sur la tête distante `5aec0e4` (fusion de la coordination `6ee17da`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).

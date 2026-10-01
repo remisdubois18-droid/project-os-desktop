@@ -12,7 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import { workspaceSections } from '../registry';
-import { clearResultMessage, copyFailureMessage } from './copy-messages';
+import { INITIAL_COPY_TRACKING, clearResultMessage, clearsOnClose, copyFailureMessage, trackCopy } from './copy-messages';
 import { contractProblems } from './validation';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
@@ -83,8 +83,8 @@ export function PromoteWizard() {
   /** Résultat de la copie du jeton par le shell (P-8) : délai d'effacement, ou message si la copie est impossible. */
   const [copy, setCopy] = useState<{ ok: true; clearAfterSeconds: number } | { ok: false; message: string } | null>(null);
   const [clipboardNote, setClipboardNote] = useState<string | null>(null);
-  /** Vrai dès qu'une copie a réussi pour le jeton affiché : la fermeture efface alors, même après une copie en échec. */
-  const [copiedOnce, setCopiedOnce] = useState(false);
+  /** Suivi des copies du jeton affiché : la fermeture efface dès qu'une copie a réussi, même après une copie en échec. */
+  const [tracking, setTracking] = useState(INITIAL_COPY_TRACKING);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [revoked, setRevoked] = useState<{ name: string; revoked: boolean } | null>(null);
 
@@ -154,6 +154,7 @@ export function PromoteWizard() {
     void run(async () => {
       const r = await call('sync.issueAccountToken', params);
       setIssued({ accountName: r.accountName, token: r.token });
+      setClipboardNote(null);
     });
   };
 
@@ -174,18 +175,19 @@ export function PromoteWizard() {
     try {
       const r = await call('shell.copySecret', { secret: issued.token });
       setCopy({ ok: true, clearAfterSeconds: r.clearAfterSeconds });
-      setCopiedOnce(true);
+      setTracking((t) => trackCopy(t, 'copied'));
     } catch (e) {
       setCopy({ ok: false, message: copyFailureMessage(toApiError(e)) });
+      setTracking((t) => trackCopy(t, 'copy-failed'));
     }
   };
 
   /** Fermeture : le jeton copié est effacé du presse-papiers s'il s'y trouve encore (`shell.clearCopiedSecret`). */
   const closeIssued = async () => {
-    const copied = copiedOnce;
+    const copied = clearsOnClose(tracking);
     setIssued(null);
     setCopy(null);
-    setCopiedOnce(false);
+    setTracking((t) => trackCopy(t, 'closed'));
     setClipboardNote(null);
     if (!copied) return;
     try {
