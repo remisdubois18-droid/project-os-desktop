@@ -12,7 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { FileSecretStore, type SecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -57,17 +57,8 @@ async function message(p: Promise<unknown>): Promise<string> {
 
 async function setup(secrets?: (settingsDir: string) => SecretStore) {
   env = testEnv();
-  const app = new BackendApp({
-    settingsDir: env.settingsDir,
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
-    defaultWorkspacesDir: env.workspacesDir,
-    defaultUserName: 'Testeur',
-    modules: BACKEND_MODULES,
-    ...(secrets ? { secrets: secrets(env.settingsDir) } : {}),
-  });
+  // Revue MC13-K-5 : application créée par `env.makeApp` (recette Windows).
+  const app = env.makeApp({ modules: BACKEND_MODULES, ...(secrets ? { secrets: secrets(env.settingsDir) } : {}) });
   apps.push(app);
   const dir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: dir, name: 'Équipe' });

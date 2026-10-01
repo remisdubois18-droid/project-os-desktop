@@ -5,34 +5,33 @@
  * transcription en mode équipe (lecture seule, écriture seule : rien n'est envoyé) ; permission limitée à la réunion
  * (objet) ou au type « réunion » : ses enregistrements et transcriptions sont couverts (crochet du module d'abord).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { BackendApp } from '../../src/backend/app/backend-app';
+import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { PosError } from '../../src/core/contracts/errors';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { testEnv, type TestEnv } from '../helpers/backend';
 
 const KEY = 'sk-cle-SIMULEE-QXZW-0025';
 let server: SimulatedAssistantServer;
+let env: TestEnv;
 let root: string;
 let app: BackendApp;
 beforeAll(async () => {
   server = await startSimulatedAssistantServer({ key: KEY });
 });
 afterAll(() => server.close());
-afterEach(() => {
-  app?.dispose();
-  rmSync(root, { recursive: true, force: true });
-});
+afterEach(() => env.cleanup());
 
 const WS = { kind: 'workspace' } as const;
 
 async function setup() {
-  root = mkdtempSync(join(tmpdir(), 'pos-access-rec-'));
-  app = new BackendApp({ settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore() });
+  env = testEnv();
+  root = env.root;
+  app = env.makeApp({ settingsDir: join(root, 'settings'), defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'Équipe' });
   const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;

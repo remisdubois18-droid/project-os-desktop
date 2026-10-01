@@ -53,7 +53,7 @@ function app(name: string, secrets?: MemorySecretStore): BackendApp {
 /** A (Camille, propriétaire) inscrit ; Lou (lecture et écriture sur Alpha) ; point ; B rejoint sous Lou si `withB`. */
 async function setup(opts: { withB?: boolean; vaultA?: MemorySecretStore; beforeArchive?: (a: BackendApp) => Promise<void>; registerA?: boolean } = {}) {
   env = testEnv();
-    root = env.root;
+  root = env.root;
   const a = app('Camille', opts.vaultA);
   const dirA = join(root, 'espaces', 'A');
   await a.call('workspace.create', { directory: dirA, name: 'Équipe' });
@@ -304,8 +304,7 @@ describe('poste non inscrit, coffre illisible, rejoindre', () => {
   });
 
   it('M3-K-5 : coffre illisible : état sans rejet ; ressaisie du jeton et réinscription par un membre (sans administration)', async () => {
-    env = testEnv();
-    root = env.root;
+    // Un seul environnement de test, créé par `setup` (revue MC13-K-5 : aucun dossier temporaire laissé).
     const vault = new FlakySecrets();
     const s0 = await (async () => {
       const s = await setup({ withB: false });

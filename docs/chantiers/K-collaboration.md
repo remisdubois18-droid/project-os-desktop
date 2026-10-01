@@ -1183,10 +1183,20 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   proposition de modification ou de transition déjà acceptée par le point, refusée ici pour révision de base dépassée,
   est rejouée sur la révision locale ; son acceptation, reçue ensuite, s'applique ici. Choix réversible, à revoir : la
   révision locale n'est pas recopiée de celle du point (compteur propre au poste, table du noyau) ; le rejeu s'adapte.
-- **« Garder celle du point » sans droit d'écriture (revue MC12-K-3)** : si le compte choisi n'écrit plus dans le
-  projet, l'écriture locale de réalignement est rejouée comme la réception, sous le compte auteur de la dernière
-  écriture d'un autre compte sur l'objet (valeur venue du point), jamais envoyée. « Prendre acte » est offert pour
+- **« Garder celle du point » sans droit d'écriture (revues MC12-K-3, MC13-K-3)** : si le compte choisi n'écrit plus
+  dans le projet (refus `FORBIDDEN` seulement ; toute autre erreur est rendue telle quelle), et s'il lit encore l'objet,
+  l'écriture locale de réalignement est rejouée comme la réception, jamais envoyée. Le contrôle d'accès du rejeu se
+  fait sous le compte auteur de la dernière écriture d'un autre compte sur l'objet ; l'historique la nomme au compte
+  qui arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) ». « Prendre acte » est offert pour
   toutes les sortes de conflits : aucun conflit sans issue. Choix réversible, à revoir.
+- **Propositions émises depuis un poste (revue MC13-K-1)** : au point, une `proposals.create` (modification ou
+  transition) suit la même référence causale que les écritures directes : si aucune opération d'un autre nœud n'a
+  touché l'objet depuis la base du poste (`baseSeq`), sa `baseRev` (révision locale, décalée après un refus ou un
+  arbitrage) est réécrite à la révision du point ; sinon, refus pour révision dépassée, présenté au poste.
+- **Acceptation reçue d'une proposition périmée ici (revue MC13-K-2)** : objet modifié sur ce poste depuis la
+  réception de la proposition ; l'acceptation reste « reçue non appliquée » mais un conflit est présenté (valeurs du
+  point, contenu de la proposition et modifications de l'acceptation, contre valeurs d'ici ; statut pour une
+  transition), visible de tous les comptes du poste ; « garder celle du point » réaligne, « garder la mienne » envoie.
 - **Objets touchés d'une opération (revue MC11-K-7)** : ceux de **toutes** ses transactions sont fusionnés au journal du
   point (et non seulement ceux de la première).
 
@@ -2576,3 +2586,49 @@ entre la réception de la création et celle de l'acceptation) reste « reçue n
 écrit alors la valeur du constat. Tests d'accès de K (`access*.test.ts`, 4 fichiers) encore en `new BackendApp`, à
 migrer à leur prochaine modification. `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ;
 C5 modules en attente du lot de contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-10-01T00:20Z — LIV-20261001-0045-K reçu (intégré dans `b44cce0`, levée sous réserves ; relance LK9 : MC13-K-1 à K-5, QA-06, MC13-Q-2)
+
+### 2026-10-01T00:36Z — LIV-20261001-0045-K : compte rendu (relance LK9)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC13-K-1 (réserve)** : au point, `proposals.create` (modification ou transition) suit la référence causale des
+  écritures directes (`analyze`, `concurrent`, `authority.ts`) : sans opération d'un autre nœud sur l'objet depuis
+  `baseSeq`, `baseRev` est réécrite à la révision du point ; sinon refus présenté. Tests E17, E17b (proposition en
+  attente arrivée sur A), E17c/E17d (conflit laissé ouvert), témoin de concurrence réelle (refus et conflit gardés).
+- **MC13-K-2 (réserve)** : acceptation reçue d'une proposition périmée ici → conflit présenté
+  (`presentReceivedAccept`, `service.ts`) : valeurs du point (proposition et `overrides`) contre valeurs d'ici, ou
+  statut ; « garder celle du point » converge. Tests E18, E18c (chaque divergence présentée ; après arbitrage, B = point).
+- **QA-06, MC13-Q-2** : `phases.assignRole` au catalogue — écriture, groupe `projects` (comme `projects.update`), portée
+  du projet. Test `access-phase-roles.test.ts` : responsable de projet attribué sur Alpha → accordé et appel permis sur
+  Alpha, refusé sur Beta ; contributeur refusé ; `access.myPermissions` dit la même chose que la décision.
+- **MC13-K-3** : écriture de repli nommée au compte qui arbitre (« Lou — réalignement sur le point (sans droit
+  d'écriture) ») ; le compte emprunté ne sert qu'au contrôle d'accès du rejeu (choix réversible, à revoir : `actor_id`
+  de l'événement reste celui de ce compte) ; repli refusé si le compte qui arbitre ne lit pas l'objet (E15b). Phrase
+  de la fiche corrigée (ADR-K9).
+- **MC13-K-4** : E11c (proposition de transition reçue après un conflit, appliquée) ; garde « repli seulement sur
+  `FORBIDDEN` » testée (erreur de validation rendue telle quelle, aucun rejeu).
+- **MC13-K-5** : `env.makeApp` dans `access.test.ts`, `access-review-m2`, `access-recordings`, `access-panels` et
+  `tests/e2e/sync-conflicts.spec.ts` ; fuite du dossier temporaire de `sync-review-m3` (M3-K-5) corrigée. Ligne 403 de
+  la fiche de M : pour M et la coordination (non touchée).
+
+**Mutations (LK9, `$SP/mut-lk9.py`)** : 8 sur 8 détectées — proposition émise sans base causale, base réécrite malgré
+une concurrence, acceptation reçue sans conflit, repli sur toute erreur (MC13-M8), transition reçue non réalignée
+(MC13-M4), historique au nom du compte emprunté, `phases.assignRole` absent, `phases.assignRole` sur l'espace.
+
+**Vérifications** : `check-overlaps --chantier K` (00:27Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` (00:27Z → 00:35Z) :
+**exit 0** ; vitest **194 fichiers réussis, 1 ignoré ; 2184 tests réussis, 29 ignorés** ; Playwright **89 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/core/access/catalog.ts`, `tests/integration/access-phase-roles.test.ts`
+(nouveau), `tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-review-m3.test.ts`,
+`tests/integration/access.test.ts`, `tests/integration/access-review-m2.test.ts`,
+`tests/integration/access-recordings.test.ts`, `tests/integration/access-panels.test.ts`,
+`tests/e2e/sync-conflicts.spec.ts`, cette fiche. Aucune migration.
+
+**Reste, limites** : la proposition périmée ici reste « en attente » dans la table locale des propositions (le point
+l'a acceptée) : la divergence de valeurs est présentée et arbitrable, pas le statut de la proposition — choix
+réversible, à revoir. Révision locale toujours non recopiée de celle du point (MC12-K-2, accepté à revoir).
+`GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de
+contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
