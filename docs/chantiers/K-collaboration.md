@@ -1236,6 +1236,19 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   ce poste est présentée (« prendre acte »). Au point, une acceptation ou un rejet d'une proposition déjà décidée en
   sens contraire est présenté (valeurs acceptées contre valeurs du point, ou écart de décision). Écriture directe de
   la décision dans `proposals` : choix réversible, à revoir (demande K-15).
+- **Effet d'une décision de proposition (revues MC15-K-1, MC15-K-2)** : au point, une acceptation refusée (proposition
+  déjà décidée, dans le même sens ou non) présente l'effet resté sur le poste — valeurs (modification, y compris un
+  autre contenu accepté ailleurs), statut (`transition-invalid`), objet créé ici seulement (`deleted-modified`, clé
+  `exists` : « garder celle du point » le retire ici, ou prendre acte) ; sur le poste, une acceptation reçue non
+  rejouable présente de même son effet, y compris quand ce poste l'a aussi acceptée (objet créé au point absent d'ici :
+  prendre acte). Décision reçue inscrite à l'historique (« décision reçue du point », MC15-K-4).
+- **Regroupement (MC15-K-3, MC15-K-5, MC15-K-8)** : la valeur « au point » d'un conflit né d'un refus à l'envoi (état le
+  plus récent du point) n'est pas remplacée par celle d'une opération reçue ; le message est complété, jamais perdu ; un
+  nouveau conflit ne cite que ses clés ; à l'arbitrage, seuls les conflits du compte qui arbitre et ceux sans compte
+  sont clos avec lui.
+- **Version du protocole (MC15-K-7)** : `project-os-sync/1` inchangé ; un conflit d'une sorte inconnue du poste est
+  ignoré à l'analyse (refus et message gardés au journal), jamais une erreur qui interromprait la synchronisation.
+  Choix réversible, à revoir (postes et point supposés de même version ; sinon version du protocole à augmenter).
 - **Proposition émise refusée pour concurrence réelle (MC14-K-5)** : refus inscrit au journal du poste (« refusée par
   le point ») ; pas de conflit (la proposition, périmée, se refait).
 - **Acceptation reçue d'une proposition périmée ici (revue MC13-K-2)** : objet modifié sur ce poste depuis la
@@ -2725,3 +2738,43 @@ contrôle de lecture (MC14-M7), P-9 hors du bloc.
 hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T07:30Z — LIV-20261001-0230-K reçu (intégré dans `45e3c65`, levée sous réserves ; réponses K-15, K-16 ; relance LK11 : MC15-K-1 à K-8)
+
+### 2026-10-01T07:50Z — LIV-20261001-0230-K : compte rendu (relance LK11)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC15-K-1 (réserve, régression LK10)** : même proposition acceptée hors ligne sur deux postes avec des contenus
+  différents : écart présenté, au point (acceptation refusée d'une proposition déjà acceptée : conflit de valeurs) et sur
+  le poste (acceptation reçue, statut déjà « acceptée » : effet présenté). Test T3b (trois postes) : un seul conflit
+  sur C, « garder celle du point » → C = « Version de Camille ».
+- **MC15-K-2 (réserve)** : effet local d'une acceptation refusée présenté et réalignable — transition (`transition-invalid`,
+  test RJ2t), création (`deleted-modified`, clé `exists` : « garder celle du point » retire l'objet ici, test RJ2c),
+  création acceptée sur deux postes (objet d'ici retirable, objet du point absent d'ici présenté, test T3e).
+- **MC15-K-3** : valeur « au point » d'un conflit né d'un refus à l'envoi gardée au regroupement (test QA07r : « Titre A2 »).
+- **MC15-K-4** : décision reçue inscrite à l'historique (`accepted`/`rejected`, « … — décision reçue du point »),
+  `decision_operation` non détournée (vide), mode `human` ; décision d'une politique au point non recopiée [H]
+  (méthode du noyau attendue, K-15).
+- **MC15-K-5** : textes — « Décision de l'équipe : … La décision de l'équipe est appliquée ici. » ; bouton « Prendre
+  acte : la décision de l'équipe est appliquée ici » ; « Retirer l'objet de ce poste (absent du point) » ; message du
+  point pour un refus de décision (« Proposition déjà décidée au point … ») ; message complété au regroupement ; un
+  nouveau conflit ne cite que ses clés.
+- **MC15-K-6** : rejeu impossible après remise en attente : décision du point enregistrée (« acceptée », sans objet
+  résultat pour une création), jamais laissée « en attente ». Non testé (aucun scénario reproductible) [H].
+- **MC15-K-7** : conflit d'une sorte inconnue ignoré à l'analyse (`tolerantConflict`, test unitaire) ; protocole
+  `project-os-sync/1` inchangé (choix réversible, à revoir).
+- **MC15-K-8** : arbitrage limité aux conflits du compte qui arbitre et à ceux sans compte (test) ;
+  `COLLABORATION.md` §6 : document de la coordination, ajout de `proposal-decision` à consigner par elle.
+
+**Mutations (LK11, `$SP/mut-lk11.py`)** : 12 sur 12 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (07:40Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` (07:40Z → 07:49Z) :
+**exit 0** ; vitest **194 fichiers réussis, 1 ignoré ; 2210 tests réussis, 29 ignorés** ; Playwright **91 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/core/sync/protocol.ts`, `src/renderer/features/sync/ConflictsSection.tsx`,
+`tests/integration/sync-conflicts.test.ts`, `tests/unit/sync-conflicts.test.ts`, cette fiche. Aucune migration.
+
+**Reste, limites** : objet créé au point absent d'un poste (création acceptée ailleurs) : présenté, non recopié (rejoindre
+de nouveau l'espace le fait venir). Écriture directe dans `proposals` et `events` en attendant la méthode de R (K-15) ;
+`actorId` distinct en attente d'EC-56 (K-16). K-14 ouverte (aucun code de partage). `GET /v1/ops` hors de la file
+exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.

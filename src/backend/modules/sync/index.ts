@@ -370,6 +370,13 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
     if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) await localWrite('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
     return;
   }
+  // Objet présent d'un seul côté (création acceptée ici seulement, MC15-K-2) : « garder celle du point » le retire ici
+  // (suppression logique, non envoyée).
+  const exists = c.fields.find((f) => f.key === 'exists');
+  if (exists) {
+    if (exists.theirs === false && !row.deleted_at) await localWrite('items.delete', { id: c.entityId, rev: row.rev });
+    return;
+  }
   if (c.kind === 'deleted-modified') {
     // Suppression de ce poste refusée (objet modifié au point) : objet restauré ici ; modification de ce poste d'un objet
     // supprimé au point : objet supprimé ici.
