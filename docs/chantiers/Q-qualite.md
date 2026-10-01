@@ -349,3 +349,11 @@
 - 2026-10-01T15:16Z : avant poussée : `npm run verify` vert sur `20825d9` + travaux de Q (2 331 tests unitaires et d'intégration
   réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `1fbe638` (coordination, `docs/` seulement).
+- 2026-10-01T16:50Z : **LIV-20261001-1650-Q reçu** (revue MC20-QSNG : levée). Assemblage `d0d6e65` fusionné.
+- 2026-10-01T16:54Z : passage 15 (compte rendu écrit à cette heure) : MC20-Q-1 (QA-12a : expression régulière sur la phrase entière ;
+  registre précisé), MC20-Q-2 (décomptes rectifiés : 31 tests conformes dont 1 échec attendu, et non « 31 réussis, 1
+  échec attendu »), MC20-Q-4 (import inutilisé retiré). Vérifié sur `d0d6e65` : suite Q complète avec trousseau, 31
+  tests conformes dont 1 échec attendu (QA-04), durée 135 s (MC20-Q-3), aucun dossier temporaire laissé.
+- 2026-10-01T17:02Z : avant poussée : `npm run verify` vert sur `d0d6e65` + travaux de Q (2 349 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `6ee17da` (coordination, `docs/` seulement).

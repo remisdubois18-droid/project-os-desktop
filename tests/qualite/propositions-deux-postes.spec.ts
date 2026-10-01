@@ -9,7 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { anomalie, api, apiRaw, equipeDeuxPostes, nav, type EquipeDeuxPostes } from './aides';
+import { api, apiRaw, equipeDeuxPostes, nav, type EquipeDeuxPostes } from './aides';
 
 type Item = { id: string; title: string; rev: number };
 type Run = { ok: boolean; sent: number; refused: number; received: number; receivedFailed: number };
@@ -371,7 +371,7 @@ test('QA-12a garde : transition devenue impossible au point : l’état de X con
   await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
     const etat = await transitionDevenueImpossible(e);
     // Texte exact de l'écart (MC19-Q-2) : chaque compte rendu suivant de B le dit, tant que X diffère du point.
-    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/1 objet\(s\) au statut différent de celui du point/);
+    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/1 objet\(s\) au statut différent de celui du point \(conflit pris en acte, statut non réalignable ici\)\./);
   });
 });
 
