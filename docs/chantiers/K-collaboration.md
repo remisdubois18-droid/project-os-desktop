@@ -2632,3 +2632,5 @@ l'a acceptée) : la divergence de valeurs est présentée et arbitrable, pas le 
 réversible, à revoir. Révision locale toujours non recopiée de celle du point (MC12-K-2, accepté à revoir).
 `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de
 contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-10-01T01:30Z — LIV-20261001-0125-K reçu (intégré dans `cde9ca3`, levée sous réserves ; relance LK10 : MC14-K-1 à K-5, QA-07, P-9)
