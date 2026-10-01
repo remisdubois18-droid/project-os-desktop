@@ -3035,3 +3035,5 @@ migration.
 la coordination avec `isMaskedEnd` ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent
 d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive
 [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T18:35Z — LIV-20261001-1835-K reçu (LK16 non intégrée, bloquant MC21-K-1 ; règle de masquage de la coordination ; relance LK17 : MC21-K-1 à K-7)
