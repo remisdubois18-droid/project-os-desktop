@@ -357,6 +357,7 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - 2026-10-01 07:30 — G : LIV-20261001-0230-G reçu (aucune relance ; pas de revue MC15 propre à G, aucun fichier de G modifié) ; fusion de `96e1642` (contient `45e3c65`) ; disponible. Vérifié à 07:39 UTC : `npm run verify` vert (194 fichiers / 2202 tests Vitest, 91 e2e), `check-overlaps --chantier G` sans chevauchement.
 - 2026-10-01 09:59 — G : LIV-20261001-0910-G reçu (aucune relance ; pas de revue MC16 propre à G, aucun fichier de G modifié) ; fusion de `79f6d36` ; disponible. Vérifié à 10:08 UTC : `npm run verify` vert (197 fichiers / 2227 tests Vitest, 91 e2e), `check-overlaps --chantier G` sans chevauchement.
 - 2026-10-01 11:50 — G : LIV-20261001-1200-G reçu (aucune relance ; pas de revue MC17 propre à G, aucun fichier de G modifié) ; fusion de `6221106` ; disponible. Vérifié à 11:59 UTC : `npm run verify` vert (201 fichiers / 2268 tests Vitest, 93 e2e), `check-overlaps --chantier G` sans chevauchement.
+- 2026-10-01 13:28 — G : LIV-20261001-1330-G reçu (MC18 levée, aucune relance ; revue lue ; MC18-G-1 : les comptes de fichiers citent désormais les ignorés) ; fusion de `dc65187` ; disponible. Vérifié à 13:37 UTC (HOME et XDG_* redirigés vers un dossier temporaire, retiré ensuite) : `npm run verify` vert — Vitest 207 fichiers réussis et 1 ignoré sur 208, 2311 tests réussis et 30 ignorés ; e2e 94 réussis, 1 ignoré ; `check-overlaps --chantier G` sans chevauchement.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
