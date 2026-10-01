@@ -34,6 +34,8 @@ export interface ExchangeWorkbook {
   /** Styles de cellule au format date, système de dates : une date écrite dans une cellule datée reste une date. */
   dates: Set<number>;
   date1904: boolean;
+  /** Feuille coupée à la borne, lignes restantes sans valeur (MC19-M-5) : lue comme complète, réécriture refusée. */
+  blankTail?: true;
 }
 
 export interface ExchangeFile {
@@ -87,17 +89,23 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
  * Borne de lecture d'un tableur d'échange (EC-58, MC18-M-2), liée à la limite de la synchronisation
  * (`CONNECTOR_MAX_ROWS`, 5 000 lignes de données) comme l'import : 2 × (5 000 + 1) = 10 002 enregistrements, lignes
  * vides et titre compris. Au-delà, le fichier est refusé avant toute analyse complète : CSV, lecture arrêtée à la borne ;
- * classeur, texte de la feuille coupé avant l'analyse XML (`readSheet(…, { maxRows })`, MC18-M-1). Le fichier lui-même
- * est lu (au plus 10 Mo, décompressé au plus 256 Mo), jamais analysé en entier ni modifié. S'y ajoutent les bornes de la
- * lecture commune : 500 colonnes (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules (`TABLE_MAX_CELLS`) et 2 000 000 de
- * cellules rendues par feuille de classeur. Choix réversible, à revoir.
+ * classeur, texte de la feuille coupé avant l'analyse XML (`readSheet(…, { maxRows })`, MC18-M-1 ; commentaires,
+ * sections CDATA et instructions sautés par la coupe, MC19-M-1). Le fichier lui-même est lu (au plus 10 Mo, décompressé
+ * au plus 256 Mo), jamais analysé en entier ni modifié — sauf feuille malformée (DTD, section non refermée), analysée
+ * puis refusée par l'analyseur XML (MC19-M-2). Classeur coupé dont aucune ligne restante ne porte de valeur
+ * (`blankTail`, lignes seulement mises en forme au bas de la feuille, MC19-M-5) : lu comme complet, mais sa réécriture
+ * est refusée (elle analyserait toute la feuille). S'y ajoutent les bornes de la lecture commune : 500 colonnes
+ * (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules (`TABLE_MAX_CELLS`) et 2 000 000 de cellules rendues par feuille de
+ * classeur. Choix réversibles, à revoir.
  */
 export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
 
-const tooManyRecords = () =>
+const tooManyRecords = (format: ExchangeFormat) =>
   new PosError(
     'VALIDATION',
-    `Le fichier compte plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes (lignes vides comprises) : il n’est pas analysé, car une connexion synchronise au plus ${countText(CONNECTOR_MAX_ROWS)} lignes. Découpez-le en fichiers de ${countText(CONNECTOR_MAX_ROWS)} lignes au plus. Rien n’a été modifié.`,
+    format === 'xlsx'
+      ? `La feuille compte des valeurs au-delà de ${countText(EXCHANGE_MAX_RECORDS)} lignes (lignes vides ou seulement mises en forme comprises) : elle n’est pas analysée, car une connexion synchronise au plus ${countText(CONNECTOR_MAX_ROWS)} lignes. Supprimez les lignes vides inutiles, ou découpez le fichier en feuilles de ${countText(CONNECTOR_MAX_ROWS)} lignes au plus. Rien n’a été modifié.`
+      : `Le fichier compte plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes (lignes vides comprises) : il n’est pas analysé, car une connexion synchronise au plus ${countText(CONNECTOR_MAX_ROWS)} lignes. Supprimez les lignes vides inutiles, ou découpez-le en fichiers de ${countText(CONNECTOR_MAX_ROWS)} lignes au plus. Rien n’a été modifié.`,
   );
 
 /**
@@ -128,7 +136,7 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
   // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
   const parsed = parseCsv(decoded.text, delimiter, { raw: true, maxRecords: EXCHANGE_MAX_RECORDS });
-  if (parsed.truncated) throw tooManyRecords();
+  if (parsed.truncated) throw tooManyRecords('csv');
   const start = headerStart(parsed.records, expected);
   const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
@@ -193,7 +201,8 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     // Feuille coupée avant l'analyse XML (MC18-M-1) : un classeur de quelques Ko à des millions de lignes est refusé
     // sans construire son arbre.
     const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904, { maxRows: EXCHANGE_MAX_RECORDS });
-    if (parsed.truncated) throw tooManyRecords();
+    // Lignes restantes toutes sans valeur (MC19-M-5) : feuille lue comme complète ; sinon refus.
+    if (parsed.truncated && !parsed.blankTail) throw tooManyRecords('xlsx');
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des
     // enregistrements (une colonne ajoutée prend la première colonne libre, NOUVEAU-D-11).
     for (const r of parsed.records) while (r.cells.length && r.cells[r.cells.length - 1] === '') r.cells.pop();
@@ -202,7 +211,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter: ';' } };
     return {
       format: 'xlsx',
-      workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904 },
+      workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904, ...(parsed.truncated ? { blankTail: true as const } : {}) },
       table,
       sha256: sha256(bytes),
       size: bytes.length,
@@ -256,6 +265,14 @@ export function renderWorkbook(
   edits.cleared.push(...removedLines);
 
   const source = file?.workbook ?? null;
+  if (source?.blankTail) {
+    // Rien à écrire : classeur rendu tel quel, sans analyser la feuille entière.
+    if (!edits.cells.length && !edits.appended.length && !edits.cleared.length) return { bytes: source.bytes, blocked: [], blockedRows: [], cleared: [], tables: 0, appended: 0 };
+    throw new PosError(
+      'VALIDATION',
+      `La feuille « ${source.sheet} » compte plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes écrites (vides ou seulement mises en forme) : elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Supprimez les lignes vides inutiles au bas de la feuille. Rien n’a été modifié.`,
+    );
+  }
   const entries = source
     ? workbookEntries(source.bytes)
     : Object.entries(minimalWorkbook(newSheetName)).map(([name, xml]) => ({ name, data: Buffer.from(xml, 'utf8') }));
