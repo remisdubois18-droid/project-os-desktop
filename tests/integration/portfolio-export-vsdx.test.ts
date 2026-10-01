@@ -58,7 +58,7 @@ async function seed() {
 }
 
 describe('export du graphe des dépendances en .vsdx', () => {
-  it('portefeuille : un élément par objet, une flèche par dépendance, conflit compté ; relu par le lecteur vsdx', async () => {
+  it('portefeuille : un élément par objet, une flèche par dépendance, conflit compté ; relu par le lecteur vsdx (formats:vsdx:export)', async () => {
     const { up, down, prep } = await seed();
     const out = join(outDir, 'portefeuille.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: out });
