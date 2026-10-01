@@ -67,6 +67,17 @@ describe('décision d’une proposition reçue du point (K-15)', () => {
     expect(ev.data).toMatchObject({ replaced: 'accepted', receivedFromPoint: true });
   });
 
+  it('MC18-R-2 : même statut déjà décidé ici (autre opération du point) : rien remplacé, objet gardé, seule l’opération inscrite', async () => {
+    const p = await propose('C');
+    const accepted = await app.call('proposals.accept', { id: p.id, note: 'locale' } as never);
+    const local = s().proposals.get(p.id);
+    const before = counts();
+    const r = s().proposals.recordReplicatedDecision({ id: p.id, status: 'accepted', decidedBy: point, decidedAt: '2026-10-01T10:00:00.000Z', pointOperationId: 'op-9' });
+    expect(r.changed).toBe(false);
+    expect(r.proposal).toMatchObject({ status: 'accepted', resultItemId: accepted.item.id, decidedBy: local.decidedBy, decidedAt: local.decidedAt, decisionOperationId: 'op-9' });
+    expect(counts()).toEqual(before); // ni objet ni ligne d'historique
+  });
+
   it('mode politique : action `policy_applied`, référence gardée', async () => {
     const p = await propose('C');
     const r = s().proposals.recordReplicatedDecision({ id: p.id, status: 'accepted', decidedBy: point, decidedAt: '2026-10-01T10:00:00.000Z', pointOperationId: 'op-4', decisionMode: 'policy', decisionRef: 'politique-1' });
