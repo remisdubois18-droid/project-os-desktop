@@ -5,7 +5,7 @@
 # Usage : sh tests/qualite/avec-trousseau.sh [arguments de Playwright]
 #   ex. : sh tests/qualite/avec-trousseau.sh equipe-deux-instances
 # Rien n'est écrit hors d'un dossier temporaire : HOME et XDG_* y sont redirigés pour tout le passage (trousseau,
-# Electron, Chromium, cache de npx), puis le dossier est retiré, réussite ou échec ; le code de sortie de Playwright est conservé.
+# Electron, Chromium, cache de npx, TMPDIR), puis le dossier est retiré, même si le passage est interrompu, réussite ou échec ; le code de sortie de Playwright est conservé.
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
@@ -13,11 +13,16 @@ if [ -z "$POS_QA_TROUSSEAU" ]; then
   POS_QA_HOME=$(mktemp -d /tmp/pos-q-XXXXXX)
   export POS_QA_HOME HOME="$POS_QA_HOME" XDG_CONFIG_HOME="$POS_QA_HOME/.config" XDG_CACHE_HOME="$POS_QA_HOME/.cache" \
     XDG_DATA_HOME="$POS_QA_HOME/.local/share" XDG_STATE_HOME="$POS_QA_HOME/.local/state" XDG_RUNTIME_DIR="$POS_QA_HOME/run" \
-    npm_config_cache="$POS_QA_HOME/.npm"
-  mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"
+    npm_config_cache="$POS_QA_HOME/.npm" TMPDIR="$POS_QA_HOME/tmp"
+  mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR" "$TMPDIR"
   chmod 700 "$XDG_RUNTIME_DIR"
   set +e
-  dbus-run-session -- sh "$0" "$@"
+  dbus-run-session -- sh "$0" "$@" &
+  enfant=$!
+  # Passage interrompu (Ctrl+C, arrêt) : on arrête le passage lancé ici (par son numéro, jamais par son nom), on attend
+  # sa fin, puis le dossier est retiré (MC25-Q-2).
+  trap 'kill -TERM "$enfant" 2>/dev/null; wait "$enfant"; rm -rf "$POS_QA_HOME"; exit 130' INT TERM HUP
+  wait "$enfant"
   code=$?
   rm -rf "$POS_QA_HOME"
   exit $code
