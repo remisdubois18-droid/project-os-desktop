@@ -26,20 +26,31 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(readFileSync(join(TIERS_DIR, '..', '.gitattributes'), 'utf8')).toMatch(/^\*\* -text$/mu);
   });
 
-  it('jamais dans le produit livré : la configuration de l’installateur ne reprend que dist/** et package.json, sans extraResources, extraFiles ni asarUnpack', () => {
-    const builder = readFileSync(join(__dirname, '..', '..', 'electron-builder.yml'), 'utf8');
-    const files = /^files:\n((?: {2}- .*\n)+)/mu.exec(builder)![1]!.trim().split('\n').map((l) => l.replace(/^\s*- /u, '').replace(/^'|'$/gu, ''));
-    expect(files).toEqual(['dist/**/*', '!dist/**/*.map', 'package.json']);
-    // Aucune autre voie d'inclusion de fichiers dans l'installateur (MC20-L-4).
-    for (const key of ['extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata']) expect(builder, key).not.toMatch(new RegExp(`^\\s*['"]?${key}['"]?\\s*:`, 'mu'));
-    // Ni `files` propre à une plateforme (`win:`, `linux:`, `nsis:`…, clé indentée), ni clé entre guillemets (MC21-L-3).
-    expect(builder).not.toMatch(/^\s+['"]?files['"]?\s*:/mu);
-    expect(builder).not.toMatch(/^['"]files['"]\s*:/mu);
-    // Aucun autre emploi de ces mots-clés, quelle que soit la forme YAML (table en ligne `linux: { files: […] }`, clé
-    // entre guillemets, `extends` d'une autre configuration) : commentaires retirés, seul le `files` de premier niveau
-    // reste (MC23-L-3).
-    const keywords = builder.replace(/#.*$/gmu, '').match(/\b(?:files|extraResources|extraFiles|asarUnpack|extraMetadata|extends)\b/gu);
-    expect(keywords).toEqual(['files']);
-    expect(builder).not.toMatch(/tests\/|fixtures|tiers/u);
+  it('jamais dans le produit livré : configuration effective d’electron-builder (son propre chargeur) réduite à dist/** et package.json, sans autre voie d’inclusion (MC24-L-1)', async () => {
+    // Configuration telle qu'electron-builder la lit : `electron-builder.yml`, ou la clé `build` de `package.json` qui la
+    // remplace, après analyse YAML (clés échappées, tables en ligne, `#` dans une valeur) et fusion d'un `extends`.
+    const { getConfig } = await import('app-builder-lib/out/util/config/config');
+    const root = join(__dirname, '..', '..');
+    const config = (await getConfig(root, null, null)) as unknown as Record<string, unknown>;
+    // Le chargeur normalise la liste en un filtre unique.
+    expect(config['files']).toEqual([{ filter: ['dist/**/*', '!dist/**/*.map', 'package.json'] }]);
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
+    expect(pkg['build'], 'clé build de package.json').toBeUndefined();
+    // Toute autre clé d'inclusion, à n'importe quelle profondeur (plateformes `win`, `linux`, `nsis`…) : refusée.
+    const FORBIDDEN = new Set(['files', 'extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata', 'extends']);
+    const found: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (Array.isArray(value)) value.forEach((v, k) => walk(v, `${path}[${k}]`));
+      else if (value && typeof value === 'object') {
+        for (const [k, v] of Object.entries(value)) {
+          if (FORBIDDEN.has(k) && path !== '') found.push(`${path}.${k}`);
+          else if (FORBIDDEN.has(k) && k !== 'files') found.push(k);
+          walk(v, path ? `${path}.${k}` : k);
+        }
+      }
+    };
+    walk(config, '');
+    expect(found).toEqual([]);
+    expect(JSON.stringify(config)).not.toMatch(/tests\/|fixtures|tiers/u);
   });
 });
