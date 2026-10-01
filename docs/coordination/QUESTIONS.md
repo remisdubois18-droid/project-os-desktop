@@ -83,7 +83,7 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Au 2026-10-01 vers 09:0xZ : **R-44 en attente** (licence, non bloquante ; texte et options dans `REGISTRE_DECISIONS.md`, « Questions de suivi ouvertes ») : reprise ou non de fichiers d'essai sous licence libre (MPL 2.0) pour prouver la lecture des `.vsd`, `.pub`, `.one` et `.mpp` binaires (demande L-13). D'ici la réponse, limite écrite « lecture non prouvée faute d'échantillon ». R-43 (essai X4-1) répondue le 2026-10-01 (« je suis ta recommandation »).
+Au 2026-10-01 vers 15:25Z : **R-44 répondue** (« a » : reprise de fichiers d'essai sous licence libre après revue de licence par L ; rapport `REP-20261001-1525-R-44`) ; aucune question en attente. Avant, au 2026-10-01 vers 09:0xZ : **R-44 en attente** (licence, non bloquante ; texte et options dans `REGISTRE_DECISIONS.md`, « Questions de suivi ouvertes ») : reprise ou non de fichiers d'essai sous licence libre (MPL 2.0) pour prouver la lecture des `.vsd`, `.pub`, `.one` et `.mpp` binaires (demande L-13). D'ici la réponse, limite écrite « lecture non prouvée faute d'échantillon ». R-43 (essai X4-1) répondue le 2026-10-01 (« je suis ta recommandation »).
 
 Au 2026-09-30 vers 12:50Z : **R-35 (précisions), R-38 et M-8 répondues** (rapports `REP-20260930-1255-*`) ; aucune question en attente. Avant cela, au 2026-09-30 (vers 11:xxZ) : **R-35 (précisions Q1 à Q5)** et **R-38 (clôture de la mission 2 de G, proposée)** ;
 texte dans `REGISTRE_DECISIONS.md` (« Questions de suivi présentées le 2026-09-30 »). Aucune ne bloque le
@@ -92,7 +92,7 @@ transcription locale sur un poste Windows).
 
 | ID | Statut | Question | Posée par | Bloque |
 |---|---|---|---|---|
-| R-44 | **en attente** | Fichiers d'essai sous licence libre (MPL 2.0, par exemple libvisio et libmspub) pour prouver la lecture des `.vsd`, `.pub`, `.one`, `.mpp` binaires : reprise après revue de licence (recommandé), fichiers fictifs fournis par vous, ou limite écrite | chantier L (L-13), 2026-10-01 | la preuve de lecture de ces quatre formats seulement |
+| R-44 | répondue (2026-10-01, « a ») | Fichiers d'essai sous licence libre (MPL 2.0, par exemple libvisio et libmspub) pour prouver la lecture des `.vsd`, `.pub`, `.one`, `.mpp` binaires : reprise après revue de licence (recommandé), fichiers fictifs fournis par vous, ou limite écrite | chantier L (L-13), 2026-10-01 | la preuve de lecture de ces quatre formats seulement |
 | R-43 | répondue (2026-10-01, « je suis ta recommandation ») | Essai X4-1 des extensions à code : poste de recette Linux, ou preuve par `probe.ts` seule | coordination, 2026-10-01 | la levée de X4 (code d'extension non activé sous Windows et macOS d'ici là) |
 | R-35 (précisions) | répondue (REP-20260930-1255-R-35) | Qui choisit le partage ; qui reçoit une copie ; citation et historique quand rien n'est partagé ; arrêt du partage ; retrait de l'accord | coordination (revue de l'ADR-K8), 2026-09-30 | le code du partage des enregistrements (UC42.partage-enregistrements) |
 | R-38 | répondue (REP-20260930-1255-R-38 : clôture après vérification des suites de G) | Clôture de la mission 2 du chantier G (packs d'éléments, EC-39), périmètre de la mission seulement | coordination, 2026-09-30 | rien (G continue ses suites mineures) |
