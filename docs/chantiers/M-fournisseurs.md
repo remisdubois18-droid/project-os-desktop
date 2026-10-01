@@ -2200,6 +2200,9 @@ compte réel, R-26) :
 ### 2026-10-01T01:29Z — moment C MC14
 - **LIV-20261001-0125-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `550dcc4` (contient `cde9ca3`).
 
+### 2026-10-01T07:29Z — moment C MC15
+- **LIV-20261001-0230-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `96e1642` (contient `45e3c65`).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2245,3 +2248,26 @@ compte réel, R-26) :
 - **Vérifié** : `npm run verify` (01:31Z → 01:39Z) → **code 0** : aucun chevauchement ; **2 191 tests réussis**,
   29 ignorés ; e2e **90 réussis**. `check-overlaps --chantier M` (01:39Z) : **0 bloquant** (verdict « incomplète » :
   branches A à F et H sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 matin (LIV-20261001-0230-M, moment C MC15) — compte rendu
+
+- **MC15-M-1** : réponse SMTP lue **strictement** (`smtpReply`, `mail-wire.ts`) : trois chiffres suivis d'une espace,
+  d'un tiret (ligne non finale) ou de la fin de ligne. Une ligne mal formée (`4e2 bonjour`, `5e2`, `450bonjour`,
+  `4501 x`) ou des codes différents dans une même réponse (`250-OK` puis `550 non`) donnent le code 0 ; après le texte,
+  c'est une **issue inconnue** (accord consommé), plus jamais un refus. Un vrai refus multiligne au code constant
+  (`550-…` / `550 …`) reste un refus (accord libéré). Test : les six cas, rejeu refusé, un seul message remis par cas.
+- **MC15-M-2** : la ligne illisible est citée telle quelle (bornée à 160 caractères) : « (0 « bonjour ») »,
+  « (0 « 4e2 bonjour ») » ; testé.
+- **MC15-M-3** : tests ajoutés pour une réponse `354` après le texte (issue inconnue) et pour le **redémarrage** dans la
+  même minute (`vi.resetModules()`, nouvelle application par `env.makeApp` sur les mêmes réglages et le même espace) :
+  la trace en base refuse le rejeu avec « Accord déjà consommé … issue inconnue … » et, pour un envoi réussi, « Ce
+  message vient d'être envoyé … ».
+- **MC15-M-4** : l'heure du refus est donnée **en heure du poste**, comme le reste de l'écran : « revoyez l'aperçu à
+  partir de 12:16 (heure du poste) » (test avec le fuseau `Europe/Paris`, aperçu à 10:15Z).
+- Mutations (`connectors-mail.test.ts`, 21 tests) : lecture permissive (ancienne) ; espace non exigée après le code ;
+  codes mêlés acceptés ; ligne illisible coupée ; 3yz traité comme refus ; trace en base avec l'ancien « vient d'être
+  envoyé » pour une issue inconnue ; heure UTC : **7 sur 7 détectées**.
+
+- **Vérifié** : `npm run verify` (07:32Z → 07:40Z) → **code 0** : aucun chevauchement ; **2 204 tests réussis**,
+  29 ignorés ; e2e **91 réussis**. `check-overlaps --chantier M` (07:40Z) : **0 bloquant** (verdict « incomplète » :
+  branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
