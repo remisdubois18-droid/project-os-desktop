@@ -239,7 +239,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — document XML Word 2003 (racine `w:wordDocument`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:wordxml:import`)
 - Prévisualiser : couvert F1 — texte des paragraphes du corps (tabulations et sauts de ligne compris) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:wordxml:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : Un fichier `.xml` qui n’est pas un document Word 2003 est refusé à l’aperçu avec une explication (importé sans texte cherchable).
+- Limite : Un fichier `.xml` qui n’est ni un document Word 2003 ni un XML de projet (MSPDI, lu comme planning) est refusé à l’aperçu avec une explication (importé sans texte cherchable).
 
 ### Classeur Excel (.xlsx) — Import de projets
 
@@ -551,7 +551,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 - Prévisualiser : couvert F1 — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire.
+- Limite : `.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total), coupure signalée en dernier paragraphe.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 

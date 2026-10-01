@@ -2,11 +2,12 @@
  * Mission 4 de L, part de L dans FMT-6 : lecteurs en lecture seule des formats importés comme pièce
  * (`backend/modules/documents/readers.ts`, `core/documents/mail.ts`) : texte d'aperçu, refus expliqués, bornes.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, ftruncateSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { READERS, readerFor } from '../../src/backend/modules/documents/readers';
+import { PLANNING_TEXT_LIMITS, planningParagraphs, READERS, readerFor } from '../../src/backend/modules/documents/readers';
+import { MAX_DOCUMENT_BYTES } from '../../src/backend/modules/documents/package';
 import { decodeHeader, htmlText, MAX_MAIL_DEPTH, parseMail } from '../../src/core/documents/mail';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { PIECES_FORMATS } from '../../src/core/formats/pieces';
@@ -127,6 +128,57 @@ describe('texte des formats importés comme pièce', () => {
     const bad = join(dir, 'faux.mpx');
     writeFileSync(bad, 'pas un planning');
     expect(errorOf(() => read(bad))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.' });
+  });
+
+  it('planning : garde-fous (XML de projet illisible, MPX sans table de tâches, taille) (MC13-L-2)', () => {
+    const broken = join(dir, 'casse.xml');
+    writeFileSync(broken, '<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Tasks><Task><Name>A</Name></Tasks></Project>');
+    expect(errorOf(() => read(broken))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Ce fichier n’est pas un XML de projet exploitable : /) });
+    const headOnly = join(dir, 'entete.mpx');
+    writeFileSync(headOnly, 'MPX,Microsoft Project for Windows,4.0,ANSI\r\n30,Refonte\r\n', 'latin1');
+    expect(errorOf(() => read(headOnly))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Ce fichier n’est pas un planning MPX exploitable : (?!il ne commence)/) });
+    // Fichier creux (rien d'écrit sur le disque) d'un octet de plus que la borne : refusé avant toute lecture.
+    const huge = join(dir, 'enorme.mpx');
+    writeFileSync(huge, 'MPX,Microsoft Project for Windows,4.0,ANSI\r\n', 'latin1');
+    const fd = openSync(huge, 'r+');
+    ftruncateSync(fd, MAX_DOCUMENT_BYTES + 1);
+    closeSync(fd);
+    expect(errorOf(() => read(huge))).toMatchObject({ code: 'VALIDATION', message: 'Le fichier dépasse la taille maximale de 50 Mo.' });
+  });
+
+  it('planning MPX piégé (libellés de colonne longs) : texte borné, coupure signalée (MC13-L-1)', () => {
+    // 2 000 caractères de libellé × 4 colonnes × 20 000 tâches : sans borne, plus de 160 millions de caractères.
+    const label = (k: number) => `${'L'.repeat(1999)}${k}`;
+    const lines = ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,Piège', `60,${[1, 2, 3, 4].map(label).join(',')}`, '61,1,2,3,4'];
+    for (let i = 0; i < 20_000; i++) lines.push('70,a,a,a,a');
+    const trap = join(dir, 'piege.mpx');
+    writeFileSync(trap, lines.join('\r\n'), 'latin1');
+    const out = read(trap);
+    // Longueur totale bornée, plus la seule ligne de coupure.
+    expect(out.slice(0, -1).reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(PLANNING_TEXT_LIMITS.totalChars);
+    expect(out[2]).toBe([1, 2, 3, 4].map(() => `${'L'.repeat(200)}… : a`).join(' ; '));
+    expect(out.at(-1)).toMatch(/^Aperçu tronqué \(Tâches : texte arrêté à 5\s000\s000 caractères\)\.$/);
+  });
+
+  it('planning : bornes du nombre de lignes et de la longueur totale, coupure en dernier paragraphe (MC13-L-1)', () => {
+    const table = (n: number) => ({
+      headers: ['Nom'],
+      headerLine: 1,
+      rows: Array.from({ length: n }, (_, i) => ({ line: i + 2, cells: [`T${i}`], issue: null })),
+      emptyLines: 0,
+      issues: [],
+    });
+    const limits = { labelChars: 5, rowsPerTable: 3, totalChars: 1_000 };
+    expect(planningParagraphs('P', table(5), table(2), limits)).toEqual([
+      'Projet : P', 'Tâches (5)', 'Nom : T0', 'Nom : T1', 'Nom : T2', 'Ressources (2)', 'Nom : T0', 'Nom : T1',
+      'Aperçu tronqué (Tâches : 3 premières lignes sur 5).',
+    ]);
+    const small = { labelChars: 5, rowsPerTable: 100, totalChars: 40 };
+    expect(planningParagraphs('P', table(5), table(2), small)).toEqual([
+      'Projet : P', 'Tâches (5)', 'Nom : T0', 'Nom : T1', 'Aperçu tronqué (Tâches : texte arrêté à 40 caractères).',
+    ]);
+    // Sans dépassement : aucune ligne de coupure.
+    expect(planningParagraphs('P', table(1), table(0), limits)).toEqual(['Projet : P', 'Tâches (1)', 'Nom : T0', 'Ressources (0)']);
   });
 
   it('diagramme Visio : texte des formes, page par page (formats:vsdx:import, formats:vsdx:preview)', () => {
