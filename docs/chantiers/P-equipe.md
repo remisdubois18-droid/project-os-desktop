@@ -262,3 +262,9 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   29 ignorés ; e2e 89 réussis, 1 ignoré) ; `check-overlaps --chantier P` : 0 bloquant, 3 « à examiner » inchangés.
   **Reste** : P-8 (coordination), P-9 (K) ; à la recette Windows : champ du jeton de l'étape 5 actif, enregistrement du
   jeton et inscription (MC13-P-1).
+- 2026-10-01T01:28Z : **LIV-20261001-0125-P reçu** (déclencheur à 01:27:49Z) ; assemblage `cde9ca3` fusionné (avance rapide, 01:28Z).
+  MC14-P-1 pris en compte : le statut d'une demande adressée à la coordination est désormais laissé à la coordination
+  (P-4 : correctif de K `5dea828`, statut tenu par la coordination). Aucun changement de code ; P-9 livrée à K (LK10),
+  MC12-P-2 l'attend. **Reste** : P-8 (coordination), P-9 (K), recette Windows (coffre disponible, MC14-P-2).
+  **Vérifié** : `npm run verify` sur `cde9ca3` + fiche, terminé à 01:36Z : **vert** (2 190 tests réussis, 29 ignorés ;
+  e2e 90 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
