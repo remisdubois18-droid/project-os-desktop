@@ -286,7 +286,7 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
   if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
   if (choice === 'acknowledge') return s.markResolved(id, choice);
   if (choice === 'theirs') {
-    await realignOnPoint(ctx, c);
+    await realignOnPoint(ctx, s, c);
     return s.markResolved(id, choice);
   }
   const rev = () => (ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', c.entityId)?.rev ?? 0);
@@ -340,8 +340,18 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
  * propre valeur refusée (`mine`) : une valeur changée depuis le constat (reçue du point, ou nouvelle saisie en attente
  * d'envoi) est plus récente et gardée.
  */
-async function realignOnPoint(ctx: ModuleContext, c: SyncConflict): Promise<void> {
+async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflict): Promise<void> {
   const db = () => ctx.requireSession().db;
+  // Écriture locale : au nom du compte choisi ; s'il n'écrit plus dans le projet, rejouée comme la réception (MC12-K-3).
+  const localWrite = async (method: 'items.update' | 'items.transition' | 'items.restore' | 'items.delete', params: Record<string, unknown>) => {
+    try {
+      await ctx.app.call(method, params as never);
+    } catch (e) {
+      if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
+      const r = await s.realignAsPoint(method, params, c.entityId);
+      if (!r.ok) throw new PosError('VALIDATION', `Réalignement de ce poste impossible (${r.error.message}) : prenez acte (la valeur de ce poste y reste, non synchronisée).`);
+    }
+  };
   const local = () =>
     db().get<{ rev: number; title: string; phase: string | null; state: string; fields: string; deleted_at: string | null }>('SELECT rev, title, phase, state, fields, deleted_at FROM items WHERE id = ?', c.entityId);
   const comment = 'Réalignement sur le point (conflit de synchronisation)';
@@ -350,15 +360,15 @@ async function realignOnPoint(ctx: ModuleContext, c: SyncConflict): Promise<void
   if (c.kind === 'transition-invalid') {
     // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné si le workflow le permet.
     const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
-    if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) await ctx.app.call('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
+    if (typeof theirs === 'string' && !row.deleted_at && row.state !== theirs) await localWrite('items.transition', { id: c.entityId, rev: row.rev, to: theirs, comment });
     return;
   }
   if (c.kind === 'deleted-modified') {
     // Suppression de ce poste refusée (objet modifié au point) : objet restauré ici ; modification de ce poste d'un objet
     // supprimé au point : objet supprimé ici.
     const pointKeeps = c.fields.some((f) => f.key === 'deleted');
-    if (pointKeeps && row.deleted_at) await ctx.app.call('items.restore', { id: c.entityId, rev: row.rev });
-    if (!pointKeeps && !row.deleted_at) await ctx.app.call('items.delete', { id: c.entityId, rev: row.rev });
+    if (pointKeeps && row.deleted_at) await localWrite('items.restore', { id: c.entityId, rev: row.rev });
+    if (!pointKeeps && !row.deleted_at) await localWrite('items.delete', { id: c.entityId, rev: row.rev });
     if (!pointKeeps) return;
   }
   const now = local();
@@ -375,7 +385,7 @@ async function realignOnPoint(ctx: ModuleContext, c: SyncConflict): Promise<void
     else out[f.key.slice('fields.'.length)] = f.theirs;
   }
   if (Object.keys(out).length) params.fields = out;
-  if (Object.keys(params).length > 2) await ctx.app.call('items.update', params as never);
+  if (Object.keys(params).length > 2) await localWrite('items.update', params);
 }
 
 /** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */

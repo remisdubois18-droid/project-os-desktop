@@ -5,10 +5,9 @@
  * nouvel essai réussi sans audio. Le verrou est simulé (`EBUSY`, comme un antivirus sous Windows) : le comportement
  * réel sous Windows n'est pas vérifié ici.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -46,11 +45,13 @@ const { openPointWorkspace, PointAuthority } = await import('../../src/backend/s
 const { createSyncServer } = await import('../../src/backend/sync-server/server');
 const { startSimulatedAssistantServer } = await import('../helpers/simulated/assistant-server');
 type App = InstanceType<typeof BackendApp>;
+const { testEnv } = await import('../helpers/backend');
+type TestEnv = ReturnType<typeof testEnv>;
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const KEY = 'sk-cle-SIMULEE-QXZW-0032';
 let root: string;
-const apps: App[] = [];
+let env: TestEnv;
 const servers: Server[] = [];
 let assistant: Awaited<ReturnType<typeof startSimulatedAssistantServer>>;
 beforeAll(async () => {
@@ -63,27 +64,21 @@ afterEach(async () => {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
-  for (const a of apps.splice(0)) a.dispose();
-  rmSync(root, { recursive: true, force: true });
+  env.cleanup();
 });
 
 /** Point « ancien » : aucune donnée déclarée propre au poste par l'enregistrement (son état contient l'audio). */
 const OLD_MODULES = BACKEND_MODULES.map((m) => (m.id === 'recordings' ? { ...m, replication: {} } : m));
 
 function app(name: string, modules?: typeof BACKEND_MODULES): App {
-  const a = new BackendApp({
+  // Revue MC12-K-7 : application créée par `env.makeApp` (recette Windows).
+  return env.makeApp({
     settingsDir: join(root, `reglages-${name}`),
-    appName: 'Project OS',
-    appVersion: '0.0.0-test',
-    platform: process.platform,
-    desktop: false,
     defaultWorkspacesDir: join(root, 'espaces'),
     defaultUserName: name,
     secrets: new MemorySecretStore(),
     ...(modules ? { modules } : {}),
   });
-  apps.push(a);
-  return a;
 }
 
 const needle = Buffer.alloc(4096, 7);
@@ -95,7 +90,8 @@ function audioBytesIn(dir: string): boolean {
 
 /** A (Camille) : espace d'équipe avec un enregistrement audio transcrit ; archive d'état initial ; jeton de Lou. */
 async function origin() {
-  root = mkdtempSync(join(tmpdir(), 'pos-verrou-'));
+  env = testEnv();
+    root = env.root;
   const a = app('Camille');
   await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
   const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
