@@ -351,6 +351,7 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   de la mission 3) ; LG6-3 corrigé dans le journal ; fusion `1cb3ba4` de `09cba6d` (documentation seule).
 - 2026-09-30 19:13 — G : LIV-20260930-1940-G reçu (moment C levé) ; coordination déjà fusionnée ; MC10-G-1/2/3 traités.
 - 2026-09-30 21:40 — G : LIV-20260930-2130-G reçu ; fusion de l'assemblage `c893e7b` (avance rapide) ; MC11-G-1/2 traités.
+- 2026-09-30 23:29 — G : LIV-20260930-2345-G reçu (MC12 levée, aucune relance) ; revue MC12 lue ; fusion de `7ecc59a` ; disponible. Vérifié à 23:37 UTC : `npm run verify` vert (193 fichiers / 2157 tests Vitest, 89 e2e), `check-overlaps --chantier G` sans chevauchement.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
