@@ -947,7 +947,21 @@ export class SyncService {
       parts.push(`${waiting} gardée(s) à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
     }
     if (pendingOther - waiting > 0) parts.push(`${pendingOther - waiting} en attente (autre compte ou ancien nœud)`);
+    // Objets du point absents de ce poste (MC16-K-8) : dits à chaque synchronisation tant qu'ils manquent, même après
+    // « prendre acte ».
+    const missing = this.missingPointObjects();
+    if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
     return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+  }
+
+  /** Nombre d'objets créés au point et absents de ce poste (conflits « objet présent d'un seul côté », MC16-K-8). */
+  private missingPointObjects(): number {
+    const missing = new Set<string>();
+    for (const r of this.s.db.all<{ entity_id: string; fields: string }>(`SELECT entity_id, fields FROM sync_conflicts WHERE kind = 'deleted-modified'`)) {
+      const exists = (JSON.parse(r.fields) as ConflictDetail['fields']).find((f) => f.key === 'exists');
+      if (exists?.theirs === true && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', r.entity_id)) missing.add(r.entity_id);
+    }
+    return missing.size;
   }
 
   /**
@@ -1275,7 +1289,8 @@ export class SyncService {
           const n = shared.find((x) => x.key === f.key);
           return n && !keepTheirs ? { ...f, theirs: n.theirs } : f;
         });
-        const added = text(shared);
+        // Texte composé avec les valeurs gardées (MC16-K-2) : la carte ne se contredit pas.
+        const added = text(shared.map((f) => (keepTheirs ? { ...f, theirs: fields.find((x) => x.key === f.key)?.theirs ?? f.theirs } : f)));
         const composed = row.message.includes(added) ? row.message : `${row.message} — ${added}`;
         this.s.db.run('UPDATE sync_conflicts SET fields = ?, message = ? WHERE id = ?', JSON.stringify(merged), composed, row.id);
         remaining = remaining.filter((f) => !keys.has(f.key));
@@ -1567,7 +1582,8 @@ function toConflict(r: ConflictRow): SyncConflict {
     id: r.id,
     opId: r.op_id,
     kind: r.kind,
-    kindLabel: CONFLICT_KIND_LABELS[r.kind],
+    // Objet présent d'un seul côté (clé `exists`, MC16-K-3) : libellé propre, sans nouvelle sorte au contrat.
+    kindLabel: (JSON.parse(r.fields) as SyncConflict['fields']).some((f) => f.key === 'exists') ? 'objet présent d’un seul côté' : CONFLICT_KIND_LABELS[r.kind],
     message: r.message,
     entityKind: r.entity_kind,
     entityId: r.entity_id,
