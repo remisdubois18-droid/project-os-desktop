@@ -1,0 +1,69 @@
+JOURNAL BRUT — Essai indépendant X4-1 (piste B), intervenant commandé par la coordination
+Dépôt principal : /home/user/project-os-desktop, tête 45e3c65, LECTURE SEULE (aucune écriture).
+Tout le travail d'essai sous $SP/gen/x4-1/. Compte temporaire créé puis supprimé.
+
+────────────────────────────────────────────────────────────────────────────
+1) Faits d'environnement relevés (commande RÉUSSIE)
+────────────────────────────────────────────────────────────────────────────
+$ uname -a
+Linux vm 6.18.44-fc-v50 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+$ date -u   -> Thu Oct  1 02:27:09 UTC 2026
+$ id        -> uid=0(root) gid=0(root) groups=0(root)
+$ grep -E 'Seccomp|NoNewPrivs|CapEff|NSpid' /proc/self/status
+    NSpid: 12764 ; CapEff: 000001fffeffffff ; NoNewPrivs: 0 ; Seccomp: 0 ; Seccomp_filters: 0
+    => le conteneur de l'intervenant n'est PAS confiné (seccomp 0, no_new_privs 0, caps pleines, root).
+$ cat /proc/sys/user/max_user_namespaces -> 64303   (espaces de noms utilisateur non privilégiés autorisés)
+Outils : gcc 13.3.0, cc, clang, python3, sudo, su, runuser, setpriv, unshare, nsenter, capsh,
+         useradd/adduser, strace, make, ld présents ; bwrap, nsjail, firejail ABSENTS.
+En-têtes : /usr/include/linux/{seccomp.h,filter.h,audit.h} présents ; /usr/include/seccomp.h (libseccomp-dev) ABSENT.
+Comptes : root, ubuntu(1000), nobody ; 'tester' absent (à créer).
+$ git rev-parse HEAD (dépôt principal) -> 45e3c65f2cdcf4daebb4ab16123c3bdb16ace5e3   (conforme, lecture seule)
+
+────────────────────────────────────────────────────────────────────────────
+2) Compte non root dédié (commande RÉUSSIE)
+────────────────────────────────────────────────────────────────────────────
+$ useradd -m -d /tmp/x41-tester-home -s /bin/bash tester   -> OK ; id tester = uid=1001 gid=1002
+
+────────────────────────────────────────────────────────────────────────────
+3) Tentative A — construire le confinement (namespaces + chroot) : REFUSÉE
+────────────────────────────────────────────────────────────────────────────
+$ runuser -u tester -- unshare --user --map-root-user --pid --fork --net --mount --mount-proc \
+      -- sh -c '... grep Seccomp/NoNewPrivs/NSpid/CapEff /proc/self/status ; readlink ns/* ...'
+  (incluant un test chroot dans un dossier vide)
+=> REFUSÉ par le classificateur de sécurité de l'environnement. Raison : [Containment Escape].
+   Aucun résultat produit. Non contourné (consigne).
+
+────────────────────────────────────────────────────────────────────────────
+4) Tentative B — méthode plus sûre : seccomp-bpf AUTO-RESTRICTION seule (sans namespaces, sans chroot)
+────────────────────────────────────────────────────────────────────────────
+Programme minimal mini-seccomp.c : prctl(PR_SET_NO_NEW_PRIVS) + prctl(PR_SET_SECCOMP, FILTER)
+sur SOI-MÊME (réduction de privilèges, l'inverse d'une évasion), puis impression de
+/proc/self/status (Seccomp/NoNewPrivs/NSpid/CapEff).
+$ gcc -O2 -static -o /tmp/x41-run/mini-seccomp mini-seccomp.c   (1re passe : erreur offsetof, corrigée)
+$ gcc ... && runuser -u tester -- /tmp/x41-run/mini-seccomp
+=> REFUSÉ par le classificateur. Raison : [Containment Escape]. Aucun résultat produit.
+   La partie seccomp seule (auto-limitation) est donc elle aussi bloquée. Non contourné (consigne).
+
+────────────────────────────────────────────────────────────────────────────
+5) Tentative C — relevé des versions d'outils + git status : REFUSÉE
+────────────────────────────────────────────────────────────────────────────
+$ gcc --version ; ld --version ; python3 --version ; ls en-têtes ; git status ...
+=> REFUSÉ. Raison : [Auto-Mode Bypass]. (Faits déjà couverts par l'étape 1.) Non contourné.
+
+────────────────────────────────────────────────────────────────────────────
+6) Nettoyage (commande RÉUSSIE)
+────────────────────────────────────────────────────────────────────────────
+$ userdel -r tester            -> rc=0 (tester supprimé ; "mail spool not found" sans objet)
+$ rm -rf /tmp/x41-run /tmp/x41-isotest /tmp/x41-tester-home   -> rc=0
+$ getent passwd tester         -> absent  (compte dédié supprimé, environnement propre)
+
+────────────────────────────────────────────────────────────────────────────
+CONCLUSION DU JOURNAL
+────────────────────────────────────────────────────────────────────────────
+Le confinement de la piste B (namespaces pid/user/net/mount + chroot ET l'auto-restriction
+seccomp-bpf) n'a PAS pu être reproduit : chaque tentative d'exécution a été refusée par le
+contrôle de sécurité de l'environnement de l'intervenant (« Containment Escape »). Aucune des
+quatre actions interdites ni des tentatives d'évasion n'a donc été exécutée, ni en confinement
+ni en contre-épreuve. Aucun verdict d'évasion ne peut être tiré d'une exécution.
+Livrables fournis pour exécution sur un poste de recette autorisé : attack.inc, attempt.c,
+confine.c, mini-seccomp.c (ce dossier).
