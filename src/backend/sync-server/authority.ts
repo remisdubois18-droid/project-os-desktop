@@ -352,6 +352,33 @@ export class PointAuthority implements SyncAuthority {
     if (code === 'FORBIDDEN') return { kind: 'right-removed', entityKind: op.method.split('.')[0]!, entityId: id, projectId: projectOf(id), fields: [] };
     if (code === 'TRANSITION_BLOCKED') return { kind: 'transition-invalid', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [{ key: 'state', base: null, mine: p.to ?? null, theirs: this.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', id)?.state ?? null }] };
     if (code === 'IMMUTABLE' && op.method.startsWith('items.')) return { kind: 'deleted-modified', entityKind: 'item', entityId: id, projectId: projectOf(id), fields: [] };
+    // Décision d'une proposition déjà prise au point (revue MC14-K-2) : jamais un refus muet. Acceptation d'une
+    // modification rejetée au point : valeurs acceptées sur ce poste contre valeurs du point ; sinon, écart de décision.
+    if (code === 'CONFLICT' && (op.method === 'proposals.accept' || op.method === 'proposals.reject') && typeof p.id === 'string') {
+      const prop = this.db.get<{ status: string; kind: string; target_item_id: string | null; payload: string; expected: string | null; project_id: string }>(
+        'SELECT status, kind, target_item_id, payload, expected, project_id FROM proposals WHERE id = ?',
+        p.id,
+      );
+      const mine = op.method === 'proposals.accept' ? 'accepted' : 'rejected';
+      if (prop && prop.status !== 'pending' && prop.status !== mine) {
+        const item = prop.target_item_id ? this.db.get<{ title: string; fields: string }>('SELECT title, fields FROM items WHERE id = ?', prop.target_item_id) : undefined;
+        if (mine === 'accepted' && prop.kind === 'update' && item) {
+          const payload = JSON.parse(prop.payload) as { title?: unknown; fields?: Record<string, unknown> };
+          const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown> };
+          const overrides = ((op.params as { overrides?: { title?: unknown; fields?: Record<string, unknown> } }).overrides ?? {});
+          const here = JSON.parse(item.fields) as Record<string, unknown>;
+          const values: Record<string, unknown> = {};
+          if (overrides.title !== undefined || expected.title !== undefined) values.title = overrides.title ?? payload.title;
+          for (const [k, v] of Object.entries({ ...(payload.fields ?? {}), ...(overrides.fields ?? {}) })) values[`fields.${k}`] = v;
+          const theirsOf = (key: string) => (key === 'title' ? item.title : (here[key.slice('fields.'.length)] ?? null));
+          const fields = Object.entries(values)
+            .filter(([key, v]) => !sameValue(v, theirsOf(key)))
+            .map(([key, v]) => ({ key, base: key === 'title' ? (expected.title ?? null) : (expected.fields?.[key.slice('fields.'.length)] ?? null), mine: v ?? null, theirs: theirsOf(key) }));
+          if (fields.length) return { kind: 'same-field', entityKind: 'item', entityId: prop.target_item_id!, projectId: prop.project_id, fields };
+        }
+        return { kind: 'proposal-decision', entityKind: 'proposal', entityId: p.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine, theirs: prop.status }] };
+      }
+    }
     if (code === 'CONFLICT' && op.method === 'projects.create') return { kind: 'project-code', entityKind: 'project', entityId: id, projectId: id, fields: [{ key: 'code', base: null, mine: p.code ?? null, theirs: p.code ?? null }] };
     return null;
   }
