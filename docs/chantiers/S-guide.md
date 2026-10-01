@@ -241,3 +241,11 @@
   dans le presse-papiers. **Vérifié (17:00Z)** : `npm run verify` code 0 (2349 tests, 30 ignorés ; 95 e2e, 1 ignoré ;
   `HOME`, `XDG_*`, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états
   identiques) ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T18:36Z : **LIV-20261001-1835-S reçu** (relance `030aea5` intégrée dans `5a1d5a5`, revue MC21 levée, lue en
+  entier, suites comprises). Assemblage `5a1d5a5` fusionné ; aucun état UC changé. **Fait** : MC21-S-1 — UC-06 : limite
+  MC19-R-1 levée (classeur ou CSV à fin vide lu comme complet, valeur après la coupe : refus avec message) ; UC-39 :
+  feuille petite lue en entier et réécrite, au-delà refus dans le plan inscrit à l'historique, limite MC21-M-1 ; UC-21 et
+  UC-23 inchangés ; MC21-S-2 — jeton copié au clavier (Ctrl+C) non effacé par l'application (chapitre 13).
+  **Vérifié (18:46Z)** : `npm run verify` code 0 (2358 tests, 30 ignorés ; 95 e2e, 1 ignoré ; `HOME`, `XDG_*`,
+  `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
