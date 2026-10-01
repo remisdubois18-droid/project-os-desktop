@@ -61,7 +61,7 @@ describe('export en XML de projet', () => {
     ]);
   });
 
-  it('UID non numériques ou en double renumérotés, liens suivis ; types de lien ; échappement XML ; affectation par nom', () => {
+  it('UID non numériques ou en double (dès le second) renumérotés, liens vers la première occurrence ; ordre WBS avant OutlineNumber ; types de lien ; échappement XML ; affectation par nom', () => {
     const xml = mspdiXml({
       name: 'p.xml',
       title: 'Titre <&>',
@@ -77,11 +77,14 @@ describe('export en XML de projet', () => {
     expect(again.tasks.map((t) => [t.uid, t.name, t.durationHours, t.predecessors, t.resourceNames])).toEqual([
       ['6', 'Étude & <cadrage>', 12.5, [], ['Camille']],
       ['5', 'Tâche 5', null, [{ uid: '6', type: 'SF' }], []],
-      // Deuxième UID « 5 » : même table ancien → nouveau (renuméroté une fois), type inconnu → FS.
-      ['5', 'Tâche 5', null, [{ uid: '5', type: 'FS' }], []],
+      // Deuxième UID « 5 » : doublon renuméroté (7, MC17-L-5) ; son lien vers « 5 » vise la première occurrence ; type inconnu → FS.
+      ['7', 'Tâche 5', null, [{ uid: '5', type: 'FS' }], []],
     ]);
     expect(again.resources[0]).toMatchObject({ uid: '1', name: 'Camille', group: 'DSI', email: 'camille@exemple.invalid' });
     expect(xml).toContain('<Start>2026-10-01T08:00:00</Start><Finish>2026-10-02T17:00:00</Finish><Duration>PT12H30M0S</Duration>');
+    expect(new Set(again.tasks.map((t) => t.uid)).size).toBe(again.tasks.length);
+    // Ordre des éléments du schéma MSPDI : WBS avant OutlineNumber et OutlineLevel.
+    expect(mspdiXml({ name: '', title: '', tasks: [task({ uid: '1', wbs: '1.1', outlineNumber: '1.1', outlineLevel: 2 })], resources: [] })).toContain('<Name>Tâche 1</Name><WBS>1.1</WBS><OutlineNumber>1.1</OutlineNumber><OutlineLevel>2</OutlineLevel>');
   });
 
   it('durées MPX', () => {
