@@ -1706,3 +1706,10 @@ LibreOffice sous Linux »).
 - **Hors attribution corrigé** : `check-overlaps` (18:40Z) signalait `.gitattributes` (racine, non attribué à L) modifié pour MC20-L-5. Ligne retirée de la racine (nouveau commit) et remplacée par `tests/fixtures/formats/tiers/.gitattributes` (`** -text`, fichier de L) ; `git check-attr` : `text: unset` pour `COPYING.MPL` et `PROVENANCE.md` ; le test lit ce fichier. **Choix réversible, à revoir** : si la coordination préfère la racine, elle reprend la ligne.
 - Vérifié : `npm run verify` (18:59Z, sur `087d55c`) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis. `node scripts/controle/check-overlaps.mjs --chantier L` (18:59Z, après la poussée) : 1 bloquant nouveau, `HORS_ATTRIBUTION` sur `.gitattributes` racine — écart net nul ; dû à `8da8c53` (non intégré) dans l'historique de la branche ; demande **L-16**. Aucun autre bloquant.
 - Reste : R-45 ; L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
+
+### 2026-10-01T19:09Z — LIV-20261001-1850-L (décision R-45, option (a)) : compte rendu
+
+- **LIV-20261001-1850-L reçu** (18:51Z) : R-45 (a), les trois `.vsd` de libvisio acceptés tels quels ; `2220019` et `8da8c53` entrent au moment C MC22 ; fusion de l'assemblage ; `docs/DEPENDENCIES.md` et `docs/juridique/POINTS_A_VALIDER_LICENCE.md` non touchés.
+- MC21-L-1, L-3, L-4 : déjà faits et poussés (`087d55c`, compte rendu de 18:55Z). Ce passage : état de la revue `docs/formats/ECHANTILLONS_TIERS.md` et de `PROVENANCE.md` mis à jour (« acceptés tels quels par R-45 », conditions de R-44 rappelées) ; aucun fichier tiers modifié (empreintes inchangées, test réussi).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (19:00Z) : seul le constat connu `HORS_ATTRIBUTION` sur `.gitattributes` racine, à écart nul (demande L-16). `npm run verify` (19:09Z) : code 0 ; 2 392 tests réussis, 5 ignorés ; e2e 95 réussis.
+- Reste : L-16 ; `.pub`, `.one`, `.mpp` binaire ; recette Windows non vérifiée.
