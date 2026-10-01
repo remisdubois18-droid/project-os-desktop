@@ -38,6 +38,13 @@ test('planification MPX : « ; », mois/jour/année, séparateur « . », date a
   await expect(page.getByRole('heading', { name: '2. Correspondances' })).toBeVisible();
   console.log('Source MPX :', await page.locator('.imports-source').innerText());
   await expect(page.locator('.imports-source')).toContainText('table « Tâches »');
+  // Colonne « Durée » lue (MC18-Q-5) : proposée à la correspondance, avec ses exemples ; aucun champ de durée dans la
+  // méthode simple (le jalon n'y est ni un type ni un champ) : non importée, sauf choix contraire.
+  const duree = page.getByLabel('Destination de la colonne « Durée »');
+  await expect(duree).toHaveValue('');
+  const ligneDuree = page.getByRole('row').filter({ has: duree });
+  console.log('Colonne Durée :', await ligneDuree.innerText());
+  await expect(ligneDuree).toContainText('5d');
   await page.getByLabel('Destination de la colonne « Nom »').selectOption('title');
   await page.getByLabel('Destination de la colonne « Début »').selectOption('field:debut');
   await page.getByLabel('Destination de la colonne « Fin »').selectOption('field:echeance');

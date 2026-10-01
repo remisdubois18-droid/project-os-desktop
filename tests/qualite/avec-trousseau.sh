@@ -1,20 +1,26 @@
 #!/bin/sh
 # Chantier Q — lance les parcours Q avec un trousseau réel (gnome-keyring, session D-Bus propre au passage), pour que
 # le coffre du poste soit disponible sous Linux (sans trousseau, Electron refuse tout secret : jeton du point compris).
-# Prérequis (poste de test seulement, jamais une dépendance du produit) : gnome-keyring, dbus (dbus-run-session).
+# Prérequis (poste de test seulement, jamais une dépendance du produit) : gnome-keyring, libsecret-tools, dbus.
 # Usage : sh tests/qualite/avec-trousseau.sh [arguments de Playwright]
 #   ex. : sh tests/qualite/avec-trousseau.sh equipe-deux-instances
+# Rien n'est écrit hors d'un dossier temporaire : HOME et XDG_* y sont redirigés pour tout le passage (trousseau,
+# Electron, Chromium), puis le dossier est retiré, réussite ou échec ; le code de sortie de Playwright est conservé.
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
-  exec dbus-run-session -- sh "$0" "$@"
+  POS_QA_HOME=$(mktemp -d)
+  export POS_QA_HOME HOME="$POS_QA_HOME" XDG_CONFIG_HOME="$POS_QA_HOME/.config" XDG_CACHE_HOME="$POS_QA_HOME/.cache" \
+    XDG_DATA_HOME="$POS_QA_HOME/.local/share" XDG_STATE_HOME="$POS_QA_HOME/.local/state" XDG_RUNTIME_DIR="$POS_QA_HOME/run"
+  mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"
+  chmod 700 "$XDG_RUNTIME_DIR"
+  set +e
+  dbus-run-session -- sh "$0" "$@"
+  code=$?
+  rm -rf "$POS_QA_HOME"
+  exit $code
 fi
-# Trousseau jetable : dossier neuf à chaque passage (un trousseau existant au mot de passe différent demanderait une
-# saisie), mot de passe fixe propre à cette session D-Bus (aucun secret réel).
-XDG_DATA_HOME=$(mktemp -d)
-export XDG_DATA_HOME
-# Dossier du trousseau retiré à la sortie, réussite ou échec (MC10-Q-3).
-trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+# Mot de passe fixe d'un trousseau jetable, propre à cette session D-Bus et au dossier temporaire (aucun secret réel).
 eval "$(printf 'trousseau-de-test-jetable\n' | gnome-keyring-daemon --unlock --components=secrets)"
 export GNOME_KEYRING_CONTROL
 # Collection par défaut créée avant le lancement (sinon le trousseau demande une confirmation graphique).
