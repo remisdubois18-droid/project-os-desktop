@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-01T18:36Z — LIV-20261001-1835-N reçu (`5a1d5a5` fusionnée ; MC21 levée, aucune relance)
+- Vérifié : `npm run verify` fini à 18:45:04Z, sortie 0 (2358 réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré) ; non root 2 réussis (18:45:49Z) ; `check-overlaps --chantier N` (18:45:57Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` redirigés ; aucun processus arrêté par son nom.
+
 ### 2026-10-01T16:51Z — LIV-20261001-1650-N reçu (`d0d6e65` fusionnée ; MC20 levée, aucune relance)
 - Vérifié : `npm run verify` fini à 16:59:46Z, sortie 0 (2349 réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré) ; non root 2 réussis (17:00:31Z) ; `check-overlaps --chantier N` (17:00:38Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` redirigés.
 
