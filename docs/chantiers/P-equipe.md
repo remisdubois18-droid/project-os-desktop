@@ -268,3 +268,12 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   MC12-P-2 l'attend. **Reste** : P-8 (coordination), P-9 (K), recette Windows (coffre disponible, MC14-P-2).
   **Vérifié** : `npm run verify` sur `cde9ca3` + fiche, terminé à 01:36Z : **vert** (2 190 tests réussis, 29 ignorés ;
   e2e 90 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+- 2026-10-01T07:29Z : **LIV-20261001-0230-P reçu** (déclencheur à 07:29:27Z) ; assemblage fusionné (tête `96e1642`, plus
+  récente que `45e3c65`, avance rapide). P-9 corrigé par K (`c9c099c` : `configure`, `setToken` et `register` dans le
+  bloc qui complète le message de `sync.join`) : le texte de « Rejoindre » est exact (MC12-P-2, aucun changement de
+  texte). **Fait** : l'e2e exige désormais le message complet après la jonction depuis l'accueil (« … mais ce poste n'est
+  pas inscrit : inscrivez-le depuis « Point de synchronisation » »). Statuts de P-8 et P-9 laissés à la coordination.
+  **Vérifié** : e2e `team-setup.spec.ts` réussi ; `npm run verify` terminé à 07:39Z : **vert** (2 202 tests réussis,
+  29 ignorés ; e2e 91 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+  **Reste** : P-8 (coordination) ; recette Windows (coffre disponible : champ de l'étape 5, enregistrement du jeton,
+  inscription).
