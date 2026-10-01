@@ -176,7 +176,7 @@ describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM
   });
 });
 
-describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève jamais le masque d’un projet non lu (essais KL6, KM2s du relecteur)', () => {
+describe('MC23-K-1 : « Lire les dépendances » sur tout l’espace ne lève pas le masque d’un projet non lu dans les cas essayés (essais KL6, KM2s du relecteur)', () => {
   /** Alpha a1 dépend de Beta (b1, b3 supprimé, b4, décision) ; Beta b2 dépend d'Alpha a1 ; b1 dépend de Gamma g1 ; Beta clôturé dans KM2s. */
   const world = async () => {
     env = testEnv();
@@ -321,12 +321,15 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
   };
   type World = Awaited<ReturnType<typeof world>>;
 
-  /** Onglet de Beta et portefeuille entier : mêmes objets en clair (`expected`), dans la réponse et dans le fichier. */
+  /**
+   * Onglet de Beta, onglet d'Alpha et portefeuille entier : mêmes objets en clair (`expected`), dans la réponse et dans
+   * le fichier — la règle ne dépend pas du projet demandé (MC25-K-2). L'onglet d'Alpha ne contient pas Gamma.
+   */
   const expectClear = async (w: World, expected: string[], name: string) => {
-    for (const projectId of [w.beta.id, undefined]) {
+    for (const projectId of [w.beta.id, w.alpha.id, undefined]) {
       const o = await w.app.call('portfolio.dependencies', { today, ...(projectId ? { projectId } : {}) });
       expect(clear(o)).toEqual([...expected].sort());
-      const file = join(env.root, `${name}-${projectId ? 'beta' : 'tout'}.vsdx`);
+      const file = join(env.root, `${name}-${projectId === w.beta.id ? 'beta' : projectId ? 'alpha' : 'tout'}.vsdx`);
       await w.app.call('portfolio.exportDependenciesVsdx', { today, ...(projectId ? { projectId } : {}), targetPath: file });
       const text = fileText(file);
       for (const t of SECRET_TITLES.filter((x) => !expected.includes(x))) expect(text).not.toContain(t);
@@ -358,6 +361,11 @@ describe('MC24-K-1, MC24-K-2 : règle de masquage, forme définitive (essais KN6
   it('KN4 : groupe portefeuille sur Beta sous condition : tout Beta masqué', async () => {
     const w = await world(({ beta }) => ({ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'project', projectId: beta }, rule: MOI('title') }));
     await expectClear(w, ['Action Alpha'], 'kn4');
+  });
+
+  it('MC25-K-1 : groupe portefeuille sur Beta sous une condition sans « @moi » (titre ≠ « x », toujours vraie) : tout Beta masqué', async () => {
+    const w = await world(({ beta }) => ({ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'project', projectId: beta }, rule: { op: 'neq', field: 'title', value: 'x' } }));
+    await expectClear(w, ['Action Alpha'], 'kn4b');
   });
 
   it('témoin (c) : groupe portefeuille sur Beta sans condition : tout Beta en clair, onglet et portefeuille entier', async () => {
