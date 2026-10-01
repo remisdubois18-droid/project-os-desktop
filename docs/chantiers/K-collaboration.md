@@ -3002,3 +3002,36 @@ réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit,
 en attente du lot de contrat.
 
 ### 2026-10-01T16:50Z — LIV-20261001-1650-K reçu (intégré dans `d0d6e65`, levée sous réserves ; K-17 close ; relance LK16 : MC20-K-2, K-3, MC20-COORD-3, -5, -6)
+
+### 2026-10-01T17:10Z — LIV-20261001-1650-K : compte rendu (relance LK16)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC20-K-2** : extrémité masquée sans statut du projet ni indicateur « supprimé » (valeurs neutres) ; prédicat
+  `isMaskedEnd(end)` exporté (`src/core/access/masking.ts`) pour l'onglet et l'export (coordination) ; test unitaire
+  `access-masking.test.ts`. Limite : identifiants opaques gardés.
+- **MC20-COORD-3** : le catalogue dit que l'export exige aussi « Lire les dépendances » (commentaire et libellé de la
+  capacité : « Exporter le graphe des dépendances (exige aussi « Lire les dépendances ») »).
+- **MC20-COORD-5 (choix réversible, à revoir)** : projet lisible pour le masque = « Lire un projet », ou lecture plus
+  étroite dans le projet (règle de la liste des projets), ou lecture des dépendances de ce projet ; test (Max, groupe
+  portefeuille sur Alpha : objets d'Alpha visibles, ceux de Beta masqués).
+- **MC20-K-3** : libellés des statuts dans les messages de conflit (« Abandonnée », « Prise ») ; « passage non prévu »
+  distingué par le workflow de l'objet (`declaredPassage`), plus par le mot « commentaire » du refus.
+- **MC20-COORD-6** : commentaire de `maskDependencies` à jour ; K-17 close, K-16 répondue (fiche).
+- MC20-K-4 : rien à faire (choix de la coordination).
+
+**Mutations (LK16, `$SP/mut-lk16.py`)** : 5 sur 5 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (16:56Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (16:56Z → 17:08Z) : **exit 0** ; vitest **213 fichiers réussis, 1 ignoré ; 2351 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/core/access/catalog.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `tests/unit/access-masking.test.ts` (nouveau),
+`tests/integration/access-portfolio-export.test.ts`, `tests/integration/sync-conflicts.test.ts`, cette fiche. Aucune
+migration.
+
+**Reste, limites** : identifiants opaques dans le graphe masqué ; l'onglet (bouton, statut d'une extrémité masquée) est à
+la coordination avec `isMaskedEnd` ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent
+d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive
+[H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
