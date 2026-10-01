@@ -132,4 +132,17 @@ describe('formats d’import du lot R6 (EC-45)', () => {
     writeFileSync(empty, 'rien');
     expect((await preview(empty)).problems).toContainEqual(expect.stringContaining('Aucune fiche'));
   });
+
+  it('MC14-R-1 : planning de 20 000 tâches refusé vite, sans construire toute la table ; table trop large signalée', async () => {
+    const many = join(env.root, 'gros.mpx');
+    writeFileSync(many, ['MPX,Outil,4.0,ANSI', '61,1,2', ...Array.from({ length: 20_000 }, (_, i) => `70,Tâche ${i},x`), ''].join('\r\n'));
+    const t0 = performance.now();
+    const p = await preview(many);
+    expect(performance.now() - t0).toBeLessThan(3_000);
+    expect(p.problems).toEqual([expect.stringContaining('plus de 5000 lignes')]);
+    expect(p.rows).toEqual([]);
+    const wide = join(env.root, 'large.mpx');
+    writeFileSync(wide, ['MPX,Outil,4.0,ANSI', `61,${Array.from({ length: 2_000 }, (_, i) => i + 1).join(',')}`, '70,Tâche', ''].join('\r\n'));
+    expect((await preview(wide)).problems).toContainEqual(expect.stringContaining('seuls les 500 premiers'));
+  });
 });
