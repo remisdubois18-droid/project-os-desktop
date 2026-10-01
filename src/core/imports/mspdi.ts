@@ -12,7 +12,7 @@
  */
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
 import type { CsvIssue, CsvTable } from './csv';
-import { clipValue, PLANNING_LIMITS, type PlanningLimits } from './mpx';
+import { clipValue, joinBounded, PLANNING_LIMITS, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
   uid: string;
@@ -102,7 +102,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     out.cut.push(message);
     out.issues.push({ line: 1, message });
   };
-  const clip = (v: string) => clipValue(v, limits.maxValueChars, () => cut('value', `Valeur de plus de ${limits.maxValueChars} caractères, coupée (et les suivantes).`));
+  const clip = (v: string) => clipValue(v, limits.maxValueChars, (n) => cut(`value-${n}`, valueCutMessage('XML de projet', n, limits.maxValueChars)));
   if (root.name !== 'Project') {
     out.issues.push({ line: 0, message: `Ce fichier XML n’est pas un XML de projet (racine « ${root.name} »).` });
     return;
@@ -185,28 +185,25 @@ export const MSPDI_TASK_HEADERS = [
 export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits> = PLANNING_LIMITS): CsvTable {
   const idOf = new Map(p.tasks.map((t) => [t.uid, t.id || t.uid]));
   const yesNo = (b: boolean) => (b ? 'Oui' : 'Non');
-  // Budget de caractères de la table (MC14-R-1) : les noms de ressources sont recopiés dans chaque tâche ; la table
-  // s'arrête avant de dépasser `maxTableChars` (coupure signalée), et chaque cellule est bornée.
-  let chars = 0;
+  // Bornes (MC14-R-1, MC15-R-2, MC15-R-4) : listes recopiées par tâche (ressources, prédécesseurs) jointes sans construire
+  // au-delà de `maxValueChars` ; table arrêtée avant `maxTableChars`. Chaque coupure est signalée dans `issues` et versée
+  // dans `p.cut` (l'appelant doit la montrer).
   const issues = [...p.issues];
+  const signalled = new Set<string>();
+  const cut = (key: string, line: number, message: string) => {
+    if (signalled.has(key)) return;
+    signalled.add(key);
+    issues.push({ line, message });
+    p.cut.push(message);
+  };
+  let chars = 0;
   const rows: CsvTable['rows'] = [];
   for (const [i, t] of p.tasks.entries()) {
-    const row = taskRow(t, i);
-    row.cells = row.cells.map((c) => clipValue(c, limits.maxValueChars, () => undefined));
-    const size = row.cells.reduce((n, c) => n + c.length, 0);
-    if (chars + size > limits.maxTableChars) {
-      issues.push({ line: i + 1, message: `Table des tâches : plus de ${limits.maxTableChars} caractères ; seules les ${rows.length} premières tâches sont lues.` });
-      break;
-    }
-    chars += size;
-    rows.push(row);
-  }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues };
-
-  function taskRow(t: MspdiTask, i: number): CsvTable['rows'][number] {
-    return {
-    line: i + 1,
-    cells: [
+    const line = i + 1;
+    const where = `Tâche ${t.id || t.uid}`;
+    const list = (parts: string[], sep: string, what: string) =>
+      joinBounded(parts, sep, limits.maxValueChars, (n) => cut(`${what}-${line}`, line, `${where} : liste des ${what} (${n} élément(s)) coupée à ${limits.maxValueChars} caractères.`));
+    const cells = [
       t.uid,
       t.id,
       t.name,
@@ -219,13 +216,23 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       yesNo(t.milestone),
       yesNo(t.summary),
       t.percentComplete === null ? '' : String(t.percentComplete),
-      t.predecessors.map((l) => `${idOf.get(l.uid) ?? l.uid}${l.type === 'FS' ? '' : l.type}`).join(';'),
-      t.resourceNames.join(', '),
+      list(
+        t.predecessors.map((l) => `${idOf.get(l.uid) ?? l.uid}${l.type === 'FS' ? '' : l.type}`),
+        ';',
+        'prédécesseurs',
+      ),
+      list(t.resourceNames, ', ', 'ressources'),
       t.notes,
-    ],
-    issue: t.name ? null : `Tâche ${t.id || t.uid} sans nom.`,
-    };
+    ].map((c) => clipValue(c, limits.maxValueChars, (n) => cut(`cell-${line}`, line, valueCutMessage(where, n, limits.maxValueChars))));
+    const size = cells.reduce((n, c) => n + c.length, 0);
+    if (chars + size > limits.maxTableChars) {
+      cut('table', line, `Table des tâches : plus de ${limits.maxTableChars} caractères ; seules les ${rows.length} premières tâches sont lues.`);
+      break;
+    }
+    chars += size;
+    rows.push({ line, cells, issue: t.name ? null : `Tâche ${t.id || t.uid} sans nom.` });
   }
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */
