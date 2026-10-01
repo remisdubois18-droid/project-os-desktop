@@ -41,6 +41,8 @@ const CSV_FILTERS = [
 ];
 
 const FORMAT_LABELS: Record<string, string> = { vcf: 'contacts vCard', mpx: 'planification MPX', mspdi: 'XML de projet' };
+/** Nombre écrit comme dans les messages de l'import (« 5 000 », espace fine insécable ; MC19-R-7). */
+const fr = (n: number): string => n.toLocaleString('fr-FR');
 
 type Step = 'source' | 'mapping' | 'preview' | 'done';
 
@@ -264,8 +266,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         <section className="imports-card" aria-labelledby="imports-done-title">
           <h2 id="imports-done-title">4. Compte rendu</h2>
           <p role="status" className="imports-done">
-            Import terminé : {result.counts.created} créé(s), {result.counts.updated} mis à jour, {result.counts.unchanged} inchangé(s), {result.counts.skipped} ignoré(s),{' '}
-            {result.counts.error} en erreur.
+            Import terminé : {fr(result.counts.created)} créé(s), {fr(result.counts.updated)} mis à jour, {fr(result.counts.unchanged)} inchangé(s), {fr(result.counts.skipped)} ignoré(s),{' '}
+            {fr(result.counts.error)} en erreur.
           </p>
           <BatchReport batch={result} />
           <div className="imports-actions">
@@ -290,8 +292,8 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
         <strong>{s.fileName}</strong>
         {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' ? ` (${FORMAT_LABELS.vcf})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
           <>
-            {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
-            {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''})
+            {fr(s.dataRows)} ligne(s) de données (en-tête ligne {fr(s.headerLine)}
+            {s.emptyLines ? `, ${fr(s.emptyLines)} ligne(s) vide(s) ignorée(s)` : ''})
           </>
         )} — projet « {preview.project.name} »
         {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
@@ -670,7 +672,7 @@ function PreviewStep({
       )}
       <div className="imports-confirm">
         <p>
-          Confirmer enregistre {toWrite} ligne(s) dans le projet « {preview.project.name} »
+          Confirmer enregistre {fr(toWrite)} ligne(s) dans le projet « {preview.project.name} »
           {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
           importées. Le fichier est conservé dans l’espace comme provenance.
         </p>
@@ -690,7 +692,7 @@ function PreviewStep({
             onClick={() => onConfirm(decisionsConfirmed)}
             disabled={busy || preview.problems.length > 0 || toWrite === 0 || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
           >
-            {`Importer ${toWrite} ligne(s)`}
+            {`Importer ${fr(toWrite)} ligne(s)`}
           </Button>
           {busy && <Spinner label="Traitement…" />}
         </div>

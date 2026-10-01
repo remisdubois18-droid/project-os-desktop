@@ -78,6 +78,25 @@ describe('décision d’une proposition reçue du point (K-15)', () => {
     expect(counts()).toEqual(before); // ni objet ni ligne d'historique
   });
 
+  it('MC19-R-2 : même statut, opération déjà portée ou décision de politique : rien n’est modifié', async () => {
+    // Opération du point déjà portée : la seconde opération (même statut) ne la remplace pas.
+    const a = await propose('D');
+    s().proposals.recordReplicatedDecision({ id: a.id, status: 'rejected', decidedBy: point, decidedAt: '2026-10-01T10:00:00.000Z', pointOperationId: 'op-a' });
+    const before = counts();
+    const ra = s().proposals.recordReplicatedDecision({ id: a.id, status: 'rejected', decidedBy: point, decidedAt: '2026-10-01T11:00:00.000Z', pointOperationId: 'op-b' });
+    expect(ra).toMatchObject({ changed: false, proposal: { decisionOperationId: 'op-a', decidedAt: '2026-10-01T10:00:00.000Z' } });
+    expect(counts()).toEqual(before);
+    // Décision locale d'une politique (opération de l'exécution d'extension) : opération gardée.
+    const b = await propose('E');
+    await app.call('proposals.accept', { id: b.id });
+    s().db.run("UPDATE proposals SET decision_mode = 'policy', decision_ref = 'politique-1', decision_operation = 'run-1' WHERE id = ?", b.id);
+    const rb = s().proposals.recordReplicatedDecision({ id: b.id, status: 'accepted', decidedBy: point, decidedAt: '2026-10-01T11:00:00.000Z', pointOperationId: 'op-c' });
+    expect(rb).toMatchObject({ changed: false, proposal: { decisionMode: 'policy', decisionOperationId: 'run-1' } });
+    // Politique sans opération : rien non plus.
+    s().db.run('UPDATE proposals SET decision_operation = NULL WHERE id = ?', b.id);
+    expect(s().proposals.recordReplicatedDecision({ id: b.id, status: 'accepted', decidedBy: point, decidedAt: '2026-10-01T11:00:00.000Z', pointOperationId: 'op-d' }).proposal.decisionOperationId).toBeNull();
+  });
+
   it('mode politique : action `policy_applied`, référence gardée', async () => {
     const p = await propose('C');
     const r = s().proposals.recordReplicatedDecision({ id: p.id, status: 'accepted', decidedBy: point, decidedAt: '2026-10-01T10:00:00.000Z', pointOperationId: 'op-4', decisionMode: 'policy', decisionRef: 'politique-1' });
