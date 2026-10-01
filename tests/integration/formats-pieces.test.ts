@@ -3,7 +3,7 @@
  * fichier conservé à l'identique), texte cherchable et aperçu (`documents.previewFile`) ; format non lu : aperçu refusé
  * avec une explication ; aucun modèle possible pour ces formats.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -14,6 +14,7 @@ import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -99,10 +100,8 @@ describe('aperçu du texte : version résolue une seule fois (MC20-L-9, MC21-L-5
 });
 
 describe('aperçu par conversion d’un .vsd avec le convertisseur simulé (tout poste, MC21-L-4)', () => {
-  it('texte lu par le lecteur du format produit ; dossier temporaire privé « project-os-piece-* » supprimé, dans le TMPDIR de l’essai', async () => {
-    const tmp = join(env.root, 'tmp-systeme');
-    mkdirSync(tmp);
-    const saved = { converter: process.env[CONVERTER_ENV], tmp: process.env['TMPDIR'], mode: process.env['FAKE_CONVERTER_MODE'] };
+  it('texte lu par le lecteur du format produit ; dossiers temporaires créés dans le TMPDIR de l’essai, tous supprimés (MC23-L-4)', async () => {
+    const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'] };
     process.env[CONVERTER_ENV] = writeFakeConverter(mkdtempSync(join(env.root, 'conv-')));
     delete process.env['FAKE_CONVERTER_MODE'];
     resetConverterCache();
@@ -111,12 +110,14 @@ describe('aperçu par conversion d’un .vsd avec le convertisseur simulé (tout
       const vsd = join(env.root, 'organisation.vsd');
       copyFileSync(join(CORPUS_DIR, 'pieces', 'organisation.odg'), vsd);
       const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: vsd, title: 'Organisation' });
-      process.env['TMPDIR'] = tmp;
-      const preview = await app.call('documents.previewFile', { documentId: d.item.id });
-      expect(preview.paragraphs).toEqual(['Page « Organisation »', 'Direction', 'Service projet']);
-      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-piece-'))).toEqual([]);
+      const { result, tmp, created } = await withPrivateTmp(env.root, () => app.call('documents.previewFile', { documentId: d.item.id }));
+      expect(result.paragraphs).toEqual(['Page « Organisation »', 'Direction', 'Service projet']);
+      // Création observée (non-vacuité), puis TMPDIR de l'essai entièrement vide : aucun dossier laissé, quel que soit son nom.
+      expect(created.some((n) => n.startsWith('project-os-piece-'))).toBe(true);
+      expect(created.some((n) => n.startsWith('project-os-conversion-'))).toBe(true);
+      expect(readdirSync(tmp)).toEqual([]);
     } finally {
-      for (const [k, v] of [[CONVERTER_ENV, saved.converter], ['TMPDIR', saved.tmp], ['FAKE_CONVERTER_MODE', saved.mode]] as const) {
+      for (const [k, v] of [[CONVERTER_ENV, saved.converter], ['FAKE_CONVERTER_MODE', saved.mode]] as const) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
       }

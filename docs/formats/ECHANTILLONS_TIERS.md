@@ -61,15 +61,14 @@ contributeurs) est antérieur aux fichiers (2019, 2024).
 | `Visio6TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, `src/test/data/Visio6TextFieldsWithUnits.vsd` (ajouté `9bf6a307…`, modifié `8f7348ff…`) | MPL 2.0 | voir « Fondement » |
 | `Visio11TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, `src/test/data/Visio11TextFieldsWithUnits.vsd` (ajouté `9bf6a307…`, modifié `2ae59769…`) | MPL 2.0 | voir « Fondement » |
 
-**Fondement proposé par L (identique pour les trois ; non retenu par la revue MC20-L-1 sans décision du propriétaire)** : un fichier binaire `.vsd` ne peut pas porter l'en-tête de la MPL.
+**Fondement (identique pour les trois), retenu par le propriétaire (R-45, option (a) : « licence MPL 2.0 tirée de la déclaration du projet »)** : un fichier binaire `.vsd` ne peut pas porter l'en-tête de la MPL.
 La MPL 2.0 (Exhibit A) admet que la mention soit placée « dans un emplacement (tel qu'un fichier LICENSE dans un
 répertoire pertinent) où un destinataire la chercherait » : le dépôt place le texte de la licence à sa racine
 (`COPYING.MPL`) et son `README` déclare « The library is available under MPL 2.0 license » ; les fichiers sont versionnés
 dans ce dépôt par un contributeur du projet et listés dans la distribution des essais (`src/test/Makefile.am`,
 `EXTRA_DIST`). Aucun fichier du répertoire ne porte d'autre licence ni de réserve. Classement : **licence claire au
 niveau du projet, appliquée à chaque fichier faute de mention propre** — c'est le seul point d'appréciation de cette
-revue ; si le relecteur le juge insuffisant, les trois fichiers sont retirés et la limite « lecture non prouvée faute
-d'échantillon » revient pour `.vsd`.
+revue, tranché par le propriétaire (R-45, option (a)).
 
 Fichiers **non repris**, et pourquoi : les `.vsd` nommés d'après un rapport d'anomalie (`fdo86729-*`, `tdf76829-*`,
 `tdf154379-*`) peuvent venir de pièces jointes déposées par des tiers dans le suivi des anomalies : leur auteur premier
