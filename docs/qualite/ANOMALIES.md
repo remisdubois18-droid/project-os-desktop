@@ -189,6 +189,9 @@ inexact).
 - **Gravité** : majeure (résultat faux : l'onglet « Propositions » de B montre un état contraire à celui de l'équipe et
   permet une décision contradictoire ; seul avertissement : une ligne « reçue, non appliquée ici » du journal de
   synchronisation ; aucune donnée d'objet perdue).
+- **Clôture (2026-10-01, assemblage `96e1642` contenant `45e3c65`, correction de K LK10)** : test « QA-07 … » réussi avec et sans
+  `QA_PREUVE=1` : statut « accepted » sur A et sur B, `divergences: []`, aucun conflit ouvert après l'arbitrage. Marque
+  retirée ; le test reste comme garde de non-régression.
 
 ## QA-08 — Deux conflits pour une même divergence ; des choix différents laissent les postes divergents sans signalement (UC-42)
 
@@ -212,3 +215,42 @@ inexact).
 - **Responsable selon le registre** : `UC42.conflits-c4` → K.
 - **Gravité** : majeure (résultat faux sans avertissement : les deux postes gardent des valeurs différentes, aucun
   conflit ni divergence présentés ; contournement : arbitrer les deux cartes de la même façon).
+- **Clôture (2026-10-01, assemblage `96e1642`, correction de K LK10)** : un seul conflit pour le titre ; « mine » puis « theirs »
+  (deux tests « QA-08 garde … ») font converger A et B sur la valeur choisie. Marque retirée ; le parcours principal
+  exige désormais exactement une carte (MC15-Q-2).
+
+## QA-09 — Même proposition acceptée hors ligne sur deux postes avec des valeurs différentes : divergence sans signalement (UC-34, UC-42)
+
+- **Déjà connue** : réserve MC15-K-1 (régression LK10) de la revue `revues/2026-10-01-moment-C-MC15-K.md`, scénario T3b
+  (trois postes, au niveau du service). Inscrite ici pour la preuve dans l'application assemblée, à deux postes (B, auteur
+  de la proposition, l'accepte lui-même hors ligne).
+- **Commit testé** : `96e1642` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : X créée sur A, synchronisée ; B propose un nouveau titre de X, synchronise ; A reçoit. Hors ligne : A
+  accepte avec « Version de Camille » (`overrides`), B accepte avec « Version de Lou ». Synchronisations A, B, A.
+- **Attendu** : les deux postes convergent, ou l'écart est présenté (conflit ou divergence à arbitrer).
+- **Obtenu** : A « Version de Camille », **B « Version de Lou »**, 0 conflit ouvert, 0 divergence.
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, test « QA-09 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-09`).
+- **Responsable selon le registre** : `UC42.conflits-c4` → K.
+- **Gravité** : majeure (valeurs différentes durables entre postes, sans avertissement).
+
+## QA-10 — Proposition rejetée au point mais acceptée sur un poste, ou acceptée deux fois : la décision converge, l'effet non (UC-34, UC-42)
+
+- **Déjà connue** : réserve MC15-K-2 de la revue `revues/2026-10-01-moment-C-MC15-K.md`, scénarios RJ2t, RJ2c, T3e
+  (défaut antérieur). Inscrite ici pour la preuve dans l'application assemblée, à deux postes.
+- **Commit testé** : `96e1642` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes et obtenu** (après arbitrage de chaque conflit ouvert de B : la valeur du point si le choix existe, sinon
+  « prendre acte », puis synchronisations) :
+  - **RJ2t** : B propose le passage de X à « En cours » ; A la **rejette** et synchronise ; B, hors ligne, l'**accepte**
+    puis synchronise. Seul conflit : `proposal-decision` (« prendre acte »). Statut de la proposition sur B : « rejected »
+    (comme au point), mais **X « en_cours » sur B, « a_faire » sur A**.
+  - **RJ2c** : B propose une création ; A la rejette ; B l'accepte hors ligne. Seul conflit : `proposal-decision`. L'objet
+    « Créée par proposition » **existe sur B seul**, 0 conflit ouvert ensuite.
+  - **T3e** : B propose une création ; A et B l'acceptent hors ligne. **Chaque poste garde son propre objet** (identifiants
+    différents, aucun n'a celui de l'autre), 0 conflit.
+- **Attendu** : l'effet de la décision de l'équipe est le même sur les deux postes (objet dans le même état, objet créé
+  présent une seule fois et partout), ou l'écart est présenté avec un choix qui réaligne.
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, trois tests « QA-10 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-10`).
+- **Responsable selon le registre** : `UC42.conflits-c4` → K.
+- **Gravité** : majeure (objet dans un état ou présent sur un seul poste, sans avertissement après « prendre acte »).
