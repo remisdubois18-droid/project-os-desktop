@@ -3080,3 +3080,81 @@ partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint
 lot de contrat.
 
 ### 2026-10-01T20:16Z — LIV-20261001-2015-K reçu (LK17 non intégrée, MC23-K-1 ; règle de masquage corrigée par la coordination ; relance LK18)
+
+### 2026-10-01T20:34Z — LIV-20261001-2015-K : compte rendu (relance LK18)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC23-K-1 (règle corrigée par la coordination, choix réversible)** : une extrémité est en clair seulement si (a) le
+  compte peut lire cet objet (`items.get`), ou (b) l'objet est du projet demandé **et** le compte lit ce projet
+  (`projects.get`) ou a « Lire les dépendances » attribué **sur ce projet précisément** (portée de projet ; décision
+  accordée **et** détention par une attribution de portée « projet » sur ce projet). Une attribution sur tout l'espace
+  ne lève plus jamais le masque (`access/service.ts`, `readsProjectDependencies`) ; aide de l'aperçu des droits
+  réécrite. Tests (réponse **et** fichier `.vsdx`) : **KL6** (Max, portefeuille sur l'espace et lecture d'Alpha, onglet
+  et export de Beta : Beta et Gamma masqués, page sans le nom de Beta), **KM2s** (portefeuille entier, Beta clôturé,
+  `includeClosed` : tout hors d'Alpha masqué, auteur « — » sur les 2 liens à aval masqué), clause « lit ce projet »
+  (`projects.get` sur Beta sans lecture de ses objets : Beta en clair dans son onglet, Gamma masqué). KM4 /
+  MC20-COORD-5 (portefeuille attribué sur Alpha) toujours tenu.
+- **MC23-K-3** : `tests/unit/sync-passage.test.ts` : méthode d'essai (règle « responsable si en cours » rendue
+  bloquante) : passage vers « En cours » sans responsable non permis, avec le message de la règle ; permis avec un
+  responsable ou vers « Terminée » ; méthode fournie (alerte seule) : permis.
+- **MC23-K-4** : limites de la fiche complétées (date de création du lien, « entre projets », projet du lien, nombre
+  et genre des conflits).
+- **MC23-K-2** : rien à faire (délivrance).
+
+**Mutations (LK18)** : 6 sur 6 détectées. Script joint ci-dessous (les scripts `$SP/mut-lk7.py` à `mut-lk17.py` cités
+plus haut ne sont pas joints : ils sont restés dans un dossier temporaire de session, perdu ; ne plus les tenir pour
+preuve).
+
+```python
+#!/usr/bin/env python3
+# Mutations à la main de LK18 : chaque mutation est appliquée, les tests visés sont lancés, le fichier est rétabli.
+import os, subprocess, tempfile, sys
+ROOT = '/home/user/project-os-desktop'
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+MUTS = [
+  ('M7 passageCheck sans les règles du type', SYN,
+   "if (rules.length) return { allowed: false", "if (false) return { allowed: false", ['tests/unit/sync-passage.test.ts']),
+  ('M8 attribution sur l’espace acceptée pour (b)', ACC,
+   "h.scope.kind === 'project' && h.scope.projectId === projectId && selectorCovers", "selectorCovers", [EXP]),
+  ('M9 règle de LK17 (décision seule pour (b))', ACC,
+   "this.readsProjectDependencies(account, overview.projectId)", "this.decideFor('portfolio.dependencies', { projectId: overview.projectId }, account).allowed", [EXP]),
+  ('M10 (b) sans la condition « projet demandé »', ACC,
+   "(readsDependencies && end.projectId === overview.projectId)", "readsDependencies", [EXP]),
+  ('M11 (b) toujours vraie pour le projet demandé', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "return true;", [EXP]),
+  ('M12 clause projects.get retirée', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "", [EXP, 'tests/integration/access-phase-roles.test.ts']),
+]
+env = dict(os.environ)
+t = tempfile.mkdtemp()
+env.update(HOME=t, XDG_CONFIG_HOME=t+'/c', XDG_CACHE_HOME=t+'/k', XDG_DATA_HOME=t+'/d', TMPDIR=t, npm_config_cache=t+'/n')
+bad = 0
+for name, f, old, new, tests in MUTS:
+    p = os.path.join(ROOT, f); src = open(p).read()
+    if src.count(old) != 1: print(f'{name}: motif introuvable'); bad += 1; continue
+    open(p, 'w').write(src.replace(old, new))
+    try:
+        r = subprocess.run(['npx', 'vitest', 'run', *tests], cwd=ROOT, env=env, capture_output=True, text=True)
+    finally:
+        open(p, 'w').write(src)
+    print(f"{name}: {'détectée' if r.returncode != 0 else 'NON détectée'}", flush=True)
+sys.exit(bad)
+```
+
+Sortie : M7 à M12 « détectée » (M12, clause `projects.get` retirée, d'abord non détectée : test « clause (b) par
+« Lire un projet » » ajouté, puis détectée).
+
+**Vérifications** : `check-overlaps --chantier K` (20:21:54Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`, `XDG_*`, `TMPDIR` et
+`npm_config_cache` redirigés (20:21:37Z → 20:33:42Z) : **exit 0** ; vitest **217 fichiers réussis, 1 ignoré ; 2384
+tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/unit/sync-passage.test.ts` (nouveau), cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
