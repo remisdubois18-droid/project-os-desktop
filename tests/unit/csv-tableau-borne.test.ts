@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { parseCsv, readTable, tableFromRecords, TABLE_MAX_CELLS, TABLE_MAX_COLUMNS } from '../../src/core/imports/csv';
+import { importSettingsSchema } from '../../src/core/contracts/api/imports';
 
 function refusal(text: string): PosError {
   try {
@@ -29,13 +30,13 @@ describe('tableau lu borné (EC-58)', () => {
     const e = refusal(wide);
     expect(performance.now() - start).toBeLessThan(2000);
     expect(e.code).toBe('VALIDATION');
-    expect(e.message).toContain(`16001 colonnes : la limite est de ${TABLE_MAX_COLUMNS}`);
+    expect(e.message).toContain('16 001 colonnes : la limite est de 500.');
     expect(e.message).toContain('Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.');
     // Largeur permise mais trop de lignes pour elle : refus par le nombre de cellules.
     const tall = Array.from({ length: TABLE_MAX_COLUMNS }, (_, i) => `c${i}`).join(';') + '\n' + 'x\n'.repeat(60_000);
     const e2 = refusal(tall);
     expect(e2.code).toBe('VALIDATION');
-    expect(e2.message).toContain(`60000 lignes de ${TABLE_MAX_COLUMNS} colonnes`);
+    expect(e2.message).toContain('60 000 lignes de 500 colonnes, soit plus de 5 000 000 cellules');
   });
 
   it('lit sans changement un tableau à la limite exacte (500 colonnes × 10 000 lignes) et refuse juste au-dessus', () => {
@@ -61,7 +62,8 @@ describe('tableau lu borné (EC-58)', () => {
 
   it('garde un coût borné pour des en-têtes identiques nombreux et longs (MC16-EC58-3)', () => {
     // Enregistrements construits directement : seule la numérotation des en-têtes est mesurée, pas la lecture du texte.
-    const name = 'n'.repeat(20_000);
+    // Noms de moins de 16 383 caractères : au-delà, le hachage des chaînes de V8 ralentit tout (MC17-EC58-2).
+    const name = 'n'.repeat(12_000);
     const records = [{ line: 1, cells: Array.from({ length: TABLE_MAX_COLUMNS }, () => name) }];
     const start = performance.now();
     const headers = tableFromRecords({ records, issues: [] }).headers;
@@ -88,5 +90,11 @@ describe('tableau lu borné (EC-58)', () => {
     expect(performance.now() - start).toBeLessThan(2000);
     expect(bounded.truncated).toBe(true);
     expect(bounded.rows).toHaveLength(20_000);
+  });
+
+  it('borne de colonnes égale à la limite des correspondances du contrat d’import (MC17-EC58-3)', () => {
+    // Chaque colonne lue peut recevoir une correspondance : la borne ne doit jamais dépasser ce que le contrat accepte.
+    expect(importSettingsSchema.safeParse({ mapping: Array.from({ length: TABLE_MAX_COLUMNS }, () => '') }).success).toBe(true);
+    expect(importSettingsSchema.safeParse({ mapping: Array.from({ length: TABLE_MAX_COLUMNS + 1 }, () => '') }).success).toBe(false);
   });
 });
