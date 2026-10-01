@@ -2926,3 +2926,5 @@ ce poste est présentée par son effet (valeurs, statut, objet) et le motif du p
 distinct (proposition remise en attente puis décision du point rejouée) — choix réversible, à revoir ; objet du point
 absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la
 file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T15:01Z — LIV-20261001-1500-K reçu (intégré dans `20825d9`, levée sous réserves ; QA-12 levée ; relance LK15 : MC19-K-1 à K-8)
