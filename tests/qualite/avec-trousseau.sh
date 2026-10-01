@@ -26,10 +26,16 @@ eval "$(printf 'trousseau-de-test-jetable\n' | gnome-keyring-daemon --unlock --c
 export GNOME_KEYRING_CONTROL
 # Collection par défaut créée avant le lancement (sinon le trousseau demande une confirmation graphique). Le démon peut
 # ne pas encore répondre sur D-Bus : jusqu'à 10 essais à 1 s d'intervalle (MC21-Q-3).
+# La sortie d'erreur du dernier essai est gardée et affichée en cas d'abandon (MC23-Q-1).
 essai=0
-until printf 'init' | secret-tool store --label=project-os-essai-q application pos-qualite 2>/dev/null; do
+erreur="$XDG_RUNTIME_DIR/secret-tool.err"
+until printf 'init' | secret-tool store --label=project-os-essai-q application pos-qualite 2>"$erreur"; do
   essai=$((essai + 1))
-  if [ "$essai" -ge 10 ]; then echo "Trousseau injoignable après 10 essais." >&2; exit 1; fi
+  if [ "$essai" -ge 10 ]; then
+    echo "Trousseau injoignable après 10 essais. Dernière erreur de secret-tool :" >&2
+    cat "$erreur" >&2
+    exit 1
+  fi
   sleep 1
 done
 # Chromium choisit libsecret d'après le bureau déclaré.
