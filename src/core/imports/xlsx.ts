@@ -171,23 +171,68 @@ function columnIndex(ref: string): number | null {
  */
 export const MAX_SHEET_CELLS = 2_000_000;
 
-/** Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. */
+const NAME = '[A-Za-z_][\\w.-]*';
+const ROW_START = new RegExp(`<(?:${NAME}:)?row[\\s/>]`, 'g');
+
+/**
+ * Texte de la feuille coupé avant son élément `row` numéro `maxRows + 1` (EC-58, MC18-R-1) : une feuille plus longue
+ * n'est plus analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal).
+ * Les éléments ouverts autour des lignes (`sheetData`, racine) sont refermés ; ce qui suit les lignes (fusions, mise en
+ * page) n'est pas lu. La coupe n'est faite que si elle est sûre : aucune section `<!…>` (commentaire, CDATA, DTD) ni
+ * instruction `<?…?>` après la déclaration, où « <row » pourrait n'être que du texte ; sinon `null` (lecture complète,
+ * bornée par `maxCells`).
+ */
+function cutSheetXml(xml: string, maxRows: number): string | null {
+  const body = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>/, '');
+  if (body.includes('<!') || body.includes('<?')) return null;
+  ROW_START.lastIndex = 0;
+  let count = 0;
+  for (let m = ROW_START.exec(xml); m; m = ROW_START.exec(xml)) {
+    if (++count <= maxRows) continue;
+    const data = new RegExp(`<((?:${NAME}:)?sheetData)[\\s/>]`).exec(xml);
+    const root = new RegExp(`<((?:${NAME}:)?${NAME})[\\s/>]`).exec(body);
+    if (!data || !root || data.index > m.index) return null;
+    return `${xml.slice(0, m.index)}</${data[1]}></${root[1]}>`;
+  }
+  return xml;
+}
+
+/**
+ * Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. `maxRows` (EC-58) :
+ * lecture arrêtée après ce nombre d'éléments `row` (lignes vides écrites dans le fichier comprises) ; s'il en reste, le
+ * résultat porte `truncated` (même sens que `parseCsv`) et l'appelant le refuse ou l'annonce, jamais en silence.
+ */
 export function readSheet(
   sheetXml: string,
   strings: string[],
   dates: Set<number>,
   date1904: boolean,
-  opts: { maxCells?: number } = {},
+  opts: { maxCells?: number; maxRows?: number } = {},
 ): CsvParseResult {
   const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
-  const root = rootElement(parseXml(sheetXml));
+  let xml = sheetXml;
+  let truncated = false;
+  if (opts.maxRows !== undefined) {
+    const cut = cutSheetXml(sheetXml, opts.maxRows);
+    if (cut !== null && cut !== sheetXml) {
+      xml = cut;
+      truncated = true;
+    }
+  }
+  const root = rootElement(parseXml(xml));
   const data = descendants(root, 'sheetData')[0];
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
-  if (!data) return { records, issues };
+  const done = (): CsvParseResult => (truncated ? { records, issues, truncated: true } : { records, issues });
+  if (!data) return done();
   let expectedRow = 1;
   let total = 0;
   for (const row of children(data, 'row')) {
+    // Lecture complète (coupe non sûre) : la borne s'applique quand même, sans gain de mémoire.
+    if (opts.maxRows !== undefined && records.length >= opts.maxRows) {
+      truncated = true;
+      break;
+    }
     const line = Number(attrLocal(row, 'r') ?? expectedRow);
     expectedRow = line + 1;
     const cells: string[] = [];
@@ -239,5 +284,5 @@ export function readSheet(
     }
     records.push({ line, cells });
   }
-  return { records, issues };
+  return done();
 }

@@ -1,0 +1,78 @@
+/**
+ * EC-58 (MC18-R-1) : lecture d'une feuille XLSX bornée en lignes (`readSheet(..., { maxRows })`). La feuille est coupée
+ * avant l'analyse XML : une feuille d'un million de lignes n'est plus analysée en entier. Résultat identique à la
+ * lecture complète tronquée, signal `truncated` seulement s'il reste des lignes ; coupe refusée (lecture complète,
+ * même résultat) si un commentaire, une section CDATA ou une instruction pourrait contenir « <row » comme texte.
+ */
+import { describe, expect, it } from 'vitest';
+import { readSheet } from '../../src/core/imports';
+
+const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const sheet = (rows: string, opts: { prefix?: string; before?: string; after?: string } = {}) => {
+  const p = opts.prefix ? `${opts.prefix}:` : '';
+  const ns = opts.prefix ? `xmlns:${opts.prefix}="${NS}"` : `xmlns="${NS}"`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<${p}worksheet ${ns}><${p}dimension ref="A1"/>${opts.before ?? ''}<${p}sheetData>${rows}</${p}sheetData>${opts.after ?? ''}<${p}rowBreaks count="0"/></${p}worksheet>`;
+};
+const strings = ['Titre', 'Statut'];
+const read = (xml: string, maxRows?: number) => readSheet(xml, strings, new Set(), false, maxRows === undefined ? {} : { maxRows });
+
+/** Lignes variées : textes partagés, en ligne (avec « &lt;row » échappé), ligne vide auto-fermée, numéros sautés. */
+function rows(n: number, prefix = ''): string {
+  const p = prefix ? `${prefix}:` : '';
+  let out = '';
+  let r = 1;
+  for (let i = 0; i < n; i++) {
+    if (i % 5 === 3) out += `<${p}row r="${r}"/>`;
+    else if (i % 5 === 1) out += `<${p}row r="${r}" spans="1:2"><${p}c r="A${r}" t="inlineStr"><${p}is><${p}t>texte &lt;row r="9"&gt; ${i}</${p}t></${p}is></${p}c></${p}row>`;
+    else out += `<${p}row r="${r}"><${p}c r="A${r}" t="s"><${p}v>${i % 2}</${p}v></${p}c><${p}c r="B${r}"><${p}v>${i}</${p}v></${p}c></${p}row>`;
+    r += i % 7 === 6 ? 3 : 1;
+  }
+  return out;
+}
+
+describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
+  it('résultat identique à la lecture complète tronquée, pour toute borne ; signal seulement s’il reste des lignes', () => {
+    for (const prefix of ['', 'x']) {
+      for (const n of [0, 1, 2, 7, 23]) {
+        const xml = sheet(rows(n, prefix), { prefix: prefix || undefined, after: '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'.replace(/<(\/?)m/g, prefix ? `<$1${prefix}:m` : '<$1m') });
+        const full = read(xml);
+        expect(full.truncated).toBeUndefined();
+        expect(full.records).toHaveLength(n);
+        for (let k = 0; k <= n + 1; k++) {
+          const cut = read(xml, k);
+          expect(cut.records).toEqual(full.records.slice(0, k));
+          expect(cut.issues).toEqual(full.issues.filter((i) => cut.records.some((r) => r.line === i.line)));
+          expect(cut.truncated).toBe(n > k ? true : undefined);
+        }
+      }
+    }
+  });
+
+  it('coupe non sûre (commentaire, instruction ; CDATA par la même règle `<!`) : lecture complète, même résultat et même signal', () => {
+    const body = rows(9);
+    for (const before of ['<!-- <row r="1"> -->', '<?pi <row ?>']) {
+      const xml = sheet(body, { before });
+      const full = read(xml);
+      expect(full.records).toHaveLength(9);
+      const cut = read(xml, 4);
+      expect(cut.records).toEqual(full.records.slice(0, 4));
+      expect(cut.truncated).toBe(true);
+    }
+  });
+
+  it.each(['', 'x'])('feuille d’un million de lignes (préfixe « %s ») : borne de 10 002 lignes lue sans analyser toute la feuille', (prefix) => {
+    const p = prefix ? `${prefix}:` : '';
+    const parts: string[] = [];
+    for (let r = 1; r <= 1_100_000; r++) parts.push(`<${p}row r="${r}"><${p}c r="A${r}"><${p}v>${r}</${p}v></${p}c></${p}row>`);
+    const xml = sheet(parts.join(''), { prefix: prefix || undefined });
+    expect(xml.length).toBeGreaterThan(40_000_000);
+    const t0 = performance.now();
+    const cut = read(xml, 10_002);
+    const ms = performance.now() - t0;
+    expect(cut.records).toHaveLength(10_002);
+    expect(cut.records.at(-1)).toEqual({ line: 10_002, cells: ['10002'] });
+    expect(cut.truncated).toBe(true);
+    // Lecture complète : plusieurs secondes et plus d'un gigaoctet (MC18-R-1) ; bornée : quelques dizaines de ms.
+    expect(ms).toBeLessThan(1500);
+  });
+});
