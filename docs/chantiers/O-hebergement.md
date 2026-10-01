@@ -214,7 +214,9 @@ Format du protocole `docs/coordination/README.md`.
   refusé, rien vidé ; cible égale au dépôt ou qui le contient : refusée ; tests sur dépôts factices), MC16-O-1
   (seul `dist` en minuscules est admis, même décision avec ou sans casse), MC16-O-3 (`..` jamais admis dans le nom),
   MC16-O-4 (message final avec le chemin réellement écrit ; antislash refusé), MC16-O-6 (nom de plus de 255 octets :
-  message). MC16-O-5 : recette Windows (point 10).
+  message). MC16-O-5 : recette Windows (point 10). Vérifié à 10:08Z (`date -u`) sur `79f6d36` + O, depuis un clone
+  placé sous `/tmp` : `npm run verify` **vert** (198 fichiers, 2 227 réussis, 29 ignorés ; e2e 91 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
