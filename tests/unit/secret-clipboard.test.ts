@@ -206,6 +206,38 @@ describe('secret copié : sélection primaire, fermeture, gestionnaires (MC17-P8
     expect(sc.holdsSecret).toBe(false);
   });
 
+  it('les deux presse-papiers en échec : la première erreur est rendue (MC18-COORD-8)', async () => {
+    const clip = asyncClipboardWithSelection();
+    clip.readText = async () => {
+      throw new Error('presse-papiers indisponible');
+    };
+    clip.selection.readText = async () => {
+      throw new Error('sélection indisponible');
+    };
+    const sc = new SecretClipboard(clip, fakeTimers());
+    await sc.copy('jeton-secret');
+    await expect(sc.clearIfOwned()).rejects.toThrow('presse-papiers indisponible');
+    expect(sc.holdsSecret).toBe(false);
+  });
+
+  it('seconde copie en échec : le premier secret reste suivi et sera effacé (MC19-P-5)', async () => {
+    const clip = fakeClipboard();
+    const timers = fakeTimers();
+    const sc = new SecretClipboard(clip, timers);
+    await sc.copy('premier-jeton');
+    const write = clip.writeText;
+    clip.writeText = () => {
+      throw new Error('écriture refusée');
+    };
+    await expect(sc.copy('second-jeton')).rejects.toThrow('écriture refusée');
+    clip.writeText = write;
+    expect(sc.holdsSecret).toBe(true);
+    expect(timers.pending).toBe(1);
+    timers.fire();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clip.text).toBe('');
+  });
+
   it('seconde copie : la minuterie de la première est annulée, une seule reste (MC18-COORD-3)', async () => {
     const pending = new Map<number, () => void>();
     let next = 0;

@@ -44,11 +44,13 @@ export class SecretClipboard {
     return this.owned !== null;
   }
 
-  /** Copie le secret ; l'effacement automatique est programmé (un secret copié avant est oublié, pas effacé). */
+  /**
+   * Copie le secret ; l'effacement automatique est programmé (un secret copié avant et remplacé par celui-ci est oublié).
+   * Si l'écriture échoue, le secret copié avant reste suivi et son effacement programmé est gardé (MC19-P-5).
+   */
   async copy(text: string): Promise<{ clearAfterSeconds: number }> {
-    this.cancelTimer();
-    this.owned = null;
     await this.clipboard.writeText(text);
+    this.cancelTimer();
     this.owned = digest(text);
     this.timer = this.timers.setTimeout(() => {
       this.timer = null;
