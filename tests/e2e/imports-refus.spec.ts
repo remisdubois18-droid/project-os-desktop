@@ -43,3 +43,25 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
   await expect(page.getByLabel('Encodage').locator('option:checked')).toHaveText('Automatique (—)');
   await app.close();
 });
+
+test('MC18-R-9 : CSV de plus de 5 000 lignes refusé, sans « Détecté : … » ni résumé de lignes', async () => {
+  const s = sandbox();
+  const file = join(s.root, 'trop-long.csv');
+  writeFileSync(file, 'Intitulé;Responsable\n' + Array.from({ length: 5001 }, (_, i) => `Tâche ${i};Zoé`).join('\n') + '\n');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace long');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace long'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('radio', { name: /Nouveau projet/ }).check();
+  await page.getByLabel('Nom du nouveau projet').fill('Reprise longue');
+  await page.getByLabel('Méthode').selectOption('builtin.simple');
+  await stubOpenDialog(app, file);
+  await page.getByRole('button', { name: 'Parcourir…' }).click();
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+
+  await expect(page.getByText(/plus de 5 000 lignes/).first()).toBeVisible();
+  await expect(page.locator('.imports-source')).toContainText('aucune ligne lue (voir le problème signalé)');
+  await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
+  await app.close();
+});

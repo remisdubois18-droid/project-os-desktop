@@ -56,7 +56,7 @@ vérifié ».
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
-- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : demande R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
+- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - `docs/chantiers/R-noyau.md`
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
@@ -146,6 +146,11 @@ dans son fichier. Choix réversibles, à revoir.
   du point » ; données `{ note, receivedFromPoint: true, syncOperation, replaced? (statut local remplacé), mode/policy? }` ;
   corrélation = la proposition. **Pas de renvoi au point** : appel dans l'opération de réception de K, même crochet de
   capture que ses autres écritures de réception — **à confirmer par K** en rejouant ses tests de synchronisation.
+- **Même statut, autre opération du point (MC18-R-2, règle de la coordination, choix réversible)** : rien n'est
+  remplacé (objet résultat, auteur, date, note locaux gardés ; aucune ligne d'historique) ; seule `decision_operation`
+  reçoit l'opération du point ; `changed: false`. Testé (mutation : branche retirée → **détectée**).
+- **Libellé proposé pour `reset_from_point` (MC18-R-3)** : « Décision remise en attente (décision reçue du point) »,
+  à ajouter par la coordination aux tables de libellés de l'historique (`history-text.ts`, `JournalPage.tsx`).
 - **`resetReplicatedDecision({ id, pointOperationId, decidedBy, at })`** : remise « en attente » (chemin de K « rejetée
   ici, acceptée au point » avant rejeu), colonnes de décision effacées, action `reset_from_point`, idempotente (déjà en
   attente : rien), rend `previous`.
@@ -154,7 +159,8 @@ dans son fichier. Choix réversibles, à revoir.
 - **Vérifié** : `tests/integration/proposals-point-decision.test.ts` (6 tests : colonnes, heure et auteur du point,
   aucun objet, écouteurs ; idempotence ; décision contraire remplacée sans `CONFLICT`, `previous` rendu ; mode
   `policy_applied` ; remise en attente tracée et idempotente puis acceptation, `NOT_FOUND` ; sans `recordedAs`, auteur
-  local). **Non vérifié** : branchement dans `sync/service.ts` (fichier de K).
+  local ; même statut, autre opération). **Non vérifié** : branchement dans `sync/service.ts` (fichier de K) ; le
+  commentaire de la méthode dit « à appeler » tant que K ne l'appelle pas (MC18-R-8).
 
 ## Demandes au coordinateur
 
@@ -349,7 +355,7 @@ dans son fichier. Choix réversibles, à revoir.
 - Historique des réponses : LIV-20261001-1200-R, option (a).
 
 ### R-10 — Registre : `proposals.ts` et `session.ts` dans CH-40 (K-15, contrôle des chevauchements)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T12:05Z
@@ -362,10 +368,11 @@ dans son fichier. Choix réversibles, à revoir.
   « Bloquants nouveaux (2) » (`HORS_ATTRIBUTION`). Seul le registre (coordination) lève le verdict. Choix réversible, à
   revoir : fichiers gardés dans la fiche.
 - Options : (a) ajout à CH-40 (recommandé) ; (b) nouvelle entrée du registre pour K-15.
-- Bloqué : verdict vert de `check-overlaps --chantier R`.
+- Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (b), LIV-20261001-1330-R : entrée **CH-44** du registre, placée avant CH-19 (méthodes
+  K-15 de `proposals.ts`, `recordedAs` de `session.ts`).
+- Historique des réponses : LIV-20261001-1330-R, option (b).
 
 ## Journal
 
@@ -670,3 +677,23 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   titre du test corrigé (« environ 11,6 Mo »). MC17-R-4 : information, rien à faire. `src/core/imports/csv.ts` non touché.
 - 2026-10-01T12:04Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2278 passed | 30 skipped (2308) ; e2e 93 passed (6.2m) ; chevauchements statiques : aucun). Fusion ensuite de la coordination `f57eb75` (`LIVRAISONS.md` seul).
 - 2026-10-01T12:05Z — **check-overlaps après poussée** sur la tête distante `5b21039` : sortie 1, Verdict : chevauchement à résoudre ; Bloquants nouveaux (0) ; Bloquants déjà connus (2) : régression de CH-19 sur `src/backend/modules/core/proposals.ts` (fichier K-15 autorisé par LIV-20261001-1200-R, absent de CH-40) ; À examiner par la revue (7). Sans ce fichier dans la fiche : Bloquants nouveaux (2, `HORS_ATTRIBUTION`, tête `3d82003`). Levée par le registre seul : demande R-10.
+- 2026-10-01T13:26Z — **LIV-20261001-1330-R reçu** ; assemblage `dc65187` fusionné ; R-10 répondue (option b, CH-44).
+- 2026-10-01T13:32Z — **Relance MC18** : **R-1** (EC-58, XLSX) : `readSheet(…, { maxRows: CSV_MAX_RECORDS })`, feuille
+  coupée avant son analyse ; tranche après lecture retirée ; message vrai « (lecture arrêtée après 10 002 lignes de la
+  feuille) » ; test d'un XLSX de 200 000 lignes (**R-7**) : refus « lecture arrêtée », mutation sans `maxRows`
+  **détectée** (le refus dirait « 200 000 lignes de données »). **R-6** : borne de lignes contrôlée sur les
+  enregistrements lus (`parseCsv` puis `tooManyRows`), **avant** `tableFromRecords` et sa borne de cellules ; test CSV
+  de 500 colonnes × 10 200 lignes (sous 10 Mo) : refus « plus de 5 000 lignes » ; mutation (table construite avant le
+  refus) **détectée**. **R-5** : nombres des messages d'import (CSV, XLSX, MPX, XML) en `toLocaleString('fr-FR')`
+  (espace fine insécable, comme `csv.ts`). **R-2** : règle « même statut, autre opération » appliquée et testée.
+  **R-3** : libellé proposé (section K-15). **R-8** : commentaire « à appeler ». **R-9** : aucun « Détecté : … » pour
+  un fichier refusé (`ImportWizard.tsx`) ; e2e `imports-refus.spec.ts` (CSV de 5 001 lignes) ; mutation (ancien
+  affichage) **détectée**. **MC18-L-8** : `writeExportFile`, remplacement confirmé, par un temporaire propre à l'appel
+  (`replaceWithTemp`, commun avec `copyExportFile`) : un fichier `<cible>.project-os-tmp` de la personne n'est plus
+  supprimé ; test, mutation **détectée** ; le cas « échec d'écriture du temporaire » reste couvert par les tests de
+  `writeFileAtomic`. **MC18-L-5** : valeurs MPX au-delà des champs déclarés annoncées aussi dans `cut` (une fois par
+  table, information), en plus du problème de la ligne ; seules les valeurs au-delà du nombre de champs **déclarés**
+  (avant la borne `maxFields`) comptent, sinon double signal avec la coupure des champs (vu par le test de L
+  `formats-pieces.test.ts`, « MPX, champs », au premier `verify` : sortie 1, corrigé) ; tests. MC18-VSDX-7, -8 : hors de mes fichiers, rien fait.
+  MC18-R-4, R-10 : coordination et K.
+- 2026-10-01T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME et XDG redirigés vers le dossier temporaire de la session (Tests  2316 passed | 30 skipped (2346) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun). Premier passage (13:35Z) : sortie 1, `formats-pieces.test.ts` (MC18-L-5, double signal), corrigé.

@@ -212,6 +212,9 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     if (asIssue) issues.push({ line, message });
   };
   const defined = new Set<'41' | '61'>();
+  // Nombre de champs déclarés (avant la borne `maxFields`), par genre : seules les valeurs au-delà sont « hors des champs
+  // déclarés » (MC18-L-5) ; celles des champs coupés sont déjà annoncées par la coupure des champs.
+  const declaredCount = new Map<'41' | '61', number>();
   // Tables dont la lecture s'est arrêtée : les notes qui suivent sont ignorées sans message « note sans tâche » (MC15-R-4).
   const stopped = new Set<MpxTable>();
   const notesCut = new Set<CsvTable['rows'][number]>();
@@ -222,6 +225,7 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     }
     defined.add(kind);
     let ids = raw.map((c) => Number(c.trim())).filter((n) => Number.isInteger(n) && n > 0);
+    declaredCount.set(kind, raw.length);
     if (ids.length > limits.maxFields) {
       cut(`fields-${kind}`, line, `Ligne ${line} : ${ids.length} champs déclarés ; seuls les ${limits.maxFields} premiers sont lus.`);
       ids = ids.slice(0, limits.maxFields);
@@ -317,6 +321,12 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
           return raw.toUpperCase() === 'NA' ? '' : raw;
         });
         const extra = cells_.slice(t.fieldIds.length).filter((c) => c.trim());
+        // MC18-L-5 : valeurs perdues annoncées aussi dans `cut` (une fois par table), pour les lecteurs qui ne montrent
+        // pas `issue` de chaque ligne (pièces de L) ; l'import les montre déjà par ligne.
+        const declaredKind = kind === '70' ? '61' : '41';
+        if (cells_.slice(Math.max(declaredCount.get(declaredKind) ?? 0, t.fieldIds.length)).some((c) => c.trim())) {
+          cut(`extra-${kind}`, rec.line, `Ligne ${rec.line} : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les ${kind === '70' ? 'tâches' : 'ressources'} suivantes).`, false);
+        }
         t.table.rows.push({ line: rec.line, cells: out, issue: extra.length ? `Ligne ${rec.line} : ${extra.length} valeur(s) hors des champs déclarés.` : null });
         lastRows.table = t;
         break;
