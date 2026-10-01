@@ -276,7 +276,7 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Historique des réponses : aucune
 
 ### R-8 — Entrée du catalogue des droits pour `phases.assignRole` (QA-06, à coordonner avec K)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T00:21Z (heure réelle)
@@ -290,7 +290,7 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Options : (a) l'entrée ci-dessus (recommandé) ; (b) groupe propre « rôles du projet ».
 - Bloqué : rien côté R.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261001-0125-R (revue MC14-R, MC14-R-2) : entrée ajoutée par K (`4a75ee7`), même libellé, nature écriture, portée projet ; groupe `projects` gardé au lieu de `milestones` (choix réversible de la coordination)
 - Historique des réponses : aucune
 
 ## Journal
@@ -530,3 +530,19 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   Mutation (résumé rétabli, `unread = false`) : **détectée**. **QA-06** : demande R-8 (libellé et nature proposés à K).
 - 2026-10-01T00:31Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2176 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
 - 2026-10-01T00:31Z — **check-overlaps après poussée** sur la tête distante `6a6d5c5` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7) (`UC_PARTAGE`, registre). Ce commit ne change que cette fiche.
+- 2026-10-01T01:28Z — **LIV-20261001-0125-R reçu** ; assemblage `cde9ca3` fusionné.
+- 2026-10-01T01:33Z — **MC14-R-1 (réserve)** : lectures MPX et XML de projet bornées **pendant** l'analyse (`PLANNING_LIMITS`,
+  `src/core/imports/mpx.ts`, choix réversibles, à revoir : 500 champs déclarés, 20 000 lignes par table,
+  1 000 000 de cellules, 10 000 caractères par valeur, 20 000 000 de caractères par table produite) : tâche ou ressource
+  vide ignorée sans cellule construite (information `cut`, pas un problème) ; redéfinition des champs (`61`, `41`)
+  ignorée et signalée, donc colonne « Notes » ajoutée une seule fois ; `mspdiTaskTable` s'arrête avant le budget de
+  caractères (coupure signalée), noms de ressources dédoublonnés par `Set` ; aperçu d'import : au plus 5 001 lignes
+  lues puis refus « plus de 5000 lignes » seul affiché. Mesures (`tests/unit/imports-planning-bornes.test.ts`, processus
+  Node séparé, tas limité à 256 Mo, `maxRSS`) : MPX 2 000 / 12 000 / 30 000 champs × 20 000 tâches vides (89, 141,
+  249 Ko) : 0 cellule, 40 à 56 ms, 67 à 72 Mo ; MPX 8 000 cycles (238 Ko) : 24 000 cellules (linéaire), 68 ms, 77 Mo ;
+  XML 863 Ko (ressource de 500 000 caractères × 3 000 tâches) : 19 999 735 caractères, 1 997 tâches puis coupure
+  signalée, 79 ms, 78 Mo. **Ancienne lecture sur les mêmes fichiers : « JavaScript heap out of memory » pour les trois
+  formes** (rejoué). Aperçu d'un MPX de 20 000 tâches : refus en moins de 3 s (test d'intégration). Tests de L (lecture
+  des pièces) verts. **MC14-R-2** : R-8 passée à « répondue ». **MC14-R-3** (information) : l'écran déduit toujours le
+  refus ; exposer `refused` dans `ImportPreview` relève du contrat (coordination), non demandé.
+- 2026-10-01T01:43Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2195 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
