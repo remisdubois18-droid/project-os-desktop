@@ -105,12 +105,16 @@ export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
 
 /**
  * Feuille lue en entier sans coupe (MC20-M-1) : taille décompressée de la partie (proposition de la coordination) et
- * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont
- * l'arbre XML dépasserait le gigaoctet ; 100 000 lignes vides en coûtent quelques dizaines de Mo. Choix réversible, à
- * revoir.
+ * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+ * lecture entière coûte environ un demi-gigaoctet (494 Mo mesurés par la revue MC21, MC21-M-3) ; 100 000 lignes vides en
+ * coûtent quelques dizaines de Mo. Une feuille petite qui dépasse la borne de cellules rendues est lue coupée (MC21-M-1).
+ * Choix réversible, à revoir.
  */
 export const EXCHANGE_FULL_SHEET_BYTES = 8 * 1024 * 1024;
 export const EXCHANGE_FULL_SHEET_ROWS = 100_000;
+
+/** Refus de la lecture commune au-delà de `MAX_SHEET_CELLS` cellules rendues (`readSheet`). */
+const isSheetCellLimit = (e: unknown): boolean => PosError.is(e) && e.code === 'VALIDATION' && e.message.startsWith('Feuille trop grande : plus de');
 
 /** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
 function countRowTags(xml: string, limit: number): number {
@@ -227,7 +231,16 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     // Ko à des millions de lignes est refusé sans construire son arbre.
     const sheetXml = part(chosen.path)!;
     const small = Buffer.byteLength(sheetXml, 'utf8') <= EXCHANGE_FULL_SHEET_BYTES && countRowTags(sheetXml, EXCHANGE_FULL_SHEET_ROWS) <= EXCHANGE_FULL_SHEET_ROWS;
-    const parsed = readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, small ? {} : { maxRows: EXCHANGE_MAX_RECORDS });
+    const read = (opts: { maxRows?: number }) => readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, opts);
+    let parsed: ReturnType<typeof readSheet>;
+    try {
+      parsed = read(small ? {} : { maxRows: EXCHANGE_MAX_RECORDS });
+    } catch (e) {
+      // Feuille petite dont la lecture entière dépasse la borne de cellules rendues (cellule lointaine sur des lignes
+      // seulement mises en forme, MC21-M-1) : lecture coupée, comme une grande feuille, au lieu du refus.
+      if (!small || !isSheetCellLimit(e)) throw e;
+      parsed = read({ maxRows: EXCHANGE_MAX_RECORDS });
+    }
     // Lignes restantes toutes sans valeur (MC19-M-5) : feuille lue comme complète ; sinon refus.
     if (parsed.truncated && !parsed.blankTail) throw tooManyRecords('xlsx');
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des

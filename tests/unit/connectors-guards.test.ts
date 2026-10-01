@@ -71,6 +71,14 @@ describe('garde-fous des connecteurs', () => {
     expect(f.workbook?.blankTail).toBe(true);
     expect(Buffer.from(renderWorkbook(f, [], 'Feuille').bytes).equals(Buffer.from(formatted))).toBe(true);
     expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(truncatedSheetProblem('Feuille'));
+    // Feuille petite (3,3 Mo, 80 003 lignes) dont les lignes mises en forme portent une cellule en colonne Z : la lecture
+    // entière dépasserait 2 000 000 de cellules rendues → lecture coupée, fin vide, pas de refus (MC21-M-1).
+    const farRows = Array.from({ length: 80_000 }, (_, i) => `<row r="${i + 4}"><c r="Z${i + 4}" s="0"/></row>`).join('');
+    const far = readExchangeBytes(book(cells(3) + farRows), 'xlsx', false)!;
+    expect(far.table.rows).toHaveLength(2);
+    expect(far.workbook?.blankTail).toBe(true);
+    // Une valeur au-delà de la coupe reste refusée.
+    expect(() => readExchangeBytes(book(cells(3) + farRows + `<row r="80010"><c r="A80010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(bigSheet);
     // Plus de 8 Mio décompressés, moins de 100 000 lignes : coupée aussi (borne de taille).
     const wideRows = Array.from({ length: 50_000 }, (_, i) => `<row r="${i + 4}">${Array.from({ length: 10 }, (_, k) => `<c r="${String.fromCharCode(65 + k)}${i + 4}" s="0"/>`).join('')}</row>`).join('');
     expect(Buffer.byteLength(wideRows)).toBeGreaterThan(8 * 1024 * 1024);
