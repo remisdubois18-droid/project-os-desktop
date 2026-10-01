@@ -336,7 +336,7 @@ export class MailService {
   private nextMinute(): string {
     // Heure du poste, comme le reste de l'écran (`formatDateTime`, MC15-M-4).
     const next = new Date(Date.parse(this.s.now().slice(0, 16) + ':00.000Z') + 60_000);
-    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (heure du poste)`;
+    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, heure du poste`;
   }
 
   private consumedMessage(): string {
