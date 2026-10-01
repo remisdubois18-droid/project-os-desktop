@@ -303,7 +303,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : aucune
 
 ### N-9 — Statut de X4 dans `docs/conception/EXTENSIONS_CODE.md` (X4-11, MC11-N-1)
-- Statut : en attente d'une réponse
+- Statut : répondue
+- Réponse en vigueur : LIV-20261001-0125-N (la coordination a réécrit l'état en tête de `EXTENSIONS_CODE.md`, `cde9ca3`)
 - Répondant attendu : coordination
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-09-30T22:02Z
 - Question exacte : « Pouvez-vous écrire dans `docs/conception/EXTENSIONS_CODE.md` (fichier tenu par la coordination,
@@ -317,7 +318,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien. Peut continuer : tout.
 
 ### N-10 — Rédaction proposée pour la ligne 6 de `docs/conception/EXTENSIONS_CODE.md` (MC13-N-2)
-- Statut : en attente d'une réponse
+- Statut : répondue
+- Réponse en vigueur : LIV-20261001-0125-N (état de X4 réécrit en tête de `EXTENSIONS_CODE.md` par la coordination, `cde9ca3`)
 - Répondant attendu : coordination (fichier tenu par la coordination)
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01
 - Rédaction proposée (remplace « **X4 non fait** (plan de la section 4 exécuté en entier, revue indépendante d'ensemble,
@@ -325,6 +327,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   déjà faits sous Linux : plan de la section 4 exécuté (chantier N, fiche N, « X4 sous Linux ») et revue indépendante
   (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, « satisfait sous réserves »). »
 - Bloqué : rien.
+
+### N-11 — Essai X4-1 (« droits du processus hôte ») : à confier à un autre intervenant (MC14, R-42)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01T01:29Z
+- Question exacte : « La session Cloud du chantier N ne réalise pas l'essai X4-1 : pouvez-vous le confier à un autre
+  intervenant ou à un poste de recette ? »
+- Ce qui a été essayé : une tentative a été engagée dans cette session (LIV-20260930-2200-N, -2345-N, -0045-N,
+  -0125-N) ; elle n'a pas abouti et la session ne la poursuit pas. Aucun élément de l'essai n'est versé au dépôt.
+- Disponible pour l'essai : harnais `tests/fixtures/extensions/host-harness/main.ts`, parcours non root
+  `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts`, contrôles `/proc` de
+  `src/main/extension-host/probe.ts` (ligne « Droits du processus hôte » du tableau X4).
+- Conséquence : X4 reste **non fait** ; ligne « Droits du processus hôte » : **non fait**. Rien d'autre n'est bloqué.
+- Bloqué : X4-1 dans cette session. Peut continuer : tout le reste.
 
 ## ADR proposées
 
@@ -865,7 +881,7 @@ après (contre-épreuve faite).
   l'intégration du contrat de G (`6a5e0db`, MC10-N-1) ; provenance `{ kind: 'extension', extensionId, extensionVersion }`
   vérifiée dans `extensions-packs.test.ts`.
 
-### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté (mission 4, 2026-09-30)
+### X4 sous Linux — plan de vérification de sécurité (`EXTENSIONS_CODE.md` §4) exécuté sous Linux, sauf l'essai X4-1 (mission 4, 2026-09-30)
 
 Exécution : `npm run verify` (suite complète, dont les essais cités) et `POS_E2E_SANDBOX_USER=tester node
 scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (harnais `tests/fixtures/extensions/host-harness/main.ts`,
@@ -882,7 +898,7 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 | Ligne du plan | État | Preuve (Linux) |
 |---|---|---|
 | Aucune API ambiante | **fait** ; « tentative tracée » : requêtes coupées par la session tracées au journal (X4-3) | Harnais, bac à sable actif : `hote` → `present: []`, `require` et `child_process` « refus : ReferenceError » ; `fichiers` : chaque voie (fetch, XMLHttpRequest, import…) vers le fichier utilisateur, les réglages et le coffre échoue ; `reseau` : fetch, XMLHttpRequest, WebSocket, EventSource, WebTransport, importScripts… échouent ; serveur témoin : `hits: []` ; coupure par la session : `net::ERR_BLOCKED_BY_CLIENT`, 1 requête bloquée ; contrôle « API réseau, stockage et contextes retirées du Worker » vrai. **Limite** : seules les requêtes coupées par la session de l'hôte sont tracées au journal de l'exécution (X4-3 ; transmission par l'hôte réel éprouvée dans le parcours non root, MC12-N-2) ; `require`, `fetch`, `import()` et les autres voies du code échouent dans le Worker (API retirées, politique de contenu) **sans trace** au journal : seul le résultat de l'exécution les montre. |
-| Droits du processus hôte | **non fait** (X4-1 ouvert) : contrôles du système faits, essai X4-1 non fait | Avant chaque exécution, lu dans `/proc` du processus isolé (réel, pid 16102) : seccomp-bpf mode 2 avec un filtre propre (1 contre 0), `NoNewPrivs: 1`, PID imbriqué (`NSpid: 16102 4 1`), espaces de noms PID, utilisateur et **réseau** distincts, racine de fichiers isolée (`/proc/…/fdinfo`, pas `/`) ; tout contrôle faux : exécution refusée (`host.ts`). Refus portés par le système (espaces de noms, chroot, seccomp), pas par l'interpréteur. **Non vérifié** : une tentative par du code natif chargé dans le processus isolé (aucun moyen d'y charger du code natif sans un Chromium modifié) ; **X4-1 à faire par N** (LIV-20260930-2200-N, LIV-20260930-2345-N ; non fait). Windows : recette. |
+| Droits du processus hôte | **non fait** (X4-1 ouvert) : contrôles du système faits, essai X4-1 non fait | Avant chaque exécution, lu dans `/proc` du processus isolé (réel, pid 16102) : seccomp-bpf mode 2 avec un filtre propre (1 contre 0), `NoNewPrivs: 1`, PID imbriqué (`NSpid: 16102 4 1`), espaces de noms PID, utilisateur et **réseau** distincts, racine de fichiers isolée (`/proc/…/fdinfo`, pas `/`) ; tout contrôle faux : exécution refusée (`host.ts`). Refus portés par le système (espaces de noms, chroot, seccomp), pas par l'interpréteur. **Non vérifié** : une tentative par du code natif chargé dans le processus isolé (aucun moyen d'y charger du code natif sans un Chromium modifié) ; **X4-1 non fait** (LIV-20260930-2200-N à LIV-20261001-0125-N) ; à confier à un autre intervenant (demande N-11). Windows : recette. |
 | Révocation | **fait** | Harnais `revocation` : permission retirée pendant l'exécution → `stopped`, « permission retirée », processus détruit ; `extensions-code.test.ts` « retrait pendant l'exécution : processus arrêté, appels suivants refusés ; rejeu du jeton après la fin refusé et tracé » ; `extensions-writes.test.ts` « data.write retiré pendant l'exécution » ; `extensions-schedule.test.ts` (planification retirée). |
 | Plateforme sans isolation vérifiée | **fait** (Linux sans bac à sable ; Windows et macOS simulés) | Harnais en root avec `--no-sandbox` : les 9 essais, le panneau et la planifiée échouent « Exécution impossible … aucun repli », `isolation_unavailable`, journal vide, rien reçu ; `extensions-code.test.ts` « isolation non disponible … code jamais transmis » ; `tests/unit/extensions-code.test.ts` « raison d'indisponibilité par plateforme : toujours « aucun repli » ». Windows, macOS réels : recette. |
 | Permissions non accordées | **fait** | Harnais `permissions` : 5 refus (projet voisin, fiche voisine, autre type…) ; `extensions-code.test.ts` « refuse portée voisine, autre type, capacité inconnue, appel mal formé, mauvais jeton ; tout est tracé » ; `extensions-x3.test.ts` hôte non accordé ; `extensions-station.test.ts` accord d'un autre poste inerte (EC-46). |
@@ -892,7 +908,7 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 | Signature | **fait** | `extensions-code.test.ts` : manifeste altéré après signature et signature illisible refusés ; politique « signature exigée », éditeurs approuvés, autre clé refusée ; non signée : consentement et « non vérifiée » (e2e `extensions-code.spec.ts`). |
 | Épuisement | **fait, limite de mémoire approximative (RX-2, X4-2)** ; débit en fenêtre glissante (X4-4) | Harnais, bac à sable actif : `boucle` → « Durée maximale dépassée (10 s) », `memoire` → « Mémoire maximale dépassée (256 Mio) », `rafale` → « Plus de 50 messages par seconde », processus détruits ; plafond global : 4 terminées, 1 arrêtée ; `usable: 2` (application utilisable après). **Limite (RX-2)** : la mémoire est sondée toutes les 200 ms ; une allocation très rapide dépasse la limite avant l'arrêt (pic mesuré par le relecteur : 477 Mo pour 256 Mio, arrêt à 257 ms) — limite écrite « arrêt au plus tard ~200 ms après le dépassement » ; **remesuré (X4-2, 2026-09-30T21:53Z, hôte réel, bac à sable actif, uid 1001)** : arrêt à 253 et 256 ms avec 326 et 362 Mio mesurés au sondage d'arrêt pour 256 Mio — **minorant du pic** (la mémoire peut monter davantage entre deux sondages) (la valeur mesurée figure désormais dans le message d'arrêt) ; plafond dans le moteur (`js-flags`) non retenu sans vérification (ne couvre pas les `ArrayBuffer`). |
 | Désactivation | **fait** (course RX-1 corrigée) | `extensions-revue-x4.test.ts` RX-1 : lancement demandé pendant la désactivation refusé, aucun code transmis ; `extensions-code.test.ts` « désactivation pendant l'exécution : arrêt » ; `extensions-writes.test.ts` « X4, Désactivation : coupée pendant une suite d'écritures — arrêtée, aucune écriture partielle » (proposition entière ou absente, objets inchangés). |
-| Évasion | **revue indépendante faite** (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, « satisfait sous réserves, Linux seulement ») ; réserves X4-1 à X4-3 | Relecture interne par un sous-agent lancé par le chantier (ci-dessous, rapport versionné) : aucune évasion démontrée, aucun bloquant ; harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). Revue indépendante : aucune évasion trouvée ; X4-1 reste à faire (N). |
+| Évasion | **revue indépendante faite** (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, « satisfait sous réserves, Linux seulement ») ; réserves X4-1 à X4-3 | Relecture interne par un sous-agent lancé par le chantier (ci-dessous, rapport versionné) : aucune évasion démontrée, aucun bloquant ; harnais propre sur l'hôte réel, bac à sable actif, uid 1001 — globaux absents (`fetch`, `Worker`, `postMessage`, `SharedArrayBuffer`…), `import()`, `FontFace`, WebGL, pollution de prototypes pendant un appel : aucun jeton divulgué, témoin `hits: []`. Essais connus déjà rejoués (prototypes, `toJSON`, `RegExp`, accesseurs, noms de capacité, paramètres mesurés : harnais `parametres`, `tojson`, `tests/unit/extensions-prelude.test.ts`) ; mutations des relecteurs (revues de levée). Revue indépendante : aucune évasion trouvée ; X4-1 reste à faire (demande N-11). |
 | Chaîne d'approvisionnement | **fait** | Empreintes de chaque fichier, archive altérée refusée, fichier non déclaré ou exécutable refusé (`extensions.test.ts`, `extensions-code.test.ts`) ; un seul fichier de code, aucune dépendance chargée ; licence SPDX lue (avertissement sinon). |
 | Réseau | **fait** | `extensions-x3.test.ts` : hôte non déclaré, non accordé, `http` refusés ; **« X4, Réseau » : redirection vers un hôte non déclaré jamais suivie** (`redirect: 'manual'`, une seule requête) ; adresse privée après résolution refusée ; harnais `x3` : `reseauNonDeclare`, `reseauLitteral`, `reseauHttp` refusés, aucune requête reçue. |
 | Fichiers | **fait** | `extensions-x3.test.ts` « fichiers de l'espace, des réglages, lien, trop gros refusés » ; `extensions-x3-securite.test.ts` « /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d'un autre espace refusé » ; aucun chemin rendu au code. |
@@ -921,6 +937,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-10-01T01:28Z — LIV-20261001-0125-N reçu (`cde9ca3` fusionnée ; X4-1, MC14-N-2, N-9, N-10)
 
 ### 2026-10-01T00:21Z — LIV-20261001-0045-N reçu (`b44cce0` fusionnée ; X4-1, MC13-N-2)
 
@@ -2083,6 +2101,18 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 00:28:07Z, sortie 0 (2176 tests réussis, 29 ignorés ; 89 e2e réussis,
   1 ignoré) ; parcours non root 2 réussis (00:28:52Z) ; `check-overlaps --chantier N` (00:28:54Z) : 0 bloquant,
   1 « à examiner » (UC-38 partagé, coordination) ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de la revue MC14 (LIV-20261001-0125-N) — 2026-10-01
+
+- **X4-1** : **non fait dans cette session** ; obstacle écrit en demande à la coordination (N-11, R-42) : essai à
+  confier à un autre intervenant ou à un poste de recette. X4 reste non fait.
+- **MC14-N-2** : titre de la section X4 : « … exécuté sous Linux, sauf l'essai X4-1 ».
+- **N-9, N-10** : « répondue » (état de X4 réécrit en tête de `EXTENSIONS_CODE.md` par la coordination, `cde9ca3`).
+- **Vérifié** : `npm run verify` fini à 01:36:53Z, sortie 0 (2190 tests réussis, 29 ignorés ; 90 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (01:37:41Z) ; `check-overlaps --chantier N`
+  (01:37:43Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; verdict « vérification incomplète » :
+  branches A à F, H et CTRL sans base commune avec l'assemblage dans ce clone (historique partiel) ; aucun dossier
+  `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
