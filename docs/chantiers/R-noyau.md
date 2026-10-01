@@ -746,3 +746,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `imports-bornes-csv.test.ts` ; mutations (toute coupe lue comme fin vide ; aucune fin vide reconnue) **détectées**.
   MC21-R-1 (guillemet jamais refermé après la coupe refusé, sens prudent), R-3, R-4 : notés.
 - 2026-10-01T18:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2359 passed | 30 skipped (2389) ; e2e 95 passed (6.1m) ; chevauchements statiques : aucun).
+- 2026-10-01T18:46Z — **check-overlaps après poussée** sur la tête distante `2c4e1e6` (fusion de la coordination `24147a3`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
