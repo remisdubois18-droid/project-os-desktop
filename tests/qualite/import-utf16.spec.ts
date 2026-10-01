@@ -105,7 +105,7 @@ const CYRILLIQUE = [
   .map((r) => r.join('\t'))
   .join('\r\n');
 
-test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’écran ne montre ni encodage détecté contradictoire ni lignes lues', async () => {
+test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne montre que le refus', async () => {
   anomalie('QA-05', 'refus « octets nuls » affiché à côté de « Détecté : UTF-8 » et de lignes de données de la lecture refusée');
   const s = sandbox();
   const file = join(s.root, 'suivi-cyrillique.txt');
@@ -114,8 +114,12 @@ test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’écran ne 
   await createWorkspace(page, s, 'Espace QA-05');
   await analyse(app, page, file, 'Reprise QA-05');
   await expect(page.getByRole('alert').filter({ hasText: /octets nuls|UTF-16/ })).toBeVisible();
-  await expect(page.getByText(/Détecté : (UTF-8|Windows-1252)/)).toHaveCount(0);
-  await expect(page.locator('.imports-source')).not.toContainText(/\d+ ligne\(s\) de données/);
+  await expect.soft(page.getByText(/Détecté : (UTF-8|Windows-1252)/)).toHaveCount(0);
+  await expect.soft(page.locator('.imports-source')).not.toContainText(/\d+ ligne\(s\) de données/);
+  // Attendu précisé par la coordination (MC12-Q-1, choix réversible) : un aperçu refusé ne montre que le refus.
+  await expect.soft(page.getByText('Le fichier est vide : aucune ligne d’en-tête')).toHaveCount(0);
+  await expect.soft(page.getByText('Associez une colonne au titre')).toHaveCount(0);
+  console.log('QA-05 obtenu :', JSON.stringify({ source: await page.locator('.imports-source').innerText().catch(() => null), alertes: await page.getByRole('alert').allInnerTexts() }));
   await app.close();
 });
 

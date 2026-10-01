@@ -97,14 +97,45 @@ inexact).
 - **Commit testé (cas résiduel)** : `c893e7b` fusionné dans la branche de Q, Linux.
 - **Étapes** : « Import », nouveau projet, méthode simple ; fichier texte UTF-16 LE **sans** BOM, tabulations, en-têtes
   et valeurs en cyrillique (`Название`, `Ответственный`, `Срок`, `Статус`, deux lignes) ; « Analyser le fichier ».
-- **Attendu** : un écran cohérent : si le fichier est refusé parce qu'il n'est pas lu, l'écran n'affiche ni un
-  encodage « détecté » ni un nombre de lignes de données issus de la lecture refusée.
+- **Attendu** (précisé par la coordination le 2026-09-30, MC12-Q-1, choix réversible) : **un aperçu refusé ne montre
+  que le refus** : ni encodage « détecté », ni « N ligne(s) de données (en-tête ligne N) » (0 compris), ni « Le
+  fichier est vide : aucune ligne d'en-tête », ni « Associez une colonne au titre ».
 - **Obtenu** : alerte « Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui
   n'est pas du texte. Il n'est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur. » ;
   au-dessus : « suivi-cyrillique.txt — 4 ligne(s) de données (en-tête ligne 1) », « Encodage : Automatique (UTF-8) —
   Détecté : UTF-8 », « Détecté : tabulation ».
+- **Rejeu du 2026-09-30 sur `7ecc59a`** (avec la correction de R `2f97a94`) : plus d'encodage détecté ; restent
+  « suivi-cyrillique.txt — 0 ligne(s) de données (en-tête ligne 0) », « Encodage : Automatique (—) », « Séparateur :
+  Automatique (—) », et, dans l'alerte, après le refus « octets nuls », « Associez une colonne au titre (ou, pour des
+  mises à jour seulement, à la référence). » et « Le fichier est vide : aucune ligne d'en-tête. ». Le test vérifie les
+  quatre points (`expect.soft` : chaque écart est listé).
 - **Preuve** : `tests/qualite/import-utf16.spec.ts`, test « QA-05 … » (`QA_PREUVE=1 … -g QA-05`) ; constat de service
   identique dans la revue `revues/2026-09-30-moment-C-MC11-R.md` (MC11-R-8 : 6 lignes avec son fichier d'essai).
 - **Responsable selon le registre** : `UC06.lecture-conversion` et `UC06.assistant` → H (clos) ; livrée à R (lot R6)
   par la coordination (LIV-20260930-2130-Q, option (a) de Q-5).
 - **Gravité** : mineure (import bloqué, message juste ; l'affichage autour le contredit).
+
+## QA-06 — Un responsable de projet ne peut pas attribuer les rôles de son projet : « phases.assignRole » évaluée sur l'espace (UC-09, UC-36)
+
+- **Commit testé** : `7ecc59a` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : méthode par phases copiée avec deux rôles de projet (« Chef de projet » pilote la phase 1, « Sponsor »
+  décide de son jalon) ; projet ; espace d'équipe ; compte Lou avec un rôle copié de « Responsable de projet »,
+  attribué sur ce projet ; poste B rejoint sous Lou ; « Phases et jalons », « Personne du rôle « Chef de projet » » :
+  « Lou Martin », « Enregistrer ».
+- **Attendu** : ADR-R7 (fiche R) : « `phases.assignRole` au catalogue de K : nature `write`, portée projet ». Un
+  responsable du projet (lectures et écritures sur ce projet) peut donc attribuer les rôles de ce projet ; l'attribution
+  part au point et arrive sur l'autre poste.
+- **Obtenu** : alerte « Opération refusée : le compte « Lou » n'a pas la permission « phases.assignRole »
+  (phases.assignRole) sur l'espace — aucun rôle attribué à ce compte ne l'accorde. » ; le rôle reste « non attribué ».
+  `phases.assignRole` n'a aucune entrée dans `src/core/access/catalog.ts` : elle relève de la règle par défaut (portée
+  « espace », accordée seulement par son nom, le groupe `default` ou « toutes les capacités »). Le test unitaire
+  `tests/unit/access.test.ts` l'affiche pour information : « sous la règle par défaut : phases.assignRole ». Seul un
+  administrateur peut attribuer un rôle de projet.
+- **Témoin** : la même attribution faite par l'administrateur sur le poste A est reçue et affichée sur B (test
+  « rôles de projet : attribution faite sur un poste (administrateur)… », réussi).
+- **Preuve** : `tests/qualite/roles-projet-equipe.spec.ts`, test « QA-06 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh roles-projet -g QA-06`).
+- **Responsable selon le registre** : `UC36.comptes-droits` → K (`src/core/access/**`, seul emplacement des précisions
+  du catalogue) ; fonction `UC09.roles` → R.
+- **Gravité** : majeure (fonction réservée aux administrateurs en mode équipe, sans avertissement dans le Studio ni dans
+  la fiche ; contournement : un administrateur attribue).
