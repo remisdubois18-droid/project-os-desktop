@@ -6,7 +6,6 @@
  * chantier M, lecture seule), écrivain ODF de L (`core/spreadsheets/ods-write.ts`), écrivain CSV commun
  * (`core/domain/csv.ts`). Toute valeur est écrite comme du texte (jamais une formule).
  */
-import { existsSync, readFileSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { ModuleColumnValues } from '../../../core/contracts/entities';
@@ -17,8 +16,6 @@ import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { xmlSafeText } from '../../../core/documents/xml';
-import { writeFileAtomic } from '../../util/files';
-import { sha256 } from '../../util/hash';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
