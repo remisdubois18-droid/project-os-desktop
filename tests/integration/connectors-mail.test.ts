@@ -279,6 +279,30 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect(m.snippet).toMatch(/^Bonjour équipe/);
   });
 
+  it('MC12-M-2 : deux envois simultanés du même accord → un seul message, l’autre refusé', async () => {
+    const a = await account();
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Simultané', body: 'Un seul envoi.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    const r = await Promise.allSettled([
+      app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true }),
+      app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true }),
+    ]);
+    expect(r.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((r.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/ne sert qu’une fois/) });
+    expect(mail.received).toHaveLength(1);
+  });
+
+  it('MC12-M-1 : envoi réel vers un serveur SMTP qui n’annonce pas STARTTLS → refus, ni identification ni message', async () => {
+    const a = await app.call('connectors.mailSetSecret', { id: (await create({ port: mail.imapPort, security: 'none' }, { security: 'starttls' })).id, secret: mail.password });
+    mail.mode = { smtpStarttlsAnnounced: false };
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Chiffré', body: 'Texte.' };
+    const preview = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/ne propose pas STARTTLS : rien n’a été envoyé/) });
+    expect(mail.smtpLog.some((l) => /^(AUTH|MAIL|RCPT|DATA)/i.test(l))).toBe(false);
+    expect(mail.received).toHaveLength(0);
+    mail.mode = {};
+  });
+
   it('accord obligatoire ; un accord ne sert qu’une fois (même empreinte rejouée → refus, un seul message)', async () => {
     const a = await account();
     const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Compte rendu', body: 'Texte du compte rendu.' };
