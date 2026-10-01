@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261001-2015-K, -L, -P, -Q, -M, -R, -S — Moment C MC23 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC23-{K,L,P,Q,M,R,S}.md`. P, Q, R, S levés ; L, M levés sous réserves ; tous intégrés. **K non intégré** (`816403b`, levée sous réserves) : la règle de masquage fixée par la coordination au moment C MC21 ouvrait une voie de fuite (MC23-K-1) ; règle corrigée (ligne « Moment C MC23 » de `REGISTRE_DECISIONS.md`). L-16 : option (a), CH-45. Outil de contrôle des chevauchements insensible à la casse (`40cea59`, MC23-L-2). Textes : `scratchpad/gen/mc25/liv/<X>.txt` de la session de coordination.
+- Intégration poussée : `7d2622c` (`npm run verify` de 20:04Z à 20:13Z : 2370 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheurs tirés de 20:14Z à 20:17Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : K (MC23-K-1 selon la règle corrigée, KL6 et KM2s en tests ; mineurs) ; L (mineurs, test du `/tmp` partagé MC23-P-2) ; P (copie en échec dans l'e2e) ; Q (facultatif) ; M (MC23-M-1 saut de numéros de lignes, MC23-M-3) ; S (alignement sur `STATUS.md`) ; R (aucune relance).
+
 ### LIV-20261001-1920-M, -R, -S, -L — Moment C MC22 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC22-{M,R,S}.md` (levée) ; L : relance MC20 (`8da8c53`) relue au moment C MC21 (`…-MC21-L.md`, levée sous réserves), intégrée avec `2220019` après R-45 (« a »). Textes : `scratchpad/gen/mc24/liv/<X>.txt` de la session de coordination.
 - Intégration poussée : `9f3af10` (`npm run verify` de 19:10Z à 19:19Z : 2362 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
