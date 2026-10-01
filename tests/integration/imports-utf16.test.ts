@@ -113,7 +113,7 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     const ambiguous = join(env.root, 'ambigu.txt');
     writeFileSync(ambiguous, Buffer.concat([Buffer.from('标题\t负责人\r\n任务\t张三\r\n', 'utf16le'), Buffer.from([0, 0, 0, 1, 2, 0])]));
     const pa = await preview(ambiguous);
-    expect(pa.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    expect(pa.problems).toEqual([expect.stringContaining('octets nuls')]);
     expect(pa.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
     expect(pa.rows).toEqual([]);
 
@@ -121,7 +121,8 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     const cyr = join(env.root, 'cyrillique.txt');
     writeFileSync(cyr, utf16le('Заголовок\tОтветственный\r\nЗадача первая\tИван Петров\r\nЗадача вторая\tМария\r\n', false));
     const pc = await preview(cyr);
-    expect(pc.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    // MC12-R-3 : seul le refus, ni « fichier vide » ni invitation à associer une colonne.
+    expect(pc.problems).toEqual([expect.stringContaining('octets nuls')]);
     expect(pc.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
     expect(pc.rows).toEqual([]);
     await expect(execute(ambiguous, pa)).rejects.toBeDefined();
