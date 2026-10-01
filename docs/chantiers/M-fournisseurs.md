@@ -2203,6 +2203,9 @@ compte réel, R-26) :
 ### 2026-10-01T07:29Z — moment C MC15
 - **LIV-20261001-0230-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `96e1642` (contient `45e3c65`).
 
+### 2026-10-01T09:57Z — moment C MC16
+- **LIV-20261001-0910-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `79f6d36`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2270,4 +2273,29 @@ compte réel, R-26) :
 
 - **Vérifié** : `npm run verify` (07:32Z → 07:40Z) → **code 0** : aucun chevauchement ; **2 204 tests réussis**,
   29 ignorés ; e2e **91 réussis**. `check-overlaps --chantier M` (07:40Z) : **0 bloquant** (verdict « incomplète » :
+  branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 (LIV-20261001-0910-M, moment C MC16) — compte rendu
+
+- **MC16-M-1** : toute ligne du serveur citée (SMTP et IMAP) passe d'abord par le masquage du mot de passe et de sa
+  forme `AUTH PLAIN`, **puis** est coupée (`cite()` et `hider()`, `mail-wire.ts` ; masquage installé au début de chaque
+  session) ; le masquage de `mail-service.ts` reste en seconde couche. Test : mot de passe (ou forme `AUTH PLAIN`)
+  commençant à la 156e position de la ligne, après le texte (ligne illisible, refus `550`) et en réponse à `MAIL FROM`
+  (ligne illisible, refus `550`) : aucun fragment de 5 caractères dans le message, la trace ni l'historique des envois.
+- **MC16-M-4** : grammaire de RFC 5321 (`[2-5][0-5]\d`) : `499`, `590`, `600`, `199` → réponse illisible ; après le
+  texte, issue inconnue ; testé.
+- **MC16-M-6** : `250` seul, et `250-OK` puis `250`, après le texte → envoyé ; testé.
+- **MC16-M-5** : `TZ` supprimé après le test s'il n'était pas défini.
+- **MC16-M-2** : la citation est la ligne qui rend la réponse illisible (ligne mal formée, ou première ligne dont le
+  code diffère : « 550 non », « bonjour ») ; seule la fin « Rien n'a été … » propre au code est retirée de la cause,
+  jamais une citation du serveur ; testé.
+- **MC16-M-7** : « revoyez l'aperçu à partir de 12:16, heure du poste (avant, l'aperçu redonne ce même accord) ». Limite
+  connue : l'heure ambiguë du changement d'heure (25 octobre) n'est pas précisée.
+- Mutations (`connectors-mail.test.ts`, 23 tests) : coupure avant le masquage ; masquage non installé pour l'envoi ;
+  forme `AUTH PLAIN` non masquée ; deuxième chiffre libre ; fin de ligne après le code refusée (MU5) ; codes mêlés
+  citant la première ligne ; « Rien n'a été » retiré de toute la cause ; ancienne rédaction de l'heure : **8 sur 8
+  détectées**. Limite : le chemin IMAP passe par la même fonction de citation, sans test propre de la borne.
+
+- **Vérifié** : `npm run verify` (10:01Z → 10:10Z) → **code 0** : aucun chevauchement ; **2 229 tests réussis**,
+  29 ignorés ; e2e **91 réussis**. `check-overlaps --chantier M` (10:10Z) : **0 bloquant** (verdict « incomplète » :
   branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
