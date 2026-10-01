@@ -3,8 +3,8 @@
  * assemblée : document géré, « Aperçu du texte » de sa version (en-têtes, texte, pièces jointes listées) ; écran
  * « Formats pris en charge » fidèle à la matrice. Planning trop long : coupure annoncée en tête de l'aperçu (MC14-L-3).
  */
-import { expect, test, type Page } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
@@ -106,3 +106,40 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   await expect(dialog.locator('.documents-preview p').nth(2)).toHaveText('Tâches (2 lues)');
   await app.close();
 });
+
+test('planning MPX importé comme pièce : « Exporter en XML de projet… » écrit un fichier relu par la lecture de R (formats:mpp:export)', async () => {
+  const s = sandbox();
+  const target = join(mkdtempSync(join(s.userData, '..', 'export-')), 'Planning v1.xml');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace export');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace export'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
+  await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'pieces', 'planning.mpx'), title: 'Planning' });
+  await stubSaveDialog(app, target);
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await page.locator('.documents-row[data-item-ref="N-1"]').click();
+  const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
+  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâche\(s\), 1 ressource\(s\)\)/)).toBeVisible();
+  const xml = readFileSync(target, 'utf8');
+  expect(xml).toContain('<Project xmlns="http://schemas.microsoft.com/project">');
+  expect(xml).toContain('<Name>Étude préalable</Name>');
+  await expect(doc.locator('tr[data-version]')).toHaveCount(1);
+
+  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
+  await app.close();
+});
+
+async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+}

@@ -102,7 +102,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Planification de projet (et XML de projet) — import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents) | `.mpp`, `.mpx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
-| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | **couvert F1** | sans objet | à faire (cible F2) | FMT-6 |
+| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | **couvert F1** | sans objet | **couvert F2** | FMT-6 |
 
 ## Diagrammes (produit à part)
 
@@ -550,8 +550,9 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 ### Planification de projet (et XML de projet) (.mpp, .mpx) — Documents
 
 - Prévisualiser : couvert F1 — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
+- Exporter : couvert F2 — version d’un planning MPX ou XML de projet exportée en XML de projet (MSPDI) par Project OS, sans convertisseur (`documents.exportProjectXml`, « Exporter en XML de projet… ») : tâches (identifiants, nom, hiérarchie, dates, durée, jalon, % achevé, notes, prédécesseurs typés), ressources et affectations ; relu par la lecture unique de R ; fichier dérivé hors de l’espace, jamais une nouvelle version — preuves : `tests/unit/formats-mspdi-writer.test.ts`, `tests/integration/formats-planning-export.test.ts` (marque `formats:mpp:export`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
+- Limite : `.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques renumérotés, planning coupé à la lecture refusé (rien d’écrit) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 
