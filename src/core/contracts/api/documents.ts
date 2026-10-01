@@ -633,6 +633,12 @@ export const documentsParams = {
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
 } as const;
 
+/**
+ * Début du paragraphe qui signale un texte d'aperçu tronqué (lecteurs bornés, MC13-L-1) ; il est placé en tête et en
+ * fin des paragraphes de `documents.previewFile`, et l'écran d'aperçu le montre comme avertissement.
+ */
+export const PREVIEW_TRUNCATED_PREFIX = 'Aperçu tronqué';
+
 export interface DocumentsResults {
   'documents.sources': SourceCatalog;
   'documents.listTemplates': TemplateSummary[];

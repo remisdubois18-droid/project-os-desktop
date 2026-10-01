@@ -110,7 +110,7 @@
 - Historique des réponses : aucune
 
 ### Q-6 — Anomalie QA-06 : « phases.assignRole » absente du catalogue des droits
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 7ecc59a — 2026-09-30T23:37Z
@@ -120,11 +120,12 @@
 - Options : (a) livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261001-0045-Q et LIV-20261001-0125-Q (coordination) : QA-06 réelle, gravité « mineure », livrée à K
+- Travaux : corrigée par K (LK9) ; rejouée sur `cde9ca3` le 2026-10-01 : test QA-06 réussi, marque retirée, clôturée au registre.
 - Historique des réponses : aucune
 
 ### Q-7 — Anomalie QA-07 : état d'une proposition contradictoire entre deux postes
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé b44cce0 — 2026-10-01T00:24Z
@@ -132,6 +133,20 @@
 - Question exacte : « Retenez-vous l'anomalie QA-07 (docs/qualite/ANOMALIES.md) et la livrez-vous à K (`UC42.conflits-c4`) ? »
 - Contexte : acceptation faite sur A reçue « non appliquée ici » sur B (proposition périmée par une modification locale) ; proposition « en attente » puis rejetable sur B, acceptée sur A, sans conflit ni divergence ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-07) ; gravité majeure (proposée).
 - Options : (a) livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : LIV-20261001-0125-Q (coordination) : QA-07 retenue, gravité « majeure » gardée, livrée à K (priorité 2 de LK10)
+- Historique des réponses : aucune
+
+### Q-8 — Anomalie QA-08 : deux conflits pour une même divergence (régression MC14-K-1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé cde9ca3 — 2026-10-01T01:30Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Rattachez-vous QA-08 (docs/qualite/ANOMALIES.md, preuve rejouable dans l'application) à MC14-K-1 de la revue de K, livrée à K ? »
+- Contexte : deux conflits `same-field` sur `title` pour une seule divergence ; choix mixtes : A et B divergents, 0 conflit, 0 divergence ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-08) ; gravité majeure (proposée).
+- Options : (a) rattacher à MC14-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : aucune
@@ -221,3 +236,11 @@
   réussis, 29 ignorés ; 89 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `166ba52` (coordination, `docs/` seulement, aucun code). Suite Q avec trousseau : échecs attendus QA-04, QA-06,
   QA-07 ; tout le reste réussi.
+- 2026-10-01T01:30Z : **LIV-20261001-0125-Q reçu** (revue MC14-Q : levée). Assemblage `cde9ca3` fusionné. Fait : MC14-Q-2 (QA-06
+  close, marque retirée, Q-6 « traitée ») ; MC14-Q-1 (`propositions-deux-postes.spec.ts` : chaque carte arbitrée par
+  l'écran ; double conflit montré par **QA-08**, demande Q-8) ; MC14-Q-3 (propositions de modification et de changement
+  d'état après le refus : réussies). QA-07 rejouée : toujours présente. Q-7 « répondue ».
+- 2026-10-01T01:39Z : avant poussée : `npm run verify` vert sur `cde9ca3` + travaux de Q (2 190 tests unitaires et d'intégration
+  réussis, 29 ignorés ; 90 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `550dcc4` (coordination, `docs/` seulement). Suite Q avec trousseau : échecs attendus QA-04, QA-07, QA-08 (échecs
+  réels relus avec `QA_PREUVE=1`) ; le reste réussit.
