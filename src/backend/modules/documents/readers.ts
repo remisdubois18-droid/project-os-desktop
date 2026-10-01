@@ -26,7 +26,8 @@ import { PIECES_FORMATS } from '../../../core/formats/pieces';
 import type { CsvTable } from '../../../core/imports/csv';
 import { decodeBytes } from '../../../core/imports/encoding';
 import { isMpx, parseMpx, PLANNING_LIMITS, type PlanningLimits } from '../../../core/imports/mpx';
-import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
+import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi, type MspdiProject } from '../../../core/imports/mspdi';
+import { planningFromMpx } from '../../../core/formats/mspdi-writer';
 import type { FormatDeclaration } from '../../../core/formats/types';
 import { checkNodeBudget, invalidPackage, MAX_DOCUMENT_BYTES, parsePart, readEntries, type Entry } from './package';
 
@@ -364,6 +365,31 @@ export const mpxReader: DocumentReader = {
     return mpxParagraphs(decodeBytes(readBounded(file)).text);
   },
 };
+
+/**
+ * Modèle d'un planning importé comme pièce (`.mpx`, ou XML de projet en `.xml`), lu par la lecture unique de R, pour
+ * l'export en XML de projet : refus expliqué si ce n'est pas un planning lisible ou s'il a été coupé à la lecture (un
+ * export partiel passerait pour complet : choix réversible, à revoir).
+ */
+export function planningOf(file: string, fileName: string, what: string): Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'> {
+  const text = decodeBytes(readBounded(file)).text;
+  const notPlanning = () => new PosError('UNSUPPORTED', `${what} : « ${fileName} » n’est pas un planning (MPX ou XML de projet).`, { fileName });
+  let model: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'>;
+  let cut: string[];
+  if (fileName.toLowerCase().endsWith('.mpx')) {
+    if (!isMpx(text)) throw notPlanning();
+    const p = parseMpx(text);
+    if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `${what} : ce planning MPX n’a aucune table de tâches lisible.`, { fileName });
+    [model, cut] = [planningFromMpx(p), p.cut];
+  } else if (fileName.toLowerCase().endsWith('.xml') && isMspdi(text)) {
+    const p = parseMspdi(text);
+    const fatal = p.issues.find((i) => i.line === 0);
+    if (fatal) throw new PosError('VALIDATION', `${what} : ${fatal.message}`, { fileName });
+    [model, cut] = [p, p.cut];
+  } else throw notPlanning();
+  if (cut.length > 0) throw new PosError('VALIDATION', `${what} : le planning n’a pas été lu en entier (${cut.slice(0, MAX_SOURCE_CUTS_SHOWN).join(' ; ')}) ; rien n’a été écrit.`, { fileName, cut });
+  return model;
+}
 
 export const READERS: readonly DocumentReader[] = [wordXmlReader, emlReader, odgReader, formulaReader, vsdxReader, mpxReader];
 
