@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `5a1d5a5`) |
+| Fonction | État (source : `STATUS.md`, commit `9f3af10`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -43,9 +43,11 @@ Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistre
 de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes lues), est refusé avec un message ; un
 classeur est coupé avant l’analyse. Depuis le moment C MC21, une feuille petite (moins de 8 Mio et de 100 000
 lignes) est lue en entier et réécrite fidèlement, même mise en forme bien au-delà de ses données ; au-delà, le refus
-est présenté dans le plan, le fichier reste intact et le refus est inscrit à l’historique. **Limite** (`STATUS.md`,
-UC-39, MC21-M-1) : une feuille dont les lignes mises en forme ne portent qu’une cellule lointaine est refusée (plus de
-2 000 000 de cellules).
+est présenté dans le plan et le fichier reste intact ; quand une politique d’application l’applique, ce refus est
+inscrit à l’historique, une seule fois par état du fichier. Depuis le moment C MC22, une feuille dont les lignes mises
+en forme portent une cellule lointaine est lue coupée (sa réécriture est refusée dans le plan, aucune valeur n’est
+perdue en silence). **Limites** (`STATUS.md`, UC-39) : une cellule au-delà de la colonne GS (201e) fait encore refuser
+la feuille (MC22-M-2) ; le message de ce refus cite une mauvaise borne (MC22-M-1).
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
