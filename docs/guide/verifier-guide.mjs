@@ -64,7 +64,9 @@ function etatsUc(fichier, entete, colonne) {
 const statut = etatsUc(join(racine, 'docs', 'STATUS.md'), '| UC | Intitulé court |', 'État');
 const recopie = etatsUc(join(guide, 'etats.md'), '| UC | Intitulé |', 'État dans `STATUS.md`');
 if (statut.size === 0) erreurs.push('STATUS.md : aucune ligne de cas d’usage reconnue');
-if (statut.size !== 42) erreurs.push(`STATUS.md : ${statut.size} lignes de cas d’usage reconnues au lieu de 42`);
+// Nombre attendu : celui des lignes `| UC-nn |` de STATUS.md (MC15-S-3), quel que soit le tableau qui les porte.
+const attendu = readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8').split('\n').filter((l) => /^\|\s*\**UC-\d+\**\s*\|/.test(l)).length;
+if (statut.size !== attendu) erreurs.push(`STATUS.md : ${statut.size} lignes reconnues dans le tableau des cas d’usage, ${attendu} lignes UC dans le fichier`);
 if (recopie.size !== statut.size) erreurs.push(`etats.md : ${recopie.size} lignes au lieu de ${statut.size} (STATUS.md)`);
 for (const [uc, etat] of statut) {
   if (!recopie.has(uc)) erreurs.push(`etats.md : ${uc} absent`);
