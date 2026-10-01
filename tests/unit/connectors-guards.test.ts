@@ -34,4 +34,10 @@ describe('garde-fous des connecteurs', () => {
     }
     expect(readExchangeBytes(new TextEncoder().encode(text), 'csv', false)?.encoding).toBe('utf-8');
   });
+
+  it('MC12-M-3 : UTF-16 sans marque au motif ambigu (majorité cyrillique) et fichier à octets nuls refusés', () => {
+    const cyr = 'Ссылка;Название\r\nА-1;Собрать требования\r\nА-2;Утвердить техническое задание\r\n'.repeat(20);
+    expect(() => readExchangeBytes(new Uint8Array(Buffer.from(cyr, 'utf16le')), 'csv', false)).toThrow(/octets nuls/);
+    expect(() => readExchangeBytes(new Uint8Array([0x41, 0x3b, 0x42, 0x0d, 0x0a, 0x00, 0x43]), 'csv', false)).toThrow(/octets nuls/);
+  });
 });
