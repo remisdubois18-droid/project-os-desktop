@@ -253,6 +253,13 @@ Format du protocole `docs/coordination/README.md`.
   (`date -u`) sur `20825d9` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*` et `npm_config_cache` redirigés :
   `npm run verify` **vert** (210 fichiers, 2 331 réussis, 30 ignorés ; e2e 95 réussis) ; `check-overlaps --chantier O` :
   0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 16:48Z : **LIV-20261001-1650-O reçu** (MC19 intégré dans `d0d6e65`, levée). Fusion de `d0d6e65`.
+  Traités : MC20-O-1 (cas `casse` : voisins dans `dist/` conservés après l'échec ; cas sans `dist/` : `dist/` laissé
+  vide), MC20-O-2 (inventaire récursif de `src/` et `scripts/`, premier niveau avec `dist/`, contenu de `package.json` ;
+  motif d'exclusion corrigé : seul `test-results/` est exclu). MC20-O-3 : noté (poussée après `verify`, règle 3).
+  Vérifié à 16:59Z (`date -u`) sur `d0d6e65` + O, avant toute poussée, depuis un clone placé sous `/tmp`, `HOME`,
+  `XDG_*` et `npm_config_cache` redirigés : `npm run verify` **vert** (213 fichiers, 2 349 réussis, 30 ignorés ; e2e 95
+  réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
