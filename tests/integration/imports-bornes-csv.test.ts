@@ -122,6 +122,27 @@ describe('import d’un tableau trop long (EC-58)', () => {
     expect(p4.counts.create).toBe(4001);
   });
 
+  it('MC21-R-2 : C2 (lignes en CR seul, valeur juste après la coupe) refusé ; C1b (CSV tout en CR seul, fin vide) accepté', async () => {
+    const data = Array.from({ length: 4000 }, (_, i) => `Tâche ${i}`);
+    const crLines = 'Intitulé\r' + data.map((t) => `${t}\r`).join('');
+    // C2 : en-tête et 4 000 lignes en CR seul, une ligne d'espace, 6 000 lignes vides en LF : « Tardive » est le 10 003e
+    // enregistrement, juste après la coupe, suivi de 5 000 lignes vides en LF (MC22-R-1). L'ancienne règle `csvBlankTail`
+    // (lignes comptées par « \n » seul) cherchait la fin 4 001 lignes trop loin, au milieu de ces lignes vides, et
+    // perdait « Tardive » sans message ; sans ces 5 000 lignes, elle refusait aussi (ne trouvait pas assez de « \n »).
+    const c2 = join(env.root, 'c2.csv');
+    writeFileSync(c2, crLines + ' \n' + '\n'.repeat(6000) + 'Tardive\n' + '\n'.repeat(5000));
+    const p2 = await preview(c2);
+    expect(p2.problems).toEqual([expect.stringContaining('avec des valeurs au-delà')]);
+    expect(p2.counts.create).toBe(0);
+    // C1b : tout en CR seul, 7 000 lignes vides : fin vide, 4 000 lignes importées.
+    const c1b = join(env.root, 'c1b.csv');
+    writeFileSync(c1b, crLines + '\r'.repeat(7000));
+    const p1b = await preview(c1b);
+    expect(p1b.problems).toEqual([]);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: c1b, typeKey: 'action', fingerprint: p1b.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 4000, error: 0 });
+  });
+
   it('MC19-R-1 : classeur de 4 000 lignes mis en forme jusqu’à 20 000 lignes importé ; valeur au-delà : refus exact', async () => {
     const rows = [['Intitulé'], ...Array.from({ length: 4000 }, (_, i) => [`Tâche ${i}`]), ...Array.from({ length: 16_000 }, () => [null])];
     const formatted = join(env.root, 'mis-en-forme.xlsx');

@@ -740,3 +740,16 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   choix réversible, à revoir). R-4 (décalage des valeurs après un identifiant invalide, MPX), R-7 : notés.
 - 2026-10-01T17:02Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2353 passed | 30 skipped (2383) ; e2e 95 passed (5.9m) ; chevauchements statiques : aucun).
 - 2026-10-01T17:02Z — **check-overlaps après poussée** sur la tête distante `5aec0e4` (fusion de la coordination `6ee17da`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T18:35Z — **LIV-20261001-1835-R reçu** (relance `3f9f10c` intégrée, verdict : levée) ; assemblage `5a1d5a5` (avance rapide).
+- 2026-10-01T18:36Z — **MC21-R-2** : tests C2 (en-tête et 4 000 lignes en CR seul, « Tardive » juste après la coupe :
+  **refusé**) et C1b (CSV tout en CR seul, 7 000 lignes vides : **accepté**, 4 000 créées) ajoutés à
+  `imports-bornes-csv.test.ts` ; mutations (toute coupe lue comme fin vide ; aucune fin vide reconnue) **détectées**.
+  MC21-R-1 (guillemet jamais refermé après la coupe refusé, sens prudent), R-3, R-4 : notés.
+- 2026-10-01T18:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2359 passed | 30 skipped (2389) ; e2e 95 passed (6.1m) ; chevauchements statiques : aucun).
+- 2026-10-01T18:46Z — **check-overlaps après poussée** sur la tête distante `2c4e1e6` (fusion de la coordination `24147a3`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T19:21Z — **LIV-20261001-1920-R reçu** (relance MC21 intégrée, verdict : levée) ; assemblage `9f3af10` (avance rapide).
+- 2026-10-01T19:22Z — **MC22-R-1** : C2 complété (5 000 lignes vides en LF après « Tardive ») et commentaire corrigé ;
+  mutation RR1 (ancienne règle `csvBlankTail` de `4964b6e` remise) : **détectée à l'attente de C2** (ligne 135 :
+  « Tardive » perdue, aperçu sans problème), et non plus seulement par C1b.
+- 2026-10-01T19:31Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2362 passed | 34 skipped (2396) ; e2e 95 passed (5.7m) ; chevauchements statiques : aucun).
+- 2026-10-01T19:32Z — **check-overlaps après poussée** sur la tête distante `0c285f2` (fusion de la coordination `156efa7`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).

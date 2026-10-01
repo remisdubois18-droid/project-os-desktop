@@ -13,7 +13,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { CsvVerbatim, readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
 import { countText, editSheetXml, headerStart, minimalWorkbook, requestRecalcOnLoad, sheetHasFormula, type SheetPart, type SheetTable, type XlsxSheetEdits } from '../../../core/connectors';
-import { dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, parseCsv, readSheet, sharedStrings, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
+import { MAX_SHEET_CELLS, dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, parseCsv, readSheet, sharedStrings, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -36,6 +36,8 @@ export interface ExchangeWorkbook {
   date1904: boolean;
   /** Feuille coupée à la borne, lignes restantes sans valeur (MC19-M-5) : lue comme complète, réécriture refusée. */
   blankTail?: true;
+  /** Coupe due à la borne de cellules rendues (MC21-M-1, MC22-M-1) : cellule où elle est atteinte (`''` : inconnue). */
+  cellLimitAt?: string;
 }
 
 export interface ExchangeFile {
@@ -105,12 +107,20 @@ export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
 
 /**
  * Feuille lue en entier sans coupe (MC20-M-1) : taille décompressée de la partie (proposition de la coordination) et
- * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont
- * l'arbre XML dépasserait le gigaoctet ; 100 000 lignes vides en coûtent quelques dizaines de Mo. Choix réversible, à
- * revoir.
+ * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+ * lecture entière coûte environ un demi-gigaoctet (494 Mo mesurés par la revue MC21, MC21-M-3) ; 100 000 lignes vides en
+ * coûtent quelques dizaines de Mo. Une feuille petite qui dépasse la borne de cellules rendues est lue coupée (MC21-M-1).
+ * Choix réversible, à revoir.
  */
 export const EXCHANGE_FULL_SHEET_BYTES = 8 * 1024 * 1024;
 export const EXCHANGE_FULL_SHEET_ROWS = 100_000;
+
+/** Refus de la lecture commune au-delà de `MAX_SHEET_CELLS` cellules rendues (`readSheet`). */
+const cellLimitOf = (e: unknown): { line: number; cell: string | null } | null => {
+  // Reconnue par ses détails (`maxCells`), pas par le texte du message (MC22-M-4).
+  const d = PosError.is(e) && e.code === 'VALIDATION' ? (e.details as { line?: unknown; cell?: unknown; maxCells?: unknown } | undefined) : undefined;
+  return d && typeof d.maxCells === 'number' && typeof d.line === 'number' ? { line: d.line, cell: typeof d.cell === 'string' ? d.cell : null } : null;
+};
 
 /** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
 function countRowTags(xml: string, limit: number): number {
@@ -121,8 +131,13 @@ function countRowTags(xml: string, limit: number): number {
 }
 
 /** Réécriture refusée d'une feuille coupée à fin vide (MC19-M-5, MC20-M-1) : texte du problème présenté dans le plan. */
-export function truncatedSheetProblem(sheet: string): string {
-  return `La feuille « ${sheet} » est trop grande pour être réécrite (plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes écrites, vides ou seulement mises en forme, et plus de ${countText(EXCHANGE_FULL_SHEET_ROWS)} lignes ou 8 Mio une fois décompressée) : elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Supprimez les lignes vides inutiles au bas de la feuille. Rien n’a été modifié.`;
+export function truncatedSheetProblem(wb: Pick<ExchangeWorkbook, 'sheet' | 'cellLimitAt'>): string {
+  // Cause exacte (MC22-M-1) : borne de cellules rendues (cellule mise en forme loin à droite) ou taille de la feuille.
+  if (wb.cellLimitAt !== undefined) {
+    const at = wb.cellLimitAt ? ` (atteinte à la cellule ${wb.cellLimitAt})` : '';
+    return `La feuille « ${wb.sheet} » est trop grande pour être réécrite : sa lecture entière dépasserait ${countText(MAX_SHEET_CELLS)} cellules${at}, à cause de cellules mises en forme loin à droite sur des lignes vides. Elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Retirez la mise en forme des colonnes et des lignes vides inutiles. Rien n’a été modifié.`;
+  }
+  return `La feuille « ${wb.sheet} » est trop grande pour être réécrite (plus de ${countText(EXCHANGE_MAX_RECORDS)} lignes écrites, vides ou seulement mises en forme, et plus de ${countText(EXCHANGE_FULL_SHEET_ROWS)} lignes ou 8 Mio une fois décompressée) : elle est lue, mais Project OS ne la réécrit pas (il faudrait analyser toute la feuille). Supprimez les lignes vides inutiles au bas de la feuille. Rien n’a été modifié.`;
 }
 
 const tooManyRecords = (format: ExchangeFormat) =>
@@ -227,9 +242,31 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     // Ko à des millions de lignes est refusé sans construire son arbre.
     const sheetXml = part(chosen.path)!;
     const small = Buffer.byteLength(sheetXml, 'utf8') <= EXCHANGE_FULL_SHEET_BYTES && countRowTags(sheetXml, EXCHANGE_FULL_SHEET_ROWS) <= EXCHANGE_FULL_SHEET_ROWS;
-    const parsed = readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, small ? {} : { maxRows: EXCHANGE_MAX_RECORDS });
-    // Lignes restantes toutes sans valeur (MC19-M-5) : feuille lue comme complète ; sinon refus.
-    if (parsed.truncated && !parsed.blankTail) throw tooManyRecords('xlsx');
+    const read = (opts: { maxRows?: number }) => readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, opts);
+    let parsed: ReturnType<typeof readSheet>;
+    let cellLimitAt: string | undefined;
+    let firstLimit: unknown;
+    let maxRows = small ? undefined : EXCHANGE_MAX_RECORDS;
+    // Borne de cellules rendues atteinte (cellule mise en forme loin à droite sur des lignes vides) : lecture coupée,
+    // resserrée avant la ligne où la borne est atteinte, au lieu du refus (MC21-M-1 ; colonne GS et au-delà, MC22-M-2).
+    // Au plus 16 essais ; la coupe n'est gardée que si aucune valeur ne suit (`blankTail`), sinon le refus d'origine.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        parsed = read(maxRows === undefined ? {} : { maxRows });
+        break;
+      } catch (e) {
+        const limit = cellLimitOf(e);
+        if (!limit || attempt >= 16) throw e;
+        const next = Math.min(Math.floor((maxRows ?? EXCHANGE_MAX_RECORDS * 2) / 2), limit.line - 1, EXCHANGE_MAX_RECORDS);
+        if (next < 1) throw e;
+        cellLimitAt = limit.cell ?? '';
+        maxRows = next;
+        firstLimit ??= e;
+      }
+    }
+    // Lignes restantes toutes sans valeur (MC19-M-5) : feuille lue comme complète ; sinon refus (cause d'origine si la
+    // coupe vient de la borne de cellules).
+    if (parsed.truncated && !parsed.blankTail) throw firstLimit ?? tooManyRecords('xlsx');
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des
     // enregistrements (une colonne ajoutée prend la première colonne libre, NOUVEAU-D-11).
     for (const r of parsed.records) while (r.cells.length && r.cells[r.cells.length - 1] === '') r.cells.pop();
@@ -238,7 +275,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter: ';' } };
     return {
       format: 'xlsx',
-      workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904, ...(parsed.truncated ? { blankTail: true as const } : {}) },
+      workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904, ...(parsed.truncated ? { blankTail: true as const } : {}), ...(parsed.truncated && cellLimitAt !== undefined ? { cellLimitAt } : {}) },
       table,
       sha256: sha256(bytes),
       size: bytes.length,
@@ -295,7 +332,7 @@ export function renderWorkbook(
   if (source?.blankTail) {
     // Rien à écrire : classeur rendu tel quel, sans analyser la feuille entière.
     if (!edits.cells.length && !edits.appended.length && !edits.cleared.length) return { bytes: source.bytes, blocked: [], blockedRows: [], cleared: [], tables: 0, appended: 0 };
-    throw new PosError('VALIDATION', truncatedSheetProblem(source.sheet));
+    throw new PosError('VALIDATION', truncatedSheetProblem(source));
   }
   const entries = source
     ? workbookEntries(source.bytes)

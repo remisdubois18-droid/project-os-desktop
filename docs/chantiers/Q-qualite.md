@@ -357,3 +357,11 @@
 - 2026-10-01T17:02Z : avant poussée : `npm run verify` vert sur `d0d6e65` + travaux de Q (2 349 tests unitaires et d'intégration
   réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `6ee17da` (coordination, `docs/` seulement).
+- 2026-10-01T18:36Z : **LIV-20261001-1835-Q reçu** (revue MC21-QSNG : levée). Assemblage `5a1d5a5` fusionné.
+- 2026-10-01T18:40Z : passage 16 (compte rendu écrit à cette heure) : MC21-Q-1 (QA-12a : nombre borné, `\b1 objet`), MC21-Q-2 (fin
+  de partie « . » ou « , »), MC21-Q-3 (`avec-trousseau.sh` : jusqu'à 10 essais de `secret-tool store`, 1 s
+  d'intervalle) ; registre précisé. Vérifié sur `5a1d5a5` : suite Q complète avec trousseau, 31 tests conformes dont
+  1 échec attendu (QA-04), durée 198 s, aucun dossier temporaire laissé.
+- 2026-10-01T18:53Z : avant poussée : `npm run verify` vert sur `5a1d5a5` + travaux de Q (2 358 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `a9cf7c8` (coordination, `docs/` seulement).
