@@ -598,3 +598,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   complété (« lecture arrêtée après N lignes ») et test « arrêtée après 5001 lignes » : RM8 **détectée**. **K-15** : signature
   proposée ci-dessus (aucun code). MC15-R-5 : non touché (coordination, EC-57).
 - 2026-10-01T08:02Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2211 réussis, 29 ignorés ; e2e 91 réussis, dont `documents-pieces.spec.ts` de L ; chevauchements statiques : aucun).
+- 2026-10-01T08:02Z — **check-overlaps après poussée** sur la tête distante `fca25d1` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
