@@ -7,7 +7,7 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -58,7 +58,11 @@ beforeEach(async () => {
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
 });
-afterEach(() => env.cleanup());
+const TZ0 = process.env.TZ;
+afterEach(() => {
+  env.cleanup();
+  process.env.TZ = TZ0;
+});
 
 async function account(opts: { secret?: string | false } = {}) {
   let a = await app.call('connectors.mailCreate', {
@@ -331,19 +335,21 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
 
   it('MC14-M-1 et M-2 : réponse illisible après le texte → issue inconnue, accord consommé ; refus du rejeu daté ; nouvel accord la minute suivante', async () => {
     clockAt = '2026-10-01T10:15:20.000Z';
+    // Heure du poste, comme le reste de l'écran (MC15-M-4) : poste réglé sur Paris (UTC+2 le 1er octobre).
+    process.env.TZ = 'Europe/Paris';
     const a = await account();
     const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Illisible', body: 'Texte.' };
     const preview = await app.call('connectors.mailPreviewSend', input);
     // Le serveur remet le message puis répond `bonjour` (code 0) : ce n'est pas un refus 4yz/5yz.
     mail.mode = { replyAfterData: 'bonjour' };
     const e = await app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true }).catch((x: Error) => x);
-    expect((e as Error).message).toMatch(/^Issue inconnue : [\s\S]*réponse inattendue du serveur SMTP \(0 /);
+    expect((e as Error).message).toMatch(/^Issue inconnue : [\s\S]*réponse inattendue du serveur SMTP \(0 « bonjour »\)/);
     expect((e as Error).message).not.toMatch(/Rien n’a été (modifié|envoyé)|refusé par le serveur/);
     expect(mail.received).toHaveLength(1);
     expect((await app.call('connectors.mailSends', { id: a.id }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Issue inconnue/) });
     mail.mode = {};
     // Rejeu du même accord : refusé, avec la raison exacte et la durée réelle (minute suivante de l'aperçu).
-    const consumed = /^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*demandez un nouvel accord : revoyez l’aperçu à partir de 10:16 UTC[\s\S]*Rien n’a été envoyé\.$/;
+    const consumed = /^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*demandez un nouvel accord : revoyez l’aperçu à partir de 12:16 \(heure du poste\)[\s\S]*Rien n’a été envoyé\.$/;
     await expect(app.call('connectors.mailSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(consumed) });
     // Nouvel aperçu dans la même minute : même accord, même refus.
     clockAt = '2026-10-01T10:15:55.000Z';
@@ -365,6 +371,69 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     mail.mode = {};
     await expect(app.call('connectors.mailSend', { ...input2, fingerprint: p2.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/^Accord déjà consommé/) });
     expect(mail.received).toHaveLength(3);
+  });
+
+  it('MC15-M-1 : code de réponse lu strictement (illisible, mal formé, codes mêlés, 354) → issue inconnue, accord consommé, ligne citée telle quelle', async () => {
+    const a = await account();
+    const cases: [string, RegExp][] = [
+      ['4e2 bonjour', /\(0 « 4e2 bonjour »\)/],
+      ['5e2', /\(0 « 5e2 »\)/],
+      ['450bonjour', /\(0 « 450bonjour »\)/],
+      ['4501 x', /\(0 « 4501 x »\)/],
+      ['250-OK\r\n550 non', /\(0 « OK »\)/],
+      ['354 encore', /\(354 « encore »\)/],
+    ];
+    for (const [i, [reply, quoted]] of cases.entries()) {
+      const input = { id: a.id, to: ['bob@exemple.test'], subject: `Mal formé ${i}`, body: 'Texte.' };
+      const p = await app.call('connectors.mailPreviewSend', input);
+      mail.mode = { replyAfterData: reply };
+      const e = await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }).catch((x: Error) => x);
+      expect((e as Error).message, reply).toMatch(/^Issue inconnue : [\s\S]*réponse inattendue du serveur SMTP/);
+      expect((e as Error).message, reply).toMatch(quoted);
+      expect((e as Error).message, reply).not.toMatch(/refusé|Rien n’a été/);
+      mail.mode = {};
+      await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }), reply).rejects.toMatchObject({ message: expect.stringMatching(/^Accord déjà consommé/) });
+      expect(mail.received, reply).toHaveLength(i + 1);
+    }
+    // Un vrai refus multiligne au code constant reste un refus : accord libéré.
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Refus multiligne', body: 'Texte.' };
+    const p = await app.call('connectors.mailPreviewSend', input);
+    mail.mode = { replyAfterData: '550-5.7.1 premier\r\n550 5.7.1 second' };
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/refusé par le serveur SMTP \(550 « 5\.7\.1 premier »\)\. Rien n’a été envoyé\./) });
+    mail.mode = {};
+    await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true });
+  });
+
+  it('MC15-M-3 : après un redémarrage dans la même minute, la trace en base refuse le rejeu avec le même texte', async () => {
+    clockAt = '2026-10-01T10:15:20.000Z';
+    process.env.TZ = 'Europe/Paris';
+    const a = await account();
+    const unknown = { id: a.id, to: ['bob@exemple.test'], subject: 'Avant redémarrage', body: 'Texte.' };
+    const sent = { id: a.id, to: ['bob@exemple.test'], subject: 'Envoyé avant redémarrage', body: 'Texte.' };
+    const pu = await app.call('connectors.mailPreviewSend', unknown);
+    const ps = await app.call('connectors.mailPreviewSend', sent);
+    mail.mode = { cutAfterData: true };
+    await expect(app.call('connectors.mailSend', { ...unknown, fingerprint: pu.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/^Issue inconnue/) });
+    mail.mode = {};
+    await app.call('connectors.mailSend', { ...sent, fingerprint: ps.fingerprint, consent: true });
+    // Nouveau processus : modules rechargés (réservation en mémoire vide), même réglages et même espace de travail.
+    app.dispose();
+    vi.resetModules();
+    const fresh = (await import('../helpers/backend')).testEnv();
+    const app2 = fresh.makeApp({ settingsDir: env.settingsDir, defaultWorkspacesDir: env.workspacesDir, clock: () => new Date(clockAt ?? Date.now()) });
+    try {
+      await app2.call('workspace.open', { directory: wsDir });
+      clockAt = '2026-10-01T10:15:50.000Z';
+      await expect(app2.call('connectors.mailSend', { ...unknown, fingerprint: pu.fingerprint, consent: true })).rejects.toMatchObject({
+        message: expect.stringMatching(/^Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue[\s\S]*à partir de 12:16 \(heure du poste\)/),
+      });
+      await expect(app2.call('connectors.mailSend', { ...sent, fingerprint: ps.fingerprint, consent: true })).rejects.toMatchObject({
+        message: expect.stringMatching(/^Ce message vient d’être envoyé avec cet accord[\s\S]*à partir de 12:16 \(heure du poste\)\. Rien n’a été envoyé\.$/),
+      });
+      expect(mail.received).toHaveLength(2);
+    } finally {
+      fresh.cleanup();
+    }
   });
 
   it('MC12-M-1 : envoi réel vers un serveur SMTP qui n’annonce pas STARTTLS → refus, ni identification ni message', async () => {

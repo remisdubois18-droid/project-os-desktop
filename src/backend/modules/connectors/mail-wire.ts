@@ -388,12 +388,26 @@ export async function imapProbe(s: MailServer, password: string, mailbox: string
 
 /* ------------------------------------------------------------------------------------------------ SMTP */
 
+/**
+ * Réponse SMTP lue strictement (MC15-M-1) : chaque ligne commence par trois chiffres suivis d'une espace, d'un tiret
+ * (ligne non finale) ou de la fin de ligne. Une ligne mal formée (`4e2 …`, `450bonjour`, `4501 x`) ou des codes
+ * différents d'une ligne à l'autre donnent le code 0 (réponse illisible) ; la ligne mal formée est citée telle quelle.
+ */
 async function smtpReply(w: Wire): Promise<{ code: number; lines: string[] }> {
   const lines: string[] = [];
+  let code: number | null = null;
+  let mixed = false;
   for (;;) {
     const l = await w.line();
+    const m = /^(\d{3})([ -]|$)/.exec(l);
+    if (!m) {
+      lines.push(l.slice(0, 160));
+      return { code: 0, lines };
+    }
     lines.push(l.slice(4));
-    if (!/^\d{3}-/.test(l)) return { code: Number(l.slice(0, 3)) || 0, lines };
+    if (code !== null && Number(m[1]) !== code) mixed = true;
+    code = Number(m[1]);
+    if (m[2] !== '-') return { code: mixed ? 0 : code, lines };
   }
 }
 
