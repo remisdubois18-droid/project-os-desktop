@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `5a1d5a5`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -41,10 +41,11 @@ Lors des synchronisations suivantes, l’analyse présente :
 
 Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ». Un tableur d’échange
 de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes lues), est refusé avec un message ; un
-classeur est coupé avant l’analyse. Depuis le moment C MC20, un classeur dont la fin n’est faite que de lignes
-vides est lu comme complet. **Limite** (`STATUS.md`, UC-39, MC20-M-1) : toute écriture dans un tel classeur est
-refusée, même s’il est petit (lu, mais il ne se synchronise pas), et ce refus est présenté comme une erreur, sans plan
-ni historique (MC20-M-2).
+classeur est coupé avant l’analyse. Depuis le moment C MC21, une feuille petite (moins de 8 Mio et de 100 000
+lignes) est lue en entier et réécrite fidèlement, même mise en forme bien au-delà de ses données ; au-delà, le refus
+est présenté dans le plan, le fichier reste intact et le refus est inscrit à l’historique. **Limite** (`STATUS.md`,
+UC-39, MC21-M-1) : une feuille dont les lignes mises en forme ne portent qu’une cellule lointaine est refusée (plus de
+2 000 000 de cellules).
 
 Si l’écriture échoue, **rien n’est modifié** et le message le dit ; relancez l’analyse.
 
