@@ -70,8 +70,13 @@ export function writeExportFile(target: ExportTarget, content: Uint8Array | stri
   const exists = existsSync(target.path);
   if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
   const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
-  if (target.replacing) writeFileAtomic(target.path, bytes, { failure });
-  else {
+  if (target.replacing) {
+    // Temporaire propre à l'appel (MC18-L-8) : un fichier de la personne nommé `<cible>.project-os-tmp` n'est jamais
+    // supprimé ni réutilisé.
+    const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+    writeFileAtomic(temp, bytes, { failure });
+    replaceWithTemp(temp, target.path, failure);
+  } else {
     // Création seule (R-7) : temporaire propre à l'appel, puis publication sans jamais remplacer un fichier apparu
     // entre-temps (`publishWithoutReplace` : `CONFLICT`).
     const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
@@ -98,17 +103,26 @@ export async function copyExportFile(source: string, target: ExportTarget, failu
   }
   const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
   const r = await copyFileAtomic(source, temp, { failure });
+  return { path: target.path, replaced: replaceWithTemp(temp, target.path, failure), ...r };
+}
+
+/**
+ * Remplacement confirmé par un temporaire écrit et synchronisé du même dossier : fichier protégé en écriture jamais
+ * remplacé (`CONFLICT`), droits du fichier remplacé gardés, puis renommage ; le temporaire est retiré en cas d'échec.
+ * Rend vrai si un fichier a été remplacé.
+ */
+function replaceWithTemp(temp: string, target: string, failure: string): boolean {
   try {
-    if (existsSync(target.path)) {
-      const mode = statSync(target.path).mode;
+    const replaced = existsSync(target);
+    if (replaced) {
+      const mode = statSync(target).mode;
       if ((mode & 0o200) === 0) {
-        throw new PosError('CONFLICT', 'Le fichier est protégé en écriture : rien n’a été remplacé. Retirez la protection puis recommencez.', { target: target.path });
+        throw new PosError('CONFLICT', 'Le fichier est protégé en écriture : rien n’a été remplacé. Retirez la protection puis recommencez.', { target });
       }
       chmodSync(temp, mode & 0o777);
     }
-    const replaced = existsSync(target.path);
-    renameSync(temp, target.path);
-    return { path: target.path, replaced, ...r };
+    renameSync(temp, target);
+    return replaced;
   } catch (e) {
     rmSync(temp, { force: true });
     if (PosError.is(e)) throw e;
