@@ -357,3 +357,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   redirigés) : `npm run check` terminé à 21:34Z : vert (2 373 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à
   21:39Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 21:39Z : 0 bloquant. Disponible.
   **Reste** : recette Windows (coffre disponible : champ de l'étape 5, enregistrement du jeton, inscription).
+- 2026-10-01T22:32Z : **LIV-20261001-2225-P reçu** (déclencheur à 22:23:23Z) ; assemblage `2ffbfbfc` fusionné (avance
+  rapide, 22:23Z). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache`
+  redirigés) : `npm run check` terminé à 22:27Z : vert (2 393 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à
+  22:32Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 22:32Z : 0 bloquant. Disponible.
+  **Reste** : recette Windows (coffre disponible).
