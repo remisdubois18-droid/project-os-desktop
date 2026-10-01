@@ -7,7 +7,9 @@
  * Écrit : nom et titre ; tâches (UID, N°, nom, niveau et numéro hiérarchiques, WBS, début, fin, durée, jalon,
  * récapitulative, % achevé, notes, prédécesseurs avec leur type) ; ressources (UID, N°, nom, initiales, groupe, adresse) ;
  * affectations (par le nom des ressources de chaque tâche). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
- * (les dates lues n'ont pas d'heure) ; UID non numériques ou en double renumérotés.
+ * (les dates lues n'ont pas d'heure) ; UID non numériques, nuls ou en double (dès le second) renumérotés, un lien
+ * vers un UID en double visant sa première occurrence ; éléments dans l'ordre du schéma (`WBS` avant `OutlineNumber`).
+ * Non écrit : les décalages des liens (`1FS+2d` en MPX ; absents du modèle de R) — limite écrite (MC17-L-5).
  */
 import type { MpxProject } from '../imports/mpx';
 import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
@@ -17,23 +19,27 @@ const NS = 'http://schemas.microsoft.com/project';
 /** Types de lien du format (valeurs 0 à 3), comme la lecture de R. */
 const LINK_TYPES = ['FF', 'FS', 'SF', 'SS'];
 
-/** UID numériques et uniques (renumérotés sinon, à partir du plus grand + 1) ; table ancien → nouveau. */
-function numericUids(uids: readonly string[]): Map<string, string> {
+/**
+ * UID numériques et uniques, par élément : un UID non numérique, nul, ou déjà pris (doublon, dès le second) est
+ * renuméroté à partir du plus grand + 1 (MC17-L-5) ; `first` : UID d'origine → UID écrit de sa **première** occurrence
+ * (cible des liens qui le citent).
+ */
+function numericUids(uids: readonly string[]): { byIndex: string[]; first: Map<string, string> } {
   const used = new Set<string>();
-  const out = new Map<string, string>();
+  const first = new Map<string, string>();
   let next = Math.max(0, ...uids.filter((u) => /^\d{1,9}$/.test(u)).map(Number)) + 1;
-  for (const u of uids) {
-    if (out.has(u)) continue;
-    if (/^\d{1,9}$/.test(u) && u !== '0' && !used.has(String(Number(u)))) {
-      out.set(u, String(Number(u)));
-      used.add(String(Number(u)));
-    } else {
+  const byIndex = uids.map((u) => {
+    let id: string;
+    if (/^\d{1,9}$/.test(u) && Number(u) !== 0 && !used.has(String(Number(u)))) id = String(Number(u));
+    else {
       while (used.has(String(next))) next++;
-      out.set(u, String(next));
-      used.add(String(next++));
+      id = String(next++);
     }
-  }
-  return out;
+    used.add(id);
+    if (!first.has(u)) first.set(u, id);
+    return id;
+  });
+  return { byIndex, first };
 }
 
 /** Numéro du type de lien ; type inconnu : fin → début (FS), comme la lecture de R. */
@@ -51,17 +57,20 @@ function hours(h: number): string {
 export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'>): string {
   const taskUid = numericUids(p.tasks.map((t) => t.uid));
   const resUid = numericUids(p.resources.map((r) => r.uid));
+  const taskUidAt = (k: number) => taskUid.byIndex[k]!;
   const resByName = new Map<string, string>();
-  for (const r of p.resources) if (r.name && !resByName.has(r.name)) resByName.set(r.name, resUid.get(r.uid)!);
+  p.resources.forEach((r, k) => {
+    if (r.name && !resByName.has(r.name)) resByName.set(r.name, resUid.byIndex[k]!);
+  });
   const el = (name: string, value: string | number | null | undefined) => (value === null || value === undefined || value === '' ? '' : `<${name}>${escapeXml(String(value))}</${name}>`);
-  const tasks = p.tasks.map((t) => {
+  const tasks = p.tasks.map((t, k) => {
     const links = t.predecessors
-      .filter((l) => taskUid.has(l.uid))
-      .map((l) => `<PredecessorLink><PredecessorUID>${taskUid.get(l.uid)}</PredecessorUID><Type>${linkType(l.type)}</Type></PredecessorLink>`)
+      .filter((l) => taskUid.first.has(l.uid))
+      .map((l) => `<PredecessorLink><PredecessorUID>${taskUid.first.get(l.uid)}</PredecessorUID><Type>${linkType(l.type)}</Type></PredecessorLink>`)
       .join('');
     return (
       '<Task>' +
-      el('UID', taskUid.get(t.uid)) + el('ID', t.id) + el('Name', t.name) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) + el('WBS', t.wbs) +
+      el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +
       el('Start', t.start ? `${t.start}T08:00:00` : null) + el('Finish', t.finish ? `${t.finish}T17:00:00` : null) +
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) + el('Notes', t.notes) +
@@ -69,13 +78,13 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'res
     );
   });
   const resources = p.resources.map(
-    (r) => '<Resource>' + el('UID', resUid.get(r.uid)) + el('ID', r.id) + el('Name', r.name) + el('Initials', r.initials) + el('Group', r.group) + el('EmailAddress', r.email) + '</Resource>',
+    (r, k) => '<Resource>' + el('UID', resUid.byIndex[k]) + el('ID', r.id) + el('Name', r.name) + el('Initials', r.initials) + el('Group', r.group) + el('EmailAddress', r.email) + '</Resource>',
   );
   let n = 0;
-  const assignments = p.tasks.flatMap((t) =>
+  const assignments = p.tasks.flatMap((t, k) =>
     [...new Set(t.resourceNames)]
       .filter((name) => resByName.has(name))
-      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUid.get(t.uid)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID></Assignment>`),
+      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUidAt(k)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID></Assignment>`),
   );
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
