@@ -2,9 +2,14 @@
 
 Rédigée par le chantier L le 2026-10-01, pour relecture par un relecteur indépendant au moment C qui les intègre.
 **Rectifiée le 2026-10-01 (revue MC20-L, constats MC20-L-1, L-2, L-7)** : propriétés réelles des fichiers, société,
-chemins de gabarits Visio, décompte. **État : en attente de la décision du propriétaire (question R-45)** ; le commit
-qui reprend les fichiers (`2220019`) reste sur la branche de L, non intégré ; un retrait se fera par un nouveau commit. Conditions de R-44 : provenance exacte, licence vérifiée fichier par fichier, aucun fichier
-sans licence claire, fichiers intacts avec leur mention, essais seulement (jamais l'installateur), aucune donnée réelle.
+chemins de gabarits Visio, décompte. **État : fichiers acceptés tels quels par le propriétaire (décision R-45, option (a), 2026-10-01 vers 18:50Z,
+`docs/coordination/reponses/REP-20261001-1850-R-45.md`)** : licence MPL 2.0 tirée de la déclaration du projet ;
+modèles et gabarits Microsoft et propriétés (nom du contributeur, société, date) gardés, fichiers intacts ; conditions de
+R-44 toujours en vigueur (essais seulement, mention de licence et de provenance à côté, revue exacte).
+Complétée au tour suivant (revue MC21-L, constat MC21-L-1) : traces exactes de Microsoft dans les trois fichiers.
+Conditions de R-44 : provenance exacte, licence vérifiée fichier par fichier, aucun fichier sans licence claire,
+fichiers intacts avec leur mention, essais seulement (jamais l'installateur), aucune donnée réelle (les propriétés
+réelles des trois fichiers ont été acceptées par R-45).
 
 ## Projets examinés
 
@@ -29,15 +34,23 @@ pas) :
 
 | Fichier | Propriétés | Autres traces |
 |---|---|---|
-| `Visio5TextFieldsWithUnits.vsd` | auteur « kosiorek » | fragments d'un chemin d'installation de Visio dans le flux `VisioDocument` (`C:\Progr…(x86)\V…isio\Sol…utions\…`) : fichier fait à partir d'un gabarit livré avec Microsoft Visio [à confirmer] |
-| `Visio6TextFieldsWithUnits.vsd` | auteur « kosiorek » | fragments d'un chemin de Visio (`C:\V…isio6\So…lutions\`) : gabarit livré avec Microsoft Visio [à confirmer] |
-| `Visio11TextFieldsWithUnits.vsd` | auteur et dernier auteur « Bartosz Kosiorek » ; société « TomTom » ; application « Microsoft Visio » ; dernier enregistrement 2019-07-11T05:13:43Z | — |
+| `Visio5TextFieldsWithUnits.vsd` | auteur « kosiorek » | gabarit `C:\Program Files (x86)\Visio\Solutions\Forms and Charts\Forms Shapes.VSS` (flux `VisioDocument`, compressé) : gabarit livré avec Microsoft Visio |
+| `Visio6TextFieldsWithUnits.vsd` | auteur « kosiorek » | gabarit `C:\Visio6\Solutions\Forms and Charts\Forms Shapes.VSS` (flux `VisioDocument`, compressé) : gabarit livré avec Microsoft Visio |
+| `Visio11TextFieldsWithUnits.vsd` | auteur et dernier auteur « Bartosz Kosiorek » ; société « TomTom » ; application « Microsoft Visio », version 14.0 (Visio 2010) ; dernier enregistrement 2019-07-11T05:13:43Z ; propriété personnalisée `_TemplateID` « TC010497201033 » (identifiant d'un modèle Microsoft Office, langue 1033) | gabarits `C:\Program Files (x86)\Microsoft Office\Office14\visio content\1033\BASFLO_M.VSS` et `…\1033\XFUNC_M.VSS` (flux `VisioDocument`, compressé) : gabarits livrés avec Microsoft Visio 2010 |
 
-Conséquences, à trancher par le propriétaire (R-45) : (1) **condition 4 de R-44** : ces propriétés sont des données
+Méthode de lecture (rectifiée, MC21-L-1) : propriétés des flux OLE `SummaryInformation` et `DocumentSummaryInformation`
+(deux jeux, dont les propriétés personnalisées) ; chemins lus après décompression (LZ77, tampon de 4 096 octets, comme
+libvisio) du flux `VisioDocument`, où ils ne paraissent sinon qu'en fragments ; outil de lecture employé hors du dépôt
+(`olefile`, bibliothèque Python sous licence BSD, installée dans le bloc-notes de la session, jamais une dépendance de
+Project OS), recoupé par le lecteur `core/documents/cfb.ts` pour les propriétés. Chaque trace ci-dessus a été relue
+dans les fichiers eux-mêmes ; aucune n'est « à confirmer ».
+
+Conséquences, soumises au propriétaire et tranchées par R-45 (option (a) : fichiers acceptés tels quels) : (1) **condition 4 de R-44** : ces propriétés sont des données
 réelles et personnelles (nom d'un contributeur, nom d'une société), publiques dans le dépôt de libvisio ; les fichiers
 devant rester intacts, elles ne peuvent pas être retirées ; (2) **condition 1** : la société « TomTom » laisse ouverte la
-question de qui détenait les droits sur le fichier `Visio11…` quand il a été fait ; des formes maîtres d'un gabarit de
-Microsoft Visio peuvent être incorporées dans `Visio5…` et `Visio6…` ; la déclaration de licence du contributeur auprès
+question de qui détenait les droits sur le fichier `Visio11…` quand il a été fait ; **les trois fichiers** ont été faits avec des modèles ou des gabarits livrés avec Microsoft Visio (`Forms Shapes.VSS` pour
+`Visio5…` et `Visio6…` ; `BASFLO_M.VSS`, `XFUNC_M.VSS` et le modèle `TC010497201033` pour `Visio11…`) : des formes
+maîtres de Microsoft peuvent y être incorporées ; la déclaration de licence du contributeur auprès
 de The Document Foundation n'a pas été vérifiée d'ici. Faits établis par la revue MC20-L-1 : les sources de
 `src/test/` portent l'en-tête MPL, pas les données ; le passage du projet à la seule MPL 2.0 (2014, accord de tous les
 contributeurs) est antérieur aux fichiers (2019, 2024).
