@@ -114,7 +114,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Bloc-notes — formats d’échange à évaluer | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Bloc-notes — lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; formats d’échange à évaluer | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
 
 ## Publication (produit à part)
 
@@ -551,14 +551,14 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 - Prévisualiser : couvert F1 — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.mpp` binaire : à faire (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
+- Limite : `.mpp` binaire : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) (enregistrer en XML depuis l’outil de planification) ; export en XML de projet : à faire. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 
 - Importer : couvert F1 — diagramme Visio `.vsdx` importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:import`)
 - Prévisualiser : couvert F1 — texte des formes de chaque page — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:vsdx:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.vsd` (binaire) : texte à faire ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.
+- Limite : `.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.
 
 ### Publication (.pub) — Documents
 
@@ -568,4 +568,4 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
 - Limite : Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.
-- Limite : Aucun fichier Publisher réel n’est disponible pour l’essai : ouverture par LibreOffice Draw non vérifiée (recette).
+- Limite : Lecture non prouvée faute d’échantillon : aucun fichier Publisher réel n’est disponible pour l’essai, ouverture par LibreOffice Draw non vérifiée (recette ; L-13 ; question de licence posée au propriétaire, R-44).
