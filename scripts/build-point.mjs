@@ -27,7 +27,10 @@ const refuse = (why) => {
 // Nom sûr : un seul segment, caractères simples, ni « . » ni « .. », au plus 255 octets (MC16-O-6), aucun séparateur
 // (barre oblique ni antislash, quel que soit le système : MC16-O-4).
 const SAFE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
-const safeName = (n) => SAFE.test(n) && Buffer.byteLength(n) <= 255;
+// Noms que Windows normalise ou réserve (MC17-O-4) : point final, nom fait de points, noms de périphériques avec ou
+// sans extension.
+const WINDOWS_UNSAFE = /(^\.+$)|(\.$)|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+const safeName = (n) => SAFE.test(n) && !WINDOWS_UNSAFE.test(n) && Buffer.byteLength(n) <= 255;
 const kind = (p) => {
   try {
     const st = lstatSync(p);
@@ -54,6 +57,8 @@ if (m) {
   if (distKind === 'absent') mkdirSync(join(repo, 'dist'));
   if (realpathSync.native(join(repo, 'dist')) !== join(repo, 'dist')) refuse('dist doit être un vrai dossier du dépôt');
   target = join(repo, 'dist', m[1]);
+  // Seconde garde, indépendante de l'expression des noms (MC17-O-1) : enfant direct de dist.
+  if (dirname(target) !== join(repo, 'dist') || basename(target) !== m[1]) refuse('la cible doit être un dossier directement sous dist/');
   const k = kind(target);
   if (k === 'link' || k === 'other') refuse('la cible doit être un vrai dossier, jamais un lien ni un fichier');
 } else {
@@ -74,6 +79,9 @@ if (m) {
   target = join(parent, name);
   if (kind(target) !== 'absent') refuse('hors de dist/, la cible doit être absente (rien n’est supprimé hors du dépôt)');
 }
+
+// Troisième garde, commune aux deux règles (MC17-O-1) : jamais le dépôt ni un dossier qui le contient.
+if (within(target, repo)) refuse('la cible ne peut pas être le dépôt ni un dossier qui le contient');
 
 // Action sur le chemin contrôlé (MC14-O-1) ; le chemin réellement écrit est affiché (MC16-O-4).
 rmSync(target, { recursive: true, force: true });

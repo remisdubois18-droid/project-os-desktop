@@ -217,6 +217,16 @@ Format du protocole `docs/coordination/README.md`.
   message). MC16-O-5 : recette Windows (point 10). Vérifié à 10:08Z (`date -u`) sur `79f6d36` + O, depuis un clone
   placé sous `/tmp` : `npm run verify` **vert** (198 fichiers, 2 227 réussis, 29 ignorés ; e2e 91 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 11:47Z : **LIV-20261001-1200-O reçu** (MC16 intégré dans `6221106`, levée sous réserves). Fusion de
+  `6221106`. Traités : MC17-O-1 (deux gardes indépendantes de l'expression des noms : cible enfant direct de `dist`, et
+  jamais une cible égale au dépôt ou qui le contient, dans les deux règles ; **tous** les essais du test se font dans des
+  dépôts factices sous un dossier temporaire, jamais avec le dépôt réel comme dossier courant), MC17-O-3 (plus aucune
+  trace possible dans le dépôt réel : il n'est jamais la cible), MC17-O-2 (tests des deux règles de fermeture : cible
+  hors du dossier temporaire, dossier temporaire qui contient le dépôt), MC17-O-4 (noms à point final, faits de points
+  ou réservés sous Windows refusés ; point 10 de la recette Windows complété), MC17-O-5 (`realpathSync.native` dans le
+  test). Vérifié à 12:00Z (`date -u`) sur `6221106` + O, depuis un clone placé sous `/tmp` : `npm run verify` **vert**
+  (202 fichiers, 2 268 réussis, 30 ignorés ; e2e 93 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
@@ -295,5 +305,8 @@ intégré (`c893e7b`).
    (`%LOCALAPPDATA%`, demande à la coordination : le dossier des réglages est fixé par `main.ts`) ou retrait après le
    premier démarrage réussi. L'événement « sauvegarde créée » inscrit ce chemin complet dans l'historique (comportement
    général de `backup.create`) ;
-10. `scripts/build-point.mjs` (MC15-O-2, non exécutable sous Linux) : avec un dépôt sous `%TEMP%` et une cible tapée
-   avec un nom court ou une autre casse (`C:\Users\<court>~1\…\Temp\<dépôt>\autre`), sortie 64 attendue.
+10. `scripts/build-point.mjs` (MC15-O-2, MC16-O-5, MC17-O-4, MC17-O-5 ; non exécutable sous Linux) : avec un dépôt sous
+   `%TEMP%` et une cible tapée avec un nom court ou une autre casse (`C:\Users\<court>~1\…\Temp\<dépôt>\autre`),
+   sortie 64 attendue ; `dist/x.`, `dist/NUL`, `dist/COM1.txt` : 64 ; `%TEMP%\fichier\x` (fichier existant) : 64 ;
+   `%TEMP%\neuf` : 0, message « Point construit : » avec le chemin long (sans `~1`) ; le test `point-package.test.ts`
+   passe avec un `%TEMP%` en nom court.
