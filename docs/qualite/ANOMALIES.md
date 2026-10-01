@@ -266,6 +266,10 @@ inexact).
     retiré (« theirs ») ; l'objet de A est **signalé** sur B avec le seul choix « prendre acte » (« rejoindre de nouveau
     l'espace le fait venir »). État final : A a son objet, **B n'en a aucun**. Attendu non atteint : un seul objet, le
     même sur les deux postes, ou un choix qui réaligne. Marque conservée.
+  - **T3e, rejeu du 2026-10-01 sur `6221106` (LK12, MC17-Q-4)** : même état final (A a son objet, B aucun ; seul « prendre acte »
+    offert pour l'objet de A). Le compte rendu de synchronisation de B ajoute désormais, à chaque synchronisation :
+    « 1 objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n'y sont pas appliquées ; rejoindre de
+    nouveau l'espace les fait venir). ». L'écart est donc dit, mais aucun choix ne réaligne : marque conservée.
 
 ## QA-11 — Refus pour droit retiré présenté comme « proposition déjà décidée » (UC-36, UC-42)
 
@@ -285,3 +289,28 @@ inexact).
   tests/qualite/avec-trousseau.sh propositions -g QA-11`).
 - **Responsable selon le registre** : `UC42.conflits-c4` → K (`authority.ts`, message de refus).
 - **Gravité** : mineure (refus correct, rien d'appliqué ni de perdu ; message et code faux, qui orientent mal la personne).
+- **Clôture (2026-10-01, assemblage `6221106`, correction de K LK12)** : test « QA-11 garde … » réussi : refus `FORBIDDEN`, aucun
+  message de « décision déjà prise », proposition « pending » sur A. Marque retirée ; garde conservée.
+
+## QA-12 — Transition devenue impossible au point, acceptée hors ligne : conflit sans objet ni valeurs, « Garder celle du point » ne réaligne rien (UC-14, UC-34, UC-42)
+
+- **Déjà connue** : réserve MC17-K-1 de la revue `revues/2026-10-01-moment-C-MC17-K.md` (essai TB1b, workflow modifié par
+  SQL au point). Inscrite ici avec un scénario réaliste dans l'application : une **migration de méthode** reçue par le
+  point avant l'acceptation hors ligne.
+- **Commit testé** : `6221106` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : méthode « qualite.tb » 1.0.0 (copie de la méthode simple : toutes les transitions des actions permises) ;
+  espace d'équipe, projet sur 1.0.0 ; X créée sur A, synchronisée ; B (Lou) propose le passage de X à « En cours »,
+  synchronise ; A reçoit. A importe la version 1.1.0 (actions : seules « À faire » → « Annulée » et retour), **migre le
+  projet** (`projects.migrate`), synchronise. B, hors ligne (encore en 1.0.0), **accepte** la proposition, puis
+  synchronise ; tout conflit ouvert sur B est arbitré « Garder celle du point » ; synchronisations B, A.
+- **Attendu** : le refus du point est présenté sur l'objet X avec ses valeurs (« En cours » ici, « À faire » au point) ;
+  « Garder celle du point » remet X à « À faire » et la proposition dans l'état du point.
+- **Obtenu** : B : « 1 refusée(s) par le point, 2 reçue(s) et appliquée(s) » ; conflit `transition-invalid`, message « Le
+  passage de « À faire » à « En cours » n'est pas prévu par le workflow. », **`entityId` = identifiant de la
+  proposition** (pas de X), champ `state` avec `mine: null`, `theirs: null`. Après « Garder celle du point » : 0 conflit
+  ouvert ; **X « en_cours » sur B, « a_faire » sur A ; proposition « accepted » sur B, « pending » sur A**.
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, test « QA-12 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-12`).
+- **Responsable selon le registre** : `UC42.conflits-c4` → K (`authority.ts`, `conflictOfRefusal`).
+- **Gravité** : majeure (après un arbitrage annoncé comme réalignant, objet et proposition restent différents entre les
+  postes, sans avertissement hormis le journal de synchronisation).
