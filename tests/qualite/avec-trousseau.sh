@@ -24,8 +24,14 @@ fi
 # Mot de passe fixe d'un trousseau jetable, propre à cette session D-Bus et au dossier temporaire (aucun secret réel).
 eval "$(printf 'trousseau-de-test-jetable\n' | gnome-keyring-daemon --unlock --components=secrets)"
 export GNOME_KEYRING_CONTROL
-# Collection par défaut créée avant le lancement (sinon le trousseau demande une confirmation graphique).
-printf 'init' | secret-tool store --label=project-os-essai-q application pos-qualite
+# Collection par défaut créée avant le lancement (sinon le trousseau demande une confirmation graphique). Le démon peut
+# ne pas encore répondre sur D-Bus : jusqu'à 10 essais à 1 s d'intervalle (MC21-Q-3).
+essai=0
+until printf 'init' | secret-tool store --label=project-os-essai-q application pos-qualite 2>/dev/null; do
+  essai=$((essai + 1))
+  if [ "$essai" -ge 10 ]; then echo "Trousseau injoignable après 10 essais." >&2; exit 1; fi
+  sleep 1
+done
 # Chromium choisit libsecret d'après le bureau déclaré.
 export XDG_CURRENT_DESKTOP=GNOME
 node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts "$@"

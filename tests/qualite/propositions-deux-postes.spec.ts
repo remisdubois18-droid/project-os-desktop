@@ -371,7 +371,7 @@ test('QA-12a garde : transition devenue impossible au point : l’état de X con
   await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
     const etat = await transitionDevenueImpossible(e);
     // Texte exact de l'écart (MC19-Q-2) : chaque compte rendu suivant de B le dit, tant que X diffère du point.
-    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/1 objet\(s\) au statut différent de celui du point \(conflit pris en acte, statut non réalignable ici\)\./);
+    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/\b1 objet\(s\) au statut différent de celui du point \(conflit pris en acte, statut non réalignable ici\)[.,]/); // nombre borné (MC21-Q-1), partie suivie de « . » ou « , » (MC21-Q-2)
   });
 });
 
