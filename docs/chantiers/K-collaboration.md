@@ -403,6 +403,40 @@ des responsables, en lecture seule.
 - Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
 - Peut continuer : tout le reste.
 
+### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (dispatcher, `src/backend/api/**`, et `ReplicationDeclaration`/`ReplayRequest` dans `src/backend/modules/types.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pouvez-vous ajouter à `ReplayRequest` un champ facultatif `actorId` (auteur inscrit à l'historique,
+  par défaut `accountId`), le contrôle d'accès restant fait sur `accountId` ? Le réalignement sans droit d'écriture
+  (« garder celle du point », MC12-K-3) inscrirait alors l'identifiant du compte qui arbitre, et non celui du compte
+  emprunté pour le seul contrôle d'accès (MC14-K-4). »
+- Contexte : aujourd'hui `actor = { id: accountId, name: accountName }` (`dispatcher.ts`) ; K écrit déjà le nom du compte
+  qui arbitre avec la mention « réalignement sur le point (sans droit d'écriture) » (MC13-K-3), mais l'`actor_id` reste
+  celui du compte emprunté.
+- Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
+  n'offrir que « prendre acte ».
+- Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+
+### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (et R, responsable des propositions)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Une acceptation (ou un rejet) reçue du point que ce poste ne peut pas rejouer (proposition
+  périmée ici) doit être enregistrée telle que le point l'a prise. K l'écrit aujourd'hui directement dans la table
+  `proposals` (statut, auteur, date, opération ; contenu non appliqué, arbitré par un conflit) : choix réversible.
+  Voulez-vous une méthode ou un service du noyau (ex. `recordReplicatedDecision`) que K appellerait à la place ? »
+- Options : (a) méthode du noyau, écrite par R ; (b) écriture directe par K (état actuel, limite écrite).
+- Bloqué : rien. Peut continuer : tout.
+- Réponse en vigueur : aucune
+
 ### K-14 — ADR-K8 révisée (révision 3) : nouvelle revue et ajout de contrat
 
 - Statut : en attente d'une réponse
@@ -1192,7 +1226,18 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
 - **Propositions émises depuis un poste (revue MC13-K-1)** : au point, une `proposals.create` (modification ou
   transition) suit la même référence causale que les écritures directes : si aucune opération d'un autre nœud n'a
   touché l'objet depuis la base du poste (`baseSeq`), sa `baseRev` (révision locale, décalée après un refus ou un
-  arbitrage) est réécrite à la révision du point ; sinon, refus pour révision dépassée, présenté au poste.
+  arbitrage) est réécrite à la révision du point ; sinon, refus pour révision dépassée, inscrit au journal du poste.
+- **Un seul conflit par clé divergente (revue MC14-K-1)** : une clé déjà présentée par un conflit ouvert de même
+  sorte sur le même objet y est rattachée (valeur du point mise à jour) ; à l'arbitrage d'un conflit, ses clés sont
+  retirées des autres conflits ouverts sur l'objet, et un conflit vidé est clos avec le même choix.
+- **Décision d'une proposition (revue MC14-K-2, QA-07 ; sorte `proposal-decision`)** : une acceptation ou un rejet
+  reçu que ce poste ne peut pas rejouer est enregistré tel que le point l'a pris (jamais « en attente », donc jamais
+  rejetable ici) ; un rejet local contraire est remis en attente puis l'acceptation rejouée ; une décision contraire de
+  ce poste est présentée (« prendre acte »). Au point, une acceptation ou un rejet d'une proposition déjà décidée en
+  sens contraire est présenté (valeurs acceptées contre valeurs du point, ou écart de décision). Écriture directe de
+  la décision dans `proposals` : choix réversible, à revoir (demande K-15).
+- **Proposition émise refusée pour concurrence réelle (MC14-K-5)** : refus inscrit au journal du poste (« refusée par
+  le point ») ; pas de conflit (la proposition, périmée, se refait).
 - **Acceptation reçue d'une proposition périmée ici (revue MC13-K-2)** : objet modifié sur ce poste depuis la
   réception de la proposition ; l'acceptation reste « reçue non appliquée » mais un conflit est présenté (valeurs du
   point, contenu de la proposition et modifications de l'acceptation, contre valeurs d'ici ; statut pour une
@@ -2632,3 +2677,49 @@ l'a acceptée) : la divergence de valeurs est présentée et arbitrable, pas le 
 réversible, à revoir. Révision locale toujours non recopiée de celle du point (MC12-K-2, accepté à revoir).
 `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de
 contrat ; aucun code de partage avant le contrat unique (K-14 ouverte).
+
+### 2026-10-01T01:30Z — LIV-20261001-0125-K reçu (intégré dans `cde9ca3`, levée sous réserves ; relance LK10 : MC14-K-1 à K-5, QA-07, P-9)
+
+### 2026-10-01T01:45Z — LIV-20261001-0125-K : compte rendu (relance LK10)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC14-K-1 (réserve, régression LK9)** : un seul conflit ouvert par clé divergente d'un objet (`recordConflict` :
+  rattachement à un conflit ouvert de même sorte, valeur du point mise à jour) ; à l'arbitrage, les clés arbitrées sont
+  retirées des autres conflits ouverts sur l'objet, un conflit vidé est clos avec le même choix (`markResolved`). Tests
+  QA07s (un seul conflit), QA07m (« garder la mienne » : A, B et point convergent), doublon antérieur clos avec le même
+  choix, E18c (aucune clé présentée deux fois).
+- **MC14-K-2 = QA-07 (majeure)** : la décision du point est enregistrée sur le poste qui n'a pas pu rejouer
+  l'acceptation (statut « acceptée », jamais « en attente » ni rejetable ; contenu arbitré par le conflit de valeurs) ;
+  rejet local contraire remis en attente puis acceptation rejouée (contenu appliqué), écart présenté (nouvelle sorte
+  `proposal-decision`, « prendre acte ») ; au point, acceptation ou rejet d'une proposition déjà décidée en sens
+  contraire présenté (valeurs, ou écart de décision). Tests : QA07s (statuts A, B, point = « accepted » ; rejet refusé
+  sur B), rejet hors ligne sur B, sens inverse (rejet au point d'abord, acceptation hors ligne sur A).
+  Contrat : `SYNC_CONFLICT_KINDS` + `proposal-decision` (additif, fichier de K) ; `conflictDetailSchema` idem.
+  Choix réversible, à revoir : écriture directe de la décision dans `proposals` (demande **K-15**).
+- **`ConflictsSection.tsx`** : texte nuancé (la valeur de ce poste reste jusqu'à l'arbitrage quand sa modification a été
+  refusée, ou celle du point y est déjà reçue) ; libellés de la décision (« acceptée », « rejetée »).
+- **MC14-K-3** : tests E17b sur l'objet refusé et E17f (transition émise), acceptation avec `overrides`, E15b (compte
+  qui ne lit plus l'objet : message exact, « prendre acte »).
+- **MC14-K-4** : non corrigeable dans les fichiers de K (le rejeu inscrit `accountId` comme auteur) : demande **K-16**
+  (champ `actorId` de `ReplayRequest`) ; le nom inscrit reste celui du compte qui arbitre, avec la mention.
+- **MC14-K-5** : fiche précisée (refus d'une proposition réellement périmée : journal du poste, pas de conflit).
+- **P-9** : `sync.join` : `configure` et `setToken` sont dans le bloc qui complète le message (« l'espace rejoint a été
+  créé et ouvert … mais ce poste n'est pas inscrit ») ; test sans coffre (`sync-move-leave.test.ts`).
+
+**Mutations (LK10, `$SP/mut-lk10.py`)** : 10 sur 10 détectées — conflits non fusionnés, autres conflits non clos à
+l'arbitrage, décision du point non enregistrée, rejet local contraire non rejoué, décision contraire non présentée,
+refus de décision muet au point, `overrides` ignorées (MC14-M5), transition émise exclue (MC14-M3), repli sans
+contrôle de lecture (MC14-M7), P-9 hors du bloc.
+
+**Vérifications** : `check-overlaps --chantier K` (01:35Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` (01:35Z → 01:43Z) :
+**exit 0** ; vitest **194 fichiers réussis, 1 ignoré ; 2200 tests réussis, 29 ignorés** ; Playwright **90 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/backend/sync-server/authority.ts`, `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`,
+`src/core/sync/conflicts.ts`, `src/renderer/features/sync/ConflictsSection.tsx`,
+`tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-move-leave.test.ts`, cette fiche. Aucune migration.
+
+**Reste, limites** : proposition de création acceptée au point et non rejouée ici (rejet local puis échec du rejeu) :
+écart présenté, objet absent de ce poste. K-15, K-16 ouvertes ; K-14 ouverte (aucun code de partage). `GET /v1/ops`
+hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.

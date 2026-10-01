@@ -132,7 +132,12 @@ export interface SyncJournal {
 }
 
 /** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */
-export const SYNC_CONFLICT_KINDS = ['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed'] as const;
+/**
+ * Sortes de conflits. `proposal-decision` (revue MC14-K-2, QA-07) : décision d'une proposition prise au point (acceptée
+ * ou rejetée) contraire à celle de ce poste, ou que ce poste n'a pas pu appliquer ; la décision du point est enregistrée
+ * ici, l'écart est présenté (« prendre acte »).
+ */
+export const SYNC_CONFLICT_KINDS = ['same-field', 'deleted-modified', 'transition-invalid', 'reference', 'project-code', 'document-version', 'right-removed', 'proposal-decision'] as const;
 export type SyncConflictKind = (typeof SYNC_CONFLICT_KINDS)[number];
 
 /**
