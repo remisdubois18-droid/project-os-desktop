@@ -184,7 +184,7 @@
 - Historique des réponses : aucune
 
 ### Q-11 — Anomalie QA-11 : refus pour droit retiré présenté comme décision déjà prise (régression MC16-K-1)
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 79f6d36 — 2026-10-01T10:04Z
@@ -192,6 +192,21 @@
 - Question exacte : « Rattachez-vous QA-11 (docs/qualite/ANOMALIES.md, preuve rejouable dans l'application) à MC16-K-1 de la revue de K, livrée à K ? »
 - Contexte : essai FB1 rejoué à deux postes : code `CONFLICT` et message « Proposition déjà décidée au point… » pour un refus `right-removed`, proposition en attente au point ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-11) ; gravité mineure (proposée).
 - Options : (a) rattacher à MC16-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : LIV-20261001-1200-Q (coordination) : QA-11 = MC16-K-1, corrigée par LK12
+- Travaux : rejouée sur `6221106` le 2026-10-01 : garde réussie, marque retirée, clôturée au registre.
+- Historique des réponses : aucune
+
+### Q-12 — Anomalie QA-12 : transition devenue impossible au point (réserve MC17-K-1), prouvée par une migration de méthode
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 6221106 — 2026-10-01T11:54Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Rattachez-vous QA-12 (docs/qualite/ANOMALIES.md, scénario réaliste : migration de méthode reçue au point avant une acceptation hors ligne) à la réserve MC17-K-1 de K ? »
+- Contexte : conflit `transition-invalid` porté par l'identifiant de la proposition, valeurs nulles ; après « Garder celle du point », X et la proposition restent différents entre A et B ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-12) ; gravité majeure (proposée).
+- Options : (a) rattacher à MC17-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : aucune
@@ -306,3 +321,11 @@
 - 2026-10-01T10:13Z : avant poussée : `npm run verify` vert sur `79f6d36` + travaux de Q (2 227 tests unitaires et d'intégration
   réussis, 29 ignorés ; 91 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q avec
   trousseau : échecs attendus QA-04, QA-10 T3e, QA-11 (échecs réels relus avec `QA_PREUVE=1`) ; le reste réussit.
+- 2026-10-01T11:54Z : **LIV-20261001-1200-Q reçu** (revue MC17-Q : levée). Assemblage `6221106` fusionné. Fait : QA-11 close (garde) ;
+  QA-10 T3e complétée (message LK12 « objet(s) du point absent(s) de ce poste ») ; intitulé de QA-07 corrigé
+  (MC17-Q-2) ; **MPX (MC17-Q-5)** : ce que j'attendais était l'**import** de R (lot R6), joué sur un fichier exigeant
+  (`import-mpx.spec.ts` : « ; », mois/jour/année, séparateur « . », date ambiguë, jalon) : réussi, dates exactes ;
+  **QA-12** (MC17-K-1) reproduite par une migration de méthode, demande Q-12.
+- 2026-10-01T12:03Z : avant poussée : `npm run verify` vert sur `6221106` + travaux de Q (2 268 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 93 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q
+  (propositions, MPX) : échecs attendus QA-10 T3e et QA-12 (relus avec `QA_PREUVE=1`) ; le reste réussit.
