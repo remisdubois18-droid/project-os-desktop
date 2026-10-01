@@ -216,8 +216,11 @@ export interface CsvTable {
 export const TABLE_MAX_COLUMNS = 500;
 export const TABLE_MAX_CELLS = 5_000_000;
 
-/** Nombre lisible dans un message (« 16 001 », « 5 000 000 ») : même écriture pour tous les nombres (MC17-EC58-6). */
-const num = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+/**
+ * Nombre lisible dans un message (« 16 001 », « 5 000 000 ») : espace fine insécable (U+202F) entre les milliers, sans
+ * dépendre des données de langue du moteur ; même écriture pour les refus de l'import (MC17-EC58-6, MC18-COORD-4).
+ */
+export const formatCount = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 
 /**
  * Tableau : première ligne non vide = en-têtes (vides → « Colonne N », doublons numérotés jusqu'à un nom libre),
@@ -251,10 +254,10 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   const rawHeaders = header.cells.map((h) => h.trim());
   while (rawHeaders.length > 1 && rawHeaders[rawHeaders.length - 1] === '') rawHeaders.pop();
   if (rawHeaders.length > TABLE_MAX_COLUMNS) {
-    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${num(rawHeaders.length)} colonnes : la limite est de ${num(TABLE_MAX_COLUMNS)}. Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.`);
+    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${formatCount(rawHeaders.length)} colonnes : la limite est de ${formatCount(TABLE_MAX_COLUMNS)}. Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.`);
   }
   if (rawHeaders.length * rows.length > TABLE_MAX_CELLS) {
-    throw new PosError('VALIDATION', `Le fichier compte ${num(rows.length)} lignes de ${num(rawHeaders.length)} colonnes, soit plus de ${num(TABLE_MAX_CELLS)} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
+    throw new PosError('VALIDATION', `Le fichier compte ${formatCount(rows.length)} lignes de ${formatCount(rawHeaders.length)} colonnes, soit plus de ${formatCount(TABLE_MAX_CELLS)} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
   }
   // Doublons numérotés sans casse jusqu'à un nom libre : « a;a;a (2) » donne « a », « a (2) », « a (2) (2) ».
   const used = new Set<string>();
