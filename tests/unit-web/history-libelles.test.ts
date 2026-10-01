@@ -27,9 +27,11 @@ function recordedActions(): Map<string, string> {
     // Les appels de contrôle d'accès sont retirés avant la lecture (ils emploient aussi `action:`).
     const body = text.replace(/checkServiceWrite\([^)]*\)/g, '');
     for (const m of body.matchAll(/\baction: '([a-z_]+)'/g)) add(m[1]!, file);
-    // Aide du module : premier argument simple ou composé (`r`, `r.id`), appel éventuellement écrit sur plusieurs lignes
-    // (MC26-COORD-11). Restent non lus : action en variable, en ternaire, en 4ᵉ argument ou insérée en SQL.
-    if (rawHelper) for (const m of body.matchAll(/\bthis\.record\(\s*[\w.]+,\s*'([a-z_]+)'/g)) add(m[1]!, file);
+    // Aide du module : premier argument simple, composé ou appel sans virgule (`r`, `r.id`, `this.row(id)`), appel
+    // éventuellement écrit sur plusieurs lignes (MC26-COORD-11, -13). Restent non lus : action en variable, en ternaire,
+    // en 4ᵉ argument, insérée en SQL, ou premier argument qui contient une virgule ; nouveau préfixe de module sans
+    // libellé de module non signalé.
+    if (rawHelper) for (const m of body.matchAll(/\bthis\.record\(\s*[\w.]+(?:\([^(),]*\))?,\s*'([a-z_]+)'/g)) add(m[1]!, file);
   }
   return found;
 }
