@@ -284,3 +284,17 @@
   (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` (21:40Z) : 0 bloquant,
   verdict « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale
   avant la remise.
+- 2026-10-01T22:24Z : **LIV-20261001-2225-S reçu** (relance `54f09de` intégrée dans `2ffbfbf`, revue MC25 levée, lue en
+  entier, suites comprises). Assemblage `2ffbfbf` fusionné ; aucun état UC changé. **Fait** : MC25-S-1 — UC-39
+  (chapitre 12) : limite MC24-M-1 retirée (numéros de lignes qui sautent lus quelle que soit leur écriture interne),
+  limite MC25-M-1 décrite (commentaire interne contenant une balise de ligne, avant la ligne en cause : refus sans
+  perte) ; UC-21 (chapitre 7) : règle de masquage définitive de la relance LK19 de K (élément en clair seulement si le
+  compte lit l'élément ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet ; mêmes
+  éléments masqués dans le portefeuille et l'onglet ; ni statut ni « supprimé » transmis), reste « statut et bouton
+  dans l'onglet » laissé à la coordination ; UC-42 (chapitre 13) : refus du point pour une condition non remplie, qui
+  dit les faits sans rien renvoyer ; MC25-S-2 — commentaire de `verifier-guide.mjs` : « 3 Mio, soit 3 × 1024 × 1024
+  octets », unité confirmée par la coordination (contrôle inchangé) ; référence des états passée à `2ffbfbf`.
+  **Vérifié (22:34Z)** : `npm run verify` code 0 (2393 tests, 34 ignorés ; 95 e2e ; `HOME`, `XDG_*`, `TMPDIR` court
+  `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs`
+  OK (42 états identiques) ; `check-overlaps --chantier S` (22:35Z) : 0 bloquant, verdict « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
