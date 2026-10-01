@@ -25,6 +25,12 @@ import { requireRev } from '../core/errors';
 import { buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
 
 export const MAIL_ENTITY = 'mail_account';
+/**
+ * Accords en cours d'envoi (MC12-M-2) : un accord (empreinte de l'aperçu) est réservé **avant** l'envoi, dans ce
+ * processus ; un second envoi simultané de la même empreinte est refusé. Après l'envoi, la trace `sent` prend le relais.
+ */
+const RESERVED = new Set<string>();
+
 const secretKey = (id: string) => `connectors/mail-${id}`;
 
 type ImapConfig = MailServer & { mailbox: string };
@@ -304,6 +310,16 @@ export class MailService {
   async send(p: { id: string; to: string[]; subject: string; body: string; fingerprint: string; consent: true }): Promise<MailSendTrace> {
     const preview = this.previewSend(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
+    if (RESERVED.has(p.fingerprint)) throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
+    RESERVED.add(p.fingerprint);
+    try {
+      return await this.sendReserved(p, preview);
+    } finally {
+      RESERVED.delete(p.fingerprint);
+    }
+  }
+
+  private async sendReserved(p: { id: string; to: string[]; subject: string; body: string }, preview: MailSendPreview): Promise<MailSendTrace> {
     const r = this.active(p.id);
     const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
     // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
