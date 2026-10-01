@@ -24,11 +24,12 @@ function recordedActions(): Map<string, string> {
   };
   for (const [file, text] of Object.entries(sources)) {
     const rawHelper = RAW_HELPER.test(text);
-    for (const line of text.split('\n')) {
-      if (line.includes('checkServiceWrite')) continue;
-      for (const m of line.matchAll(/\baction: '([a-z_]+)'/g)) add(m[1]!, file);
-      if (rawHelper) for (const m of line.matchAll(/\bthis\.record\(\w+, '([a-z_]+)'/g)) add(m[1]!, file);
-    }
+    // Les appels de contrôle d'accès sont retirés avant la lecture (ils emploient aussi `action:`).
+    const body = text.replace(/checkServiceWrite\([^)]*\)/g, '');
+    for (const m of body.matchAll(/\baction: '([a-z_]+)'/g)) add(m[1]!, file);
+    // Aide du module : premier argument simple ou composé (`r`, `r.id`), appel éventuellement écrit sur plusieurs lignes
+    // (MC26-COORD-11). Restent non lus : action en variable, en ternaire, en 4ᵉ argument ou insérée en SQL.
+    if (rawHelper) for (const m of body.matchAll(/\bthis\.record\(\s*[\w.]+,\s*'([a-z_]+)'/g)) add(m[1]!, file);
   }
   return found;
 }
@@ -59,7 +60,7 @@ describe('libellés d’historique (MC18-R-3)', () => {
   it('toute action inscrite par le backend a un libellé au Journal et dans l’historique du projet', () => {
     const actions = recordedActions();
     expect(actions.size).toBeGreaterThan(20);
-    for (const a of ['reset_from_point', 'role_assigned', 'sent', 'send_failed', 'proposed', 'tested']) expect(actions.has(a), a).toBe(true);
+    for (const a of ['reset_from_point', 'role_assigned', 'sent', 'send_failed', 'proposed', 'tested', 'key_set']) expect(actions.has(a), a).toBe(true);
     const missing = [...actions].filter(([a]) => !JOURNAL_LABELS[a] || actionLabel(event(a)) === a).map(([a, f]) => `${a} (${f})`);
     expect(missing).toEqual([]);
   });
