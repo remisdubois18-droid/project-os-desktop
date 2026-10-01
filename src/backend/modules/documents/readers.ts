@@ -25,7 +25,7 @@ import { attr, elements, innerText, rootElement, type XmlElement } from '../../.
 import { PIECES_FORMATS } from '../../../core/formats/pieces';
 import type { CsvTable } from '../../../core/imports/csv';
 import { decodeBytes } from '../../../core/imports/encoding';
-import { isMpx, parseMpx } from '../../../core/imports/mpx';
+import { isMpx, parseMpx, PLANNING_LIMITS, type PlanningLimits } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import type { FormatDeclaration } from '../../../core/formats/types';
 import { checkNodeBudget, invalidPackage, MAX_DOCUMENT_BYTES, parsePart, readEntries, type Entry } from './package';
@@ -275,10 +275,10 @@ function rowLine(headers: readonly string[], cells: readonly string[], max: numb
 }
 
 /** Paragraphes d'une table de tâches ou de ressources : une ligne par élément, « colonne : valeur » non vides. */
-function tableParagraphs(label: string, table: CsvTable, budget: PlanningBudget, limits: Readonly<PlanningTextLimits>): string[] {
+function tableParagraphs(label: string, table: CsvTable, budget: PlanningBudget, limits: Readonly<PlanningTextLimits>, read = false): string[] {
   const out: string[] = [];
   if (table.headers.length === 0) return out;
-  const title = budget.take(`${label} (${table.rows.length})`, label);
+  const title = budget.take(`${label} (${table.rows.length}${read ? ` lue${table.rows.length > 1 ? 's' : ''}` : ''})`, label);
   if (title === null) return out;
   out.push(title);
   const headers = table.headers.map((h) => clip(h, limits.labelChars));
@@ -305,20 +305,54 @@ export function planningParagraphs(
   tasks: CsvTable,
   resources: CsvTable,
   limits: Readonly<PlanningTextLimits> = PLANNING_TEXT_LIMITS,
+  sourceCuts: readonly string[] = [],
 ): string[] {
   const budget = new PlanningBudget(limits);
   const head = budget.take(`Projet : ${clip(title, limits.labelChars)}`, 'Projet');
-  const out = [...(head === null ? [] : [head]), ...tableParagraphs('Tâches', tasks, budget, limits), ...tableParagraphs('Ressources', resources, budget, limits)];
-  if (budget.cuts.length === 0) return out;
-  const notice = `${PREVIEW_TRUNCATED_PREFIX} (${budget.cuts.join(' ; ')}).`;
+  // Table déjà coupée par la lecture : le compte est celui des lignes lues, pas celui du fichier (MC15-L-1).
+  const read = sourceCuts.length > 0;
+  const out = [
+    ...(head === null ? [] : [head]),
+    ...tableParagraphs('Tâches', tasks, budget, limits, read),
+    ...tableParagraphs('Ressources', resources, budget, limits, read),
+  ];
+  const cuts = [...sourceCutsNotice(sourceCuts, limits), ...budget.cuts];
+  if (cuts.length === 0) return out;
+  const notice = `${PREVIEW_TRUNCATED_PREFIX} (${cuts.join(' ; ')}).`;
   return [notice, ...out, notice];
 }
 
-function mspdiParagraphs(text: string): string[] {
-  const p = parseMspdi(text);
+/** Coupures montrées au plus dans l'annonce ; les suivantes sont comptées. */
+export const MAX_SOURCE_CUTS_SHOWN = 5;
+
+/**
+ * Coupures signalées par la lecture partagée de R (`cut` de `parseMpx`, `parseMspdi`, `mspdiTaskTable` ; MC15-L-1,
+ * MC16-R-1) : toutes annoncées, les premières en clair (sans le point final), les autres comptées.
+ */
+function sourceCutsNotice(sourceCuts: readonly string[], limits: Readonly<PlanningTextLimits>): string[] {
+  if (sourceCuts.length === 0) return [];
+  const shown = sourceCuts.slice(0, MAX_SOURCE_CUTS_SHOWN).map((c) => `lecture : ${clip(c.replace(/\.$/, ''), limits.labelChars)}`);
+  const more = sourceCuts.length - shown.length;
+  return more > 0 ? [...shown, `et ${more} autre${more > 1 ? 's' : ''} coupure${more > 1 ? 's' : ''} de la lecture`] : shown;
+}
+
+/** Texte d'un XML de projet ; `readLimits` : bornes de la lecture de R (injectées par les tests). */
+export function mspdiParagraphs(text: string, readLimits: Readonly<PlanningLimits> = PLANNING_LIMITS): string[] {
+  const p = parseMspdi(text, readLimits);
   const fatal = p.issues.find((i) => i.line === 0);
   if (fatal) throw new PosError('VALIDATION', `Ce fichier n’est pas un XML de projet exploitable : ${fatal.message}`, { detail: fatal.message });
-  return planningParagraphs(p.title || p.name || '(sans titre)', mspdiTaskTable(p), mspdiResourceTable(p));
+  // `mspdiTaskTable` verse ses propres coupures dans `p.cut` : lu après elle.
+  const tasks = mspdiTaskTable(p, readLimits);
+  const resources = mspdiResourceTable(p);
+  return planningParagraphs(p.title || p.name || '(sans titre)', tasks, resources, PLANNING_TEXT_LIMITS, p.cut);
+}
+
+/** Texte d'un planning MPX ; `readLimits` : bornes de la lecture de R (injectées par les tests). */
+export function mpxParagraphs(text: string, readLimits: Readonly<PlanningLimits> = PLANNING_LIMITS): string[] {
+  if (!isMpx(text)) throw new PosError('VALIDATION', 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.', { detail: 'en-tête MPX absent' });
+  const p = parseMpx(text, readLimits);
+  if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `Ce fichier n’est pas un planning MPX exploitable : ${p.issues[0]?.message ?? 'aucune table de tâches lisible'}.`, { detail: p.issues[0]?.message ?? '' });
+  return planningParagraphs(p.title || '(sans titre)', p.tasks.table, p.resources.table, PLANNING_TEXT_LIMITS, p.cut);
 }
 
 export const mpxReader: DocumentReader = {
@@ -327,11 +361,7 @@ export const mpxReader: DocumentReader = {
   extensions: ['.mpx'],
   declarations: declarationsOf('mpp'),
   paragraphs(file) {
-    const text = decodeBytes(readBounded(file)).text;
-    if (!isMpx(text)) throw new PosError('VALIDATION', 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.', { detail: 'en-tête MPX absent' });
-    const p = parseMpx(text);
-    if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `Ce fichier n’est pas un planning MPX exploitable : ${p.issues[0]?.message ?? 'aucune table de tâches lisible'}.`, { detail: p.issues[0]?.message ?? '' });
-    return planningParagraphs(p.title || '(sans titre)', p.tasks.table, p.resources.table);
+    return mpxParagraphs(decodeBytes(readBounded(file)).text);
   },
 };
 

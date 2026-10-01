@@ -6,7 +6,8 @@ import { closeSync, ftruncateSync, mkdtempSync, openSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PLANNING_TEXT_LIMITS, planningParagraphs, READERS, readerFor } from '../../src/backend/modules/documents/readers';
+import { MAX_SOURCE_CUTS_SHOWN, mpxParagraphs, mspdiParagraphs, PLANNING_TEXT_LIMITS, planningParagraphs, READERS, readerFor } from '../../src/backend/modules/documents/readers';
+import { PLANNING_LIMITS } from '../../src/core/imports/mpx';
 import { MAX_DOCUMENT_BYTES } from '../../src/backend/modules/documents/package';
 import { decodeHeader, htmlText, MAX_MAIL_DEPTH, parseMail } from '../../src/core/documents/mail';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
@@ -215,6 +216,65 @@ describe('texte des formats importés comme pièce', () => {
     expect(accessed).toBeLessThan(20);
     // Sans dépassement : aucune ligne de coupure.
     expect(planningParagraphs('P', table(1), table(0), limits)).toEqual(['Projet : P', 'Tâches (1)', 'Nom : T0', 'Ressources (0)']);
+  });
+
+  describe('coupures de la lecture partagée de R annoncées en tête et en fin (MC15-L-1, MC16-R-1)', () => {
+    const R = (o: Partial<typeof PLANNING_LIMITS>) => ({ ...PLANNING_LIMITS, ...o });
+    const mpx = (lines: string[], o: Partial<typeof PLANNING_LIMITS> = {}) =>
+      mpxParagraphs(['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', ...lines].join('\r\n'), R(o));
+    const xml = (body: string, o: Partial<typeof PLANNING_LIMITS> = {}) =>
+      mspdiParagraphs(`<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Title>X</Title>${body}</Project>`, R(o));
+    const tasks = (n: number) => `<Tasks>${Array.from({ length: n }, (_, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>t${i}</Name></Task>`).join('')}</Tasks>`;
+    /** Annonce en tête, identique en fin ; rend le texte entre les deux. */
+    const announced = (out: string[], notice: string) => {
+      expect(out[0]).toBe(`Aperçu tronqué (${notice}).`);
+      expect(out.at(-1)).toBe(out[0]);
+      return out.slice(1, -1);
+    };
+
+    it.each([
+      ['lignes', ['60,Nom', '61,1', '70,a', '70,b', '70,c', '70,d'], { maxRows: 3 }, "lecture : Ligne 8 : plus de 3 tâches ; la lecture de cette table s'arrête ici (notes suivantes ignorées)", 'Tâches (3 lues)'],
+      ['champs', ['60,Nom,Début,Fin', '61,1,50,51', '70,a,1,2'], { maxFields: 2 }, 'lecture : Ligne 4 : 3 champs déclarés ; seuls les 2 premiers sont lus', 'Tâches (1 lue)'],
+      ['plafond de valeurs', ['60,Nom,Début', '61,1,50', '70,a,b', '70,c,d', '70,e,f'], { maxCells: 3 }, "lecture : Ligne 6 : plus de 3 valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées)", 'Tâches (1 lue)'],
+      ['texte trop long', ['60,Nom', '61,1', '70,abcdefghijklmnop'], { maxValueChars: 10 }, 'lecture : Ligne 5 : valeur de 16 caractères, au-delà de la limite de 10 caractères d’un texte ; coupée à la lecture', 'Tâches (1 lue)'],
+      ['redéfinition', ['60,Nom', '61,1', '70,a', '61,1', '70,b'], {}, 'lecture : Ligne 6 : nouvelle définition des champs (enregistrement 61) ignorée ; la première définition est gardée', 'Tâches (2 lues)'],
+      ['ligne vide', ['60,Nom', '61,1', '70,', '70,b'], {}, 'lecture : Ligne 5 : tâche vide ignorée (et les suivantes du même genre)', 'Tâches (1 lue)'],
+    ] as const)('MPX, %s', (_k, lines, o, notice, count) => {
+      expect(announced(mpx([...lines], o), notice)[1]).toBe(count);
+    });
+
+    it.each([
+      ['lignes', tasks(5), { maxRows: 3 }, "lecture : Plus de 3 tâches : la lecture des tâches s'arrête là", 'Tâches (3 lues)'],
+      ['budget de la table (mspdiTaskTable)', tasks(5), { maxTableChars: 20 }, 'lecture : Table des tâches : plus de 20 caractères ; seules les 2 premières tâches sont lues', 'Tâches (2 lues)'],
+      ['texte trop long', '<Tasks><Task><UID>1</UID><ID>1</ID><Name>abcdefghijklmnopqrst</Name></Task></Tasks>', { maxValueChars: 10 }, 'lecture : XML de projet : valeur de 20 caractères, au-delà de la limite de 10 caractères d’un texte ; coupée à la lecture', 'Tâches (1 lue)'],
+      [
+        'liste des ressources (mspdiTaskTable)',
+        `${tasks(1)}<Resources>${[1, 2, 3].map((i) => `<Resource><UID>${i}</UID><ID>${i}</ID><Name>Ressource${i}</Name></Resource>`).join('')}</Resources><Assignments>${[1, 2, 3].map((i) => `<Assignment><TaskUID>1</TaskUID><ResourceUID>${i}</ResourceUID></Assignment>`).join('')}</Assignments>`,
+        { maxValueChars: 15 },
+        'lecture : Tâche 1 : liste des ressources (3 élément(s)) coupée à 15 caractères',
+        'Tâches (1 lue)',
+      ],
+    ] as const)('XML de projet, %s', (_k, body, o, notice, count) => {
+      expect(announced(xml(body, o), notice)[1]).toBe(count);
+    });
+
+    it('coupure de R et coupure de L ensemble ; au-delà de cinq coupures de R, les suivantes sont comptées', () => {
+      const lines = ['60,Nom', '61,1'];
+      for (let i = 0; i < 8; i++) lines.push(`70,${'x'.repeat(20)}${i}`);
+      const out = mpx(lines, { maxValueChars: 10 });
+      expect(MAX_SOURCE_CUTS_SHOWN).toBe(5);
+      expect(out[0]).toMatch(/^Aperçu tronqué \((lecture : Ligne \d+ : valeur de 21 caractères[^;]+; coupée à la lecture ; ){5}et 3 autres coupures de la lecture\)\.$/);
+      // Sans coupure de R : compte simple, aucune annonce.
+      expect(mpx(['60,Nom', '61,1', '70,a'])).toEqual(['Projet : P', 'Tâches (1)', 'Nom : a']);
+    });
+
+    it('fichier réel aux bornes par défaut : nom de tâche de plus de 100 000 caractères annoncé (lu par le lecteur des pièces)', () => {
+      const file = join(dir, 'long-nom.mpx');
+      writeFileSync(file, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', `70,${'n'.repeat(100_001)}`].join('\r\n'), 'latin1');
+      const out = read(file);
+      expect(out[0]).toMatch(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères, au-delà de la limite de 100\D?000 caractères d’un texte ; coupée à la lecture\)\.$/u);
+      expect(out[2]).toBe('Tâches (1 lue)');
+    });
   });
 
   it('diagramme Visio : texte des formes, page par page (formats:vsdx:import, formats:vsdx:preview)', () => {

@@ -83,3 +83,16 @@ describe('planning MPX piégé importé comme pièce (MC13-L-1)', () => {
     expect(await app.call('documents.search', { projectId, query: 'tache29999' })).toEqual([]);
   });
 });
+
+describe('planning coupé par la lecture partagée de R importé comme pièce (MC15-L-1, MC16-R-1)', () => {
+  it('coupure de R annoncée en tête de l’aperçu et rangée avec le texte de recherche', async () => {
+    const file = join(env.root, 'nom-long.mpx');
+    writeFileSync(file, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,Planning', '60,Nom', '61,1', `70,${'n'.repeat(100_001)}`, '70,Recette'].join('\r\n'), 'latin1');
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: file, title: 'Planning coupé' });
+    const preview = await app.call('documents.previewFile', { documentId: d.item.id });
+    expect(preview.paragraphs[0]).toMatch(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);
+    expect(preview.paragraphs.slice(1, 3)).toEqual(['Projet : Planning', 'Tâches (2 lues)']);
+    expect(preview.paragraphs.at(-1)).toBe(preview.paragraphs[0]);
+    expect((await app.call('documents.search', { projectId, query: 'coupée à la lecture' }))[0]?.matchedIn).toEqual(['text']);
+  });
+});

@@ -425,7 +425,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-13 — Suite de la mission 4 : échantillons réels et place de l'export du graphe en `.vsdx`
-- Statut : en attente d'une réponse
+- Statut : répondue (LIV-20261001-0910-L : (1) question de licence posée au propriétaire, R-44 ; d'ici là, limite « lecture non prouvée faute d'échantillon », aucun fichier tiers ; (2) écrivain `.vsdx` pur chez L dans `src/core/formats/`, action d'export ajoutée par la coordination dans l'onglet « Dépendances » du Portefeuille ; (3) export XML de projet sur la lecture de R intégrée, après MC15-L-1)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
@@ -1566,3 +1566,13 @@ LibreOffice sous Linux »).
 - Passage suivant : le reste de la mission 4 ne peut pas être prouvé ici ou touche un autre chantier → demande **L-13** (échantillons réels, place de l'export du graphe en `.vsdx`, ordre de l'export XML de projet). Aucun code modifié dans ce passage.
 - Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (07:30Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (07:40Z) sur la fusion de `96e1642` : code 0 ; 2 226 tests réussis, 5 ignorés ; e2e 91 réussis.
 - Reste : réponse à L-13 ; intégration de R (MC15-L-1) ; recette Windows non vérifiée.
+
+### 2026-10-01T10:12Z — LIV-20261001-0910-L, étape 1 : coupures de R annoncées ; limites « non prouvée »
+
+- **LIV-20261001-0910-L reçu** (09:58Z) : `9628123` intégré ; R intégré (`48cc4a2`) ; fusion de `79f6d36`. L-13 répondue.
+- **MC15-L-1 / MC16-R-1 — fait.** Toute coupure signalée par la lecture partagée de R (`cut` de `parseMpx` et `parseMspdi`, et celles que `mspdiTaskTable` y verse, lues après elle) est annoncée dans « Aperçu tronqué (…) », en tête et en fin du texte : donc dans le bandeau d'aperçu et dans le texte rangé pour la recherche. Chaque coupure de R est préfixée « lecture : » ; les cinq premières en clair, les suivantes comptées (« et n autres coupures de la lecture ») ; les coupures de L suivent. Table coupée par la lecture : compte « Tâches (n lues) » (nombre de lignes lues, pas celui du fichier). Les tâches vides ignorées (information de R, sans perte) sont aussi annoncées : **choix réversible, à revoir**. Nouvelles fonctions `mpxParagraphs`/`mspdiParagraphs` (bornes de R injectables pour les essais), aucune lecture recopiée.
+  - Tests : une coupure de chaque sorte, bornes de R injectées : MPX (lignes, champs, plafond de valeurs, texte trop long, redéfinition, ligne vide) ; XML de projet (lignes, budget de la table `mspdiTaskTable`, texte trop long, liste des ressources) ; plus de cinq coupures ; fichier réel aux bornes par défaut (nom de 100 001 caractères). Intégration par l'API (`env.makeApp`) : annonce en tête et en fin, recherche de « coupée à la lecture » trouvée dans le texte rangé. e2e `documents-pieces.spec.ts` : bandeau d'aperçu avec la coupure de R, « Tâches (2 lues) » ; l'e2e des 20 001 tâches (coupure de L) réussit tel quel (borne de R à 50 000).
+  - Mutations (copie `.mutbak` restaurée) : coupures de R retirées (MPX ; XML), coupures de R lues avant `mspdiTaskTable`, compte des coupures au-delà de cinq retiré, « lues » retiré : **5 sur 5 détectées**.
+- **L-13 (1) — fait.** Limite « lecture non prouvée faute d'échantillon (L-13 ; question de licence posée au propriétaire, R-44) » écrite pour `.vsd`, `.mpp` binaire (déclarations), `.pub` (déclaration de conversion) et `.one` (note de l'inventaire) ; matrice régénérée. Aucun fichier tiers repris.
+- Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (10:04Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:12Z) : code 0 ; 2 264 tests réussis, 5 ignorés ; e2e 92 réussis.
+- Suite : L-13 (2) écrivain `.vsdx` pur ; puis (3) export XML de projet.
