@@ -333,6 +333,27 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : LIV-20261001-0230-N (choix réversible de la coordination) : X4-1 confié à un essai indépendant
   hors du produit ; essai non exécuté (`docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md`) ; la suite est une
   décision du propriétaire. N : aucune action sur X4-1 ; disponible pour lire un résultat et corriger le confinement.
+- Décision du propriétaire qui tient la réserve ouverte : **R-43** (LIV-20261001-0745-N, `REGISTRE_DECISIONS.md`) :
+  l'essai X4-1 doit être réellement mené sur un **poste Linux de recette** où la construction d'un bac à sable est
+  autorisée ; `probe.ts` seul ne suffit pas ; X4 reste « non fait » jusque-là, code d'extension non activé sous Windows
+  et macOS (échec explicite, inchangé). Ce n'est pas une suite que N peut clore en Cloud ; sources de l'essai :
+  `docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md` et `…/2026-10-01-essai-X4-1/` (ni compilées ni lancées par N).
+
+### N-12 — Trace des accords propres au poste dans l'historique commun (MC11-N-3, EC-46)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01T07:54Z
+- Question exacte : « Les événements `extensions.permission_granted` et `extensions.permission_revoked` (permission,
+  portée, hôtes, planification, compte, nœud) d'un accord propre au poste doivent-ils, comme les lignes d'accord, rester
+  sur le poste (hors de l'historique commun copié par l'état initial du point et les sauvegardes), à l'image de R-35 Q3
+  pour les enregistrements ? »
+- Choix réversible, à revoir (R-42) : **trace gardée dans l'historique commun** (piste d'audit intacte ; `events` est
+  une table du noyau, hors des fichiers de N) ; elle n'ouvre aucun droit. Limite gardée par un test
+  (`extensions-station.test.ts` : trace présente au point et sur le poste qui rejoint, aucun accord, exécution refusée).
+- Options : (a) garder (actuel) ; (b) événement réduit dans l'historique commun (sans hôtes, compte ni nœud) et détail
+  dans une table propre au poste (migration nouvelle de N) ; (c) aucun événement commun pour un accord propre au poste
+  (demande au responsable du noyau si un historique propre au poste est voulu).
+- Bloqué : la fermeture d'EC-46 (« reste avant fermeture : trace des accords »). Peut continuer : tout.
 - Répondant attendu : coordination
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01T01:29Z
 - Question exacte : « La session Cloud du chantier N ne réalise pas l'essai X4-1 : pouvez-vous le confier à un autre
@@ -839,7 +860,7 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   (MC11-N-3)** : leur **trace** reste dans l'historique commun (`events` : `extensions.permission_granted`,
   `permission_revoked`, avec permission, portée, hôtes, planification, compte et nœud), table du noyau copiée avec l'état
   initial du point et les sauvegardes — N ne la retire pas (table d'un autre responsable ; question du même ordre que
-  R-35, laissée à la coordination) ; le déclencheur « aucune suppression »
+  R-35, posée à la coordination : demande N-12 ; limite gardée par un test) ; le déclencheur « aucune suppression »
   de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
   jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
   (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
@@ -940,6 +961,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-10-01T07:53Z — LIV-20261001-0745-N reçu (`b5340b1` fusionnée ; R-43, MC11-N-3, MC11-N-4)
 
 ### 2026-10-01T07:29Z — LIV-20261001-0230-N reçu (`96e1642` fusionnée ; MC15 levée sous réserves ; N-11 répondue)
 
@@ -2127,6 +2150,19 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (07:39:21Z) ; `check-overlaps --chantier N`
   (07:39:29Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
   partiel de cette session (MC15 : 0 bloquant sur clone complet) ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de R-43 (LIV-20261001-0745-N) — 2026-10-01
+
+- **R-43** : notée sous N-11 comme la décision qui tient X4-1 ouvert jusqu'à un poste Linux de recette ; aucune
+  tentative en Cloud ; sources de l'essai ni compilées ni lancées ; Windows et macOS : échec explicite inchangé.
+- **MC11-N-3** : question écrite en demande N-12 (choix réversible : trace gardée, limite écrite) ; la limite est
+  désormais gardée par un test (`extensions-station.test.ts` : 2 traces au point et sur le poste qui rejoint, aucun
+  accord, exécution refusée).
+- **MC11-N-4** : déjà fait (E-N2, E-N3, E-N4 dans `extensions-station.test.ts`, toujours présents).
+- **Vérifié** : `npm run verify` fini à 08:02:00Z, sortie 0 (2202 tests réussis, 29 ignorés ; 91 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (08:02:49Z) ; `check-overlaps --chantier N`
+  (08:02:51Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
+  partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
