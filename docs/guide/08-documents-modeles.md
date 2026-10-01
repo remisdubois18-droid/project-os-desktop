@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `79f6d36`) |
+| Fonction | État (source : `STATUS.md`, commit `6221106`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
@@ -12,7 +12,8 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Divergence entre document et données — UC-28 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
-| Lecture bornée des fichiers lus (pièces, recherche) | Limite écrite dans `STATUS.md` (UC-23, MC16-R-1) : certaines coupures de lecture (plafond de valeurs, textes de plus de 100 000 caractères) ne sont pas encore annoncées dans l’aperçu des pièces ni dans le texte rangé pour la recherche ; aucune valeur coupée n’est importée |
+| Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche ; aucune valeur coupée n’est importée |
+| Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; réserve MC17-L-2 : un fichier existant est refusé au lieu d’être remplacé après confirmation (décision R-41 pas encore suivie) |
 
 > Les méthodes fournies n’ont **pas de type « Document »** (choix laissé à l’utilisateur). Pour gérer des documents,
 > ajoutez un type de document dans votre méthode (Studio) ou importez une méthode d’exemple, par exemple
