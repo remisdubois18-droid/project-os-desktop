@@ -5,7 +5,7 @@
  * (boîte de dialogue simulée). Puis sans convertisseur : état « aucun », refus affiché, rien d'écrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
@@ -58,6 +58,11 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     const doc = page.locator('.documents-document[data-document-ref="N-1"]');
     await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice 24\.8\.0\.1/)).toBeVisible();
+    expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    // Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé (R-41), transmis au module (MC18-L-3).
+    writeFileSync(target, 'ancien contenu');
+    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice 24\.8\.0\.1 \(fichier existant remplacé\)/)).toBeVisible();
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // Fichier dérivé : toujours une seule version.
     await expect(doc.locator('tr[data-version]')).toHaveCount(1);

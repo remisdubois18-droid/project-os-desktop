@@ -5,7 +5,7 @@
  * personne l'a confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; jamais dans le dossier de l'espace, même
  * confirmé ; sans confirmation : `CONFLICT`, fichier intact.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -75,5 +75,31 @@ describe('exports du module Documents : remplacement confirmé seulement (R-41, 
     expect(readdirSync(wsDir).sort()).toEqual(before);
     // Aucun temporaire laissé à côté des cibles.
     expect(readdirSync(env.root).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
+  });
+});
+
+describe('export de modèle : dossier temporaire privé toujours supprimé (MC18-L-4)', () => {
+  it('après un succès comme après un refus survenu une fois le dossier créé (fichier protégé en écriture), aucun « project-os-modele-* » ne reste', async () => {
+    const tmp = join(env.root, 'tmp-systeme');
+    mkdirSync(tmp);
+    const saved = process.env['TMPDIR'];
+    process.env['TMPDIR'] = tmp;
+    try {
+      const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.odt'), name: 'Note', metadata: 'keep' });
+      const versionId = t.versions[0]!.id;
+      for (const anonymize of [false, true]) {
+        await app.call('documents.exportTemplateFile', { versionId, targetPath: join(env.root, `modele-${anonymize}.odt`), anonymize });
+        expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-modele-'))).toEqual([]);
+      }
+      const locked = join(env.root, 'protege.odt');
+      writeFileSync(locked, 'à garder');
+      chmodSync(locked, 0o444);
+      await expect(app.call('documents.exportTemplateFile', { versionId, targetPath: locked, overwrite: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(readFileSync(locked, 'utf8')).toBe('à garder');
+      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-modele-'))).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env['TMPDIR'];
+      else process.env['TMPDIR'] = saved;
+    }
   });
 });
