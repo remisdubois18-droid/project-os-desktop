@@ -18,7 +18,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
   // permise. Relue à chaque navigation et à chaque changement de compte ou de mode.
   const access = useQuery(() => call('access.status'), [route], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const projects = useQuery(() => call('projects.list', { status: ['active'] }), [], (n) => n.some((x) => x.entityKind === 'project'));
+  // Projets lisibles par le compte courant : relus aussi au changement de compte ou de droits (MC26-COORD-1 : la liste
+  // du compte précédent restait affichée jusqu'au rechargement de la fenêtre).
+  const projects = useQuery(
+    () => call('projects.list', { status: ['active'] }),
+    [],
+    (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
   const toast = useToast();
   const [editingName, setEditingName] = useState<string | null>(null);
 
