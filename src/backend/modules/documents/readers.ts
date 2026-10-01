@@ -12,10 +12,11 @@
  * - formule ODF (`.odf`) : texte de la formule (annotation StarMath, sinon texte MathML) ;
  * - diagramme Visio (`.vsdx`) : texte des formes de chaque page ; `.vsd` (binaire) : à faire ;
  * - planning MPX (`.mpx`) et XML de projet (MSPDI, en `.xml`) : lecture unique de l'import (`core/imports/{mpx,mspdi}.ts`,
- *   chantier R), réutilisée en lecture seule ; texte borné (`PLANNING_TEXT_LIMITS`, MC13-L-1) ; `.mpp` binaire : à faire.
+ *   chantier R), réutilisée en lecture seule ; texte borné (`PLANNING_TEXT_LIMITS`, MC13-L-1 ; coupure en tête et en fin, MC14-L-3) ; `.mpp` binaire : à faire.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
+import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { mailParagraphs, parseMail } from '../../../core/documents/mail';
 import { parseMsg } from '../../../core/documents/msg';
@@ -238,45 +239,67 @@ class PlanningBudget {
   full = false;
   readonly cuts: string[] = [];
   constructor(private readonly limits: Readonly<PlanningTextLimits>) {}
-  /** Vrai si le paragraphe entre dans la longueur totale (et le compte) ; sinon note la coupure. */
-  take(paragraph: string, what: string): boolean {
-    if (this.full) return false;
-    if (this.used + paragraph.length > this.limits.totalChars) {
-      this.full = true;
-      this.cuts.push(`${what} : texte arrêté à ${this.limits.totalChars.toLocaleString('fr-FR')} caractères`);
-      return false;
-    }
-    this.used += paragraph.length;
-    return true;
+  get remaining(): number {
+    return this.limits.totalChars - this.used;
   }
+  /**
+   * Paragraphe admis dans la longueur totale, coupé (« … ») s'il la dépasse, ce qui arrête la suite (MC14-L-3 : une
+   * ligne trop longue est coupée, pas rejetée) ; `null` une fois le budget épuisé.
+   */
+  take(paragraph: string, what: string): string | null {
+    if (this.full) return null;
+    if (paragraph.length <= this.remaining) {
+      this.used += paragraph.length;
+      return paragraph;
+    }
+    const kept = this.remaining > 0 ? `${paragraph.slice(0, this.remaining)}…` : null;
+    this.used = this.limits.totalChars;
+    this.full = true;
+    this.cuts.push(`${what} : texte arrêté à ${this.limits.totalChars.toLocaleString('fr-FR')} caractères`);
+    return kept;
+  }
+}
+
+/**
+ * Ligne « colonne : valeur ; … » des cellules non vides, construite au plus jusqu'à `max` + 1 caractères (une ligne
+ * de millions de colonnes n'est jamais assemblée entière).
+ */
+function rowLine(headers: readonly string[], cells: readonly string[], max: number): string {
+  let line = '';
+  for (let k = 0; k < cells.length && line.length <= max; k++) {
+    const v = cells[k]!.trim();
+    if (v === '') continue;
+    line += `${line === '' ? '' : ' ; '}${headers[k] ?? ''} : ${v}`;
+  }
+  return line.length > max + 1 ? line.slice(0, max + 1) : line;
 }
 
 /** Paragraphes d'une table de tâches ou de ressources : une ligne par élément, « colonne : valeur » non vides. */
 function tableParagraphs(label: string, table: CsvTable, budget: PlanningBudget, limits: Readonly<PlanningTextLimits>): string[] {
   const out: string[] = [];
   if (table.headers.length === 0) return out;
-  const title = `${label} (${table.rows.length})`;
-  if (!budget.take(title, label)) return out;
+  const title = budget.take(`${label} (${table.rows.length})`, label);
+  if (title === null) return out;
   out.push(title);
   const headers = table.headers.map((h) => clip(h, limits.labelChars));
   const rows = table.rows.slice(0, limits.rowsPerTable);
   for (const r of rows) {
-    const line = r.cells
-      .map((c, k) => [headers[k] ?? '', c.trim()] as const)
-      .filter(([, v]) => v !== '')
-      .map(([h, v]) => `${h} : ${v}`)
-      .join(' ; ');
+    if (budget.full) return out;
+    const line = rowLine(headers, r.cells, budget.remaining);
     if (line === '') continue;
-    if (!budget.take(line, label)) return out;
-    out.push(line);
+    const kept = budget.take(line, label);
+    if (kept !== null) out.push(kept);
   }
-  if (rows.length < table.rows.length) {
+  if (!budget.full && rows.length < table.rows.length) {
     budget.cuts.push(`${label} : ${limits.rowsPerTable.toLocaleString('fr-FR')} premières lignes sur ${table.rows.length.toLocaleString('fr-FR')}`);
   }
   return out;
 }
 
-/** Paragraphes d'un planning, bornés ; coupure signalée en dernier paragraphe. */
+/**
+ * Paragraphes d'un planning, bornés ; une coupure est signalée en tête (avant tout le reste, MC14-L-3) et en dernier
+ * paragraphe.
+ */
 export function planningParagraphs(
   title: string,
   tasks: CsvTable,
@@ -284,11 +307,11 @@ export function planningParagraphs(
   limits: Readonly<PlanningTextLimits> = PLANNING_TEXT_LIMITS,
 ): string[] {
   const budget = new PlanningBudget(limits);
-  const head = `Projet : ${clip(title, limits.labelChars)}`;
-  budget.take(head, 'Projet');
-  const out = [head, ...tableParagraphs('Tâches', tasks, budget, limits), ...tableParagraphs('Ressources', resources, budget, limits)];
-  if (budget.cuts.length > 0) out.push(`Aperçu tronqué (${budget.cuts.join(' ; ')}).`);
-  return out;
+  const head = budget.take(`Projet : ${clip(title, limits.labelChars)}`, 'Projet');
+  const out = [...(head === null ? [] : [head]), ...tableParagraphs('Tâches', tasks, budget, limits), ...tableParagraphs('Ressources', resources, budget, limits)];
+  if (budget.cuts.length === 0) return out;
+  const notice = `${PREVIEW_TRUNCATED_PREFIX} (${budget.cuts.join(' ; ')}).`;
+  return [notice, ...out, notice];
 }
 
 function mspdiParagraphs(text: string): string[] {
