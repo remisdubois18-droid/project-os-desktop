@@ -2878,3 +2878,5 @@ fiche. Aucune migration.
 objet du point absent d'un poste : dit, non recopié ; écritures directes dans `proposals`/`events` jusqu'à la méthode
 de R (K-15) ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun
 écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T13:26Z — LIV-20261001-1330-K reçu (intégré dans `dc65187`, levée sous réserves ; relance LK14 : branchement des méthodes de R (K-15), MC18-K-1 à K-7)
