@@ -53,6 +53,18 @@ describe('graphe des dépendances (export .vsdx)', () => {
     ]);
   });
 
+  it('titre long : coupé seul, la référence, le projet et « [supprimé] » restent (MC18-VSDX-3)', () => {
+    const up = end('u', 'I-4', `${'Installer les serveurs '.repeat(30)}fin`, 'p1', 'Infrastructure', true);
+    const down = end('d', 'M-2', 'Basculer', 'p2', 'Messagerie');
+    const g = dependencyGraph(overview([edge('l1', down, up)]), 'T');
+    const label = g.nodes[0]!.label;
+    expect(label.length).toBeLessThanOrEqual(300);
+    expect(label.startsWith('I-4 — Installer les serveurs')).toBe(true);
+    expect(label.endsWith('… (Infrastructure) [supprimé]')).toBe(true);
+    // Le libellé n'est plus recoupé par l'écrivain (borne de 300 caractères) : ce qui est écrit est ce qui est lu.
+    expect(vsdxParts(g).find((p) => p.name === 'visio/pages/page1.xml')!.data).toContain('(Infrastructure) [supprimé]');
+  });
+
   it('aucune dépendance : graphe vide (le module refuse l’export avant l’écriture)', () => {
     expect(dependencyGraph(overview([]), 'T')).toEqual({ title: 'T', nodes: [], edges: [] });
   });

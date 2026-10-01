@@ -2,17 +2,25 @@
  * Graphe des dépendances pour l'export `.vsdx` (L-13 (2) ; écrivain pur de L, action de la coordination) : chaque objet
  * devient une forme, chaque dépendance un lien fléché de l'amont (nécessaire) vers l'aval (qui en dépend), dans l'ordre
  * des dépendances lues. Libellé : référence et titre, nom du projet quand le graphe couvre plusieurs projets, objet
- * supprimé signalé. Un lien en conflit porte le nombre de conflits ; leur explication reste dans l'onglet.
+ * supprimé signalé. Un lien en conflit porte le nombre de conflits ; leur explication reste dans l'onglet. Un titre long
+ * est coupé seul : la référence, le projet et « [supprimé] » restent toujours lisibles (MC18-VSDX-3).
  */
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
-import type { VsdxGraph, VsdxNode } from '../formats/vsdx-writer';
+import { VSDX_LIMITS, type VsdxGraph, type VsdxNode } from '../formats/vsdx-writer';
+
+const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
 
 export function dependencyGraph(overview: DependencyOverview, title: string): VsdxGraph {
   const projects = new Set<string>();
   for (const e of overview.edges) projects.add(e.downstream.projectId).add(e.upstream.projectId);
   const several = projects.size > 1;
-  const label = (end: DependencyEnd) =>
-    `${end.ref} — ${end.title}${several ? ` (${end.projectName})` : ''}${end.deleted ? ' [supprimé]' : ''}`;
+  const label = (end: DependencyEnd) => {
+    const head = `${oneLine(end.ref)} — `;
+    const tail = `${several ? ` (${oneLine(end.projectName)})` : ''}${end.deleted ? ' [supprimé]' : ''}`;
+    const room = Math.max(1, VSDX_LIMITS.labelChars - head.length - tail.length);
+    const title = oneLine(end.title);
+    return `${head}${title.length > room ? `${title.slice(0, Math.max(1, room - 1))}…` : title}${tail}`;
+  };
   const nodes = new Map<string, VsdxNode>();
   const add = (end: DependencyEnd) => {
     if (!nodes.has(end.itemId)) nodes.set(end.itemId, { id: end.itemId, label: label(end) });
