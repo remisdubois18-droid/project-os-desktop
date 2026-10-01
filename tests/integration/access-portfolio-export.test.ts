@@ -5,6 +5,8 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ZipReader } from '../../src/backend/util/zip';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -83,6 +85,94 @@ describe('MC20-COORD-5 : lecture des dépendances d’un projet sans « Lire un 
     const e = (await app.call('portfolio.dependencies', { today: '2026-10-01', projectId: alpha.id })).edges[0]!;
     expect(e.downstream.title).toBe('Action Alpha');
     expect(e.upstream.title).toBe('élément d’un projet non accessible');
+  });
+});
+
+/** Tout le texte d'un fichier `.vsdx` (nom et contenu de chaque partie). */
+function fileText(file: string): string {
+  const z = ZipReader.open(file);
+  try {
+    return z.entries.map((e) => `${e.name}\n${z.read(e).toString('utf8')}`).join('\n');
+  } finally {
+    z.close();
+  }
+}
+
+describe('MC21-K-1, MC21-K-2 : règle de masquage par objet (essais KM2, KM3, KM3t du relecteur)', () => {
+  /** Alpha (a1) dépend de Beta (b1 action secrète, b4 action lisible par objet, bd décision) ; Beta b1 dépend de Gamma g1. */
+  const world = async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'BetaSecret', methodKey: 'builtin.simple' });
+    const gamma = await app.call('projects.create', { name: 'GammaSecret', methodKey: 'builtin.simple' });
+    const a1 = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+    const b1 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Livrable XYZZY' });
+    const b4 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Lisible PLOVER' });
+    const bd = await app.call('items.create', { projectId: beta.id, typeKey: 'decision', title: 'Décision LISIBLE' });
+    const g1 = await app.call('items.create', { projectId: gamma.id, typeKey: 'action', title: 'Gamma QUUX' });
+    for (const to of [b1, b4, bd]) await app.call('links.create', { projectId: alpha.id, fromId: a1.id, toId: to.id, kind: 'depends_on' });
+    await app.call('links.create', { projectId: beta.id, fromId: b1.id, toId: g1.id, kind: 'depends_on' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const account = async (name: string, permissions: AccessPermission[], scope: { kind: 'project'; projectId: string } | { kind: 'workspace' }) => {
+      await app.call('access.selectAccount', { accountId: owner.id });
+      const acc = await app.call('access.createAccount', { name });
+      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
+      return acc;
+    };
+    return { app, alpha, beta, gamma, a1, b1, b4, bd, g1, owner, account };
+  };
+  const READ = { kind: 'nature', nature: 'read' } as const;
+  const today = '2026-10-01';
+  const titles = (o: { edges: { downstream: { title: string }; upstream: { title: string } }[] }) => [...new Set(o.edges.flatMap((e) => [e.downstream.title, e.upstream.title]))].sort();
+
+  it('KM3 : lecture d’un seul objet de Beta : cet objet en clair, les autres objets de Beta masqués (réponse et fichier)', async () => {
+    const w = await world();
+    const lou = await w.account('Lou2', [{ grant: READ, scope: { kind: 'workspace' } }], { kind: 'project', projectId: w.alpha.id });
+    // Lecture d'un objet de Beta : attribution d'un rôle de lecture limité à l'objet b4.
+    await w.app.call('access.selectAccount', { accountId: w.owner.id });
+    const objRole = await w.app.call('access.createRole', { name: 'Objet b4', permissions: [{ grant: READ, scope: { kind: 'object', objectId: w.b4.id } }] });
+    await w.app.call('access.assign', { accountId: lou.id, roleId: objRole.id, scope: { kind: 'workspace' } });
+    await w.app.call('access.selectAccount', { accountId: lou.id });
+    await expect(w.app.call('items.get', { id: w.b1.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const o = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
+    expect(titles(o)).toEqual(['Action Alpha', 'Lisible PLOVER', 'élément d’un projet non accessible'].sort());
+    const file = join(env.root, 'km3.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.alpha.id, targetPath: file });
+    const text = fileText(file);
+    // Le projet d'un objet lisible est nommé avec lui ; rien des objets illisibles.
+    expect(text).not.toMatch(/XYZZY|Décision LISIBLE|QUUX/);
+    expect(text).toMatch(/Lisible PLOVER/);
+  });
+
+  it('KM3t : lecture du type « décision » de Beta : les actions de Beta restent masquées', async () => {
+    const w = await world();
+    const lou = await w.account('Lou3', [{ grant: READ, scope: { kind: 'workspace' } }], { kind: 'project', projectId: w.alpha.id });
+    await w.app.call('access.selectAccount', { accountId: w.owner.id });
+    const typeRole = await w.app.call('access.createRole', { name: 'Décisions Beta', permissions: [{ grant: READ, scope: { kind: 'type', typeKey: 'decision', projectId: w.beta.id } }] });
+    await w.app.call('access.assign', { accountId: lou.id, roleId: typeRole.id, scope: { kind: 'workspace' } });
+    await w.app.call('access.selectAccount', { accountId: lou.id });
+    const o = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
+    expect(titles(o)).toEqual(['Action Alpha', 'Décision LISIBLE', 'élément d’un projet non accessible'].sort());
+    const file = join(env.root, 'km3t.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, projectId: w.alpha.id, targetPath: file });
+    expect(fileText(file)).not.toMatch(/XYZZY|PLOVER|QUUX/);
+  });
+
+  it('KM2 : lecture des dépendances de tout l’espace et d’Alpha seulement : Beta et Gamma masqués dans le portefeuille', async () => {
+    const w = await world();
+    const max = await w.account('Max', [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } }], { kind: 'workspace' });
+    await w.app.call('access.selectAccount', { accountId: w.owner.id });
+    const alphaRole = await w.app.call('access.createRole', { name: 'Lecture Alpha', permissions: [{ grant: READ, scope: { kind: 'workspace' } }] });
+    await w.app.call('access.assign', { accountId: max.id, roleId: alphaRole.id, scope: { kind: 'project', projectId: w.alpha.id } });
+    await w.app.call('access.selectAccount', { accountId: max.id });
+    const o = await w.app.call('portfolio.dependencies', { today });
+    expect(titles(o)).toEqual(['Action Alpha', 'élément d’un projet non accessible'].sort());
+    const file = join(env.root, 'km2.vsdx');
+    await w.app.call('portfolio.exportDependenciesVsdx', { today, targetPath: file });
+    expect(fileText(file)).not.toMatch(/XYZZY|PLOVER|LISIBLE|QUUX|BetaSecret|GammaSecret/);
   });
 });
 

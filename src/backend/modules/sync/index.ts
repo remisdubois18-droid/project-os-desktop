@@ -16,7 +16,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData } from './station';
-import { checkPointEndpoint, declaredPassage, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
+import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -335,11 +335,12 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
       const db = ctx.requireSession().db;
       const origin = db.get<{ method: string; params: string | null; error: string | null }>('SELECT method, params, error FROM sync_ops WHERE id = ?', c.opId);
       const pointState = String(c.fields.find((f) => f.key === 'state')?.theirs ?? '');
-      // Passage non prévu par le workflow (détail structuré, MC20-K-3 : le workflow de l'objet, jamais le texte du refus) :
-      // le renvoyer échouerait de nouveau. Prévu (avec ou sans commentaire exigé) : envoyé avec un commentaire.
-      const passage = declaredPassage(ctx.requireSession(), c.entityId, pointState, to);
-      if (passage && !passage.declared) {
-        throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${stateLabelOf(ctx.requireSession(), c.entityId, to)} » et le workflow n’admet pas ce passage depuis « ${stateLabelOf(ctx.requireSession(), c.entityId, pointState)} » : prenez acte, ou gardez celle du point.`);
+      // Passage évalué comme au point (MC21-K-3) : transition prévue, ses conditions sur les valeurs actuelles et les règles
+      // du type. Non permis : refus des faits, rien renvoyé (jamais « réglé » puis refusé de nouveau à chaque envoi) ; seul
+      // un commentaire exigé est joint à l'envoi.
+      const passage = passageCheck(ctx.requireSession(), c.entityId, pointState, to);
+      if (passage && !passage.allowed) {
+        throw new PosError('VALIDATION', `Ce poste est déjà au statut « ${stateLabelOf(ctx.requireSession(), c.entityId, to)} », mais le point n’admet pas ce passage depuis « ${stateLabelOf(ctx.requireSession(), c.entityId, pointState)} » : ${passage.reasons[0] ?? 'passage impossible'} Prenez acte, ou gardez celle du point.`);
       }
       // Commentaire envoyé avec le passage (MC19-K-4) : celui de l'opération d'origine (transition ou acceptation), sinon un
       // texte d'arbitrage ; un workflow qui exige un commentaire l'admet ainsi au point.

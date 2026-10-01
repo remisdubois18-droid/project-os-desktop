@@ -1287,19 +1287,22 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   point, et le motif « droit retiré » par le poste. Écart de statut comparé au dernier statut connu du point (noté à
   chaque transition reçue, ou constaté par un conflit) : l'alerte s'éteint quand le point rejoint ce poste. « Garder la
   mienne » d'un statut déjà atteint envoie le passage avec un commentaire (celui de l'opération d'origine, sinon un texte
-  d'arbitrage) ; « le point n'admet pas ce passage » seulement pour une transition non prévue (pas un commentaire
-  manquant). Reprise d'une opération du point déjà enregistrée : rien d'ajouté. Limite : messages avec la clé du statut,
-  pas son libellé.
+  d'arbitrage) ; le passage est évalué sur ce poste comme au point (transition prévue, ses conditions sur les valeurs
+  actuelles, règles du type, MC21-K-3) : non permis → refus des faits, rien renvoyé. Reprise d'une opération du point
+  déjà enregistrée : rien d'ajouté. Messages avec les libellés des statuts (MC20-K-3, MC21-K-5).
 - **Graphe des dépendances (MC19-K-8, choix de la coordination, réversible)** : en mode équipe, un objet d'un projet que
   le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
   « projet non accessible », conflits neutres ; statut du projet et indicateur « supprimé » neutres, prédicat
   `isMaskedEnd` pour l'onglet et l'export, MC20-K-2) par le filtre des résultats ; l'export `.vsdx` lit les dépendances
-  par un appel imbriqué de l'API, donc masqué de même (K-17 close). Projet lisible pour le masque (MC20-COORD-5, choix
-  réversible) : « Lire un projet », une lecture plus étroite dans le projet, ou la lecture des dépendances de ce projet.
-  Limite : identifiants opaques (objet, projet) gardés pour les liens du graphe.
-- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
-  des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
-  au point seul (rien à écrire ici).
+  par un appel imbriqué de l'API, donc masqué de même (K-17 close). **Règle de la coordination (MC21-K-1, MC21-K-2,
+  réversible)** : une extrémité est en clair seulement si le compte peut lire **cet objet** (décision de `items.get`),
+  ou si l'objet appartient au projet demandé et que le compte lit les dépendances de ce projet ; lire les dépendances de
+  tout l'espace, ou un autre objet ou un type du projet, ne lève pas le masque (la clause de la liste des projets,
+  `readsWithin`, est retirée : elle découvrait des objets illisibles). Limites : identifiants opaques gardés ; genre du
+  conflit d'un lien masqué gardé (contrat de la coordination, non affiché, MC21-K-4).
+- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3, MC21-K-3)** : passage évalué comme au point (workflow,
+  conditions, règles) ; non permis → refus des faits (« … le point n'admet pas ce passage depuis « X » : <raison>. Prenez
+  acte, ou gardez celle du point. ») ; permis → envoyé au point seul, avec un commentaire (rien à écrire ici).
 - **Objet du point absent, supprimé puis restauré au point (MC18-K-4)** : repère propre au poste, le conflit d'origine
   n'est jamais réécrit ; restauré au point, l'objet est de nouveau dit absent tant qu'il manque.
 - **Refus d'une décision de proposition (MC17-K-1, MC17-K-2)** : un refus « transition bloquée » d'une acceptation
