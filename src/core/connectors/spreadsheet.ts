@@ -44,6 +44,9 @@ import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
 import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
+/** Nombre lisible dans un message (« 5 000 », « 99 999 ») : même écriture que la lecture commune (MC17-EC58-6, MC18-M-2). */
+export const countText = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+
 /** Dernier état synchronisé d'un objet relié à une ligne du fichier. */
 export interface SheetLink {
   itemId: string;
@@ -295,7 +298,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       if (f.master === 'file') problems.push(`La colonne « ${f.column} » est absente du fichier, alors que le fichier est maître de « ${targetLabel(type, f.target)} ».`);
       else warnings.push(`La colonne « ${f.column} » sera ajoutée au fichier (Project OS est maître de « ${targetLabel(type, f.target)} »).`);
     }
-    if (table.rows.length > CONNECTOR_MAX_ROWS) problems.push(`Le fichier contient ${table.rows.length} lignes : la limite est de ${CONNECTOR_MAX_ROWS}.`);
+    if (table.rows.length > CONNECTOR_MAX_ROWS) problems.push(`Le fichier contient ${countText(table.rows.length)} lignes : la limite est de ${countText(CONNECTOR_MAX_ROWS)}.`);
   }
 
   /* --------------------------------------------------------------- Rapprochement lignes ↔ objets */
@@ -491,7 +494,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   }
   // Même limite à l'écriture qu'à la relecture : le fichier réécrit doit rester relisable.
   const finalRows = (table?.rows.length ?? 0) - rows.filter((r) => r.fileOp?.kind === 'remove').length + rows.filter((r) => r.fileIndex === null && r.fileOp?.kind === 'fill').length;
-  if (finalRows > CONNECTOR_MAX_ROWS) problems.push(`Le fichier réécrit compterait ${finalRows} lignes : la limite est de ${CONNECTOR_MAX_ROWS}.`);
+  if (finalRows > CONNECTOR_MAX_ROWS) problems.push(`Le fichier réécrit compterait ${countText(finalRows)} lignes : la limite est de ${countText(CONNECTOR_MAX_ROWS)}.`);
   return {
     rows,
     valueChoices: sheetValueChoices(ctx, config, table),
