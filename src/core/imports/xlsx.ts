@@ -184,8 +184,10 @@ const ROW_START = new RegExp(`<(?:${NAME}:)?row[\\s/>]`, 'g');
  * bornée par `maxCells`).
  */
 function cutSheetXml(xml: string, maxRows: number): string | null {
-  const body = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>/, '');
-  if (body.includes('<!') || body.includes('<?')) return null;
+  // Déclaration seulement (`<?xml ` suivi d'un blanc : une instruction `<?xml-stylesheet` n'en est pas une, MC18-XLSX-2) ;
+  // recherches à partir de sa fin, sans copier la feuille (MC18-XLSX-3).
+  const start = /^\uFEFF?\s*<\?xml\s[^?]*\?>/.exec(xml)?.[0].length ?? 0;
+  if (xml.indexOf('<!', start) >= 0 || xml.indexOf('<?', start) >= 0) return null;
   const data = new RegExp(`<((?:${NAME}:)?sheetData)[\\s/>]`).exec(xml);
   if (!data) return null;
   const end = xml.indexOf(`</${data[1]}`, data.index);
@@ -194,7 +196,9 @@ function cutSheetXml(xml: string, maxRows: number): string | null {
   for (let m = ROW_START.exec(xml); m; m = ROW_START.exec(xml)) {
     if (end < 0 || m.index > end) break;
     if (++count <= maxRows) continue;
-    const root = new RegExp(`<((?:${NAME}:)?${NAME})[\\s/>]`).exec(body);
+    const rootRe = new RegExp(`<((?:${NAME}:)?${NAME})[\\s/>]`, 'g');
+    rootRe.lastIndex = start;
+    const root = rootRe.exec(xml);
     if (!root) return null;
     return `${xml.slice(0, m.index)}</${data[1]}></${root[1]}>`;
   }

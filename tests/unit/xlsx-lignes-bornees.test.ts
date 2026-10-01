@@ -60,6 +60,16 @@ describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
     }
   });
 
+  it('instruction `<?xml-stylesheet` en tête, sans déclaration : jamais prise pour la déclaration (MC18-XLSX-2)', () => {
+    const xml = sheet(rows(9)).replace(/^<\?xml[^>]*>\n/, '<?xml-stylesheet type="text/xsl" href="x.xsl"?>');
+    expect(xml.startsWith('<?xml-stylesheet')).toBe(true);
+    const full = read(xml);
+    expect(full.records).toHaveLength(9);
+    const cut = read(xml, 4);
+    expect(cut.records).toEqual(full.records.slice(0, 4));
+    expect(cut.truncated).toBe(true);
+  });
+
   it('éléments `row` hors de `sheetData` (ancrages `xdr:row` des contrôles écrits par Excel) : jamais comptés (MC18-XLSX-1)', () => {
     const XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
     const anchors = Array.from({ length: 50 }, (_, k) => `<control shapeId="${k + 1}"><controlPr><anchor><from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${k}</xdr:row><xdr:rowOff>0</xdr:rowOff></from></anchor></controlPr></control>`).join('');

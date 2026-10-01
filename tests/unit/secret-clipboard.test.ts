@@ -206,6 +206,20 @@ describe('secret copié : sélection primaire, fermeture, gestionnaires (MC17-P8
     expect(sc.holdsSecret).toBe(false);
   });
 
+  it('les deux presse-papiers en échec : la première erreur est rendue (MC18-COORD-8)', async () => {
+    const clip = asyncClipboardWithSelection();
+    clip.readText = async () => {
+      throw new Error('presse-papiers indisponible');
+    };
+    clip.selection.readText = async () => {
+      throw new Error('sélection indisponible');
+    };
+    const sc = new SecretClipboard(clip, fakeTimers());
+    await sc.copy('jeton-secret');
+    await expect(sc.clearIfOwned()).rejects.toThrow('presse-papiers indisponible');
+    expect(sc.holdsSecret).toBe(false);
+  });
+
   it('seconde copie : la minuterie de la première est annulée, une seule reste (MC18-COORD-3)', async () => {
     const pending = new Map<number, () => void>();
     let next = 0;
