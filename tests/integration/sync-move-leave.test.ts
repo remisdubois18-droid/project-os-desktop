@@ -146,3 +146,17 @@ describe('MC11-P-3 : révocation d’un jeton de compte', () => {
     expect(await s.a.call('sync.revokeAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).toEqual({ accountId: lou.id, revoked: false });
   });
 });
+
+describe('P-9 : rejoindre sans coffre', () => {
+  it('jeton non enregistrable (coffre indisponible) : message complet, espace rejoint ouvert, poste non inscrit', async () => {
+    const s = await setup();
+    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    const b = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: new MemorySecretStore(false) });
+    const dir = join(root, 'espaces', 'B');
+    await expect(b.call('sync.join', { url: s.first.url, profile: 'poste', token, directory: dir })).rejects.toMatchObject({
+      message: expect.stringMatching(/L’espace rejoint a été créé et ouvert \(.*\) mais ce poste n’est pas inscrit/),
+    });
+    expect(b.currentSession?.info.directory).toBe(dir);
+    expect((await b.call('sync.node')).state).not.toBe('registered');
+  });
+});
