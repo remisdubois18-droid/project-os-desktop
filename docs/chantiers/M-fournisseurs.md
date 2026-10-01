@@ -2230,6 +2230,9 @@ compte réel, R-26) :
 ### 2026-10-01T21:30Z — moment C MC24
 - **LIV-20261001-2130-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c194e8b`.
 
+### 2026-10-01T22:23Z — moment C MC25
+- **LIV-20261001-2225-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2ffbfbf`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2508,12 +2511,28 @@ compte réel, R-26) :
 
 - **MC24-M-1** (facultatif, fait) : le repérage de l'élément `row` fautif (`rowsBefore`, `files.ts`) suit maintenant les
   numéros comme la lecture commune : attribut `r` entre guillemets doubles **ou simples**, **blancs autour de `=`**
-  admis, et **numéro implicite** (précédent + 1) pour une ligne sans `r`. Commentaire corrigé : un `row` cité dans un
-  commentaire allonge au plus la coupe, reprise par un essai plus court. Test : 300 lignes de données puis 20 000 lignes
+  admis, et **numéro implicite** (précédent + 1) pour une ligne sans `r`. Commentaire corrigé (puis rectifié par MC25-M-1 :
+  commentaires, CDATA et instructions sont sautés, comme par la coupe). Test : 300 lignes de données puis 20 000 lignes
   mises en forme en XFD après un saut à 2 000, écrites `r='N'`, `r = "N"` et sans `r` → lue (299 lignes, fin vide).
   Mutations (guillemets simples, blancs, numéro implicite) : **3 sur 3 détectées**.
 
 - **Vérifié** : `npm run verify` (21:32Z → 21:40Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 373 tests réussis**, 34
   ignorés ; e2e **95 réussis**. `check-overlaps --chantier M` (21:41Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2225-M, moment C MC25) — compte rendu
+
+- **MC25-M-1** : `rowsBefore` (`files.ts`) **saute les commentaires, les sections CDATA et les instructions**, comme la
+  coupe (`cutSheetXml`) : un `<row …>` qui n'y est que du texte ne compte plus et ne raccourcit plus la coupe.
+  Commentaire du code et compte rendu MC24 de la fiche corrigés (l'affirmation « allonge au plus la coupe » était
+  inexacte). Test : `<!-- <row r="999999"> -->`, `<![CDATA[ <row r="999999"> ]]>` et `<?pi <row r="999999"> ?>` après
+  l'en-tête, avec et sans saut de numéros → lue (299 lignes, fin vide). Mutations (commentaires, CDATA, instructions
+  comptés) : **3 sur 3 détectées**.
+- **MC25-M-2** : attribut préfixé `x:r` (non conforme à OOXML) non lu par `rowsBefore` : **refus gardé** (choix de la
+  coordination), écrit dans le commentaire du code.
+
+- **Vérifié** : `npm run verify` (22:24Z → 22:33Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 393 tests réussis**, 34
+  ignorés ; e2e **95 réussis**. `check-overlaps --chantier M` (22:33Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
