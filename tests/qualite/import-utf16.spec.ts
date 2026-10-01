@@ -93,7 +93,7 @@ test('QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamai
   await app.close();
 });
 
-// QA-05 : reste de QA-01 et QA-02. Depuis la correction de R, les UTF-16 BE avec BOM et LE sans BOM à majorité latine
+// QA-05 (corrigée par R, `0b3ec32`, assemblage `b44cce0` ; marque retirée) : reste de QA-01 et QA-02. Depuis la correction de R, les UTF-16 BE avec BOM et LE sans BOM à majorité latine
 // sont lus (critère de QA-01 et QA-02). Cas résiduel (revue MC11-R-8) : UTF-16 LE sans BOM au motif ambigu (majorité
 // cyrillique) : refus « octets nuls », mais l'écran affiche en même temps l'encodage détecté (« UTF-8 ») et des
 // lignes de données issues de la lecture refusée.
@@ -106,7 +106,6 @@ const CYRILLIQUE = [
   .join('\r\n');
 
 test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne montre que le refus', async () => {
-  anomalie('QA-05', 'refus « octets nuls » affiché à côté de « Détecté : UTF-8 » et de lignes de données de la lecture refusée');
   const s = sandbox();
   const file = join(s.root, 'suivi-cyrillique.txt');
   writeFileSync(file, utf16le(CYRILLIQUE, false));

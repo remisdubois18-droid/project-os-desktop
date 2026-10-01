@@ -114,6 +114,10 @@ inexact).
 - **Responsable selon le registre** : `UC06.lecture-conversion` et `UC06.assistant` → H (clos) ; livrée à R (lot R6)
   par la coordination (LIV-20260930-2130-Q, option (a) de Q-5).
 - **Gravité** : mineure (import bloqué, message juste ; l'affichage autour le contredit).
+- **Clôture (2026-10-01, assemblage `b44cce0`, correction de R `0b3ec32`)** : test « QA-05 … » réussi avec et sans
+  `QA_PREUVE=1` ; l'aperçu ne montre que le refus : « suivi-cyrillique.txt — aucune ligne lue (voir le problème
+  signalé) », encodage et séparateur « Automatique (—) », alerte « octets nuls » seule. Marque `test.fail()` retirée ;
+  le test reste comme garde de non-régression.
 
 ## QA-06 — Un responsable de projet ne peut pas attribuer les rôles de son projet : « phases.assignRole » évaluée sur l'espace (UC-09, UC-36)
 
@@ -137,5 +141,45 @@ inexact).
   tests/qualite/avec-trousseau.sh roles-projet -g QA-06`).
 - **Responsable selon le registre** : `UC36.comptes-droits` → K (`src/core/access/**`, seul emplacement des précisions
   du catalogue) ; fonction `UC09.roles` → R.
-- **Gravité** : majeure (fonction réservée aux administrateurs en mode équipe, sans avertissement dans le Studio ni dans
-  la fiche ; contournement : un administrateur attribue).
+- **Limite déjà écrite** : `docs/STATUS.md` (UC-09, limites : « `phases.assignRole` absent du catalogue de K (en mode
+  équipe, seul un administrateur attribue) ») ; guide, chapitre 5 (`docs/guide/05-phases-jalons.md` : « En espace
+  d'équipe, seul un administrateur les attribue. ») ; fiche R. Écrit à tort « sans avertissement » au passage 7.
+- **Cause précisée (revue MC13-Q)** : la règle par défaut n'accorde la méthode que par son nom, le groupe `default` ou
+  « toutes les capacités », et toujours sur l'**espace** : une attribution du groupe `default` ou de la capacité
+  `phases.assignRole` **sur le projet** ne suffit pas.
+- **Effet associé (revue MC13-Q-2, pour K)** : avec la capacité `phases.assignRole` attribuée sur le projet,
+  `access.myPermissions({ projectId })` répond « accordée » pour ce projet, alors que l'appel est refusé « sur
+  l'espace » : l'aperçu des permissions contredit la décision pour cette seule méthode.
+- **Gravité** : **mineure** (choix réversible de la coordination, MC13-Q-1 : refus explicite, rien d'écrit,
+  contournement simple, limite déjà écrite). Gravité « majeure » du passage 7 retirée.
+
+## QA-07 — Proposition acceptée sur un poste, « en attente » puis rejetable sur l'autre, sans écart présenté (UC-34, UC-42)
+
+- **Commit testé** : `b44cce0` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : espace d'équipe ; A (Camille, administrateur) crée l'action X « Titre initial », synchronise ; B (Lou,
+  responsable du projet) reçoit X, crée une proposition de modification de X (titre « Titre proposé par Lou »),
+  synchronise ; A la reçoit. Puis, sans synchroniser : B modifie X (« Titre local de Lou ») ; A **accepte** la
+  proposition ; A synchronise, puis B.
+- **Attendu** : aucune perte (tenu, voir ci-dessous) **et** un état cohérent de la proposition : sur B, elle devient
+  « acceptée » comme sur A et au point, ou l'écart est présenté (conflit ou divergence à arbitrer) ; B ne doit pas
+  pouvoir prendre en silence une décision contraire.
+- **Obtenu** :
+  - B : « 0 opération(s) envoyée(s), 1 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 reçue(s) non
+    appliquée(s) ici » ; journal de B, `received.failed` : `proposals.accept` (Camille) « Proposition périmée : l'objet
+    a changé depuis la proposition. Rien n'a été modifié ; rejetez-la ou demandez une nouvelle proposition. » ;
+    `divergences: []`.
+  - Conflit « même champ » ouvert sur B (`mine` « Titre local de Lou », `theirs` « Titre proposé par Lou ») : tenu. Mais
+    avant l'arbitrage, le titre de X sur B est encore « Titre local de Lou », alors que la section des conflits dit
+    « L'état du point est déjà appliqué ici ».
+  - Après « Garder celle du point » et deux synchronisations : titres convergents ; la proposition reste **« pending »
+    sur B**, « accepted » sur A ; aucun conflit ouvert, aucune divergence.
+  - Sonde : Lou **rejette** cette proposition sur B : accepté localement ; à la synchronisation, « 1 refusée(s) par le
+    point » ; état final : **« accepted » sur A, « rejected » sur B**, aucun conflit ni divergence présentés.
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, test « QA-07 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-07`) ; le parcours voisin (conflit, arbitrage, convergence du
+  titre, nouvelle proposition après le refus) réussit.
+- **Responsable selon le registre** : `UC42.conflits-c4` et `UC42.synchronisation` → K (rejeu d'une opération reçue
+  refusée, présentation des écarts).
+- **Gravité** : majeure (résultat faux : l'onglet « Propositions » de B montre un état contraire à celui de l'équipe et
+  permet une décision contradictoire ; seul avertissement : une ligne « reçue, non appliquée ici » du journal de
+  synchronisation ; aucune donnée d'objet perdue).
