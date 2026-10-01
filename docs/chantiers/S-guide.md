@@ -175,3 +175,14 @@
   **Vérifié (01:39Z)** : `npm run verify` code 0 (2190 tests, 29 ignorés ; 90 e2e, 1 ignoré) ; images refaites sur
   `cde9ca3` (101, 2,68 Mio) ; `verifier-guide.mjs` : liens, images, 42 états identiques ; `check-overlaps --chantier S` :
   0 bloquant. **Reste** : relecture finale sur la dernière intégration.
+- 2026-10-01T07:29Z : **LIV-20261001-0230-S reçu** (relance MC14 intégrée dans `45e3c65`, revue MC15 levée, lue en
+  entier). Assemblage fusionné (tête `96e1642`) ; états UC inchangés ; `STATUS.md` : MC11-P-2 et LN5-1 levés.
+  **Fait** : MC15-S-1 — chapitre 13 et `etats.md` : « Rejoindre une équipe » proposé aussi sur l'accueil ; jeton révoqué
+  refusé puis espace d'équipe téléchargé, restauré et ouvert (e2e `team-setup.spec.ts`, capture
+  `team-setup-04-rejoint-depuis-accueil` ajoutée) ; inscription du poste non exercée (coffre indisponible), donc
+  toujours « pas prouvé de bout en bout » ; MC15-S-2 — chapitre 11 : LN5-1 levée, compte rendu complet dans chaque ligne,
+  exécution planifiée comprise ; MC15-S-3 — `verifier-guide.mjs` lit le nombre de lignes UC de `STATUS.md` au lieu de
+  la constante 42 (mutations sur copies : UC en gras → code 1 ; UC-43 ajouté → code 1, « UC-43 absent » ; `STATUS.md`
+  rétabli) ; référence des états passée à `96e1642`. **Vérifié (07:40Z)** : `npm run verify` code 0 (2202 tests,
+  29 ignorés ; 91 e2e, 1 ignoré) ; images refaites sur cet assemblage (102, 2,70 Mio) ; `verifier-guide.mjs` : liens,
+  images, 42 états identiques ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
