@@ -4,6 +4,7 @@
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
 import type { ImportDelimiter } from '../contracts/api/imports';
+import { PosError } from '../contracts/errors';
 
 export interface CsvRecord {
   /** Numéro de la première ligne physique de l'enregistrement (1 = première ligne du fichier). */
@@ -160,9 +161,18 @@ export interface CsvTable {
 }
 
 /**
- * Tableau : première ligne non vide = en-têtes (vides → « Colonne N », doublons numérotés), lignes suivantes
- * complétées à la largeur des en-têtes. Une ligne plus large que l'en-tête dont les cellules en trop ne sont pas
- * vides est signalée (valeurs non attribuables à une colonne), jamais tronquée en silence.
+ * Bornes d'un tableau lu (EC-58) : chaque ligne est complétée à la largeur de l'en-tête, la mémoire croît donc comme
+ * lignes × colonnes. Au-delà, le fichier est refusé avec un message, avant toute complétion (un CSV de 128 Ko pouvait
+ * épuiser la mémoire du processus principal). 5 000 000 = 5 000 lignes (limite d'un import) × 1 000 colonnes.
+ */
+export const TABLE_MAX_COLUMNS = 1000;
+export const TABLE_MAX_CELLS = 5_000_000;
+
+/**
+ * Tableau : première ligne non vide = en-têtes (vides → « Colonne N », doublons numérotés jusqu'à un nom libre),
+ * lignes suivantes complétées à la largeur des en-têtes. Une ligne plus large que l'en-tête dont les cellules en trop
+ * ne sont pas vides est signalée (valeurs non attribuables à une colonne), jamais tronquée en silence. Un tableau
+ * au-delà de `TABLE_MAX_COLUMNS` colonnes ou de `TABLE_MAX_CELLS` cellules est refusé (`VALIDATION`).
  */
 export function readTable(text: string, delimiter: ImportDelimiter): CsvTable {
   return tableFromRecords(parseCsv(text, delimiter));
@@ -188,13 +198,27 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   // Les colonnes vides en fin d'en-tête (séparateur final) ne comptent pas.
   const rawHeaders = header.cells.map((h) => h.trim());
   while (rawHeaders.length > 1 && rawHeaders[rawHeaders.length - 1] === '') rawHeaders.pop();
-  const seen = new Map<string, number>();
+  if (rawHeaders.length > TABLE_MAX_COLUMNS) {
+    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${rawHeaders.length} colonnes : la limite est de ${TABLE_MAX_COLUMNS}. Vérifiez le séparateur, ou retirez les colonnes inutiles.`);
+  }
+  if (rawHeaders.length * rows.length > TABLE_MAX_CELLS) {
+    throw new PosError('VALIDATION', `Le fichier compte ${rows.length} lignes de ${rawHeaders.length} colonnes, soit plus de ${TABLE_MAX_CELLS.toLocaleString('fr-FR')} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
+  }
+  // Doublons numérotés sans casse jusqu'à un nom libre : « a;a;a (2) » donne « a », « a (2) », « a (2) (2) ».
+  const used = new Set<string>();
+  const nextNumber = new Map<string, number>();
   const headers = rawHeaders.map((h, i) => {
     const base = h || `Colonne ${i + 1}`;
     const k = base.toLowerCase();
-    const count = (seen.get(k) ?? 0) + 1;
-    seen.set(k, count);
-    return count > 1 ? `${base} (${count})` : base;
+    let name = base;
+    let n = nextNumber.get(k) ?? 1;
+    while (used.has(name.toLowerCase())) {
+      n++;
+      name = `${base} (${n})`;
+    }
+    nextNumber.set(k, n);
+    used.add(name.toLowerCase());
+    return name;
   });
   for (const r of rows) {
     const extra = r.cells.slice(headers.length).filter((c) => c.trim() !== '');
