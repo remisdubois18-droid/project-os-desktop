@@ -16,8 +16,14 @@ export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Pro
   process.env['TMPDIR'] = tmp;
   try {
     const result = await fn(tmp);
-    // Laisse passer les derniers évènements du système de fichiers.
-    await new Promise((r) => setTimeout(r, 50));
+    // Attend les évènements du système de fichiers avec une échéance (2 s) plutôt qu'un délai fixe : sous macOS, FSEvents
+    // peut les regrouper ou les retarder (MC24-L-4) ; sous Linux (inotify), ils sont déjà en file.
+    const deadline = Date.now() + 2_000;
+    let seen = -1;
+    while (Date.now() < deadline && (created.size === 0 || created.size !== seen)) {
+      seen = created.size;
+      await new Promise((r) => setTimeout(r, 50));
+    }
     return { result, tmp, created: [...created] };
   } finally {
     watcher.close();
