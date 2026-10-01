@@ -316,6 +316,16 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   (option « dans votre fiche ») plutôt que dans un nouveau fichier de `docs/chantiers/`.
 - Bloqué : rien. Peut continuer : tout.
 
+### N-10 — Rédaction proposée pour la ligne 6 de `docs/conception/EXTENSIONS_CODE.md` (MC13-N-2)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (fichier tenu par la coordination)
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01
+- Rédaction proposée (remplace « **X4 non fait** (plan de la section 4 exécuté en entier, revue indépendante d'ensemble,
+  recette Windows) ») : « **X4 non fait** : restent l'essai X4-1 (« droits du processus hôte ») et la recette Windows ;
+  déjà faits sous Linux : plan de la section 4 exécuté (chantier N, fiche N, « X4 sous Linux ») et revue indépendante
+  (`docs/chantiers/controle/revues/2026-09-30-revue-independante-X4.md`, « satisfait sous réserves »). »
+- Bloqué : rien.
+
 ## ADR proposées
 
 Rédigées par le chantier N le 2026-09-28 (lot X1). **Nature : hypothèses techniques réversibles (agent)**, prises dans
@@ -911,6 +921,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-10-01T00:21Z — LIV-20261001-0045-N reçu (`b44cce0` fusionnée ; X4-1, MC13-N-2)
 
 ### 2026-09-30T23:29Z — LIV-20260930-2345-N reçu (`7ecc59a` fusionnée ; X4-1, MC12-N-1 à MC12-N-3)
 
@@ -2059,6 +2071,18 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 23:41:22Z, sortie 0 (2157 tests réussis, 29 ignorés ; 89 e2e réussis,
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (23:42:07Z) ; `check-overlaps --chantier N`
   (23:42:10Z) : 0 bloquant, 1 point « à examiner » (UC-38 partagé, coordination) ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de la revue MC13 (LIV-20261001-0045-N) — 2026-10-01
+
+- **X4-1** : **non fait dans cette session** ; X4 reste non fait.
+- **MC13-N-2** : rédaction de la ligne 6 de `EXTENSIONS_CODE.md` proposée à la coordination (N-10).
+- **X4-3** : critère « tentative tracée » gardé (choix de la coordination) ; état de la fiche inchangé (ce qui est tracé
+  et ce qui ne l'est pas est écrit dans la ligne « Aucune API ambiante »).
+- **MC13-N-1** (information) : le parcours non root reste lancé à part (`POS_E2E_SANDBOX_USER=tester`) à chaque poussée
+  de N, résultat consigné ci-dessous.
+- **Vérifié** : `npm run verify` fini à 00:28:07Z, sortie 0 (2176 tests réussis, 29 ignorés ; 89 e2e réussis,
+  1 ignoré) ; parcours non root 2 réussis (00:28:52Z) ; `check-overlaps --chantier N` (00:28:54Z) : 0 bloquant,
+  1 « à examiner » (UC-38 partagé, coordination) ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
