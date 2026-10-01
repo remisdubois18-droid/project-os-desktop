@@ -36,3 +36,32 @@ describe('MC18-K-7 : export du graphe des dépendances', () => {
     });
   });
 });
+
+describe('MC19-K-8 : graphe des dépendances, objets d’un projet non lisible masqués', () => {
+  it('Lou (Alpha seulement) : l’extrémité de Beta est masquée ; Camille (tout l’espace) la voit', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const down = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+    const up = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Livrable Beta' });
+    await app.call('links.create', { projectId: alpha.id, fromId: down.id, toId: up.id, kind: 'depends_on' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
+    const today = '2026-10-01';
+    const seenBy = async (accountId: string) => {
+      await app.call('access.selectAccount', { accountId });
+      return (await app.call('portfolio.dependencies', { today, projectId: alpha.id })).edges[0]!;
+    };
+    const forLou = await seenBy(lou.id);
+    expect(forLou.downstream.title).toBe('Action Alpha');
+    expect(forLou.upstream).toMatchObject({ title: 'élément d’un projet non accessible', ref: '—', projectName: 'projet non accessible' });
+    expect(JSON.stringify(forLou)).not.toMatch(/Livrable Beta|Beta/);
+    const forOwner = await seenBy(owner.id);
+    expect(forOwner.upstream.title).toBe('Livrable Beta');
+  });
+});
+
