@@ -72,7 +72,7 @@ describe('export du graphe des dépendances en .vsdx', () => {
       `${prep.ref} — Commander (Infrastructure)`,
       '1 conflit',
     ]);
-    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances du portefeuille"');
+    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances du portefeuille (flèches : amont → aval)"');
   });
 
   it('projet : dépendances du projet seulement, page nommée d’après le projet ; archive identique à l’écriture de L', async () => {
@@ -80,11 +80,11 @@ describe('export du graphe des dépendances en .vsdx', () => {
     const out = join(outDir, 'messagerie.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today: TODAY, projectId: phased, targetPath: out });
     expect(r).toMatchObject({ nodes: 2, edges: 1 });
-    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances — Messagerie"');
+    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances — Messagerie (flèches : amont → aval)"');
     expect(readerFor(out)!.paragraphs(out)).toEqual(['Page 1', `${up.ref} — Installer les serveurs (Infrastructure)`, `${down.ref} — Basculer la messagerie (Messagerie)`, '1 conflit']);
     // Même contenu que l'écriture de l'archive par le module Documents (L), pour le même graphe.
     const ref = join(outDir, 'reference.vsdx');
-    writeGraphVsdx(ref, dependencyGraph(await app.call('portfolio.dependencies', { today: TODAY, projectId: phased }), 'Dépendances — Messagerie'));
+    writeGraphVsdx(ref, dependencyGraph(await app.call('portfolio.dependencies', { today: TODAY, projectId: phased }), 'Dépendances — Messagerie (flèches : amont → aval)'));
     const mine = partsOf(out);
     const theirs = partsOf(ref);
     expect([...mine.keys()]).toEqual([...theirs.keys()]);
@@ -106,6 +106,20 @@ describe('export du graphe des dépendances en .vsdx', () => {
     expect(existsSync(inside)).toBe(false);
     await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: 'graphe.vsdx' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('chemin complet') });
     await expect(app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: join(outDir, 'absent', 'g.vsdx') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('projets clôturés : exclus par défaut, inclus avec `includeClosed`, comme l’onglet (MC18-VSDX-4)', async () => {
+    await seed();
+    const closed = (await app.call('projects.create', { name: 'Archive', methodKey: 'exemple.simple_pilotage' })).id;
+    const a = await app.call('items.create', { projectId: closed, typeKey: 'action', title: 'Clore les comptes' });
+    const b = await app.call('items.create', { projectId: closed, typeKey: 'action', title: 'Archiver' });
+    await app.call('links.create', { projectId: closed, fromId: b.id, toId: a.id, kind: 'depends_on' });
+    const p = await app.call('projects.get', { id: closed });
+    await app.call('projects.close', { id: closed, rev: p.project.rev, kind: 'approved', comment: 'Bilan fait' });
+    const without = await app.call('portfolio.exportDependenciesVsdx', { today: TODAY, targetPath: join(outDir, 'actifs.vsdx') });
+    const withClosed = await app.call('portfolio.exportDependenciesVsdx', { today: TODAY, includeClosed: true, targetPath: join(outDir, 'tous.vsdx') });
+    expect([without.edges, withClosed.edges]).toEqual([2, 3]);
+    expect(readerFor(join(outDir, 'tous.vsdx'))!.paragraphs(join(outDir, 'tous.vsdx')).join('\n')).toContain('Archiver (Archive)');
   });
 
   it('aucune dépendance : refus, rien n’est écrit', async () => {
