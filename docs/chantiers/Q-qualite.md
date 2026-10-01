@@ -383,3 +383,12 @@
 - 2026-10-01T21:45Z : avant poussée : `npm run verify` vert sur `c194e8b` + travaux de Q, HOME, XDG_*, TMPDIR et
   `npm_config_cache` redirigés (2 373 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `4de4d807` (coordination).
+- 2026-10-01T22:24Z : **LIV-20261001-2225-Q reçu** (revue MC25-Q : levée). Assemblage `2ffbfbfc` fusionné.
+- 2026-10-01T22:29Z : passage 19 (compte rendu écrit à cette heure) : MC25-Q-1 (`TMPDIR` redirigé dans le dossier du lanceur) ;
+  MC25-Q-2 (passage interrompu : le lanceur arrête le passage qu'il a lancé, par son numéro, attend sa fin, retire le
+  dossier ; essai : arrêt TERM du groupe du lanceur après 10 s, code 130, aucun `/tmp/pos-q-*` ni processus restant ;
+  un premier essai, sans attente de la fin du passage, laissait le dossier : corrigé). Vérifié sur `2ffbfbfc` : suite Q
+  complète avec trousseau, 31 tests conformes dont 1 échec attendu (QA-04), 176 s.
+- 2026-10-01T22:41Z : avant poussée : `npm run verify` vert sur `2ffbfbf` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 393 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `6584967` (coordination).
