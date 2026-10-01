@@ -10,6 +10,7 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { PreviewStore } from '../../src/backend/modules/documents/conversions';
 import { conversionArgs, convertFile, CONVERTER_ENV, converterFamilyOf, converterLimits, converterStatus, locateConverter, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-conversion-'));
@@ -69,11 +70,13 @@ describe('bornes de la conversion', () => {
     expect(e).toMatchObject({ code: 'VALIDATION', message: 'Essai : le fichier converti dépasse la taille maximale de 1 Mo ; il n’a pas été gardé.' });
   });
 
-  it('entrée introuvable : erreur, aucun dossier temporaire laissé', async () => {
+  it('entrée introuvable : erreur, aucun dossier temporaire laissé (dossier temporaire privé de l’essai, MC23-P-2)', async () => {
     const fake = writeFakeConverter(mkdtempSync(join(dir, 'c-')));
-    const before = readdirSync(tmpdir()).filter((x) => x.startsWith('project-os-conversion-')).length;
-    expect(await errorOf(convertFile(fake, join(dir, 'absent.docx'), 'pdf', 'Essai'))).toBeDefined();
-    expect(readdirSync(tmpdir()).filter((x) => x.startsWith('project-os-conversion-')).length).toBe(before);
+    // Seuls les dossiers de cet essai comptent (jamais le /tmp partagé avec d'autres essais) ; la création est observée.
+    const { result, tmp, created } = await withPrivateTmp(dir, () => errorOf(convertFile(fake, join(dir, 'absent.docx'), 'pdf', 'Essai')));
+    expect(result).toBeDefined();
+    expect(created.some((n) => n.startsWith('project-os-conversion-'))).toBe(true);
+    expect(readdirSync(tmp)).toEqual([]);
   });
 });
 
