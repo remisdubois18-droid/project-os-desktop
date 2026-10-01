@@ -5,13 +5,14 @@
 # Usage : sh tests/qualite/avec-trousseau.sh [arguments de Playwright]
 #   ex. : sh tests/qualite/avec-trousseau.sh equipe-deux-instances
 # Rien n'est écrit hors d'un dossier temporaire : HOME et XDG_* y sont redirigés pour tout le passage (trousseau,
-# Electron, Chromium), puis le dossier est retiré, réussite ou échec ; le code de sortie de Playwright est conservé.
+# Electron, Chromium, cache de npx), puis le dossier est retiré, réussite ou échec ; le code de sortie de Playwright est conservé.
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
   POS_QA_HOME=$(mktemp -d)
   export POS_QA_HOME HOME="$POS_QA_HOME" XDG_CONFIG_HOME="$POS_QA_HOME/.config" XDG_CACHE_HOME="$POS_QA_HOME/.cache" \
-    XDG_DATA_HOME="$POS_QA_HOME/.local/share" XDG_STATE_HOME="$POS_QA_HOME/.local/state" XDG_RUNTIME_DIR="$POS_QA_HOME/run"
+    XDG_DATA_HOME="$POS_QA_HOME/.local/share" XDG_STATE_HOME="$POS_QA_HOME/.local/state" XDG_RUNTIME_DIR="$POS_QA_HOME/run" \
+    npm_config_cache="$POS_QA_HOME/.npm"
   mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"
   chmod 700 "$XDG_RUNTIME_DIR"
   set +e

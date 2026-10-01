@@ -12,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import { workspaceSections } from '../registry';
+import { clearResultMessage, copyFailureMessage } from './copy-messages';
 import { contractProblems } from './validation';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
@@ -82,6 +83,8 @@ export function PromoteWizard() {
   /** Résultat de la copie du jeton par le shell (P-8) : délai d'effacement, ou message si la copie est impossible. */
   const [copy, setCopy] = useState<{ ok: true; clearAfterSeconds: number } | { ok: false; message: string } | null>(null);
   const [clipboardNote, setClipboardNote] = useState<string | null>(null);
+  /** Vrai dès qu'une copie a réussi pour le jeton affiché : la fermeture efface alors, même après une copie en échec. */
+  const [copiedOnce, setCopiedOnce] = useState(false);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [revoked, setRevoked] = useState<{ name: string; revoked: boolean } | null>(null);
 
@@ -171,28 +174,23 @@ export function PromoteWizard() {
     try {
       const r = await call('shell.copySecret', { secret: issued.token });
       setCopy({ ok: true, clearAfterSeconds: r.clearAfterSeconds });
+      setCopiedOnce(true);
     } catch (e) {
-      const err = toApiError(e);
-      setCopy({
-        ok: false,
-        message:
-          err.code === 'UNSUPPORTED'
-            ? 'Copie impossible dans cet environnement : sélectionnez le jeton et copiez-le au clavier.'
-            : `Copie impossible : ${err.message}`,
-      });
+      setCopy({ ok: false, message: copyFailureMessage(toApiError(e)) });
     }
   };
 
   /** Fermeture : le jeton copié est effacé du presse-papiers s'il s'y trouve encore (`shell.clearCopiedSecret`). */
   const closeIssued = async () => {
-    const copied = copy?.ok === true;
+    const copied = copiedOnce;
     setIssued(null);
     setCopy(null);
+    setCopiedOnce(false);
     setClipboardNote(null);
     if (!copied) return;
     try {
       const r = await call('shell.clearCopiedSecret');
-      setClipboardNote(r.cleared ? 'Le jeton copié a été effacé du presse-papiers.' : 'Le presse-papiers ne contenait plus le jeton copié : rien n’a été effacé.');
+      setClipboardNote(clearResultMessage(r.cleared));
     } catch (e) {
       setClipboardNote(`Le presse-papiers n’a pas pu être vidé (${toApiError(e).message}) : remplacez son contenu.`);
     }

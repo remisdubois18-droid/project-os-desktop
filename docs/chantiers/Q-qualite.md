@@ -170,7 +170,7 @@
 - Historique des réponses : aucune
 
 ### Q-10 — Anomalie QA-10 : réserve MC15-K-2 de K, prouvée dans l'application
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 96e1642 — 2026-10-01T07:33Z
@@ -181,6 +181,7 @@
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : LIV-20261001-0910-Q (coordination) : QA-10 = MC15-K-2, livrée à K ; RJ2t et RJ2c corrigés par LK11 (clos le 2026-10-01) ; T3e reste ouvert (forme mise à jour au registre)
+- Travaux : T3e corrigé par K-15 ; QA-10 close ; rejouée sur `20825d9` le 2026-10-01 : gardes réussies, marques retirées.
 - Historique des réponses : aucune
 
 ### Q-11 — Anomalie QA-11 : refus pour droit retiré présenté comme décision déjà prise (régression MC16-K-1)
@@ -199,7 +200,7 @@
 - Historique des réponses : aucune
 
 ### Q-12 — Anomalie QA-12 : transition devenue impossible au point (réserve MC17-K-1), prouvée par une migration de méthode
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 6221106 — 2026-10-01T11:54Z
@@ -210,6 +211,7 @@
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : LIV-20261001-1330-Q (coordination, décision MC18-Q-1, choix réversible) : statut de la proposition = anomalie livrée à K ; écart d'état de l'objet non réalignable = limite acceptée à condition de rester signalé (demandé à K)
+- Travaux : corrigée par LK14 (QA-12a et QA-12b) ; QA-12 close ; rejouée sur `20825d9` le 2026-10-01 : gardes réussies, marques retirées.
 - Historique des réponses : aucune
 
 ## Journal
@@ -339,3 +341,11 @@
 - 2026-10-01T13:39Z : avant poussée : `npm run verify` vert sur `dc65187` + travaux de Q (2 311 tests unitaires et d'intégration
   réussis, 30 ignorés ; 94 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q
   (propositions QA-12, MPX, point hébergé) : échecs attendus QA-12a et QA-12b ; le reste réussit.
+- 2026-10-01T15:03Z : **LIV-20261001-1500-Q reçu** (revue MC19-QNG : levée sous réserves). Assemblage `20825d9` fusionné.
+- 2026-10-01T15:07Z : passage 14 (compte rendu écrit à cette heure) : QA-12 et QA-10 closes (marques retirées, gardes ; QA-12a exige
+  le texte exact de l'écart, MC19-Q-2) ; « 0d » du jalon MPX vérifié (MC19-Q-3) ; `XDG_RUNTIME_DIR` redirigé sans
+  trousseau (MC19-Q-4) ; `npm_config_cache` redirigé (consigne 6) ; coquille du passage corrigée (MC19-Q-6) ; Q-10 et
+  Q-12 « traitées ». Vérifié : suite Q avec trousseau, 31 réussis, 1 échec attendu (QA-04).
+- 2026-10-01T15:16Z : avant poussée : `npm run verify` vert sur `20825d9` + travaux de Q (2 331 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `1fbe638` (coordination, `docs/` seulement).

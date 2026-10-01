@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
-import { EXCHANGE_MAX_RECORDS, readExchangeBytes } from '../../src/backend/modules/connectors/files';
+import { EXCHANGE_MAX_RECORDS, readExchangeBytes, renderWorkbook } from '../../src/backend/modules/connectors/files';
 import { ZipWriter } from '../../src/backend/util/zip';
 import { minimalWorkbook } from '../../src/core/connectors';
 import { allowedUrl } from '../../src/backend/modules/connectors/remote';
@@ -17,7 +17,8 @@ const utf16 = (text: string, be: boolean, bom: boolean) => {
 
 describe('garde-fous des connecteurs', () => {
   it('EC-58, MC18-M-1 et M-2 : tableur d’échange borné à 10 002 lignes (2 × (5 000 + 1)) et 500 colonnes ; classeur coupé avant l’analyse', () => {
-    const big = /^Le fichier compte plus de 10\u202f002 lignes \(lignes vides comprises\) : il n’est pas analysé, car une connexion synchronise au plus 5\u202f000 lignes\. Découpez-le en fichiers de 5\u202f000 lignes au plus\. Rien n’a été modifié\.$/;
+    const big = /^Le fichier compte plus de 10\u202f002 lignes \(lignes vides comprises\) : il n’est pas analysé, car une connexion synchronise au plus 5\u202f000 lignes\. Supprimez les lignes vides inutiles, ou découpez-le en fichiers de 5\u202f000 lignes au plus\. Rien n’a été modifié\.$/;
+    const bigSheet = /^La feuille compte des valeurs au-delà de 10\u202f002 lignes \(lignes vides ou seulement mises en forme comprises\) : elle n’est pas analysée, car une connexion synchronise au plus 5\u202f000 lignes\. Supprimez les lignes vides inutiles, ou découpez le fichier en feuilles de 5\u202f000 lignes au plus\. Rien n’a été modifié\.$/;
     const csv = (lines: number) => new TextEncoder().encode('Titre;Statut\r\n' + 'a;b\r\n'.repeat(lines - 1));
     expect(EXCHANGE_MAX_RECORDS).toBe(10_002);
     expect(readExchangeBytes(csv(EXCHANGE_MAX_RECORDS), 'csv', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
@@ -41,13 +42,27 @@ describe('garde-fous des connecteurs', () => {
     };
     const cells = (n: number) => Array.from({ length: n }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('');
     expect(readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS)), 'xlsx', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
-    expect(() => readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS + 1)), 'xlsx', false)).toThrow(big);
-    // Classeur de quelques dizaines de Ko à 5 000 000 de lignes vides : refusé sans analyser la feuille (MC18-M-1).
-    const tiny = book('<row/>'.repeat(5_000_000));
+    expect(() => readExchangeBytes(book(cells(EXCHANGE_MAX_RECORDS + 1)), 'xlsx', false)).toThrow(bigSheet);
+    // Classeur de quelques dizaines de Ko à 5 000 000 de lignes vides, avec un commentaire XML : coupé sans analyser la
+    // feuille (MC18-M-1, MC19-M-1) ; aucune valeur après la coupe (`blankTail`, MC19-M-5) → lu comme une feuille vide.
+    const tiny = book('<!-- c -->' + '<row/>'.repeat(5_000_000));
     expect(tiny.length).toBeLessThan(200_000);
     const t1 = Date.now();
-    expect(() => readExchangeBytes(tiny, 'xlsx', false)).toThrow(big);
+    const empty = readExchangeBytes(tiny, 'xlsx', false)!;
     expect(Date.now() - t1).toBeLessThan(3000);
+    expect(empty.table.rows).toHaveLength(0);
+    expect(empty.workbook?.blankTail).toBe(true);
+    // 3 lignes remplies, puis 20 000 lignes seulement mises en forme : lu (3 lignes de données) ; rendu tel quel s'il n'y a
+    // rien à écrire ; réécriture refusée sinon (elle analyserait toute la feuille).
+    const styled = Array.from({ length: 20_000 }, (_, i) => `<row r="${i + 4}"><c r="A${i + 4}" s="0"/></row>`).join('');
+    const formatted = book(cells(3) + styled);
+    const f = readExchangeBytes(formatted, 'xlsx', false)!;
+    expect(f.table.rows).toHaveLength(2);
+    expect(f.workbook?.blankTail).toBe(true);
+    expect(Buffer.from(renderWorkbook(f, [], 'Feuille').bytes).equals(Buffer.from(formatted))).toBe(true);
+    expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(/^La feuille « Feuille » compte plus de 10\u202f002 lignes écrites \(vides ou seulement mises en forme\) : elle est lue, mais Project OS ne la réécrit pas/);
+    // Une valeur au-delà de la coupe : refus.
+    expect(() => readExchangeBytes(book(cells(3) + styled + `<row r="20010"><c r="A20010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(bigSheet);
   });
 
   it('MC11-M-4 : entité numérique hors plage gardée telle quelle (pas d’erreur brute), entité valable décodée', () => {
