@@ -1253,14 +1253,21 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   avec un message exact (« Le workflow ne permet pas de revenir ici au statut du point… ») ; seul « prendre acte » reste.
 - **Objets du point absents d'un poste (MC16-K-8)** : dits à chaque synchronisation tant qu'ils manquent (« N objet(s) du
   point absent(s) de ce poste »), même après « prendre acte » ; à terme, recopier l'objet du point (non fait).
-- **Écriture directe dans `events` (MC16-K-5, choix provisoire de la coordination ; texte corrigé MC17-K-5)** :
-  `session.record()` n'est pas employé dans `alignReceivedDecision` parce qu'il inscrit **l'acteur de la session** (le
-  compte choisi sur ce poste), alors que l'événement doit nommer le **décideur du point** (`op.accountId`, « … — décision
-  reçue du point ») ; il exige aussi d'être appelé dans une transaction (`session.ts`). La capture de l'événement au
-  journal de ce poste reste [H]. Ce que cela change : aucun écouteur n'est prévenu de cette décision (rafraîchissement
-  d'un écran ouvert à la prochaine lecture). La coordination a retenu l'option (a) de R-9 (`recordedAs`) : K emploiera la
-  méthode du noyau de R (K-15) dès son intégration ; signature réglée avec R dans sa fiche (une décision du point qui
-  remplace une décision locale contraire n'est pas refusée ; idempotence fondée sur l'identifiant d'opération du point).
+- **Décision d'une proposition venue du point : méthodes du noyau de R (K-15, MC18-K-6)** : `recordReplicatedDecision`
+  (statut, auteur et heure du point, `decision_operation` = identifiant de l'opération du point, historique écrit par
+  `session.record()` au nom du décideur du point, `recordedAs`) et `resetReplicatedDecision` remplacent les écritures
+  directes de K dans `proposals` et `events` (supprimées). Une décision du point de même statut qu'une décision déjà
+  prise ici (autre opération) ne remplace rien (MC18-R-2).
+- **Acceptation faite hors ligne, refusée par le point (choix de la coordination MC18-K-1, réversible)** : la proposition
+  est remise « en attente » sur ce poste (`resetReplicatedDecision`), dit au compte rendu de la synchronisation ; son
+  effet resté ici est présenté par le conflit ; une décision du point reçue ensuite est enregistrée ou rejouée. L'écart
+  de statut d'un objet que le workflow de ce poste interdit de réaligner reste une limite, **dite à chaque
+  synchronisation tant qu'il dure** (« N objet(s) au statut différent de celui du point »), même après « prendre acte ».
+- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
+  des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
+  au point seul (rien à écrire ici).
+- **Objet du point absent, supprimé puis restauré au point (MC18-K-4)** : repère propre au poste, le conflit d'origine
+  n'est jamais réécrit ; restauré au point, l'objet est de nouveau dit absent tant qu'il manque.
 - **Refus d'une décision de proposition (MC17-K-1, MC17-K-2)** : un refus « transition bloquée » d'une acceptation
   présente le statut réel (objet visé, statut accepté ici contre statut du point, projet) ; « garder celle du point »
   réaligne ou, si le workflow l'interdit ici, refuse avec un message exact (jamais un « ok » sans effet). Une
@@ -2878,3 +2885,44 @@ fiche. Aucune migration.
 objet du point absent d'un poste : dit, non recopié ; écritures directes dans `proposals`/`events` jusqu'à la méthode
 de R (K-15) ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun
 écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T13:26Z — LIV-20261001-1330-K reçu (intégré dans `dc65187`, levée sous réserves ; relance LK14 : branchement des méthodes de R (K-15), MC18-K-1 à K-7)
+
+### 2026-10-01T13:46Z — LIV-20261001-1330-K : compte rendu (relance LK14)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **K-15 branché (MC18-K-6, MC18-R-2)** : `alignReceivedDecision` appelle `recordReplicatedDecision` et
+  `resetReplicatedDecision` de R ; écritures directes dans `proposals` et `events` supprimées ; `decision_operation` =
+  identifiant de l'opération du point (assertion du test « MC15-K-4, MC15-K-5 » adaptée). Une décision du point de même
+  statut qu'une décision déjà prise ici ne remplace rien.
+- **MC18-K-1 (réserve ; option (a) de la coordination)** : acceptation faite hors ligne refusée par le point →
+  proposition remise « en attente » sur ce poste (`resetReplicatedDecision`), dit au compte rendu de la synchronisation ;
+  décision du point reçue ensuite rejouée ou enregistrée. Écart de statut non réalignable (workflow du poste) dit à
+  chaque synchronisation tant qu'il dure, même après « prendre acte ». Parcours à deux postes : TB1 (transition bloquée),
+  STALEs, QA-07 (deux sens), T3b, T3e, RJ2t, RJ2c rejoués par les tests d'intégration (deux et trois postes).
+- **MC18-K-7** : `portfolio.exportDependenciesVsdx` : `r('Exporter le graphe des dépendances', 'portfolio',
+  optProject())` ; test `access-portfolio-export.test.ts` (Lou exporte Alpha : contrôle d'accès passé ; tout le
+  portefeuille : refus « Exporter le graphe des dépendances … accordée seulement sur le projet « Alpha » »).
+- **MC18-K-2** : « Réponse du point illisible à la réception » (article complet) ; test par un relais.
+- **MC18-K-3** : « Garder la mienne » d'un statut déjà atteint ici : transition bloquée au point → message des faits ;
+  sinon passage envoyé au point seul.
+- **MC18-K-4** : objet du point supprimé puis restauré au point : de nouveau dit absent (repère propre au poste, conflit
+  d'origine jamais réécrit) ; test (rejeu rendu impossible par un déclencheur temporaire, comme l'essai K6).
+- **MC18-K-5** : test STALEs (périmée, valeurs déjà au point : aucun conflit ; proposition remise en attente).
+
+**Mutations (LK14, `$SP/mut-lk14.py`)** : 8 sur 8 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (13:34Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME` et `XDG_*`
+redirigés vers un dossier temporaire (13:34Z → 13:44Z) : **exit 0** ; vitest **208 fichiers réussis, 1 ignoré ; 2315
+tests réussis, 30 ignorés** ; Playwright **94 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`,
+`src/core/access/catalog.ts`, `tests/integration/sync-conflicts.test.ts`, `tests/integration/access-portfolio-export.test.ts`
+(nouveau), cette fiche. Aucune migration.
+
+**Reste, limites** : écart de statut d'un objet non réalignable ici (dit tant qu'il dure) ; une acceptation contraire de
+ce poste est présentée par son effet (valeurs, statut, objet) et le motif du point, et non plus par un conflit de décision
+distinct (proposition remise en attente puis décision du point rejouée) — choix réversible, à revoir ; objet du point
+absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la
+file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
