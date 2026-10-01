@@ -12,7 +12,7 @@
  */
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
 import type { CsvIssue, CsvTable } from './csv';
-import { clipValue, joinBounded, PLANNING_LIMITS, valueCutMessage, type PlanningLimits } from './mpx';
+import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
   uid: string;
@@ -102,12 +102,14 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     out.cut.push(message);
     out.issues.push({ line: 1, message });
   };
-  const clip = (v: string) => clipValue(v, limits.maxValueChars, (n) => cut(`value-${n}`, valueCutMessage('XML de projet', n, limits.maxValueChars)));
+  // Valeur coupée : le message situe l'élément et le champ (revue MC16-R-4), identifiant cité coupé.
+  const clipAt = (v: string, where: string) => clipValue(v, limits.maxValueChars, (n) => cut(`value-${where}`, valueCutMessage(where, n, limits.maxValueChars)));
+  const clip = (v: string) => clipAt(v, 'XML de projet');
   if (root.name !== 'Project') {
     out.issues.push({ line: 0, message: `Ce fichier XML n’est pas un XML de projet (racine « ${root.name} »).` });
     return;
   }
-  const textC = (e: XmlElement | undefined, name: string) => clip(text(e, name));
+  const textC = (e: XmlElement | undefined, name: string, where?: string) => (where ? clipAt(text(e, name), `${where}, champ ${name}`) : clip(text(e, name)));
   out.name = textC(root, 'Name');
   out.title = textC(root, 'Title');
   const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
@@ -118,9 +120,10 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       break;
     }
     const uid = text(r, 'UID');
-    const name = textC(r, 'Name');
+    const atR = `Ressource ${quoteShort(text(r, 'ID') || uid)}`;
+    const name = textC(r, 'Name', atR);
     if (uid === '0' && !name) continue; // ressource vide réservée par Microsoft Project
-    out.resources.push({ uid, id: textC(r, 'ID'), name, initials: textC(r, 'Initials'), group: textC(r, 'Group'), email: textC(r, 'EmailAddress') });
+    out.resources.push({ uid, id: textC(r, 'ID', atR), name, initials: textC(r, 'Initials', atR), group: textC(r, 'Group', atR), email: textC(r, 'EmailAddress', atR) });
   }
   const resourceName = new Map(out.resources.map((r) => [r.uid, r.name]));
   const assigned = new Map<string, Set<string>>();
@@ -136,6 +139,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   for (const t of elements(firstElement(root, 'Tasks') ?? root, 'Task')) {
     const uid = text(t, 'UID');
     if (uid === '0' || text(t, 'IsNull') === '1') continue;
+    const at = `Tâche ${quoteShort(text(t, 'ID') || uid)}`;
     if (out.tasks.length >= limits.maxRows) {
       cut('rows-tasks', `Plus de ${limits.maxRows} tâches : la lecture des tâches s'arrête là.`);
       break;
@@ -143,18 +147,18 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     const duration = text(t, 'Duration');
     out.tasks.push({
       uid,
-      id: textC(t, 'ID'),
-      name: textC(t, 'Name'),
+      id: textC(t, 'ID', at),
+      name: textC(t, 'Name', at),
       outlineLevel: numOf(text(t, 'OutlineLevel')),
-      outlineNumber: textC(t, 'OutlineNumber'),
-      wbs: textC(t, 'WBS'),
+      outlineNumber: textC(t, 'OutlineNumber', at),
+      wbs: textC(t, 'WBS', at),
       start: dateOf(text(t, 'Start')),
       finish: dateOf(text(t, 'Finish')),
       durationHours: duration ? isoDurationHours(duration) : null,
       milestone: text(t, 'Milestone') === '1',
       summary: text(t, 'Summary') === '1',
       percentComplete: numOf(text(t, 'PercentComplete')),
-      notes: textC(t, 'Notes'),
+      notes: textC(t, 'Notes', at),
       predecessors: elements(t, 'PredecessorLink')
         .map((l) => ({ uid: text(l, 'PredecessorUID'), type: LINK_TYPES[Number(text(l, 'Type') || 1)] ?? 'FS' }))
         .filter((l) => l.uid),
@@ -194,13 +198,14 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     if (signalled.has(key)) return;
     signalled.add(key);
     issues.push({ line, message });
-    p.cut.push(message);
+    // Un second appel sur le même projet ne double pas les coupures (revue MC16-R-5).
+    if (!p.cut.includes(message)) p.cut.push(message);
   };
   let chars = 0;
   const rows: CsvTable['rows'] = [];
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
-    const where = `Tâche ${t.id || t.uid}`;
+    const where = `Tâche ${quoteShort(t.id || t.uid)}`;
     const list = (parts: string[], sep: string, what: string) =>
       joinBounded(parts, sep, limits.maxValueChars, (n) => cut(`${what}-${line}`, line, `${where} : liste des ${what} (${n} élément(s)) coupée à ${limits.maxValueChars} caractères.`));
     const cells = [

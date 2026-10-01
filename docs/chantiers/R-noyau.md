@@ -123,37 +123,47 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 
 ## Proposition K-15 — enregistrer la décision d'une proposition prise au point (signature, avant écriture)
 
-Statut : **proposée** (2026-10-01, chantier R), à revoir par la coordination et K ; aucun code avant cette revue.
-Choix réversibles, à revoir.
+Statut : **proposée** (2026-10-01, chantier R ; révision 2 après MC16-K-5), à revoir par la coordination et K ; aucun
+code avant cette revue. Choix réversibles, à revoir.
 
-- **Forme** : méthode de **service** du noyau, sans méthode d'API (appelée par le service de synchronisation de K, dans
-  le processus de l'espace ; aucun nouveau droit, aucune capture : le rejeu est celui de K).
-- **Signature** (`src/backend/modules/core/proposals.ts`, `ProposalService`) :
+- **Forme** : méthode de **service** du noyau (`ProposalService`, `src/backend/modules/core/proposals.ts`), sans méthode
+  d'API ; appelée par le service de synchronisation de K dans son opération de réception. Elle remplace les deux
+  écritures directes de K (`UPDATE proposals`, `INSERT INTO events`, `sync/service.ts`, `alignReceivedDecision`).
+- **Signature** :
   ```ts
   /**
    * K-15 : enregistre, telle que le point l'a prise, la décision d'une proposition que ce poste ne peut pas rejouer
-   * (proposition périmée ici) ; aucun contenu n'est appliqué (ni objet créé, ni objet modifié).
+   * (proposition périmée ici), avec sa ligne d'historique ; aucun contenu n'est appliqué (ni objet créé ni modifié).
    */
   recordReplicatedDecision(params: {
-    id: string;                       // proposition
+    id: string;                                  // proposition
     status: 'accepted' | 'rejected';
-    decidedBy: string;                // nom du compte au point
-    decidedAt: string;                // horodatage de l'opération du point (ISO)
-    operationId: string;              // identifiant de l'opération du point
+    decidedBy: { accountId: string | null; name: string };   // compte du point
+    decidedAt: string;                           // horodatage de l'opération du point (ISO)
+    pointOperationId: string;                    // opération du point (idempotence, donnée de l'événement)
+    decisionMode?: 'human' | 'policy';           // défaut 'human' ; 'policy' garde la décision d'une politique
+    decisionRef?: string | null;                 // référence de la politique (mode 'policy')
     note?: string | null;
-    resultItemId?: string | null;     // objet visé s'il existe sur ce poste, sinon null
+    resultItemId?: string | null;                // objet visé s'il existe sur ce poste, sinon null
   }): Proposal;
   ```
-- **Règles** : dans une transaction ; proposition inconnue → `NOT_FOUND` ; déjà décidée par la **même** opération →
-  rendue telle quelle (idempotent, rejeu répété) ; déjà décidée autrement → `CONFLICT` (K présente son conflit) ;
-  sinon colonnes `status`, `decided_at`, `decided_by`, `decision_note`, `decision_operation`, `result_item_id`,
-  `decision_mode = 'human'` écrites. Historique du projet : un événement `decided_at_point` (« Proposition « … »
-  acceptée au point par X, non appliquée ici ») — **à confirmer par K** (si son rejeu reproduit déjà l'événement, une
-  option `record: false`).
-- **Retour à « en attente »** (écriture directe de K, `sync/service.ts:1024`) : méthode sœur proposée,
-  `resetReplicatedDecision({ id, operationId }): Proposal` (même idempotence), si K la souhaite.
-- **Tests prévus** (R) : idempotence, conflit, aucun objet créé ni modifié, colonnes écrites, événement ; K remplace
-  ses deux `UPDATE proposals` par ces appels et rejoue ses tests de synchronisation.
+- **Règles** : une transaction (`session.tx`) ; proposition inconnue → `NOT_FOUND` ; déjà décidée par la **même**
+  opération du point → rendue telle quelle (rejeu répété) ; déjà décidée autrement → `CONFLICT` (K présente son
+  conflit) ; sinon `status`, `decided_at`, `decided_by`, `decision_note`, `decision_mode`, `decision_ref`,
+  `result_item_id` écrits, `decision_operation = NULL` (aucune opération locale).
+- **Historique (MC16-K-5)** : la ligne est écrite par le chemin normal du noyau, `session.record()` (écouteurs de
+  l'interface avertis), action `accepted` ou `rejected`, auteur « *nom* — décision reçue du point », horodatage du
+  point, données `{ note, receivedFromPoint: true, syncOperation: pointOperationId }`, corrélation = la proposition.
+  **Pas de renvoi au point** : la transaction a lieu dans l'opération de réception de K ; son crochet de capture la
+  reconnaît (`receivedFromPoint`, opération de réception) et ne la publie pas — règle déjà appliquée par K à ses
+  écritures de réception, **à confirmer par K**. **Besoin de contrat** : `session.record()` écrit aujourd'hui l'heure et
+  l'auteur locaux ; il faut une option `recordedAs?: { at: string; actorId: string | null; actorName: string }` dans
+  `RecordInput` (`src/backend/workspace/session.ts`, coordination) — demande R-9.
+- **Retour à « en attente »** (`sync/service.ts:1024`) : méthode sœur `resetReplicatedDecision({ id, pointOperationId })`,
+  même idempotence, ligne d'historique « remise en attente (point) », si K la souhaite.
+- **Tests prévus** (R) : idempotence, conflit, aucun objet créé ni modifié, colonnes et ligne d'historique écrites,
+  écouteurs avertis, mode `policy` conservé ; K remplace ses écritures par ces appels et rejoue ses tests de
+  synchronisation (aucun renvoi au point).
 
 ## Demandes au coordinateur
 
@@ -325,6 +335,25 @@ Choix réversibles, à revoir.
 - Bloqué : rien côté R.
 - Peut continuer : tout.
 - Réponse en vigueur : LIV-20261001-0125-R (revue MC14-R, MC14-R-2) : entrée ajoutée par K (`4a75ee7`), même libellé, nature écriture, portée projet ; groupe `projects` gardé au lieu de `milestones` (choix réversible de la coordination)
+- Historique des réponses : aucune
+
+### R-9 — Option `recordedAs` de `session.record()` (K-15, MC16-K-5)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01 (heure réelle au journal)
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « La coordination ajoute-t-elle à `RecordInput` (`src/backend/workspace/session.ts`) l'option
+  facultative `recordedAs?: { at: string; actorId: string | null; actorName: string }`, utilisée par
+  `recordReplicatedDecision` pour écrire la ligne d'historique d'une décision reçue du point avec l'heure et l'auteur du
+  point, par le chemin normal (`session.record()`, écouteurs avertis) ? »
+- Contexte : proposition K-15 révisée ci-dessus ; sans l'option, la méthode devrait écrire dans `events` hors de
+  `session.record()` (comme K aujourd'hui), ou dater la ligne de l'heure locale (inexact).
+- Options : (a) l'option ci-dessus (recommandé) ; (b) heure et auteur locaux, ceux du point en données ; (c) écriture
+  directe dans `events` par R (écouteurs non avertis).
+- Bloqué : l'écriture de `recordReplicatedDecision` (après la revue de la proposition).
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
 ## Journal
@@ -599,3 +628,16 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   proposée ci-dessus (aucun code). MC15-R-5 : non touché (coordination, EC-57).
 - 2026-10-01T08:02Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2211 réussis, 29 ignorés ; e2e 91 réussis, dont `documents-pieces.spec.ts` de L ; chevauchements statiques : aucun).
 - 2026-10-01T08:02Z — **check-overlaps après poussée** sur la tête distante `fca25d1` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
+- 2026-10-01T09:58Z — **LIV-20261001-0910-R reçu** (relance MC15 intégrée sous réserves) ; assemblage `79f6d36` fusionné.
+- 2026-10-01T10:02Z — **Relance MC16** : **R-2** test sur `p.cut` **seul** après `mspdiTaskTable` (projet construit sans
+  `readProject`) : liste coupée, table coupée, identifiant de 150 000 caractères ; assertion
+  `PLANNING_LIMITS.maxRows > PLANNING_TEXT_LIMITS.rowsPerTable` ; mutations RM10, RM18 **détectées**, RM11 gardée par
+  l'assertion. **R-3** forme de la revue (tâche à l'identifiant de 10 000 caractères, 1 000 liens × 140 tâches,
+  11,6 Mo) sous Electron : 574 ms, **243 Mo** (< 450) ; mutation RM14b (jointure entière, tranche non copiée) :
+  **détectée** (« JavaScript heap out of memory » sous 256 Mo). **R-4** message XML qui situe la tâche ou la ressource et
+  le champ ; identifiant cité coupé à 40 caractères (`quoteShort`) ; coupure jamais au milieu d'une paire de
+  substitution (`safeEnd`, test emoji). **R-5** coupures de `mspdiTaskTable` dédoublonnées dans `p.cut` (second appel :
+  rien de plus). **K-15** proposition révisée (événement par `session.record()`, sans renvoi au point) ; demande R-9
+  (`recordedAs`). EC-57, EC-58 : non touchés.
+- 2026-10-01T10:11Z — **Vérifié** : `npm run verify` sortie 0 (Tests  2230 passed | 29 skipped (2259) ; e2e 91 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-01T10:11Z — **check-overlaps après poussée** sur la tête distante `c9bbdd7` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7). Ce commit ne change que cette fiche.
