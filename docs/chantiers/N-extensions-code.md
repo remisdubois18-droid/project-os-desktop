@@ -340,7 +340,10 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   `docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md` et `…/2026-10-01-essai-X4-1/` (ni compilées ni lancées par N).
 
 ### N-12 — Trace des accords propres au poste dans l'historique commun (MC11-N-3, EC-46)
-- Statut : en attente d'une réponse
+- Statut : répondue
+- Réponse en vigueur : LIV-20261001-0910-N (choix réversible de la coordination, à revoir ; `REGISTRE_DECISIONS.md`,
+  ligne « Moment C MC16 ») : option (a), trace gardée dans l'historique commun ; elle n'ouvre aucun droit ; limite
+  gardée par le test de N.
 - Répondant attendu : coordination
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01T07:54Z
 - Question exacte : « Les événements `extensions.permission_granted` et `extensions.permission_revoked` (permission,
@@ -860,7 +863,7 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   (MC11-N-3)** : leur **trace** reste dans l'historique commun (`events` : `extensions.permission_granted`,
   `permission_revoked`, avec permission, portée, hôtes, planification, compte et nœud), table du noyau copiée avec l'état
   initial du point et les sauvegardes — N ne la retire pas (table d'un autre responsable ; question du même ordre que
-  R-35, posée à la coordination : demande N-12 ; limite gardée par un test) ; le déclencheur « aucune suppression »
+  R-35 ; demande N-12 répondue : option (a), trace gardée ; limite gardée par un test) ; le déclencheur « aucune suppression »
   de la migration figée `extensions.0002_code` est retiré par `extensions.0006_station_data` (le service ne supprime
   jamais un accord ; seul le retrait générique des données propres au poste supprime) ; une ligne d'un autre nœud
   (sauvegarde restaurée ailleurs) reste inerte en plus ; (c) aucune méthode `extensions.*` n'est captée
@@ -961,6 +964,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-10-01T09:59Z — LIV-20261001-0910-N reçu (`79f6d36` fusionnée ; N-12 répondue, EC-46, MC11-N-4)
 
 ### 2026-10-01T07:53Z — LIV-20261001-0745-N reçu (`b5340b1` fusionnée ; R-43, MC11-N-3, MC11-N-4)
 
@@ -2162,6 +2167,23 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 08:02:00Z, sortie 0 (2202 tests réussis, 29 ignorés ; 91 e2e réussis,
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (08:02:49Z) ; `check-overlaps --chantier N`
   (08:02:51Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
+  partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de LIV-20261001-0910-N — 2026-10-01
+
+- **N-12** : « répondue » (option (a) de la coordination).
+- **EC-46 proposé à la fermeture** (côté N) : accords et état des planifications propres au poste (`stationTables`,
+  jamais copiés au point ni au poste qui rejoint) ; nœud de l'accord et de l'exécution enregistré ; accord d'un autre
+  poste ou de l'espace inerte sur un poste inscrit ; coffre illisible : aucun accord, aucun repli ; gardé par
+  `extensions-station.test.ts` (9 essais : E-N2, E-N3, E-N4, MC10-N-2, MC12-N-1…). **Limite écrite** : la trace des
+  accords (`extensions.permission_granted` et `permission_revoked`) reste dans l'historique commun (N-12, option (a)),
+  sans ouvrir aucun droit ; exécutions antérieures à `0006` sans nœud (MC11-N-3). Décision de fermeture : coordination.
+- **MC11-N-4** : déjà fait (E-N2, E-N3, E-N4 présents dans `extensions-station.test.ts`, 9 sur 9 vérifiés par la
+  coordination) ; rien de plus à faire. Aucune revue MC16 de N publiée (aucun constat nouveau à traiter).
+- **X4-1** : R-43 inchangée ; rien en Cloud.
+- **Vérifié** : `npm run verify` fini à 10:08:13Z, sortie 0 (2227 tests réussis, 29 ignorés ; 91 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (10:08:58Z) ; `check-overlaps --chantier N`
+  (10:09:06Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
   partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
