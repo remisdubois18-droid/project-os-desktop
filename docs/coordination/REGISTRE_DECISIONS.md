@@ -686,6 +686,16 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   STATUS (UC-38) le disent. L'essai lui-même attend un poste de recette Linux autorisé (point ouvert, non technique au
   sens de R-42 : il demande un poste, pas un choix réversible).
 
+### R-44 — Fichiers d'essai sous licence libre pour les formats binaires — **confirmé** (« a »)
+- **Question** (demande L-13 du chantier L) : prouver la lecture des `.vsd`, `.pub`, `.one` et `.mpp` binaires sans
+  échantillon dans le dépôt (LibreOffice ne sait pas en écrire ; aucune donnée réelle permise).
+- **Décision du propriétaire (2026-10-01 vers 15:25Z, « a »)** : option **(a)**, recommandée : reprise de fichiers d'essai
+  publiés par des projets libres (par exemple libvisio et libmspub, licence MPL 2.0), après une **revue de licence écrite par
+  L dans `docs/formats/`, fichier par fichier** ; fichiers intacts avec leur mention de licence et de provenance ; **dans les
+  tests seulement, jamais dans l'installateur** ; aucune donnée réelle. Rapport : `reponses/REP-20261001-1525-R-44.md`.
+- **Suite** : transmise au chantier L (LIV-20261001-1525-L) ; la revue de licence et les fichiers seront relus par un
+  relecteur indépendant au moment C qui les intègre ; un fichier sans licence claire n'est pas repris (limite écrite).
+
 ## Choix réversibles, à revoir (R-42)
 
 | Date | Choix | Auteur | Où |
@@ -706,10 +716,11 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 | 2026-10-01 | Moment C MC17 : K, O, P, M, R, L, Q, N, G, S intégrés ; suite d'EC-58 et P-8 de la coordination intégrées ; **MC17-L-1 / MC17-R-1** (test de L dépendant de la formulation de R) : corrigé par L dans son test (vérification de son annonce, pas du texte de R ; livraison ciblée LIV-20261001-1150-L) ; **R-9** : option (a), `recordedAs` facultatif dans `RecordInput` (`src/backend/workspace/session.ts`), **autorisation ponctuelle à R** de faire cet ajout ; **P-8** : copie d'un secret par le processus principal (`shell.copySecret`, `shell.clearCopiedSecret` ; empreinte seule ; effacement à 60 s, à la demande et à la fermeture, seulement si le secret est encore là), option plus prudente que (1) ; précision du catalogue des droits demandée à K (toujours permises, concernent le poste) ; **EC-46 fermé** (limite écrite) ; **EC-58** reste ouvert (emploi de `maxRecords` demandé à R puis à M) ; **MC17-S-2** : capture de N à refaire (défiler jusqu'au compte rendu) ; tous ces choix réversibles, à revoir | coordination | `revues/2026-10-01-moment-C-MC17-*.md`, `…-verification-EC58-suite.md`, `…-verification-P8.md` ; LIV-20261001-1150 (L, ciblée) et LIV-20261001-1200 |
 | 2026-10-01 | Moment C MC18 : K, O, P, M, R, L, Q, N, G, S intégrés ; coordination intégrée (P-8 suite `7a21786`, EC-58 mineurs `5e3c24c`, `db66460`, export `.vsdx` des dépendances `1b3fa90` (L-13 (2)), lecture XLSX bornée `b6eb29a` + `53b688e`) ; **R-10 option (b)** : entrée CH-44 du registre (méthodes K-15 de R dans `proposals.ts`, `recordedAs` dans `session.ts`) ; **MC18-K-1 / MC18-Q-1** : proposition remise « en attente » par `resetReplicatedDecision` quand le point refuse une acceptation hors ligne, écart d'objet non réalignable gardé visible ; **MC18-R-2** : décision du point de même statut (autre opération) : rien n'est remplacé ; **MC18-S-1** : borne de colonnes de 500 dans `STATUS.md` (choix réversibles, R-42) | coordination | revues `revues/2026-10-01-moment-C-MC18-*.md`, `…-verification-coord-MC18.md`, `…-revue-export-vsdx.md` |
 | 2026-10-01 | Moment C MC19 : K, O, P, M, R, L, Q, N, G, S intégrés ; coordination intégrée (export `.vsdx` : `8c997e9`, `78c288e` ; suites mineures `5764a44`, `ca10195` ; XLSX `47b9d5e` ; presse-papiers `1f4e9d4`) ; **MC19-R-2** : décision du point de même statut : rien n'est modifié si une opération du point est déjà portée ou si la décision locale vient d'une politique ; **MC19-L-1** : export du graphe déclaré couvert (marque `formats:vsdx:export`) ; **MC19-L-3** : une perte annoncée dans l'aperçu ne refuse pas l'export ; **MC19-K-8** : objet d'un projet non lisible masqué dans les dépendances et l'export ; **MC19-R-1 / M-5** : signal `blankTail` (classeur lu comme complet si seules des lignes sans valeur suivent la borne) (choix réversibles, R-42) | coordination | revues `revues/2026-10-01-moment-C-MC19-*.md`, `…-verification-coord-MC19.md` |
+| 2026-10-01 | **R-44** (L-13 (1)) : option (a) : fichiers d'essai sous licence libre (MPL 2.0) repris par L après revue de licence fichier par fichier, dans les tests seulement, jamais dans l'installateur | **propriétaire** | `reponses/REP-20261001-1525-R-44.md` |
 
 ## Questions de suivi ouvertes (à préciser par vous)
 
-**État au 2026-10-01 (vers 09:0xZ) : une question ouverte, R-44** (licence, non bloquante) :
+**État au 2026-10-01 (vers 15:25Z) : aucune question ouverte** (R-44 répondue : option (a), section R-44). Avant, au 2026-10-01 (vers 09:0xZ) : une question ouverte, R-44 (licence, non bloquante) :
 - **R-44 — Fichiers d'essai sous licence libre pour prouver la lecture des formats Visio (`.vsd`), Publisher (`.pub`),
   OneNote (`.one`) et Project binaire (`.mpp`)** (demande L-13 du chantier L). Aucun échantillon n'existe dans le dépôt,
   LibreOffice ne sait pas en écrire et aucune donnée réelle n'est permise. Options : (a) **recommandé** : reprendre des
