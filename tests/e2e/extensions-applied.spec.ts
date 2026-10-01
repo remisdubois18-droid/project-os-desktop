@@ -105,6 +105,9 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   await expect(notice).toContainText('Action replanifiée par l’extension');
   await expect(notice).toContainText('(modifié)');
   await expect(notice).toContainText('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
+  // MC17-S-2 : la capture montre le compte rendu (défilement jusqu'à la ligne de l'exécution manuelle qui a appliqué).
+  await notice.scrollIntoViewIfNeeded();
+  await expect(notice).toBeInViewport({ ratio: 1 });
   await shot(page, 'extensions-applied-01-activite');
   // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
   await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
