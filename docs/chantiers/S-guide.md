@@ -209,3 +209,15 @@
   de la coordination à N). Référence des états : `6221106`. **Vérifié (12:00Z)** : `npm run verify` code 0 (2268 tests,
   30 ignorés ; 93 e2e, 1 ignoré) ; images refaites (102, 2,70 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
   `check-overlaps --chantier S` : 0 bloquant. **Reste** : capture R-36 après N ; relecture finale avant la remise.
+- 2026-10-01T13:28Z : **LIV-20261001-1330-S reçu** (relance `88ddfde` intégrée dans `dc65187`, revue MC18 levée, lue en
+  entier). Assemblage `dc65187` fusionné ; aucun état UC changé. **Fait** : MC18-S-1 — borne de 500 colonnes (chap. 10) ;
+  UC-06 — CSV de plus de 5 000 lignes refusé avant le plan, classeur XLSX encore lu en entier (limite) ; UC-21, UC-23 —
+  export du graphe en `.vsdx` (chap. 7, capture `l13-export-vsdx-projet` ajoutée ; `f01` refaite, bouton visible ;
+  Visio et Draw non vérifiés), MC17-L-2 levé : exports de Documents selon R-41 (chap. 4 et 8) ; UC-39 — tableur CSV
+  borné à 100 000 lignes, mot de passe de moins de 4 caractères refusé, XLSX encore lu en entier ; MC18-S-2 — texte exact
+  de `STATUS.md` pour MC17-M-2 ; MC18-N-1 — capture R-36 refaite (compte rendu visible), légende et texte alternatif
+  réécrits d'après l'image ; MC18-S-4 — (a) « aucune valeur coupée n'est importée » retiré, (b) EC-46 au chapitre 11 ;
+  UC-42 (copie de jeton, bouton de P à venir) : rien d'annoncé. Parcours Electron lancés avec `HOME` et `XDG_*` dans un
+  dossier temporaire. **Vérifié (13:39Z)** : `npm run verify` code 0 (2311 tests, 30 ignorés ; 94 e2e, 1 ignoré) ;
+  images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` : 0
+  bloquant. **Reste** : relecture finale avant la remise.
