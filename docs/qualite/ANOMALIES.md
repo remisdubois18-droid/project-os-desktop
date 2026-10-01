@@ -336,7 +336,8 @@ inexact).
 - **Clôture (2026-10-01, assemblage `20825d9`, LK14 de K)** :
   - **QA-12a** : X reste « en_cours » sur B et « a_faire » au point (limite acceptée, MC18-Q-1), et **chaque compte
     rendu suivant de B le dit** : « 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non
-    réalignable ici). ». Le test exige désormais ce texte exact (MC19-Q-2).
+    réalignable ici). ». Le test exige cette phrase entière, parenthèse comprise (MC19-Q-2 ; expression régulière élargie à
+    toute la phrase le 2026-10-01, MC20-Q-1).
   - **QA-12b** : à la synchronisation, B dit « 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en
     attente sur ce poste. » ; proposition « pending » sur A et sur B.
   - Marques retirées ; tests renommés « garde ». **QA-12 close.**
