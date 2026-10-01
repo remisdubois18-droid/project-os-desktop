@@ -1,5 +1,5 @@
 /**
- * Formats traités par le module Documents **au moyen du convertisseur facultatif** du poste (mission 4 de L ; FMT-4 et
+ * Formats traités par le module Documents au moyen du convertisseur facultatif du poste (mission 4 de L ; FMT-4 et
  * FMT-5 ; ADR-L3-2). Déclarations à part des adaptateurs (`documents.ts`) : aucune n'a d'adaptateur propre ; chaque
  * opération couverte l'est « avec convertisseur » (`converter: true`), prouvée par un convertisseur simulé et par le
  * comportement sans convertisseur.
