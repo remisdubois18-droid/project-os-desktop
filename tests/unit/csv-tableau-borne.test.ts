@@ -30,13 +30,13 @@ describe('tableau lu borné (EC-58)', () => {
     const e = refusal(wide);
     expect(performance.now() - start).toBeLessThan(2000);
     expect(e.code).toBe('VALIDATION');
-    expect(e.message).toContain('16 001 colonnes : la limite est de 500.');
+    expect(e.message).toContain('16\u202f001 colonnes : la limite est de 500.');
     expect(e.message).toContain('Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.');
     // Largeur permise mais trop de lignes pour elle : refus par le nombre de cellules.
     const tall = Array.from({ length: TABLE_MAX_COLUMNS }, (_, i) => `c${i}`).join(';') + '\n' + 'x\n'.repeat(60_000);
     const e2 = refusal(tall);
     expect(e2.code).toBe('VALIDATION');
-    expect(e2.message).toContain('60 000 lignes de 500 colonnes, soit plus de 5 000 000 cellules');
+    expect(e2.message).toContain('60\u202f000 lignes de 500 colonnes, soit plus de 5\u202f000\u202f000 cellules');
   });
 
   it('lit sans changement un tableau à la limite exacte (500 colonnes × 10 000 lignes) et refuse juste au-dessus', () => {
