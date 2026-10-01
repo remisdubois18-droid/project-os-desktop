@@ -3040,3 +3040,38 @@ d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; 
 [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T18:35Z — LIV-20261001-1835-K reçu (LK16 non intégrée, bloquant MC21-K-1 ; règle de masquage de la coordination ; relance LK17 : MC21-K-1 à K-7)
+
+### 2026-10-01T18:52Z — LIV-20261001-1835-K : compte rendu (relance LK17)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC21-K-1 (bloquant) et MC21-K-2 (règle de la coordination)** : masque décidé **par extrémité** : en clair seulement
+  si le compte peut lire cet objet (`items.get`), ou si l'objet est du projet demandé et que le compte lit les
+  dépendances de ce projet ; clause `readsWithin` retirée. Tests (réponse **et** fichier `.vsdx`) : KM3 (lecture d'un
+  seul objet de Beta : cet objet en clair, les autres masqués), KM3t (lecture du type « décision » de Beta : les actions
+  masquées), KM2 (dépendances de tout l'espace, lecture d'Alpha : Beta et Gamma masqués dans le portefeuille), et le
+  cas MC20-COORD-5 gardé (dépendances d'Alpha seules : Alpha en clair).
+- **MC21-K-3 (réserve)** : « Garder la mienne » évalue le passage comme le point (`passageCheck` : transition prévue,
+  conditions sur les valeurs actuelles, règles du type) ; non permis → refus `VALIDATION` des faits, rien renvoyé.
+  Test KS1 (« Le champ « Décideur » doit être renseigné. » ; synchronisation suivante : rien envoyé ni refusé).
+- **MC21-K-4** : genre du conflit d'un lien masqué : limite écrite (contrat de la coordination, non affiché).
+- **MC21-K-5** : libellés des statuts aussi dans `authority.ts` ; deux lignes de la fiche mises à jour.
+- **MC21-K-6** : aide de l'aperçu des droits réécrite selon la règle de masquage.
+- **MC21-K-7** : tests de l'homonyme (prédicat), de la règle (KM2, KM3, KM3t) et du libellé (KS3).
+
+**Mutations (LK17, `$SP/mut-lk17.py`)** : 7 sur 7 détectées (dont la clause `readsWithin` remise, et la lecture des
+dépendances de l'espace comptée pour tous les projets).
+
+**Vérifications** : `check-overlaps --chantier K` (18:41Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (18:41Z → 18:50Z) : **exit 0** ; vitest **214 fichiers réussis, 1 ignoré ; 2366 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+`tests/unit/access-masking.test.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/integration/sync-conflicts.test.ts`, cette fiche (plus les fichiers de LK16, non intégrés). Aucune migration.
+
+**Reste, limites** : identifiants opaques et genre de conflit sur un lien masqué ; écart de statut non réalignable ici
+(dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de
+partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du
+lot de contrat.
