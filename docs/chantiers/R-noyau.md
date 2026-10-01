@@ -275,6 +275,24 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### R-8 — Entrée du catalogue des droits pour `phases.assignRole` (QA-06, à coordonner avec K)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-01T00:21Z (heure réelle)
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`) ; à transmettre au chantier K
+- Question exacte : « K ajoute-t-il dans `src/core/access/catalog.ts`
+  `'phases.assignRole': w('Attribuer un rôle de projet', 'milestones', project())`, sur le modèle de `phases.plan` et
+  `phases.decide` (nature écriture, groupe des jalons, portée projet) ? »
+- Contexte : QA-06 (LIV-20261001-0045-R) ; `phases.assignRole` écrit seulement une information (aucun droit donné),
+  tracée dans l'historique du projet, refusée sur un projet clos ; sans entrée, la règle par défaut (« accordée
+  seulement par une permission explicite ») refuse l'attribution au responsable du projet en espace d'équipe.
+- Options : (a) l'entrée ci-dessus (recommandé) ; (b) groupe propre « rôles du projet ».
+- Bloqué : rien côté R.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -505,3 +523,10 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `baselines.compare` seul (CH-40 accepté), non modifié dans cette relance.
 - 2026-09-30T23:42Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2158 réussis, 29 ignorés ; e2e 89 réussis ; chevauchements statiques : aucun). `check-overlaps --chantier R` : lancé **après** la poussée, résultat consigné dans l'entrée suivante (MC12-R-5).
 - 2026-09-30T23:42Z — **check-overlaps après poussée** (MC12-R-5) : `node scripts/controle/check-overlaps.mjs --chantier R` sur la tête distante `0b3ec32` (vérifiée par `git fetch` : identique à la tête locale) : **sortie 0**, « aucun chevauchement trouvé » ; 0 bloquant nouveau, 0 bloquant connu ; 7 `UC_PARTAGE` à découper au registre (coordination) ; 21 informations CH-40. Ce commit ne change que cette fiche.
+- 2026-10-01T00:20Z — **LIV-20261001-0045-R reçu** ; assemblage `b44cce0` fusionné.
+- 2026-10-01T00:21Z — **MC13-R-1** : e2e `tests/e2e/imports-refus.spec.ts` (dans `verify`) : fichier refusé (octets nuls, UTF-16 LE
+  cyrillique sans BOM) → « aucune ligne lue (voir le problème signalé) », aucun « N ligne(s) de données », aucun
+  « Détecté : », ni « Associez une colonne au titre » ni « fichier vide » ; sélecteurs sur « Automatique (—) ».
+  Mutation (résumé rétabli, `unread = false`) : **détectée**. **QA-06** : demande R-8 (libellé et nature proposés à K).
+- 2026-10-01T00:31Z — **Vérifié** : `npm run verify` sortie 0 (Vitest 2176 réussis, 29 ignorés ; e2e 90 réussis ; chevauchements statiques : aucun).
+- 2026-10-01T00:31Z — **check-overlaps après poussée** sur la tête distante `6a6d5c5` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; À examiner par la revue (7) (`UC_PARTAGE`, registre). Ce commit ne change que cette fiche.
