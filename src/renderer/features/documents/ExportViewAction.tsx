@@ -29,12 +29,12 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
 
   const exportTo = async () => {
     const target = await run(() =>
-      call('shell.chooseSaveFile', { title: `Exporter la vue « ${ctx.view.label} »`, defaultPath: fileNameOf(ctx.view.label, format), filters: [{ name: FORMAT_LABELS[format], extensions: [format] }] }),
+      call('shell.chooseSaveTarget', { title: `Exporter la vue « ${ctx.view.label} »`, defaultPath: fileNameOf(ctx.view.label, format), filters: [{ name: FORMAT_LABELS[format], extensions: [format] }] }),
     );
     if (!target) return;
     const done = await run(
-      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target, options: ctx.options }),
-      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (limite d’une cellule de classeur)` : ''} — ${r.path}`,
+      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options }),
+      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (limite d’une cellule de classeur)` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
   };

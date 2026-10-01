@@ -14,10 +14,10 @@ export function ExportPdfAction({ documentId, versionId, version, title, runner 
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>
-      call('shell.chooseSaveFile', { title: `Exporter en PDF la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.pdf`, filters: [{ name: 'PDF (.pdf)', extensions: ['pdf'] }] }),
+      call('shell.chooseSaveTarget', { title: `Exporter en PDF la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.pdf`, filters: [{ name: 'PDF (.pdf)', extensions: ['pdf'] }] }),
     );
     if (!target) return;
-    await run(() => call('documents.exportPdf', { documentId, versionId, targetPath: target }), (r) => `Version ${r.version} exportée en PDF par ${r.converter} — ${r.path}`);
+    await run(() => call('documents.exportPdf', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }), (r) => `Version ${r.version} exportée en PDF par ${r.converter}${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
   };
   const preview = async () => {
     const r = await run(() => call('documents.previewPdf', { documentId, versionId }));
