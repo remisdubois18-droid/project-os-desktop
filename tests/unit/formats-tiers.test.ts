@@ -35,6 +35,11 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     // Ni `files` propre à une plateforme (`win:`, `linux:`, `nsis:`…, clé indentée), ni clé entre guillemets (MC21-L-3).
     expect(builder).not.toMatch(/^\s+['"]?files['"]?\s*:/mu);
     expect(builder).not.toMatch(/^['"]files['"]\s*:/mu);
+    // Aucun autre emploi de ces mots-clés, quelle que soit la forme YAML (table en ligne `linux: { files: […] }`, clé
+    // entre guillemets, `extends` d'une autre configuration) : commentaires retirés, seul le `files` de premier niveau
+    // reste (MC23-L-3).
+    const keywords = builder.replace(/#.*$/gmu, '').match(/\b(?:files|extraResources|extraFiles|asarUnpack|extraMetadata|extends)\b/gu);
+    expect(keywords).toEqual(['files']);
     expect(builder).not.toMatch(/tests\/|fixtures|tiers/u);
   });
 });

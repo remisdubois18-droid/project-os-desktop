@@ -30,6 +30,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import type { RenderModel } from '../../src/core/documents/wordml';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR, NOTE_SLOTS } from '../fixtures/formats/corpus';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -196,18 +197,12 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     expect(sha256(readFileSync(d.versions[0]!.absolutePath))).toBe(sha256(readFileSync(join(TIERS_DIR, sample.file))));
   }, 300_000);
 
-  it('aperçu par conversion : dossier temporaire privé « project-os-piece-* » supprimé après la lecture (MC20-L-6)', async () => {
-    const tmp = mkdtempSync(join(dir, 'tmp-systeme-'));
-    const saved = process.env['TMPDIR'];
-    process.env['TMPDIR'] = tmp;
-    try {
-      const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(TIERS_DIR, LIBVISIO_SAMPLES[0].file), title: 'Temporaire' });
-      expect((await app.call('documents.previewFile', { documentId: d.item.id })).paragraphs.length).toBeGreaterThan(0);
-      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-piece-'))).toEqual([]);
-    } finally {
-      if (saved === undefined) delete process.env['TMPDIR'];
-      else process.env['TMPDIR'] = saved;
-    }
+  it('aperçu par conversion : dossiers temporaires créés dans le TMPDIR de l’essai, tous supprimés après la lecture (MC20-L-6, MC23-L-4)', async () => {
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(TIERS_DIR, LIBVISIO_SAMPLES[0].file), title: 'Temporaire' });
+    const { result, tmp, created } = await withPrivateTmp(dir, () => app.call('documents.previewFile', { documentId: d.item.id }));
+    expect(result.paragraphs.length).toBeGreaterThan(0);
+    expect(created.some((n) => n.startsWith('project-os-piece-'))).toBe(true);
+    expect(readdirSync(tmp)).toEqual([]);
   }, 300_000);
 
   it('graphe des dépendances écrit en .vsdx par Project OS (écrivain pur, L-13) : ouvert par LibreOffice Draw sous Linux, PDF et .odg, textes et liens retrouvés', () => {

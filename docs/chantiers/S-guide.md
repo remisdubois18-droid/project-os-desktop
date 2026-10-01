@@ -258,3 +258,16 @@
   **Vérifié (19:31Z)** : `npm run verify` code 0 (2362 tests, 34 ignorés ; 95 e2e, 1 ignoré ; `HOME`, `XDG_*`,
   `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
   `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T20:17Z : **LIV-20261001-2015-S reçu** (relance `2ebddb1` intégrée dans `7d2622c`, revue MC22 levée, lue en
+  entier, suites comprises). Assemblage `7d2622c` fusionné ; aucun état UC changé. **Fait** : MC23-S-1, S-2 — UC-39
+  (chapitre 12) : cellule lointaine jusqu'à la colonne XFD lue coupée sans perte en silence, réécriture fidèle sous la
+  borne de cellules, refus au-delà avec un message qui cite la borne et la cellule ; limite MC23-M-1 (numéros de lignes
+  qui sautent avant la mise en forme) ; UC-21 inchangé (relance de K non intégrée) ; UC-23 : revue de licence des
+  fichiers d'essai, aucun texte du guide à changer ; référence des états passée à `7d2622c`. **Parcours** : `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés. Un premier essai avec `TMPDIR` dans le dossier de travail de la
+  session a échoué : 92 e2e « electron.launch: Process failed to launch! », cause lue dans le journal d'Electron :
+  « Socket path too long » (socket `SingletonSocket` de Chromium, chemin trop long). `TMPDIR` a été redirigé vers un
+  dossier court dédié (`/tmp/claude-0/sT`) : choix réversible, à revoir. **Vérifié (20:31Z)** : `npm run verify` code 0
+  (2370 tests, 34 ignorés ; 95 e2e) ; images refaites (103, 2,73 Mo) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` (20:32Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
