@@ -23,6 +23,17 @@ function shown(v: unknown, key?: string): string {
   return JSON.stringify(v);
 }
 
+/** Libellé d'un choix, selon le conflit (MC15-K-5) : la décision de l'équipe est déjà appliquée ici pour une décision de proposition. */
+function choiceLabel(c: SyncConflict, choice: SyncConflict['choices'][number]): string {
+  if (choice === 'manual') return 'Enregistrer la valeur choisie';
+  if (choice === 'acknowledge' && c.kind === 'proposal-decision') return 'Prendre acte : la décision de l’équipe est appliquée ici';
+  if (c.fields.some((f) => f.key === 'exists')) {
+    if (choice === 'theirs') return 'Retirer l’objet de ce poste (absent du point)';
+    if (choice === 'acknowledge') return 'Prendre acte (écart gardé sur ce poste)';
+  }
+  return CHOICE_LABELS[choice];
+}
+
 /** Clé présentée : `fields.priorite` → « priorite », `title` → « titre ». */
 function keyLabel(key: string): string {
   if (key === 'title') return 'titre';
@@ -32,6 +43,7 @@ function keyLabel(key: string): string {
   if (key === 'ref') return 'référence';
   if (key === 'code') return 'code du projet';
   if (key === 'status') return 'décision de la proposition';
+  if (key === 'exists') return 'objet présent';
   return key.startsWith('fields.') ? key.slice('fields.'.length) : key;
 }
 
@@ -108,7 +120,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
                     </Button>
                   ) : (
                     <Button key={choice} variant={choice === 'theirs' ? 'primary' : undefined} disabled={busy} onClick={() => void resolve(c, choice)}>
-                      {choice === 'manual' ? 'Enregistrer la valeur choisie' : CHOICE_LABELS[choice]}
+                      {choiceLabel(c, choice)}
                     </Button>
                   ),
                 )}

@@ -998,13 +998,14 @@ export class SyncService {
   }
 
   /**
-   * Décision d'une proposition reçue du point que ce poste n'a pas pu rejouer (revue MC14-K-2, QA-07) : la décision du
-   * point fait foi et est enregistrée ici, jamais une proposition « en attente » (donc rejetable) alors que l'équipe l'a
-   * acceptée. Rejet local contraire : la proposition est remise en attente puis l'acceptation est rejouée (contenu
-   * appliqué) ; proposition périmée ici (objet modifié depuis sa réception) : décision enregistrée sans le contenu, dont
-   * les valeurs sont présentées en conflit. Une décision contraire de ce poste est présentée (`proposal-decision`).
-   * Choix réversible, à revoir : écriture directe de la décision dans la table des propositions (aucune méthode du noyau
-   * pour enregistrer une décision venue du point ; demande K-15).
+   * Décision d'une proposition reçue du point que ce poste n'a pas pu rejouer (revues MC14-K-2, MC15-K-1, MC15-K-2,
+   * QA-07) : la décision du point fait foi et est enregistrée ici, jamais une proposition « en attente » (donc rejetable)
+   * alors que l'équipe l'a décidée. Rejet local contraire : la proposition est remise en attente puis l'acceptation est
+   * rejouée (contenu appliqué). Sinon la décision est enregistrée (événement « décision reçue du point », MC15-K-4) et
+   * l'effet est présenté : valeurs du point contre valeurs d'ici (modification, y compris une acceptation faite aussi
+   * ici avec un autre contenu), statut (transition), objet créé au point absent d'ici (création). Une décision contraire
+   * de ce poste est présentée (`proposal-decision`). Choix réversible (réponse à K-15) : écriture directe dans
+   * `proposals` et `events` jusqu'à la méthode du noyau de R.
    */
   private async alignReceivedDecision(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
     const q = (op.params ?? {}) as { id?: unknown; note?: unknown };
@@ -1012,74 +1013,101 @@ export class SyncService {
     const prop = this.s.db.get<{ id: string; status: string; kind: string; target_item_id: string | null; project_id: string }>('SELECT id, status, kind, target_item_id, project_id FROM proposals WHERE id = ?', q.id);
     if (!prop) return first;
     const point = op.method === 'proposals.accept' ? 'accepted' : 'rejected';
-    if (prop.status === point) return first;
     const previous = prop.status;
-    const decision = (message: string) => {
-      if (previous === 'pending') return;
-      this.recordConflict(op.id, null, message, { kind: 'proposal-decision', entityKind: 'proposal', entityId: prop.id, projectId: prop.project_id, fields: [{ key: 'status', base: 'pending', mine: previous, theirs: point }] });
-    };
-    const verb = point === 'accepted' ? 'acceptée' : 'rejetée';
-    const contrary = `Proposition ${verb} au point par ${op.accountName} ; elle avait été ${previous === 'accepted' ? 'acceptée' : 'rejetée'} sur ce poste (décision refusée au point : une proposition n'est décidée qu'une fois). La décision du point est enregistrée ici.`;
-    if (point === 'accepted' && previous === 'rejected') {
-      this.s.tx(() => this.s.db.run(`UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL WHERE id = ?`, prop.id));
-      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
-      if (again.ok) {
-        decision(contrary);
-        return again;
-      }
+    // Même décision prise ici et au point (deux acceptations hors ligne) : contenus éventuellement différents (MC15-K-1).
+    if (previous === point) {
+      if (point === 'accepted') this.presentReceivedEffect(op, 'acceptée aussi sur ce poste, avec un autre contenu');
+      return first;
     }
-    if (point === 'accepted') this.presentReceivedAccept(op);
-    // Proposition de création non rejouée ici : l'objet créé au point n'existe pas sur ce poste ; la décision n'est pas
-    // recopiée (elle ne serait pas vraie ici), l'écart est présenté.
-    if (point === 'accepted' && prop.kind === 'create') {
-      this.recordConflict(op.id, null, `Proposition acceptée au point par ${op.accountName}, non appliquée ici : l'objet créé au point manque sur ce poste.`, {
+    const decision = () => {
+      if (previous === 'pending') return;
+      const was = previous === 'accepted' ? 'acceptée' : 'rejetée';
+      const now = point === 'accepted' ? 'acceptée' : 'rejetée';
+      this.recordConflict(op.id, null, `Décision de l’équipe : proposition ${now} au point par ${op.accountName} ; elle avait été ${was} sur ce poste, décision refusée au point (une proposition n’est décidée qu’une fois). La décision de l’équipe est appliquée ici.`, {
         kind: 'proposal-decision',
         entityKind: 'proposal',
         entityId: prop.id,
         projectId: prop.project_id,
         fields: [{ key: 'status', base: 'pending', mine: previous, theirs: point }],
       });
-      return first;
+    };
+    if (point === 'accepted' && previous === 'rejected') {
+      this.s.tx(() => this.s.db.run(`UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL WHERE id = ?`, prop.id));
+      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      if (again.ok) {
+        decision();
+        return again;
+      }
+      // Rejeu impossible : la décision du point est enregistrée ci-dessous (jamais laissée « en attente », MC15-K-6).
     }
-    this.s.tx(() =>
+    if (point === 'accepted') this.presentReceivedEffect(op, previous === 'pending' ? 'objet modifié sur ce poste depuis sa réception' : 'rejetée sur ce poste');
+    // Objet créé au point absent d'ici (création) : décision enregistrée sans objet résultat.
+    const result = point === 'accepted' ? (prop.kind === 'create' ? null : prop.target_item_id) : null;
+    this.s.tx(() => {
       this.s.db.run(
-        'UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, decision_operation = ?, result_item_id = ? WHERE id = ?',
+        'UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, decision_operation = NULL, result_item_id = ? WHERE id = ?',
         point,
         op.at,
         op.accountName,
         typeof q.note === 'string' ? q.note : null,
-        op.id,
-        point === 'accepted' ? prop.target_item_id : null,
+        result,
         prop.id,
-      ),
-    );
-    decision(contrary);
+      );
+      this.s.db.run(
+        'INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        newId(),
+        op.at,
+        op.accountId,
+        `${op.accountName} — décision reçue du point`,
+        prop.project_id,
+        'proposal',
+        prop.id,
+        point,
+        '[]',
+        JSON.stringify({ note: typeof q.note === 'string' ? q.note : null, receivedFromPoint: true, syncOperation: op.id }),
+        prop.id,
+      );
+    });
+    decision();
     return first;
   }
 
   /**
-   * Conflit présenté pour une acceptation reçue que ce poste ne peut pas appliquer (proposition périmée ici, MC13-K-2) :
-   * valeurs du point (contenu de la proposition et modifications de l'acceptation) contre valeurs de ce poste, clé par
-   * clé ; statut pour une transition. Visible de tous les comptes du poste (comme un écart de référence).
+   * Effet d'une acceptation reçue que ce poste n'a pas pu appliquer (MC13-K-2, MC15-K-1, MC15-K-2), présenté :
+   * modification → valeurs du point (contenu de la proposition et modifications de l'acceptation) contre valeurs d'ici ;
+   * transition → statut ; création → objet créé au point absent d'ici. Visible de tous les comptes du poste.
    */
-  private presentReceivedAccept(op: SyncOperation & { seq: number }): void {
+  private presentReceivedEffect(op: SyncOperation & { seq: number }, why: string): void {
     const q = op.params as { id?: unknown; overrides?: { title?: unknown; fields?: Record<string, unknown> } } | null;
     if (!q || typeof q.id !== 'string') return;
     const prop = this.s.db.get<{ kind: string; target_item_id: string | null; payload: string; expected: string | null; to_state: string | null; project_id: string }>(
       'SELECT kind, target_item_id, payload, expected, to_state, project_id FROM proposals WHERE id = ?',
       q.id,
     );
-    if (!prop || !prop.target_item_id) return;
+    if (!prop) return;
+    const by = `acceptée au point par ${op.accountName}`;
+    if (prop.kind === 'create') {
+      const created = op.createdIds[0];
+      if (!created || this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', created)) return;
+      this.recordConflict(op.id, null, `Proposition de création ${by} (${why}) : l’objet créé au point est absent de ce poste (la synchronisation ne le recopie pas ici : rejoindre de nouveau l’espace le fait venir).`, {
+        kind: 'deleted-modified',
+        entityKind: 'item',
+        entityId: created,
+        projectId: prop.project_id,
+        fields: [{ key: 'exists', base: null, mine: false, theirs: true }],
+      });
+      return;
+    }
+    if (!prop.target_item_id) return;
     const item = this.s.db.get<{ title: string; phase: string | null; state: string; fields: string; deleted_at: string | null }>(
       'SELECT title, phase, state, fields, deleted_at FROM items WHERE id = ?',
       prop.target_item_id,
     );
     if (!item) return;
     const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown>; state?: unknown };
-    const by = `acceptée au point par ${op.accountName}`;
     if (prop.kind === 'transition') {
       if (!prop.to_state || prop.to_state === item.state) return;
-      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici : objet modifié sur ce poste depuis sa réception. Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
+      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
         kind: 'transition-invalid',
         entityKind: 'item',
         entityId: prop.target_item_id,
@@ -1105,7 +1133,7 @@ export class SyncService {
     this.recordConflict(
       op.id,
       null,
-      `Proposition ${by}, non appliquée ici : objet modifié sur ce poste depuis sa réception. Valeur(s) du point : ${fields.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')} ; valeur(s) ici : ${fields.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
+      (fs) => `Proposition ${by}, non appliquée ici (${why}). Valeur(s) du point : ${fs.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')} ; valeur(s) ici : ${fs.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
       { kind: 'same-field', entityKind: 'item', entityId: prop.target_item_id, projectId: prop.project_id, fields },
     );
   }
@@ -1219,14 +1247,18 @@ export class SyncService {
   }
 
   /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
-  private recordConflict(opId: string, accountId: string | null, message: string, d: ConflictDetail): void {
+  private recordConflict(opId: string, accountId: string | null, message: string | ((fields: ConflictDetail['fields']) => string), d: ConflictDetail): void {
+    const text = (fields: ConflictDetail['fields']) => (typeof message === 'string' ? message : message(fields));
     // Un seul conflit ouvert par clé divergente d'un objet (revue MC14-K-1) : une clé déjà présentée par un conflit ouvert
-    // de même sorte sur le même objet y est rattachée (valeur du point mise à jour, la plus récente) ; seules les autres
-    // clés forment un nouveau conflit.
+    // de même sorte sur le même objet y est rattachée ; seules les autres clés forment un nouveau conflit, dont le message
+    // ne cite que ses clés (MC15-K-5). Valeur du point au rattachement (MC15-K-3) : un conflit né d'un refus du point à
+    // l'envoi d'une opération de ce poste porte l'état du point le plus récent ; une opération reçue (plus ancienne dans
+    // l'ordre du point) ne remplace pas sa valeur. Le message du conflit existant est complété, jamais perdu (MC15-K-5).
     if (d.kind === 'same-field' || d.kind === 'proposal-decision') {
       let remaining = d.fields;
-      const open = this.s.db.all<{ id: string; fields: string }>(
-        `SELECT id, fields FROM sync_conflicts WHERE state = 'open' AND kind = ? AND entity_id = ? AND (account_id IS NULL OR ? IS NULL OR account_id = ?) ORDER BY detected_at, id`,
+      const newIsOwn = !!this.s.db.get('SELECT 1 AS x FROM sync_ops WHERE id = ?', opId);
+      const open = this.s.db.all<{ id: string; op_id: string; fields: string; message: string }>(
+        `SELECT id, op_id, fields, message FROM sync_conflicts WHERE state = 'open' AND kind = ? AND entity_id = ? AND (account_id IS NULL OR ? IS NULL OR account_id = ?) ORDER BY detected_at, id`,
         d.kind,
         d.entityId,
         accountId,
@@ -1237,11 +1269,15 @@ export class SyncService {
         const keys = new Set(fields.map((f) => f.key));
         const shared = remaining.filter((f) => keys.has(f.key));
         if (!shared.length) continue;
+        const existingIsOwn = !!this.s.db.get('SELECT 1 AS x FROM sync_ops WHERE id = ?', row.op_id);
+        const keepTheirs = existingIsOwn && !newIsOwn;
         const merged = fields.map((f) => {
           const n = shared.find((x) => x.key === f.key);
-          return n ? { ...f, theirs: n.theirs } : f;
+          return n && !keepTheirs ? { ...f, theirs: n.theirs } : f;
         });
-        this.s.db.run('UPDATE sync_conflicts SET fields = ? WHERE id = ?', JSON.stringify(merged), row.id);
+        const added = text(shared);
+        const composed = row.message.includes(added) ? row.message : `${row.message} — ${added}`;
+        this.s.db.run('UPDATE sync_conflicts SET fields = ?, message = ? WHERE id = ?', JSON.stringify(merged), composed, row.id);
         remaining = remaining.filter((f) => !keys.has(f.key));
       }
       if (!remaining.length) return;
@@ -1253,7 +1289,7 @@ export class SyncService {
       newId(),
       opId,
       d.kind,
-      message,
+      text(d.fields),
       d.entityKind,
       d.entityId,
       d.projectId,
@@ -1292,7 +1328,7 @@ export class SyncService {
       if (!row) return;
       const keys = new Set((JSON.parse(row.fields) as ConflictDetail['fields']).map((f) => f.key));
       if (!keys.size) return;
-      for (const other of this.s.db.all<{ id: string; fields: string }>(`SELECT id, fields FROM sync_conflicts WHERE state = 'open' AND entity_id = ? AND id <> ?`, row.entity_id, id)) {
+      for (const other of this.s.db.all<{ id: string; fields: string }>(`SELECT id, fields FROM sync_conflicts WHERE state = 'open' AND entity_id = ? AND id <> ? AND (account_id IS NULL OR account_id = ?)`, row.entity_id, id, this.s.actor.id)) {
         const fields = JSON.parse(other.fields) as ConflictDetail['fields'];
         const left = fields.filter((f) => !keys.has(f.key));
         if (left.length === fields.length) continue;
@@ -1542,8 +1578,18 @@ function toConflict(r: ConflictRow): SyncConflict {
     resolution: r.resolution,
     resolvedBy: r.resolved_by,
     resolvedAt: r.resolved_at,
-    choices: CONFLICT_CHOICES[r.kind],
+    choices: choicesOf(r),
   };
+}
+
+/**
+ * Choix d'un conflit : ceux de sa sorte, sauf pour un objet présent d'un seul côté (MC15-K-2) : présent ici seulement →
+ * « garder celle du point » (le retirer ici) ou prendre acte ; présent au point seulement → prendre acte.
+ */
+function choicesOf(r: ConflictRow): SyncConflict['choices'] {
+  const exists = (JSON.parse(r.fields) as SyncConflict['fields']).find((f) => f.key === 'exists');
+  if (exists) return exists.theirs === false ? ['theirs', 'acknowledge'] : ['acknowledge'];
+  return CONFLICT_CHOICES[r.kind];
 }
 
 interface OpRow {

@@ -90,6 +90,13 @@ export const conflictDetailSchema = z.strictObject({
 });
 export type ConflictDetail = z.infer<typeof conflictDetailSchema>;
 
+/**
+ * Conflit d'une réponse du point, toléré (revue MC15-K-7) : un conflit illisible pour ce poste (sorte ajoutée par une
+ * version plus récente du point) est ignoré, jamais une erreur d'analyse qui interromprait la synchronisation ; le refus
+ * reste présenté au journal avec son message. Choix réversible, à revoir : `project-os-sync/1` inchangé, ajouts tolérés.
+ */
+const tolerantConflict = conflictDetailSchema.optional().catch(undefined);
+
 /** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
 const refsSchema = z.record(z.string(), z.string()).optional();
 
@@ -132,9 +139,9 @@ export const pushResponseSchema = z.strictObject({
         refs: refsSchema,
         code: z.string().max(40).optional(),
         message: z.string().max(4000).optional(),
-        conflict: conflictDetailSchema.optional(),
+        conflict: tolerantConflict,
       }),
-      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000), conflict: conflictDetailSchema.optional() }),
+      z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000), conflict: tolerantConflict }),
       z.strictObject({ id, status: z.literal('retry'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
   ),
