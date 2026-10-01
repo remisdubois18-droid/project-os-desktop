@@ -161,3 +161,17 @@
   `STATUS.md` (essai par mutation : UC-37 modifié → code 1, écart nommé). **Vérifié (00:31Z)** : `npm run verify` code
   0 (2176 tests, 29 ignorés ; 89 e2e, 1 ignoré) ; `verifier-guide.mjs` : liens, 100 images (2,63 Mio), 42 états
   identiques ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale sur la dernière intégration.
+- 2026-10-01T01:28Z : **LIV-20261001-0125-S reçu** (relance `bf7e283` intégrée dans `cde9ca3`, revue MC14 levée, lue en
+  entier). Assemblage `cde9ca3` fusionné ; aucun état de `STATUS.md` changé (UC-09 et UC-42 : détail seulement).
+  **Fait** : MC14-S-1 — `verifier-guide.mjs` ne lit que le tableau des UC (en-tête `| UC | Intitulé court |`), repère la
+  colonne « État » par son titre, échoue si le nombre de lignes reconnues n'est pas 42 ou diffère entre `STATUS.md` et
+  `etats.md`, compare les clés dans les deux sens et signale les lignes au nombre de colonnes anormal (mutations
+  rejouées sur copies : UC en gras, UC-42 retiré, colonne ajoutée, état de UC-12 modifié → code 1 chaque fois, message
+  exact ; `STATUS.md` rétabli) ; MC14-S-3 — R-36 présenté comme intégré (relance 3 de N, réserve LN5-1), capture
+  `extensions-applied-01-activite` ajoutée (hôte d'essai simulé, dit dans le texte) ; MC14-S-4 — tableau et encadré du
+  chapitre 11 : X4 non terminée, essai d'évasion X4-1 à faire, code non activé sous Windows ni macOS ; MC14-S-5 —
+  planification de 15 minutes à 7 jours ; chapitre 5 — rôles de projet attribuables par le responsable de projet
+  (`4a75ee7`) ; MC14-S-6 — une seule référence de version (`cde9ca3`) dans le sommaire et les chapitres.
+  **Vérifié (01:39Z)** : `npm run verify` code 0 (2190 tests, 29 ignorés ; 90 e2e, 1 ignoré) ; images refaites sur
+  `cde9ca3` (101, 2,68 Mio) ; `verifier-guide.mjs` : liens, images, 42 états identiques ; `check-overlaps --chantier S` :
+  0 bloquant. **Reste** : relecture finale sur la dernière intégration.

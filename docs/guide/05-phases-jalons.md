@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `7ecc59a`) |
+| Fonction | État (source : `STATUS.md`, commit `cde9ca3`) |
 |---|---|
 | Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
@@ -40,7 +40,8 @@ projet, onglet **Phases et jalons**, attribuez une personne à chaque rôle (**P
 la phase rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 
 Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Les droits relèvent des comptes et
-rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, seul un administrateur les attribue.
+rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, l’attribution est une écriture sur le projet : le responsable de projet peut attribuer les rôles
+de son projet (depuis `4a75ee7`), comme un administrateur.
 
 ## Décider un jalon
 
