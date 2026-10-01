@@ -139,7 +139,7 @@ describe('formats d’import du lot R6 (EC-45)', () => {
     const t0 = performance.now();
     const p = await preview(many);
     expect(performance.now() - t0).toBeLessThan(3_000);
-    expect(p.problems).toEqual([expect.stringContaining('plus de 5000 lignes')]);
+    expect(p.problems).toEqual([expect.stringContaining('plus de 5\u202f000 lignes')]);
     expect(p.rows).toEqual([]);
     const wide = join(env.root, 'large.mpx');
     writeFileSync(wide, ['MPX,Outil,4.0,ANSI', `61,${Array.from({ length: 2_000 }, (_, i) => i + 1).join(',')}`, '70,Tâche', ''].join('\r\n'));
@@ -170,8 +170,8 @@ describe('formats d’import du lot R6 (EC-45)', () => {
     const big = join(env.root, 'large-et-long.mpx');
     writeFileSync(big, ['MPX,Outil,4.0,ANSI', `61,${fields}`, ...Array.from({ length: 20_000 }, () => `70,${row}`), ''].join('\r\n'));
     const p = await preview(big);
-    expect(p.problems).toEqual([expect.stringContaining('plus de 5000 lignes')]);
+    expect(p.problems).toEqual([expect.stringContaining('plus de 5\u202f000 lignes')]);
     // La lecture s'arrête une ligne après la limite (mutation RM8 : lecture jusqu'à 20 000 lignes).
-    expect(p.problems[0]).toContain('lecture arrêtée après 5001 lignes');
+    expect(p.problems[0]).toContain('lecture arrêtée après 5\u202f001 lignes');
   });
 });

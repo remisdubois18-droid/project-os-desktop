@@ -428,9 +428,13 @@ export class ProposalService {
    * (heure et auteur du point, `recordedAs` ; écouteurs avertis). Aucun contenu n'est appliqué (ni objet créé ni
    * modifié). Une décision locale contraire est **remplacée** (la décision de l'équipe fait foi) et l'état local d'avant
    * est rendu (`previous`) pour que K le présente. Idempotent sur l'opération du point (`decision_operation`) : un
-   * second appel avec la même opération ne change rien (`changed: false`). Appelé par la synchronisation de K
-   * (`alignReceivedDecision`, `src/backend/modules/sync/service.ts`), dans son opération de réception : la transaction y
-   * suit le même crochet de capture que les écritures de réception de K (aucun renvoi au point).
+   * second appel avec la même opération ne change rien (`changed: false`). Décision du point **de même statut** qu'une
+   * décision locale déjà prise (autre opération, MC18-R-2, règle de la coordination, choix réversible) : rien n'est
+   * remplacé (objet résultat, auteur, date et note locaux gardés, aucune ligne d'historique), seule l'opération du point
+   * est inscrite (`decision_operation`) ; `changed: false`. **À appeler** par la synchronisation de K
+   * (`alignReceivedDecision`, `src/backend/modules/sync/service.ts`) dans son opération de réception, où la transaction
+   * suivra le même crochet de capture que les écritures de réception de K (aucun renvoi au point) ; branchement non
+   * fait à ce jour (MC18-R-8).
    */
   recordReplicatedDecision(params: ReplicatedDecision): ReplicatedDecisionResult {
     return this.s.tx(() => {
@@ -438,6 +442,10 @@ export class ProposalService {
       if (!row) throw notFound('Proposition', params.id);
       const previous = snapshotDecision(row);
       if (row.decision_operation === params.pointOperationId && row.status === params.status) {
+        return { proposal: this.get(row.id), previous, changed: false };
+      }
+      if (row.status === params.status) {
+        this.s.db.run('UPDATE proposals SET decision_operation = ? WHERE id = ?', params.pointOperationId, row.id);
         return { proposal: this.get(row.id), previous, changed: false };
       }
       const mode: ProposalDecisionMode = params.decisionMode ?? 'human';
@@ -533,7 +541,8 @@ export interface DecisionSnapshot {
 export interface ReplicatedDecisionResult {
   proposal: Proposal;
   previous: DecisionSnapshot;
-  /** Faux si rien n'a été écrit (même opération du point déjà enregistrée, ou déjà en attente). */
+  /** Faux si la décision n'a pas changé : même opération du point déjà enregistrée, même statut déjà décidé ici (seule
+   * l'opération du point est alors inscrite), ou déjà en attente. */
   changed: boolean;
 }
 

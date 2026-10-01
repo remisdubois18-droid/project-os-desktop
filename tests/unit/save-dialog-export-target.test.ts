@@ -94,11 +94,6 @@ describe('destination d’un export (EC-51)', () => {
 
   it('échec au milieu du remplacement : l’ancien fichier reste intact, aucun temporaire laissé', async () => {
     writeFileSync(join(out, 'a.csv'), 'ancien');
-    // Écriture : un dossier occupe le nom du temporaire, l'écriture échoue avant tout renommage.
-    mkdirSync(join(out, 'a.csv.project-os-tmp'));
-    expect(() => writeExportFile(prepareExportTarget(join(out, 'a.csv'), opts(true)), 'nouveau', 'Écriture impossible.')).toThrow();
-    expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('ancien');
-    rmSync(join(out, 'a.csv.project-os-tmp'), { recursive: true });
     // Copie : source illisible (absente) au moment de la copie.
     await expect(copyExportFile(join(root, 'absente.zip'), prepareExportTarget(join(out, 'a.csv'), opts(true)), 'Copie impossible.')).rejects.toMatchObject({
       code: 'INTERNAL',
@@ -122,6 +117,17 @@ describe('destination d’un export (EC-51)', () => {
     const final = readFileSync(join(out, 'z.bin'));
     expect(final.equals(a) || final.equals(b)).toBe(true);
     expect(readdirSync(out)).toEqual(['z.bin']);
+  });
+
+  it('MC18-L-8 : un fichier de la personne nommé « <cible>.project-os-tmp » n’est jamais supprimé par un remplacement', async () => {
+    writeFileSync(join(out, 'a.csv'), 'ancien');
+    writeFileSync(join(out, 'a.csv.project-os-tmp'), 'à la personne');
+    expect(writeExportFile(prepareExportTarget(join(out, 'a.csv'), opts(true)), 'nouveau', 'échec')).toMatchObject({ replaced: true });
+    writeFileSync(join(root, 'source.bin'), 'copie');
+    await copyExportFile(join(root, 'source.bin'), prepareExportTarget(join(out, 'a.csv'), opts(true)), 'échec');
+    expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('copie');
+    expect(readFileSync(join(out, 'a.csv.project-os-tmp'), 'utf8')).toBe('à la personne');
+    expect(readdirSync(out).sort()).toEqual(['a.csv', 'a.csv.project-os-tmp']);
   });
 
   it('R-7 : sans remplacement confirmé, une entrée apparue au dernier moment n’est jamais remplacée', () => {

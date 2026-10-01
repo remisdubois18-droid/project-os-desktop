@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { decodeBytes } from '../../src/core/imports/encoding';
 import { IMPORTS_FORMATS_EXTRA } from '../../src/core/imports/formats-extra';
-import { isMpx, mpxDate, parseMpx } from '../../src/core/imports/mpx';
+import { isMpx, mpxDate, parseMpx, PLANNING_LIMITS } from '../../src/core/imports/mpx';
 import { isMspdi, isoDurationHours, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../src/core/imports/mspdi';
 import { MAX_VCARD_TEXT, parseVCards, unescapeVCard, vcardContact, vcardParts, vcardTable, VCARD_TABLE_HEADERS } from '../../src/core/imports/vcard';
 
@@ -180,6 +180,16 @@ describe('MPX (lecture commune, R6)', () => {
     expect(p.tasks.table.headers).toEqual(['Nom', 'Début', 'Champ MPX 999']);
     expect(p.tasks.table.rows[0]!.cells).toEqual(['Tâche', '2026-10-15', 'x']);
     expect(p.issues[0]!.message).toContain('avant la définition de ses champs');
+  });
+
+  it('MC18-L-5 : valeurs au-delà des champs déclarés annoncées dans `cut` (une fois) et sur la ligne', () => {
+    const p = parseMpx(['MPX,Outil,4.0,ANSI', '61,1', '70,a,en trop,encore', '70,b,aussi', '70,c'].join('\n'));
+    expect(p.tasks.table.rows.map((r) => r.cells)).toEqual([['a'], ['b'], ['c']]);
+    expect(p.tasks.table.rows[0]!.issue).toBe('Ligne 3 : 2 valeur(s) hors des champs déclarés.');
+    expect(p.cut).toEqual(['Ligne 3 : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les tâches suivantes).']);
+    // Valeurs d'un champ déclaré mais coupé par la borne : seule la coupure des champs est annoncée (pas de double signal).
+    const q = parseMpx(['MPX,Outil,4.0,ANSI', '61,1,2', '70,a,b'].join('\n'), { ...PLANNING_LIMITS, maxFields: 1 });
+    expect(q.cut).toEqual(['Ligne 2 : 2 champs déclarés ; seuls les 1 premiers sont lus.']);
   });
 
   it('dates : ordres, séparateurs, années sur deux ou quatre chiffres, jour de semaine en tête', () => {
