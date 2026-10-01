@@ -30,12 +30,19 @@ export interface CsvParseResult {
 
 export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
 
-/** Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement. */
+/** Caractère blanc au sens de `String.prototype.trim` (mêmes classes WhiteSpace et LineTerminator que `\s`). */
+const BLANK_CHAR = /\s/;
+
+/**
+ * Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement.
+ * Un seul passage, en temps linéaire quel que soit le contenu (EC-57 : plus de relecture du champ à chaque guillemet).
+ */
 export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean } = {}): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let cells: string[] = [];
   let cell = '';
+  let blank = true; // le champ courant ne contient que des blancs (équivaut à `cell.trim() === ''`)
   let quoted = false; // à l'intérieur d'un champ entre guillemets
   let wasQuoted = false; // le champ courant a commencé par un guillemet
   let line = 1;
@@ -48,6 +55,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
   const endCell = () => {
     cells.push(cell);
     cell = '';
+    blank = true;
     wasQuoted = false;
   };
   const endRecord = (end: string) => {
@@ -62,6 +70,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
       if (ch === '"') {
         if (text[i + 1] === '"') {
           cell += '"';
+          blank = false;
           i += 2;
           continue;
         }
@@ -77,15 +86,17 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
         continue;
       }
       cell += ch;
+      if (blank && !BLANK_CHAR.test(ch)) blank = false;
       i++;
       continue;
     }
-    if (ch === '"' && cell.trim() === '' && !wasQuoted) {
+    if (ch === '"' && !wasQuoted && blank) {
       // Guillemet ouvrant (éventuellement précédé d'espaces, ignorés).
       quoted = true;
       wasQuoted = true;
       quoteLine = line;
       cell = '';
+      blank = true;
       i++;
       continue;
     }
@@ -105,6 +116,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
     }
     // Caractère après un guillemet fermant (ex. `"abc"def`) : conservé tel quel, comme le font les tableurs.
     cell += ch;
+    if (blank && !BLANK_CHAR.test(ch)) blank = false;
     i++;
   }
   if (quoted) {
