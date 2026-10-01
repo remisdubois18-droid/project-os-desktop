@@ -47,7 +47,7 @@
 - Historique des réponses : aucune
 
 ### S-2 — Fonctions intégrées le 2026-09-30 au soir sans état dans `STATUS.md`
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base c893e7b — 2026-09-30T21:49Z
@@ -57,7 +57,7 @@
 - Options : (a) la coordination inscrit ces fonctions dans `STATUS.md` et S recopie ; (b) S garde la mention « intégré le 2026-09-30 (revue du moment C : levée sous réserves) ; non encore inscrit dans `STATUS.md` », avec l'e2e et les limites des fiches (choix réversible appliqué, à revoir).
 - Bloqué : rien.
 - Peut continuer : tout le guide.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20260930-2345-S (option a : `STATUS.md` décrit ces fonctions depuis `2b62bbc` ; états recopiés à `7ecc59a`, voir le journal du 2026-09-30T23:29Z)
 - Historique des réponses : aucune
 
 ## Journal
@@ -142,3 +142,14 @@
   cours de correction (QA-03), à recopier de `docs/formats/MATRICE.md` après sa fusion. **Vérifié** : `npm run verify`
   code 0 (2120 tests, 29 ignorés ; 89 e2e, 1 ignoré) ; `verifier-guide.mjs` OK (100 images, 2,63 Mio) ;
   `check-overlaps --chantier S` : 0 bloquant. **Reste** : S-2 ; recopie de la matrice après QA-03 ; relecture finale.
+- 2026-09-30T23:29Z : **LIV-20260930-2345-S reçu** (commits jusqu'à `46ab52b` intégrés dans `7ecc59a` ; revue MC12 levée
+  sous réserves, lue en entier). Assemblage `7ecc59a` fusionné normalement. **Fait** : S-2 close (option a) ; MC12-S-1 :
+  les 11 passages « non encore inscrit dans `STATUS.md` » remplacés par les états de `STATUS.md` (UC-09 rôles de projet,
+  UC-40 messagerie et CalDAV, UC-41 réunion source, UC-42 C6 et C7 (a) à (c)) ; `etats.md` recopié (UC-06, UC-09, UC-19,
+  UC-42 ; tableau des fonctions du soir) ; ajouts : coût dans les références (UC-19, chap. 5), formats `.vcf`, `.mpx`,
+  MSPDI (UC-06, chap. 10) ; MC12-S-2 : QA-03 « corrigée (`f8de8b3`) » ; MC12-S-3 : écoute du point « par défaut sur ce
+  poste », « les autres postes du réseau » en HTTPS non vérifié ; MC12-S-4 : « TLS exigé, jamais essayé avec un vrai
+  serveur » ; référence des états du guide passée à `7ecc59a`.
+- 2026-09-30T23:40Z : **vérifié** sur `7ecc59a` + guide : `npm run verify` code 0 (2157 tests, 29 ignorés ; 89 e2e,
+  1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et images valides (100 images WebP, 2,63 Mio) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale sur la dernière intégration avant la remise.
