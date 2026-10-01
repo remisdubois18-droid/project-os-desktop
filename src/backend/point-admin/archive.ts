@@ -24,6 +24,8 @@ export const POINT_BACKUP_FORMAT = 'project-os/point-backup';
 export const POINT_BACKUP_VERSION = 1;
 export const POINT_MANIFEST = 'project-os-point.json';
 export { POINT_LOCK, POINT_STOP } from './lock';
+/** Ancien état initial gardé dans le dossier du point (jusqu'à `a951ff8`) : exclu des sauvegardes (MC11-O-1). */
+export const LEGACY_INITIAL_ARCHIVE = 'etat-initial.posbackup';
 
 export interface PointArchiveSummary {
   files: number;
@@ -61,7 +63,8 @@ function listFiles(root: string): { name: string; path: string; size: number; mt
       if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le dossier du point contient un lien symbolique : sauvegarde refusée.', { entry: name });
       if (st.isDirectory()) walk(path);
       else if (st.isFile()) {
-        if (name === POINT_LOCK || name === POINT_STOP) continue;
+        // Verrou, demande d'arrêt et ancien état initial (données propres au poste, MC11-O-1) : jamais sauvegardés.
+        if (name === POINT_LOCK || name === POINT_STOP || name === LEGACY_INITIAL_ARCHIVE) continue;
         out.push({ name, path, size: st.size, mtime: st.mtime });
       }
     }

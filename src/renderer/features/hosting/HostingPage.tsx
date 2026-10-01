@@ -29,7 +29,6 @@ const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
 /** Jeton d'amorçage rendu par la création ou le renouvellement : gardé en mémoire de l'écran jusqu'à « J'ai noté ». */
 function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }) {
   const id = useId();
-  const toast = useToast();
   return (
     <section className="card banner banner-warning" aria-label="Jeton d’amorçage du point">
       <h2>Jeton d’amorçage du point</h2>
@@ -37,19 +36,11 @@ function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }
         Affiché <strong>une seule fois</strong> : notez-le en lieu sûr. Il sert au premier administrateur pour émettre les jetons des comptes (section « Point de
         synchronisation de l’équipe »). Il reste dans le coffre de ce poste pour relancer le point (en mémoire seulement si le coffre ne peut pas chiffrer) ; jamais dans l’espace, la sauvegarde ni l’historique.
       </p>
-      <FormField label="Jeton d’amorçage" htmlFor={`${id}-boot`}>
+      {/* Aucun bouton de copie : le presse-papiers est refusé par le shell (MC12-O-4, même choix que P-8) ; le jeton se
+          sélectionne entièrement au focus. */}
+      <FormField label="Jeton d’amorçage" htmlFor={`${id}-boot`} hint="Sélectionné entièrement au clic : copiez-le avec Ctrl+C.">
         <input id={`${id}-boot`} readOnly value={token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} />
       </FormField>
-      <Button
-        onClick={() =>
-          navigator.clipboard?.writeText(token).then(
-            () => toast.success('Jeton copié.'),
-            () => toast.error('Copie impossible : sélectionnez le jeton.'),
-          )
-        }
-      >
-        Copier
-      </Button>
       <Button variant="primary" onClick={onDone}>
         J’ai noté le jeton
       </Button>
