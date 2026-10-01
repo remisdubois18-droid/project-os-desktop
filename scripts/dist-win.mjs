@@ -25,4 +25,8 @@ if (process.platform !== 'win32') {
   }
 }
 r = run(cmd, args, env);
+if (r.status !== 0) process.exit(r.status ?? 1);
+
+// Inspection du paquet construit (MC25-L-1) : aucun fichier d'essai, racine de app.asar conforme.
+r = run('node', ['scripts/check-package.mjs', 'release/win-unpacked']);
 process.exit(r.status ?? 1);
