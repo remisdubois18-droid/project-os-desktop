@@ -752,3 +752,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   mutation RR1 (ancienne règle `csvBlankTail` de `4964b6e` remise) : **détectée à l'attente de C2** (ligne 135 :
   « Tardive » perdue, aperçu sans problème), et non plus seulement par C1b.
 - 2026-10-01T19:31Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2362 passed | 34 skipped (2396) ; e2e 95 passed (5.7m) ; chevauchements statiques : aucun).
+- 2026-10-01T19:32Z — **check-overlaps après poussée** sur la tête distante `0c285f2` (fusion de la coordination `156efa7`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
