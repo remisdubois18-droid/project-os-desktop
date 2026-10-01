@@ -1526,3 +1526,13 @@ LibreOffice sous Linux »).
 - **Reste** : export XML de projet, `.mpp` binaire, `.one`, texte de `.vsd` et `.pub`, graphe des dépendances en `.vsdx` ;
   recette Windows.
 
+
+### 2026-10-01T00:32Z — Relance MC13 : compte rendu
+
+- **LIV-20261001-0045-L reçu** (00:20Z) : `5931538` intégré (levée sous réserves, revue MC13-L lue en entier) ; fusion de `b44cce0`.
+- **MC13-L-1 (réserve) — fait.** Texte d'un planning borné à la production, avant tout calcul de l'ensemble (`planningParagraphs`, `PLANNING_TEXT_LIMITS` dans `src/backend/modules/documents/readers.ts`) : libellé de colonne coupé à 200 caractères (« … »), 20 000 lignes par table, 5 000 000 caractères au total ; la coupure est écrite en dernier paragraphe « Aperçu tronqué (…) » (montrée à l'aperçu, rangée avec le texte de recherche par `textOf`). Vaut pour le MPX et le XML de projet. Valeurs : **choix réversible, à revoir** (R-42). Limite ajoutée à la déclaration `mpp` (matrice régénérée).
+  - Tests : unitaire « planning MPX piégé » (4 libellés de 2 000 caractères × 20 000 tâches, ≈ 160 M de caractères sans borne : texte borné, libellé coupé, ligne de coupure) ; unitaire des bornes de lignes et de longueur (limites injectées) ; intégration par l'API réelle (`env.makeApp`) : MPX piégé de 30 000 tâches importé comme pièce, aperçu borné et coupure en dernier paragraphe, début cherchable, fin coupée non cherchable.
+- **MC13-L-2 — fait.** Tests ajoutés (`formats-pieces.test.ts`) : XML de projet mal formé, MPX à en-tête seul, MPX creux d'un octet de plus que 50 Mo. Mutations rejouées (copie `.mutbak`, restaurée) : LM2, LM4, LM5 et retrait de chacune des trois bornes : **6 sur 6 détectées**.
+- **MC13-L-3 — fait.** En-tête de `readers.ts` et limite `wordxml` (`pieces.ts`, donc `MATRICE.md`) : « … ni un document Word 2003 ni un XML de projet (MSPDI, lu comme planning) ».
+- Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (00:32Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (branches sans base commune, hors L). `npm run verify` (00:32Z) : code 0 ; 2 204 tests réussis, 5 ignorés ; e2e 89 réussis. Aucune dépendance nouvelle, aucune migration, aucun contrat modifié.
+- Reste (mission 4) : export en XML de projet, `.mpp` binaire, `.one`, texte des `.vsd`/`.pub`, export du graphe vers `.vsdx` ; recette Windows non vérifiée.
