@@ -123,8 +123,9 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 5. **Extension (MC18-VSDX-7)** : option facultative `extension: '.vsdx'` de `prepareExportTarget`, qui complète le nom
    choisi s'il ne porte pas cette extension (la fenêtre GTK ne l'ajoute pas) ; à passer par chaque responsable
-   d'export. **Limite** : sans cette option (appelants actuels), l'extension n'est pas imposée ; si le nom complété
-   existe, la confirmation de la fenêtre portait sur l'autre nom : `CONFLICT` (rien remplacé), à confirmer par l'écran.
+   d'export. **Limite** : sans cette option, l'extension n'est pas imposée. Nom complété déjà existant : `CONFLICT`
+   (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
+   corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
 6. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
 
@@ -725,3 +726,16 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   notés.
 - 2026-10-01T15:16Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés vers le dossier temporaire de la session (Tests  2334 passed | 30 skipped (2364) ; e2e 95 passed (5.8m) ; chevauchements statiques : aucun).
 - 2026-10-01T15:16Z — **check-overlaps après poussée** sur la tête distante `6a3d909` (fusion de la coordination `1fbe638`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T16:49Z — **LIV-20261001-1650-R reçu** (relance `4964b6e` non intégrée : réserve MC20-R-1) ; assemblage `d0d6e65` fusionné.
+- 2026-10-01T16:52Z — **Relance MC20** : **R-1** (réserve, perte silencieuse) : ma règle `csvBlankTail` (lignes comptées
+  par « \n » seul, guillemets admis comme blancs) **retirée** ; fin vide d'un CSV jugée par `read.blankTail` de
+  `parseCsv` (coordination, `4da4aa4`), mêmes fins de ligne et guillemets que la lecture. **R-2** : condition « dernier
+  enregistrement vide » retirée. Tests par l'API réelle : C2b (20 notes entre guillemets avec CR seul, « Total;4000 »
+  juste après la coupe) **refusé** ; C3 (`""""`, `";"` après la coupe) **refusés** ; C4 (valeur au 10 002e
+  enregistrement, fin vide) **accepté** (4 001) ; CSV et classeur à fin vide légitimes toujours acceptés. Mutation (toute
+  coupe lue comme fin vide) : **détectée**. **R-3** : nom complété par l'extension et déjà existant : `CONFLICT` quel que
+  soit `overwrite` ; test, mutation **détectée** ; note d'usage corrigée. **R-5** : conseil « retirez la mise en forme
+  ou les formules sous le tableau ». **R-6** : compte rendu « Import terminé : 4 000 créé(s) » mis en forme ; limite
+  écrite : le nombre de lignes vides annoncé ne compte que celles lues avant la coupe (aucun signal du nombre sauté,
+  choix réversible, à revoir). R-4 (décalage des valeurs après un identifiant invalide, MPX), R-7 : notés.
+- 2026-10-01T17:02Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2353 passed | 30 skipped (2383) ; e2e 95 passed (5.9m) ; chevauchements statiques : aucun).

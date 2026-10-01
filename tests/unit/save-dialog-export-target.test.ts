@@ -139,6 +139,12 @@ describe('destination d’un export (EC-51)', () => {
     // Nom complété déjà pris, sans confirmation : refusé.
     writeFileSync(join(out, 'pris.vsdx'), 'x');
     expect(() => prepareExportTarget(join(out, 'pris'), { ...opts(), extension: '.vsdx' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    // MC20-R-3 : même confirmé (la confirmation portait sur « pris »), le nom complété n'est jamais remplacé.
+    writeFileSync(join(out, 'pris'), 'autre');
+    expect(() => prepareExportTarget(join(out, 'pris'), { ...opts(true), extension: '.vsdx' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readFileSync(join(out, 'pris.vsdx'), 'utf8')).toBe('x');
+    // Nom déjà complet et confirmé : remplacement normal.
+    expect(prepareExportTarget(join(out, 'pris.vsdx'), { ...opts(true), extension: '.vsdx' }).replacing).toBe(true);
     symlinkSync(join(root, 'absent.vsdx'), join(out, 'pendant.vsdx'));
     for (const overwrite of [false, true]) {
       expect(() => prepareExportTarget(join(out, 'pendant.vsdx'), opts(overwrite))).toThrow(

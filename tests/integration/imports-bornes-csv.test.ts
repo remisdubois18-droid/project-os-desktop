@@ -98,6 +98,30 @@ describe('import d’un tableau trop long (EC-58)', () => {
     expect(p.rows).toEqual([]);
   });
 
+  it('MC20-R-1, MC20-R-2 : fin du CSV jugée par `parseCsv` (CR seuls, guillemets) ; valeur au dernier enregistrement lu', async () => {
+    const data = Array.from({ length: 4000 }, (_, i) => `Tâche ${i}`);
+    const expectRefused = async (name: string, text: string) => {
+      const path = join(env.root, name);
+      writeFileSync(path, text);
+      const p = await preview(path);
+      expect(p.problems).toEqual([expect.stringContaining('avec des valeurs au-delà')]);
+      expect(p.counts.create).toBe(0);
+    };
+    // C2b : 20 notes entre guillemets avec un CR seul (fin de ligne pour `parseCsv`), « Total » juste après la coupe.
+    const notes = data.map((t, i) => (i < 20 ? `${t};"note\rsuite"` : `${t};`));
+    await expectRefused('c2b.csv', 'Intitulé;Note\n' + notes.join('\n') + '\n'.repeat(10_002 - 4001 + 1) + 'Total;4000\n');
+    // C3 : valeur faite de guillemets, ou séparateur entre guillemets, après la coupe.
+    for (const [k, v] of [['quotes', '""""'], ['sep', '";"']] as const) {
+      await expectRefused(`c3-${k}.csv`, 'Intitulé\n' + data.join('\n') + '\n'.repeat(7000) + `${v}\n`);
+    }
+    // C4 (MC20-R-2) : valeur au 10 002e enregistrement, fin vide ensuite : accepté, comme le classeur de même forme.
+    const c4 = join(env.root, 'c4.csv');
+    writeFileSync(c4, 'Intitulé\n' + data.join('\n') + '\n'.repeat(10_002 - 4001) + 'Tardive\n' + '\n'.repeat(5000));
+    const p4 = await preview(c4);
+    expect(p4.problems).toEqual([]);
+    expect(p4.counts.create).toBe(4001);
+  });
+
   it('MC19-R-1 : classeur de 4 000 lignes mis en forme jusqu’à 20 000 lignes importé ; valeur au-delà : refus exact', async () => {
     const rows = [['Intitulé'], ...Array.from({ length: 4000 }, (_, i) => [`Tâche ${i}`]), ...Array.from({ length: 16_000 }, () => [null])];
     const formatted = join(env.root, 'mis-en-forme.xlsx');
@@ -111,7 +135,7 @@ describe('import d’un tableau trop long (EC-58)', () => {
     const late = join(env.root, 'valeur-tardive.xlsx');
     writeXlsx(late, [{ name: 'Actions', rows: [...rows, ['Tardive']] }]);
     expect((await preview(late)).problems).toEqual([
-      'La feuille « Actions » compte plus de 10\u202f002 lignes écrites (lignes vides comprises), avec des valeurs au-delà : la lecture s’arrête là (4\u202f000 lignes de données lues ; limite de 5\u202f000 lignes de données par import). Retirez la mise en forme sous le tableau, ou copiez le tableau dans un nouveau classeur.',
+      'La feuille « Actions » compte plus de 10\u202f002 lignes écrites (lignes vides comprises), avec des valeurs au-delà : la lecture s’arrête là (4\u202f000 lignes de données lues ; limite de 5\u202f000 lignes de données par import). Retirez la mise en forme ou les formules sous le tableau, ou copiez le tableau dans un nouveau classeur.',
     ]);
   });
 

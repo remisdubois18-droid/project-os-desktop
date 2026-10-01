@@ -36,7 +36,8 @@ export interface ExportTargetOptions {
   example: string;
   /**
    * Extension attendue (« .vsdx », MC18-VSDX-7, facultative) : ajoutée au nom choisi s'il n'en porte pas d'autre ou
-   * en porte une autre (la fenêtre GTK ne l'ajoute pas) ; les contrôles portent ensuite sur le nom complété.
+   * en porte une autre (la fenêtre GTK ne l'ajoute pas) ; les contrôles portent ensuite sur le nom complété, qui n'est
+   * jamais remplacé, même avec `overwrite` (MC20-R-3 : la confirmation portait sur le nom choisi).
    */
   extension?: string | undefined;
 }
@@ -44,7 +45,8 @@ export interface ExportTargetOptions {
 /** Contrôle de la destination, avant toute écriture. */
 export function prepareExportTarget(path: string, opts: ExportTargetOptions): ExportTarget {
   let target = requireAbsolute(path, opts.example);
-  if (opts.extension && extname(target).toLowerCase() !== opts.extension.toLowerCase()) target = `${target}${opts.extension}`;
+  const completed = !!opts.extension && extname(target).toLowerCase() !== opts.extension.toLowerCase();
+  if (completed) target = `${target}${opts.extension}`;
   refuseInsideDirectory(opts.workspaceDir, target, opts.what);
   const folder = dirname(target);
   if (!existsSync(folder) || !statSync(folder).isDirectory()) {
@@ -64,6 +66,10 @@ export function prepareExportTarget(path: string, opts: ExportTargetOptions): Ex
     return { path: target, replacing: false };
   }
   if (statSync(target).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: target });
+  // MC20-R-3 : la confirmation de la fenêtre portait sur le nom choisi, pas sur le nom complété : jamais remplacé.
+  if (completed) {
+    throw new PosError('CONFLICT', `Le fichier « ${basename(target)} » existe déjà : rien n’a été remplacé. Choisissez un autre nom.`, { path: target });
+  }
   if (!opts.overwrite) {
     throw new PosError('CONFLICT', `Le fichier « ${basename(target)} » existe déjà : rien n’a été remplacé. Confirmez le remplacement ou choisissez un autre nom.`, { path: target });
   }
