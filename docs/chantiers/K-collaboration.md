@@ -3162,3 +3162,109 @@ recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de 
 `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
 
 ### 2026-10-01T21:30Z — LIV-20261001-2130-K reçu (LK18 non intégrée, bloquant MC24-K-1 ; règle de masquage, forme définitive ; relance LK19 ; assemblage c194e8b fusionné)
+
+### 2026-10-01T21:44Z — LIV-20261001-2130-K : compte rendu (relance LK19)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC24-K-1 (bloquant), règle de masquage, forme définitive** : une extrémité est en clair seulement si (a) le compte
+  lit cet objet (`items.get`), ou (b) le projet de l'objet (`projects.get`), ou (c) a « Lire les dépendances »
+  attribué **sans condition** sur ce projet précisément (`h.rule === null`, portée de projet). La règle ne dépend plus
+  du projet demandé (décision mémorisée par projet). Aide de l'aperçu des droits réécrite. Tests (onglet de Beta **et**
+  portefeuille entier, réponse **et** fichier `.vsdx`) : **KN6** (lecture de Beta sous « titre = @moi » : seul l'objet
+  « Max » en clair), **KN6c** (« toutes les capacités » sous condition : tout Beta masqué), **KN4** (groupe portefeuille
+  sous condition : tout Beta masqué), témoin (c) sans condition (tout Beta en clair). KM4 / MC20-COORD-5 tenu par (c) ;
+  KL6, KM2, KM2s, KM3, KM3t tenus ; « clause (b) » : le portefeuille entier montre les mêmes objets que l'onglet.
+- **MC24-K-2** : onglet de Beta et portefeuille pour un compte qui lit le type « décision » de Beta (KN7 : seule la
+  décision en clair) ou un seul objet de Beta (KN1 : seul cet objet) ; le retour de `readsWithin` est détecté (M3).
+- **MC24-K-3** : script de mutations ci-dessous : racine en argument, worktree jetable de `HEAD` dans un dossier
+  temporaire privé (`$TMPDIR`, mode 700, retiré à la fin), « détectée » seulement si un test échoue (rapport JSON de
+  vitest), sinon « erreur » ou « NON détectée ».
+- **Fiche** : règle définitive écrite (« cas essayés, pas une preuve de toutes les combinaisons ») ; rectificatif du
+  compte rendu LK18 (« ne lève plus jamais le masque » : inexact pour une permission sous condition).
+- **MC24-K-4** : sans objet avec la forme définitive (même masque dans l'onglet et le portefeuille, testé).
+
+**Mutations (LK19)** : **8 sur 8 détectées**, chacune par des tests en échec nommés : M1 (forme de LK18 : permission
+sous condition comptée) → KN6, KN6c, KN4 ; M2 (dépendance au projet demandé) → « clause (b) », portefeuille ; M3
+(`readsWithin`) → KM3, KN1, KN7… ; M4 (permission sur l'espace) → 10 tests ; M5 (`projects.get`) → « clause (b) » ;
+M6 (`items.get`) → KM3, KN6… ; M7, M8 (`passageCheck`) → `sync-passage`.
+
+```python
+#!/usr/bin/env python3
+"""Mutations à la main de K (LK19). Usage : python3 mut-lk19.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR), jamais dans le dépôt
+donné. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+MUTS = [
+  ('M1 permission sous condition comptée pour (c) (forme de LK18)', ACC, 'h.rule === null && ', '', [EXP]),
+  ('M2 (b), (c) limitées au projet demandé (forme de LK18)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || (end.projectId === overview.projectId && readsProject(end.projectId)),', [EXP]),
+  ('M3 readsWithin remis dans (b)', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;",
+   "if (this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId)) return true;", [EXP]),
+  ('M4 permission sur l’espace acceptée pour (c)', ACC, "h.scope.kind === 'project' && h.scope.projectId === projectId && ", '', [EXP]),
+  ('M5 clause projects.get retirée', ACC, "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", '', [EXP]),
+  ('M6 clause items.get retirée', ACC,
+   "(end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),",
+   "(end) => void itemsGet || readsProject(end.projectId),", [EXP]),
+  ('M7 passageCheck sans les règles du type', SYN, 'if (rules.length) return { allowed: false', 'if (false) return { allowed: false', [PAS]),
+  ('M8 passageCheck : règles évaluées au statut d’origine', SYN,
+   'evaluateRules(type, { title: row.title, state: to, fields })', 'evaluateRules(type, { title: row.title, state: from, fields })', [PAS]),
+]
+
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ.get('TMPDIR') or None)
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for name, f, old, new, tests in MUTS:
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, 'report.json')
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"{name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur le commit `a29be4f`, arbre propre) : `check-overlaps --chantier K` (21:33:05Z) : sortie 2,
+0 bloquant, 3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify`
+avec `HOME`, `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés (21:33:16Z → 21:44:28Z) : **exit 0** ; vitest **217
+fichiers réussis, 1 ignoré ; 2393 tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
