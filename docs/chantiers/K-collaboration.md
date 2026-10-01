@@ -2922,7 +2922,7 @@ tests réussis, 30 ignorés** ; Playwright **94 réussis**.
 (nouveau), cette fiche. Aucune migration.
 
 **Reste, limites** : écart de statut d'un objet non réalignable ici (dit tant qu'il dure) ; une acceptation contraire de
-ce poste est présentée par son effet (valeurs, statut, objet) et le motif du point, plus par un conflit de décision
+ce poste est présentée par son effet (valeurs, statut, objet) et le motif du point, et non plus par un conflit de décision
 distinct (proposition remise en attente puis décision du point rejouée) — choix réversible, à revoir ; objet du point
 absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la
 file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
