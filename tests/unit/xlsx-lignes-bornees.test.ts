@@ -60,6 +60,19 @@ describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
     }
   });
 
+  it('éléments `row` hors de `sheetData` (ancrages `xdr:row` des contrôles écrits par Excel) : jamais comptés (MC18-XLSX-1)', () => {
+    const XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+    const anchors = Array.from({ length: 50 }, (_, k) => `<control shapeId="${k + 1}"><controlPr><anchor><from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${k}</xdr:row><xdr:rowOff>0</xdr:rowOff></from></anchor></controlPr></control>`).join('');
+    const xml = sheet(rows(30), { after: `<controls xmlns:xdr="${XDR}">${anchors}</controls>` });
+    const full = read(xml);
+    expect(full.records).toHaveLength(30);
+    for (const k of [29, 30, 31, 40, 79, 80, 100]) {
+      const cut = read(xml, k);
+      expect(cut.records).toEqual(full.records.slice(0, k));
+      expect(cut.truncated).toBe(k < 30 ? true : undefined);
+    }
+  });
+
   it.each(['', 'x'])('feuille d’un million de lignes (préfixe « %s ») : borne de 10 002 lignes lue sans analyser toute la feuille', (prefix) => {
     const p = prefix ? `${prefix}:` : '';
     const parts: string[] = [];
