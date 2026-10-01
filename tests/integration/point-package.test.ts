@@ -5,7 +5,7 @@
  * avec les variables lues par le point de K.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,77 +127,70 @@ describe('entrée empaquetée du point', () => {
     expect(text).toContain('DNS:point.exemple');
   });
 
-  it('build-point.mjs : cibles refusées, rien de supprimé, où que soit le dépôt (MC10-O-8, MC12-O-1, MC13-O-1, MC14-O-1 à O-4)', () => {
-    const run = (target: string, env: NodeJS.ProcessEnv = process.env) => spawnSync(process.execPath, ['scripts/build-point.mjs', target], { encoding: 'utf8', env });
-    // Traces possibles, retirées même en échec (MC14-O-4).
-    const traces = ['autre-dossier', 'autre-x', 'dist-ext', join('src', 'essai'), join('dist', 'lx'), join('dist', 'y'), join('dist', 'y2')];
+  it('build-point.mjs : règle fermée, cibles refusées sans rien toucher (MC10-O-8 à MC16-O-6)', () => {
+    const run = (target: string, opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) =>
+      spawnSync(process.execPath, [join(opts.cwd ?? process.cwd(), 'scripts', 'build-point.mjs'), target], { encoding: 'utf8', cwd: opts.cwd ?? process.cwd(), env: opts.env ?? process.env });
+    const refused = (r: { status: number | null; stderr: string }, why: RegExp) => expect([r.status, r.stderr]).toEqual([64, expect.stringMatching(why)]);
     const work = mkdtempSync(join(tmpdir(), 'pos-point-cibles-'));
-    const distExisted = existsSync('dist');
     try {
-      // Dossier temporaire non vide (propre à ce test, indépendant de l'ordre) : refusé, rien supprimé.
-      const full = join(work, 'plein');
-      mkdirSync(full);
-      writeFileSync(join(full, 'garder.txt'), 'x');
-      expect(run(full).status).toBe(64);
-      expect(existsSync(join(full, 'garder.txt'))).toBe(true);
-      expect(run(tmpdir()).status).toBe(64);
-      for (const t of ['dist', '.', 'dist/..', 'src', 'dist/./', 'DIST']) expect(run(t).status, t).toBe(64);
-      // Dépôt simulé sous le dossier temporaire du système (cas de la coordination).
-      const parent = dirname(process.cwd());
-      const tmpEnv = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
-      for (const t of ['dist', 'src/essai', 'autre-dossier']) expect(run(t, tmpEnv).status, `sous TMPDIR : ${t}`).toBe(64);
-      // Liens hors du dépôt vers le dépôt et vers src/ : chemins réels, `..` appliqué après le lien (MC13-O-1, MC14-O-1).
-      symlinkSync(process.cwd(), join(work, 'depot'));
-      symlinkSync(join(process.cwd(), 'src'), join(work, 'lien-src'));
-      for (const t of [join(work, 'depot', 'dist'), join(work, 'depot', 'autre-dossier'), `${join(work, 'lien-src')}/../dist-ext`, `${join(work, 'lien-src')}/../dist`]) {
+      // Dans le dépôt : seulement `dist/<nom>` (un segment sûr) ; jamais `dist`, une autre casse, plusieurs segments,
+      // `..`, un antislash ni un nom trop long (MC16-O-1, O-3, O-4, O-6).
+      for (const t of ['dist', 'dist/', '.', 'src', 'src/essai', 'DIST/x', 'Dist/x', 'dist/a/b', 'dist/..', 'dist/.', 'dist/a\\b', 'autre-dossier']) {
         expect(run(t).status, t).toBe(64);
       }
-      // Lien dans dist/ vers l'extérieur, puis `..` : jamais d'action hors du chemin contrôlé (MC14-O-1).
-      mkdirSync(join(work, 'victime', 'inner'), { recursive: true });
-      mkdirSync(join(work, 'victime', 'y'));
-      writeFileSync(join(work, 'victime', 'y', 'garder.txt'), 'x');
-      mkdirSync('dist', { recursive: true });
-      symlinkSync(join(work, 'victime', 'inner'), join('dist', 'lx'));
-      expect(run('dist/lx/../y').status).toBe(64);
-      expect(existsSync(join(work, 'victime', 'y', 'garder.txt'))).toBe(true);
-      // `..` après un segment absent : refusé comme par le système (MC15-O-1) ; rien supprimé ni écrit.
-      mkdirSync(join(work, 'victime', 'inner', 'y2'));
-      writeFileSync(join(work, 'victime', 'inner', 'y2', 'garder.txt'), 'x');
-      symlinkSync(process.cwd(), join(work, 'lien-depot'));
-      const absentDotDot = run('dist/absent/../lx/y2');
-      expect([absentDotDot.status, absentDotDot.stderr]).toEqual([64, expect.stringMatching(/« \.\. » après un dossier absent/)]);
-      expect(existsSync(join(work, 'victime', 'inner', 'y2', 'garder.txt'))).toBe(true);
-      expect(run(`${join(work, 'absent')}/../lien-depot/autre-x`).status).toBe(64);
-      // Cible acceptée à travers un lien : le point est écrit au chemin contrôlé, jamais au texte d'origine (MC15-O-3).
-      mkdirSync(join(work, 'victime', 'vide'));
-      expect(run('dist/lx/../vide').status).toBe(0);
-      expect(readdirSync(join(work, 'victime', 'vide')).sort()).toEqual(['package.json', 'point-admin.js', 'point-admin.js.map', 'point.js', 'point.js.map']);
-      expect(existsSync(join('dist', 'vide'))).toBe(false);
-      // Cible qui est un fichier ou qui traverse un fichier : message clair (MC15-O-5).
+      refused(run(`dist/${'x'.repeat(300)}`), /255 octets au plus/);
+      // Hors du dépôt : dossier temporaire existant, cible absente ; jamais un dossier non vide ni le dossier temporaire.
+      mkdirSync(join(work, 'plein'));
+      writeFileSync(join(work, 'plein', 'garder.txt'), 'x');
+      refused(run(join(work, 'plein')), /doit être absente/);
+      expect(existsSync(join(work, 'plein', 'garder.txt'))).toBe(true);
+      refused(run(tmpdir()), /aucune cible dans le dépôt ni qui le contient|seul le dossier temporaire/);
+      refused(run(join(work, 'absent', 'x')), /parent doit exister/);
       writeFileSync(join(work, 'fichier'), 'x');
-      const file = run(join(work, 'fichier'));
-      expect([file.status, file.stderr]).toEqual([64, expect.stringMatching(/la cible est un fichier/)]);
-      const through = run(join(work, 'fichier', 'x'));
-      expect([through.status, through.stderr]).toEqual([64, expect.stringMatching(/traverse un fichier/)]);
-      // Liens en boucle ou pendants : message clair, sortie 64 (MC14-O-3).
-      symlinkSync(join(work, 'b'), join(work, 'a'));
-      symlinkSync(join(work, 'a'), join(work, 'b'));
-      symlinkSync(join(work, 'nulle-part'), join(work, 'pendant'));
-      const loop = run(join(work, 'a', 'x'));
-      expect([loop.status, loop.stderr]).toEqual([64, expect.stringMatching(/lien symbolique en boucle/)]);
-      const dangling = run(join(work, 'pendant', 'sous'));
-      expect([dangling.status, dangling.stderr]).toEqual([64, expect.stringMatching(/lien symbolique pendant/)]);
-      for (const t of ['autre-dossier', 'dist-ext', join('src', 'essai')]) expect(existsSync(t), t).toBe(false);
-    } finally {
-      for (const t of [...traces, join('dist', 'vide')]) rmSync(t, { recursive: true, force: true });
-      // dist/ absent au départ : retiré avec ce qu'un échec du test aurait pu y construire (MC15-O-4) ; un dist/
-      // qui contient autre chose (construit par un autre processus) est laissé tel quel.
-      if (!distExisted && existsSync('dist')) {
-        for (const f of ['package.json', 'point.js', 'point.js.map', 'point-admin.js', 'point-admin.js.map']) rmSync(join('dist', f), { force: true });
-        if (readdirSync('dist').length === 0) rmSync('dist', { recursive: true });
+      refused(run(join(work, 'fichier', 'x')), /parent doit/);
+      refused(run(join(work, 'fichier')), /doit être absente/);
+      // Liens hors du dépôt vers le dépôt ou vers src/ : refusés (cible dans le dépôt).
+      symlinkSync(process.cwd(), join(work, 'depot'));
+      symlinkSync(join(process.cwd(), 'src'), join(work, 'lien-src'));
+      for (const t of [join(work, 'depot', 'dist'), join(work, 'depot', 'autre-x'), join(work, 'lien-src', 'essai-x'), `${join(work, 'lien-src')}/../dist-ext`]) {
+        refused(run(t), /aucune cible dans le dépôt/);
       }
+      // Dépôt simulé sous le dossier temporaire (cas de la coordination) : mêmes refus.
+      const parent = dirname(process.cwd());
+      const tmpEnv = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
+      for (const t of ['dist', 'src/essai', 'autre-dossier', join(process.cwd(), 'autre-x')]) expect(run(t, { env: tmpEnv }).status, `sous TMPDIR : ${t}`).toBe(64);
+      // Cible acceptée hors du dépôt : le point est écrit au chemin réel affiché (MC16-O-4).
+      const ok = run(join(work, 'neuf'));
+      expect(ok.status, ok.stderr).toBe(0);
+      expect(ok.stdout.trim()).toBe(`Point construit : ${join(realpathSync(work), 'neuf')}`);
+      expect(readdirSync(join(work, 'neuf')).sort()).toEqual(['package.json', 'point-admin.js', 'point-admin.js.map', 'point.js', 'point.js.map']);
+
+      // Dépôt factice dont `dist` est un lien vers la racine, vers src/ ou vers le dossier parent : refusé, rien vidé
+      // (MC16-O-2).
+      for (const [label, linkTo] of [['racine', '.'], ['src', 'src'], ['parent', '..']] as const) {
+        const fake = join(work, `faux-depot-${label}`);
+        mkdirSync(join(fake, 'scripts'), { recursive: true });
+        mkdirSync(join(fake, 'src'));
+        writeFileSync(join(fake, 'src', 'garder.txt'), 'x');
+        writeFileSync(join(fake, 'garder.txt'), 'x');
+        writeFileSync(join(fake, 'package.json'), readFileSync('package.json'));
+        writeFileSync(join(fake, 'scripts', 'build-point.mjs'), readFileSync(join('scripts', 'build-point.mjs')));
+        symlinkSync(join(process.cwd(), 'node_modules'), join(fake, 'node_modules'));
+        symlinkSync(join(fake, linkTo), join(fake, 'dist'));
+        for (const t of ['dist/src', 'dist/point', 'dist/x']) refused(run(t, { cwd: fake }), /jamais un lien/);
+        expect(existsSync(join(fake, 'src', 'garder.txt')), label).toBe(true);
+        expect(existsSync(join(fake, 'garder.txt')), label).toBe(true);
+        // Cible `dist/<nom>` qui est elle-même un lien : refusée.
+        rmSync(join(fake, 'dist'));
+        mkdirSync(join(fake, 'dist'));
+        symlinkSync(join(fake, 'src'), join(fake, 'dist', 'lien'));
+        refused(run('dist/lien', { cwd: fake }), /jamais un lien/);
+        expect(existsSync(join(fake, 'src', 'garder.txt')), label).toBe(true);
+      }
+    } finally {
       rmSync(work, { recursive: true, force: true });
     }
+    for (const t of ['autre-dossier', 'autre-x', 'dist-ext', join('src', 'essai'), join('src', 'essai-x')]) expect(existsSync(t), t).toBe(false);
   });
 
   it('exemples de deploy/point : seulement des variables lues par le point, entrée point.js', () => {

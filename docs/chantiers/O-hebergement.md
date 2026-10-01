@@ -120,6 +120,12 @@ Format du protocole `docs/coordination/README.md`.
   ancien `etat-initial.posbackup` du dossier du point (jusqu'à `a951ff8`) est toléré, jamais relu ni sauvegardé.
   Choix réversible, à revoir : une archive sans données propres au poste exigerait une option de `backup.create`
   (module d'un autre responsable) ; non demandée tant que l'archive ne quitte pas le poste.
+- **ADR-O8 — Cible de `scripts/build-point.mjs`** (MC16 ; choix réversible, à revoir) : **règle fermée** au lieu d'une
+  résolution générale des chemins. Sans argument : `dist/point`. Sinon seulement `dist/<nom>` (un segment sûr ;
+  `dist` vrai dossier du dépôt, jamais un lien ; cible absente ou vrai dossier, jamais un lien) ou, hors du dépôt,
+  `<dossier temporaire existant>/<nom>` **absent** (rien n'est supprimé hors du dépôt ; ni dans le dépôt, ni un dossier
+  qui le contient). Les cas des revues MC13 à MC16 (liens, `..`, casse, noms courts, antislash, noms trop longs) ne
+  peuvent plus se présenter : seul un segment final et le parent réel sont examinés.
 - **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
   composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
   sur la source ; non distribué par le projet). Tous « non vérifiés ».
@@ -203,6 +209,14 @@ Format du protocole `docs/coordination/README.md`.
   `96e1642` + O, depuis un clone placé sous `/tmp` : `npm run verify` **vert** (195 fichiers, 2 202 réussis,
   29 ignorés ; e2e 91 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste :
   rien de connu dans la mission.
+- 2026-10-01 09:56Z : **LIV-20261001-0910-O reçu** (MC15 intégré dans `79f6d36`, levée sous réserves). Fusion de
+  `79f6d36`. Traités par la règle fermée de l'ADR-O8 : MC16-O-2 (`dist` lien vers la racine, `src` ou le parent :
+  refusé, rien vidé ; cible égale au dépôt ou qui le contient : refusée ; tests sur dépôts factices), MC16-O-1
+  (seul `dist` en minuscules est admis, même décision avec ou sans casse), MC16-O-3 (`..` jamais admis dans le nom),
+  MC16-O-4 (message final avec le chemin réellement écrit ; antislash refusé), MC16-O-6 (nom de plus de 255 octets :
+  message). MC16-O-5 : recette Windows (point 10). Vérifié à 10:08Z (`date -u`) sur `79f6d36` + O, depuis un clone
+  placé sous `/tmp` : `npm run verify` **vert** (198 fichiers, 2 227 réussis, 29 ignorés ; e2e 91 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
 
 ## Compte rendu (mission de la vague 7)
 
