@@ -84,6 +84,17 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
 }
 
 /**
+ * Borne de lecture d'un tableur d'échange (EC-58) : 100 000 enregistrements (lignes vides et titre compris). Au-delà, le
+ * fichier est refusé avec un message, jamais lu en partie ni en entier (un fichier de 10 Mo peut compter des millions de
+ * lignes). S'y ajoutent les bornes de la lecture commune : 500 colonnes (`TABLE_MAX_COLUMNS`), 5 000 000 de cellules
+ * (`TABLE_MAX_CELLS`) et, pour un classeur, 2 000 000 de cellules rendues par feuille. Choix réversible, à revoir.
+ */
+export const EXCHANGE_MAX_RECORDS = 100_000;
+
+const tooManyRecords = () =>
+  new PosError('VALIDATION', `Le fichier compte plus de ${EXCHANGE_MAX_RECORDS.toLocaleString('fr-FR')} lignes : c’est la limite d’un connecteur par fichier. Découpez-le en plusieurs fichiers. Rien n’a été lu ni modifié.`);
+
+/**
  * Tableur d'échange. CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
  * fichier déjà écrit par Project OS, relu par `readCsvCell` (aller-retour fidèle) ; sinon lu tel quel, comme l'import.
  * XLSX : feuille `sheet` (par défaut la première), lue comme à l'import (valeurs enregistrées, dates en `AAAA-MM-JJ`).
@@ -110,7 +121,8 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
   if (String(decoded.encoding).startsWith('utf-16')) throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
   // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
-  const parsed = parseCsv(decoded.text, delimiter, { raw: true });
+  const parsed = parseCsv(decoded.text, delimiter, { raw: true, maxRecords: EXCHANGE_MAX_RECORDS });
+  if (parsed.truncated) throw tooManyRecords();
   const start = headerStart(parsed.records, expected);
   const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
@@ -173,6 +185,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     const styles = part('xl/styles.xml', true);
     const dates = styles ? dateStyles(styles) : new Set<number>();
     const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904);
+    if (parsed.records.length > EXCHANGE_MAX_RECORDS) throw tooManyRecords();
     // Cellules vides de fin de ligne (seulement mises en forme) : sans valeur, elles ne comptent pas dans la largeur des
     // enregistrements (une colonne ajoutée prend la première colonne libre, NOUVEAU-D-11).
     for (const r of parsed.records) while (r.cells.length && r.cells[r.cells.length - 1] === '') r.cells.pop();

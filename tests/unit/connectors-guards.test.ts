@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
-import { readExchangeBytes } from '../../src/backend/modules/connectors/files';
+import { EXCHANGE_MAX_RECORDS, readExchangeBytes } from '../../src/backend/modules/connectors/files';
+import { ZipWriter } from '../../src/backend/util/zip';
+import { minimalWorkbook } from '../../src/core/connectors';
 import { allowedUrl } from '../../src/backend/modules/connectors/remote';
 
 const utf16 = (text: string, be: boolean, bom: boolean) => {
@@ -14,6 +16,32 @@ const utf16 = (text: string, be: boolean, bom: boolean) => {
 };
 
 describe('garde-fous des connecteurs', () => {
+  it('EC-58 : tableur d’échange borné à 100 000 lignes et 500 colonnes : refus avec un message, jamais lu en partie', () => {
+    const csv = (lines: number) => new TextEncoder().encode('Titre;Statut\r\n' + 'a;b\r\n'.repeat(lines - 1));
+    expect(EXCHANGE_MAX_RECORDS).toBe(100_000);
+    expect(readExchangeBytes(csv(EXCHANGE_MAX_RECORDS), 'csv', false)?.table.rows).toHaveLength(EXCHANGE_MAX_RECORDS - 1);
+    expect(() => readExchangeBytes(csv(EXCHANGE_MAX_RECORDS + 1), 'csv', false)).toThrow(/plus de 100\s000 lignes : c’est la limite d’un connecteur par fichier\. Découpez-le en plusieurs fichiers\. Rien n’a été lu ni modifié\./);
+    // Fichier de 9 Mo fait de lignes vides : des millions d'enregistrements, refusé à la borne.
+    const t0 = Date.now();
+    expect(() => readExchangeBytes(new Uint8Array(Buffer.alloc(9 * 1024 * 1024, 0x0a)), 'csv', false)).toThrow(/plus de 100\s000 lignes/);
+    expect(Date.now() - t0).toBeLessThan(5000);
+    // 500 colonnes : lues ; 501 : refusées par la lecture commune (EC-58).
+    const wide = (n: number) => new TextEncoder().encode(Array.from({ length: n }, (_, i) => `C${i + 1}`).join(';') + '\r\n' + 'x;'.repeat(n - 1) + 'x\r\n');
+    expect(readExchangeBytes(wide(500), 'csv', false)?.table.headers).toHaveLength(500);
+    expect(() => readExchangeBytes(wide(501), 'csv', false)).toThrow(/compte 501 colonnes : la limite est de 500/);
+    // Classeur : même borne de lignes.
+    const book = (rows: number) => {
+      const parts = minimalWorkbook('Feuille');
+      parts['xl/worksheets/sheet1.xml'] = parts['xl/worksheets/sheet1.xml']!.replace('<sheetData/>', `<sheetData>${Array.from({ length: rows }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('')}</sheetData>`);
+      const z = new ZipWriter(null);
+      for (const [name, text] of Object.entries(parts)) z.add(name, Buffer.from(text, 'utf8'));
+      z.finish();
+      return new Uint8Array(z.bytes());
+    };
+    expect(readExchangeBytes(book(10), 'xlsx', false)?.table.rows).toHaveLength(9);
+    expect(() => readExchangeBytes(book(EXCHANGE_MAX_RECORDS + 1), 'xlsx', false)).toThrow(/plus de 100\s000 lignes/);
+  });
+
   it('MC11-M-4 : entité numérique hors plage gardée telle quelle (pas d’erreur brute), entité valable décodée', () => {
     const xml = '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/cal/&#99999999;.ics</d:href><d:propstat><d:prop><d:getetag>&#34;e&#34;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>';
     const r = parseMultistatus(xml);
