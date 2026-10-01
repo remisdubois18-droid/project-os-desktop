@@ -25,7 +25,11 @@ describe('check-overlaps --chantier : portée', () => {
     const lower = run(['--chantier', 'q', '--statique']).findings ?? [];
     expect(lower.length).toBeGreaterThan(0);
     expect(lower).toEqual(run(['--chantier', 'Q', '--statique']).findings);
-    expect(lower.length).toBeLessThanOrEqual(all.length);
+    // Ensemble exact, règle écrite ici sans l'outil : les constats du contrôle complet dont Q est l'un des
+    // responsables, plus les défauts du registre ; ni plus ni moins (MC25-COORD-1).
+    const expected = all.filter((f: { owners: string[]; code: string }) => f.owners.includes('Q') || f.code.startsWith('REGISTRE_'));
+    expect(expected.length).toBeGreaterThan(16);
+    expect(lower).toEqual(expected);
   });
 
   it('valeur vide : refusée pour toute option, jamais prise pour l’option absente (MC24-COORD-2)', () => {
