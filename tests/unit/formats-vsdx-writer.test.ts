@@ -3,12 +3,12 @@
  * (`backend/modules/documents/vsdx.ts`) : disposition en couches, refus expliqués, bornes, texte relu par le lecteur
  * `vsdx` de Project OS, aucun lien ne traverse une forme.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readerFor } from '../../src/backend/modules/documents/readers';
-import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
+import { graphVsdxBytes, writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
 import { layerOf, VSDX_LIMITS, vsdxParts, type VsdxGraph } from '../../src/core/formats/vsdx-writer';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-vsdx-writer-'));
@@ -50,6 +50,8 @@ describe('écrivain .vsdx (graphe des dépendances)', () => {
     const file = join(dir, 'graphe.vsdx');
     writeGraphVsdx(file, { title: 'Dépendances', nodes: [{ id: 'a', label: 'Étude & <cadrage>' }, ...nodes('B')], edges: [{ from: 'a', to: 'B', label: 'fin → début' }] });
     expect(readerFor(file)!.paragraphs(file)).toEqual(['Page 1', 'Étude & <cadrage>', 'Projet B', 'fin → début']);
+    // Archive en mémoire (pour l'aide commune des exports, MC17-L-6) : identique au fichier écrit.
+    expect(graphVsdxBytes({ title: 'Dépendances', nodes: [{ id: 'a', label: 'Étude & <cadrage>' }, ...nodes('B')], edges: [{ from: 'a', to: 'B', label: 'fin → début' }] }).length).toBe(readFileSync(file).length);
     const parts = vsdxParts(GRAPH).map((p) => p.name);
     expect(parts[0]).toBe('[Content_Types].xml');
     expect(parts).toEqual(expect.arrayContaining(['_rels/.rels', 'visio/document.xml', 'visio/pages/pages.xml', 'visio/pages/page1.xml']));

@@ -270,6 +270,15 @@ describe('texte des formats importés comme pièce', () => {
       expect(mpx(['60,Nom', '61,1', '70,a'])).toEqual(['Projet : P', 'Tâches (1)', 'Nom : a']);
     });
 
+    it('coupure qui arrête une table montrée en premier, même après plus de cinq coupures de valeur ; trouvée dans le texte (MC17-L-4)', () => {
+      // Six noms trop longs (coupures de valeur) puis le budget de la table des tâches (coupure qui arrête la table).
+      const body = `<Tasks>${Array.from({ length: 6 }, (_, i) => `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${'x'.repeat(30)}${i}</Name></Task>`).join('')}</Tasks>`;
+      const out = xml(body, { maxValueChars: 10, maxTableChars: 20 });
+      expect(out[0]).toMatch(/^Aperçu tronqué \(lecture : Table des tâches : plus de 20 caractères ; seules les \d+ premières tâches sont lues ; lecture : /u);
+      expect(out[0]).toMatch(/ et \d+ autres? coupures? de la lecture\)\.$/u);
+      expect(out.join('\n')).toContain('Table des tâches');
+    });
+
     it('fichier réel aux bornes par défaut : nom de tâche de plus de 100 000 caractères annoncé (lu par le lecteur des pièces)', () => {
       const file = join(dir, 'long-nom.mpx');
       writeFileSync(file, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', `70,${'n'.repeat(100_001)}`].join('\r\n'), 'latin1');

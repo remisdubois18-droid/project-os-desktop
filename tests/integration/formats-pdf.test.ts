@@ -4,7 +4,7 @@
  * isolée, contrôle du résultat, écriture hors de l'espace), jamais une conversion réelle ; comportement sans
  * convertisseur prouvé (refus expliqué, rien d'écrit).
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -71,6 +71,8 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
   ])('%s (%s) : PDF écrit hors de l’espace, dernière version, copie isolée, profil jetable sans macros (formats:pdf:export)', async (source) => {
     const documentId = await importDoc(source, 'Document à exporter');
     const before = readFileSync(join(CORPUS_DIR, source));
+    // Dossier de destination existant (aide commune R-41 : un dossier absent est refusé).
+    mkdirSync(join(env.root, 'sortie'), { recursive: true });
     const target = join(env.root, 'sortie', 'document.pdf');
     const r = await app.call('documents.exportPdf', { documentId, targetPath: target });
     const pdf = readFileSync(target);
@@ -99,7 +101,11 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     writeFileSync(join(env.root, 'existant.pdf'), 'à moi');
     await expect(app.call('documents.exportPdf', { documentId, targetPath: join(env.root, 'existant.pdf') })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(join(env.root, 'existant.pdf'), 'utf8')).toBe('à moi');
-    await expect(app.call('documents.exportPdf', { documentId, targetPath: join(env.workspacesDir, 'ws', 'dedans.pdf') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Remplacement confirmé dans la fenêtre d'enregistrement (`overwrite`, R-41, MC17-L-2) : remplacé, signalé.
+    const replaced = await app.call('documents.exportPdf', { documentId, targetPath: join(env.root, 'existant.pdf'), overwrite: true });
+    expect(replaced.replaced).toBe(true);
+    expect(readFileSync(join(env.root, 'existant.pdf')).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    await expect(app.call('documents.exportPdf', { documentId, targetPath: join(env.workspacesDir, 'ws', 'dedans.pdf'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(env.workspacesDir, 'ws', 'dedans.pdf'))).toBe(false);
   });
 

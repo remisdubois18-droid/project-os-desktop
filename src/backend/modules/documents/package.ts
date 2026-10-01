@@ -288,11 +288,16 @@ export function writeEntries(out: string, entries: Entry[], first: string[] = []
   // Archive composée en mémoire puis écriture atomique commune (relance 1 de la mission 3, M3-L-1) : aucun fichier
   // voisin de la cible n'est touché (un `<cible>.part` de l'utilisateur est conservé) ; dossier absent : créé, comme
   // pour toute écriture atomique du produit.
+  writeFileAtomic(out, packageBytes(entries, first, stored), { failure: 'Le fichier n’a pas pu être écrit à cet emplacement.' });
+}
+
+/** Archive d'un paquet composée en mémoire (mêmes règles que `writeEntries`) ; pour les exports par l'aide commune R-41. */
+export function packageBytes(entries: Entry[], first: string[] = [], stored: string[] = []): Buffer {
   const w = ZipWriter.inMemory();
   const head = first.flatMap((n) => entries.filter((e) => e.name === n));
   for (const e of [...head, ...entries.filter((e) => !first.includes(e.name))]) w.add(e.name, e.data, undefined, { store: stored.includes(e.name) });
   w.finish();
-  writeFileAtomic(out, w.bytes(), { failure: 'Le fichier n’a pas pu être écrit à cet emplacement.' });
+  return w.bytes();
 }
 
 /**
