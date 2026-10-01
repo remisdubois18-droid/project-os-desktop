@@ -130,6 +130,24 @@ describe('destination d’un export (EC-51)', () => {
     expect(readdirSync(out).sort()).toEqual(['a.csv', 'a.csv.project-os-tmp']);
   });
 
+  it('MC18-VSDX-7 : extension attendue ajoutée quand elle manque ; MC18-VSDX-8 : lien pendant refusé au message propre', () => {
+    const ext = (p: string) => prepareExportTarget(join(out, p), { ...opts(), extension: '.vsdx' }).path;
+    expect(ext('graphe')).toBe(join(out, 'graphe.vsdx'));
+    expect(ext('graphe.txt')).toBe(join(out, 'graphe.txt.vsdx'));
+    expect(ext('graphe.VSDX')).toBe(join(out, 'graphe.VSDX'));
+    expect(prepareExportTarget(join(out, 'sans-option'), opts()).path).toBe(join(out, 'sans-option')); // option absente : inchangé
+    // Nom complété déjà pris, sans confirmation : refusé.
+    writeFileSync(join(out, 'pris.vsdx'), 'x');
+    expect(() => prepareExportTarget(join(out, 'pris'), { ...opts(), extension: '.vsdx' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    symlinkSync(join(root, 'absent.vsdx'), join(out, 'pendant.vsdx'));
+    for (const overwrite of [false, true]) {
+      expect(() => prepareExportTarget(join(out, 'pendant.vsdx'), opts(overwrite))).toThrow(
+        expect.objectContaining({ code: 'CONFLICT', message: '« pendant.vsdx » est un lien vers un emplacement absent : rien n’a été écrit. Choisissez un autre nom.' }),
+      );
+    }
+    expect(existsSync(join(root, 'absent.vsdx'))).toBe(false);
+  });
+
   it('R-7 : sans remplacement confirmé, une entrée apparue au dernier moment n’est jamais remplacée', () => {
     // Lien symbolique cassé : invisible pour le contrôle d'existence, présent au moment de publier.
     const target = prepareExportTarget(join(out, 'course.csv'), opts());

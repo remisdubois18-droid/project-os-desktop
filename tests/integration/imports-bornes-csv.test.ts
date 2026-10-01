@@ -44,7 +44,7 @@ describe('import d’un tableau trop long (EC-58)', () => {
     await expect(app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', fingerprint: p.fingerprint })).rejects.toBeDefined();
   });
 
-  it('CSV de 5 000 lignes accepté ; 5 001 lignes refusé ; 5 000 lignes suivies de 6 000 lignes vides refusé (borne)', async () => {
+  it('CSV de 5 000 lignes accepté ; 5 001 lignes refusé ; lignes vides en fin acceptées (MC19-R-1), valeurs au-delà refusées au message exact', async () => {
     const ok = join(env.root, 'cinq-mille.csv');
     writeFileSync(ok, 'Intitulé\n' + Array.from({ length: 5000 }, (_, i) => `Tâche ${i}`).join('\n') + '\n');
     const pok = await preview(ok);
@@ -59,7 +59,16 @@ describe('import d’un tableau trop long (EC-58)', () => {
 
     const blanks = join(env.root, 'lignes-vides.csv');
     writeFileSync(blanks, 'Intitulé\n' + Array.from({ length: 5000 }, (_, i) => `Tâche ${i}`).join('\n') + '\n'.repeat(6001));
-    expect((await preview(blanks)).problems).toEqual([expect.stringContaining('lecture arrêtée après 10\u202f002 lignes du fichier')]);
+    const pb = await preview(blanks);
+    expect(pb.problems).toEqual([]);
+    expect(pb.counts.create).toBe(5000);
+
+    // 4 000 lignes, 7 000 lignes vides, puis une valeur : refus exact (jamais « plus de 5 000 lignes »).
+    const after = join(env.root, 'valeur-au-dela.csv');
+    writeFileSync(after, 'Intitulé\n' + Array.from({ length: 4000 }, (_, i) => `Tâche ${i}`).join('\n') + '\n'.repeat(7000) + 'Tardive\n');
+    expect((await preview(after)).problems).toEqual([
+      'Le fichier compte plus de 10\u202f002 lignes écrites (lignes vides comprises), avec des valeurs au-delà : la lecture s’arrête là (4\u202f000 lignes de données lues ; limite de 5\u202f000 lignes de données par import). Retirez les lignes vides du fichier ou découpez-le.',
+    ]);
   });
 
   it('feuille XLSX de 5 001 lignes refusée avant l’aperçu ; 5 000 lignes acceptées', async () => {
@@ -87,6 +96,23 @@ describe('import d’un tableau trop long (EC-58)', () => {
       'La feuille « Actions » contient plus de 5\u202f000 lignes : la limite est de 5\u202f000 par import (lecture arrêtée après 10\u202f002 lignes de la feuille).',
     ]);
     expect(p.rows).toEqual([]);
+  });
+
+  it('MC19-R-1 : classeur de 4 000 lignes mis en forme jusqu’à 20 000 lignes importé ; valeur au-delà : refus exact', async () => {
+    const rows = [['Intitulé'], ...Array.from({ length: 4000 }, (_, i) => [`Tâche ${i}`]), ...Array.from({ length: 16_000 }, () => [null])];
+    const formatted = join(env.root, 'mis-en-forme.xlsx');
+    writeXlsx(formatted, [{ name: 'Actions', rows }]);
+    const p = await preview(formatted);
+    expect(p.problems).toEqual([]);
+    expect(p.counts.create).toBe(4000);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: formatted, typeKey: 'action', fingerprint: p.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 4000, error: 0 });
+
+    const late = join(env.root, 'valeur-tardive.xlsx');
+    writeXlsx(late, [{ name: 'Actions', rows: [...rows, ['Tardive']] }]);
+    expect((await preview(late)).problems).toEqual([
+      'La feuille « Actions » compte plus de 10\u202f002 lignes écrites (lignes vides comprises), avec des valeurs au-delà : la lecture s’arrête là (4\u202f000 lignes de données lues ; limite de 5\u202f000 lignes de données par import). Retirez la mise en forme sous le tableau, ou copiez le tableau dans un nouveau classeur.',
+    ]);
   });
 
   it('MC18-R-6 : CSV de 500 colonnes et 10 200 lignes (sous 10 Mo), refus « plus de 5 000 lignes » avant la borne de cellules', async () => {
