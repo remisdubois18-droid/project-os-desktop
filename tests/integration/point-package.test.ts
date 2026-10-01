@@ -5,7 +5,7 @@
  * avec les variables lues par le point de K.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -146,6 +146,15 @@ describe('entrée empaquetée du point', () => {
     const tmpEnv = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
     for (const t of ['dist', 'src/essai', 'autre-dossier']) expect(run(t, tmpEnv).status, `sous TMPDIR : ${t}`).toBe(64);
     expect(existsSync('autre-dossier')).toBe(false);
+    // Lien placé hors du dépôt vers le dépôt (MC13-O-1) : chemins réels comparés, `dist` refusé.
+    const links = mkdtempSync(join(tmpdir(), 'pos-point-lien-'));
+    try {
+      symlinkSync(process.cwd(), join(links, 'depot'));
+      expect(run(join(links, 'depot', 'dist')).status).toBe(64);
+      expect(run(join(links, 'depot', 'autre-dossier')).status).toBe(64);
+    } finally {
+      rmSync(links, { recursive: true, force: true });
+    }
     expect(existsSync(join('src', 'essai'))).toBe(false);
   });
 
