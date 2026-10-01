@@ -153,8 +153,10 @@ describe('entrée empaquetée du point', () => {
       expect(existsSync(join(fake, 'scripts', 'build-point.mjs')), fake).toBe(true);
       expect(existsSync(join(fake, 'src', 'backend', 'point-admin', 'launcher.ts')), fake).toBe(true);
     };
-    // Traces possibles dans le dépôt réel : vérifiées même si une assertion échoue (MC18-O-1).
-    const realTraces = ['autre-dossier', 'autre-x', 'dist-ext', join('src', 'essai'), join('src', 'essai-x'), join('scripts', 'essai')];
+    // Traces dans le dépôt réel : inventaire du premier niveau, de `src/` et de `scripts/` avant et après, vérifié même si
+    // une assertion échoue (MC18-O-1, MC19-O-4). `dist/` est exclu : d'autres tests y construisent en parallèle.
+    const inventory = () => ['.', 'src', 'scripts'].map((d) => readdirSync(d).filter((n) => !(d === '.' && (n === 'dist' || n === 'test-results'))).sort().join('|')).join('\n');
+    const before = inventory();
     const run = (cwd: string, target: string, env: NodeJS.ProcessEnv = process.env) =>
       spawnSync(process.execPath, [join(cwd, 'scripts', 'build-point.mjs'), target], { encoding: 'utf8', cwd, env });
     const refused = (r: { status: number | null; stderr: string }, why: RegExp) => expect([r.status, r.stderr]).toEqual([64, expect.stringMatching(why)]);
@@ -166,7 +168,7 @@ describe('entrée empaquetée du point', () => {
         expect(run(repo, t).status, t).toBe(64);
         intact(repo);
       }
-      for (const n of ['x.', '...', 'NUL', 'nul.txt', 'COM1', 'LPT9.log', 'COM0', 'lpt0']) refused(run(repo, `dist/${n}`), /nom de dossier non admis/);
+      for (const n of ['x.', '...', 'NUL', 'nul.txt', 'COM1', 'LPT9.log', 'COM0', 'lpt0', 'a b', 'é', 'a$b']) refused(run(repo, `dist/${n}`), /nom de dossier non admis/);
       refused(run(repo, `dist/${'x'.repeat(300)}`), /255 octets au plus/);
       intact(repo);
       // Hors du dépôt : dossier temporaire existant, cible absente.
@@ -176,6 +178,12 @@ describe('entrée empaquetée du point', () => {
       expect(existsSync(join(c, 'plein', 'garder.txt'))).toBe(true);
       refused(run(repo, tmpdir()), /aucune cible dans le dépôt ni qui le contient|seul le dossier temporaire/);
       refused(run(repo, join(c, 'absent', 'x')), /parent doit exister/);
+      // Gardes observables séparément (MC19-O-2) : cible relative hors du dépôt factice ; noms réservés ou non admis
+      // hors du dépôt.
+      mkdirSync(join(work, 'depots', 'autre'));
+      refused(run(repo, '../autre/x'), /attendu : dist\/<nom>/);
+      expect(existsSync(join(work, 'depots', 'autre', 'x'))).toBe(false);
+      for (const n of ['NUL', 'x.', 'a b']) refused(run(repo, join(c, n)), /nom de dossier non admis/);
       writeFileSync(join(c, 'fichier'), 'x');
       refused(run(repo, join(c, 'fichier', 'x')), /parent doit/);
       refused(run(repo, join(c, 'fichier')), /doit être absente/);
@@ -244,7 +252,7 @@ describe('entrée empaquetée du point', () => {
       expect(existsSync(join(broken, 'dist', 'x'))).toBe(false);
     } finally {
       rmSync(work, { recursive: true, force: true });
-      for (const t of realTraces) expect(existsSync(t), `trace dans le dépôt réel : ${t}`).toBe(false);
+      expect(inventory(), 'traces dans le dépôt réel').toBe(before);
     }
   });
 

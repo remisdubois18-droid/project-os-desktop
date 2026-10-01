@@ -127,10 +127,12 @@ Format du protocole `docs/coordination/README.md`.
     un lien ; cible absente ou vrai dossier, jamais un lien) ou, hors du dépôt, `<dossier temporaire existant>/<nom>`
     **absent** (rien n'est supprimé hors du dépôt ; ni dans le dépôt, ni un dossier qui le contient).
   - Noms : lettres, chiffres, `.`, `_`, `-`, 255 octets au plus ; refusés aussi : point final, nom fait de points, noms
-    réservés sous Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM0` à `COM9`, `LPT0` à `LPT9`, avec ou sans extension ;
-    `COM0`/`LPT0` non vérifiés à la source, réseau refusé).
+    réservés sous Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1` à `COM9`, `LPT1` à `LPT9`, avec ou sans extension ; les
+    exposants ¹ ² ³ sont exclus par l'alphabet admis) ; `COM0` et `LPT0` refusés **par prudence** (absents de la liste de
+    Microsoft lue par la revue MC19 le 2026-10-01, `MicrosoftDocs/win32` à `e103fa4`).
   - Gardes indépendantes de l'expression des noms : cible enfant direct de `dist` ; jamais une cible égale au dépôt ou
-    qui le contient (deux règles). Construction échouée : la cible créée est retirée.
+    qui le contient (deux règles). Construction échouée : la cible créée est retirée ; un `dist/` créé par le script
+    reste (vide), car il est partagé avec `scripts/build.mjs` (MC19-O-3).
   - Limite : ces gardes se recouvrent ; une garde retirée seule n'est pas toujours observable par le test (MC18-O-2).
 - **ADR-O6 — Exemples d'installation** : Containerfile (image officielle `node:22-slim`, aucune image publiée),
   composition, unité systemd (`DynamicUser`, `LoadCredential`), WinSW pour Windows (licence MIT vérifiée le 2026-09-30
@@ -243,6 +245,11 @@ Format du protocole `docs/coordination/README.md`.
   `HOME` et `XDG_*` redirigés vers un dossier temporaire : `npm run verify` **vert** (208 fichiers, 2 311 réussis,
   30 ignorés ; e2e 94 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de
   connu dans la mission.
+- 2026-10-01 15:00Z : **LIV-20261001-1500-O reçu** (MC18 intégré dans `20825d9`, levée). Fusion de `20825d9`.
+  Traités : MC19-O-1 (`COM0`, `LPT0` : refus gardé, nommé « par prudence » dans le script et l'ADR-O8), MC19-O-3 (`dist/`
+  vide laissé après un échec : gardé, écrit dans l'ADR-O8), MC19-O-4 (inventaire avant/après du premier niveau du dépôt
+  réel, de `src/` et de `scripts/`), MC19-O-2 (cas ajoutés : cible relative hors du dépôt factice, noms à caractère non
+  admis, cibles absolues au nom réservé), MC19-O-5 (point 10 de la recette Windows complété).
 
 ## Compte rendu (mission de la vague 7)
 
@@ -325,4 +332,5 @@ intégré (`c893e7b`).
    `%TEMP%` et une cible tapée avec un nom court ou une autre casse (`C:\Users\<court>~1\…\Temp\<dépôt>\autre`),
    sortie 64 attendue ; `dist/x.`, `dist/NUL`, `dist/COM1.txt` : 64 ; `%TEMP%\fichier\x` (fichier existant) : 64 ;
    `%TEMP%\neuf` : 0, message « Point construit : » avec le chemin long (sans `~1`) ; le test `point-package.test.ts`
-   passe avec un `%TEMP%` en nom court.
+   passe avec un `%TEMP%` en nom court ; `node scripts/build.mjs` depuis la racine, puis depuis une invite dont le chemin
+   courant a une autre casse (`cd c:\…`) : construit (MC19-O-5).
