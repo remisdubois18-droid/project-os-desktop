@@ -436,6 +436,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : texte des `.vsd`/`.pub`, `.mpp` binaire, `.one` (preuve réelle) ; export du graphe (périmètre) ; export XML de projet (attente de R).
 - Peut continuer : annonce des coupures de R dans l'aperçu dès son intégration (MC15-L-1) ; corrections de revue.
 
+### L-14 — Écrivain `.vsdx` livré : registre et branchement de l'action d'export
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-10-01
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « L'écrivain `.vsdx` est livré (réponse L-13 (2)) : `src/core/formats/vsdx-writer.ts` (`vsdxParts(graph)`, `layerOf`, `VSDX_LIMITS`, types `VsdxGraph`/`VsdxNode`/`VsdxEdge`) et `src/backend/modules/documents/vsdx.ts` (`writeGraphVsdx(out, graph)`, écriture atomique). Graphe : `{ title, nodes: { id, label }[], edges: { from, to, label? }[] }` ; refus `VALIDATION` expliqués (élément en double, lien vers un élément inconnu, plus de 2 000 éléments ou 10 000 liens). Pouvez-vous l'inscrire au registre (ligne des formats de L) et brancher l'action d'export de l'onglet « Dépendances » du Portefeuille (liens `depends_on` → nœuds et liens) ? Aucun contrat d'API n'est ajouté par L. »
+- Contexte : LIV-20261001-0910-L, réponse L-13 (2).
+- Options : (a) action dans le Portefeuille appelant `writeGraphVsdx` après une boîte d'enregistrement (recommandé) ; (b) méthode d'API du module Documents prenant le graphe (contrat à ajouter par L sur demande).
+- Bloqué : rien côté L.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1576,3 +1588,11 @@ LibreOffice sous Linux »).
 - **L-13 (1) — fait.** Limite « lecture non prouvée faute d'échantillon (L-13 ; question de licence posée au propriétaire, R-44) » écrite pour `.vsd`, `.mpp` binaire (déclarations), `.pub` (déclaration de conversion) et `.one` (note de l'inventaire) ; matrice régénérée. Aucun fichier tiers repris.
 - Vérifié : `node scripts/controle/check-overlaps.mjs --chantier L` (10:04Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:12Z) : code 0 ; 2 264 tests réussis, 5 ignorés ; e2e 92 réussis.
 - Suite : L-13 (2) écrivain `.vsdx` pur ; puis (3) export XML de projet.
+
+### 2026-10-01T10:25Z — LIV-20261001-0910-L, étape 2 : écrivain `.vsdx` (L-13 (2))
+
+- **Fait.** Écrivain pur `src/core/formats/vsdx-writer.ts` : graphe (nœuds, liens) → parties d'un paquet Visio (une page, formes rectangulaires, connecteurs fléchés rattachés par `Connects`, libellés de liens) ; disposition en couches (plus long chemin depuis une source, Kahn ; nœuds d'un cycle dans une dernière colonne) ; liens entre colonnes voisines droits ou coudés, autres liens (saut de colonne, retour, cycle) par un couloir propre au-dessus des formes : **aucun lien ne traverse une forme** ; bornes 2 000 éléments, 10 000 liens, libellés coupés à 300 caractères (« … ») : **choix réversible, à revoir**. Archive écrite par `src/backend/modules/documents/vsdx.ts` (`writeGraphVsdx`, écriture commune `writeEntries`, atomique). Aucune dépendance nouvelle, aucun contrat d'API ajouté ; registre et action d'export : demande **L-14**.
+- Vérifié : `tests/unit/formats-vsdx-writer.test.ts` (4 essais : couches, relu par le lecteur `vsdx` de Project OS avec échappement XML, aucun segment de lien dans une forme, refus et bornes) ; mutations (liens toujours droits, cycle non placé, échappement retiré) : **3 sur 3 détectées**. **Ouvert par LibreOffice Draw sous Linux** (24.2, profil jetable) : `tests/integration/formats-libreoffice.test.ts` « graphe des dépendances écrit en .vsdx… » : PDF produit, `.odg` produit et relu (textes des formes et du lien retrouvés, 3 liens dessinés, flèches) ; rendu PNG contrôlé à l'œil (formes alignées, liens coudés, couloirs). Ouverture dans Visio sous Windows : **non vérifiée**.
+- Limite de la déclaration `vsdx` mise à jour ; matrice régénérée. Contrôle des frontières : la partie `visio/document.xml` est écrite en deux morceaux (le contrôle du noyau pur cherche l'objet `document` du navigateur).
+- `node scripts/controle/check-overlaps.mjs --chantier L` (10:17Z) : 0 bloquant nouveau, 0 connu ; verdict « vérification incomplète » (hors L). `npm run verify` (10:25Z) : code 0 ; 2 269 tests réussis, 5 ignorés ; e2e 92 réussis.
+- Suite : L-13 (3) export XML de projet (MSPDI) sur la lecture de R intégrée.

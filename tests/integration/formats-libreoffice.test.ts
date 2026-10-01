@@ -22,6 +22,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { readerFor } from '../../src/backend/modules/documents/readers';
+import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
+import { ZipReader } from '../../src/backend/util/zip';
 import { conversionArgs, CONVERTER_ENV, converterStatus, convertFile, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { RenderModel } from '../../src/core/documents/wordml';
@@ -181,6 +183,24 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     }
     const odg = lo(join(CORPUS_DIR, 'pieces/processus.vsdx'), 'odg').out;
     expect(readerFor(odg)!.paragraphs(odg)).toEqual(expect.arrayContaining(['Demande', 'Mise en service']));
+  }, 300_000);
+
+  it('graphe des dépendances écrit en .vsdx par Project OS (écrivain pur, L-13) : ouvert par LibreOffice Draw sous Linux, PDF et .odg, textes et liens retrouvés', () => {
+    const file = join(dir, 'dependances.vsdx');
+    writeGraphVsdx(file, {
+      title: 'Dépendances',
+      nodes: [{ id: 'a', label: 'Étude & cadrage' }, { id: 'b', label: 'Réalisation' }, { id: 'c', label: 'Mise en service' }],
+      edges: [{ from: 'a', to: 'b', label: 'fin → début' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c' }],
+    });
+    expect(readFileSync(lo(file, 'pdf').out).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const odg = lo(file, 'odg').out;
+    expect(readerFor(odg)!.paragraphs(odg)).toEqual(expect.arrayContaining(['Étude & cadrage', 'Réalisation', 'Mise en service', 'fin → début']));
+    // Trois liens dessinés (lignes ou polylignes de Draw), fléchés.
+    const zip = ZipReader.open(odg);
+    const content = zip.read(zip.find('content.xml')!).toString('utf8');
+    zip.close();
+    expect((content.match(/<draw:(?:line|polyline|connector|path) /g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(content).toMatch(/marker-end=/);
   }, 300_000);
 });
 

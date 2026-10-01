@@ -32,7 +32,7 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
   ]),
   piece('odg', 'dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`)', 'texte de chaque page (cadres, formes, tableaux)', ['Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.']),
   piece('odf', 'formule ODF', 'texte de la formule (annotation StarMath, sinon texte des éléments MathML)', []),
-  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : à faire.']),
+  piece('vsdx', 'diagramme Visio `.vsdx`', 'texte des formes de chaque page', ['`.vsd` (binaire) : lecture non prouvée faute d’échantillon (L-13 ; question de licence posée au propriétaire, R-44) ; aperçu fidèle et export en PDF de `.vsdx` et `.vsd` par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export du graphe des dépendances en `.vsdx` : écrivain livré (`core/formats/vsdx-writer.ts`, `writeGraphVsdx` ; disposition en couches, liens fléchés qui ne traversent aucune forme ; relu par Project OS, ouvert par LibreOffice Draw sous Linux, ouverture dans Visio non vérifiée), action d’export dans l’onglet « Dépendances » du Portefeuille : à faire (coordination, L-13).']),
   {
     // Planification (produit à part) : aperçu du texte d'un planning importé comme pièce ; lecture unique de l'import (R).
     format: 'mpp',
