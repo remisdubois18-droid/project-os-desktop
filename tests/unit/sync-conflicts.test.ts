@@ -3,7 +3,7 @@
  * causale (concurrence connue) prioritaire sur la révision.
  */
 import { describe, expect, it } from 'vitest';
-import { analyzeDelete, analyzeTransition, analyzeUpdate, sameValue, type ItemSnapshot } from '../../src/core/sync';
+import { analyzeDelete, analyzeTransition, analyzeUpdate, pushResponseSchema, sameValue, type ItemSnapshot } from '../../src/core/sync';
 
 const item = (over: Partial<ItemSnapshot> = {}): ItemSnapshot => ({ rev: 3, title: 'T', phase: null, state: 'a_faire', fields: { description: 'Point', priorite: 'normale' }, deleted: false, projectId: 'p', ...over });
 
@@ -47,5 +47,15 @@ describe('analyse des conflits', () => {
     expect(sameValue({ a: 1, b: [1, { c: 2, d: 3 }] }, { b: [1, { d: 3, c: 2 }], a: 1 })).toBe(true);
     expect(sameValue(null, undefined)).toBe(true);
     expect(sameValue('1', 1)).toBe(false);
+  });
+});
+
+describe('MC15-K-7 : conflit d’une sorte inconnue de ce poste (point plus récent)', () => {
+  it('ignoré, jamais une erreur d’analyse : le refus et son message restent', () => {
+    const r = pushResponseSchema.parse({
+      results: [{ id: 'o1', status: 'refused', code: 'CONFLICT', message: 'Refusée.', conflict: { kind: 'sorte-future', entityKind: 'item', entityId: 'x', projectId: null, fields: [] } }],
+      pointTime: new Date().toISOString(),
+    });
+    expect(r.results[0]).toEqual({ id: 'o1', status: 'refused', code: 'CONFLICT', message: 'Refusée.' });
   });
 });
