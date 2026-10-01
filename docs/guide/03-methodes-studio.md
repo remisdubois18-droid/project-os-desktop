@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `7d2622c`) |
+| Fonction | État (source : `STATUS.md`, commit `c194e8b`) |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |

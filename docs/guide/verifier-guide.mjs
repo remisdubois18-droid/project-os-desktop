@@ -3,7 +3,7 @@
 // - chaque lien ou image relatif d'un fichier .md de docs/guide existe ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
-// - le poids total des images reste sous 3 Mo (condition d'intégration MC10-S-3) ;
+// - le poids total des images reste sous 3 Mio (condition d'intégration MC10-S-3) ;
 // - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -37,7 +37,7 @@ for (const image of images) {
 }
 
 const poids = images.reduce((t, f) => t + statSync(join(guide, 'images', f)).size, 0);
-if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mo, au-delà de 3 Mo`);
+if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mio, au-delà de 3 Mio`);
 
 // Tableau des UC : celui dont l'en-tête commence par `entete` ; colonne repérée par le titre `colonne` (MC14-S-1).
 const cellules = (ligne) => ligne.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0000/g, '|'));
@@ -81,5 +81,5 @@ if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mo ; ${statut.size} états identiques à STATUS.md).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md).`);
 }
