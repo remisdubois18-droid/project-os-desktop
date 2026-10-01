@@ -29,7 +29,7 @@ export const MAIL_ENTITY = 'mail_account';
  * Accords en cours d'envoi (MC12-M-2) : un accord (empreinte de l'aperçu) est réservé **avant** l'envoi, dans ce
  * processus ; un second envoi simultané de la même empreinte est refusé. Après l'envoi, la trace `sent` prend le relais.
  */
-const RESERVED = new Set<string>();
+const RESERVED = new Map<string, 'sending' | 'consumed'>();
 
 const secretKey = (id: string) => `connectors/mail-${id}`;
 
@@ -310,18 +310,35 @@ export class MailService {
   async send(p: { id: string; to: string[]; subject: string; body: string; fingerprint: string; consent: true }): Promise<MailSendTrace> {
     const preview = this.previewSend(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
-    if (RESERVED.has(p.fingerprint)) throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
-    RESERVED.add(p.fingerprint);
+    const held = RESERVED.get(p.fingerprint);
+    if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
+    if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
+    RESERVED.set(p.fingerprint, 'sending');
     let release = true;
     try {
       return await this.sendReserved(p, preview);
     } catch (e) {
-      // Issue inconnue (le serveur a pu remettre le message) : l'accord reste consommé (MC13-M-1).
-      if (PosError.is(e) && e.message.startsWith(OUTCOME_UNKNOWN)) release = false;
+      // Issue inconnue (le serveur a pu remettre le message) : l'accord reste consommé (MC13-M-1, MC14-M-2).
+      if (PosError.is(e) && e.message.startsWith(OUTCOME_UNKNOWN)) {
+        release = false;
+        RESERVED.set(p.fingerprint, 'consumed');
+      }
       throw e;
     } finally {
       if (release) RESERVED.delete(p.fingerprint);
     }
+  }
+
+  /**
+   * Durée réelle du refus (MC14-M-2) : l'accord est l'empreinte de l'aperçu, stable dans la minute (`stampOf`) ; un
+   * aperçu refait avant la minute suivante redonne le même accord, déjà consommé.
+   */
+  private nextMinute(): string {
+    return new Date(Date.parse(this.s.now().slice(0, 16) + ':00.000Z') + 60_000).toISOString().slice(11, 16);
+  }
+
+  private consumedMessage(): string {
+    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} UTC (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
   }
 
   private async sendReserved(p: { id: string; to: string[]; subject: string; body: string }, preview: MailSendPreview): Promise<MailSendTrace> {
@@ -329,8 +346,8 @@ export class MailService {
     const { smtp, mail } = this.outgoing(r, p, this.stampOf(r, p));
     // Un accord ne sert qu'une fois (MC11-M-1) : même message déjà envoyé dans la minute de l'aperçu → refus.
     const bodySha = sha256(new TextEncoder().encode(p.body));
-    const already = this.s.db.get(
-      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
+    const already = this.s.db.get<{ outcome: string }>(
+      "SELECT outcome FROM connector_mail_sends WHERE account_id = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) AND body_sha256 = ? AND recipients = ? AND subject = ? AND substr(at, 1, 16) = ?",
       r.id,
       `${OUTCOME_UNKNOWN}%`,
       bodySha,
@@ -338,7 +355,8 @@ export class MailService {
       mail.subject,
       mail.date.slice(0, 16),
     );
-    if (already) throw new PosError('CONFLICT', 'Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Revoyez l’aperçu pour un nouvel envoi. Rien n’a été envoyé.');
+    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()} UTC. Rien n’a été envoyé.`);
+    if (already) throw new PosError('CONFLICT', this.consumedMessage());
     const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
     const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
