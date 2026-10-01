@@ -5,7 +5,7 @@
  * avec les variables lues par le point de K.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,7 +129,8 @@ describe('entrée empaquetée du point', () => {
 
   it('build-point.mjs : règle fermée, essais dans un dépôt factice uniquement (MC10-O-8 à MC17-O-5)', () => {
     // Aucun essai n'est lancé avec le dépôt réel comme dossier courant (MC17-O-1, MC17-O-3) : le dépôt factice a ses
-    // propres fichiers à garder ; `src` et `node_modules` y sont des liens (un lien retiré ne touche jamais sa cible).
+    // propres fichiers à garder et sa **copie** de `src` (MC18-O-1 : aucun lien vers le dépôt réel) ; seul
+    // `node_modules` y est un lien, jamais une cible admise.
     const work = realpathSync.native(mkdtempSync(join(tmpdir(), 'pos-point-cibles-')));
     // Dépôts factices et cibles temporaires dans deux sous-dossiers distincts (un dossier qui contient un dépôt est refusé).
     const c = join(work, 'c');
@@ -143,15 +144,17 @@ describe('entrée empaquetée du point', () => {
       writeFileSync(join(fake, 'package.json'), readFileSync('package.json'));
       writeFileSync(join(fake, 'scripts', 'build-point.mjs'), readFileSync(join('scripts', 'build-point.mjs')));
       symlinkSync(join(process.cwd(), 'node_modules'), join(fake, 'node_modules'));
-      symlinkSync(join(process.cwd(), 'src'), join(fake, 'src'));
+      cpSync(join(process.cwd(), 'src'), join(fake, 'src'), { recursive: true });
       return fake;
     };
     const intact = (fake: string) => {
       expect(existsSync(join(fake, 'garder.txt')), fake).toBe(true);
       expect(existsSync(join(fake, '.git', 'garder')), fake).toBe(true);
       expect(existsSync(join(fake, 'scripts', 'build-point.mjs')), fake).toBe(true);
-      expect(existsSync(join(process.cwd(), 'src', 'backend', 'point-admin', 'launcher.ts'))).toBe(true);
+      expect(existsSync(join(fake, 'src', 'backend', 'point-admin', 'launcher.ts')), fake).toBe(true);
     };
+    // Traces possibles dans le dépôt réel : vérifiées même si une assertion échoue (MC18-O-1).
+    const realTraces = ['autre-dossier', 'autre-x', 'dist-ext', join('src', 'essai'), join('src', 'essai-x'), join('scripts', 'essai')];
     const run = (cwd: string, target: string, env: NodeJS.ProcessEnv = process.env) =>
       spawnSync(process.execPath, [join(cwd, 'scripts', 'build-point.mjs'), target], { encoding: 'utf8', cwd, env });
     const refused = (r: { status: number | null; stderr: string }, why: RegExp) => expect([r.status, r.stderr]).toEqual([64, expect.stringMatching(why)]);
@@ -163,7 +166,7 @@ describe('entrée empaquetée du point', () => {
         expect(run(repo, t).status, t).toBe(64);
         intact(repo);
       }
-      for (const n of ['x.', '...', 'NUL', 'nul.txt', 'COM1', 'LPT9.log']) refused(run(repo, `dist/${n}`), /nom de dossier non admis/);
+      for (const n of ['x.', '...', 'NUL', 'nul.txt', 'COM1', 'LPT9.log', 'COM0', 'lpt0']) refused(run(repo, `dist/${n}`), /nom de dossier non admis/);
       refused(run(repo, `dist/${'x'.repeat(300)}`), /255 octets au plus/);
       intact(repo);
       // Hors du dépôt : dossier temporaire existant, cible absente.
@@ -221,8 +224,27 @@ describe('entrée empaquetée du point', () => {
         expect(existsSync(join(fake, 'cible-du-lien', 'garder.txt')), label).toBe(true);
         intact(fake);
       }
+
+      // Dépôt du script, pas le dossier courant (MC18-O-3) : lancé depuis un autre dossier, refusé sans rien créer.
+      const elsewhere = join(c, 'ailleurs');
+      mkdirSync(elsewhere);
+      writeFileSync(join(elsewhere, 'package.json'), '{}');
+      for (const t of ['dist/neuf-d', join(c, 'neuf-e')]) {
+        const r = spawnSync(process.execPath, [join(repo, 'scripts', 'build-point.mjs'), t], { encoding: 'utf8', cwd: elsewhere });
+        expect([r.status, r.stderr]).toEqual([64, expect.stringMatching(/racine de son dépôt/)]);
+      }
+      expect(existsSync(join(repo, 'dist', 'neuf-d'))).toBe(false);
+      expect(existsSync(join(elsewhere, 'dist'))).toBe(false);
+      expect(existsSync(join(c, 'neuf-e'))).toBe(false);
+      // Construction échouée : la cible créée est retirée (MC18-O-3).
+      const broken = fakeRepo('casse');
+      rmSync(join(broken, 'src', 'backend', 'point-admin', 'launcher.ts'));
+      const failed = run(broken, 'dist/x');
+      expect([failed.status, failed.stderr]).toEqual([1, expect.stringMatching(/Construction du point échouée/)]);
+      expect(existsSync(join(broken, 'dist', 'x'))).toBe(false);
     } finally {
       rmSync(work, { recursive: true, force: true });
+      for (const t of realTraces) expect(existsSync(t), `trace dans le dépôt réel : ${t}`).toBe(false);
     }
   });
 
