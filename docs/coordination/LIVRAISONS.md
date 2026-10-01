@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261001-2225-K, -L, -M, -P, -Q, -R, -S — Moment C MC25 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC25-{K,M,L,Q,S,P,R,COORD-CO}.md`. **K intégré** (`7edd150`, levée : masquage des dépendances sous sa forme définitive, tenu dans le portefeuille et trois onglets, sur la réponse et le fichier `.vsdx`) ; L, Q, S, P, R levés ; M levé sous réserves ; tous intégrés. Outil de contrôle des chevauchements : correctifs relus (levée sous réserves), test renforcé (`4bc08b9`). Textes : `scratchpad/gen/mc27/liv/<X>.txt` de la session de coordination.
+- Intégration poussée : `2ffbfbf` (`npm run verify` de 22:12Z à 22:21Z : 2393 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheurs tirés de 22:22Z à 22:24Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : K (mineurs de tests MC25-K-1, K-2, K-3, K-5) ; M (MC25-M-1 commentaires XML) ; Q (facultatif) ; S (alignement sur `STATUS.md`) ; L, P, R (aucune relance).
+
 ### LIV-20261001-2130-K, -L, -M, -P, -Q, -R, -S — Moment C MC24 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC24-{K,P,Q,S,R,M,L,COORD-CO}.md`. P, M, Q, S, R levés ; L levé sous réserves ; tous intégrés. **K non intégré** (`f9759a4`, non levée : MC24-K-1, une permission sous condition sur un projet comptait comme « Lire les dépendances » sur ce projet) ; l'assemblage, rejoué sur ces cas par la coordination, ne fuit pas ; règle de masquage définitive (ligne « Moment C MC24 » de `REGISTRE_DECISIONS.md`). Outil de contrôle des chevauchements relu (`40cea59`, levée sous réserves) et réserves corrigées (`17c0e1f`, `649b04d`). Textes : `scratchpad/gen/mc26/liv/<X>.txt` de la session de coordination.
 - Intégration poussée : `c194e8b` (`npm run verify` de 21:19Z à 21:28Z : 2373 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
