@@ -2218,6 +2218,12 @@ compte réel, R-26) :
 ### 2026-10-01T16:49Z — moment C MC20
 - **LIV-20261001-1650-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `d0d6e65`.
 
+### 2026-10-01T18:34Z — moment C MC21
+- **LIV-20261001-1835-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `5a1d5a5`.
+
+### 2026-10-01T19:21Z — moment C MC22
+- **LIV-20261001-1920-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `9f3af10`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2403,8 +2409,9 @@ compte réel, R-26) :
 
 - **MC20-M-1 (choix de la coordination)** : **feuille petite lue en entier** et synchronisée normalement : partie de la
   feuille d'au plus **8 Mio** décompressés (borne de la coordination) **et** d'au plus **100 000 éléments `row`**
-  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont l'arbre
-  dépasserait le gigaoctet ; **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
+  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+  lecture entière coûte environ un demi-gigaoctet — 494 Mo mesurés par la revue MC21, motif corrigé (MC21-M-3) ;
+  **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
   lue, réécriture refusée ; valeur après la coupe : refus). **Essai par l'API réelle** (`connectors-xlsx-long.test.ts`) :
   cas MC19-M-5 (100 lignes remplies, mises en forme jusqu'à 20 000, moins de 300 Ko) → analyse sans problème, 100
   objets créés, références écrites, 20 000 lignes gardées, analyse suivante « rien à faire » ; 120 000 lignes écrites →
@@ -2425,3 +2432,48 @@ compte réel, R-26) :
   réussis**. `check-overlaps --chantier M` (17:03Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
   sans base commune avec l'assemblage, hors M). Aucune question en attente. Guide (S) : la règle « feuille petite lue
   en entier, au-delà refus de réécriture » est à reporter par S.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1835-M, moment C MC21) — compte rendu
+
+- **MC21-M-1** : une feuille petite dont la lecture entière dépasse la borne des 2 000 000 de cellules rendues
+  (cellule lointaine sur des lignes seulement mises en forme) est **lue coupée** comme une grande feuille, au lieu du
+  refus : fin vide → lue, réécriture refusée ; valeur après la coupe → refus. Test : 3 lignes + 80 000 lignes portant une
+  cellule en colonne Z (3,3 Mo) → lue, 2 lignes de données, `blankTail` ; même feuille avec une valeur à la ligne 80 010
+  → refus.
+- **MC21-M-3** : motif corrigé dans la fiche et dans `files.ts` : 1,4 million de `<row/>` coûtent environ un
+  demi-gigaoctet (494 Mo mesurés par la revue MC21), pas plus d'un gigaoctet.
+- **MC21-M-4** (facultatif, fait) : le refus d'une application par politique n'est inscrit qu'**une fois par état du
+  fichier** (même cause et même empreinte que la dernière synchronisation : pas de nouvelle inscription). Test : deux
+  appels de `connectors.run` → une inscription ; fichier changé → une seconde.
+- Mutations (`connectors-guards.test.ts`, `connectors-xlsx-long.test.ts`) : refus au lieu de la lecture coupée ; reprise
+  sans coupe ; refus inscrit à chaque appel ; refus jamais réinscrit après changement : **4 sur 4 détectées**.
+
+- **Vérifié** : `npm run verify` (18:36Z → 18:45Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 358 tests réussis**, 30 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (18:45Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1920-M, moment C MC22) — compte rendu
+
+- **MC22-M-1** : la réécriture refusée d'une feuille coupée par la **borne de cellules** dit sa vraie cause : « La
+  feuille « … » est trop grande pour être réécrite : sa lecture entière dépasserait 2 000 000 cellules (atteinte à la
+  cellule Z76927), à cause de cellules mises en forme loin à droite sur des lignes vides. … Retirez la mise en forme des
+  colonnes et des lignes vides inutiles. Rien n'a été modifié. » (champ `cellLimitAt` du classeur lu). Le message de
+  taille (10 002 lignes, 100 000 lignes ou 8 Mio) ne sert plus qu'à la coupe par la taille. Une valeur après la coupe :
+  refus avec l'erreur d'origine de la borne de cellules (plus « valeurs au-delà de 10 002 lignes »).
+- **MC22-M-2** (levé) : au dépassement de la borne de cellules, la coupe se **resserre** avant la ligne où la borne est
+  atteinte (au plus 16 essais) ; elle n'est gardée que si aucune valeur ne suit (`blankTail`), sinon refus d'origine.
+  Tests : cellule mise en forme en colonne **GS** et en colonne **XFD** (dernière) sur 20 000 lignes vides → lue,
+  2 lignes de données ; avec une valeur à la ligne 20 010 → refus « Feuille trop grande : plus de 2 000 000 cellules ».
+- **MC22-M-4** (facultatif, fait) : borne reconnue par les détails de l'erreur (`maxCells`, `line`, `cell`), plus par
+  son texte ; test « autre erreur de la lecture entière → refus » (y compris au-delà de la ligne 10 002). La mutation
+  « reprise pour toute erreur » reste sans effet observable : une feuille mal formée fait aussi échouer la lecture
+  coupée.
+- Mutations : cause de cellules ignorée ; coupe non resserrée ; message de lignes au lieu de la vraie cause ; cellule non
+  retenue : **4 détectées** ; reprise pour toute erreur : sans effet observable (ci-dessus).
+
+- **Vérifié** : `npm run verify` (19:24Z → 19:32Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 362 tests réussis**, 34 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (19:32Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente. Limite UC-39 « colonne GS et au-delà » de
+  `STATUS.md` : levée par ce tour, à reformuler par la coordination et S.

@@ -89,10 +89,17 @@ describe('classeur d’échange à lignes seulement mises en forme (MC20-M-1, M-
     expect(run.reasons).toEqual([expect.stringMatching(why)]);
     const syncs = await app.call('connectors.syncs', { connectionId: c.id });
     expect(syncs).toHaveLength(1);
+    // Nouvel appel sur le même fichier : raison rendue, pas de seconde inscription (MC21-M-4).
+    expect((await app.call('connectors.run', { id: c.id })).reasons).toEqual([expect.stringMatching(why)]);
+    expect(await app.call('connectors.syncs', { connectionId: c.id })).toHaveLength(1);
     expect(syncs[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Synchronisation refusée : La feuille « Feuille » est trop grande/) });
     const history = await app.call('history.list', { projectId, limit: 20 });
     expect(history.some((h) => /Synchronisation « Long » échouée, rien n’a été modifié : Synchronisation refusée/.test(JSON.stringify(h)))).toBe(true);
     expect(readFileSync(path).equals(before)).toBe(true);
     expect((await app.call('items.list', { projectId, typeKeys: ['action'] })).length).toBe(0);
+    // Fichier changé : le refus suivant est inscrit.
+    writeFileSync(path, workbook(4, 120_000));
+    await app.call('connectors.run', { id: c.id });
+    expect(await app.call('connectors.syncs', { connectionId: c.id })).toHaveLength(2);
   });
 });

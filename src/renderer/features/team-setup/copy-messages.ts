@@ -35,3 +35,50 @@ export function trackCopy(state: CopyTracking, event: CopyEvent): CopyTracking {
 export function clearsOnClose(state: CopyTracking): boolean {
   return state.copiedOnce;
 }
+
+/** Appels du shell utilisés par la copie du jeton (injectés : `call('shell.copySecret')`, `call('shell.clearCopiedSecret')`). */
+export interface SecretShell {
+  copy(secret: string): Promise<{ clearAfterSeconds: number }>;
+  clear(): Promise<{ cleared: boolean }>;
+}
+
+export type CopyOutcome = { ok: true; clearAfterSeconds: number } | { ok: false; message: string };
+
+function asError(e: unknown): { code: string; message: string } {
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return { code: typeof err?.code === 'string' ? err.code : 'INTERNAL', message: typeof err?.message === 'string' ? err.message : String(e) };
+}
+
+/**
+ * Déroulé de la copie du jeton affiché, sans React (MC21-P-1) : l'écran n'appelle que `copy` et `close`. La fermeture
+ * appelle `shell.clearCopiedSecret` seulement si une copie a réussi depuis l'ouverture (règle `clearsOnClose`), puis
+ * remet le suivi à zéro.
+ */
+export class TokenCopyFlow {
+  private tracking: CopyTracking = INITIAL_COPY_TRACKING;
+
+  constructor(private readonly shell: SecretShell) {}
+
+  async copy(secret: string): Promise<CopyOutcome> {
+    try {
+      const r = await this.shell.copy(secret);
+      this.tracking = trackCopy(this.tracking, 'copied');
+      return { ok: true, clearAfterSeconds: r.clearAfterSeconds };
+    } catch (e) {
+      this.tracking = trackCopy(this.tracking, 'copy-failed');
+      return { ok: false, message: copyFailureMessage(asError(e)) };
+    }
+  }
+
+  /** Rend la note à afficher après la fermeture, ou `null` si rien n'avait été copié. */
+  async close(): Promise<string | null> {
+    const clear = clearsOnClose(this.tracking);
+    this.tracking = trackCopy(this.tracking, 'closed');
+    if (!clear) return null;
+    try {
+      return clearResultMessage((await this.shell.clear()).cleared);
+    } catch (e) {
+      return `Le presse-papiers n’a pas pu être vidé (${asError(e).message}) : remplacez son contenu.`;
+    }
+  }
+}
