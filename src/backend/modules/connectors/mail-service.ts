@@ -31,6 +31,14 @@ export const MAIL_ENTITY = 'mail_account';
  */
 const RESERVED = new Map<string, 'sending' | 'consumed'>();
 
+/**
+ * Longueur minimale du mot de passe (MC17-M-2) : le masquage des messages (`scrubSecrets`) ignore les secrets de moins
+ * de 4 caractères ; un mot de passe plus court serait recopié tel quel s'il revenait dans une réponse du serveur.
+ * Choix réversible, à revoir (plutôt que masquer 1 à 3 caractères partout, ce qui défigurerait les messages).
+ */
+const MAIL_SECRET_MIN = 4;
+const SHORT_SECRET = `Mot de passe trop court : ${MAIL_SECRET_MIN} caractères au moins (il ne pourrait pas être masqué dans les messages du serveur). Rien n’a été enregistré ni envoyé.`;
+
 const secretKey = (id: string) => `connectors/mail-${id}`;
 
 type ImapConfig = MailServer & { mailbox: string };
@@ -94,6 +102,8 @@ export class MailService {
   private secretOf(r: AccountRow): string | null {
     const b = readBoundSecret(this.stored(r.id), originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username);
     if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    // Mot de passe trop court pour être masqué sans défigurer les messages (MC17-M-2) : jamais utilisé.
+    if (b.secret !== null && b.secret.length < MAIL_SECRET_MIN) throw new PosError('VALIDATION', SHORT_SECRET);
     return b.secret;
   }
 
@@ -183,6 +193,7 @@ export class MailService {
   setSecret(p: { id: string; secret: string }): MailAccount {
     const r = this.row(p.id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est retiré.');
+    if (p.secret.length < MAIL_SECRET_MIN) throw new PosError('VALIDATION', SHORT_SECRET);
     // Refus explicite si le poste ne chiffre pas : jamais écrit en clair ; lié aux serveurs et à l'identifiant.
     this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username));
     this.s.tx(() => this.record(r, 'secret_set', `Mot de passe du compte « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)`));

@@ -451,6 +451,49 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     }
   });
 
+  it('MC17-M-1 : refus IMAP qui reprend le mot de passe près de la borne de 200 caractères → aucun fragment (test et lecture)', async () => {
+    const a = await account();
+    const pw = mail.password;
+    const fragments = Array.from({ length: pw.length - 4 }, (_, i) => pw.slice(i, i + 5));
+    for (const at of [192, 194, 195, 196, 197, 198, 199]) {
+      // Le mot de passe commence à la position `at` (1 = premier caractère) du texte cité.
+      mail.mode = { echoSecretOnExamine: 'x'.repeat(at - 1) };
+      const t = await app.call('connectors.mailTest', { id: a.id });
+      const e = await app.call('connectors.mailMessages', { id: a.id }).catch((x: Error) => x);
+      mail.mode = {};
+      expect(t.error, String(at)).toMatch(/Ouverture de la boîte « INBOX » : refusé par le serveur IMAP \(« x{20}/);
+      const visible = JSON.stringify([t, (e as Error).message, (await app.call('history.list', { limit: 1000 })).filter((x) => !x.action.startsWith('secret'))]);
+      for (const f of fragments) expect(visible.includes(f), `${at} : « ${f} »`).toBe(false);
+    }
+  });
+
+  it('MC17-M-2 : mot de passe de moins de 4 caractères refusé au réglage ; mot de passe coupé par le serveur sur deux lignes masqué', async () => {
+    const created = await create({ port: mail.imapPort, security: 'none' });
+    await expect(app.call('connectors.mailSetSecret', { id: created.id, secret: 'Qz7' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Mot de passe trop court : 4 caractères au moins/) });
+    await expect(app.call('connectors.mailSetSecret', { id: created.id, secret: 'Qz7W' })).resolves.toBeTruthy();
+    const a = await account();
+    const pw = mail.password;
+    const fragments = Array.from({ length: pw.length - 4 }, (_, i) => pw.slice(i, i + 5));
+    const head = pw.slice(0, 5);
+    const tail = pw.slice(5);
+    const cases: SimulatedMail['mode'][] = [
+      { replyAfterData: `550-${'x'.repeat(150)}${head}\r\n550 ${tail} refus` },
+      { replyAfterData: `250-${'x'.repeat(150)}${head}\r\n${tail} illisible` },
+      { replyAfterData: `550-a\r\n250-${'x'.repeat(150)}${head}\r\n250 ${tail}` },
+      { replyMailFrom: `550-${'x'.repeat(150)}${head}\r\n550 ${tail} refus` },
+    ];
+    for (const [i, mode] of cases.entries()) {
+      const input = { id: a.id, to: ['bob@exemple.test'], subject: `Coupé ${i}`, body: 'Texte.' };
+      const p = await app.call('connectors.mailPreviewSend', input);
+      mail.mode = mode;
+      const e = await app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true }).catch((x: Error) => x);
+      mail.mode = {};
+      expect((e as Error).message, String(i)).toContain('••••');
+      const visible = JSON.stringify([(e as Error).message, await app.call('connectors.mailSends', { id: a.id }), (await app.call('history.list', { limit: 1000 })).filter((x) => x.action.startsWith('send'))]);
+      for (const f of fragments) expect(visible.includes(f), `${i} : « ${f} »`).toBe(false);
+    }
+  });
+
   it('MC15-M-3 : après un redémarrage dans la même minute, la trace en base refuse le rejeu avec le même texte', async () => {
     clockAt = '2026-10-01T10:15:20.000Z';
     process.env.TZ = 'Europe/Paris';

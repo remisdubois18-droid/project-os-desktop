@@ -2206,6 +2206,9 @@ compte réel, R-26) :
 ### 2026-10-01T09:57Z — moment C MC16
 - **LIV-20261001-0910-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `79f6d36`.
 
+### 2026-10-01T11:48Z — moment C MC17
+- **LIV-20261001-1200-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6221106`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2298,4 +2301,32 @@ compte réel, R-26) :
 
 - **Vérifié** : `npm run verify` (10:01Z → 10:10Z) → **code 0** : aucun chevauchement ; **2 229 tests réussis**,
   29 ignorés ; e2e **91 réussis**. `check-overlaps --chantier M` (10:10Z) : **0 bloquant** (verdict « incomplète » :
+  branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 midi (LIV-20261001-1200-M, moment C MC17) — compte rendu
+
+- **EC-58 (connecteurs par fichiers, `files.ts`)** : lecture d'un tableur d'échange bornée à **100 000 lignes**
+  (`EXCHANGE_MAX_RECORDS`, lignes vides et titre compris). CSV : `parseCsv(…, { maxRecords })`, et `truncated` →
+  refus ; classeur : même borne sur les lignes de la feuille. Message : « Le fichier compte plus de 100 000 lignes :
+  c'est la limite d'un connecteur par fichier. Découpez-le en plusieurs fichiers. Rien n'a été lu ni modifié. » Jamais
+  de lecture partielle. **Limite des colonnes** : 500 (`TABLE_MAX_COLUMNS` de la lecture commune), refus « La ligne
+  d'en-tête … compte N colonnes : la limite est de 500 » ; s'y ajoutent 5 000 000 de cellules par tableau et 2 000 000
+  de cellules rendues par feuille de classeur. **Choix réversible, à revoir** (borne de 100 000 lignes). Tests : 100 000
+  lignes lues, 100 001 refusées, 9 Mo de lignes vides refusés en moins de 5 s, 500 colonnes lues, 501 refusées,
+  classeur de 100 001 lignes refusé.
+- **MC17-M-1** : test de la borne IMAP de 200 caractères : refus `EXAMINE` qui reprend le mot de passe à partir des
+  positions 192 à 199 (préfixe réglable du mode `echoSecretOnExamine` du serveur simulé) : aucun fragment de 5
+  caractères dans le résultat du test, l'erreur de lecture ni l'historique.
+- **MC17-M-2** : (a) mot de passe de **moins de 4 caractères refusé** au réglage (`connectors.mailSetSecret`) et
+  jamais utilisé s'il était déjà enregistré : « Mot de passe trop court : 4 caractères au moins … » ; choix réversible,
+  à revoir (plutôt que masquer 1 à 3 caractères partout). (b) **Réponse SMTP masquée entière** avant découpage : le
+  texte des lignes est mis bout à bout, toute occurrence du mot de passe (ou de sa forme `AUTH PLAIN`) y est masquée,
+  même coupée entre deux lignes ; puis la ligne citée est masquée de nouveau et coupée. Tests : mot de passe coupé après
+  5 caractères entre deux lignes (refus `550`, ligne illisible, codes mêlés, réponse à `MAIL FROM`) : aucun fragment.
+- Mutations (`connectors-mail.test.ts` 25 tests, `connectors-guards.test.ts` 5 tests) : IMAP coupé avant masquage ;
+  réponse entière non masquée ; secrets de session absents ; mot de passe court accepté ; CSV sans borne ; classeur
+  sans borne ; borne décalée : **7 sur 7 détectées**.
+
+- **Vérifié** : `npm run verify` (11:53Z → 12:01Z) → **code 0** : aucun chevauchement ; **2 271 tests réussis**,
+  30 ignorés ; e2e **93 réussis**. `check-overlaps --chantier M` (12:01Z) : **0 bloquant** (verdict « incomplète » :
   branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
