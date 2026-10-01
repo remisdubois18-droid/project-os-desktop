@@ -150,3 +150,64 @@ export async function startPoint(dir: string, archive: string): Promise<{ proc: 
   return { proc, url: `http://127.0.0.1:${port}`, log };
 }
 
+
+export interface EquipeDeuxPostes {
+  pa: Page;
+  pb: Page;
+  project: { id: string };
+  camille: { id: string };
+  lou: { id: string };
+  obs: { id: string };
+}
+
+/**
+ * Espace d'équipe à deux postes et un point réel : A (Camille, administrateur) crée l'espace, le projet « Alpha »
+ * (méthode simple, ou `methode` importée), les comptes Lou (« Responsable de projet » sur Alpha) et Obs
+ * (« Observateur » sur Alpha), s'inscrit ; B rejoint par `sync.join` sous Lou (dossier neuf, jamais une copie). Ignore
+ * le test si le coffre du poste est indisponible (sans trousseau). Ferme tout à la fin, réussite ou échec.
+ */
+export async function equipeDeuxPostes(
+  opts: { methode?: { key: string; version: string; definition: unknown } },
+  corps: (e: EquipeDeuxPostes) => Promise<void>,
+): Promise<void> {
+  const sA = sandbox();
+  const sB = sandbox();
+  const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(pointDir, { recursive: true });
+  let point: Awaited<ReturnType<typeof startPoint>> | null = null;
+  const A = await launchAvecCoffre(sA);
+  const B = await launchAvecCoffre(sB);
+  try {
+    const pa = A.page;
+    const pb = B.page;
+    await createWorkspace(pa, sA, 'Équipe Q', 'Camille');
+    if (opts.methode) await api(pa, 'methods.importDefinition', { definition: opts.methode.definition });
+    const project = await api<{ id: string }>(pa, 'projects.create', opts.methode ? { name: 'Alpha', methodKey: opts.methode.key, methodVersion: opts.methode.version } : { name: 'Alpha', methodKey: 'builtin.simple' });
+    const camille = (await api<{ currentAccount: { id: string } }>(pa, 'access.enableTeam', { confirm: true })).currentAccount;
+    const lou = await api<{ id: string }>(pa, 'access.createAccount', { name: 'Lou' });
+    const obs = await api<{ id: string }>(pa, 'access.createAccount', { name: 'Obs' });
+    const rw = await api<{ id: string }>(pa, 'access.createRole', { name: 'Responsable', fromPreset: 'responsable-projet' });
+    const ro = await api<{ id: string }>(pa, 'access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
+    await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
+    await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
+    const archive = join(pointDir, 'etat-initial.zip');
+    await api(pa, 'backup.create', { destination: archive });
+    point = await startPoint(pointDir, archive);
+    await api(pa, 'sync.configure', { url: point.url, profile: 'poste' });
+    const tokA = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
+    const stored = await apiRaw(pa, 'sync.setToken', { token: tokA.token });
+    test.skip(!stored.ok && stored.code === 'UNSUPPORTED', `coffre du poste indisponible (${stored.message}) : lancer par tests/qualite/avec-trousseau.sh`);
+    await api(pa, 'sync.register', undefined);
+    const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
+    await api(pb, 'sync.join', { url: point.url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe Q') });
+    await api(pb, 'access.selectAccount', { accountId: lou.id });
+    await pb.reload();
+    await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe Q');
+    await corps({ pa, pb, project, camille, lou, obs });
+  } finally {
+    await A.close();
+    await B.close();
+    point?.proc.kill();
+  }
+}
