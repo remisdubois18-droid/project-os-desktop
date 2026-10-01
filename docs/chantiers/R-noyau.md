@@ -739,3 +739,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   écrite : le nombre de lignes vides annoncé ne compte que celles lues avant la coupe (aucun signal du nombre sauté,
   choix réversible, à revoir). R-4 (décalage des valeurs après un identifiant invalide, MPX), R-7 : notés.
 - 2026-10-01T17:02Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2353 passed | 30 skipped (2383) ; e2e 95 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-01T17:02Z — **check-overlaps après poussée** sur la tête distante `5aec0e4` (fusion de la coordination `6ee17da`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
