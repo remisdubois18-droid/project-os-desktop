@@ -164,7 +164,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 9. **Presse-papiers** (MC10-P-6, P-8) : « Copier le jeton » par `shell.copySecret({ secret })` (processus principal ;
    effacement automatique au délai rendu), effacement par `shell.clearCopiedSecret` à la fermeture de la fenêtre du
    jeton, seulement s'il s'y trouve encore ; `UNSUPPORTED` (hors Electron) : message « copiez au clavier » ;
-   avertissement sur l'historique du presse-papiers conservé (MC17-P8-5).
+   avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
+   réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -313,4 +314,14 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   fichiers réussis, 1 ignoré ; 2 334 tests réussis, 30 ignorés), puis `npm run test:e2e` terminé à 15:21Z : 95 réussis,
   1 ignoré (le `verify` d'un seul tenant a été coupé par le délai de ma commande pendant les e2e, à 15:14Z : relancé en
   deux temps) ; `check-overlaps --chantier P` à 15:21Z : 0 bloquant.
+  **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T17:00Z : **LIV-20261001-1650-P reçu** (déclencheur à 16:48:41Z) ; assemblage `d0d6e65` fusionné (avance
+  rapide, 16:49Z). **Fait** : MC20-P-1 — suivi des copies extrait en réducteur pur (`trackCopy`, `clearsOnClose`),
+  branché dans l'écran, testé en unitaire (copie réussie puis copie en échec → effacement ; fermeture → remise à zéro) ;
+  MC20-P-2 — note précédente retirée à l'émission d'un nouveau jeton, l'e2e vérifie son absence avant chaque fermeture,
+  variable renommée ; MC20-P-3 (1) — sélection lue après « autre contenu ».
+  **Vérifié** (`HOME`, `XDG_*`, `npm_config_cache` redirigés) : mutation du réducteur (copie en échec remettant à
+  zéro) détectée par le test unitaire ; e2e `team-setup.spec.ts` réussi ; `npm run check` terminé à 16:54Z : vert
+  (vitest 212 fichiers réussis, 1 ignoré ; 2 352 tests réussis, 30 ignorés) ; `npm run test:e2e` terminé à 17:00Z :
+  95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:00Z : 0 bloquant.
   **Reste** : recette Windows (coffre disponible).
