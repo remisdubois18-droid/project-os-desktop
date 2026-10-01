@@ -161,8 +161,10 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    texte sans la phrase sur l'espace ouvert. Libellé « Dossier où placer l'espace rejoint » : ne contient pas
    « Dossier de l'espace » de l'accueil (sélecteurs e2e par sous-chaîne, 78 usages). Un échec de `sync.join` est aussi
    notifié (il reste lisible quand l'espace rejoint remplace l'écran).
-9. **Presse-papiers** (MC10-P-6, P-8) : aucun bouton de copie (accès refusé par le shell) ; jeton sélectionnable en un
-   clic, avertissement écrit.
+9. **Presse-papiers** (MC10-P-6, P-8) : « Copier le jeton » par `shell.copySecret({ secret })` (processus principal ;
+   effacement automatique au délai rendu), effacement par `shell.clearCopiedSecret` à la fermeture de la fenêtre du
+   jeton, seulement s'il s'y trouve encore ; `UNSUPPORTED` (hors Electron) : message « copiez au clavier » ;
+   avertissement sur l'historique du presse-papiers conservé (MC17-P8-5).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -289,3 +291,12 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   Windows (coffre disponible).
   **Vérifié** : `npm run verify` sur `6221106` + fiche, terminé à 11:57Z : **vert** (2 268 tests réussis, 30 ignorés ;
   e2e 93 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+- 2026-10-01T13:36Z : **LIV-20261001-1330-P reçu** (déclencheur à 13:25:25Z) ; assemblage `dc65187` fusionné (avance
+  rapide, 13:25Z). **Fait** : « Copier le jeton » rebranché (ADR-P1 point 9) par `shell.copySecret` ; effacement par
+  `shell.clearCopiedSecret` à la fermeture ; message pour `UNSUPPORTED` ; avertissement sur l'historique gardé.
+  **Vérifié** (`HOME` et `XDG_*` redirigés vers un dossier temporaire du bac à sable) : e2e `team-setup.spec.ts` réussi
+  — copie (presse-papiers du système = jeton, lu par le processus principal), fermeture → presse-papiers vide et message
+  « effacé » ; copie puis presse-papiers remplacé → rien n'est effacé, message dit ; `npm run verify` terminé à 13:36Z :
+  **vert** (2 311 tests réussis, 30 ignorés ; e2e 94 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
+  **Limites** : effacement automatique au délai (60 s) non exercé par l'e2e de P (garanti et testé par la coordination) ;
+  message `UNSUPPORTED` non exercé (seulement hors Electron) ; Windows non vérifié. **Reste** : recette Windows.
