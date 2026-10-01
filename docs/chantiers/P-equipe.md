@@ -118,7 +118,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Historique des réponses : aucune
 
 ### P-9 — `sync.join` : échec de `setToken` après l'ouverture de l'espace rejoint, message incomplet (fichier de K)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (commit de la relance MC11, voir journal) — 2026-09-30T21:51Z
@@ -128,7 +128,7 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 - Options : (1) K étend le bloc ; (2) rien.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : corrigé par K (`c9c099c`, intégré), gardé par l'e2e de P ; passée « répondue » sur demande de la coordination (LIV-20261001-0910-P, MC16-P-2)
 - Historique des réponses : aucune
 
 ## ADR proposée
@@ -277,3 +277,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   29 ignorés ; e2e 91 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
   **Reste** : P-8 (coordination) ; recette Windows (coffre disponible : champ de l'étape 5, enregistrement du jeton,
   inscription).
+- 2026-10-01T09:56Z : **LIV-20261001-0910-P reçu** (déclencheur à 09:56:31Z) ; assemblage fusionné (avance rapide). P-9 passée
+  « répondue » (MC16-P-2, sur demande de la coordination). Aucun changement de code. MC16-P-3 (coffre disponible) :
+  recette Windows. **Reste** : P-8 (coordination).
+  **Vérifié** : `npm run verify` sur `79f6d36` + fiche, terminé à 10:06Z : **vert** (2 227 tests réussis, 29 ignorés ;
+  e2e 91 réussis) ; `check-overlaps --chantier P` : 0 bloquant.
