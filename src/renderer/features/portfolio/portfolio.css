@@ -22,6 +22,7 @@
 .portfolio-block-warning { border-left: 4px solid var(--warning); }
 .portfolio-block h3 { font-size: 1rem; margin-top: 0; }
 .portfolio-summary { margin: 0 0 12px; }
+.portfolio-export { margin: 0 0 12px; }
 .portfolio-deps td { vertical-align: top; }
 .portfolio-conflict-row { background: #fff8f7; }
 .portfolio-conflicts { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.88rem; }

@@ -5,6 +5,7 @@
  */
 import type { PortfolioApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
 import { PortfolioService } from './service';
 
@@ -13,6 +14,7 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioAp
   return {
     'portfolio.overview': (p) => svc().overview(p.today, p.includeClosed ?? false),
     'portfolio.dependencies': (p) => svc().dependencies(p.today, p.projectId, p.includeClosed ?? false),
+    'portfolio.exportDependenciesVsdx': (p) => exportDependenciesVsdx(ctx, svc(), p),
     'portfolio.targets': (p) => svc().targets(p.projectId, p.fromId, p.query, p.limit),
     'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false),
     'portfolio.capacities': () => svc().capacities(),

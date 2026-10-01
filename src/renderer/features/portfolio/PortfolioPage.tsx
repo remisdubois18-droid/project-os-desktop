@@ -8,6 +8,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { IndicatorsPanel } from './IndicatorsPanel';
+import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 import { WorkloadPanel } from './WorkloadPanel';
 
@@ -27,7 +28,10 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
       {d.edges.length === 0 ? (
         <p className="muted">Aucune dépendance. Ajoutez-en depuis l’onglet « Dépendances » d’un projet.</p>
       ) : (
-        <DependencyTable edges={d.edges} currentProjectId={null} caption="Dépendances du portefeuille" testId="dependances" />
+        <>
+          <ExportDependenciesAction today={today} includeClosed={includeClosed} fileName="Dépendances du portefeuille" disabled={false} />
+          <DependencyTable edges={d.edges} currentProjectId={null} caption="Dépendances du portefeuille" testId="dependances" />
+        </>
       )}
       <Rules rules={d.rules} />
     </div>
