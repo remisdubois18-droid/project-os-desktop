@@ -138,12 +138,16 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   const bobToken = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
   expect(bobToken.length).toBeGreaterThanOrEqual(24);
   await shot(page, 'team-setup-02-jeton');
-  // Presse-papiers (MC10-P-6) : l'application n'y accède pas (permission refusée par le shell) ; aucun bouton de copie,
-  // avertissement affiché.
-  await expect(dialog.getByRole('button', { name: 'Copier le jeton' })).toHaveCount(0);
-  await expect(page.getByTestId('team-clipboard-note')).toContainText('reste dans le presse-papiers du système');
+  // Presse-papiers (P-8) : copie par le processus principal (`shell.copySecret`), effacement à la fermeture s'il s'y
+  // trouve encore (`shell.clearCopiedSecret`) ; avertissement sur l'historique gardé (MC17-P8-5).
+  await expect(page.getByTestId('team-clipboard-note')).toContainText('son historique peut le garder');
+  await dialog.getByRole('button', { name: 'Copier le jeton' }).click();
+  await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié : il sera effacé du presse-papiers dans');
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(bobToken);
   await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
   await expect(page.getByTestId('issued-token')).toHaveCount(0);
+  await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le jeton copié a été effacé du presse-papiers.');
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('');
   await expect(page.locator('body')).not.toContainText(bobToken);
 
   // Révocation (C7 (c), P-1) : confirmation, puis le point refuse le jeton révoqué (vérifié par le point lui-même).
@@ -161,7 +165,13 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Nouveau jeton pour la suite (« Rejoindre »).
   await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
   const bobToken2 = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+  // Copie puis presse-papiers remplacé par la personne : rien n'est effacé à la fermeture (seulement si le jeton y est).
+  await page.getByRole('dialog', { name: 'Jeton du compte Bob' }).getByRole('button', { name: 'Copier le jeton' }).click();
+  await expect(page.getByTestId('team-copy-state')).toContainText('Jeton copié');
+  await app.evaluate(({ clipboard }) => clipboard.writeText('autre contenu'));
   await page.getByRole('dialog', { name: 'Jeton du compte Bob' }).getByRole('button', { name: 'J’ai remis le jeton' }).click();
+  await expect(page.getByTestId('team-clipboard-cleared')).toHaveText('Le presse-papiers ne contenait plus le jeton copié : rien n’a été effacé.');
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('autre contenu');
 
   // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);
