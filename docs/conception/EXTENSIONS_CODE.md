@@ -1,6 +1,6 @@
 # Extensions qui exécutent du code — architecture et plan de vérification de sécurité (R-17)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28, le 2026-09-30 (LN3-6) et le 2026-10-01 (N-10). Sources :
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28, le 2026-09-30 (LN3-6) et le 2026-10-01 (N-10, puis R-43). Sources :
 `docs/coordination/reponses/REP-20260927-2206-R-17.md`, `REP-20260928-0615-R-29.md` (décision déléguée),
 `REP-20260929-2215-R-36.md` (avertissement au moment des écritures).
 **État au 2026-10-01** : lots X1, X2 et X3 intégrés (section 2) ; **X4 non fait.** Sous Linux, le plan de la section 4
@@ -10,7 +10,10 @@ La revue indépendante est faite (`docs/chantiers/controle/revues/2026-09-30-rev
 sous réserves », Linux seulement ; réserve ouverte : X4-1). Restent X4-1, puis la recette Windows (plan de la section 4
 sous Windows). X4-1 : essai indépendant commandé par la coordination le 2026-10-01, non exécuté (l'environnement Cloud
 refuse la construction d'un bac à sable) ; sources prêtes pour un poste de recette Linux
-(`docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md`). Le code d'extension reste non activé sous Windows et macOS (échec explicite). Les sections 1, 3 et 4 gardent la conception d'origine ; le
+(`docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md`). **Décision du propriétaire R-43 (2026-10-01, « je suis ta
+recommandation »)** : l'essai X4-1 doit être réellement mené sur un poste de recette Linux où la construction d'un bac à
+sable est autorisée (la preuve de confinement par `probe.ts` lue sur le vrai processus ne suffit pas à elle seule) ;
+X4 reste « non fait » jusque-là. Le code d'extension reste non activé sous Windows et macOS (échec explicite). Les sections 1, 3 et 4 gardent la conception d'origine ; le
 détail en vigueur est dans les ADR du chantier N (`docs/chantiers/N-extensions-code.md`, ADR-N1 à ADR-N9), qui font foi ;
 la section 6 résume l'API offerte au code d'une extension. Les choix techniques restent réversibles tant qu'ils ne sont
 pas consignés en ADR.
