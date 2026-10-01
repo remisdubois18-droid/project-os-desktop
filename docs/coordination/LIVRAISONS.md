@@ -1308,3 +1308,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Intégration poussée : `79f6d36` (`npm run verify` de 08:55Z à 09:04Z : 2227 tests réussis, 29 ignorés ; 91 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
 - Déclencheurs tirés de 09:37Z à 09:59Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Le conteneur de la coordination a redémarré vers 09:46Z : le déclencheur de K, tiré vers 09:37Z, montre une dernière exécution à 09:46:11Z ; une remise en double à K est possible (même texte).
 - Réponses portées : L-13 (2) et (3) par choix réversibles, L-13 (1) posée au propriétaire (R-44) ; N-12 (option a) ; MC16-K-5 ; MC16-R-1.
+
+### LIV-20261001-1150-L — Moment C MC17, livraison ciblée (blocage croisé MC17-L-1 = MC17-R-1)
+- Objet : le test `tests/unit/formats-pieces.test.ts:249` de L attendait l'ancien libellé d'erreur de R (« XML de projet : valeur de 20 caractères… ») ; MC16-R-4 l'a changé (« Tâche 1, champ Name : … »), donc `verify` échouait sur l'assemblage commun. Aucun des deux chantiers en faute. Demande : faire vérifier par le test l'annonce de L elle-même (motif), sans fusionner la branche de R.
+- Mécanisme : déclencheur vers la session de L, tiré à 11:06:36Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé.
+- Résultat : L a poussé `e8e8564` (test seul) ; vérifié par la coordination sur la fusion à blanc (25/25), intégré dans `6221106`.
+
+### LIV-20261001-1200-K à -S — Moment C MC17 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC17-{K,L,R,M,O,S,Q}.md` ; vérifications de la coordination `revues/2026-10-01-verification-EC58-suite.md` et `-P8.md`. Les dix chantiers sont intégrés, avec la suite d'EC-58 (`d5fc02c`) et P-8 (`ad21cb0`) de la coordination ; EC-46 fermé. Textes : `scratchpad/gen/mc19/liv/*.txt` de la session de coordination.
+- Intégration poussée : `6221106` (`npm run verify` de 11:36Z à 11:45Z : 2268 tests réussis, 30 ignorés ; 93 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
+- Déclencheurs tirés de 11:47Z à 11:50Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
+- Demandes portées : P (P-8 répondue ; **ne pas encore** brancher « Copier le jeton » : la coordination lève d'abord MC17-P8-1, -2, -4, puis préviendra P) ; K (précision du catalogue pour `shell.copySecret`) ; R (`maxRecords` dans `imports/service.ts`, EC-58) ; M (`maxRecords` dans les connecteurs, EC-58).
