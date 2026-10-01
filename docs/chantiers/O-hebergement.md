@@ -184,6 +184,12 @@ Format du protocole `docs/coordination/README.md`.
   personne ; à revoir si K ajoute un autre code de refus). Vérifié à 00:29Z (`date -u`) sur `b44cce0` + O, depuis un clone
   placé sous `/tmp` : `npm run verify` **vert** (194 fichiers, 2 177 réussis, 29 ignorés ; e2e 89 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 01:27Z : **LIV-20261001-0125-O reçu** (MC13 intégré dans `cde9ca3`, levée). Fusion de `cde9ca3`.
+  Traités : MC14-O-1 (`build-point.mjs` résout la cible segment par segment comme le système, `..` appliqué après un
+  lien, et agit sur ce chemin contrôlé, jamais sur le texte d'origine ; essais de la revue rejoués : `<lien-src>/../dist`
+  et `dist/lx/../y` refusés, fichier extérieur intact), MC14-O-2 (comparaison sans casse sous Windows ; non vérifié
+  sous Windows), MC14-O-3 (lien en boucle ou pendant : sortie 64 et message), MC14-O-4 (test des cibles : traces retirées
+  dans un `finally`, `dist/` vide créé par le test retiré).
 
 ## Compte rendu (mission de la vague 7)
 
