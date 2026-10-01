@@ -12,7 +12,7 @@ const FIELD_NAMES: Record<string, string> = {
   profile: 'Profil d’hébergement',
   token: 'Jeton',
   bootstrapToken: 'Jeton d’amorçage du point',
-  directory: 'Dossier où placer l’espace',
+  directory: 'Dossier où placer l’espace rejoint',
   accountId: 'Compte',
 };
 

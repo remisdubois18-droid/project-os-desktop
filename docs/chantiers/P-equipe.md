@@ -243,3 +243,14 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   (chantiers clos sans base commune).
   **Limites** : coffre indisponible (inscription après « Rejoindre » non exercée) ; Windows non vérifié.
   **Reste** : P-4 (K), P-8, P-9.
+- 2026-09-30T23:38Z : **LIV-20260930-2345-P reçu** (déclencheur à 23:28:44Z) ; assemblage `7ecc59a` fusionné (avance rapide, 23:29Z).
+  **Fait** : MC12-P-1 — champ « Jeton du compte de ce poste » (étape 5) toujours rendu, désactivé avec sa raison quand
+  le coffre est indisponible (choix réversible, à revoir) ; l'e2e contrôle son type `password` sans condition, et son
+  état (désactivé sans coffre, actif sinon). MC12-P-3 (facultatif) : message de refus aligné sur le libellé
+  (« Dossier où placer l'espace rejoint »). Libellé sur l'enregistrement du jeton (MC12-P-2) : inchangé, en attente de
+  la réponse de K à P-9.
+  **Vérifié** : mutation « étape 5 en `type="text"` » détectée par l'e2e (« Expected: "password" / Received: "text" »),
+  fichier restauré ; e2e `team-setup.spec.ts` réussi ; `npm run verify` terminé à 23:38Z : **vert** (vitest 193
+  fichiers réussis, 1 ignoré ; 2 157 tests réussis, 29 ignorés ; e2e 89 réussis, 1 ignoré) ;
+  `check-overlaps --chantier P` (après `git fetch --all --prune`) : 0 bloquant ; 3 « à examiner » inchangés.
+  **Reste** : P-4 et P-9 (K), P-8 (coordination) ; Windows non vérifié ; inscription non exercée (coffre).
