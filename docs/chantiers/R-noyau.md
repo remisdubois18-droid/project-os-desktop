@@ -56,8 +56,12 @@ vérifié ».
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
-- K-15 (R-9, option a, LIV-20261001-1200-R) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision`), `tests/integration/proposals-point-decision*.test.ts`
+- K-15 : `tests/integration/proposals-point-decision*.test.ts`
 - `docs/chantiers/R-noyau.md`
+
+Modifications autorisées hors attribution (les fichiers restent à la coordination, registre inchangé) : K-15, R-9
+option a, LIV-20261001-1200-R — ajout seul de `recordedAs?` à `RecordInput` (session du poste) et méthodes
+`recordReplicatedDecision`, `resetReplicatedDecision` dans le service des propositions du noyau.
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
 
