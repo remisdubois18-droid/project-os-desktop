@@ -1284,3 +1284,4 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ### LIV-20261001-0045-K à -S — Moment C MC13 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC13-{K,O,P,M,R,Q,L,N,S}.md` (G : accusé de réception seul). Les dix chantiers sont intégrés, dont O (relances MC11 et MC12). Textes : `scratchpad/gen/mc15/liv/*.txt` de la session de coordination.
+- Intégration poussée : `b44cce0` (`npm run verify` : 2176 tests réussis, 29 ignorés ; 89 e2e réussis, 1 ignoré ; sortie 0). Déclencheurs tirés vers 00:20Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés.
