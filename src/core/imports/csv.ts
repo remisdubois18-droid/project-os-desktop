@@ -27,6 +27,8 @@ export interface CsvIssue {
 export interface CsvParseResult {
   records: CsvRecord[];
   issues: CsvIssue[];
+  /** Avec l'option `maxRecords` seulement : la lecture s'est arrêtée à la borne alors que du texte restait (EC-58). */
+  truncated?: true;
 }
 
 export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
@@ -37,8 +39,10 @@ const BLANK_CHAR = /\s/;
 /**
  * Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement.
  * Un seul passage, en temps linéaire quel que soit le contenu (EC-57 : plus de relecture du champ à chaque guillemet).
+ * `maxRecords` (EC-58) : la lecture s'arrête après ce nombre d'enregistrements (lignes vides comprises) ; s'il reste du
+ * texte, le résultat porte `truncated` et l'appelant le refuse ou l'annonce, jamais en silence.
  */
-export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean } = {}): CsvParseResult {
+export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean; maxRecords?: number } = {}): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let cells: string[] = [];
@@ -113,6 +117,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
       recordStart = i;
       line++;
       recordLine = line;
+      if (opts.maxRecords !== undefined && records.length >= opts.maxRecords && i < n) return { records, issues, truncated: true };
       continue;
     }
     // Caractère après un guillemet fermant (ex. `"abc"def`) : conservé tel quel, comme le font les tableurs.
@@ -158,14 +163,17 @@ export interface CsvTable {
   rows: { line: number; cells: string[]; issue: string | null }[];
   emptyLines: number;
   issues: CsvIssue[];
+  /** Lecture arrêtée à la borne `maxRecords` alors que du texte restait (EC-58) : le tableau est incomplet. */
+  truncated?: true;
 }
 
 /**
  * Bornes d'un tableau lu (EC-58) : chaque ligne est complétée à la largeur de l'en-tête, la mémoire croît donc comme
  * lignes × colonnes. Au-delà, le fichier est refusé avec un message, avant toute complétion (un CSV de 128 Ko pouvait
- * épuiser la mémoire du processus principal). 5 000 000 = 5 000 lignes (limite d'un import) × 1 000 colonnes.
+ * épuiser la mémoire du processus principal). 500 colonnes : la limite des correspondances du contrat d'import
+ * (`imports.preview`, `mapping` au plus 500, MC16-EC58-4) ; 5 000 000 de cellules : 10 000 lignes de 500 colonnes.
  */
-export const TABLE_MAX_COLUMNS = 1000;
+export const TABLE_MAX_COLUMNS = 500;
 export const TABLE_MAX_CELLS = 5_000_000;
 
 /**
@@ -174,8 +182,8 @@ export const TABLE_MAX_CELLS = 5_000_000;
  * ne sont pas vides est signalée (valeurs non attribuables à une colonne), jamais tronquée en silence. Un tableau
  * au-delà de `TABLE_MAX_COLUMNS` colonnes ou de `TABLE_MAX_CELLS` cellules est refusé (`VALIDATION`).
  */
-export function readTable(text: string, delimiter: ImportDelimiter): CsvTable {
-  return tableFromRecords(parseCsv(text, delimiter));
+export function readTable(text: string, delimiter: ImportDelimiter, opts: { maxRecords?: number } = {}): CsvTable {
+  return tableFromRecords(parseCsv(text, delimiter, opts));
 }
 
 /** Tableau à partir d'enregistrements déjà lus (CSV ou feuille de classeur). */
@@ -194,12 +202,13 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
     }
     rows.push({ line: r.line, cells: r.cells, issue: null });
   }
-  if (!header) return { headers: [], headerLine: 0, rows: [], emptyLines, issues: parsed.issues };
+  const truncated = parsed.truncated ? { truncated: true as const } : {};
+  if (!header) return { headers: [], headerLine: 0, rows: [], emptyLines, issues: parsed.issues, ...truncated };
   // Les colonnes vides en fin d'en-tête (séparateur final) ne comptent pas.
   const rawHeaders = header.cells.map((h) => h.trim());
   while (rawHeaders.length > 1 && rawHeaders[rawHeaders.length - 1] === '') rawHeaders.pop();
   if (rawHeaders.length > TABLE_MAX_COLUMNS) {
-    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${rawHeaders.length} colonnes : la limite est de ${TABLE_MAX_COLUMNS}. Vérifiez le séparateur, ou retirez les colonnes inutiles.`);
+    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${rawHeaders.length} colonnes : la limite est de ${TABLE_MAX_COLUMNS}. Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.`);
   }
   if (rawHeaders.length * rows.length > TABLE_MAX_CELLS) {
     throw new PosError('VALIDATION', `Le fichier compte ${rows.length} lignes de ${rawHeaders.length} colonnes, soit plus de ${TABLE_MAX_CELLS.toLocaleString('fr-FR')} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
@@ -227,5 +236,5 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
     }
     r.cells = headers.map((_, i) => r.cells[i] ?? '');
   }
-  return { headers, headerLine: header.line, rows, emptyLines, issues: parsed.issues };
+  return { headers, headerLine: header.line, rows, emptyLines, issues: parsed.issues, ...truncated };
 }
