@@ -233,6 +233,9 @@ inexact).
   tests/qualite/avec-trousseau.sh propositions -g QA-09`).
 - **Responsable selon le registre** : `UC42.conflits-c4` → K.
 - **Gravité** : majeure (valeurs différentes durables entre postes, sans avertissement).
+- **Clôture (2026-10-01, assemblage `79f6d36`, correction de K LK11)** : un conflit `same-field` sur `title` (`mine` « Version de
+  Lou », `theirs` « Version de Camille ») est présenté sur B ; « theirs » fait converger A et B. Test réécrit en garde
+  stricte (MC16-Q-2 : conflit du titre exigé, branche « divergences » retirée), réussi ; marque retirée.
 
 ## QA-10 — Proposition rejetée au point mais acceptée sur un poste, ou acceptée deux fois : la décision converge, l'effet non (UC-34, UC-42)
 
@@ -254,3 +257,31 @@ inexact).
   tests/qualite/avec-trousseau.sh propositions -g QA-10`).
 - **Responsable selon le registre** : `UC42.conflits-c4` → K.
 - **Gravité** : majeure (objet dans un état ou présent sur un seul poste, sans avertissement après « prendre acte »).
+- **Rejeu du 2026-10-01 sur `79f6d36` (correction de K LK11)** :
+  - **RJ2t clos** : conflits `proposal-decision` (« prendre acte ») et `transition-invalid` (« theirs ») ; X « a_faire »
+    sur A et B. Marque retirée, garde conservée.
+  - **RJ2c clos** : conflits `proposal-decision` et `deleted-modified` (« theirs » retire l'objet de B) ; aucun objet sur
+    A ni B. Marque retirée, garde conservée.
+  - **T3e toujours présent, sous une autre forme** : deux conflits `deleted-modified` sur B ; l'objet propre à B est
+    retiré (« theirs ») ; l'objet de A est **signalé** sur B avec le seul choix « prendre acte » (« rejoindre de nouveau
+    l'espace le fait venir »). État final : A a son objet, **B n'en a aucun**. Attendu non atteint : un seul objet, le
+    même sur les deux postes, ou un choix qui réaligne. Marque conservée.
+
+## QA-11 — Refus pour droit retiré présenté comme « proposition déjà décidée » (UC-36, UC-42)
+
+- **Déjà connue** : régression MC16-K-1 (LK11) de la revue `revues/2026-10-01-moment-C-MC16-K.md`, essai FB1 (au niveau
+  du service). Inscrite ici pour la preuve dans l'application assemblée, à deux postes.
+- **Commit testé** : `79f6d36` fusionné dans la branche de Q, Linux, deux instances et un point réel (trousseau).
+- **Étapes** : A (Camille) crée une proposition de création, synchronise ; B (Lou, responsable du projet) la reçoit. A
+  retire à Lou le rôle « Responsable » et lui attribue « Lecture » sur le projet, synchronise. B, hors ligne (droit
+  local encore en place), **accepte** la proposition, puis synchronise.
+- **Attendu** : refus du point pour **droit retiré** : code `FORBIDDEN`, message sur la permission manquante (comme
+  avant LK11) ; aucun message de « décision déjà prise ».
+- **Obtenu** : journal de B : `proposals.accept` « refusée par le point », code **`CONFLICT`**, message « Proposition déjà
+  décidée au point (une proposition n'est décidée qu'une fois), en sens contraire : la décision de l'équipe est
+  appliquée sur ce poste à la réception. » ; conflit `right-removed` ouvert sur B avec ce même message ; la proposition
+  est **« pending »** sur A (et au point).
+- **Preuve** : `tests/qualite/propositions-deux-postes.spec.ts`, test « QA-11 … » (`QA_PREUVE=1 sh
+  tests/qualite/avec-trousseau.sh propositions -g QA-11`).
+- **Responsable selon le registre** : `UC42.conflits-c4` → K (`authority.ts`, message de refus).
+- **Gravité** : mineure (refus correct, rien d'appliqué ni de perdu ; message et code faux, qui orientent mal la personne).
