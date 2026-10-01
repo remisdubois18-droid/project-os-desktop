@@ -2209,6 +2209,9 @@ compte réel, R-26) :
 ### 2026-10-01T11:48Z — moment C MC17
 - **LIV-20261001-1200-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6221106`.
 
+### 2026-10-01T13:26Z — moment C MC18
+- **LIV-20261001-1330-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `dc65187`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2330,3 +2333,32 @@ compte réel, R-26) :
 - **Vérifié** : `npm run verify` (11:53Z → 12:01Z) → **code 0** : aucun chevauchement ; **2 271 tests réussis**,
   30 ignorés ; e2e **93 réussis**. `check-overlaps --chantier M` (12:01Z) : **0 bloquant** (verdict « incomplète » :
   branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 après-midi (LIV-20261001-1330-M, moment C MC18) — compte rendu
+
+- **MC18-M-1 (EC-58, classeur)** : `files.ts` emploie `readSheet(…, { maxRows })` de la coordination : le texte de la
+  feuille est coupé avant l'analyse XML et `truncated` → refus. Commentaire corrigé : le fichier est lu (au plus 10 Mo,
+  décompressé au plus 256 Mo), **jamais analysé en entier** ni modifié. Test : classeur de moins de 200 Ko à 5 000 000
+  de lignes vides refusé en moins de 3 s.
+- **MC18-M-2** : borne **liée à la synchronisation**, comme l'import : `EXCHANGE_MAX_RECORDS = 2 × (CONNECTOR_MAX_ROWS
+  + 1)` = **10 002** enregistrements (lignes vides et titre compris ; la synchronisation refuse au-delà de 5 000 lignes
+  de données). Message : « Le fichier compte plus de 10 002 lignes (lignes vides comprises) : il n'est pas analysé, car
+  une connexion synchronise au plus 5 000 lignes. Découpez-le en fichiers de 5 000 lignes au plus. Rien n'a été
+  modifié. » Nombres des messages du plan (`spreadsheet.ts`) écrits comme la lecture commune (« 5 001 », « 5 000 »,
+  `countText`). Choix réversible, à revoir. Limites inchangées : 500 colonnes, 5 000 000 de cellules par tableau,
+  2 000 000 de cellules rendues par feuille.
+- **MC18-M-3** : dans chaque ligne citée, une fin égale au début du mot de passe (ou de sa forme `AUTH PLAIN`), ou un
+  début égal à sa fin, est masquée dès **2 caractères** (`EDGE_MIN`, choix réversible, à revoir) : la tête du mot de
+  passe en fin de ligne illisible (la suite jamais lue) n'est plus visible. Un seul caractère reste possible.
+- **MC18-M-4** : tests ajoutés : classeur de 10 002 lignes lu et de 10 003 refusé (MU3) ; forme `AUTH PLAIN` coupée sur
+  deux lignes (MU6) ; tête du mot de passe de 2 à 5 caractères en fin de ligne illisible, après le texte et à `MAIL
+  FROM` ; mot de passe de 3 caractères déjà écrit dans le coffre (`env.makeApp({ secrets: new MemorySecretStore() })`) :
+  refusé au test, à la lecture et à l'envoi, sans `LOGIN`, `AUTH` ni message (MU8).
+- Mutations : borne du classeur décalée ; classeur analysé avant le contrôle ; borne indépendante de la synchronisation ;
+  `AUTH PLAIN` retirée des secrets de session ; têtes en fin de ligne non masquées ; secret court employé : **6 sur 6
+  détectées**.
+
+- **Vérifié** : `npm run verify` (13:30Z → 13:38Z, `HOME` et `XDG_*` redirigés vers un dossier temporaire du
+  bloc-notes) → **code 0** : aucun chevauchement ; **2 312 tests réussis**, 30 ignorés ; e2e **94 réussis**.
+  `check-overlaps --chantier M` (13:38Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL sans base
+  commune avec l'assemblage, hors M). Aucune question en attente.
