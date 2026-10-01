@@ -12,8 +12,8 @@
  * vers cette aide dans les fichiers de son responsable (moments B de L, N, G, M, coordination).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, renameSync, rmSync, statSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { chmodSync, existsSync, lstatSync, renameSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname, extname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { copyFileAtomic, publishWithoutReplace, TEMP_SUFFIX, writeFileAtomic } from './files';
 import { refuseInsideDirectory, requireAbsolute } from './paths';
@@ -34,17 +34,35 @@ export interface ExportTargetOptions {
   what: string;
   /** Exemple de chemin complet pour le message d'un chemin relatif. */
   example: string;
+  /**
+   * Extension attendue (« .vsdx », MC18-VSDX-7, facultative) : ajoutée au nom choisi s'il n'en porte pas d'autre ou
+   * en porte une autre (la fenêtre GTK ne l'ajoute pas) ; les contrôles portent ensuite sur le nom complété.
+   */
+  extension?: string | undefined;
 }
 
 /** Contrôle de la destination, avant toute écriture. */
 export function prepareExportTarget(path: string, opts: ExportTargetOptions): ExportTarget {
-  const target = requireAbsolute(path, opts.example);
+  let target = requireAbsolute(path, opts.example);
+  if (opts.extension && extname(target).toLowerCase() !== opts.extension.toLowerCase()) target = `${target}${opts.extension}`;
   refuseInsideDirectory(opts.workspaceDir, target, opts.what);
   const folder = dirname(target);
   if (!existsSync(folder) || !statSync(folder).isDirectory()) {
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${folder}`, { path: folder });
   }
-  if (!existsSync(target)) return { path: target, replacing: false };
+  if (!existsSync(target)) {
+    // Lien symbolique pendant (MC18-VSDX-8) : jamais suivi ni remplacé ; message propre au cas.
+    let link = false;
+    try {
+      link = lstatSync(target).isSymbolicLink();
+    } catch {
+      link = false;
+    }
+    if (link) {
+      throw new PosError('CONFLICT', `« ${basename(target)} » est un lien vers un emplacement absent : rien n’a été écrit. Choisissez un autre nom.`, { path: target });
+    }
+    return { path: target, replacing: false };
+  }
   if (statSync(target).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: target });
   if (!opts.overwrite) {
     throw new PosError('CONFLICT', `Le fichier « ${basename(target)} » existe déjà : rien n’a été remplacé. Confirmez le remplacement ou choisissez un autre nom.`, { path: target });
