@@ -314,3 +314,18 @@ inexact).
 - **Responsable selon le registre** : `UC42.conflits-c4` → K (`authority.ts`, `conflictOfRefusal`).
 - **Gravité** : majeure (après un arbitrage annoncé comme réalignant, objet et proposition restent différents entre les
   postes, sans avertissement hormis le journal de synchronisation).
+- **Rejeu du 2026-10-01 sur `dc65187`** (avec LK13 de K) — **en partie levée** : le conflit désigne désormais X avec ses valeurs ;
+  « Garder celle du point » est **refusé** avec un message exact (« Le workflow ne permet pas de revenir ici au statut du
+  point (« a_faire ») : prenez acte (le statut de ce poste y reste, non synchronisé). Le passage de « En cours » à « À
+  faire » n'est pas prévu par le workflow. ») ; seul « prendre acte » aboutit. **Reste** : X « en_cours » sur B,
+  « a_faire » sur A ; proposition « accepted » sur B, « pending » sur A ; 0 conflit ouvert ; les comptes rendus
+  suivants de B (« 0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s). ») ne disent plus
+  l'écart.
+- **Attendus séparés (décision MC18-Q-1 de la coordination, choix réversible ; MC18-Q-2)** :
+  - **QA-12a** — l'écart d'**état de l'objet** que le workflow du poste interdit de réaligner est une limite acceptée,
+    **à condition de rester signalé** : attendu, X converge, ou un conflit reste ouvert, ou les comptes rendus suivants
+    de B disent l'écart. Obtenu : rien de cela. Marque conservée.
+  - **QA-12b** — l'écart de **statut de la proposition** est une anomalie (livrée à K : remise « en attente » au
+    branchement K-15) : attendu, même statut sur B qu'au point. Obtenu : « accepted » / « pending ». Marque conservée.
+  - Le test arbitre sans lever d'erreur (« theirs » essayé, refus journalisé, puis « prendre acte ») ; chaque attendu a
+    son test (« QA-12a … », « QA-12b … »), qui se retournera seul à la correction correspondante.
