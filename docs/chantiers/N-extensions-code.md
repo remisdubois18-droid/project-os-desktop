@@ -329,7 +329,10 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien.
 
 ### N-11 — Essai X4-1 (« droits du processus hôte ») : à confier à un autre intervenant (MC14, R-42)
-- Statut : en attente d'une réponse
+- Statut : répondue
+- Réponse en vigueur : LIV-20261001-0230-N (choix réversible de la coordination) : X4-1 confié à un essai indépendant
+  hors du produit ; essai non exécuté (`docs/chantiers/controle/revues/2026-10-01-essai-X4-1.md`) ; la suite est une
+  décision du propriétaire. N : aucune action sur X4-1 ; disponible pour lire un résultat et corriger le confinement.
 - Répondant attendu : coordination
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — 2026-10-01T01:29Z
 - Question exacte : « La session Cloud du chantier N ne réalise pas l'essai X4-1 : pouvez-vous le confier à un autre
@@ -937,6 +940,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
+
+### 2026-10-01T07:29Z — LIV-20261001-0230-N reçu (`96e1642` fusionnée ; MC15 levée sous réserves ; N-11 répondue)
 
 ### 2026-10-01T01:28Z — LIV-20261001-0125-N reçu (`cde9ca3` fusionnée ; X4-1, MC14-N-2, N-9, N-10)
 
@@ -2113,6 +2118,15 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   (01:37:43Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; verdict « vérification incomplète » :
   branches A à F, H et CTRL sans base commune avec l'assemblage dans ce clone (historique partiel) ; aucun dossier
   `/tmp/pos-host-*`.
+
+### Suites de la revue MC15 (LIV-20261001-0230-N) — 2026-10-01
+
+- **N-11** : « répondue » (X4-1 confié par la coordination à un essai indépendant ; non exécuté ; suite décidée par le
+  propriétaire). X4 reste **non fait**. N : aucune action sur X4-1.
+- **Vérifié** : `npm run verify` fini à 07:38:34Z, sortie 0 (2202 tests réussis, 29 ignorés ; 91 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (07:39:21Z) ; `check-overlaps --chantier N`
+  (07:39:29Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
+  partiel de cette session (MC15 : 0 bloquant sur clone complet) ; aucun dossier `/tmp/pos-host-*`.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
