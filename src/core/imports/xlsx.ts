@@ -172,43 +172,77 @@ function columnIndex(ref: string): number | null {
 export const MAX_SHEET_CELLS = 2_000_000;
 
 const NAME = '[A-Za-z_][\\w.-]*';
-const ROW_START = new RegExp(`<(?:${NAME}:)?row[\\s/>]`, 'g');
+const ROW = `<(?:${NAME}:)?row[\\s/>]`;
+const SHEET_DATA = `<((?:${NAME}:)?sheetData)[\\s/>]`;
+const ROOT = `<((?:${NAME}:)?${NAME})[\\s/>]`;
+/** Élément qui porte une valeur de cellule : valeur, texte en ligne, formule (MC19-R-1). */
+const VALUE = `<(?:${NAME}:)?(?:v|is|f)[\\s/>]`;
+
+/**
+ * Balises `target` du texte à partir de `from`, hors commentaires, sections CDATA et instructions, qui sont sautés
+ * (MC19-M-1 : un commentaire faisait renoncer à la coupe et analyser toute la feuille). Rend `undefined` si le texte
+ * n'est pas sûr (section non refermée, déclaration `<!…>` telle qu'une DTD) : l'appelant renonce alors à la coupe.
+ */
+function* tags(xml: string, target: string, from: number): Generator<RegExpExecArray | undefined> {
+  const re = new RegExp(`<!--|<!\\[CDATA\\[|<\\?|<!|${target}`, 'g');
+  re.lastIndex = from;
+  for (let m = re.exec(xml); m; m = re.exec(xml)) {
+    const close = m[0] === '<!--' ? '-->' : m[0] === '<![CDATA[' ? ']]>' : m[0] === '<?' ? '?>' : m[0] === '<!' ? null : '';
+    if (close === '') {
+      yield m;
+      continue;
+    }
+    const e = close === null ? -1 : xml.indexOf(close, m.index + m[0].length);
+    if (e < 0) {
+      yield undefined;
+      return;
+    }
+    re.lastIndex = e + close!.length;
+  }
+}
+
+function firstTag(xml: string, target: string, from: number): RegExpExecArray | null | undefined {
+  for (const m of tags(xml, target, from)) return m;
+  return null;
+}
 
 /**
  * Texte de la feuille coupé avant son élément `row` numéro `maxRows + 1` de `sheetData` (EC-58, MC18-R-1 ; les `xdr:row`
  * d'ancrage des contrôles et objets écrits après `sheetData` ne comptent pas, MC18-XLSX-1) : une feuille plus longue
  * n'est plus analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal).
  * Les éléments ouverts autour des lignes (`sheetData`, racine) sont refermés ; ce qui suit les lignes (fusions, mise en
- * page) n'est pas lu. La coupe n'est faite que si elle est sûre : aucune section `<!…>` (commentaire, CDATA, DTD) ni
- * instruction `<?…?>` après la déclaration, où « <row » pourrait n'être que du texte ; sinon `null` (lecture complète,
- * bornée par `maxCells`).
+ * page) n'est pas lu. Commentaires, sections CDATA et instructions sont sautés (« <row » n'y est que du texte) ; une
+ * déclaration `<!…>` (DTD) ou une section non refermée : `null` (lecture complète, bornée par `maxCells`, que l'analyseur
+ * refuse pour une DTD). `blankTail` : aucune valeur de cellule ne suit la coupe dans `sheetData` (MC19-R-1).
  */
-function cutSheetXml(xml: string, maxRows: number): string | null {
+function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: boolean; blankTail: boolean } | null {
   // Déclaration seulement (`<?xml ` suivi d'un blanc : une instruction `<?xml-stylesheet` n'en est pas une, MC18-XLSX-2) ;
   // recherches à partir de sa fin, sans copier la feuille (MC18-XLSX-3).
-  const start = /^\uFEFF?\s*<\?xml\s[^?]*\?>/.exec(xml)?.[0].length ?? 0;
-  if (xml.indexOf('<!', start) >= 0 || xml.indexOf('<?', start) >= 0) return null;
-  const data = new RegExp(`<((?:${NAME}:)?sheetData)[\\s/>]`).exec(xml);
+  const start = /^﻿?\s*<\?xml\s[^?]*\?>/.exec(xml)?.[0].length ?? 0;
+  const data = firstTag(xml, SHEET_DATA, start);
   if (!data) return null;
   const end = xml.indexOf(`</${data[1]}`, data.index);
-  ROW_START.lastIndex = data.index;
   let count = 0;
-  for (let m = ROW_START.exec(xml); m; m = ROW_START.exec(xml)) {
+  for (const m of tags(xml, ROW, data.index + data[0].length)) {
+    if (!m) return null;
     if (end < 0 || m.index > end) break;
     if (++count <= maxRows) continue;
-    const rootRe = new RegExp(`<((?:${NAME}:)?${NAME})[\\s/>]`, 'g');
-    rootRe.lastIndex = start;
-    const root = rootRe.exec(xml);
+    const root = firstTag(xml, ROOT, start);
     if (!root) return null;
-    return `${xml.slice(0, m.index)}</${data[1]}></${root[1]}>`;
+    const value = firstTag(xml, VALUE, m.index);
+    if (value === undefined) return null;
+    return { xml: `${xml.slice(0, m.index)}</${data[1]}></${root[1]}>`, truncated: true, blankTail: value === null || value.index > end };
   }
-  return xml;
+  return { xml, truncated: false, blankTail: false };
 }
+
+const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['v', 'is', 'f'].some((n) => children(c, n).length > 0));
 
 /**
  * Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. `maxRows` (EC-58) :
  * lecture arrêtée après ce nombre d'éléments `row` (lignes vides écrites dans le fichier comprises) ; s'il en reste, le
- * résultat porte `truncated` (même sens que `parseCsv`) et l'appelant le refuse ou l'annonce, jamais en silence.
+ * résultat porte `truncated` (même sens que `parseCsv`) et l'appelant le refuse ou l'annonce, jamais en silence ;
+ * `blankTail` en plus si aucune des lignes restantes ne porte de valeur (MC19-R-1).
  */
 export function readSheet(
   sheetXml: string,
@@ -220,26 +254,31 @@ export function readSheet(
   const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
   let xml = sheetXml;
   let truncated = false;
+  let blankTail = false;
   if (opts.maxRows !== undefined) {
     const cut = cutSheetXml(sheetXml, opts.maxRows);
-    if (cut !== null && cut !== sheetXml) {
-      xml = cut;
+    if (cut !== null && cut.truncated) {
+      xml = cut.xml;
       truncated = true;
+      blankTail = cut.blankTail;
     }
   }
   const root = rootElement(parseXml(xml));
   const data = descendants(root, 'sheetData')[0];
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
-  const done = (): CsvParseResult => (truncated ? { records, issues, truncated: true } : { records, issues });
+  const done = (): CsvParseResult => (truncated ? { records, issues, truncated: true, ...(blankTail ? { blankTail: true as const } : {}) } : { records, issues });
   if (!data) return done();
   let expectedRow = 1;
   let total = 0;
   for (const row of children(data, 'row')) {
-    // Lecture complète (coupe non sûre) : la borne s'applique quand même, sans gain de mémoire.
+    // Lecture complète (coupe non sûre) : la borne s'applique quand même, sans gain de mémoire ; les lignes restantes
+    // sont seulement examinées pour `blankTail`.
     if (opts.maxRows !== undefined && records.length >= opts.maxRows) {
       truncated = true;
-      break;
+      blankTail = !hasValue(row);
+      if (!blankTail) break;
+      continue;
     }
     const line = Number(attrLocal(row, 'r') ?? expectedRow);
     expectedRow = line + 1;
