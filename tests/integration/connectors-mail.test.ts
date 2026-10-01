@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
 
 let mail: SimulatedMail;
 let env: TestEnv;
@@ -473,7 +474,8 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     await expect(app.call('connectors.mailSetSecret', { id: created.id, secret: 'Qz7W' })).resolves.toBeTruthy();
     const a = await account();
     const pw = mail.password;
-    const fragments = Array.from({ length: pw.length - 4 }, (_, i) => pw.slice(i, i + 5));
+    const b64 = Buffer.from(`\0${mail.user}\0${pw}`, 'utf8').toString('base64');
+    const fragments = [pw, b64].flatMap((s) => Array.from({ length: s.length - 4 }, (_, i) => s.slice(i, i + 5)));
     const head = pw.slice(0, 5);
     const tail = pw.slice(5);
     const cases: SimulatedMail['mode'][] = [
@@ -481,6 +483,11 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       { replyAfterData: `250-${'x'.repeat(150)}${head}\r\n${tail} illisible` },
       { replyAfterData: `550-a\r\n250-${'x'.repeat(150)}${head}\r\n250 ${tail}` },
       { replyMailFrom: `550-${'x'.repeat(150)}${head}\r\n550 ${tail} refus` },
+      // Forme AUTH PLAIN coupée sur deux lignes (MC18-M-4, MU6).
+      { replyAfterData: `550-${'x'.repeat(150)}${b64.slice(0, 5)}\r\n550 ${b64.slice(5)} refus` },
+      // Tête du mot de passe en fin de ligne illisible, la suite jamais lue (MC18-M-3) : 2 à 5 caractères.
+      ...[2, 3, 4, 5].map((k) => ({ replyAfterData: `${'x'.repeat(150)}${pw.slice(0, k)}\r\n250 ${pw.slice(k)}` })),
+      ...[2, 3, 4, 5].map((k) => ({ replyMailFrom: `${'x'.repeat(150)}${pw.slice(0, k)}\r\n550 ${pw.slice(k)}` })),
     ];
     for (const [i, mode] of cases.entries()) {
       const input = { id: a.id, to: ['bob@exemple.test'], subject: `Coupé ${i}`, body: 'Texte.' };
@@ -491,7 +498,34 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       expect((e as Error).message, String(i)).toContain('••••');
       const visible = JSON.stringify([(e as Error).message, await app.call('connectors.mailSends', { id: a.id }), (await app.call('history.list', { limit: 1000 })).filter((x) => x.action.startsWith('send'))]);
       for (const f of fragments) expect(visible.includes(f), `${i} : « ${f} »`).toBe(false);
+      // Aucune tête du mot de passe (2 caractères ou plus) collée aux « x » de la ligne citée.
+      expect(visible, String(i)).not.toContain(`x${pw.slice(0, 2)}`);
     }
+  });
+
+  it('MC18-M-4 : mot de passe court déjà enregistré dans le coffre → jamais utilisé (test, lecture, envoi)', async () => {
+    const store = new MemorySecretStore();
+    env.cleanup();
+    env = testEnv();
+    app = env.makeApp({ secrets: store, clock: () => new Date(clockAt ?? Date.now()) });
+    wsDir = join(env.workspacesDir, 'ws');
+    await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+    projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
+    const a = await account();
+    // Ancien enregistrement d'un mot de passe de 3 caractères (avant MC17-M-2), écrit directement dans le coffre.
+    const keys = store.keys().filter((k) => k.includes(a.id));
+    expect(keys).toHaveLength(1);
+    const bound = JSON.parse(store.get(keys[0]!)!) as { secret: string };
+    store.set(keys[0]!, JSON.stringify({ ...bound, secret: 'Qz7' }));
+    const short = /Mot de passe trop court : 4 caractères au moins/;
+    expect((await app.call('connectors.mailTest', { id: a.id })).error).toMatch(short);
+    await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ message: expect.stringMatching(short) });
+    const input = { id: a.id, to: ['bob@exemple.test'], subject: 'Court', body: 'Texte.' };
+    const p = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, fingerprint: p.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(short) });
+    expect(mail.imapLog.some((l) => /LOGIN/i.test(l))).toBe(false);
+    expect(mail.smtpLog.some((l) => /^AUTH/i.test(l))).toBe(false);
+    expect(mail.received).toHaveLength(0);
   });
 
   it('MC15-M-3 : après un redémarrage dans la même minute, la trace en base refuse le rejeu avec le même texte', async () => {
