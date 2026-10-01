@@ -488,6 +488,11 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       // Tête du mot de passe en fin de ligne illisible, la suite jamais lue (MC18-M-3) : 2 à 5 caractères.
       ...[2, 3, 4, 5].map((k) => ({ replyAfterData: `${'x'.repeat(150)}${pw.slice(0, k)}\r\n250 ${pw.slice(k)}` })),
       ...[2, 3, 4, 5].map((k) => ({ replyMailFrom: `${'x'.repeat(150)}${pw.slice(0, k)}\r\n550 ${pw.slice(k)}` })),
+      // Tête suivie d'une espace (MC19-M-6).
+      ...[2, 3, 4, 5].map((k) => ({ replyAfterData: `${'x'.repeat(150)}${pw.slice(0, k)} \r\n250 ${pw.slice(k)}` })),
+      // Queue du mot de passe en début de ligne illisible, la tête sur une ligne bien formée déjà lue (MC19-M-3).
+      ...[2, 3, 4, 5].map((k) => ({ replyAfterData: `250-zz\r\n${pw.slice(-k)} illisible` })),
+      ...[2, 3, 4, 5].map((k) => ({ replyMailFrom: `550-zz\r\n ${pw.slice(-k)} illisible` })),
     ];
     for (const [i, mode] of cases.entries()) {
       const input = { id: a.id, to: ['bob@exemple.test'], subject: `Coupé ${i}`, body: 'Texte.' };
@@ -500,6 +505,8 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
       for (const f of fragments) expect(visible.includes(f), `${i} : « ${f} »`).toBe(false);
       // Aucune tête du mot de passe (2 caractères ou plus) collée aux « x » de la ligne citée.
       expect(visible, String(i)).not.toContain(`x${pw.slice(0, 2)}`);
+      // Aucune queue du mot de passe (2 caractères ou plus) en tête de la citation.
+      expect(visible, String(i)).not.toMatch(new RegExp(`« ?${pw.slice(-2).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} illisible`));
     }
   });
 
