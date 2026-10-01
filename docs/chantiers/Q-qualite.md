@@ -155,7 +155,7 @@
 - Historique des réponses : aucune
 
 ### Q-9 — Anomalie QA-09 : réserve MC15-K-1 de K, prouvée dans l'application
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 96e1642 — 2026-10-01T07:33Z
@@ -165,11 +165,12 @@
 - Options : (a) rattacher à MC15-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261001-0910-Q (coordination) : QA-09 = MC15-K-1, livrée à K ; corrigée par LK11
+- Travaux : rejouée sur `79f6d36` le 2026-10-01 : garde stricte réussie, marque retirée, clôturée au registre.
 - Historique des réponses : aucune
 
 ### Q-10 — Anomalie QA-10 : réserve MC15-K-2 de K, prouvée dans l'application
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 96e1642 — 2026-10-01T07:33Z
@@ -177,6 +178,20 @@
 - Question exacte : « Rattachez-vous QA-10 (docs/qualite/ANOMALIES.md) à la réserve MC15-K-2 de la revue MC15-K, livrée à K ? »
 - Contexte : RJ2t, RJ2c, T3e à deux postes : décision convergente, effet divergent (état, objet présent sur un seul poste) ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-10) ; gravité majeure (proposée).
 - Options : (a) rattacher à MC15-K-2, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
+- Bloqué : rien.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : LIV-20261001-0910-Q (coordination) : QA-10 = MC15-K-2, livrée à K ; RJ2t et RJ2c corrigés par LK11 (clos le 2026-10-01) ; T3e reste ouvert (forme mise à jour au registre)
+- Historique des réponses : aucune
+
+### Q-11 — Anomalie QA-11 : refus pour droit retiré présenté comme décision déjà prise (régression MC16-K-1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier Q — session session_01AnCeahGEKvboAU4veQxuVu — branche claude/chantier-q-qualite — commit testé 79f6d36 — 2026-10-01T10:04Z
+- Session destinataire : session_01AnCeahGEKvboAU4veQxuVu
+- Question exacte : « Rattachez-vous QA-11 (docs/qualite/ANOMALIES.md, preuve rejouable dans l'application) à MC16-K-1 de la revue de K, livrée à K ? »
+- Contexte : essai FB1 rejoué à deux postes : code `CONFLICT` et message « Proposition déjà décidée au point… » pour un refus `right-removed`, proposition en attente au point ; preuve `tests/qualite/propositions-deux-postes.spec.ts` (QA-11) ; gravité mineure (proposée).
+- Options : (a) rattacher à MC16-K-1, livrer à K ; (b) consigner comme limite écrite ; (c) écarter avec motif.
 - Bloqué : rien.
 - Peut continuer : tout le reste.
 - Réponse en vigueur : aucune
@@ -283,3 +298,11 @@
   réussis, 29 ignorés ; 91 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `b5340b1` (coordination, `docs/` seulement). Suite Q (propositions) avec trousseau : 4 réussis (parcours, QA-07,
   deux gardes QA-08), échecs attendus QA-09 et QA-10 (×3).
+- 2026-10-01T10:04Z : **LIV-20261001-0910-Q reçu** (revue MC16-Q : levée). Assemblage `79f6d36` fusionné. Fait : QA-09, QA-10 RJ2t et
+  RJ2c closes (gardes ; QA-09 en garde stricte, MC16-Q-2 ; branche « divergences » retirée de QA-07) ; QA-10 T3e mise à
+  jour (objet de A signalé sur B, seul choix « prendre acte ») ; **QA-11** (MC16-K-1, FB1) inscrite, demande Q-11 ;
+  QA-08 : gardes « manual » et « acknowledge » ajoutées (MC16-Q-3) ; **MC16-Q-4 fait** : point hébergé par
+  l'application de A (`point-sur-ce-poste.spec.ts`), réussi.
+- 2026-10-01T10:13Z : avant poussée : `npm run verify` vert sur `79f6d36` + travaux de Q (2 227 tests unitaires et d'intégration
+  réussis, 29 ignorés ; 91 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Suite Q avec
+  trousseau : échecs attendus QA-04, QA-10 T3e, QA-11 (échecs réels relus avec `QA_PREUVE=1`) ; le reste réussit.
