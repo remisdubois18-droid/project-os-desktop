@@ -13,6 +13,7 @@
  * doublés, séparateur dans un champ).
  */
 import type { ImportDelimiter } from '../contracts/api/imports';
+import { LONGTEXT_MAX } from '../domain/fields';
 import { parseCsv, type CsvIssue, type CsvTable } from './csv';
 
 /** Numéros de champ de tâche (enregistrement 61) : libellés utilisés quand le fichier ne donne pas le sien (60). */
@@ -49,6 +50,72 @@ export const MPX_RESOURCE_FIELDS: Readonly<Record<number, string>> = {
   49: 'Identificateur unique',
 };
 
+/**
+ * Bornes de lecture d'un planning (MPX et XML de projet, revues MC14-R-1, MC15-R-1 à R-4) : appliquées **pendant**
+ * l'analyse, pour que la mémoire reste proportionnelle au fichier (aucune table qui croît plus vite que lui, aucune valeur
+ * construite au-delà de ce qui est gardé). Choix réversibles, à revoir.
+ *
+ * Toute coupure est inscrite dans `cut` (et, si des données sont perdues, dans `issues`). **Tout appelant doit montrer
+ * `cut` à la personne** (aperçu d'import, aperçu des pièces de L, texte rangé pour la recherche) : une table rendue sans
+ * son `cut` serait une coupure silencieuse. `mspdiTaskTable` verse aussi ses propres coupures dans `project.cut`.
+ * La borne de lignes (50 000) est au-dessus de celle du texte de L (20 000) : L annonce sa propre coupure.
+ */
+export interface PlanningLimits {
+  /** Champs déclarés au plus par définition de table (enregistrements 61 et 41 ; colonnes). */
+  maxFields: number;
+  /** Lignes au plus par table (tâches, ressources). */
+  maxRows: number;
+  /** Cellules au plus, toutes tables comprises. */
+  maxCells: number;
+  /** Caractères au plus par valeur (au-delà : coupée et signalée) ; égale à la limite d'un texte long du noyau. */
+  maxValueChars: number;
+  /** Caractères au plus produits pour une table (XML de projet : noms de ressources recopiés par tâche). */
+  maxTableChars: number;
+}
+
+export const PLANNING_LIMITS: Readonly<PlanningLimits> = {
+  maxFields: 500,
+  maxRows: 50_000,
+  maxCells: 1_000_000,
+  maxValueChars: LONGTEXT_MAX,
+  maxTableChars: 20_000_000,
+};
+
+/** Copie indépendante d'une chaîne : une tranche ne garde plus vivante la chaîne d'origine (moteur V8, MC15-R-2). */
+function detach(value: string): string {
+  return new TextDecoder().decode(new TextEncoder().encode(value));
+}
+
+/** Valeur coupée à `max` caractères, marque « … » comprise (copie détachée) ; `cut(longueur)` appelée à chaque coupure. */
+export function clipValue(value: string, max: number, cut: (length: number) => void): string {
+  if (value.length <= max) return value;
+  cut(value.length);
+  // Marque « … » comprise dans la limite : une valeur coupée n'est jamais recoupée plus loin.
+  return `${detach(value.slice(0, Math.max(0, max - 1)))}…`;
+}
+
+/**
+ * Jointure bornée (MC15-R-2) : n'assemble que les `max` premiers caractères, sans construire la chaîne entière ;
+ * `cut(nombre d'éléments)` appelée si tout ne tient pas.
+ */
+export function joinBounded(parts: readonly string[], separator: string, max: number, cut: (count: number) => void): string {
+  let out = '';
+  for (let i = 0; i < parts.length; i++) {
+    const piece = (i ? separator : '') + parts[i]!;
+    if (out.length + piece.length > max) {
+      cut(parts.length);
+      const room = max - out.length - 1;
+      return room >= 0 ? `${out}${detach(piece.slice(0, room))}…` : `${detach(out.slice(0, Math.max(0, max - 1)))}…`;
+    }
+    out += piece;
+  }
+  return out;
+}
+
+/** Message d'une valeur coupée (vrai à l'import, où la coupure bloque, comme à l'aperçu). */
+export const valueCutMessage = (where: string, length: number, max: number) =>
+  `${where} : valeur de ${length} caractères, au-delà de la limite de ${max} caractères d’un texte ; coupée à la lecture.`;
+
 export interface MpxTable {
   /** Numéros de champ, dans l'ordre des colonnes (enregistrement 61 ou 41). */
   fieldIds: number[];
@@ -68,6 +135,8 @@ export interface MpxProject {
   tasks: MpxTable;
   resources: MpxTable;
   issues: CsvIssue[];
+  /** Coupures faites par les bornes (`PlanningLimits`) ; vide si tout a été lu. */
+  cut: string[];
 }
 
 const DATE_ORDERS = ['MDY', 'DMY', 'YMD'] as const;
@@ -103,14 +172,14 @@ function emptyTable(): MpxTable {
   return { fieldIds: [], table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } };
 }
 
-export function parseMpx(text: string): MpxProject {
+export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNING_LIMITS): MpxProject {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const issues: CsvIssue[] = [];
   if (!isMpx(src)) {
-    return { program: '', version: '', charset: '', delimiter: ',', title: '', dateOrder: 'MDY', tasks: emptyTable(), resources: emptyTable(), issues: [{ line: 1, message: 'Ce fichier ne commence pas par un en-tête MPX.' }] };
+    return { program: '', version: '', charset: '', delimiter: ',', title: '', dateOrder: 'MDY', tasks: emptyTable(), resources: emptyTable(), issues: [{ line: 1, message: 'Ce fichier ne commence pas par un en-tête MPX.' }], cut: [] };
   }
   const delimiter = src[3]!;
-  const project: MpxProject = { program: '', version: '', charset: '', delimiter, title: '', dateOrder: 'MDY', tasks: emptyTable(), resources: emptyTable(), issues };
+  const project: MpxProject = { program: '', version: '', charset: '', delimiter, title: '', dateOrder: 'MDY', tasks: emptyTable(), resources: emptyTable(), issues, cut: [] };
   if (!IMPORT_DELIMITERS.includes(delimiter)) {
     issues.push({ line: 1, message: `Séparateur MPX « ${delimiter} » non pris en charge (virgule, point-virgule ou tabulation seulement).` });
     return project;
@@ -121,6 +190,32 @@ export function parseMpx(text: string): MpxProject {
   let taskLabels: string[] | null = null;
   let resourceLabels: string[] | null = null;
   const lastRows: { table: MpxTable | null } = { table: null };
+  // Bornes (MC14-R-1) : cellules comptées au fil de la lecture ; chaque coupure signalée une fois.
+  let cells = 0;
+  const cutOnce = new Set<string>();
+  const cut = (key: string, line: number, message: string, asIssue = true) => {
+    if (cutOnce.has(key)) return;
+    cutOnce.add(key);
+    project.cut.push(message);
+    if (asIssue) issues.push({ line, message });
+  };
+  const defined = new Set<'41' | '61'>();
+  // Tables dont la lecture s'est arrêtée : les notes qui suivent sont ignorées sans message « note sans tâche » (MC15-R-4).
+  const stopped = new Set<MpxTable>();
+  const notesCut = new Set<CsvTable['rows'][number]>();
+  const declare = (kind: '41' | '61', raw: string[], line: number): number[] | null => {
+    if (defined.has(kind)) {
+      cut(`redef-${kind}`, line, `Ligne ${line} : nouvelle définition des champs (enregistrement ${kind}) ignorée ; la première définition est gardée.`);
+      return null;
+    }
+    defined.add(kind);
+    let ids = raw.map((c) => Number(c.trim())).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > limits.maxFields) {
+      cut(`fields-${kind}`, line, `Ligne ${line} : ${ids.length} champs déclarés ; seuls les ${limits.maxFields} premiers sont lus.`);
+      ids = ids.slice(0, limits.maxFields);
+    }
+    return ids;
+  };
   const label = (ids: number[], labels: string[] | null, known: Readonly<Record<number, string>>) =>
     ids.map((id, i) => (labels?.[i]?.trim() ? labels[i]!.trim() : (known[id] ?? `Champ MPX ${id}`)));
   const setHeaders = (t: MpxTable, ids: number[], headers: string[], line: number) => {
@@ -135,39 +230,39 @@ export function parseMpx(text: string): MpxProject {
     t.table.headerLine = line;
   };
   for (const rec of parsed.records) {
-    const [code, ...cells] = rec.cells;
+    const [code, ...cells_] = rec.cells;
     const kind = (code ?? '').trim();
-    if (!kind && cells.every((c) => !c.trim())) continue;
+    if (!kind && cells_.every((c) => !c.trim())) continue;
     switch (kind) {
       case 'MPX':
-        project.program = cells[0]?.trim() ?? '';
-        project.version = cells[1]?.trim() ?? '';
-        project.charset = cells[2]?.trim() ?? '';
+        project.program = cells_[0]?.trim() ?? '';
+        project.version = cells_[1]?.trim() ?? '';
+        project.charset = cells_[2]?.trim() ?? '';
         break;
       case '12': {
-        const order = Number(cells[0]);
+        const order = Number(cells_[0]);
         if (Number.isInteger(order) && order >= 0 && order < DATE_ORDERS.length) project.dateOrder = DATE_ORDERS[order]!;
-        if (cells[3]?.trim()) dateSeparator = cells[3].trim();
+        if (cells_[3]?.trim()) dateSeparator = cells_[3].trim();
         break;
       }
       case '30':
         // En-tête de projet : premier champ « Projet » (nom du projet), puis société, responsable…
-        project.title = (cells[0] ?? '').trim();
+        project.title = (cells_[0] ?? '').trim();
         break;
       case '40':
-        resourceLabels = cells;
+        resourceLabels = cells_;
         break;
       case '41': {
-        const ids = cells.map((c) => Number(c.trim())).filter((n) => Number.isInteger(n) && n > 0);
-        setHeaders(project.resources, ids, label(ids, resourceLabels, MPX_RESOURCE_FIELDS), rec.line);
+        const ids = declare('41', cells_, rec.line);
+        if (ids) setHeaders(project.resources, ids, label(ids, resourceLabels?.slice(0, ids.length) ?? null, MPX_RESOURCE_FIELDS), rec.line);
         break;
       }
       case '60':
-        taskLabels = cells;
+        taskLabels = cells_;
         break;
       case '61': {
-        const ids = cells.map((c) => Number(c.trim())).filter((n) => Number.isInteger(n) && n > 0);
-        setHeaders(project.tasks, ids, label(ids, taskLabels, MPX_TASK_FIELDS), rec.line);
+        const ids = declare('61', cells_, rec.line);
+        if (ids) setHeaders(project.tasks, ids, label(ids, taskLabels?.slice(0, ids.length) ?? null, MPX_TASK_FIELDS), rec.line);
         break;
       }
       case '50':
@@ -178,8 +273,30 @@ export function parseMpx(text: string): MpxProject {
           lastRows.table = null;
           break;
         }
+        if (t.table.rows.length >= limits.maxRows) {
+          cut(`rows-${kind}`, rec.line, `Ligne ${rec.line} : plus de ${limits.maxRows} ${kind === '70' ? 'tâches' : 'ressources'} ; la lecture de cette table s'arrête ici (notes suivantes ignorées).`);
+          stopped.add(t);
+          lastRows.table = null;
+          break;
+        }
+        if (cells_.length === 0 || cells_.every((c) => !c.trim())) {
+          // Ligne entièrement vide : ignorée (aucune cellule construite), comptée dans le signalement.
+          // Aucune donnée perdue : information seulement (`cut`), pas un problème de lecture.
+          cut(`empty-${kind}`, rec.line, `Ligne ${rec.line} : ${kind === '70' ? 'tâche' : 'ressource'} vide ignorée (et les suivantes du même genre).`, false);
+          lastRows.table = null;
+          break;
+        }
+        if (cells + t.fieldIds.length > limits.maxCells) {
+          cut('cells', rec.line, `Ligne ${rec.line} : plus de ${limits.maxCells} valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées).`);
+          stopped.add(project.tasks).add(project.resources);
+          lastRows.table = null;
+          break;
+        }
+        cells += t.fieldIds.length;
+        const clip = (v: string) =>
+          clipValue(v, limits.maxValueChars, (n) => cut(`value-${rec.line}`, rec.line, valueCutMessage(`Ligne ${rec.line}`, n, limits.maxValueChars)));
         const out: string[] = t.fieldIds.map((id, i) => {
-          const raw = (cells[i] ?? '').trim();
+          const raw = clip((cells_[i] ?? '').trim());
           if (kind === '70' && TASK_DATE_FIELDS.has(id) && raw && raw.toUpperCase() !== 'NA') {
             const iso = mpxDate(raw, project.dateOrder, dateSeparator);
             if (iso) return iso;
@@ -187,7 +304,7 @@ export function parseMpx(text: string): MpxProject {
           }
           return raw.toUpperCase() === 'NA' ? '' : raw;
         });
-        const extra = cells.slice(t.fieldIds.length).filter((c) => c.trim());
+        const extra = cells_.slice(t.fieldIds.length).filter((c) => c.trim());
         t.table.rows.push({ line: rec.line, cells: out, issue: extra.length ? `Ligne ${rec.line} : ${extra.length} valeur(s) hors des champs déclarés.` : null });
         lastRows.table = t;
         break;
@@ -197,18 +314,31 @@ export function parseMpx(text: string): MpxProject {
         const t = project.tasks;
         const row = lastRows.table === t ? t.table.rows[t.table.rows.length - 1] : undefined;
         if (!row) {
-          issues.push({ line: rec.line, message: `Ligne ${rec.line} : note sans tâche, ignorée.` });
+          if (!stopped.has(t)) issues.push({ line: rec.line, message: `Ligne ${rec.line} : note sans tâche, ignorée.` });
           break;
         }
         let col = t.fieldIds.indexOf(14);
         if (col < 0) {
+          // Une seule définition est lue : la colonne « Notes » n'est ajoutée qu'une fois (MC14-R-1).
+          if (cells + t.table.rows.length > limits.maxCells) {
+            cut('cells', rec.line, `Ligne ${rec.line} : plus de ${limits.maxCells} valeurs lues ; les notes ne sont plus lues.`);
+            break;
+          }
+          cells += t.table.rows.length;
           t.fieldIds.push(14);
           t.table.headers.push('Notes');
           for (const r of t.table.rows) r.cells.push('');
           col = t.fieldIds.length - 1;
         }
-        const note = cells.join(delimiter).trim();
-        row.cells[col] = row.cells[col] ? `${row.cells[col]}\n${note}` : note;
+        // Note cumulée d'une même tâche bornée comme une valeur (MC15-R-4) : rien n'est assemblé au-delà de la limite.
+        if (notesCut.has(row)) break; // notes déjà coupées : les suivantes sont ignorées (coupure déjà signalée)
+        const before = row.cells[col] ?? '';
+        const note = cells_.join(delimiter).trim();
+        const joined = joinBounded(before ? [before, note] : [note], '\n', limits.maxValueChars, () => {
+          notesCut.add(row);
+          cut(`note-${rec.line}`, rec.line, valueCutMessage(`Ligne ${rec.line} (notes de la tâche)`, before.length + note.length + (before ? 1 : 0), limits.maxValueChars));
+        });
+        row.cells[col] = joined;
         break;
       }
       default:
