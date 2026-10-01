@@ -334,11 +334,13 @@ export class MailService {
    * aperçu refait avant la minute suivante redonne le même accord, déjà consommé.
    */
   private nextMinute(): string {
-    return new Date(Date.parse(this.s.now().slice(0, 16) + ':00.000Z') + 60_000).toISOString().slice(11, 16);
+    // Heure du poste, comme le reste de l'écran (`formatDateTime`, MC15-M-4).
+    const next = new Date(Date.parse(this.s.now().slice(0, 16) + ':00.000Z') + 60_000);
+    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (heure du poste)`;
   }
 
   private consumedMessage(): string {
-    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} UTC (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
+    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (le message a pu être remis ; vérifiez auprès des destinataires). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
   }
 
   private async sendReserved(p: { id: string; to: string[]; subject: string; body: string }, preview: MailSendPreview): Promise<MailSendTrace> {
@@ -355,7 +357,7 @@ export class MailService {
       mail.subject,
       mail.date.slice(0, 16),
     );
-    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()} UTC. Rien n’a été envoyé.`);
+    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Ce message vient d’être envoyé avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
     if (already) throw new PosError('CONFLICT', this.consumedMessage());
     const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
