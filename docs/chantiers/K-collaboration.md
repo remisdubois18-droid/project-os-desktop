@@ -2723,3 +2723,5 @@ contrôle de lecture (MC14-M7), P-9 hors du bloc.
 **Reste, limites** : proposition de création acceptée au point et non rejouée ici (rejet local puis échec du rejeu) :
 écart présenté, objet absent de ce poste. K-15, K-16 ouvertes ; K-14 ouverte (aucun code de partage). `GET /v1/ops`
 hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T07:30Z — LIV-20261001-0230-K reçu (intégré dans `45e3c65`, levée sous réserves ; réponses K-15, K-16 ; relance LK11 : MC15-K-1 à K-8)
