@@ -1,0 +1,137 @@
+/**
+ * Source du rejeu posée par K (MC34-M-3, règle 1 ; CONTRACTS.md §9.4 point 5) : deux postes et un point réels, en
+ * processus. Un module témoin (gestionnaire `items.create` du noyau enveloppé, comportement inchangé) note ce qu'il voit :
+ * - à l'origine : hors rejeu, source `null` ;
+ * - au point : rejeu de source `'point'` (contrôles de l'origine refaits au point) ;
+ * - sur le poste qui reçoit : rejeu de source `'received'` (« le point fait foi ») ;
+ * - un refus au rejeu reçu n'est jamais ignoré : consigné `failed`, compté au bilan, présenté au journal du poste
+ *   (divergence visible avec le point), et jamais renvoyé au point.
+ */
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { PosError } from '../../src/core/contracts/errors';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+const REFUSED_HERE = 'Refusée au rejeu reçu (témoin)';
+let env: TestEnv;
+let server: Server | null = null;
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  env.cleanup();
+});
+
+interface Seen {
+  where: string;
+  title: string;
+  replayed: boolean;
+  source: string | null;
+}
+const seen: Seen[] = [];
+
+/** Modules réels ; `items.create` enveloppé : note la source vue, puis appelle le gestionnaire réel (sauf refus témoin). */
+function witnessModules(where: string): BackendModule[] {
+  return BACKEND_MODULES.map((m) =>
+    m.id === 'core' && m.createHandlers
+      ? {
+          ...m,
+          createHandlers: (ctx: ModuleContext) => {
+            const h = m.createHandlers!(ctx) as Record<string, (...a: unknown[]) => unknown>;
+            const real = h['items.create']!;
+            return {
+              ...h,
+              'items.create': (p: { title: string }, ...rest: unknown[]) => {
+                const info = ctx.requireSession().callInfo();
+                if (info.depth === 0) seen.push({ where, title: p.title, replayed: info.replayed, source: info.replaySource });
+                // Refus témoin d'un module, au rejeu reçu seulement (le point l'a accepté).
+                if (where === 'B' && info.replaySource === 'received' && p.title === 'À refuser sur B') throw new PosError('CONFLICT', REFUSED_HERE);
+                return real(p, ...rest);
+              },
+            };
+          },
+        }
+      : m,
+  );
+}
+
+function app(name: string, where: string): BackendApp {
+  return env.makeApp({
+    settingsDir: join(env.root, `reglages-${name}`),
+    defaultWorkspacesDir: join(env.root, 'espaces'),
+    defaultUserName: name,
+    secrets: new MemorySecretStore(),
+    modules: witnessModules(where),
+  });
+}
+
+async function world() {
+  env = testEnv();
+  seen.length = 0;
+  const a = app('Camille', 'A');
+  await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const archive = join(env.root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point', 'point');
+  await openPointWorkspace(p, join(env.root, 'point'), archive);
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(env.root, 'point')) });
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  const token = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+  await a.call('sync.setToken', { token });
+  await a.call('sync.register');
+  const b = app('Second-poste', 'B');
+  await b.call('sync.join', { url, profile: 'poste', token, directory: join(env.root, 'espaces', 'B') });
+  await b.call('access.selectAccount', { accountId: camille.id });
+  seen.length = 0;
+  return { a, b, p, alpha };
+}
+
+describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit', () => {
+  it('origine `null`, point `point`, poste qui reçoit `received` ; écriture identique partout', async () => {
+    const w = await world();
+    const item = await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Préparer le comité' });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
+    expect(await w.b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
+    expect(seen).toEqual([
+      { where: 'A', title: 'Préparer le comité', replayed: false, source: null },
+      { where: 'point', title: 'Préparer le comité', replayed: true, source: 'point' },
+      { where: 'B', title: 'Préparer le comité', replayed: true, source: 'received' },
+    ]);
+    expect(await w.b.call('items.get', { id: item.id })).toMatchObject({ title: 'Préparer le comité' });
+    expect(w.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', item.id)).toEqual({ title: 'Préparer le comité' });
+  });
+
+  it('refus au rejeu reçu : consigné, compté, présenté au journal (divergence visible), jamais renvoyé', async () => {
+    const w = await world();
+    const item = await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'À refuser sur B' });
+    await w.a.call('sync.syncNow');
+    const run = await w.b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, received: 0, receivedFailed: 1, sent: 0 });
+    expect(run.message).toMatch(/1 reçue\(s\) non appliquée\(s\) ici/);
+    // Le point l'a acceptée ; la ligne manque sur B : présentée au journal du poste, avec le motif.
+    expect(w.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', item.id)).toEqual({ title: 'À refuser sur B' });
+    expect(w.b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', item.id)).toBeUndefined();
+    const journal = await w.b.call('sync.journal');
+    expect(journal.received.failed).toEqual([expect.objectContaining({ method: 'items.create', accountName: 'Camille', error: expect.objectContaining({ message: REFUSED_HERE }) })]);
+    // Jamais renvoyée au point (ni dans la file du poste) ; une synchronisation suivante ne la rejoue pas en silence.
+    expect(w.b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')).toEqual({ n: 0 });
+    expect(await w.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, received: 0, receivedFailed: 0 });
+    expect((await w.b.call('sync.journal')).received.failed).toHaveLength(1);
+    expect(seen.filter((x) => x.where === 'B').map((x) => x.source)).toEqual(['received']);
+  });
+});
