@@ -461,3 +461,29 @@
   (2 525 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
   0 bloquant, 42 « à examiner » (CH-41).
 - 2026-10-02T16:26Z : **LIV-20261002-1700-Q reçu** (gestionnaires `recordingShares.*` de M intégrés ; appliquer MC31-Q-1). Assemblage `c90a02bf` fusionné.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-Q reçu** (revue MC35-Q : levée sous réserves ; relance MC35-Q-1). Assemblage `64b33c0a` fusionné.
+- 2026-10-02T17:24Z : **entrée du passage 25, écrite à cette heure (MC35-Q-1)**. Elle manquait : dans la commande du
+  passage 25, le contrôle « tête de coordination déjà fusionnée » (`git merge-base --is-ancestor`) a échoué (la tête
+  avait avancé à `13bfa7fa`) et, chaîné par `&&`, a empêché l'écriture de cette entrée ; le commit `b112a60` est parti sans
+  elle, et mon compte rendu l'a dite consignée à tort. Résultats du passage 25, relevés à leur heure dans la sortie des
+  commandes (non consignés alors) :
+  - Changement : exemption « non livrées » retirée de `tests/qualite/droits-balayage.spec.ts` (`NON_LIVREES` et son
+    import supprimés) ; toute méthode `UNSUPPORTED` est « autre » et fait échouer le balayage du compte sans attribution.
+  - Balayage rejoué sur `c90a02bf`, 16:27Z (`sh tests/qualite/avec-trousseau.sh droits-balayage`) : « 2 passed (29.0s) ».
+    Compte sans attribution : 276 refusées, 11 non sondées, aucun suspect ; **les 16 `recordingShares.*` : 16 refusées**.
+    Responsable d'Alpha seulement (objets de Beta) : 198 refusées, 47 exécutées, 31 autres, 11 non sondées, aucune fuite,
+    aucune écriture hors Alpha ; **les 16 `recordingShares.*` : 11 refusées, 4 exécutées** (lectures `authorization`,
+    `grants`, `list`, `received`, sur Alpha permis), **1 « autre (VALIDATION) »** (`requestGrant`) ; aucune
+    `UNSUPPORTED` dans les deux balayages.
+  - Avant la poussée de 16:37Z : `npm run typecheck` sans erreur, `npm run verify` vert de 16:27Z à 16:36Z sur `c90a02bf` +
+    travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 569 tests unitaires et d'intégration réussis,
+    34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` à 16:36Z : 0 bloquant, 42 « à examiner ».
+    La fusion de `13bfa7fa` (seul `docs/coordination/LIVRAISONS.md`) a ensuite été poussée sans nouveau `verify`.
+  - Correction de méthode : le contrôle de la tête est désormais fait seul, avant l'écriture, et son échec arrête tout.
+- 2026-10-02T17:34Z : avant poussée : balayage rejoué sur `64b33c0a` (17:24Z) : « 2 passed (14.2s) », mêmes classes
+  (compte sans attribution : 276 refusées, 11 non sondées, les 16 `recordingShares.*` refusées ; responsable d'Alpha :
+  198 refusées, 47 exécutées, 31 autres, 11 non sondées ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) »).
+  `npm run typecheck` sans erreur ; `npm run verify` vert de 17:24Z à 17:33Z sur `64b33c0a` + travaux de Q, HOME, XDG_*,
+  TMPDIR et `npm_config_cache` redirigés (2 585 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis,
+  1 ignoré) ; `check-overlaps --chantier Q` à 17:33Z : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule
+  ensuite : `af86ecda` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
