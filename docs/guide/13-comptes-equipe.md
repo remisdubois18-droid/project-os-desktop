@@ -2,13 +2,13 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `1f3c2ca`) |
+| Fonction | État (source : `STATUS.md`, commit `c90a02b`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), gestionnaires et écrans non codés ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran ni exécuteur de file de K : rien n'est encore échangé entre postes ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
-| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
+| Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
 | Point déménagé à une nouvelle adresse, sortie de ce poste de l’équipe (UC-42, C7 (d) et (e), chantier K) | `STATUS.md` : écrans intégrés au moment C MC30, parcours e2e sur point réel (e2e `sync-move-leave.spec.ts`, poste sans coffre) ; UC-42 reste « en développement » ; **Windows non vérifié** |
 
 ## Mode individuel (par défaut)
@@ -118,7 +118,9 @@ opérations sont refusées tant que vous n’avez pas choisi votre compte dans *
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé. Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
+droits de l’équipe) est testée seulement sur serveur simulé.
+
+Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
 méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
 
