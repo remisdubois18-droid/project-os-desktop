@@ -398,3 +398,35 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `npm run test:e2e` terminé à 14:03Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 14:03Z : 0 bloquant.
   **Limite** : la branche « coffre disponible » n'est pas exercée dans le conteneur ; elle est à prouver à la recette
   Windows. **Reste** : recette Windows.
+- 2026-10-02T15:32Z : **LIV-20261002-1530-P reçu** (lu à 15:32Z ; déclencheur à 15:32:06Z) ; assemblage `1f3c2caf` fusionné.
+  **Fait** : MC33-P-1 — branche « coffre disponible » corrigée et **réellement exercée sous Linux** : aucun changement du
+  produit ; le parcours attribue d'abord à Bob, par l'écran « Membres et rôles » de K (onglet « Attributions »), le rôle
+  « Administrateur » sur tout l'espace avant la sauvegarde qui sert d'état initial au point (sans rôle, le refus par
+  défaut lui cache le point de synchronisation : constaté lors de l'essai), puis, sur le poste qui rejoint, choisit le
+  compte Bob comme le ferait la personne (« Choisir mon compte », « Utiliser ce compte ») avant de lire « poste inscrit ».
+  MC33-P-3 — un observateur des notifications, posé juste avant le clic sur « Rejoindre l'équipe », relève toute
+  notification « Rejoindre une équipe » apparue pendant toute l'attente (même retirée ensuite ; celles déjà affichées
+  au départ, comme le refus 403 précédent, sont exclues) : liste vide exigée dans la branche « coffre disponible », la
+  notification exacte exigée dans l'autre. MC33-P-4 — l'état du coffre est lu dans chaque instance : étape 5 pour la
+  première, `sync.node` (toujours permise, sans compte choisi) pour la seconde, qui attend `registered` ou
+  `unavailable` (fin de la jonction). Avec `POS_P_COFFRE=1`, la seconde instance est lancée par `launchAvecCoffre` de Q
+  (`tests/qualite/aides.ts`, lu seulement) et la branche « coffre disponible » est exigée.
+  **Limite (MC33-P-2)** : le chargeur Electron de Playwright impose `--password-store=basic` ; avec `launch`
+  (`tests/e2e/app.ts`), aucun parcours ne voit de coffre sous Linux, trousseau ou non. La première instance (qui a besoin
+  du processus principal : dialogues, presse-papiers) reste donc « coffre indisponible » sous Linux ; sous Windows, elle
+  verra le coffre (DPAPI) et suivra sa branche « coffre disponible » (étape 5 : texte exact, champ actif), non exercée ici.
+  **Passage « coffre disponible » sous Linux** (poste de test seulement, jamais une dépendance du produit ; `gnome-keyring`,
+  `libsecret-tools` et `dbus` installés sur le conteneur) : dossier temporaire court `/tmp/pos-p-XXXXXX` pour `HOME`,
+  `XDG_*` (dont `XDG_RUNTIME_DIR` en 700), `TMPDIR`, `npm_config_cache` ; `dbus-run-session -- sh <script>` où le
+  script déverrouille un trousseau jetable (`gnome-keyring-daemon --unlock --components=secrets`), crée la collection
+  par `secret-tool store`, puis lance `XDG_CURRENT_DESKTOP=GNOME POS_P_COFFRE=1 node scripts/run-e2e.mjs
+  tests/e2e/team-setup.spec.ts` ; dossier retiré ensuite (même méthode que `tests/qualite/avec-trousseau.sh`, que P ne
+  modifie pas).
+  **Vérifié** : passage avec trousseau : **1 réussi** (branche « coffre disponible » prise : assertion
+  `withVaultLauncher` ; capture `team-setup-04` : « jeton enregistré sur ce poste pour cette adresse », compte Bob) ; un
+  premier essai avait échoué (Bob sans rôle : « Voir le point de synchronisation » refusé), d'où l'attribution ci-dessus ;
+  sans trousseau : 1 réussi (branche « coffre indisponible », inchangée et stricte) ; `npm run check` terminé à 15:42Z :
+  vert (2 538 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 15:48Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 15:48Z : 0 bloquant. Après ces passages, seul le commentaire d'en-tête du parcours a
+  changé : `npm run typecheck` et le parcours rejoués (1 réussi, 15:48Z). Libellés des parcours J et K inchangés.
+  **Reste** : recette Windows.

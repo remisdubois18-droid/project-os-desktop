@@ -172,6 +172,8 @@ const INTEGRATED: Record<string, string> = {
   // protégée par ses empreintes de lecture et de texte ci-dessous) ; tables du partage des transcriptions.
   'recordings.0005_old_excerpts': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
+  // Moment C MC35 (2026-10-02, K) : empreinte épinglée du certificat du point, gardée avec son adresse (O-3).
+  'sync.0009_point_certificate': 'c20c3a56999ef4d8da9dfd8abb8d0973ee789241bc8a1258702fa89076b40e87',
 };
 
 /**
