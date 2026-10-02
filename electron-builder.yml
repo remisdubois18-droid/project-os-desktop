@@ -11,6 +11,9 @@ files:
   - '!dist/**/*.map'
   - package.json
 asar: true
+# Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
+# serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
+publish: null
 win:
   target:
     - target: nsis
