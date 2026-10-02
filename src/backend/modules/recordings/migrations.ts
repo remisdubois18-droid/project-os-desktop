@@ -129,4 +129,56 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0003_author_account',
+    description: 'Enregistrements et transcriptions : compte auteur (ADK9-4) ; anciennes lignes selon la règle prudente de la coordination',
+    up(db) {
+      db.exec(`
+        ALTER TABLE recordings ADD COLUMN created_by_account_id TEXT;
+        ALTER TABLE recording_transcripts ADD COLUMN created_by_account_id TEXT;
+      `);
+      // Anciennes lignes (point (f) de la fiche M, règle prudente de la coordination, choix réversible, à revoir) :
+      // - créée avant le passage en équipe de ce poste (ou poste jamais passé en équipe) → compte dont l'identifiant est
+      //   celui du profil du poste (premier compte au passage en équipe) ;
+      // - créée en mode équipe → compte dont le nom est unique et identique au nom d'auteur, au moment de la migration ;
+      // - sinon `NULL` : « auteur inconnu » (partage impossible ; arrêt et suppression par le responsable seulement).
+      const has = (table: string) => !!db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+      const setting = (key: string) => (has('access_settings') ? (db.get<{ value: string }>('SELECT value FROM access_settings WHERE key = ?', key)?.value ?? null) : null);
+      const enabledAt = setting('enabled_at');
+      const single = (rows: { id: string }[]) => (rows.length === 1 ? rows[0]!.id : null);
+      // Profil du poste : celui du compte choisi au passage en équipe ; poste jamais passé en équipe : profil unique.
+      const profileId = has('access_local_choices') && db.all('SELECT 1 FROM access_local_choices').length
+        ? single(db.all<{ id: string }>('SELECT DISTINCT profile_id AS id FROM access_local_choices'))
+        : has('actors')
+          ? single(db.all<{ id: string }>('SELECT id FROM actors'))
+          : null;
+      const accounts = has('access_accounts') ? db.all<{ id: string; name: string }>('SELECT id, name FROM access_accounts') : [];
+      const byName = (name: string) => {
+        const key = name.trim().toLocaleLowerCase('fr');
+        return single(accounts.filter((a) => a.name.trim().toLocaleLowerCase('fr') === key));
+      };
+      for (const table of ['recordings', 'recording_transcripts']) {
+        for (const r of db.all<{ id: string; created_at: string; created_by: string }>(`SELECT id, created_at, created_by FROM ${table}`)) {
+          const account = enabledAt === null || r.created_at < enabledAt ? profileId : byName(r.created_by);
+          if (account !== null) db.run(`UPDATE ${table} SET created_by_account_id = ? WHERE id = ?`, account, r.id);
+        }
+      }
+    },
+  },
+  {
+    id: 'recordings.0004_excerpts',
+    description: 'Citations des actions extraites d’une transcription, propres au poste dans tous les modes (Q3, ADK9-6)',
+    up(db) {
+      db.exec(`
+        -- Passage de la transcription qui justifie une proposition extraite : jamais dans proposals (répliquée).
+        CREATE TABLE recording_excerpts (
+          proposal_id TEXT PRIMARY KEY,
+          excerpt TEXT NOT NULL,
+          recording_id TEXT REFERENCES recordings(id),
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX recording_excerpts_recording ON recording_excerpts (recording_id);
+      `);
+    },
+  },
 ];

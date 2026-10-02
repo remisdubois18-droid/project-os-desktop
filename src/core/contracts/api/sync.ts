@@ -54,6 +54,11 @@ export interface SyncStatus {
    * `null` si inconnu. Au-delà de 5 min en avance, le point garde les opérations « à envoyer » (revue LK3-2).
    */
   clockOffsetMs: number | null;
+  /**
+   * Identité du point connue sur ce poste (gardée à l'inscription, à la jonction ou au déménagement ; C7 (d), lot K-14
+   * §9.3) : sans elle, un déménagement ne peut être vérifié qu'en lisant l'identité à l'adresse actuelle.
+   */
+  pointIdKnown: boolean;
   /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
   status: ProviderStatus;
   statusLabel: string;
@@ -78,6 +83,12 @@ export interface SyncNode {
   /** Identifiant de nœud, seulement pour `registered` (lu dans le coffre, jamais déduit de l'espace, A3L-2). */
   node: string | null;
   since: string | null;
+  /**
+   * Titulaire du jeton de ce poste (identifiant de compte), `null` hors inscription (lot K-14, K14V-2) : lu par M pour
+   * écrire le compte attendu d'un élément de file ; un élément dont le titulaire a changé (nouveau jeton) est gardé et
+   * présenté, jamais exécuté sous un autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
+   */
+  tokenAccountId?: string | null;
 }
 
 /** États d'une opération du journal de ce poste (voir `src/core/sync/journal.ts`). */
@@ -210,6 +221,12 @@ export const syncParams = {
   /** Nœud de ce poste et état d'inscription (toujours permise, non captée ; K-11 (c)). */
   'sync.node': noParams,
   /**
+   * Remises d'un contenu partagé déposé par ce poste (lot K-14, §9.3) : `present` (le point détient le couple
+   * (empreinte, projet)) et `deliveries` (nombre de remises, `null` si le point ne le dit pas à ce compte : réservé au
+   * déposant ou à un administrateur). Lecture au point, jamais captée.
+   */
+  'sync.contentDeliveries': z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/), projectId: z.string().min(1).max(64) }),
+  /**
    * Inscrit ce poste au point avec le jeton du compte enregistré sur ce poste : le point attribue le nœud, gardé dans le
    * coffre du poste. Réservée au poste d'origine (point vide) ou à un espace obtenu par `sync.join`. Réinscription d'un
    * poste déjà inscrit (nœud lisible) : `confirm: true` exigé, et seulement sous le compte du jeton (revue LK3-9).
@@ -279,6 +296,7 @@ export interface SyncResults {
   'sync.clearToken': SyncStatus;
   'sync.test': SyncTestResult;
   'sync.node': SyncNode;
+  'sync.contentDeliveries': { deliveries: number | null; present: boolean };
   'sync.register': SyncStatus;
   'sync.join': { directory: string; workspaceId: string; seq: number; node: string };
   'sync.syncNow': SyncRunResult;
