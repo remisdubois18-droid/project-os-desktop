@@ -265,7 +265,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         case 'pull': {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
-          return void reply(a.pull(after));
+          return void reply(a.pull(after, account!));
         }
         case 'snapshot':
           return void a.snapshot().then(

@@ -13,7 +13,7 @@ import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '
 import { useToast } from '../../components/toast';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
-import { ReceivedDivergence } from './ReceivedDivergence';
+import { HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -135,6 +135,7 @@ export function SyncPage() {
                 <section className="card" aria-label="Jeton de ce poste">
                   <h2>Jeton de ce poste</h2>
                   <p className="small">{TOKEN_LABELS[s.token]}. Le jeton reste dans le coffre de ce poste : jamais dans l’espace, la sauvegarde, l’export ni l’historique.</p>
+                  <HolderNotice node={s.node} />
                   <FormField label="Jeton" htmlFor={`${id}-token`}>
                     <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
                   </FormField>
