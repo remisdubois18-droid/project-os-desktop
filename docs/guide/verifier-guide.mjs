@@ -3,9 +3,14 @@
 // - chaque lien ou image relatif d'un fichier .md de docs/guide existe ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
-// - le poids total des images reste sous 3 Mo (condition d'intégration MC10-S-3) ;
-// - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné).
+// - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
+//   confirmée par la coordination, MC25-S-2) ;
+// - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné) ;
+// - chaque chapitre, README.md et etats.md citent le même commit de référence de STATUS.md, connu de git, dont le
+//   tableau des états est identique à celui de docs/STATUS.md (MC27-S-2) ; les citations secondaires d'etats.md
+//   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,12 +42,12 @@ for (const image of images) {
 }
 
 const poids = images.reduce((t, f) => t + statSync(join(guide, 'images', f)).size, 0);
-if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mo, au-delà de 3 Mo`);
+if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mio, au-delà de 3 Mio`);
 
 // Tableau des UC : celui dont l'en-tête commence par `entete` ; colonne repérée par le titre `colonne` (MC14-S-1).
 const cellules = (ligne) => ligne.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0000/g, '|'));
-function etatsUc(fichier, entete, colonne) {
-  const lignes = readFileSync(fichier, 'utf8').split('\n');
+function etatsUc(fichier, entete, colonne, texte = readFileSync(fichier, 'utf8')) {
+  const lignes = texte.split('\n');
   const debut = lignes.findIndex((l) => l.startsWith(entete));
   if (debut < 0) {
     erreurs.push(`${fichier} : tableau « ${entete} » introuvable`);
@@ -77,9 +82,65 @@ for (const [uc, etat] of statut) {
 }
 for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : ${uc} absent de STATUS.md`);
 
+// Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
+const formes = [
+  [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, commit `([0-9a-f]{7,40})`\)/g],
+  [/^README\.md$/, /`docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
+  [/^etats\.md$/, /Source : `docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
+];
+// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur.
+const secondaires = [
+  /États recopiés au commit `([0-9a-f]{7,40})`/g,
+  /recopiés depuis `STATUS\.md` \(aujourd’hui à `([0-9a-f]{7,40})`\)/g,
+  /antérieur à l’état vérifié au commit `([0-9a-f]{7,40})`/g,
+];
+const references = new Map();
+for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
+  const forme = formes.find(([fichier]) => fichier.test(nom));
+  if (!forme) continue;
+  const trouvees = [...readFileSync(join(guide, nom), 'utf8').matchAll(forme[1])].map((m) => m[1]);
+  if (trouvees.length === 0) erreurs.push(`${nom} : commit de référence de STATUS.md absent`);
+  if (nom === 'etats.md') {
+    const texte = readFileSync(join(guide, nom), 'utf8');
+    for (const forme2 of secondaires) {
+      const autres = [...texte.matchAll(forme2)].map((m) => m[1]);
+      if (autres.length !== 1) erreurs.push(`etats.md : citation « ${forme2.source} » trouvée ${autres.length} fois au lieu d'une`);
+      trouvees.push(...autres);
+    }
+  }
+  for (const ref of trouvees) references.set(ref, [...(references.get(ref) ?? []), nom]);
+}
+if (references.size > 1) {
+  erreurs.push(`références de STATUS.md différentes : ${[...references].map(([r, f]) => `${r} (${f.join(', ')})`).join(' ; ')}`);
+} else if (references.size === 1) {
+  const [ref] = references.keys();
+  let ancien = null;
+  try {
+    ancien = execFileSync('git', ['show', `${ref}:docs/STATUS.md`], { cwd: racine, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    erreurs.push(`référence ${ref} : commit inconnu de git ou sans docs/STATUS.md`);
+  }
+  // Date de la copie (MC28-S-1) : « au commit `ref` … le AAAA-MM-JJ » dans README.md, égale à la date UTC du commit.
+  const version = /au commit `[0-9a-f]{7,40}`[^]*?, le (\d{4}-\d{2}-\d{2}) ;/.exec(readFileSync(join(guide, 'README.md'), 'utf8'));
+  if (!version) erreurs.push('README.md : date de la copie des états absente');
+  else if (ancien !== null) {
+    const jour = execFileSync('git', ['log', '-1', '--date=format-local:%Y-%m-%d', '--format=%cd', ref], {
+      cwd: racine, encoding: 'utf8', env: { ...process.env, TZ: 'UTC' },
+    }).trim();
+    if (version[1] !== jour) erreurs.push(`README.md : copie datée du ${version[1]}, commit ${ref} du ${jour} (UTC)`);
+  }
+  if (ancien !== null) {
+    const etatsRef = etatsUc(`STATUS.md@${ref}`, '| UC | Intitulé court |', 'État', ancien);
+    const ecarts = [...statut].filter(([uc, etat]) => etatsRef.get(uc) !== etat).map(([uc]) => uc);
+    if (etatsRef.size !== statut.size || ecarts.length) {
+      erreurs.push(`référence ${ref} : états de STATUS.md différents de l'actuel (${ecarts.join(', ') || 'nombre de lignes'})`);
+    }
+  }
+}
+
 if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mo ; ${statut.size} états identiques à STATUS.md).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; référence ${[...references.keys()][0]}).`);
 }

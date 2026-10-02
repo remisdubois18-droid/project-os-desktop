@@ -12,6 +12,11 @@ import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { checkTransition } from '../../../core/domain/workflow';
+import { evaluateRules } from '../../../core/domain/rules';
+import type { FieldValues } from '../../../core/contracts/entities';
+import type { WorkflowDef } from '../../../core/contracts/method';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -26,6 +31,8 @@ import {
   JOURNAL_STATE_LABELS,
   parseHlc,
   CONTENT_ROUTE_PREFIX,
+  CONTENT_GONE_STATUS,
+  POS_DELIVERIES_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
@@ -168,6 +175,16 @@ export class SyncService {
     }
   }
 
+  /** Titulaire du jeton de ce poste, gardé à l'inscription (lot K-14, K14V-2) ; `null` s'il n'est pas connu. */
+  private tokenAccountId(): string | null {
+    try {
+      const v = JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: unknown } | null;
+      return typeof v?.id === 'string' ? v.id : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
@@ -234,6 +251,15 @@ export class SyncService {
     }
   }
 
+  /** Identité du point gardée sur ce poste (inscription, jonction, déménagement ; lot K-14 §9.3, C7 (d)). */
+  private pointIdKnown(): boolean {
+    try {
+      return this.stateGet('point_id') !== null;
+    } catch {
+      return false;
+    }
+  }
+
   /** Décalage de l'horloge du poste sur celle du point, mesuré au dernier envoi (revue LK3-2). */
   private clockOffset(): number | null {
     try {
@@ -269,6 +295,7 @@ export class SyncService {
       token,
       node: this.node(),
       clockOffsetMs: this.clockOffset(),
+      pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
       statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau et droits de l’équipe (C3) ; conflits, créations concurrentes et fichiers non synchronisés (C4, C5)`,
     };
@@ -380,7 +407,7 @@ export class SyncService {
     const key = `${this.isTeam()}|${this.point()?.url ?? ''}`;
     if (this.nodeCache && this.nodeCacheKey === key) return this.nodeCache;
     this.nodeCacheKey = key;
-    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null });
+    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null, tokenAccountId: null });
     let result: SyncNode;
     if (!this.isTeam()) result = none('individual');
     else if (!this.secrets.available()) result = none('unavailable');
@@ -401,7 +428,10 @@ export class SyncService {
         else {
           try {
             const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown };
-            result = typeof v.node === 'string' ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null } : none('unreadable');
+            result =
+              typeof v.node === 'string'
+                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.tokenAccountId() }
+                : none('unreadable');
           } catch {
             result = none('unreadable');
           }
@@ -539,12 +569,18 @@ export class SyncService {
   }
 
   /** Opérations reçues en cours de rejeu : la réception est écrite dans la transaction du rejeu (revue M3-K-2). */
-  private readonly receiving = new Map<string, { seq: number; method: string; accountName: string; refs: Record<string, string> | undefined }>();
+  private readonly receiving = new Map<string, { seq: number; method: string; accountId: string; accountName: string; refs: Record<string, string> | undefined }>();
 
   private receiveInReplay(tx: CaptureTransaction): void {
     if (!tx.operationId) return;
     const r = this.receiving.get(tx.operationId);
-    if (!r || this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
+    if (!r) return;
+    // Objets touchés et compte auteur de l'opération reçue (EC-56, revue EC56-1) : seule source du compte emprunté au
+    // réalignement ; une écriture de réalignement n'est jamais une opération reçue, donc jamais retenue.
+    for (const id of new Set(tx.notices.map((n) => n.entityId))) {
+      this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);
+    }
+    if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
       `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, 'applied', NULL, ?)`,
       tx.operationId,
@@ -595,7 +631,7 @@ export class SyncService {
   }
 
   /** Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. */
-  private async pointRequest(method: 'GET' | 'POST', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
+  private async pointRequest(method: 'GET' | 'POST' | 'HEAD', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
@@ -606,7 +642,7 @@ export class SyncService {
     if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
     // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
-    const idempotent = method === 'GET' || path === '/v1/ops';
+    const idempotent = method === 'GET' || method === 'HEAD' || path === '/v1/ops';
     for (let attempt = 0; ; attempt++) {
       try {
         return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
@@ -905,7 +941,7 @@ export class SyncService {
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
-            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountName: op.accountName, refs: op.refs });
+            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
             let r: ApiResponse;
             try {
               r = this.replay
@@ -1198,7 +1234,7 @@ export class SyncService {
     const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown>; state?: unknown };
     if (prop.kind === 'transition') {
       if (!prop.to_state || prop.to_state === item.state) return;
-      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
+      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${stateLabelOf(this.s, prop.target_item_id, prop.to_state)} ; statut ici : ${stateLabelOf(this.s, prop.target_item_id, item.state)}. Arbitrage à faire sur ce poste.`, {
         kind: 'transition-invalid',
         entityKind: 'item',
         entityId: prop.target_item_id,
@@ -1232,19 +1268,22 @@ export class SyncService {
   /**
    * Écriture de réalignement de ce poste sur le point (« garder celle du point », revue MC12-K-3), quand le compte choisi
    * n'écrit plus dans le projet : rejouée localement **comme la réception**, jamais captée ni envoyée. Contrôle d'accès du
-   * rejeu : compte auteur de la dernière écriture d'un autre compte sur cet objet ; historique : nom du compte qui
-   * arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) » (MC13-K-3). Rend le résultat du rejeu.
+   * rejeu : compte auteur de la dernière **opération reçue du point** qui a touché cet objet (journal de réception, EC-56,
+   * revue EC56-1 : jamais un réalignement antérieur, donc jamais un arbitre sans droit). Historique : auteur distinct
+   * (`actorId`/`actorName`, EC-56), le compte qui arbitre, avec la mention « réalignement sur le point (sans droit
+   * d'écriture) » (MC13-K-3) ; `accountName` garde ce même texte (colonnes d'auteur du contenu inchangées). Limite : un
+   * objet reçu avant la version qui tient ce journal n'a pas d'auteur connu (« prendre acte » reste offert).
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
-    const author = this.s.db.get<{ actor_id: string; actor_name: string | null }>(
-      'SELECT actor_id, actor_name FROM events WHERE entity_id = ? AND actor_id IS NOT NULL AND actor_id <> ? ORDER BY seq DESC LIMIT 1',
+    const author = this.s.db.get<{ account_id: string }>(
+      'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',
       entityId,
       this.s.actor.id,
     );
     if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
-    // Historique (revue MC13-K-3) : l'écriture est nommée au compte qui arbitre, avec la mention du réalignement ; le
-    // compte auteur d'une valeur du point ne sert qu'au contrôle d'accès du rejeu.
-    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)` });
+    const mention = `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)`;
+    // Jamais repris d'une opération reçue : l'auteur inscrit est toujours le compte qui arbitre sur ce poste.
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.account_id, accountName: mention, actorId: this.s.actor.id, actorName: mention });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
@@ -1296,13 +1335,31 @@ export class SyncService {
   }
 
   /**
+   * Remises d'un contenu partagé (lot K-14, §9.3) : `HEAD` du couple (empreinte, projet) au point. Présent : `200` ;
+   * absent, retiré ou non lisible par ce compte : `404` ou `410`, `present: false`. Nombre de remises : en-tête
+   * `x-pos-deliveries` (déposant ou administrateur) ; `null` si le point ne le dit pas.
+   */
+  async contentDeliveries(sha256: string, projectId: string): Promise<{ deliveries: number | null; present: boolean }> {
+    this.requireTeam();
+    const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
+    if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    const n = Number(res.headers.get(POS_DELIVERIES_HEADER));
+    return { deliveries: res.headers.get(POS_DELIVERIES_HEADER) !== null && Number.isInteger(n) && n >= 0 ? n : null, present: true };
+  }
+
+  /**
    * Sortie de ce poste (C7 (e), ADR-K10) : le point détache le nœud (s'il répond), puis nœud, jeton et adresse sont
    * effacés ici ; les opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues.
    */
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    let told = 'aucun nœud à détacher';
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point.
+    let told =
+      node.state === 'unavailable' || node.state === 'unreadable'
+        ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
+        : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
@@ -1613,6 +1670,47 @@ export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
 
 /** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
 const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
+
+/** Workflow de l'objet (méthode de son projet sur ce poste), ou `null`. */
+function itemWorkflow(session: WorkspaceSession, itemId: string): { workflow: WorkflowDef; typeKey: string } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const workflow = findWorkflow(session.projects.methodOf(session.projects.get(row.project_id)), row.type_key);
+    return workflow ? { workflow, typeKey: row.type_key } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Libellé d'un statut d'objet (workflow de sa méthode), sinon sa clé (revue MC20-K-3 : messages lisibles). */
+export function stateLabelOf(session: WorkspaceSession, itemId: string, key: string): string {
+  return itemWorkflow(session, itemId)?.workflow.states.find((st) => st.key === key)?.label ?? key;
+}
+
+/**
+ * Passage du statut du point au statut visé, évalué sur ce poste comme le point le ferait (revues MC20-K-3, MC21-K-3) :
+ * workflow de l'objet (transition prévue **et** ses conditions sur les valeurs actuelles de l'objet) et règles du type.
+ * `allowed` faux : raisons des faits ; le commentaire exigé n'empêche pas (il est joint à l'envoi). `null` : inconnu.
+ */
+export function passageCheck(session: WorkspaceSession, itemId: string, from: string, to: string): { allowed: boolean; reasons: string[]; commentRequired: boolean } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string; title: string; fields: string }>('SELECT project_id, type_key, title, fields FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const def = session.projects.methodOf(session.projects.get(row.project_id));
+    const type = findType(def, row.type_key);
+    const workflow = findWorkflow(def, row.type_key);
+    if (!type || !workflow) return null;
+    const fields = JSON.parse(row.fields) as FieldValues;
+    const check = checkTransition(workflow, { title: row.title, state: from, fields }, to, type.fields, row.type_key);
+    if (!check.allowed) return { allowed: false, reasons: check.reasons, commentRequired: false };
+    const rules = evaluateRules(type, { title: row.title, state: to, fields }).errors;
+    if (rules.length) return { allowed: false, reasons: rules.map((e) => e.message), commentRequired: false };
+    return { allowed: true, reasons: [], commentRequired: check.commentRequired };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Réponse du point lue (revue MC17-K-3) : une réponse illisible (JSON invalide, ou conflit d'une sorte connue mais mal

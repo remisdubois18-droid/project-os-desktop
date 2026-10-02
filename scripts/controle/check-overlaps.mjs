@@ -40,7 +40,8 @@ function parseArgs(argv) {
     const a = argv[i];
     const value = () => {
       const v = argv[++i];
-      if (v === undefined) throw new Error(`Valeur manquante après ${a}.`);
+      // Valeur vide refusée : elle était prise pour l'option absente (`--chantier ""` élargissait le contrôle, MC24-COORD-2).
+      if (v === undefined || v.trim() === '') throw new Error(`Valeur manquante après ${a}.`);
       return v;
     };
     if (a === '--chantier') opts.scope = value();
@@ -133,6 +134,13 @@ export function run(argv) {
   }
   const registry = parseRegistry(registryText);
   incomplete.push(...registry.errors);
+  // `--chantier l` vaut `--chantier L` ; une lettre inconnue est refusée, jamais un contrôle vide en silence (MC23-L-2).
+  if (opts.scope) {
+    const known = registry.chantiers.map((c) => c.id);
+    const id = known.find((k) => k.toLowerCase() === opts.scope.toLowerCase());
+    if (!id) throw new Error(`Chantier inconnu : ${opts.scope} (chantiers du registre : ${known.join(', ')}).`);
+    opts.scope = id;
+  }
 
   const gitOk = opts.git && git(root, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
   if (!opts.git && !opts.static) incomplete.push('contrôles de branches non exécutés (--sans-git)');

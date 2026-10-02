@@ -21,10 +21,15 @@ const statut = async (p: Page, projectId: string, id: string) => (await api<Prop
 
 const ouverts = async (p: Page) => (await api<Conflict[]>(p, 'sync.conflicts', {})).filter((c) => c.state === 'open');
 
-/** Arbitre par l'écran chaque conflit ouvert de `p` avec le bouton `choix` ; rend le nombre de cartes arbitrées. */
-async function arbitrerTout(p: Page, choix: string): Promise<number> {
+/**
+ * Arbitre par l'écran chaque conflit ouvert de `p` avec le bouton `choix` ; rend le nombre de cartes arbitrées.
+ * `attendu` (nombre de conflits ouverts lu par l'API) : l'écran doit d'abord afficher ce nombre de cartes, sinon le
+ * comptage, qui n'attend pas, pouvait lire 0 avant l'affichage et ne rien arbitrer (MC28-Q-1).
+ */
+async function arbitrerTout(p: Page, choix: string, attendu: number): Promise<number> {
   await nav(p).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
   const cartes = p.getByTestId('sync-conflict');
+  await expect(cartes).toHaveCount(attendu);
   let n = 0;
   while ((await cartes.count()) > 0) {
     const avant = await cartes.count();
@@ -64,7 +69,7 @@ test('proposition acceptée sur A pendant une modification locale sur B : confli
     expect(open).toHaveLength(1);
     for (const c of open) expect(c.fields).toEqual([expect.objectContaining({ key: 'title', mine: 'Titre local de Lou', theirs: 'Titre proposé par Lou' })]);
     // Arbitrage par l'écran de chaque carte : « Garder celle du point » ; convergence, plus de conflit ouvert.
-    expect(await arbitrerTout(pb, 'Garder celle du point')).toBe(open.length);
+    expect(await arbitrerTout(pb, 'Garder celle du point', open.length)).toBe(open.length);
     await sync(pb);
     await sync(pa);
     expect((await api<Item>(pb, 'items.get', { id: x.id })).title).toBe('Titre proposé par Lou');
@@ -117,8 +122,11 @@ test('QA-07 garde : proposition acceptée sur A : son état sur B rejoint celui 
   test.setTimeout(300_000);
   await equipeDeuxPostes({}, async (e) => {
     const { pa, pb, project } = e;
-    const { prop } = await acceptationApresModificationLocale(e);
-    await arbitrerTout(pb, 'Garder celle du point');
+    const { prop, runB } = await acceptationApresModificationLocale(e);
+    expect(runB).toMatchObject({ ok: true, refused: 1 });
+    // Un seul conflit (titre) attendu sur B, arbitré par l'écran ; le nombre arbitré est vérifié (MC28-Q-1).
+    expect(await ouverts(pb)).toHaveLength(1);
+    expect(await arbitrerTout(pb, 'Garder celle du point', 1)).toBe(1);
     await sync(pb);
     await sync(pa);
     const etat = { a: await statut(pa, project.id, prop.id), b: await statut(pb, project.id, prop.id), divergences: (await api<{ divergences: unknown[] }>(pb, 'sync.journal', {})).divergences };
@@ -371,7 +379,7 @@ test('QA-12a garde : transition devenue impossible au point : l’état de X con
   await equipeDeuxPostes({ methode: { key: 'qualite.tb', version: '1.0.0', definition: methodeTb('1.0.0') } }, async (e) => {
     const etat = await transitionDevenueImpossible(e);
     // Texte exact de l'écart (MC19-Q-2) : chaque compte rendu suivant de B le dit, tant que X diffère du point.
-    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/1 objet\(s\) au statut différent de celui du point \(conflit pris en acte, statut non réalignable ici\)\./);
+    if (etat.etatB !== etat.etatA) for (const m of etat.messages.slice(1)) expect(m).toMatch(/\b1 objet\(s\) au statut différent de celui du point \(conflit pris en acte, statut non réalignable ici\)[.,]/); // nombre borné (MC21-Q-1), partie suivie de « . » ou « , » (MC21-Q-2)
   });
 });
 
