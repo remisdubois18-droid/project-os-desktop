@@ -1089,7 +1089,9 @@ export class SyncService {
             let r: ApiResponse;
             try {
               r = this.replay
-                ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
+                ? // Opération acceptée au point : « le point fait foi » (MC34-M-3) ; les modules n'y refont pas les contrôles de
+                  // l'état local (`callInfo().replaySource === 'received'`).
+                  await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' })
                 : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
               // Réalignement (C4, ADR-K9) : l'état du point fait foi. Une opération reçue que ce poste ne peut pas appliquer
               // à cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la
@@ -1236,7 +1238,7 @@ export class SyncService {
       if (!q || (q.kind !== 'update' && q.kind !== 'transition') || typeof q.itemId !== 'string') return first;
       const item = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', q.itemId);
       if (!item || item.deleted_at || item.rev === q.baseRev) return first;
-      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
     }
     // Acceptation reçue d'une proposition périmée ici (objet modifié sur ce poste depuis la réception de la proposition) :
     // jamais un échec silencieux (revue MC13-K-2) ; les clés dont la valeur ici diffère de celle du point sont présentées.
@@ -1249,7 +1251,7 @@ export class SyncService {
     let rev = local.rev;
     if (local.deleted_at && op.method !== 'items.delete' && op.method !== 'items.restore') {
       // Supprimé ici seulement (suppression de ce poste non retenue par le point) : restauré localement d'abord.
-      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at });
+      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
       if (!restored.ok) return first;
       rev = this.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', p.id)!.rev;
     }
@@ -1259,7 +1261,7 @@ export class SyncService {
     if (op.method === 'items.transition' && this.s.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', p.id)?.state === to) {
       return { ok: true, data: null } as ApiResponse;
     }
-    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
   }
 
   /**
@@ -1314,7 +1316,7 @@ export class SyncService {
     };
     if (point === 'accepted' && previous === 'rejected') {
       this.s.proposals.resetReplicatedDecision({ id: prop.id, pointOperationId: op.id, decidedBy: { accountId: op.accountId, name: op.accountName }, at: op.at });
-      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
       if (again.ok) {
         decision();
         return again;
@@ -1427,7 +1429,7 @@ export class SyncService {
     if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
     const mention = `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)`;
     // Jamais repris d'une opération reçue : l'auteur inscrit est toujours le compte qui arbitre sur ce poste.
-    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.account_id, accountName: mention, actorId: this.s.actor.id, actorName: mention });
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.account_id, accountName: mention, actorId: this.s.actor.id, actorName: mention, source: 'received' });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */

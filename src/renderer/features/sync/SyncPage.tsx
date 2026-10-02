@@ -13,6 +13,7 @@ import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '
 import { useToast } from '../../components/toast';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
+import { ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -232,6 +233,7 @@ export function SyncPage() {
                 <h2>Journal de ce poste</h2>
                 {journal.data && (
                   <>
+                    <ReceivedDivergence failed={journal.data.received.failed} />
                     <p className="small muted">
                       {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
                       {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
