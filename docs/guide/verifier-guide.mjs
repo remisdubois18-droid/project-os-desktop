@@ -11,8 +11,9 @@
 //   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2) ;
 // - dans un chapitre, chaque citation « … » d'un bloc (ligne de tableau ou paragraphe) qui nomme `STATUS.md` se
 //   retrouve dans la ligne de STATUS.md du dernier UC cité avant elle dans le bloc (le premier du bloc sinon ; tout
-//   STATUS.md si aucun) ; « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et
-//   non fermée est signalée (MC33-S-4, MC34-S-1).
+//   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC ;
+//   « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et non fermée est
+//   signalée (MC33-S-4, MC34-S-1, MC35-S-1).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -123,7 +124,7 @@ for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
       if (courant.length) blocs.push(courant.join(' '));
       courant = [];
       blocs.push(ligne);
-    } else if (!ligne.trim()) {
+    } else if (!ligne.replace(/^>\s?/, '').trim()) {
       if (courant.length) blocs.push(courant.join(' '));
       courant = [];
     } else courant.push(ligne.replace(/^>\s?/, ''));
@@ -134,13 +135,16 @@ for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
     for (const { texte, position } of citations(bloc, nom)) {
       const avant = [...bloc.slice(0, position).matchAll(/UC-\d+/g)].pop()?.[0] ?? /UC-\d+/.exec(bloc)?.[0];
       const ligneUc = avant && lignesUc.has(avant);
-      const source = ligneUc ? lignesUc.get(avant) : norme(texteStatut);
+      // Citation courte (deux mots au plus) : cherchée dans la seule cellule « État » de l'UC, car un mot isolé se
+      // retrouve presque toujours dans une longue ligne (MC35-S-1 : « intégré » → « vérifié » doit être vu).
+      const courte = norme(texte).split(' ').length <= 2;
+      const source = ligneUc ? (courte ? norme(statut.get(avant) ?? '') : lignesUc.get(avant)) : norme(texteStatut);
       nbCitations++;
       let depuis = 0;
       for (const morceau of norme(texte).split(/\s*…\s*/).filter(Boolean)) {
         const k = trouve(source, morceau, depuis);
         if (k < 0) {
-          erreurs.push(`${nom} : citation de STATUS.md absente de ${ligneUc ? `la ligne ${avant}` : 'STATUS.md'} : « ${morceau} »`);
+          erreurs.push(`${nom} : citation de STATUS.md absente de ${ligneUc ? (courte ? `l'état de ${avant}` : `la ligne ${avant}`) : 'STATUS.md'} : « ${morceau} »`);
           break;
         }
         depuis = k + morceau.length;
