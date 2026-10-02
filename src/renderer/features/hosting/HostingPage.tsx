@@ -33,8 +33,8 @@ function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }
     <section className="card banner banner-warning" aria-label="Jeton d’amorçage du point">
       <h2>Jeton d’amorçage du point</h2>
       <p>
-        Affiché <strong>une seule fois</strong> : notez-le en lieu sûr. Il sert au premier administrateur pour émettre les jetons des comptes (section « Point de
-        synchronisation de l’équipe »). Il reste dans le coffre de ce poste pour relancer le point (en mémoire seulement si le coffre ne peut pas chiffrer) ; jamais dans l’espace, la sauvegarde ni l’historique.
+        Affiché <strong>une seule fois</strong> : notez-le en lieu sûr. Il sert au premier administrateur pour émettre les jetons des comptes (section « Mise en
+        place de l’équipe », étape 4 « Jetons des comptes »). Il reste dans le coffre de ce poste pour relancer le point (en mémoire seulement si le coffre ne peut pas chiffrer) ; jamais dans l’espace, la sauvegarde ni l’historique.
       </p>
       {/* Aucun bouton de copie : le presse-papiers est refusé par le shell (MC12-O-4, même choix que P-8) ; le jeton se
           sélectionne entièrement au focus. */}
