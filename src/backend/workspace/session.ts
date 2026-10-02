@@ -60,6 +60,12 @@ export interface SessionCallInfo {
   method: string | null;
   depth: number;
   replayed: boolean;
+  /**
+   * Source du rejeu en cours (`ReplayRequest.source`, K14L-4) : `'point'` (le point rejoue : son horloge fait foi),
+   * `'received'` (un poste rejoue une opération reçue du point, déjà acceptée) ; `null` hors rejeu ou si la source n'est
+   * pas dite (le module applique alors la règle la plus stricte, celle du point).
+   */
+  replaySource: 'point' | 'received' | null;
   service: ServiceOperation | null;
 }
 
@@ -116,6 +122,15 @@ export class WorkspaceSession {
   }
 
   /**
+   * Heure de l'horloge de ce processus (poste ou point), **jamais** l'heure d'origine d'un rejeu (lot K-14, K14L-4) :
+   * pour une échéance comparée à l'heure locale (`recordingShares.retire` : à l'origine et au point). Les écritures
+   * gardent `now()`.
+   */
+  clockNow(): string {
+    return this.clock().toISOString();
+  }
+
+  /**
    * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
    * (ou le profil du poste en mode individuel). Il décide des droits et nomme les colonnes d'auteur du contenu ;
    * l'historique peut nommer un auteur distinct pendant un rejeu (`historyActor`, EC-56). Propre à chaque appel : un
@@ -149,6 +164,7 @@ export class WorkspaceSession {
       method: op?.method ?? null,
       depth: op ? frame!.depth : 0,
       replayed: !!op?.replay,
+      replaySource: op?.replay?.source ?? null,
       service: frame?.service ?? null,
     };
   }

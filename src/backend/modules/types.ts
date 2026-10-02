@@ -190,7 +190,20 @@ export interface ReplayRequest {
    */
   actorId?: string;
   actorName?: string;
+  /**
+   * Source du rejeu (lot K-14, K14L-4), posée par K dans ses appels de rejeu : `'point'` (rejeu par le point, qui fait
+   * foi : horloge du point) ; `'received'` (rejeu, sur un poste, d'une opération reçue du point, déjà acceptée par lui).
+   * Exposée aux modules par `session.callInfo().replaySource` (`null` hors rejeu ou si elle n'est pas dite). Toute autre
+   * valeur : rejeu refusé (`VALIDATION`, rien n'est écrit). Sert aux contrôles qu'un poste ne refait pas sur une opération
+   * déjà acceptée par le point (échéance de `recordingShares.retire`, contrôlée à l'origine et au point seulement) ;
+   * jamais un droit : le contrôle d'accès est le même quelle que soit la source.
+   */
+  source?: ReplaySource;
 }
+
+/** Sources d'un rejeu (`ReplayRequest.source`, K14L-4). */
+export const REPLAY_SOURCES = ['point', 'received'] as const;
+export type ReplaySource = (typeof REPLAY_SOURCES)[number];
 
 /** Accès du module `sync` à la capture et au rejeu. */
 export interface CapturePort {
@@ -236,8 +249,12 @@ export interface ReplicationDeclaration {
    * (déclencheurs levés puis recréés dans la même transaction de la seule copie de préparation) ; l'historique du poste
    * d'origine n'est jamais modifié. Le **nombre et la plage** des numéros retirés sont gardés **sans contenu** et lus par
    * le contrôle d'intégrité du journal (`backup.auditIntegrity`), qui dit « lignes propres au poste d'origine retirées
-   * (R-35, Q3) » au lieu d'une lacune. Ils ne vont jamais dans une table répliquée (`workspace_meta` l'est : la
-   * concordance différerait de celle du poste d'origine) ; emplacement fixé par K avec la coordination avant le code.
+   * (R-35, Q3) » au lieu d'une lacune. **Un seul responsable, K** (K14L-2) : ils sont gardés dans une table de K
+   * **reproduite** (déclarée dans `reproducedTables`, comme `events`), cumulative, **ni répliquée** (`workspace_meta`
+   * l'est : la concordance du poste d'origine différerait) **ni propre au poste** (`removeStationData` la viderait à
+   * chaque `sync.join` : le poste qui rejoint perdrait le relevé du point et verrait des lacunes) ; lus par une fonction
+   * exportée par K, que `src/backend/modules/backup/audit.ts` (coordination) appelle. K traite aussi ces genres comme des
+   * événements propres au poste partout où l'historique est comparé (K14L-16).
    */
   stationEventKinds?: readonly string[];
   /** Contenu partagé hors du journal des opérations (ADR-K8 (b3), lot K-14) ; lu génériquement par `sync` et le point. */
@@ -260,6 +277,9 @@ export interface ReplicationDeclaration {
  * déclaration (K14-3). Sur le poste, les deux usages restent séparés : un fichier géré a son contenu dans
  * `CONTENTS_DIR` (contenu de l'espace) ; un contenu partagé n'y est jamais rangé (table `contentTable`, propre au poste,
  * hors de l'état initial). Une même table n'est jamais à la fois `sharesTable` et une table de `managedFiles`.
+ * `CONTENTS_DIR` part avec l'état initial (il est sous `files/`) : seuls des contenus désignés par une table
+ * `managedFiles` y sont rangés, et la préparation de l'état initial (K) retire de la copie tout contenu non désigné
+ * (K14L-13).
  */
 
 /** Fichiers gérés d'une table répliquée (C5) ; noms de table et de colonnes : identifiants SQL simples. */
@@ -296,13 +316,19 @@ export interface SharedContentDeclaration {
    * poste, écrite par le module **seulement dans ses gestionnaires captés** (jamais hors d'un appel). Colonnes imposées,
    * lues par `sync` et le point : `id`, `project_id`, `kind`, `author_account_id`, `sha256`, `size`, `state`
    * (`SHARED_CONTENT_STATES`), `state_at`, `state_by_account_id`, `retention_due_at` (ISO 8601 UTC ou `NULL`),
-   * `retention_auto` (0/1). Autres colonnes au choix du module, sans texte ni titre de réunion.
+   * `retention_auto` (0/1). Autres colonnes au choix du module, sans texte ni titre de réunion (aucun nom de colonne
+   * qui corresponde à `/title|text|excerpt|transcript|summary/`, contrôlé par le test de contrat, K14L-5).
    * Lecture de l'état (K14-1) : le poste lit d'abord l'état de la ligne répliquée, reçue avant tout `HEAD` du même
-   * cycle ; le point répond `410` (`share_stopped`, `share_purged`, codes de K) d'après cette table, **après** la
-   * décision de lecture (un compte qui ne lit pas le projet reçoit toujours `404`). Un `404` sur une copie détenue ne la
-   * retire que si la ligne est encore `active` **et** que le compte ne lit plus le projet d'après l'état d'accès
-   * répliqué de ce poste ; s'il le lit encore, le `404` veut dire « contenu absent du point » : copie gardée, signalée,
-   * nouveau dépôt demandé à l'origine. Un `404` sur une copie non détenue (`pending`) est un nouvel essai, sans annonce.
+   * cycle ; le point répond `410` d'après cette table, **après** la décision de lecture (un compte qui ne lit pas le
+   * projet reçoit toujours `404`), et **seulement si aucune ligne `active` ne désigne le couple (empreinte, projet)**
+   * demandé (K14L-8 : la route est adressée par empreinte, pas par partage) ; code d'après l'état : `stopped` et
+   * `consent_withdrawn` → `share_stopped`, `purged` et `retired` → `share_purged` (codes de K, comme
+   * `SHARED_CONTENT_STATE_EFFECTS`) ; le poste décide d'abord d'après sa ligne répliquée, le code ne fait que confirmer.
+   * Un `404` sur une copie détenue ne la retire que si la ligne est encore `active` **et** que le compte ne lit plus le
+   * projet d'après l'état d'accès répliqué de ce poste ; s'il le lit encore, le `404` veut dire « contenu absent du
+   * point » : copie gardée et signalée ; l'origine, qui contrôle elle-même la présence de ses lignes `published` au
+   * point, dépose de nouveau (seul « canal » vers l'origine). Un `404` sur une copie non détenue (`pending`) est un
+   * nouvel essai, sans annonce, puis annoncé après le délai fixé par K.
    */
   sharesTable: string;
   /**
@@ -319,21 +345,25 @@ export interface SharedContentDeclaration {
    * (`'published'` | `'received'`), `account_id` (titulaire du jeton qui a reçu, ou auteur), `project_id`, `kind`,
    * `sha256`, `size`, `content` (octets du contenu, `NULL` tant que l'état est `pending`), `state`
    * (`SHARED_COPY_STATES`), `received_at`, `notice` (annonce présentée, ou `NULL`). **Écrivains** (K14-7) : lignes
-   * `'published'` écrites par le module dans la transaction de `publish`, supprimées par le module (arrêt, purge,
-   * conservation de l'origine), jamais modifiées par `sync`, qui les lit pour le dépôt (état du dépôt tenu par K hors de
-   * cette table) ; lignes `'received'` écrites, changées et supprimées par `sync` seul, lues par le module.
+   * `'published'` écrites par le module dans la transaction de `publish` (`account_id` = auteur, `state = 'held'`,
+   * `received_at` et `notice` à `NULL` ; K14L-15), supprimées par le module (arrêt, purge, conservation de l'origine),
+   * jamais modifiées par `sync`, qui les lit pour le dépôt (état du dépôt tenu par K hors de cette table) ; lignes
+   * `'received'` écrites, changées et supprimées par `sync` seul, lues par le module.
    */
   contentTable: string;
   /**
    * File **propre au poste** (dans `stationTables`) des appels nés hors d'un appel (conservation à l'ouverture, retrait
-   * d'accord…) : colonnes `id`, `method`, `params`, `created_at` ; `account_id` et `account_name` : information
-   * seulement. **Le module écrit** la file (ajout dans la transaction de l'écriture locale ; retrait de l'élément dans la
-   * transaction de l'appel qui l'exécute) ; **`sync` l'exécute** (K14-8) : chaque élément est un **appel de premier
-   * niveau** par le dispatcher (schémas de l'API, contrôle d'accès, capture), hors de toute opération en cours, sous le
-   * compte titulaire du jeton (si le compte choisi sur le poste n'est pas ce titulaire, l'élément est gardé et
-   * présenté) ; une méthode absente de `outboxMethods`, un refus ou une erreur : élément gardé et présenté, jamais envoyé
-   * ni perdu. Le module n'écrit jamais une table répliquée hors d'un appel ; une méthode « file seulement » est refusée
-   * en appel direct (son gestionnaire, à l'origine, exige l'élément de file correspondant).
+   * d'accord…) : colonnes `id`, `method`, `params`, `created_at`, `account_id` (**compte attendu** pour l'exécution :
+   * titulaire du jeton du poste au moment de l'ajout, K14L-3) et `account_name` (information). **Le module écrit** la
+   * file (ajout dans la transaction de l'écriture locale ; retrait de l'élément dans la transaction de l'appel qui
+   * l'exécute) ; **`sync` l'exécute** (K14-8) : chaque élément est un **appel de premier niveau** par le dispatcher
+   * (schémas de l'API, contrôle d'accès, capture), hors de toute opération en cours, sous le compte attendu, qui doit
+   * être le compte choisi et le titulaire du jeton (sinon l'élément est gardé et présenté) ; une méthode absente de
+   * `outboxMethods`, un refus ou une erreur : élément gardé et présenté, jamais envoyé ni perdu ; le dernier essai et le
+   * dernier refus sont tenus par K **hors de la file**, dans ses propres tables (K14L-15). Le module n'écrit jamais une
+   * table répliquée hors d'un appel. Une méthode « file seulement » est refusée en appel direct : son gestionnaire, à
+   * l'origine, exige un élément qui correspond (`outboxCallMatches`, compte compris) ; reste de risque : le même compte
+   * qui reproduit l'élément l'exécute plus tôt, sans aucun droit nouveau.
    */
   outboxTable: string;
   /** Méthodes admises dans la file (chacune captée et déclarée dans `methods`). */
@@ -350,7 +380,10 @@ export interface FilesPort {
    * Copie le fichier `absolutePath` (lu sur ce poste) dans le magasin de l'espace et rend sa référence (`fileName` : nom
    * du fichier lu). Sans effet si le contenu y est déjà. `VALIDATION` au-delà de `maxBytes` (rien n'est copié) ;
    * `NOT_FOUND` si le fichier est absent. Le dépôt n'est **pas** une opération : il précède l'appel capturable qui
-   * porte la référence, jamais le chemin.
+   * porte la référence, jamais le chemin. Parcours (K14L-12) : **deux appels de premier niveau** (dépôt non capté, puis
+   * appel capturable qui porte la référence) ou, dans un même gestionnaire, appel capturable lancé par
+   * `session.outsideOperation(() => ctx.app.call(…))` ; jamais par un simple appel imbriqué, qui appartiendrait à
+   * l'opération du dépôt, non captée sans le dire.
    */
   stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
   /** Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille). */
@@ -358,7 +391,9 @@ export interface FilesPort {
   /**
    * Écrit le contenu de `ref` à `relativePath` (relatif au dossier de l'espace, sous `files/`, séparateurs `/`, jamais
    * sous `CONTENTS_DIR` ni sous un dossier `stationFileDirs`) par une copie atomique, empreinte vérifiée ; `readOnly` :
-   * fichier en lecture seule. Contenu absent du magasin : `NOT_FOUND` — pendant un rejeu, `sync` en fait une réponse
+   * fichier en lecture seule. `ref.fileName` n'est **jamais** un segment de chemin (K14L-6) : le module choisit
+   * `relativePath` (noms portables, `portableFileName`) ; K refuse un segment non portable (`isPortableSegment`) et
+   * normalise avant toute décision (`isUnderContentsDir`, K14L-7). Contenu absent du magasin : `NOT_FOUND` — pendant un rejeu, `sync` en fait une réponse
    * transitoire (`retry`), jamais un échec silencieux.
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;

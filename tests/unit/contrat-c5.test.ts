@@ -15,6 +15,7 @@ import {
   fileRefSchema,
   fileRefsOf,
   isFileRef,
+  isSafeFileRefName,
   localPathKeys,
   matchesMethodPattern,
   type FileRef,
@@ -62,6 +63,19 @@ describe('C5 : référence de fichier capturable', () => {
     for (const b of bad) expect(fileRefSchema.safeParse(b).success, JSON.stringify(b)).toBe(false);
     expect(isFileRef(REF)).toBe(true);
     expect(isFileRef({ ...REF, size: -1 })).toBe(false);
+  });
+
+  it('nom affiché venu d’un autre poste (K14L-6) : portable, sans caractère interdit, de contrôle ni de sens d’écriture', () => {
+    for (const n of ['compte-rendu.docx', 'Réunion du 2 octobre (v2).pdf', 'CONSOLE.txt', 'nul-x.txt', '.contents', 'a b.txt', 'été_2026.odt'])
+      expect(isSafeFileRefName(n), n).toBe(true);
+    const refused = [
+      'CON', 'con', 'nul.txt', 'COM1.tar.gz', 'lpt¹', 'conin$', 'aux .txt',
+      'a:b.docx', 'x.docx:flux', 'q?.txt', 'a*b', '<x>', 'a|b', '"x"', 'a/b', 'a\\b',
+      'fin.', 'fin ', ' debut', '.', '..', '',
+      'a\u0001b', 'a\u007fb', 'a\u202eb.exe', 'facture\u202Efdp.exe', 'a\u2066b', 'a\u2069b', 'a\u200eb', 'a\u200fb', 'a\u061cb',
+    ];
+    for (const n of refused) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    for (const n of refused) expect(fileRefSchema.safeParse({ ...REF, fileName: n }).success, JSON.stringify(n)).toBe(false);
   });
 
   it('fileRefsOf : premier niveau seulement, références et listes, valeurs non conformes écartées', () => {
@@ -191,10 +205,32 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
   it('valeur, nom de premier niveau et chemins sous le magasin, sans la casse', () => {
     expect(CONTENTS_DIR).toBe('files/.contents');
     expect(CONTENTS_DIR_NAME).toBe('.contents');
-    for (const n of ['.contents', '.Contents', '.CONTENTS', ' .contents ']) expect(isReservedFilesEntry(n), n).toBe(true);
-    for (const n of ['contents', 'recordings', '.content', '.contents2', '']) expect(isReservedFilesEntry(n), n).toBe(false);
-    for (const p of ['files/.contents', 'files/.contents/ab/' + SHA, 'files\\.Contents\\x', './files//.contents/x']) expect(isUnderContentsDir(p), p).toBe(true);
-    for (const p of ['files/contents/x', 'files/recordings/.contents', '.contents/x', 'files', 'autre/.contents/x']) expect(isUnderContentsDir(p), p).toBe(false);
+    for (const n of ['.contents', '.Contents', '.CONTENTS', ' .contents ', '.contents.', '.contents...', '.contents::$DATA', '.contents:flux', '.Contents. . ']) expect(isReservedFilesEntry(n), n).toBe(true);
+    for (const n of ['contents', 'recordings', '.content', '.contents2', '', '..', '.', 'x.contents', '.contents_old']) expect(isReservedFilesEntry(n), n).toBe(false);
+    for (const p of [
+      'files/.contents',
+      'files/.contents/ab/' + SHA,
+      'files\\.Contents\\x',
+      './files//.contents/x',
+      // Alias de Windows et chemins non normalisés (K14L-7).
+      'files/sous/../.contents/x',
+      'files/.contents./x',
+      'files./.contents/x',
+      'FILES /.contents /x',
+      'files/.contents::$DATA/x',
+      'files/./sous/./../.contents',
+      'files/.../.contents/x',
+    ]) expect(isUnderContentsDir(p), p).toBe(true);
+    for (const p of [
+      'files/contents/x',
+      'files/recordings/.contents',
+      '.contents/x',
+      'files',
+      'autre/.contents/x',
+      'files/.contents/../recordings/x',
+      '../files/.contents/x',
+      'files/../../files/.contents/x',
+    ]) expect(isUnderContentsDir(p), p).toBe(false);
     expect(workspacePaths('/espace').contents).toBe(join('/espace', 'files', '.contents'));
   });
 });
@@ -202,6 +238,8 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
 /* ------------------------------------------------------------------ Déclarations de réplication de tous les modules */
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** Colonnes qui porteraient un titre ou du texte, refusées dans la table répliquée des partages (K14-12, K14L-5). */
+const SHARES_TEXT_COLUMN = /title|text|excerpt|transcript|summary/i;
 const SHARES_COLUMNS = ['id', 'project_id', 'kind', 'author_account_id', 'sha256', 'size', 'state', 'state_at', 'state_by_account_id', 'retention_due_at', 'retention_auto'];
 const CONTENT_COLUMNS = ['share_id', 'direction', 'account_id', 'project_id', 'kind', 'sha256', 'size', 'content', 'state', 'received_at', 'notice'];
 const OUTBOX_COLUMNS = ['id', 'method', 'params', 'created_at', 'account_id', 'account_name'];
@@ -247,6 +285,7 @@ function declarationIssues(modules: readonly BackendModule[], columns: Map<strin
     if (!replicated.has(s.sharesTable)) issues.push(`${m.id} : sharesTable « ${s.sharesTable} » hors de replicatedTables`);
     if (managedTables.has(s.sharesTable)) issues.push(`${m.id} : « ${s.sharesTable} » à la fois sharesTable et managedFiles`);
     for (const t of [s.contentTable, s.outboxTable]) if (!station.has(t)) issues.push(`${m.id} : « ${t} » hors de stationTables`);
+    for (const c of columns.get(s.sharesTable) ?? []) if (SHARES_TEXT_COLUMN.test(c)) issues.push(`${m.id} : colonne de texte « ${c} » dans « ${s.sharesTable} »`);
     for (const [t, wanted] of [[s.sharesTable, SHARES_COLUMNS], [s.contentTable, CONTENT_COLUMNS], [s.outboxTable, OUTBOX_COLUMNS]] as const) {
       for (const c of missing(t, wanted)) issues.push(`${m.id} : colonne imposée « ${c} » absente de « ${t} »`);
     }
@@ -275,7 +314,7 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
 
   it('le garde-fou voit les déclarations fautives (témoins)', () => {
     const columns = new Map<string, string[]>([
-      ['parts', SHARES_COLUMNS],
+      ['parts', [...SHARES_COLUMNS, 'meeting_title', 'transcript_text']],
       ['contenus', CONTENT_COLUMNS],
       ['file_x', ['id', 'method']],
       ['pieces', ['id', 'relative_path', 'sha256']],
@@ -313,6 +352,8 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
       'fautif : méthode « recordingShares.stop » non captée',
       'fautif : « recordingShares.publish » sans paramètre shareId',
       'fautif : méthode de file « recordingShares.retire » hors de methods',
+      'fautif : colonne de texte « meeting_title » dans « parts »',
+      'fautif : colonne de texte « transcript_text » dans « parts »',
     ]) expect(issues, expected).toContain(expected);
   });
 });
