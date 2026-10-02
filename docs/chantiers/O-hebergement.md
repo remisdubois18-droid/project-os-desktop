@@ -86,6 +86,20 @@ Format du protocole `docs/coordination/README.md`.
 - Réponse en vigueur : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 - Historique des réponses : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 
+### O-3 — Épinglage de l'empreinte du certificat du point (C6 (d))
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (pour K)
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (voir le journal du 2026-10-02) — 2026-10-02T14:00Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous transmettre à K la livraison de l'épinglage `certificateSha256` dans `sync.configure` et `sync.join` (vérification de l'empreinte du certificat du point par le transport du poste) ? »
+- Contexte : essai du 2026-10-02 (Linux, Node 22) : un poste ne joint pas un point à certificat autosigné (`DEPTH_ZERO_SELF_SIGNED_CERT`, « Point injoignable ») ; `sync.configure` refuse l'empreinte (`CERTIFICATE_PINNING_UNAVAILABLE`, `src/backend/modules/sync/index.ts`). Contournement vérifié avec Node seul : `NODE_EXTRA_CA_CERTS=<point.crt>` (non vérifié dans Electron ni sous Windows). Sans épinglage, un point sur le réseau de l'équipe exige un certificat d'une autorité reconnue par Node ou ce réglage d'environnement sur chaque poste.
+- Options : (a) épinglage par K (agent TLS avec `checkServerIdentity` comparant l'empreinte) ; (b) laisser le contournement documenté (limite écrite, §6 de `POINT_SYNCHRONISATION.md`).
+- Bloqué : rien chez O (limite écrite) ; le profil « serveur local » avec certificat autosigné, côté poste.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix réversibles, à revoir ; règle R-42)
 
 - **ADR-O1 — Jeton d'amorçage** : produit par O (32 octets aléatoires, base64url), gardé dans le coffre du poste
@@ -260,6 +274,21 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 16:59Z (`date -u`) sur `d0d6e65` + O, avant toute poussée, depuis un clone placé sous `/tmp`, `HOME`,
   `XDG_*` et `npm_config_cache` redirigés : `npm run verify` **vert** (213 fichiers, 2 349 réussis, 30 ignorés ; e2e 95
   réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 18:33Z : **LIV-20261001-1835-O reçu** (MC20 intégré dans `5a1d5a5`, levée ; aucune relance). Fusion de
+  `5a1d5a5` ; disponible. Vérifié à 18:43Z (`date -u`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (214 fichiers, 2 358 réussis, 30 ignorés ; e2e 95 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 13:51Z : **LIV-20261002-1400-O reçu** (recette Windows par un agent ; version 0.8.0). Fusion de
+  `7bf287d`. Traités : (1) renvoi du jeton d'amorçage corrigé dans l'écran et la documentation (« Mise en place de
+  l'équipe », étape 4 « Jetons des comptes ») ; **libellés des boutons inchangés** ; (2) essai sous Linux d'un poste
+  qui joint un point HTTPS à certificat autosigné (`generer-certificat.sh 127.0.0.1`) : refus (`DEPTH_ZERO_SELF_SIGNED_
+  CERT`), épinglage refusé par `sync.configure` ; avec `NODE_EXTRA_CA_CERTS` (Node seul) : jeton émis, poste inscrit ;
+  limite écrite au §6 de la documentation d'exploitation ; demande O-3 (épinglage, pour K). **Écart à la consigne** :
+  pendant l'essai, une commande `pkill -f` (motif sans cible voulue) a été lancée par erreur ; elle n'a arrêté que le
+  shell de l'essai lui-même ; le point lancé pour l'essai a ensuite été arrêté par son numéro de processus. À ne pas
+  reproduire. Vérifié à 14:05Z (`date -u`) sur `7bf287d` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (233 fichiers, 2 525 réussis, 34 ignorés ; e2e 97
+  réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
