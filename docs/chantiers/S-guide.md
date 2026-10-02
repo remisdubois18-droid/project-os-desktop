@@ -61,7 +61,7 @@
 - Historique des réponses : aucune
 
 ### S-3 — Notifications empilées sur les captures de `sync-move-leave.spec.ts` (MC33-S-5)
-- Statut : traitée
+- Statut : répondue
 - Répondant attendu : coordination (fichier du chantier K)
 - Pris en charge par : aucune
 - Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 1f3c2ca — 2026-10-02T15:40Z
@@ -72,6 +72,7 @@
 - Bloqué : rien.
 - Peut continuer : tout le guide.
 - Réponse en vigueur : LIV-20261002-1700-S (option b acceptée à titre provisoire : captures gardées ; la coordination traitera les notifications dans `shot()` de `tests/e2e/app.ts` et dira quand refaire les captures, dont `c05-compte-rendu-publie`)
+- Travaux : coordination — écarter les notifications dans `shot()` (`tests/e2e/app.ts`) ; S — refaire ensuite les captures concernées (`sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation`, `sync-leave-02-resultat`, `c05-compte-rendu-publie`).
 - Historique des réponses : aucune
 
 ## Journal
@@ -410,3 +411,21 @@
   --chantier S` (16:37Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone).
   **Reste** : relecture finale avant la remise ; captures à refaire quand `shot()` écartera les notifications ;
   citations d'enregistrement après intégration des suites de M ; limite TLS quand K livrera l'épinglage.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-S reçu** (commit `ba1a880` intégré dans `64b33c0`, revue MC35 levée, lue en
+  entier, suites comprises). Assemblage `64b33c0` fusionné ; aucun état UC changé. **Fait** : MC35-S-1 — une citation
+  de deux mots au plus est cherchée dans la seule colonne « État » de l'UC ; les citations courtes qui n'en venaient
+  pas ont été reprises : libellés d'écran en gras (**Dépendances**, **Rejoindre**), citations du détail allongées avec
+  leur contexte exact (UC-13 « relance 3 intégrée le 2026-09-29 (levée sous réserves) » ; UC-21 « sans statut de
+  projet ni « supprimé » » et « ni projet, statut, type, état, dates ou « supprimé » » ; UC-38 « X4 reste « non fait » » ;
+  UC-42 « C1 à C4, C6 et C7 (a) à (c) intégrés » pour les lots C6 et C7 (a) à (c)) ; une ligne `>` vide sépare
+  désormais les paragraphes d'une citation de bloc. Mutations essayées puis annulées, toutes détectées : S-M7 (chap. 13,
+  lots C6, C7 « intégrés » → « vérifiés »), UC-41 « intégré (Linux) » → « vérifié (Linux) » (chap. 12), UC-42 « en
+  développement » → « vérifié » (chap. 13). MC35-S-2 — S-3 au statut « répondue », avec un champ « Travaux ». Guide :
+  épinglage du certificat décrit comme présent dans le programme mais sans écran de saisie, non utilisable depuis
+  l'application (`STATUS.md`, UC-42 ; limite du §6 d'O gardée). MC35-S-3 — partie recopiée du chap. 13 l. 12 mise entre
+  guillemets ; MC35-S-4 : noté. 28 citations retrouvées. Référence des états passée à `64b33c0`. **Vérifié (17:35Z)** :
+  `npm run verify` code 0 (2585 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré
+  ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ;
+  28 citations ; référence `64b33c0`) ; `check-overlaps --chantier S` (17:35Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
+  captures après le traitement de `shot()` ; citations d'enregistrement après intégration des suites de M.
