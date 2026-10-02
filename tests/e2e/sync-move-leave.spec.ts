@@ -1,12 +1,12 @@
 /**
  * Écrans C7 (d) « point déménagé » et C7 (e) « sortie de ce poste » (ADR-K10, LIV-20261002-0940-K) dans l'application
  * Electron réelle, sur un point réel lancé par le test :
- * - un compte sans les droits voit un refus explicite dans les deux sections ;
+ * - un compte sans les droits, ou qui ne les a que sur un projet (MC30-K-4), voit un refus explicite dans les deux sections ;
  * - déménagement refusé vers un autre point (identité différente), adresse inchangée ;
  * - déménagement accepté vers le même point servi à une autre adresse (même identité) ;
  * - sortie confirmée : conséquences dites avant, message rendu, opération non envoyée toujours présentée.
  * Limite : Linux seulement (Windows non vérifié) ; sans trousseau dans ce conteneur, le coffre de l'application est
- * indisponible : le poste n'a ni jeton ni nœud lisible ici, le message dit donc « aucun nœud à détacher » ; le
+ * indisponible : le poste n'a ni jeton ni nœud lisible ici ; le message le dit (« non détaché au point », MC30-K-2) ; le
  * détachement au point (MC11-K-4) est prouvé par `tests/integration/sync-move-leave.test.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -45,6 +45,10 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   const lou = await a.call('access.createAccount', { name: 'Lou' });
   const reader = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
   await a.call('access.assign', { accountId: lou.id, roleId: reader.id, scope: { kind: 'workspace' } });
+  // Noé : toutes les capacités, sur le projet Alpha seulement (décision « partielle » pour le point : refus).
+  const noe = await a.call('access.createAccount', { name: 'Noé' });
+  const projectAdmin = await a.call('access.createRole', { name: 'Tout sur Alpha', permissions: [{ grant: { kind: 'all' }, scope: { kind: 'project', projectId: alpha } }] });
+  await a.call('access.assign', { accountId: noe.id, roleId: projectAdmin.id, scope: { kind: 'workspace' } });
   const archive = join(s.root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
   // Le point, servi à deux adresses (même identité : même autorité), et un autre point (identité différente).
@@ -81,12 +85,14 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   const moveSection = (pg: Page) => pg.getByRole('region', { name: 'Point déménagé' });
   const leaveSection = (pg: Page) => pg.getByRole('region', { name: 'Sortie de ce poste' });
 
-  // Compte sans droit : refus explicite, aucune action proposée.
-  await useAccount('Lou');
-  await expect(moveSection(page)).toContainText('Réservé aux comptes qui ont la permission « Suivre le point déménagé à une nouvelle adresse »');
-  await expect(moveSection(page).getByRole('button', { name: 'Suivre le point à cette adresse' })).toHaveCount(0);
-  await expect(leaveSection(page)).toContainText('Réservé aux comptes qui ont la permission « Faire quitter l’équipe à ce poste »');
-  await expect(leaveSection(page).getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' })).toHaveCount(0);
+  // Compte sans droit, puis compte qui n'a les droits que sur un projet : refus explicite, aucune action proposée.
+  for (const name of ['Lou', 'Noé']) {
+    await useAccount(name);
+    await expect(moveSection(page)).toContainText('Réservé aux comptes qui ont la permission « Suivre le point déménagé à une nouvelle adresse »');
+    await expect(moveSection(page).getByRole('button', { name: 'Suivre le point à cette adresse' })).toHaveCount(0);
+    await expect(leaveSection(page)).toContainText('Réservé aux comptes qui ont la permission « Faire quitter l’équipe à ce poste »');
+    await expect(leaveSection(page).getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' })).toHaveCount(0);
+  }
 
   await useAccount(camille.name);
   const move = moveSection(page);
@@ -96,6 +102,10 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await move.getByRole('button', { name: 'Suivre le point à cette adresse' }).click();
   await expect(move.getByRole('alert')).toContainText('La nouvelle adresse est un autre point (identité différente)');
   await expect(move.getByRole('alert')).toContainText('rejoignez l’espace de nouveau');
+  // MC30-K-1 : l'assistant de P est nommé, et la page ne dit plus que rejoindre ne se fait que par l'API.
+  await expect(page.getByTestId('sync-move-join-hint')).toContainText('assistant « Rejoindre une équipe » (section « Mise en place de l’équipe »');
+  await expect(page.getByRole('note', { name: 'Limites de la synchronisation' })).not.toContainText('que par l’API');
+  await expect(page.getByTestId('sync-move-progress')).toHaveText('');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue(first.url);
   await shot(page, 'sync-move-01-refus');
   // Même point à une autre adresse : adresse changée, file conservée.
@@ -121,11 +131,18 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
   await expect(result).toContainText('1 opération(s) non envoyée(s) gardée(s) ici');
+  // MC30-K-2 : coffre indisponible ici : le nœud n'est pas lu, jamais « aucun nœud à détacher ».
+  await expect(result).toContainText('nœud de ce poste illisible ici : non détaché au point');
+  await expect(result).not.toContainText('aucun nœud à détacher');
+  // MC30-K-5 : focus donné au résultat (le bouton d'ouverture a disparu).
+  await expect(result).toBeFocused();
   await expect(result).toContainText('aucune adresse de point');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('');
   // L'opération non envoyée est toujours présentée au journal.
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('items.update');
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('1 écrite(s) localement');
+  // MC30-K-3 : motif juste pour une opération écrite pendant l'inscription puis gardée à la sortie.
+  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('sorti de l’équipe avant l’envoi');
   await shot(page, 'sync-leave-02-resultat');
 
   await app.close();
