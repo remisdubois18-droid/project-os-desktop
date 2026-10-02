@@ -16,7 +16,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData } from './station';
-import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
+import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_MESSAGE, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -180,6 +180,13 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0009_point_certificate',
+    description: 'Empreinte SHA-256 épinglée du certificat du point, gardée avec son adresse (O-3, UC42.epinglage-point)',
+    up(db) {
+      db.exec('ALTER TABLE sync_point ADD COLUMN certificate_sha256 TEXT');
+    },
+  },
 ];
 
 /**
@@ -220,17 +227,14 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   return {
     'sync.status': () => svc().status(),
     'sync.profiles': () => HOSTING_PROFILES.map((p) => ({ ...p })),
-    'sync.configure': (p) => {
-      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
-      return svc().configure(p.url, p.profile);
-    },
+    'sync.configure': (p) => svc().configure(p.url, p.profile, p.certificateSha256),
     'sync.forget': () => svc().forget(),
     'sync.setToken': (p) => svc().setToken(p.token),
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
-    'sync.movePoint': (p) => svc().movePoint(p.url, p.profile),
+    'sync.movePoint': (p) => svc().movePoint(p.url, p.profile, p.certificateSha256),
     'sync.leave': () => svc().leave(),
     'sync.contentDeliveries': (p) => svc().contentDeliveries(p.sha256, p.projectId),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
@@ -240,14 +244,18 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
     'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
     'sync.join': async (p) => {
-      if (p.certificateSha256) throw new PosError('UNSUPPORTED', CERTIFICATE_PINNING_UNAVAILABLE);
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
+      const pin = p.certificateSha256?.toLowerCase() ?? null;
+      if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
       const url = `${check.url}/v1/snapshot`;
       let res: Awaited<ReturnType<typeof boundedFetch>>;
       try {
-        res = await boundedFetch(plainLocalhostTarget(url) ? plainLocalhostFetch : (fetch as never), { method: 'GET', url, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+        // Épinglage (O-3) : le jeton n'est envoyé qu'après la vérification de l'empreinte du certificat.
+        const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);
+        res = await boundedFetch(via, { method: 'GET', url, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
       } catch (e) {
+        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
         throw new PosError('UNSUPPORTED', transportMessage(e, [p.token]));
       }
       if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
@@ -297,7 +305,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       // échec ici (adresse, jeton — coffre indisponible —, inscription) laisse l'espace rejoint ouvert, non inscrit :
       // c'est dit (LK6-4, P-9).
       try {
-        s.configure(p.url, p.profile);
+        s.configure(p.url, p.profile, pin);
         s.setToken(p.token);
         await s.register({ confirm: true });
       } catch (e) {
@@ -469,7 +477,6 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
 }
 
 /** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
-const CERTIFICATE_PINNING_UNAVAILABLE = 'Épinglage du certificat du point pas encore disponible dans cette version : l’empreinte fournie ne peut pas être vérifiée, adresse non enregistrée.';
 
 export const syncModule: BackendModule = {
   id: 'sync',

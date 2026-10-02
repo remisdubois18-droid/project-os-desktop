@@ -44,6 +44,8 @@ export interface SyncStatus {
     destination: string;
     updatedAt: string;
     updatedBy: string;
+    /** Empreinte SHA-256 épinglée du certificat du point (O-3, ajout) ; `null` : validation habituelle du certificat. */
+    certificateSha256?: string | null;
   } | null;
   /** Jeton sur ce poste : absent, présent pour cette adresse, ou saisi pour une autre adresse (jamais envoyé). */
   token: 'absent' | 'ok' | 'other-address' | 'unavailable' | 'unreadable';
@@ -86,7 +88,8 @@ export interface SyncNode {
   /**
    * Titulaire **confirmé** du jeton de ce poste (identifiant de compte ; lot K-14, K14V-2) : `null` hors inscription, et
    * `null` aussi après un nouveau jeton ou un jeton effacé, tant que le point ne l'a pas confirmé (à l'inscription ;
-   * revues MC31-K14C-1, MC32-K-2). Gardé avec le nœud dans le coffre du poste (MC32-K-1). Lu par M pour le compte
+   * revues MC31-K14C-1, MC32-K-2), et `null` pour un nœud inscrit avant cette version (secret du nœud sans titulaire),
+   * jusqu'à la confirmation suivante (MC33-K-2). Gardé avec le nœud dans le coffre du poste (MC32-K-1). Lu par M pour le compte
    * attendu d'un élément de file (titulaire inconnu : compte choisi, `CONTRACTS.md` §9.1 point 5) ; K n'exécute un
    * élément que si compte choisi = titulaire confirmé = compte attendu ; sinon gardé et présenté, jamais exécuté sous un
    * autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
@@ -209,8 +212,10 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     /**
      * Empreinte SHA-256 du certificat du point (64 caractères hexadécimaux), pour un certificat autosigné ou d'une
-     * autorité interne (C6 (d), sans achat, R-39). Tant que l'épinglage n'est pas livré, la fournir est refusé
-     * (`UNSUPPORTED`) plutôt qu'ignorée.
+     * autorité interne (C6 (d), sans achat, R-39). Épinglage (O-3, UC42.epinglage-point) : le poste n'accepte le
+     * certificat du point que si l'empreinte SHA-256 du certificat feuille présenté égale celle-ci (comparaison à temps
+     * constant ; ni autorité ni nom d'hôte exigés), avant tout envoi du jeton ; gardée avec l'adresse. Absente : celle
+     * déjà épinglée pour la même origine est conservée ; aucune pour une autre origine (validation habituelle).
      */
     certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
   }),
@@ -254,7 +259,12 @@ export const syncParams = {
    * d'adresse, **pas** d'un serveur hostile qui la recopierait. La garde reste l'administrateur qui saisit l'adresse,
    * puis TLS ; une preuve d'identité (certificat épinglé ou signature) n'est pas livrée.
    */
-  'sync.movePoint': z.strictObject({ url: z.string().trim().min(1).max(500), profile: z.enum(SYNC_HOSTING_PROFILES).optional() }),
+  'sync.movePoint': z.strictObject({
+    url: z.string().trim().min(1).max(500),
+    profile: z.enum(SYNC_HOSTING_PROFILES).optional(),
+    /** Empreinte du certificat à la nouvelle adresse (O-3, ajout) ; absente : celle déjà épinglée, s'il y en a une. */
+    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+  }),
   /**
    * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;
    * opérations non envoyées gardées et présentées ; retour au mode individuel possible ensuite.

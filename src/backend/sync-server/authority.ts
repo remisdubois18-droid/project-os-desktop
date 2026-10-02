@@ -251,7 +251,8 @@ export class PointAuthority implements SyncAuthority {
           this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds, note });
           try {
             // Nom de l'auteur imposé par le point : celui du compte du jeton dans l'espace du point (M3-K-4).
-            const r = await port.replay({ id: op.id, method: op.method, params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at });
+            // Source du rejeu (K14L-4, MC34-M-3) : au point, contrôles de l'origine refaits ici (échéance à l'heure du point).
+            const r = await port.replay({ id: op.id, method: op.method, params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at, source: 'point' });
             if (!r.ok) {
               refused = { code: r.error.code, message: r.error.message };
               const dependent = this.dependentRefusal(req.node, op, r.error.code);

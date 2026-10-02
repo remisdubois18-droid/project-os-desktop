@@ -175,6 +175,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
   `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
   (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
+- `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre)
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
@@ -422,7 +424,7 @@ des responsables, en lecture seule.
 
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
-- Statut : **en attente d'une réponse — obstacle** : le contrôle des chevauchements (14:26:57Z) signale le fichier
+- Statut : **répondue** (LIV-20261002-1530-K : option (a) retenue, `tests/unit-web/sync*.test.ts` attribué à K). Historique : le contrôle des chevauchements (14:26:57Z) signalait le fichier
   « hors attribution » (**bloquant**). L'option (b) est impossible : sous `tests/unit`, le fichier est vérifié par la
   configuration TypeScript du nœud (sans types DOM) et `npm run typecheck` échoue (essai `0d6e2b3`, 14:27:55Z) ; il
   doit rester sous `tests/unit-web` (configuration web). Test remis à sa place ; **option (a) demandée** : attribuer
@@ -4281,3 +4283,189 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
   **exit 0** ; vitest 233 fichiers réussis, 1 ignoré ; 2534 tests réussis, 34 ignorés ; Playwright 97 réussis.
   Poussée malgré ce bloquant : il est dans l'historique déjà poussé (partie 2) et ne peut être levé que par la
   coordination (K-19) ; les corrections MC32 doivent lui parvenir.
+
+### 2026-10-02T15:32Z — LIV-20261002-1530-K reçu (lu à 15:32Z ; MC33 levée, travail jusqu’à f8b627d intégré ; K-19 option (a) retenue ; relance : épinglage du certificat du point (O-3) avant le code générique K-14, mineurs MC33-K-1, K-2, K-4, puis code générique avec MC33-K-3 ; assemblage 1f3c2ca fusionné)
+
+### 2026-10-02T15:48Z — LIV-20261002-1530-K : compte rendu, parties 1 (épinglage du certificat du point, O-3) et 2 (mineurs MC33)
+
+UC couverts : UC-42 (ligne `UC42.epinglage-point` ; C7 (d)).
+
+**Partie 1, épinglage — fait, vérifié**
+- `sync.configure`, `sync.join` : `certificateSha256` accepté (refus `CERTIFICATE_PINNING_UNAVAILABLE` retiré) ;
+  `sync.movePoint` : `certificateSha256` facultatif ajouté au contrat ; `SyncStatus.point.certificateSha256` (ajout,
+  empreinte publique). Empreinte gardée **avec l'adresse** (migration `sync.0009_point_certificate`, colonne de
+  `sync_point`) ; changement tracé à l'historique (empreinte publique, aucun secret).
+- **Transport épinglé** (`pinnedFetch`, `sync/service.ts`) : connexion TLS ouverte d'abord ; le certificat feuille est
+  accepté **si et seulement si** son empreinte SHA-256 égale l'empreinte épinglée (`timingSafeEqual`) ; la requête HTTP
+  (jeton compris) n'est écrite qu'ensuite, **sur cette connexion** (aucun agent : un agent ouvrirait une seconde
+  connexion non vérifiée — constaté pendant le travail, test et mutation P2). Avec une empreinte, **ni autorité ni nom
+  d'hôte exigés** (certificat autosigné, adresse IP) : l'empreinte seule fait foi. Sans empreinte : validation habituelle
+  inchangée.
+- Refus clair (`FORBIDDEN`) : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste :
+  certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). … configurez de nouveau
+  l’adresse avec la nouvelle empreinte. » — à l'inscription, l'émission de jeton, l'envoi, l'essai, les contenus, la
+  jonction et l'identité lue au déménagement.
+- Règles (choix de K, R-42) : même adresse réenregistrée **sans** empreinte (l'écran) : l'épinglage est **gardé**
+  (jamais retiré en silence) ; autre origine sans empreinte : aucun ; retrait : oublier l'adresse puis la configurer ;
+  empreinte refusée pour une adresse sans HTTPS ; déménagement : empreinte donnée, sinon celle déjà épinglée (un autre
+  certificat exige donc la nouvelle empreinte).
+- Tests `tests/integration/sync-epinglage.test.ts` sur un **point HTTPS réel** à certificat autosigné produit par
+  `deploy/point/generer-certificat.sh` (127.0.0.1) : bonne empreinte → jeton émis, inscription, essai, synchronisation ;
+  mauvaise → refus, **aucune requête** reçue par le point ; sans empreinte → refus actuel (certificat non validé) ;
+  autant de connexions TLS que de requêtes ; déménagement vers un autre certificat refusé sans la nouvelle empreinte,
+  accepté avec ; jonction : mauvaise empreinte refusée sans requête, bonne gardée. Test de LK3 adapté (empreinte sur
+  une adresse `http` : `VALIDATION`). Sautés si `sh`/OpenSSL manquent (dit au lancement) ; Linux seulement (Windows non
+  vérifié). L'écran de l'adresse ne propose pas encore la saisie de l'empreinte (API et assistant de P).
+
+**Partie 2, mineurs MC33 — fait, vérifié**
+- **MC33-K-1** : test de composant `tests/unit-web/sync-point-move-leave-erreur.test.ts` (`useQuery` simulé en échec) :
+  deux bannières « Permissions de ce compte illisibles » (Q7 détectée). **Limite écrite** (Q6) : le texte d'attente
+  pendant `sync.movePoint` n'est pas simulé (aucun appel lent en rendu statique) ; son composant reste tenu.
+- **MC33-K-2** : test (secret du nœud récrit à l'ancien format `{ node, since }`, espace rouvert) : `registered`, même
+  nœud, `tokenAccountId` `null`, synchronisation possible ; phrase ajoutée au commentaire du contrat (Q4 détectée).
+- **MC33-K-4** : `tokenAccountId` inchangé après `sync.movePoint` (Q5 détectée).
+- MC33-K-3 (tri des envois par le titulaire du coffre) : partie 3 (exécuteur), avec MC32-K-3 et MC32-M-7.
+
+**Mutations** : **9 sur 9 détectées**.
+
+```text
+[15:47:19Z → 15:47:28Z] P1 empreinte non comparée (tout certificat accepté): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:28Z → 15:47:36Z] P2 seconde connexion non vérifiée (agent): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:36Z → 15:47:44Z] P3 même adresse sans empreinte : épinglage retiré: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:44Z → 15:47:52Z] P4 déménagement sans l’empreinte épinglée: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:47:52Z → 15:47:59Z] P5 jonction sans transport épinglé: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:47:59Z → 15:48:07Z] P6 empreinte non gardée à la jonction: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:48:07Z → 15:48:08Z] Q7 erreur de l’aperçu jamais affichée (MC33-K-1): détectée — 1 test(s) en échec, dont « MC33-K-1 : erreur de l’aperçu des permissions affichée par l’écran C7 deux bannières d’erreur, plus de « Lecture des permissions… », aucun bouton »
+[15:48:08Z → 15:48:15Z] Q4 ancien format : repli sur token_account (MC33-K-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC33-K-2 : nœud inscrit avant le titulaire gardé dans le coffre (ancien format `{ node, since }`) : inscrit, même nœud, titulaire `null` »
+[15:48:15Z → 15:48:22Z] Q5 nœud relié sans titulaire au déménagement (MC33-K-4): détectée — 1 test(s) en échec, dont « C7 (d) : point déménagé identité lue sans jeton ; même point à une autre adresse : suivi sans réinscription, file conservée et envoyée »
+{"detected": 9, "total": 9}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations de l'épinglage et des mineurs MC33 (LIV-20261002-1530-K). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+P = 'tests/integration/sync-epinglage.test.ts'
+ML = 'tests/integration/sync-move-leave.test.ts'
+UW2 = 'tests/unit-web/sync-point-move-leave-erreur.test.ts'
+MUTS = [
+  ('P1 empreinte non comparée (tout certificat accepté)', SVC, "if (got.length !== want.length || !timingSafeEqual(got, want)) {", "if (false) {", [P]),
+  ('P2 seconde connexion non vérifiée (agent)', SVC, "createConnection: () => socket },", "createConnection: () => socket, agent: false, rejectUnauthorized: false } as never,", [P]),
+  ('P3 même adresse sans empreinte : épinglage retiré', SVC, "          ? before.certificate_sha256\n          : null", "          ? null\n          : null", [P]),
+  ('P4 déménagement sans l’empreinte épinglée', SVC, "const pin = certificateSha256?.toLowerCase() ?? current.certificate_sha256;", "const pin = certificateSha256?.toLowerCase() ?? null;", [P]),
+  ('P5 jonction sans transport épinglé', IDX, "const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);", "const via = plainLocalhostTarget(url) ? plainLocalhostFetch : (fetch as never);", [P]),
+  ('P6 empreinte non gardée à la jonction', IDX, "        s.configure(p.url, p.profile, pin);", "        s.configure(p.url, p.profile);", [P]),
+  ('Q7 erreur de l’aperçu jamais affichée (MC33-K-1)', UI, "  const rightsState = <RightsState error={rights.error} />;", "  const rightsState = <RightsState error={null} />;", [UW2]),
+  ('Q4 ancien format : repli sur token_account (MC33-K-2)', SVC, "      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return null;", "      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return ((JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: string } | null)?.id ?? null);", [I]),
+  ('Q5 nœud relié sans titulaire au déménagement (MC33-K-4)', SVC, "      if (bound.state === 'ok') this.secrets.set(key, bindSecret(bound.secret, newOrigin));", "      if (bound.state === 'ok') this.secrets.set(key, bindSecret(key === this.nodeKey ? JSON.stringify({ node: (JSON.parse(bound.secret) as { node: string }).node }) : bound.secret, newOrigin));", [ML]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/{index,service}.ts`, `src/core/contracts/api/sync.ts`,
+`tests/integration/sync-epinglage.test.ts` (nouveau), `tests/integration/sync-k14-contrat.test.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-relance-lk3.test.ts`,
+`tests/unit-web/sync-point-move-leave-erreur.test.ts` (nouveau), cette fiche. Migration nouvelle `sync.0009`.
+
+**Vérifications** (sur `f9ddfbe`, arbre propre) : `check-overlaps --chantier K` (15:48:46Z) : sortie 2, **0 bloquant**
+(K-19 réglée : `tests/unit-web/sync*` attribué), « vérification incomplète » ; `npm run verify`, environnement redirigé
+(15:48:50Z → 15:59:03Z) : **exit 0** ; vitest 236 fichiers réussis, 1 ignoré ; 2542 tests réussis, 34 ignorés ;
+Playwright 97 réussis.
+
+**Reste** : partie 3 (code générique K-14, §9.3 point 2) avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » de
+`sync/service.ts` et MC33-K-3 : prochaine livraison de K.
+
+### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
+
+### 2026-10-02T16:43Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
+
+**Fait** (commit `2dc20dd`) :
+- `src/backend/sync-server/authority.ts` : rejeu au point de source `'point'` (contrôles de l'origine refaits au point).
+- `src/backend/modules/sync/service.ts` : rejeux reçus (rejeu principal, réalignements, `realignAsPoint`) de source
+  `'received'` (« le point fait foi » ; le mot « station » de la livraison correspond à `'received'` du contrat,
+  `REPLAY_SOURCES`).
+- Refus au rejeu reçu signalé : il était déjà consigné `failed`, compté au bilan (`receivedFailed`, « N reçue(s) non
+  appliquée(s) ici ») et listé au journal ; il est maintenant aussi annoncé en tête du journal, avertissement « Écart
+  avec le point » (`src/renderer/features/sync/ReceivedDivergence.tsx`, nouveau ; appelé par `SyncPage.tsx`), avec
+  chaque opération, son compte, son numéro au point et le motif. Rien n'est corrigé ni renvoyé automatiquement.
+- Fichiers attribués de cette fiche : ligne `tests/unit-web/sync*.test.ts` ajoutée (attribution de la coordination,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre) ; le contrôle des chevauchements la signalait hors
+  attribution.
+
+**Vérifié** :
+- `tests/integration/sync-source-rejeu.test.ts` (nouveau, deux postes et un point réels, module témoin qui enveloppe
+  `items.create`) : origine `null`, point `'point'`, poste qui reçoit `'received'` ; refus témoin au rejeu reçu :
+  consigné, compté, présenté au journal, jamais renvoyé, pas rejoué en silence au cycle suivant.
+- `tests/unit-web/sync-divergence-recue.test.ts` (nouveau) : avertissement absent sans refus, présent avec chaque
+  opération sinon.
+- `tests/unit/contrat-k14-rejeu.test.ts` (garde-fou statique de la coordination) : réussi, sources posées seulement aux
+  deux emplacements admis.
+- Mutations (`mut-source.py`, worktree jetable de `2dc20dd` sous un TMPDIR privé, 16:31:01Z → 16:31:27Z) : **5/5
+  détectées** — S1 rejeu au point sans source ; S2 rejeu reçu sans source ; S3 rejeu reçu de source `point` ; S4 refus
+  reçu non consigné ; S5 écart jamais affiché.
+- `check-overlaps --chantier K` (16:31:29Z) : un bloquant `HORS_ATTRIBUTION` sur `tests/unit-web/sync-point-move-leave-erreur.test.ts`
+  (fiche lue sur la branche poussée, sans la ligne d'attribution) → ligne ajoutée ci-dessus ; à relire après la poussée.
+- `npm run verify`, environnement redirigé (16:32:05Z → 16:42:04Z) : **exit 0** ; vitest 241 fichiers réussis, 1 ignoré ;
+  2576 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : règle 2 (dépôt seulement pour une ligne `published` dont le partage est `active`) et le code générique
+K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
+point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
