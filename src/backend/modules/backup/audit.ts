@@ -8,6 +8,7 @@ import { toCsv } from '../../../core/domain/csv';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { retiredStationEventRanges } from '../sync/station';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
 const SUMMARY_SUBJECT = /^(access_|provider)/;
@@ -266,7 +267,16 @@ export class AuditService {
     const n = Number(stats?.n ?? 0);
     const seqRow = this.db.get<{ seq: number }>(`SELECT seq FROM sqlite_sequence WHERE name = 'events'`);
     const highest = Math.max(Number(stats?.hi ?? 0), Number(seqRow?.seq ?? 0));
-    const missing = Math.max(0, highest - n);
+    // Lignes propres au poste d'origine retirées de cette copie (état initial du point, espace rejoint ; `docs/CONTRACTS.md`
+    // §9.1 point 8, R-35, Q3) : relevé sans contenu tenu par K ; ces numéros ne sont pas une lacune. Seuls les numéros
+    // d'une plage relevée qui manquent vraiment sont expliqués : une ligne encore présente dans une plage ne compte pas.
+    const ranges = retiredStationEventRanges(this.db);
+    let retired = 0;
+    for (const r of ranges) {
+      const present = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE seq BETWEEN ? AND ?', r.first, r.last);
+      retired += Math.max(0, Math.min(r.count, r.last - r.first + 1 - Number(present?.n ?? 0)));
+    }
+    const missing = Math.max(0, highest - n - retired);
     const protections = { noUpdate: triggers.has('events_no_update'), noDelete: triggers.has('events_no_delete') };
     const messages: string[] = [];
     messages.push(
@@ -274,13 +284,22 @@ export class AuditService {
         ? 'Protections actives : la base refuse toute modification ou suppression d’événement.'
         : 'Attention : les protections du journal sont absentes ou incomplètes.',
     );
-    messages.push(missing === 0 ? `Numérotation continue : ${n} événement(s), sans lacune.` : `Attention : ${missing} numéro(s) d’événement manquant(s).`);
+    if (retired > 0) {
+      const spans = ranges.map((r) => (r.first === r.last ? `n° ${r.first}` : `n° ${r.first} à ${r.last}`)).join(', ');
+      messages.push(`Lignes propres au poste d’origine retirées de cette copie (R-35, Q3) : ${retired} numéro(s) (${spans}), gardés sans contenu ; ce n’est pas une lacune.`);
+    }
+    messages.push(
+      missing === 0
+        ? `Numérotation continue : ${n} événement(s), sans lacune${retired > 0 ? ' hors des lignes retirées' : ''}.`
+        : `Attention : ${missing} numéro(s) d’événement manquant(s).`,
+    );
     return {
       ok: protections.noUpdate && protections.noDelete && missing === 0,
       events: n,
       firstSeq: stats?.lo === null || stats?.lo === undefined ? null : Number(stats.lo),
       lastSeq: stats?.hi === null || stats?.hi === undefined ? null : Number(stats.hi),
       missing,
+      retiredStationEvents: retired,
       protections,
       messages,
     };
