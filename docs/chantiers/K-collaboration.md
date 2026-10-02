@@ -4551,3 +4551,35 @@ C5 et `FilesPort`, cinq chemins de K14-10, annonces, MC32-K-3, MC32-M-7, mention
 de K ; non vérifié ici. **Reste** : tranche C (poste : dépôt `published`+`active` seulement — règle 2 —, réception,
 `HEAD` par copie, exécuteur de file avec MC33-K-3 et MC32-K-3), magasin C5 et `FilesPort`, cinq chemins de K14-10,
 annonces, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:44Z — Compte rendu : MC32-K-3, MC32-M-7, libellé de l'état
+
+**Fait** (commits `a25a86d` test MC32-M-7, `1806ae1` libellé, `8cbb36b` et `d5f6549` MC32-K-3, `e567b63` e2e) :
+- **MC32-K-3** (confirmation sans nouveau nœud) : la réponse de `GET /v1/ops` porte le compte du jeton employé
+  (`accountId`, ajout facultatif à `pullResponseSchema`, aucun autre schéma changé) ; le poste lève la suspension
+  **seulement** si ce compte est celui de l'inscription du nœud (secret du nœud) et si le jeton employé est encore le
+  jeton actuel du coffre ; le titulaire et l'empreinte du jeton sont alors réécrits dans le secret du nœud existant
+  (coffre du poste seulement). Autre compte, ancien secret sans titulaire : rien n'est levé. Écran du jeton : « Titulaire
+  du jeton non confirmé par le point : la file de ce poste n'est pas exécutée. Synchronisez … ; sinon, réinscription
+  nécessaire pour exécuter la file. » (`HolderNotice`).
+- **MC32-M-7** : l'historique d'un enregistrement (`recording` / `imported`, consentement) est retiré de la copie de
+  l'état initial par la tranche B, avec la déclaration réelle de M ; test ajouté.
+- Libellé de l'état : « … entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) »
+  (« (C4, C5) » retiré).
+
+**Vérifié** :
+- `tests/integration/sync-k14-contrat.test.ts` : Y3 réécrit (règle MC32-K-3) — `sync.test` ne confirme pas ;
+  `syncNow` confirme sur le **même nœud** ; jeton d'un autre compte jamais confirmé ; rotation réelle (nouveau jeton du
+  même compte, l'ancien révoqué) confirmée sur le même nœud ; libellé. `tests/unit-web/sync-titulaire.test.ts`
+  (nouveau). `tests/integration/sync-historique-poste.test.ts` : MC32-M-7 sur l'application réelle.
+  `tests/e2e/sync.spec.ts` : libellé aligné (le premier `verify` de 17:23:06Z → 17:33:10Z avait échoué sur ce seul
+  test e2e, ancien libellé : exit 1, 2588 tests vitest réussis, Playwright 96 réussis, 1 en échec).
+- Mutations (`mut-titulaire.py`, worktree jetable de `d5f6549`, 17:22:19Z → 17:22:57Z) : **7/7 détectées** (H4,
+  empreinte non réécrite, non détectée au premier passage sur `8cbb36b` à 17:21:24Z, a demandé le test de rotation
+  réelle).
+- `check-overlaps --chantier K` (lancé juste avant le premier `verify`, vers 17:23Z ; heure exacte non consignée par la commande) : 0 bloquant ; relancé à 17:43:49Z : **0 bloquant**.
+- `npm run verify` sur `e567b63`, environnement redirigé (17:33:36Z → 17:43:28Z) : **exit 0** ; vitest 244 fichiers
+  réussis, 1 ignoré ; 2588 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : MC33-K-3 (tri des envois par le titulaire du coffre) et tranche C (dépôt `published` + `active` — règle 2
+—, réception, `HEAD` par copie, exécuteur de file), magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
