@@ -286,7 +286,9 @@ Format du protocole `docs/coordination/README.md`.
   limite écrite au §6 de la documentation d'exploitation ; demande O-3 (épinglage, pour K). **Écart à la consigne** :
   pendant l'essai, une commande `pkill -f` (motif sans cible voulue) a été lancée par erreur ; elle n'a arrêté que le
   shell de l'essai lui-même ; le point lancé pour l'essai a ensuite été arrêté par son numéro de processus. À ne pas
-  reproduire.
+  reproduire. Vérifié à 14:05Z (`date -u`) sur `7bf287d` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (233 fichiers, 2 525 réussis, 34 ignorés ; e2e 97
+  réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
