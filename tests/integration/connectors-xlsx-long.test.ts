@@ -33,10 +33,10 @@ afterEach(() => env.cleanup());
 const text = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
 
 /** Classeur : en-tête, `filled` lignes remplies (sans référence), puis lignes seulement mises en forme jusqu'à `last`. */
-function workbook(filled: number, last: number): Buffer {
+function workbook(filled: number, last: number, col = 'A'): Buffer {
   const rows = [`<row r="1">${text('A1', 'Référence')}${text('B1', 'Titre')}</row>`];
   for (let i = 2; i <= filled + 1; i++) rows.push(`<row r="${i}">${text(`B${i}`, `Action ${i - 1}`)}</row>`);
-  for (let i = filled + 2; i <= last; i++) rows.push(`<row r="${i}"><c r="A${i}" s="0"/></row>`);
+  for (let i = filled + 2; i <= last; i++) rows.push(`<row r="${i}"><c r="${col}${i}" s="0"/></row>`);
   const parts = minimalWorkbook('Feuille');
   parts['xl/worksheets/sheet1.xml'] = parts['xl/worksheets/sheet1.xml']!.replace('<sheetData/>', `<sheetData>${rows.join('')}</sheetData>`);
   const z = new ZipWriter(null);
@@ -51,6 +51,21 @@ const sheetXml = (path: string) => {
 };
 
 describe('classeur d’échange à lignes seulement mises en forme (MC20-M-1, M-2)', () => {
+  it('feuille petite à cellule lointaine (colonne Z) : refus de réécriture citant la borne de cellules ; politique refusée, inscrite une fois (MC23-M-3)', async () => {
+    const path = join(dir, 'loin.xlsx');
+    writeFileSync(path, workbook(3, 80_000, 'Z'));
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Loin', filePath: path, spreadsheet: CONFIG });
+    const why = /^La feuille « Feuille » est trop grande pour être réécrite : sa lecture entière dépasserait 2\u202f000\u202f000 cellules \(atteinte à la cellule Z\d+\)/;
+    expect((await app.call('connectors.analyse', { id: c.id })).problems).toEqual([expect.stringMatching(why)]);
+    const conn = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.setPolicy', { id: c.id, rev: conn.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    expect((await app.call('connectors.run', { id: c.id })).reasons).toEqual([expect.stringMatching(why)]);
+    await app.call('connectors.run', { id: c.id });
+    const syncs = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(syncs).toHaveLength(1);
+    expect(syncs[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Synchronisation refusée : La feuille « Feuille » est trop grande pour être réécrite : sa lecture entière dépasserait 2\u202f000\u202f000 cellules/) });
+  });
+
   it('feuille petite (100 lignes, mise en forme jusqu’à 20 000) : lue en entier et synchronisée, fin de feuille gardée', async () => {
     const path = join(dir, 'suivi.xlsx');
     const bytes = workbook(100, 20_000);
@@ -89,10 +104,17 @@ describe('classeur d’échange à lignes seulement mises en forme (MC20-M-1, M-
     expect(run.reasons).toEqual([expect.stringMatching(why)]);
     const syncs = await app.call('connectors.syncs', { connectionId: c.id });
     expect(syncs).toHaveLength(1);
+    // Nouvel appel sur le même fichier : raison rendue, pas de seconde inscription (MC21-M-4).
+    expect((await app.call('connectors.run', { id: c.id })).reasons).toEqual([expect.stringMatching(why)]);
+    expect(await app.call('connectors.syncs', { connectionId: c.id })).toHaveLength(1);
     expect(syncs[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/^Synchronisation refusée : La feuille « Feuille » est trop grande/) });
     const history = await app.call('history.list', { projectId, limit: 20 });
     expect(history.some((h) => /Synchronisation « Long » échouée, rien n’a été modifié : Synchronisation refusée/.test(JSON.stringify(h)))).toBe(true);
     expect(readFileSync(path).equals(before)).toBe(true);
     expect((await app.call('items.list', { projectId, typeKeys: ['action'] })).length).toBe(0);
+    // Fichier changé : le refus suivant est inscrit.
+    writeFileSync(path, workbook(4, 120_000));
+    await app.call('connectors.run', { id: c.id });
+    expect(await app.call('connectors.syncs', { connectionId: c.id })).toHaveLength(2);
   });
 });

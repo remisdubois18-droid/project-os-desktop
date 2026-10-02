@@ -525,7 +525,7 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     await s.a.call('sync.syncNow');
     await s.b.call('sync.syncNow');
     const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'transition-invalid', entityId: s.decision.id, fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/changement de statut accepté sur ce poste \(abandonnee\)/) });
+    expect(c).toMatchObject({ kind: 'transition-invalid', entityId: s.decision.id, fields: [{ key: 'state', mine: 'abandonnee', theirs: 'a_instruire' }], message: expect.stringMatching(/changement de statut accepté sur ce poste \(Abandonnée\).*statut du point : À instruire/) });
     await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
     expect((await s.get(s.b, s.decision.id)).state).toBe('a_instruire');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
@@ -590,8 +590,10 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).toMatchObject({ state: 'resolved', resolution: 'theirs', resolvedBy: 'Lou' });
     expect(await s.get(s.b, s.item.id)).toMatchObject({ title: 'Titre de A', fields: expect.objectContaining({ priorite: 'normale' }) });
     // Historique (MC13-K-3) : l'écriture de réalignement est nommée au compte qui arbitre, avec la mention.
-    const last = s.b.requireSession().db.get<{ actor_name: string }>(`SELECT actor_name FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1`, s.item.id)!;
+    const last = s.b.requireSession().db.get<{ actor_id: string; actor_name: string }>(`SELECT actor_id, actor_name FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1`, s.item.id)!;
     expect(last.actor_name).toBe('Lou — réalignement sur le point (sans droit d’écriture)');
+    // EC-56 : l'auteur inscrit est l'arbitre (`actorId`), le contrôle d'accès reste sur le compte emprunté.
+    expect(last.actor_id).toBe(s.lou.id);
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 0 });
   });
 });
@@ -1127,7 +1129,7 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
     await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Le workflow ne permet pas de revenir ici au statut du point/) });
     expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
     // « Garder la mienne » : ce poste est déjà au statut, le point n'admet pas ce passage : message des faits (MC18-K-3).
-    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « abandonnee » et le point n’admet pas ce passage/) });
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ce poste est déjà au statut « Abandonnée », mais le point n’admet pas ce passage depuis « Prise » : Le passage de « Prise » à « Abandonnée » n’est pas prévu par le workflow\./) });
     // Proposition remise en attente sur B (MC18-K-1) : même statut qu'au point.
     expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
     expect(await s.b.call('sync.resolveConflict', { id: t.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
@@ -1351,5 +1353,116 @@ describe('revue du moment C (MC19-K-1 à MC19-K-5)', () => {
     });
     await svc.alignReceivedDecision({ ...(JSON.parse(row.op) as object), seq: row.seq }, { ok: false, error: { code: 'CONFLICT', message: 'Proposition périmée' } });
     expect((await s.b.call('sync.conflicts')).map((c) => c.message)).toEqual(before);
+  });
+});
+
+describe('revue du moment C (MC21-K-3, MC21-K-7)', () => {
+  it('MC21-K-3 (KS1) : refus pour une condition non remplie : « garder la mienne » refusé avec les faits, rien renvoyé', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, fields: { decideur: 'Camille', date_decision: '2026-10-01' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.transition', { id: s.decision.id, rev: (await s.get(s.b, s.decision.id)).rev, to: 'prise', comment: 'Décidée' });
+    await s.a.call('items.update', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, fields: { decideur: null } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const t = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'transition-invalid')!;
+    expect(t.fields).toEqual([expect.objectContaining({ key: 'state', mine: 'prise', theirs: 'a_instruire' })]);
+    await expect(s.b.call('sync.resolveConflict', { id: t.id, choice: 'mine' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/Ce poste est déjà au statut « Prise », mais le point n’admet pas ce passage depuis « À instruire » : Le champ « Décideur » doit être renseigné\./),
+    });
+    expect((await s.b.call('sync.conflicts')).map((c) => c.id)).toContain(t.id);
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0, refused: 0 });
+  });
+
+  it('MC21-K-7 (KS3) : proposition de transition acceptée au point, non appliquée ici : libellés des statuts dans le message', async () => {
+    const s = await setup();
+    const p = await s.a.call('proposals.create', { projectId: s.alpha, sourceKind: 'manual', kind: 'transition', itemId: s.decision.id, baseRev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.decision.id, rev: (await s.get(s.b, s.decision.id)).rev, title: 'Modifiée sur B' });
+    await s.a.call('proposals.accept', { id: p.id, note: 'Plus nécessaire' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const t = (await s.b.call('sync.conflicts')).find((c) => c.kind === 'transition-invalid')!;
+    expect(t.message).toMatch(/Statut du point : Abandonnée ; statut ici : À instruire/);
+  });
+});
+
+describe('EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte emprunté lu au journal de réception', () => {
+  const READ = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } } as const;
+  /** Lecture seule sur Alpha pour un compte (attribution d'écriture retirée). */
+  const demote = async (s: Awaited<ReturnType<typeof setup>>, accountId: string, assignmentId: string) => {
+    await s.a.call('access.unassign', { id: assignmentId });
+    const reader = (await s.a.call('access.roles')).find((r) => r.name === 'Lecture seule EC-56') ?? (await s.a.call('access.createRole', { name: 'Lecture seule EC-56', permissions: [READ] }));
+    await s.a.call('access.assign', { accountId, roleId: reader.id, scope: { kind: 'project', projectId: s.alpha } });
+  };
+  const lastEvent = (x: BackendApp, entityId: string) =>
+    x.requireSession().db.get<{ actor_id: string; actor_name: string; entity_kind: string; data: string | null }>(`SELECT actor_id, actor_name, entity_kind, data FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1`, entityId)!;
+
+  it('E15d : deux arbitres successifs sans droit sur le même objet (même poste) : les deux réalignent, chacun inscrit comme auteur', async () => {
+    const s = await setup();
+    const { c, zoe } = await s.third();
+    const zoeAssignment = (await s.a.call('access.assignments')).find((x) => x.accountId === zoe.id)!;
+    // Max, second compte du poste C (lecture et écriture sur Alpha), puis lecture seule.
+    const max = await s.a.call('access.createAccount', { name: 'Max' });
+    const writer = (await s.a.call('access.roles')).find((r) => r.name === 'Lecture et écriture')!;
+    const maxAssignment = await s.a.call('access.assign', { accountId: max.id, roleId: writer.id, scope: { kind: 'project', projectId: s.alpha } });
+    await s.a.call('sync.syncNow');
+    await c.call('sync.syncNow');
+    // Conflit de Zoé (titre), puis conflit de Max (description), sur le même objet.
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de Camille' });
+    // Comme E15 : un second champ changé ici seulement, que la réception ne réaligne pas (« garder celle du point » écrit).
+    await c.call('items.update', { id: s.item.id, rev: (await s.get(c, s.item.id)).rev, title: 'Titre de Zoé', fields: { priorite: 'haute' } });
+    await s.a.call('sync.syncNow');
+    await c.call('sync.syncNow');
+    // Le poste C passe au jeton de Max (seules les opérations du compte du jeton sont envoyées) : réinscription confirmée.
+    await c.call('access.selectAccount', { accountId: max.id });
+    await c.call('sync.setToken', { token: (await s.a.call('sync.issueAccountToken', { accountId: max.id, bootstrapToken: BOOT })).token });
+    await c.call('sync.register', { confirm: true });
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, fields: { description: 'Description de Camille' } });
+    await c.call('items.update', { id: s.item.id, rev: (await s.get(c, s.item.id)).rev, fields: { description: 'Description de Max', responsable: 'Max' } });
+    await s.a.call('sync.syncNow');
+    await c.call('sync.syncNow');
+    const maxConflict = (await c.call('sync.conflicts'))[0]!;
+    await c.call('access.selectAccount', { accountId: zoe.id });
+    const zoeConflict = (await c.call('sync.conflicts'))[0]!;
+    expect([zoeConflict, maxConflict].every(Boolean)).toBe(true);
+    await demote(s, zoe.id, zoeAssignment.id);
+    await demote(s, max.id, maxAssignment.id);
+    await s.a.call('sync.syncNow');
+    await c.call('sync.syncNow');
+    expect(await c.call('sync.resolveConflict', { id: zoeConflict.id, choice: 'theirs' })).toMatchObject({ state: 'resolved', resolution: 'theirs' });
+    expect(lastEvent(c, s.item.id)).toMatchObject({ actor_id: zoe.id, actor_name: 'Zoé — réalignement sur le point (sans droit d’écriture)' });
+    await c.call('access.selectAccount', { accountId: max.id });
+    // Revue EC56-1 : le second arbitre n'emprunte jamais le premier (sans droit) ; le compte emprunté est l'auteur de la
+    // dernière opération reçue du point sur l'objet (Camille).
+    expect(await c.call('sync.resolveConflict', { id: maxConflict.id, choice: 'theirs' })).toMatchObject({ state: 'resolved', resolution: 'theirs' });
+    expect(lastEvent(c, s.item.id)).toMatchObject({ actor_id: max.id, actor_name: 'Max — réalignement sur le point (sans droit d’écriture)' });
+    const after = await s.get(c, s.item.id);
+    expect(after).toMatchObject({ title: 'Titre de Camille', fields: expect.objectContaining({ description: 'Description de Camille', priorite: 'normale' }) });
+    expect(after.fields.responsable ?? null).toBeNull();
+  });
+
+  it('trace d’un refus pendant le réalignement : auteur inscrit = arbitre, compte contrôlé dans `data.accountId`', async () => {
+    const s = await setup();
+    const { c, zoe } = await s.third();
+    const zoeAssignment = (await s.a.call('access.assignments')).find((x) => x.accountId === zoe.id)!;
+    // Valeur du point écrite par Zoé (poste C) ; conflit de Lou (poste B).
+    await c.call('items.update', { id: s.item.id, rev: (await s.get(c, s.item.id)).rev, title: 'Titre de Zoé' });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de Lou', fields: { priorite: 'haute' } });
+    await c.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const conflict = (await s.b.call('sync.conflicts'))[0]!;
+    // Lou et Zoé perdent tous deux l'écriture : le rejeu emprunte Zoé, refusée.
+    await demote(s, s.lou.id, s.assignment.id);
+    await demote(s, zoe.id, zoeAssignment.id);
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await expect(s.b.call('sync.resolveConflict', { id: conflict.id, choice: 'theirs' })).rejects.toBeTruthy();
+    const denial = s.b.requireSession().db.get<{ actor_id: string; data: string }>(`SELECT actor_id, data FROM events WHERE action = 'access.denied' ORDER BY seq DESC LIMIT 1`)!;
+    expect(denial.actor_id).toBe(s.lou.id);
+    expect(JSON.parse(denial.data)).toMatchObject({ accountId: zoe.id, capability: 'items.update' });
   });
 });

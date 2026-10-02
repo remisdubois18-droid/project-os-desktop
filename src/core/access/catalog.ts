@@ -301,8 +301,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.overview': r('Lire le portefeuille', 'portfolio'),
   'portfolio.dependencies': r('Lire les dépendances', 'portfolio', optProject()),
   // Export du graphe des dépendances (MC18-K-7, méthode de la coordination) : même règle que `portfolio.dependencies`,
-  // nature lecture comme les autres exports ; tout le portefeuille exige une lecture sur l'espace.
-  'portfolio.exportDependenciesVsdx': r('Exporter le graphe des dépendances', 'portfolio', optProject()),
+  // nature lecture comme les autres exports ; tout le portefeuille exige une lecture sur l'espace. L'export lit les
+  // dépendances par un appel imbriqué de `portfolio.dependencies` (MC20-COORD-3) : il exige **aussi** « Lire les
+  // dépendances » (une capacité d'export seule est refusée), et ses objets illisibles sont masqués (MC19-K-8).
+  'portfolio.exportDependenciesVsdx': r('Exporter le graphe des dépendances (exige aussi « Lire les dépendances »)', 'portfolio', optProject()),
   'portfolio.targets': r('Chercher une cible de dépendance', 'portfolio', project()),
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
@@ -401,6 +403,29 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   /* ---------------------------------------------------------------- Enregistrements (M, mission 2 ; LIV-20260928-1355-K) */
   // M, mission 3 (M-6 (1), M-7 (2), REP-20260929-1255-M-7) : réglage automatique de la conservation ; capture du micro
   // (écriture, portée projet de la réunion : `meetingId`, ou `captureId` résolu par le module) ; liste des captures.
+  // Partage des transcriptions (lot K-14, CONTRACTS.md §9.5, liste de M) : précisions de K ; contrôles d'auteur, de file
+  // (`outboxCallMatches`) et d'échéance faits par les gestionnaires de M ; cible d'un partage ou d'une demande par
+  // `resolveAccessTarget` du module (projet de la ligne).
+  'recordingShares.setAuthorization': a('Autoriser le partage des transcriptions (responsable)', 'recordings'),
+  'recordingShares.decideGrant': a('Décider une demande de partage (responsable)', 'recordings'),
+  'recordingShares.stopAsManager': a('Arrêter un partage (responsable)', 'recordings'),
+  'recordingShares.purgeAsManager': a('Arrêter un partage et supprimer ses copies (responsable)', 'recordings'),
+  'recordingShares.requestGrant': w('Demander l’autorisation de partager un enregistrement', 'recordings', project()),
+  'recordingShares.publish': w('Partager une transcription avec l’équipe', 'recordings', project()),
+  'recordingShares.stop': w('Arrêter son partage', 'recordings', moduleEntity('shareId')),
+  'recordingShares.purge': w('Arrêter son partage et supprimer ses copies', 'recordings', moduleEntity('shareId')),
+  'recordingShares.flagConsentWithdrawn': w('Signaler un accord retiré (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
+    note: 'née de la file du poste seulement (refus « file seulement » hors d’un élément du même compte)',
+  }),
+  'recordingShares.retire': r('Retirer une copie échue (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
+    note: 'née de la file du poste seulement ; tout compte qui lit le projet du partage (échéance contrôlée par le gestionnaire)',
+  }),
+  'recordingShares.authorization': r('Voir l’autorisation de partage en vigueur', 'recordings', WS, { anyScope: true }),
+  'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, { anyScope: true, note: 'responsable : toutes ; sinon les siennes' }),
+  'recordingShares.list': r('Lister les partages de transcriptions', 'recordings', optProject(), { anyScope: true, note: 'par ligne : masquées hors des projets lus (MC24)' }),
+  'recordingShares.received': r('Lister les copies reçues', 'recordings', optProject(), { anyScope: true, note: 'copies du compte choisi seulement' }),
+  'recordingShares.content': r('Lire une transcription partagée', 'recordings', moduleEntity('shareId')),
+  'recordingShares.preview': w('Préparer le partage d’une transcription', 'recordings', moduleEntity('recordingId')),
   'recordings.setAutoRetention': a('Régler la conservation automatique des enregistrements', 'recordings'),
   'recordings.startCapture': w('Commencer une capture du micro', 'recordings', item('meetingId')),
   'recordings.appendCapture': w('Ajouter un morceau à une capture', 'recordings', moduleEntity('captureId')),
@@ -444,6 +469,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
   // Mission 3 (C3) :
+  'sync.contentDeliveries': r('Voir les remises d’un contenu partagé', 'sync', project()),
   'sync.node': always('Lire le nœud de ce poste', 'sync', 'État du poste nécessaire aux données propres au poste ; aucune donnée de l’espace, ni jeton ni adresse (réponse K-11 (c)).'),
   // Revue M3-K-5 : la réinscription guidée (coffre illisible, ADR-K6 (b)) est permise à tout titulaire d'un jeton de
   // compte ; le point vérifie ce jeton et le compte actif.
@@ -501,6 +527,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
   'access.leaveAccount': always('Quitter son compte sur ce poste', 'access', ACCOUNT, 'write'),
   'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
+  'access.projectReaderCount': r('Compter les lecteurs d’un projet', 'projects', project()),
   'access.enableTeam': a('Passer l’espace en équipe', 'access'),
   'access.disableTeam': a('Revenir au mode individuel', 'access'),
   'access.catalog': a('Lire le catalogue des capacités', 'access'),

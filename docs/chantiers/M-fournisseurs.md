@@ -736,8 +736,9 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
   accusé de suppression.
 - **(b) Contenu de la copie** : dernière version non supprimée au moment du partage ; texte seul (segments : non,
   *choix réversible, à revoir*) ; métadonnées de la table ; `text_sha256` vérifiée avant l'émission. **Taille** : refus
-  **avant** l'envoi au-delà de la limite du canal de K (aujourd'hui 64 Kio pour un corps hors de `/v1/ops`,
-  `server.ts:136,177`, ADK9-8), valeur lue dans le contrat commun, jamais une borne propre à M.
+  **avant** l'envoi au-delà de la limite du canal de K (**4 Mio**, `SHARED_CONTENT_MAX_BYTES` de
+  `src/core/sync/protocol.ts` ; texte périmé « 64 Kio … `server.ts:136,177` » corrigé, K14-11), valeur lue dans le
+  contrat commun, jamais une borne propre à M.
 - **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_share_contents`, le montre
   « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
   fixent le texte de l'annonce.
@@ -2218,6 +2219,38 @@ compte réel, R-26) :
 ### 2026-10-01T16:49Z — moment C MC20
 - **LIV-20261001-1650-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `d0d6e65`.
 
+### 2026-10-01T18:34Z — moment C MC21
+- **LIV-20261001-1835-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `5a1d5a5`.
+
+### 2026-10-01T19:21Z — moment C MC22
+- **LIV-20261001-1920-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `9f3af10`.
+
+### 2026-10-01T20:16Z — moment C MC23
+- **LIV-20261001-2015-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `7d2622c`.
+
+### 2026-10-01T21:30Z — moment C MC24
+- **LIV-20261001-2130-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c194e8b`.
+
+### 2026-10-01T22:23Z — moment C MC25
+- **LIV-20261001-2225-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2ffbfbf`.
+
+### 2026-10-01T23:57Z — moment C MC26
+- **LIV-20261001-2355-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `149bafb`.
+
+### 2026-10-02T01:21Z — moment C MC27
+- **LIV-20261002-0119-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `b4ddbcc`.
+
+### 2026-10-02T02:19Z — moment C MC28
+- **LIV-20261002-0217-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6e3e7a9`.
+
+### 2026-10-02T03:11Z — moment C MC29
+- **LIV-20261002-0310-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c29515d`. Aucune relance (MC28-M-1 et M-2 levés ; MC29-M-1 : information) : disponible.
+- **Vérifié** : `npm run verify` (03:11Z → 03:20Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 422 tests réussis**, 34 ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (03:20Z) : **0 bloquant**.
+
+### 2026-10-02T09:44Z — K-14, étape 0
+- **LIV-20261002-1000-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e2bc2b6`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2403,8 +2436,9 @@ compte réel, R-26) :
 
 - **MC20-M-1 (choix de la coordination)** : **feuille petite lue en entier** et synchronisée normalement : partie de la
   feuille d'au plus **8 Mio** décompressés (borne de la coordination) **et** d'au plus **100 000 éléments `row`**
-  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont l'arbre
-  dépasserait le gigaoctet ; **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
+  (comptés sur le texte, sans analyse ; borne ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+  lecture entière coûte environ un demi-gigaoctet — 494 Mo mesurés par la revue MC21, motif corrigé (MC21-M-3) ;
+  **choix réversible, à revoir**). Au-delà : coupe à 10 002 lignes et refus actuel (fin vide :
   lue, réécriture refusée ; valeur après la coupe : refus). **Essai par l'API réelle** (`connectors-xlsx-long.test.ts`) :
   cas MC19-M-5 (100 lignes remplies, mises en forme jusqu'à 20 000, moins de 300 Ko) → analyse sans problème, 100
   objets créés, références écrites, 20 000 lignes gardées, analyse suivante « rien à faire » ; 120 000 lignes écrites →
@@ -2425,3 +2459,179 @@ compte réel, R-26) :
   réussis**. `check-overlaps --chantier M` (17:03Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
   sans base commune avec l'assemblage, hors M). Aucune question en attente. Guide (S) : la règle « feuille petite lue
   en entier, au-delà refus de réécriture » est à reporter par S.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1835-M, moment C MC21) — compte rendu
+
+- **MC21-M-1** : une feuille petite dont la lecture entière dépasse la borne des 2 000 000 de cellules rendues
+  (cellule lointaine sur des lignes seulement mises en forme) est **lue coupée** comme une grande feuille, au lieu du
+  refus : fin vide → lue, réécriture refusée ; valeur après la coupe → refus. Test : 3 lignes + 80 000 lignes portant une
+  cellule en colonne Z (3,3 Mo) → lue, 2 lignes de données, `blankTail` ; même feuille avec une valeur à la ligne 80 010
+  → refus.
+- **MC21-M-3** : motif corrigé dans la fiche et dans `files.ts` : 1,4 million de `<row/>` coûtent environ un
+  demi-gigaoctet (494 Mo mesurés par la revue MC21), pas plus d'un gigaoctet.
+- **MC21-M-4** (facultatif, fait) : le refus d'une application par politique n'est inscrit qu'**une fois par état du
+  fichier** (même cause et même empreinte que la dernière synchronisation : pas de nouvelle inscription). Test : deux
+  appels de `connectors.run` → une inscription ; fichier changé → une seconde.
+- Mutations (`connectors-guards.test.ts`, `connectors-xlsx-long.test.ts`) : refus au lieu de la lecture coupée ; reprise
+  sans coupe ; refus inscrit à chaque appel ; refus jamais réinscrit après changement : **4 sur 4 détectées**.
+
+- **Vérifié** : `npm run verify` (18:36Z → 18:45Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 358 tests réussis**, 30 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (18:45Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 soir (LIV-20261001-1920-M, moment C MC22) — compte rendu
+
+- **MC22-M-1** : la réécriture refusée d'une feuille coupée par la **borne de cellules** dit sa vraie cause : « La
+  feuille « … » est trop grande pour être réécrite : sa lecture entière dépasserait 2 000 000 cellules (atteinte à la
+  cellule Z76927), à cause de cellules mises en forme loin à droite sur des lignes vides. … Retirez la mise en forme des
+  colonnes et des lignes vides inutiles. Rien n'a été modifié. » (champ `cellLimitAt` du classeur lu). Le message de
+  taille (10 002 lignes, 100 000 lignes ou 8 Mio) ne sert plus qu'à la coupe par la taille. Une valeur après la coupe :
+  refus avec l'erreur d'origine de la borne de cellules (plus « valeurs au-delà de 10 002 lignes »).
+- **MC22-M-2** (levé) : au dépassement de la borne de cellules, la coupe se **resserre** avant la ligne où la borne est
+  atteinte (au plus 16 essais) ; elle n'est gardée que si aucune valeur ne suit (`blankTail`), sinon refus d'origine.
+  Tests : cellule mise en forme en colonne **GS** et en colonne **XFD** (dernière) sur 20 000 lignes vides → lue,
+  2 lignes de données ; avec une valeur à la ligne 20 010 → refus « Feuille trop grande : plus de 2 000 000 cellules ».
+- **MC22-M-4** (facultatif, fait) : borne reconnue par les détails de l'erreur (`maxCells`, `line`, `cell`), plus par
+  son texte ; test « autre erreur de la lecture entière → refus » (y compris au-delà de la ligne 10 002). La mutation
+  « reprise pour toute erreur » reste sans effet observable : une feuille mal formée fait aussi échouer la lecture
+  coupée.
+- Mutations : cause de cellules ignorée ; coupe non resserrée ; message de lignes au lieu de la vraie cause ; cellule non
+  retenue : **4 détectées** ; reprise pour toute erreur : sans effet observable (ci-dessus).
+
+- **Vérifié** : `npm run verify` (19:24Z → 19:32Z, `HOME`, `XDG_*` et `npm_config_cache` redirigés vers un dossier
+  temporaire du bloc-notes) → **code 0** : aucun chevauchement ; **2 362 tests réussis**, 34 ignorés ; e2e **95
+  réussis**. `check-overlaps --chantier M` (19:32Z) : **0 bloquant** (verdict « incomplète » : branches A à F, H et CTRL
+  sans base commune avec l'assemblage, hors M). Aucune question en attente. Limite UC-39 « colonne GS et au-delà » de
+  `STATUS.md` : levée par ce tour, à reformuler par la coordination et S.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2015-M, moment C MC23) — compte rendu
+
+- **MC23-M-1** : la coupe resserrée compte maintenant des **éléments `row`** : elle s'arrête juste avant l'élément de la
+  ligne où la borne de cellules est atteinte (repéré par son attribut `r`, compté sans analyse ; `rowsBefore`), au lieu
+  de comparer un numéro de ligne du tableur à un nombre d'éléments et de diviser par deux. Test : 300 lignes de données
+  puis lignes mises en forme en colonne XFD numérotées à partir de 2 000 (20 000 et 120 000 lignes) → lue, 299 lignes de
+  données, `blankTail`, cause « cellules ».
+- **MC23-M-3** : test par l'API réelle : feuille petite à cellule en colonne Z (80 000 lignes), politique d'application :
+  `connectors.run` rend la raison « … dépasserait 2 000 000 cellules (atteinte à la cellule Z…) » ; deux appels → **une**
+  synchronisation `failed` inscrite, texte « cellules » (mutation MM6 désormais détectée).
+- Mutations : ancienne comparaison numéro de ligne / nombre d'éléments ; repérage sans attribut `r` ; inscription
+  comparée au texte générique (MM6) : **3 sur 3 détectées**.
+
+- **Vérifié** : `npm run verify` (20:22Z → 20:30Z) → **code 0** : aucun chevauchement ; **2 371 tests réussis**,
+  34 ignorés ; e2e **95 réussis**. `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` redirigés vers un dossier temporaire
+  **court** (`/tmp/mXXXX`, retiré ensuite) : un premier essai (20:17Z → 20:22Z) avec `TMPDIR` sous le bloc-notes a donné
+  **code 1**, 92 parcours e2e en échec (« Socket path too long … SingletonSocket » : chemin du socket d'Electron trop
+  long), tests unitaires et d'intégration réussis. `check-overlaps --chantier M` (20:30Z) : **0 bloquant** (verdict
+  « incomplète » : branches A à F, H et CTRL sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2130-M, moment C MC24) — compte rendu
+
+- **MC24-M-1** (facultatif, fait) : le repérage de l'élément `row` fautif (`rowsBefore`, `files.ts`) suit maintenant les
+  numéros comme la lecture commune : attribut `r` entre guillemets doubles **ou simples**, **blancs autour de `=`**
+  admis, et **numéro implicite** (précédent + 1) pour une ligne sans `r`. Commentaire corrigé (puis rectifié par MC25-M-1 :
+  commentaires, CDATA et instructions sont sautés, comme par la coupe). Test : 300 lignes de données puis 20 000 lignes
+  mises en forme en XFD après un saut à 2 000, écrites `r='N'`, `r = "N"` et sans `r` → lue (299 lignes, fin vide).
+  Mutations (guillemets simples, blancs, numéro implicite) : **3 sur 3 détectées**.
+
+- **Vérifié** : `npm run verify` (21:32Z → 21:40Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 373 tests réussis**, 34
+  ignorés ; e2e **95 réussis**. `check-overlaps --chantier M` (21:41Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2225-M, moment C MC25) — compte rendu
+
+- **MC25-M-1** : `rowsBefore` (`files.ts`) **saute les commentaires, les sections CDATA et les instructions**, comme la
+  coupe (`cutSheetXml`) : un `<row …>` qui n'y est que du texte ne compte plus et ne raccourcit plus la coupe.
+  Commentaire du code et compte rendu MC24 de la fiche corrigés (l'affirmation « allonge au plus la coupe » était
+  inexacte). Test : `<!-- <row r="999999"> -->`, `<![CDATA[ <row r="999999"> ]]>` et `<?pi <row r="999999"> ?>` après
+  l'en-tête, avec et sans saut de numéros → lue (299 lignes, fin vide). Mutations (commentaires, CDATA, instructions
+  comptés) : **3 sur 3 détectées**.
+- **MC25-M-2** : attribut préfixé `x:r` (non conforme à OOXML) non lu par `rowsBefore` : **refus gardé** (choix de la
+  coordination), écrit dans le commentaire du code.
+
+- **Vérifié** : `npm run verify` (22:24Z → 22:33Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 393 tests réussis**, 34
+  ignorés ; e2e **95 réussis**. `check-overlaps --chantier M` (22:33Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2355-M, moment C MC26) — compte rendu
+
+- **MC26-M-1** : test ajouté (`connectors-guards.test.ts`) : 20 commentaires, 20 sections CDATA ou 20 instructions (sans
+  `row` cité) avant la ligne fautive, après un saut de numéros → lue (299 lignes). S'ils étaient comptés, la coupe
+  s'allongerait de 20 éléments et les 16 essais ne suffiraient plus : la mutation **MM16** (ligne
+  `if (m[1] === undefined) continue;` retirée de `rowsBefore`) est **détectée**.
+- **MC19-M-10** (facultatif, fait) : `countText` (`spreadsheet.ts`) reprend `formatCount` exporté par
+  `src/core/imports/csv.ts` (plus de copie).
+
+- **Vérifié** : `npm run verify` (2026-10-01 23:58Z → 2026-10-02 00:06Z, `HOME`, `TMPDIR`, `XDG_*` et
+  `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ;
+  **2 421 tests réussis**, 34 ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (00:06Z) : **0 bloquant**
+  (verdict « incomplète » : branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-02 nuit (LIV-20261002-0119-M, moment C MC27) — compte rendu
+
+- **MC27-M-1** (outil de test, demande K-18) : le serveur simulé des fournisseurs (`tests/helpers/simulated/assistant-server.ts`)
+  ne ferme plus une connexion inactive (`server.keepAliveTimeout = 0`) ; le client ferme lui-même ses connexions
+  inactives et `close()` les ferme toutes. Aucun code applicatif modifié. **Preuve** (`tests/integration/providers-keepalive.test.ts`) :
+  deux appels `POST /chat/completions` (non idempotents, comme une requête d'assistant) séparés par **6 s de boucle
+  d'événements bloquée** : **avant** la correction, échec reproduit deux fois sur deux (« fetch failed », cause
+  « read ECONNRESET » ; avec un blocage de 5,05 s ou 5,5 s sur un seul tour, pas d'échec) ; **après**, réussite trois
+  fois sur trois. Corrigé par MC28-M-1 : l'échec dépend du nombre de réutilisations de la connexion, pas de la méthode
+  — sans le correctif, un `GET` échoue aussi au second tour (revue MC28) ; mon essai `GET` sur un seul tour ne pouvait
+  pas le montrer. Corrigé par MC28-M-2 : **8** fichiers vitest emploient le serveur simulé (nouvel essai compris) ;
+  avec `providers-loopback.test.ts`, qui ne l'emploie pas, la commande lancée comptait 9 fichiers et 154 tests.
+
+- **Vérifié** : `npm run verify` (01:25Z → 01:34Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 422 tests réussis**, 34
+  ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (01:34Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-02 nuit (LIV-20261002-0217-M, moment C MC28) — compte rendu
+
+- **MC28-M-1** et **MC28-M-2** : phrases du compte rendu MC27 corrigées ci-dessus (le `GET` échoue aussi sans le
+  correctif, au second tour ; 8 fichiers emploient le serveur simulé, le neuvième de ma commande était
+  `providers-loopback.test.ts`). **MC28-M-3** (essai de 12 s) : accepté par la coordination. Aucun code modifié.
+
+- **Vérifié** : `npm run verify` (02:19Z → 02:27Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 422 tests réussis**, 34
+  ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (02:27Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## K-14, étape 0 (LIV-20261002-1000-M, 2026-10-02) — compte rendu
+
+- **ADK9-6, point (h) (K14-5)** : dans **tous les modes**, l'extraction d'actions d'une transcription range la citation
+  dans `recording_excerpts` (`proposal_id`, `excerpt`, `recording_id`, `created_at` ; migration
+  `recordings.0004_excerpts`), déclarée **table propre au poste** (`RECORDINGS_STATION_TABLES`). Écriture dans
+  `providers.run` (fichier de M), dans le même point de sauvegarde que la proposition (un refus retire les deux) ; la
+  proposition ne porte que « Assistant « … » (fournisseur, modèle) — issue d'un enregistrement non partagé »
+  (`RECORDING_EXCERPT_NOTICE`, `src/core/recordings/excerpt.ts`, constante de M en attendant `recordingShares.ts`) ;
+  provenance de l'assistant gardée dans la mention, *choix réversible, à revoir*. Aucune écriture de M dans `proposals`
+  hors de `proposals.create`. **Affichage chez l'auteur** : la transcription (`recordings.transcript`, champ `excerpts`)
+  et l'écran des enregistrements (« Citations des actions extraites — gardées sur ce poste, jamais dans les
+  propositions »).
+- **ADK9-4, point (f)** : migration `recordings.0003_author_account` : `created_by_account_id` sur `recordings` et
+  `recording_transcripts`, rempli à chaque création (import, capture, transcription : compte de l'appel). Anciennes
+  lignes, règle prudente (*choix réversible, à revoir*, à signaler au propriétaire) : avant le passage en équipe (ou poste
+  jamais passé en équipe) → profil du poste ; en mode équipe → compte au nom unique identique ; sinon `NULL` (« auteur
+  inconnu »). Migrations 0001 et 0002 intactes (`migrations-frozen` réussi).
+- **K14-11** : texte de la borne corrigé dans (b) : 4 Mio, `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`).
+- **Preuves** (`tests/integration/recordings-excerpts.test.ts`, 3 tests) : extraction en mode individuel, passage en
+  équipe, état initial, point, poste A inscrit, poste B qui rejoint ; nouvelle extraction en mode équipe ; acceptations
+  sur A (opérations captées) et synchronisation : recherche brute de la citation dans **toutes** les tables → présente
+  sur A dans `recording_excerpts` seulement ; **absente** de `proposals`, de `sync_ops` (non vide), du point et du poste
+  B ; la proposition partie avec l'état initial porte la mention, son acceptation arrive sur B. Migration 0003 : poste
+  jamais passé en équipe (profil) ; poste passé en équipe (avant : profil malgré un ancien nom ; après : nom unique ;
+  homonyme et nom inconnu : `NULL`), enregistrements et transcriptions. Mutations : citation remise dans la
+  proposition ; citation non rangée ; table non déclarée propre au poste ; compte auteur non rempli (import,
+  transcription) ; règle (avant → nom ; après → profil ; homonyme → premier compte ; transcriptions oubliées) : **9 sur 9
+  détectées**. Liste des tables propres au poste mise à jour dans `recordings.test.ts`.
+- **Limites** : la publication des propositions d'une extraction en mode équipe (`recordingShares.publishProposals`)
+  attend le lot du contrat unique : aujourd'hui, ces propositions restent sur le poste (méthodes `recordings.*` non
+  captées). Hors de mon travail (coordination, ADK9-5) : citations déjà présentes dans `proposals` avant cette version,
+  lignes d'historique des enregistrements. Écran : pas de parcours e2e propre (rendu vérifié par les types et l'API).
+
+- **Vérifié** : `npm run verify` (09:53Z → 10:02Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 425 tests réussis**, 34
+  ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (10:02Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.

@@ -43,16 +43,58 @@ export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-v
 const BLANK_CHAR = /\s/;
 
 /**
+ * Cellules d'un enregistrement en lecture bornée (MC18-M-5, décision de la coordination) : une ligne CSV de 10 Mo de
+ * séparateurs était lue en entier (10 485 761 cellules, pic de 417 Mo) et donnait un fichier sans en-tête. 20 000 : au-dessus
+ * des tableurs courants (16 384 colonnes pour Excel et LibreOffice, 18 278 pour Google Sheets), et au-dessus des 16 001
+ * colonnes de l'essai d'EC-58, dont le refus garde son message (« compte 16 001 colonnes : la limite est de 500 »).
+ * Choix réversible, à revoir.
+ */
+export const CSV_MAX_RECORD_CELLS = 20_000;
+
+/**
+ * Cellules d'un enregistrement pour tout autre appel (revue IMP-2, choix de la coordination) : la lecture MPX de l'import
+ * et des documents passe par `parseCsv` sans `maxRecords`, et ses propres bornes (`maxFields`, `maxCells`) ne
+ * s'appliquent qu'après la lecture de tous les enregistrements (un `.csv` commençant par « MPX, » suivi de 10 Mo de
+ * virgules coûtait 532 Mo à l'import). 100 000 : au-dessus des 30 001 champs voulus par MC14-R-1 ; la détection du
+ * séparateur ne lit que 64 Kio (au plus 65 537 cellules) et n'atteint jamais la borne. Choix réversible, à revoir.
+ */
+export const CSV_MAX_RECORD_CELLS_WIDE = 100_000;
+
+/** Refus d'un enregistrement de plus de `max` cellules : numéro de ligne, séparateur et limite, aucun contenu du fichier. */
+const recordTooWide = (line: number, delimiter: ImportDelimiter, max: number): PosError =>
+  new PosError(
+    'VALIDATION',
+    `La ligne ${line} compte plus de ${formatCount(max)} valeurs (séparateur : ${DELIMITER_LABELS[delimiter]}) : la limite est de ${formatCount(max)} par ligne. Vérifiez le séparateur ; sinon, retirez les valeurs ou séparateurs en trop.`,
+    { line, maxRecordCells: max },
+  );
+
+/**
  * Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement.
  * Un seul passage, en temps linéaire quel que soit le contenu (EC-57 : plus de relecture du champ à chaque guillemet).
+ * Un champ est repris du texte par tranches (`slice`), jamais caractère par caractère (revue IMP-7 : un champ de 10 Mo
+ * coûtait 390 Mo) ; la partie entre guillemets est décodée une fois, à sa fin (guillemets doublés, fins de ligne CR et
+ * CRLF rendues LF).
  * `maxRecords` (EC-58) : la lecture s'arrête après ce nombre d'enregistrements (lignes vides comprises) ; s'il reste du
  * texte, le résultat porte `truncated` et l'appelant le refuse ou l'annonce, jamais en silence.
+ * `maxRecordCells` (MC18-M-5) : un enregistrement de plus de cellules est refusé (`VALIDATION`) dès le séparateur qui
+ * dépasse la borne, sans lire la suite de la ligne. Toujours une borne par défaut : `CSV_MAX_RECORD_CELLS` en lecture
+ * bornée (`maxRecords` donné : import et connecteurs), `CSV_MAX_RECORD_CELLS_WIDE` sinon (lecture MPX, détection du
+ * séparateur) ; seul un `maxRecordCells` explicite la change ou la lève (`Infinity`).
  */
-export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean; maxRecords?: number } = {}): CsvParseResult {
+export function parseCsv(
+  text: string,
+  delimiter: ImportDelimiter,
+  opts: { raw?: boolean; maxRecords?: number; maxRecordCells?: number } = {},
+): CsvParseResult {
+  const maxCells = opts.maxRecordCells ?? (opts.maxRecords !== undefined ? CSV_MAX_RECORD_CELLS : CSV_MAX_RECORD_CELLS_WIDE);
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let cells: string[] = [];
-  let cell = '';
+  let from = 0; // début du texte du champ courant non encore repris (après le guillemet fermant, s'il y en a un)
+  let head = ''; // partie entre guillemets du champ courant, décodée
+  let qStart = 0; // début de la partie entre guillemets
+  let qDoubled = false; // la partie entre guillemets contient un guillemet doublé
+  let qCr = false; // la partie entre guillemets contient un CR (seul ou suivi de LF)
   let blank = true; // le champ courant ne contient que des blancs (équivaut à `cell.trim() === ''`)
   let quoted = false; // à l'intérieur d'un champ entre guillemets
   let wasQuoted = false; // le champ courant a commencé par un guillemet
@@ -63,9 +105,24 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
   let recordStart = 0;
   const n = text.length;
 
+  /**
+   * Partie entre guillemets, de `qStart` à `end` : guillemet doublé → un guillemet ; CRLF, puis CR seul → LF. Découpe par
+   * chaîne (`split`/`join`), 4 à 5 fois plus rapide qu'une expression régulière sur des millions de fins de ligne.
+   */
+  const quotedPart = (end: number): string => {
+    let s = text.slice(qStart, end);
+    if (qDoubled) s = s.split('""').join('"');
+    if (qCr) {
+      s = s.split('\r\n').join('\n');
+      if (s.includes('\r')) s = s.split('\r').join('\n');
+    }
+    return s;
+  };
   const endCell = () => {
-    cells.push(cell);
-    cell = '';
+    // Champ entre guillemets : sa partie décodée, puis le texte après le guillemet fermant (ex. `"abc"def`), conservé tel
+    // quel comme le font les tableurs ; sinon le texte du champ.
+    cells.push(wasQuoted ? head + text.slice(from, i) : text.slice(from, i));
+    head = '';
     blank = true;
     wasQuoted = false;
   };
@@ -80,23 +137,24 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
     if (quoted) {
       if (ch === '"') {
         if (text[i + 1] === '"') {
-          cell += '"';
+          qDoubled = true;
           blank = false;
           i += 2;
           continue;
         }
+        head = quotedPart(i);
         quoted = false;
         i++;
+        from = i;
         continue;
       }
       if (ch === '\r' || ch === '\n') {
-        // Retour à la ligne dans un champ : conservé sous la forme \n.
-        cell += '\n';
+        // Retour à la ligne dans un champ : conservé sous la forme \n (décodé à la fin de la partie entre guillemets).
+        if (ch === '\r') qCr = true;
         i += ch === '\r' && text[i + 1] === '\n' ? 2 : 1;
         line++;
         continue;
       }
-      cell += ch;
       if (blank && !BLANK_CHAR.test(ch)) blank = false;
       i++;
       continue;
@@ -106,20 +164,26 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
       quoted = true;
       wasQuoted = true;
       quoteLine = line;
-      cell = '';
+      qStart = i + 1;
+      qDoubled = false;
+      qCr = false;
       blank = true;
       i++;
       continue;
     }
     if (ch === delimiter) {
       endCell();
+      // Une cellule suit toujours un séparateur : `maxCells` cellules finies, l'enregistrement en compte plus.
+      if (cells.length >= maxCells) throw recordTooWide(recordLine, delimiter, maxCells);
       i++;
+      from = i;
       continue;
     }
     if (ch === '\r' || ch === '\n') {
       const end = ch === '\r' && text[i + 1] === '\n' ? '\r\n' : ch;
       endRecord(end);
       i += end.length;
+      from = i;
       recordStart = i;
       line++;
       recordLine = line;
@@ -128,15 +192,15 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
       }
       continue;
     }
-    // Caractère après un guillemet fermant (ex. `"abc"def`) : conservé tel quel, comme le font les tableurs.
-    cell += ch;
     if (blank && !BLANK_CHAR.test(ch)) blank = false;
     i++;
   }
   if (quoted) {
     issues.push({ line: quoteLine, message: `Guillemet ouvert à la ligne ${quoteLine} et jamais refermé : la fin du fichier a été lue comme une seule valeur.` });
+    head = quotedPart(n);
+    from = n;
   }
-  if (cell !== '' || cells.length > 0 || wasQuoted) endRecord('');
+  if (from < n || cells.length > 0 || wasQuoted) endRecord('');
   return { records, issues };
 }
 
@@ -216,8 +280,11 @@ export interface CsvTable {
 export const TABLE_MAX_COLUMNS = 500;
 export const TABLE_MAX_CELLS = 5_000_000;
 
-/** Nombre lisible dans un message (« 16 001 », « 5 000 000 ») : même écriture pour tous les nombres (MC17-EC58-6). */
-const num = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+/**
+ * Nombre lisible dans un message (« 16 001 », « 5 000 000 ») : espace fine insécable (U+202F) entre les milliers, sans
+ * dépendre des données de langue du moteur ; même écriture pour les refus de l'import (MC17-EC58-6, MC18-COORD-4).
+ */
+export const formatCount = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 
 /**
  * Tableau : première ligne non vide = en-têtes (vides → « Colonne N », doublons numérotés jusqu'à un nom libre),
@@ -251,10 +318,10 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   const rawHeaders = header.cells.map((h) => h.trim());
   while (rawHeaders.length > 1 && rawHeaders[rawHeaders.length - 1] === '') rawHeaders.pop();
   if (rawHeaders.length > TABLE_MAX_COLUMNS) {
-    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${num(rawHeaders.length)} colonnes : la limite est de ${num(TABLE_MAX_COLUMNS)}. Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.`);
+    throw new PosError('VALIDATION', `La ligne d’en-tête (ligne ${header.line}) compte ${formatCount(rawHeaders.length)} colonnes : la limite est de ${formatCount(TABLE_MAX_COLUMNS)}. Pour un fichier CSV, vérifiez le séparateur ; sinon, retirez les colonnes inutiles.`);
   }
   if (rawHeaders.length * rows.length > TABLE_MAX_CELLS) {
-    throw new PosError('VALIDATION', `Le fichier compte ${num(rows.length)} lignes de ${num(rawHeaders.length)} colonnes, soit plus de ${num(TABLE_MAX_CELLS)} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
+    throw new PosError('VALIDATION', `Le fichier compte ${formatCount(rows.length)} lignes de ${formatCount(rawHeaders.length)} colonnes, soit plus de ${formatCount(TABLE_MAX_CELLS)} cellules : il est trop grand pour être lu. Découpez-le en plusieurs fichiers.`);
   }
   // Doublons numérotés sans casse jusqu'à un nom libre : « a;a;a (2) » donne « a », « a (2) », « a (2) (2) ».
   const used = new Set<string>();

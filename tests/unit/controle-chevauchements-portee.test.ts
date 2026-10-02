@@ -1,0 +1,41 @@
+/**
+ * MC23-L-2 : `--chantier` reconnaît la lettre quelle que soit sa casse (`l` = `L`) ; une lettre inconnue est refusée avec
+ * un message, jamais un contrôle vide en silence (avant : `--chantier l` écartait tout constat, verdict « aucun
+ * chevauchement » et code 0).
+ */
+import { describe, expect, it } from 'vitest';
+import { run } from '../../scripts/controle/check-overlaps.mjs';
+
+describe('check-overlaps --chantier : portée', () => {
+  it('lettre en minuscule : même portée qu’en majuscule', () => {
+    const lower = run(['--chantier', 'l', '--statique']);
+    const upper = run(['--chantier', 'L', '--statique']);
+    expect(lower.output).toContain('Portée : chantier L');
+    expect(lower.output).toBe(upper.output);
+  });
+
+  it('lettre inconnue ou partielle : refus explicite', () => {
+    expect(() => run(['--chantier', 'zz', '--statique'])).toThrow(/Chantier inconnu : zz/);
+    expect(() => run(['--chantier', 'CO', '--statique'])).toThrow(/Chantier inconnu : CO/);
+    expect(run(['--chantier', 'coord', '--statique']).output).toContain('Portée : chantier COORD');
+  });
+
+  it('le contrôle d’un chantier garde ses constats, quelle que soit la casse (MC24-COORD-1)', () => {
+    const all = run(['--statique']).findings ?? [];
+    const lower = run(['--chantier', 'q', '--statique']).findings ?? [];
+    expect(lower.length).toBeGreaterThan(0);
+    expect(lower).toEqual(run(['--chantier', 'Q', '--statique']).findings);
+    // Ensemble exact, règle écrite ici sans l'outil : les constats du contrôle complet dont Q est l'un des
+    // responsables, plus les défauts du registre ; ni plus ni moins (MC25-COORD-1).
+    const expected = all.filter((f: { owners: string[]; code: string }) => f.owners.includes('Q') || f.code.startsWith('REGISTRE_'));
+    expect(expected.length).toBeGreaterThan(16);
+    expect(lower).toEqual(expected);
+  });
+
+  it('valeur vide : refusée pour toute option, jamais prise pour l’option absente (MC24-COORD-2)', () => {
+    for (const opt of ['--chantier', '--base', '--racine', '--registre']) {
+      expect(() => run([opt, '', '--statique']), opt).toThrow(/Valeur manquante après/);
+      expect(() => run([opt, '  ', '--statique']), opt).toThrow(/Valeur manquante après/);
+    }
+  });
+});

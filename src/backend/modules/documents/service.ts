@@ -1179,8 +1179,13 @@ export class DocumentService {
    * Aperçu du texte d'une version de document (mission 4 de L) : paragraphes lus par l'adaptateur de son format ou par
    * un lecteur en lecture seule ; format sans lecture : refus expliqué.
    */
-  previewFile(documentId: string, versionId?: string): { version: number; fileName: string; paragraphs: string[] } {
-    const v = this.versionFile(documentId, versionId);
+  previewFile(
+    documentId: string,
+    versionId?: string,
+    /** Version déjà résolue (`versionFile`) : l'empreinte n'est pas recalculée (MC20-L-9). */
+    resolved?: { path: string; version: number; fileName: string },
+  ): { version: number; fileName: string; paragraphs: string[] } {
+    const v = resolved ?? this.versionFile(documentId, versionId);
     const reader = readerFor(v.fileName);
     let paragraphs: string[];
     if (reader) paragraphs = reader.paragraphs(v.path);

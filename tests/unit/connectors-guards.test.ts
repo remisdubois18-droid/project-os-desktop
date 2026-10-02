@@ -70,7 +70,72 @@ describe('garde-fous des connecteurs', () => {
     expect(f.table.rows).toHaveLength(2);
     expect(f.workbook?.blankTail).toBe(true);
     expect(Buffer.from(renderWorkbook(f, [], 'Feuille').bytes).equals(Buffer.from(formatted))).toBe(true);
-    expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(truncatedSheetProblem('Feuille'));
+    expect(() => renderWorkbook(f, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(truncatedSheetProblem({ sheet: 'Feuille' }));
+    // Feuille petite (3,3 Mo, 80 003 lignes) dont les lignes mises en forme portent une cellule en colonne Z : la lecture
+    // entière dépasserait 2 000 000 de cellules rendues → lecture coupée, fin vide, pas de refus (MC21-M-1).
+    const farRows = Array.from({ length: 80_000 }, (_, i) => `<row r="${i + 4}"><c r="Z${i + 4}" s="0"/></row>`).join('');
+    const far = readExchangeBytes(book(cells(3) + farRows), 'xlsx', false)!;
+    expect(far.table.rows).toHaveLength(2);
+    expect(far.workbook?.blankTail).toBe(true);
+    // Raison exacte de la réécriture refusée : la borne de cellules, avec la cellule où elle est atteinte (MC22-M-1).
+    expect(far.workbook?.cellLimitAt).toMatch(/^Z\d+$/);
+    expect(() => renderWorkbook(far, [{ cells: ['y'], end: '' }], 'Feuille')).toThrow(
+      new RegExp(`^La feuille « Feuille » est trop grande pour être réécrite : sa lecture entière dépasserait 2\u202f000\u202f000 cellules \\(atteinte à la cellule ${far.workbook!.cellLimitAt}\\), à cause de cellules mises en forme loin à droite sur des lignes vides\\.`),
+    );
+    // Cellule mise en forme en colonne GS (201e), puis XFD (dernière) : la coupe se resserre, lue (MC22-M-2).
+    for (const col of ['GS', 'XFD']) {
+      const rows = Array.from({ length: 20_000 }, (_, i) => `<row r="${i + 4}"><c r="${col}${i + 4}" s="0"/></row>`).join('');
+      const w = readExchangeBytes(book(cells(3) + rows), 'xlsx', false)!;
+      expect(w.table.rows, col).toHaveLength(2);
+      expect(w.workbook?.blankTail, col).toBe(true);
+      expect(w.workbook?.cellLimitAt, col).toMatch(new RegExp(`^${col}\\d+$`));
+      // Une valeur après la coupe : refus, avec la vraie cause (borne de cellules).
+      expect(() => readExchangeBytes(book(cells(3) + rows + `<row r="20010"><c r="A20010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false), col).toThrow(/^Feuille trop grande : plus de 2\s000\s000 cellules à lire/);
+    }
+    // Numéros de lignes qui sautent (300 lignes de données, puis lignes mises en forme en XFD à partir de la ligne 2 000) :
+    // coupe juste avant l'élément `row` fautif, pas sous les données (MC23-M-1) ; grande feuille aussi (120 000 lignes).
+    for (const n of [20_000, 120_000]) {
+      const jump = Array.from({ length: n }, (_, i) => `<row r="${2000 + i}"><c r="XFD${2000 + i}" s="0"/></row>`).join('');
+      const j = readExchangeBytes(book(cells(300) + jump), 'xlsx', false)!;
+      expect(j.table.rows, String(n)).toHaveLength(299);
+      expect(j.workbook?.blankTail, String(n)).toBe(true);
+      expect(j.workbook?.cellLimitAt, String(n)).toMatch(/^XFD\d+$/);
+    }
+    // Écritures XML moins courantes après un saut : `r='N'`, blancs autour de `=`, numéro implicite (MC24-M-1).
+    const variants: Record<string, (n: number) => string> = {
+      quotes: (n) => `<row r='${n}'><c r="XFD${n}" s="0"/></row>`,
+      spaces: (n) => `<row r = "${n}"><c r="XFD${n}" s="0"/></row>`,
+      implicit: (n) => (n === 2000 ? `<row r="2000"><c r="XFD2000" s="0"/></row>` : `<row><c r="XFD${n}" s="0"/></row>`),
+    };
+    for (const [name, row] of Object.entries(variants)) {
+      const jump = Array.from({ length: 20_000 }, (_, i) => row(2000 + i)).join('');
+      const v = readExchangeBytes(book(cells(300) + jump), 'xlsx', false)!;
+      expect(v.table.rows, name).toHaveLength(299);
+      expect(v.workbook?.blankTail, name).toBe(true);
+    }
+    // `<row …>` cité dans un commentaire ou une section CDATA avant la ligne fautive : sauté, comme par la coupe
+    // (MC25-M-1) ; avec et sans saut de numéros.
+    for (const noise of ['<!-- <row r="999999"> -->', '<![CDATA[ <row r="999999"> ]]>', '<?pi <row r="999999"> ?>']) {
+      for (const start of [301, 2000]) {
+        const tail = Array.from({ length: 20_000 }, (_, i) => `<row r="${start + i}"><c r="XFD${start + i}" s="0"/></row>`).join('');
+        const v = readExchangeBytes(book(cells(300).replace('</row>', `</row>${noise}`) + tail), 'xlsx', false)!;
+        expect(v.table.rows, `${noise} ${start}`).toHaveLength(299);
+        expect(v.workbook?.blankTail, `${noise} ${start}`).toBe(true);
+      }
+    }
+    // 20 commentaires, CDATA ou instructions (sans `row` cité) avant la ligne fautive : jamais comptés ; s'ils l'étaient,
+    // la coupe s'allongerait de 20 éléments et les 16 essais ne suffiraient plus (MC26-M-1, mutation MM16).
+    for (const noise of ['<!-- c -->', '<![CDATA[ x ]]>', '<?pi x?>']) {
+      const tail = Array.from({ length: 20_000 }, (_, i) => `<row r="${2000 + i}"><c r="XFD${2000 + i}" s="0"/></row>`).join('');
+      const v = readExchangeBytes(book(cells(300).replace('</row>', `</row>${noise.repeat(20)}`) + tail), 'xlsx', false)!;
+      expect(v.table.rows, noise).toHaveLength(299);
+    }
+    // Toute autre erreur de la lecture entière reste un refus (pas de reprise coupée, MC22-M-4).
+    expect(() => readExchangeBytes(book(cells(3) + '<row r="9"><c r="A9"></row>'), 'xlsx', false)).toThrow(/n’est pas un classeur XLSX lisible/);
+    // … même quand l'erreur est au-delà de la ligne 10 002, où une lecture coupée réussirait.
+    expect(() => readExchangeBytes(book(cells(3) + '<row/>'.repeat(10_010) + '<row r="20000"><c r="A20000"></row>'), 'xlsx', false)).toThrow(/n’est pas un classeur XLSX lisible/);
+    // Une valeur au-delà de la coupe reste refusée, avec la vraie cause (borne de cellules, MC22-M-1).
+    expect(() => readExchangeBytes(book(cells(3) + farRows + `<row r="80010"><c r="A80010" t="inlineStr"><is><t>x</t></is></c></row>`), 'xlsx', false)).toThrow(/^Feuille trop grande : plus de 2\s000\s000 cellules à lire/);
     // Plus de 8 Mio décompressés, moins de 100 000 lignes : coupée aussi (borne de taille).
     const wideRows = Array.from({ length: 50_000 }, (_, i) => `<row r="${i + 4}">${Array.from({ length: 10 }, (_, k) => `<c r="${String.fromCharCode(65 + k)}${i + 4}" s="0"/>`).join('')}</row>`).join('');
     expect(Buffer.byteLength(wideRows)).toBeGreaterThan(8 * 1024 * 1024);

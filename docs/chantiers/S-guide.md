@@ -241,3 +241,99 @@
   dans le presse-papiers. **Vérifié (17:00Z)** : `npm run verify` code 0 (2349 tests, 30 ignorés ; 95 e2e, 1 ignoré ;
   `HOME`, `XDG_*`, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états
   identiques) ; `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T18:36Z : **LIV-20261001-1835-S reçu** (relance `030aea5` intégrée dans `5a1d5a5`, revue MC21 levée, lue en
+  entier, suites comprises). Assemblage `5a1d5a5` fusionné ; aucun état UC changé. **Fait** : MC21-S-1 — UC-06 : limite
+  MC19-R-1 levée (classeur ou CSV à fin vide lu comme complet, valeur après la coupe : refus avec message) ; UC-39 :
+  feuille petite lue en entier et réécrite, au-delà refus dans le plan inscrit à l'historique, limite MC21-M-1 ; UC-21 et
+  UC-23 inchangés ; MC21-S-2 — jeton copié au clavier (Ctrl+C) non effacé par l'application (chapitre 13).
+  **Vérifié (18:46Z)** : `npm run verify` code 0 (2358 tests, 30 ignorés ; 95 e2e, 1 ignoré ; `HOME`, `XDG_*`,
+  `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T19:21Z : **LIV-20261001-1920-S reçu** (relance `ca4e8bb` intégrée dans `9f3af10`, revue MC22 levée, lue en
+  entier, suites comprises). Assemblage `9f3af10` fusionné ; aucun état UC changé. **Fait** : MC22-S-1 — UC-39 : feuille
+  aux cellules lointaines lue coupée (réécriture refusée au plan), limites MC22-M-2 (colonne au-delà de GS) et MC22-M-1
+  (message) ; UC-23 : texte des `.vsd` lu par conversion, prouvé sur trois fichiers d'essai (LibreOffice Draw
+  facultatif), `.pub`, `.one`, `.mpp` binaires non prouvés, limite `mpp` de l'export ; MC22-S-2 — refus inscrit à
+  l'historique seulement quand une politique d'application l'applique, une fois par état du fichier.
+  **Vérifié (19:31Z)** : `npm run verify` code 0 (2362 tests, 34 ignorés ; 95 e2e, 1 ignoré ; `HOME`, `XDG_*`,
+  `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` : 0 bloquant. **Reste** : relecture finale avant la remise.
+- 2026-10-01T20:17Z : **LIV-20261001-2015-S reçu** (relance `2ebddb1` intégrée dans `7d2622c`, revue MC22 levée, lue en
+  entier, suites comprises). Assemblage `7d2622c` fusionné ; aucun état UC changé. **Fait** : MC23-S-1, S-2 — UC-39
+  (chapitre 12) : cellule lointaine jusqu'à la colonne XFD lue coupée sans perte en silence, réécriture fidèle sous la
+  borne de cellules, refus au-delà avec un message qui cite la borne et la cellule ; limite MC23-M-1 (numéros de lignes
+  qui sautent avant la mise en forme) ; UC-21 inchangé (relance de K non intégrée) ; UC-23 : revue de licence des
+  fichiers d'essai, aucun texte du guide à changer ; référence des états passée à `7d2622c`. **Parcours** : `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés. Un premier essai avec `TMPDIR` dans le dossier de travail de la
+  session a échoué : 92 e2e « electron.launch: Process failed to launch! », cause lue dans le journal d'Electron :
+  « Socket path too long » (socket `SingletonSocket` de Chromium, chemin trop long). `TMPDIR` a été redirigé vers un
+  dossier court dédié (`/tmp/claude-0/sT`) : choix réversible, à revoir. **Vérifié (20:31Z)** : `npm run verify` code 0
+  (2370 tests, 34 ignorés ; 95 e2e) ; images refaites (103, 2,73 Mo) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` (20:32Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-01T21:31Z : **LIV-20261001-2130-S reçu** (relance `0e29d93` intégrée dans `c194e8b`, revue MC24 levée, lue en
+  entier, suites comprises). Assemblage `c194e8b` fusionné ; aucun état UC changé. **Fait** : MC24-S-1 — UC-39
+  (chapitre 12) : limite MC23-M-1 retirée (feuille aux numéros de lignes qui sautent lue comme la même sans saut,
+  `STATUS.md` du moment C MC24) ; reste rare MC24-M-1 (refus sans perte dans un cas d'écriture interne après un saut) ;
+  MC24-S-2 — unité « Mio » dans la fiche et dans les messages de `verifier-guide.mjs` et `reduire-captures.mjs` (le
+  calcul était déjà en 1024 × 1024 ; aucune règle de contrôle changée) ; MC24-S-3 — `TMPDIR` des parcours redirigé vers
+  un dossier court et neutre hors de `$SP` (`/tmp/pos-s`, comme admis par MC24-R-2), retiré à la fin avec l'ancien
+  `/tmp/claude-0/sT` : la capture `j01` montre « /tmp/pos-s/pos-e2e-run-…/suivi-partage.csv », sans chemin de la
+  session (choix réversible, à revoir) ; référence des états passée à `c194e8b`. **Vérifié (21:40Z)** : `npm run verify`
+  code 0 (2373 tests, 34 ignorés ; 95 e2e ; `HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) ; images refaites
+  (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ; `check-overlaps --chantier S` (21:40Z) : 0 bloquant,
+  verdict « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale
+  avant la remise.
+- 2026-10-01T22:24Z : **LIV-20261001-2225-S reçu** (relance `54f09de` intégrée dans `2ffbfbf`, revue MC25 levée, lue en
+  entier, suites comprises). Assemblage `2ffbfbf` fusionné ; aucun état UC changé. **Fait** : MC25-S-1 — UC-39
+  (chapitre 12) : limite MC24-M-1 retirée (numéros de lignes qui sautent lus quelle que soit leur écriture interne),
+  limite MC25-M-1 décrite (commentaire interne contenant une balise de ligne, avant la ligne en cause : refus sans
+  perte) ; UC-21 (chapitre 7) : règle de masquage définitive de la relance LK19 de K (élément en clair seulement si le
+  compte lit l'élément ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet ; mêmes
+  éléments masqués dans le portefeuille et l'onglet ; ni statut ni « supprimé » transmis), reste « statut et bouton
+  dans l'onglet » laissé à la coordination ; UC-42 (chapitre 13) : refus du point pour une condition non remplie, qui
+  dit les faits sans rien renvoyer ; MC25-S-2 — commentaire de `verifier-guide.mjs` : « 3 Mio, soit 3 × 1024 × 1024
+  octets », unité confirmée par la coordination (contrôle inchangé) ; référence des états passée à `2ffbfbf`.
+  **Vérifié (22:34Z)** : `npm run verify` code 0 (2393 tests, 34 ignorés ; 95 e2e ; `HOME`, `XDG_*`, `TMPDIR` court
+  `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs`
+  OK (42 états identiques) ; `check-overlaps --chantier S` (22:35Z) : 0 bloquant, verdict « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-01T23:58Z : **LIV-20261001-2355-S reçu** (relance `486b838` intégrée dans `149bafb`, revue MC26 levée, lue en
+  entier, suites comprises). Assemblage `149bafb` fusionné ; aucun état UC changé. **Fait** : MC26-S-1 — UC-39
+  (chapitre 12) : limite MC25-M-1 retirée (commentaire interne citant une balise de ligne : feuille lue, aucune valeur
+  perdue en silence) ; MC26-S-2 — UC-21 (chapitre 7) : phrase corrigée reprise (« « Lire les dépendances » attribué sur
+  tout l'espace ou sous condition ne lève jamais le masque » ; lire l'élément ou son projet le met en clair) ; UC-21 :
+  limite MC20-K-2 de l'onglet levée (élément masqué par son seul libellé neutre, sans bouton ni projet, statut, type,
+  état, dates ou « supprimé ») ; UC-36 (chapitre 13) : barre latérale relue au changement de compte ou de droits, vidée
+  après « Quitter ce compte » ; UC-37 et UC-01 : le guide ne cite pas ces libellés d'historique et ne décrit pas la
+  construction du paquet, aucun texte à changer ; référence des états passée à `149bafb`. **Vérifié (2026-10-02T00:07Z)** :
+  `npm run verify` code 0 (2421 tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite,
+  `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` (00:07Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T01:22Z : **LIV-20261002-0119-S reçu** (relance `3472f8e` intégrée dans `b4ddbcc`, revue MC27 levée, lue en
+  entier, suites comprises). Assemblage `b4ddbcc` fusionné ; `STATUS.md` : en-tête seul changé, aucun état UC changé,
+  aucun texte du guide à réaligner. **Fait** : MC27-S-2 (facultatif) — `verifier-guide.mjs` contrôle maintenant le
+  commit de référence : une citation par chapitre, dans `README.md` et dans `etats.md`, une seule valeur dans tout le
+  guide, commit connu de git dont le tableau des états de `STATUS.md` est identique à l'actuel. Mutations essayées puis
+  annulées (`git checkout`) : une référence remise à `2ffbfbf` (détectée : « références différentes »), commit
+  inconnu `abcdef1` (détecté), toutes à l'ancien `09cba6d` (détecté : UC-06, UC-09, UC-19, UC-42 différents), référence
+  retirée d'un chapitre (détectée). Choix réversible, à revoir : un clone sans le commit cité fait échouer le contrôle.
+  Référence des états passée à `b4ddbcc`. MC27-S-1, S-3 : notés. **Vérifié (01:32Z)** : `npm run verify` code 0 (2421
+  tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `b4ddbcc`) ;
+  `check-overlaps --chantier S` (01:33Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T02:20Z : **LIV-20261002-0217-S reçu** (relance `b36b6bc` intégrée dans `6e3e7a9`, revue MC28 levée, lue en
+  entier, suites comprises). Assemblage `6e3e7a9` fusionné ; `STATUS.md` : en-tête seul changé, aucun état UC changé.
+  **Fait** : MC28-S-1 — date de la copie dans `README.md` : 2026-10-02 (date UTC du commit `6e3e7a9`) ; l'outil la
+  contrôle désormais (date de `README.md` égale à la date UTC du commit cité) ; MC28-S-2 (facultatif) — les trois
+  citations secondaires d'`etats.md` (« États recopiés au commit », « aujourd'hui à », « l'état vérifié au commit ») sont
+  contrôlées : chacune présente une fois, même valeur que les autres. Mutations essayées puis annulées : SM10 (citation
+  « États recopiés au commit » remise à `09cba6d` : détectée, « références différentes ») ; date remise au 2026-10-01
+  (détectée). MC28-S-3 : noté, limite gardée (référence ancienne aux états identiques acceptée ; hors d'un dépôt git
+  complet, l'outil échoue). Référence des états passée à `6e3e7a9`. **Vérifié (02:29Z)** : `npm run verify` code 0
+  (2422 tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `6e3e7a9`) ;
+  `check-overlaps --chantier S` (02:30Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
