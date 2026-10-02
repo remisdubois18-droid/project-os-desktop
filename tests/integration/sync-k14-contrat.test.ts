@@ -99,7 +99,8 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     const sha = createHash('sha256').update(bytes).digest('hex');
     const put = await fetch(`${url}/v1/contents/${sha}?projectId=${alpha}`, { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes });
     expect(put.status).toBe(200);
-    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: null });
+    // Déposant : nombre de remises dit par le point (`x-pos-deliveries`, code générique K-14), aucune remise encore.
+    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: 0 });
     expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: beta })).toEqual({ present: false, deliveries: null });
     expect(await a.call('sync.contentDeliveries', { sha256: 'f'.repeat(64), projectId: alpha })).toEqual({ present: false, deliveries: null });
     // MC31-K14C-4 : jeton refusé par le point → refus `FORBIDDEN` avec un message propre, jamais « absent ».
