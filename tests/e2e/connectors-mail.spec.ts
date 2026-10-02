@@ -1,15 +1,18 @@
 /**
  * Chantier M, mission 4 (b) — section « Messagerie » de la page « Connecteurs » dans l'application assemblée, contre
- * des serveurs IMAP/SMTP simulés locaux : compte créé depuis l'écran (lecture seule annoncée) ; sans coffre du poste
- * (Linux sans trousseau), le mot de passe est refusé, jamais écrit en clair, et le test le dit ; aucune commande n'atteint
- * les serveurs. La lecture, les propositions et l'envoi sont prouvés par `tests/integration/connectors-mail.test.ts`.
+ * des serveurs IMAP/SMTP simulés locaux : compte créé depuis l'écran (lecture seule annoncée). Attente selon la
+ * disponibilité **réelle** du coffre, lue par l'application (`vaultAvailable`, audit de recette Windows §4.2, MC32),
+ * stricte dans les deux cas : sans coffre (Linux sans trousseau), le mot de passe est refusé, jamais écrit en clair, et
+ * aucune commande n'atteint les serveurs ; avec coffre (Windows), le mot de passe est enregistré et le test joint le seul
+ * serveur IMAP simulé local (boîte ouverte en lecture seule, aucun message lu, rien vers SMTP). La lecture, les
+ * propositions et l'envoi sont prouvés par `tests/integration/connectors-mail.test.ts`.
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { launch, sandbox, shot } from './app';
 
-test('messagerie : compte créé depuis l’écran ; sans coffre, mot de passe refusé et rien n’est lu ni envoyé', async () => {
+test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffre du poste ; rien n’est lu ni envoyé', async () => {
   const mail = await startSimulatedMail();
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -19,10 +22,15 @@ test('messagerie : compte créé depuis l’écran ; sans coffre, mot de passe r
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace messagerie');
-    await page.evaluate(async () => {
-      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ ok: boolean }> } }).projectOs;
+    // Disponibilité du coffre lue par l'application (même coffre du poste que la messagerie) : connexion d'essai créée
+    // désactivée, adresse locale, jamais contactée.
+    const vaultAvailable = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ ok: boolean; data?: { vaultAvailable?: boolean } }> } }).projectOs;
       await bridge.invoke('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+      const r = await bridge.invoke('providers.create', { providerId: 'openai', baseUrl: 'http://127.0.0.1:9/v1', model: 'modele-simule-a' });
+      return r.ok ? r.data?.vaultAvailable : undefined;
     });
+    expect(typeof vaultAvailable).toBe('boolean');
     await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
     const section = page.getByRole('region', { name: 'Messagerie' });
     await expect(section).toContainText('Aucun compte de messagerie');
@@ -38,11 +46,25 @@ test('messagerie : compte créé depuis l’écran ; sans coffre, mot de passe r
     await expect(card).toContainText('Mot de passe à saisir');
     await card.getByLabel('Mot de passe (d’application)').fill(mail.password);
     await card.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();
-    await expect(card.getByRole('alert')).toContainText('chiffrement des secrets n’est pas disponible');
-    await card.getByRole('button', { name: 'Tester' }).click();
-    await expect(card.locator('[data-mail-test="non"]')).toContainText('Aucun mot de passe enregistré');
-    await shot(page, 'm09-messagerie');
-    expect(mail.imapLog).toEqual([]);
+    if (vaultAvailable) {
+      const saved = section.locator('[data-mail-account="Boîte du projet"]');
+      await expect(saved).toContainText('Mot de passe enregistré');
+      await expect(saved.getByRole('alert')).toHaveCount(0);
+      await saved.getByRole('button', { name: 'Tester' }).click();
+      await expect(saved.locator('[data-mail-test="oui"]')).toContainText('Boîte « INBOX » ouverte en lecture seule');
+      await expect(saved.locator('[data-mail-test="non"]')).toHaveCount(0);
+      await shot(page, 'm09-messagerie');
+      // Seul le serveur IMAP simulé local est joint : boîte examinée, aucun message lu ; rien vers SMTP (pas d'envoi).
+      expect(mail.imapLog.some((l) => /^\S+ EXAMINE "INBOX"$/.test(l))).toBe(true);
+      expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
+      expect(mail.imapLog.join('\n')).not.toContain(mail.password);
+    } else {
+      await expect(card.getByRole('alert')).toContainText('chiffrement des secrets n’est pas disponible');
+      await card.getByRole('button', { name: 'Tester' }).click();
+      await expect(card.locator('[data-mail-test="non"]')).toContainText('Aucun mot de passe enregistré');
+      await shot(page, 'm09-messagerie');
+      expect(mail.imapLog).toEqual([]);
+    }
     expect(mail.smtpLog).toEqual([]);
   } finally {
     await app.close();

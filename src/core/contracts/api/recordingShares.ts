@@ -12,10 +12,11 @@
  *
  * Règles du lot (communes à K et M) :
  * - **aucun texte dans les paramètres d'une opération** ni dans les lignes répliquées : ni texte issu de
- *   l'enregistrement (transcription, citation), ni titre de réunion (K14-12, choix prudent d'ici la réponse R-46 D) ;
- *   métadonnées seulement (identifiants, dates, auteur, empreinte, taille, règle de conservation dont sa justification,
- *   seul texte libre admis, saisi pour R-31, « visible de toute l'équipe » dit à la saisie) ; le titre voyage **dans le
- *   contenu** (`RecordingShareEnvelope`), servi aux seuls lecteurs ; **ni dans `events.data`** écrit par un gestionnaire
+ *   l'enregistrement (transcription, citation), ni titre ni date de réunion, ni date de l'enregistrement (K14-12,
+ *   R-46 D confirmée, `docs/CONTRACTS.md` §9.1 point 1) ; métadonnées seulement (identifiants, dates d'état et
+ *   d'autorisation, auteur, empreinte, taille, règle de conservation dont sa justification, seul texte libre admis,
+ *   saisi pour R-31, « visible de toute l'équipe » dit à la saisie) ; le titre et la date voyagent **dans le contenu**
+ *   (`RecordingShareEnvelope`), servi aux seuls lecteurs ; **ni dans `events.data`** écrit par un gestionnaire
  *   capté (identifiants seulement, K14L-5) ; garde-fou par type des paramètres captés (`tests/unit/contrat-k14.test.ts`) ;
  * - **une seule règle d'identifiants** (K14-13) : les identifiants des lignes répliquées (partage, demande) sont créés par
  *   le gestionnaire (`session.newEntityId()`) et imposés au rejeu par `createdIds` ; aucun `shareId` ni `grantId` en
@@ -127,7 +128,9 @@ const shareRef = z.strictObject({ shareId: idSchema });
  * de la portée « à venir »), `past` (créé avant celle de la portée « anciens »), `grant` (enregistrement choisi, demande
  * acceptée). **Calculée à l'origine** d'après la date de création de l'enregistrement, qui ne part pas (R-46 D : titre
  * et date de la réunion réservés aux lecteurs du projet) ; au rejeu, seule la portée nommée est contrôlée (active dans
- * la table répliquée des autorisations, ou demande acceptée).
+ * la table répliquée des autorisations, ou demande acceptée). **Limite écrite** (`docs/CONTRACTS.md` §9.1 point 1,
+ * MC32-M-1) : la portée n'est vérifiable qu'à l'origine ; un auteur qui modifie son poste peut invoquer une portée qui
+ * ne couvre pas l'enregistrement (risque accepté : il détient déjà le texte).
  */
 export const RECORDING_SHARE_COVERING_SCOPES = ['future', 'past', 'grant'] as const;
 export type RecordingShareCoveringScope = (typeof RECORDING_SHARE_COVERING_SCOPES)[number];
@@ -165,9 +168,11 @@ export const recordingSharesParams = {
   'recordingShares.setAuthorization': z.strictObject({ future: z.boolean(), past: z.boolean() }),
   /**
    * Demande d'autorisation pour un enregistrement choisi, par son auteur : ni titre ni date de la réunion ni date de
-   * l'enregistrement (K14-12, R-46 D, MC31-M-1). À l'origine : l'enregistrement appartient au projet donné.
+   * l'enregistrement (K14-12, R-46 D, MC31-M-1) ; identifiant de la réunion seul (`meetingId`, MC32-M-2) : le
+   * responsable voit la réunion s'il lit le projet, sinon une mention neutre. À l'origine : l'enregistrement appartient
+   * au projet donné et à la réunion donnée.
    */
-  'recordingShares.requestGrant': z.strictObject({ recordingId: idSchema, projectId: idSchema }),
+  'recordingShares.requestGrant': z.strictObject({ recordingId: idSchema, projectId: idSchema, meetingId: idSchema }),
   /** Décision du responsable sur une demande. */
   'recordingShares.decideGrant': z.strictObject({ grantId: idSchema, accepted: z.boolean() }),
   /**
@@ -175,9 +180,13 @@ export const recordingSharesParams = {
    * `contentSha256` et `sizeBytes` : empreinte et taille des octets **déposés au point** (l'enveloppe
    * `RecordingShareEnvelope` complète, pas le texte seul), bornée par `SHARED_CONTENT_MAX_BYTES` (refus avant l'envoi
    * et au rejeu). Ni titre ni date de la réunion, ni date de l'enregistrement (K14-12, R-46 D, MC31-M-1) : la portée
-   * invoquée (`coveringScope`) est calculée à l'origine. À l'origine : l'enregistrement appartient au projet donné,
-   * compte = auteur (`created_by_account_id`), la portée invoquée couvre l'enregistrement, aucun accord retiré ; au
-   * rejeu : `authorAccountId` = compte de l'opération, portée nommée contrôlée dans la table répliquée.
+   * invoquée (`coveringScope`) est calculée à l'origine. `authorizationRef` (MC32-M-1, choix réversible R-42) :
+   * référence de l'autorisation en vigueur à l'origine — identifiant de la ligne d'autorisation du responsable pour
+   * `future` et `past`, de la demande acceptée pour `grant`. À l'origine : l'enregistrement appartient au projet donné,
+   * compte = auteur (`created_by_account_id`), la portée invoquée couvre l'enregistrement, la référence est celle en
+   * vigueur, aucun accord retiré ; au rejeu : `authorAccountId` = compte de l'opération, portée nommée contrôlée dans la
+   * table répliquée, et **refus au point** d'un partage fait sous une autorisation retirée ou remplacée (référence qui
+   * n'est plus celle en vigueur pour la portée invoquée, ou demande qui n'est plus acceptée).
    */
   'recordingShares.publish': z.strictObject({
     recordingId: idSchema,
@@ -187,6 +196,7 @@ export const recordingSharesParams = {
     sizeBytes: z.number().int().min(1).max(SHARED_CONTENT_MAX_BYTES),
     contentSha256: sha256Schema,
     coveringScope: z.enum(RECORDING_SHARE_COVERING_SCOPES),
+    authorizationRef: idSchema,
     authorAccountId: idSchema,
     retention: recordingShareRetentionSchema,
   }),
@@ -237,6 +247,10 @@ export interface RecordingShareGrant {
   id: string;
   recordingId: string;
   projectId: string;
+  /** Réunion de l'enregistrement (identifiant répliqué, MC32-M-2). */
+  meetingId: string;
+  /** Titre de la réunion, lu localement si le compte choisi lit le projet ; sinon `null` (mention neutre à l'écran). */
+  meetingTitle: string | null;
   requestedByAccountId: string;
   requestedAt: string;
   state: RecordingShareGrantState;
@@ -265,6 +279,8 @@ export interface RecordingShare {
   /** Date de la réunion : lue dans l'enveloppe reçue (lecteurs) ou dans la réunion (origine) ; jamais répliquée (R-46 D). */
   meetingDate: string | null;
   coveringScope: RecordingShareCoveringScope | null;
+  /** Référence de l'autorisation invoquée (MC32-M-1). */
+  authorizationRef: string | null;
   retention: RecordingShareRetention | null;
   /** Actions permises au compte choisi (calculées, sans effet sur le contrôle d'accès). */
   actions: { stop: boolean; stopAsManager: boolean; purge: boolean; purgeAsManager: boolean };

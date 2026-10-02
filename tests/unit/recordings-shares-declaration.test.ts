@@ -5,15 +5,59 @@
  * `recordingShares.*` n'est enregistré (condition d'ordre K14L-14) : vérifié aussi.
  */
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RECORDINGS_STATION_EVENT_KINDS } from '../../src/backend/modules/recordings';
-import { RECORDING_SHARE_CAPTURED_METHODS, RECORDING_SHARE_QUEUE_ONLY_METHODS, RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
+import {
+  RECORDING_SHARE_CAPTURED_METHODS,
+  RECORDING_SHARE_DATE_PATTERN,
+  RECORDING_SHARE_QUEUE_ONLY_METHODS,
+  RECORDING_SHARE_READ_METHODS,
+  RECORDING_SHARE_TIMESTAMP_PATTERN,
+  recordingSharesParams,
+} from '../../src/core/contracts/api/recordingShares';
 import { SHARED_CONTENT_STATES, SHARED_COPY_STATES } from '../../src/core/contracts/capture';
 
 const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
 const rep = mod.replication!;
 const shared = rep.sharedContent!;
+
+/**
+ * Colonnes des tables répliquées, **liste fermée** (MC32-M-6) : une colonne nouvelle, quel que soit son nom (une date
+ * sous un autre nom, `recorded_on`…), fait échouer le test et passe par une revue. Dates admises : état, échéance,
+ * création, autorisation, demande, décision ; ni date de réunion ni date d'enregistrement (R-46 D, §9.1 point 1).
+ */
+const REPLICATED_COLUMNS: Record<string, string[]> = {
+  recording_shares: [
+    'id', 'project_id', 'kind', 'author_account_id', 'sha256', 'size', 'state', 'state_at', 'state_by_account_id',
+    'retention_due_at', 'retention_auto', 'recording_id', 'version', 'covering_scope', 'authorization_ref',
+    'retention_days', 'retention_justification', 'created_at',
+  ],
+  recording_share_authorizations: ['id', 'future_active', 'future_since', 'past_active', 'past_since', 'set_at', 'set_by_account_id'],
+  recording_share_grants: ['id', 'recording_id', 'meeting_id', 'project_id', 'requested_by_account_id', 'requested_at', 'state', 'decided_by_account_id', 'decided_at'],
+};
+
+/**
+ * Chemins des paramètres captés **typés** date ou heure (motifs du contrat), quel que soit leur nom (MC32-M-6) : seule
+ * l'échéance de la conservation est admise.
+ */
+function datedPaths(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
+  const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
+  if (!def || depth > 12) return out;
+  const next = (s: unknown, p: string) => datedPaths(s, p, out, depth + 1);
+  if (def.type === 'object') for (const [k, v] of Object.entries((def.shape as Record<string, unknown>) ?? {})) next(v, path ? `${path}.${k}` : k);
+  else if (def.type === 'array') next(def.element, `${path}[]`);
+  else if (def.type === 'union') for (const o of (def.options as unknown[]) ?? []) next(o, path);
+  else if (def.type === 'pipe') next(def.in, path);
+  else if (def.type === 'string') {
+    const dated = new Set([RECORDING_SHARE_DATE_PATTERN.source, RECORDING_SHARE_TIMESTAMP_PATTERN.source]);
+    const checks = ((def.checks as { _zod: { def: { check: string; format?: string; pattern?: RegExp } } }[]) ?? []).map((c) => c._zod.def);
+    // Toute contrainte de motif qui reconnaît une date ou une heure, même écrite autrement que les motifs du contrat.
+    if (checks.some((c) => c.check === 'string_format' && c.pattern && (dated.has(c.pattern.source) || c.pattern.test('2026-10-01') || c.pattern.test('2026-10-01T09:30:00Z')))) out.push(path);
+  } else if (def.innerType) next(def.innerType, path);
+  return out;
+}
 
 function schema() {
   const db = new SqliteDb(':memory:');
@@ -56,8 +100,9 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     const station = new Set(BACKEND_MODULES.flatMap((m) => m.replication?.stationTables ?? []));
     for (const t of rep.replicatedTables ?? []) {
       expect(columns(t).map((c) => c.name).filter((c) => /title|text|excerpt|transcript|summary/.test(c)), t).toEqual([]);
-      // Ni date de la réunion ni date de l'enregistrement (R-46 D, MC31-M-1).
-      expect(columns(t).map((c) => c.name).filter((c) => /meeting|recording_created/.test(c)), t).toEqual([]);
+      // Ni date de la réunion ni date de l'enregistrement (R-46 D, MC31-M-1) : liste fermée des colonnes (MC32-M-6).
+      expect(columns(t).map((c) => c.name), t).toEqual(REPLICATED_COLUMNS[t]);
+      expect(columns(t).map((c) => c.name).filter((c) => /meeting_(?!id$)|recording_created/.test(c)), t).toEqual([]);
       expect(fks(t).filter((x) => station.has(x)), t).toEqual([]);
     }
     // États admis par les contraintes = états du contrat.
@@ -65,9 +110,18 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     for (const s of SHARED_CONTENT_STATES) expect(sql('recording_shares')).toContain(`'${s}'`);
     // `kind` sans contrainte (MC31-M-7) : `audio` viendra après C5 sans reconstruire la table répliquée.
     expect(sql('recording_shares')).not.toMatch(/CHECK \(kind/);
+    // `covering_scope` sans contrainte (MC32-M-4) : validé par le contrat.
+    expect(sql('recording_shares')).not.toMatch(/CHECK \(covering_scope/);
     expect(columns('recording_shares').map((c) => c.name)).toContain('covering_scope');
     for (const s of SHARED_COPY_STATES) expect(sql('recording_share_contents')).toContain(`'${s}'`);
     db.close();
+  });
+
+  it('paramètres captés : aucune date ni heure hors de l’échéance de conservation, quel que soit le nom (MC32-M-6)', () => {
+    const dated = RECORDING_SHARE_CAPTURED_METHODS.flatMap((m) => datedPaths(recordingSharesParams[m]).map((p) => `${m}:${p}`));
+    expect(dated).toEqual(['recordingShares.publish:retention.dueAt']);
+    // Témoin : une heure sous un autre nom, une date écrite avec un autre motif.
+    expect(datedPaths(z.strictObject({ recordedAt: z.string().regex(RECORDING_SHARE_TIMESTAMP_PATTERN).optional(), jour: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/), id: z.string().max(64) }))).toEqual(['recordedAt', 'jour']);
   });
 
   it('aucun gestionnaire recordingShares.* enregistré avant le commit de contrat de K (K14L-14)', () => {

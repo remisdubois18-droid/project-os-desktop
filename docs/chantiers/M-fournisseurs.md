@@ -376,6 +376,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### M-13 — `check-overlaps` : `tests/unit/contrat-k14.test.ts` signalé « hors attribution » (lignes autorisées)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1430-M)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les livraisons LIV-20261002-1330-M (MC31-M-1) et LIV-20261002-1430-M (MC32-M-1, M-2) m'autorisent à adapter les seules lignes de `tests/unit/contrat-k14.test.ts` (fichier de la coordination) qui portent les champs changés. Depuis la poussée de `4ae30b0`, `check-overlaps --chantier M` compte un **bloquant nouveau** `HORS_ATTRIBUTION` sur ce fichier. Pouvez-vous inscrire l'autorisation au registre (exception bornée à ces lignes) ou reprendre ces lignes vous-même à l'intégration ? »
+- Contexte : MC31 et MC32 ; lignes touchées : fixture `publish` (`coveringScope`, `authorizationRef`), cas refusés `date`, `heure`, `portee`, `sansReference`, formes de `requestGrant` (`meetingId`).
+- Options : (a) exception inscrite au registre (recommandé) ; (b) lignes reprises par la coordination.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -2274,6 +2288,9 @@ compte réel, R-26) :
 ### 2026-10-02T13:28Z — moment C MC31
 - **LIV-20261002-1330-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2d5ef56` (contient `32639d5`).
 
+### 2026-10-02T14:23Z — moment C MC32
+- **LIV-20261002-1430-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `db1c452` (version 0.8.0).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2734,7 +2751,7 @@ Revue lue en entier : `revues/2026-10-02-moment-C-MC31-M.md`. Migrations `record
 corrigées **avant d'être figées** (jamais intégrées, donc modifiées en place).
 
 - **MC31-M-1** : `meetingDate` retiré de `publish` et `meeting_date` de `recording_shares` (la date est lue dans
-  l'enveloppe ou la réunion, §9.5) ; `recordingCreatedAt` retiré des paramètres de `requestGrant` et `publish`, de
+  l'enveloppe ou la réunion, §9.1 point 1 ; renvoi corrigé, MC32-M-5) ; `recordingCreatedAt` retiré des paramètres de `requestGrant` et `publish`, de
   `RecordingShareGrant` et des lignes répliquées (`recording_shares`, `recording_share_grants`). À la place :
   `coveringScope` (`RECORDING_SHARE_COVERING_SCOPES = ['future', 'past', 'grant']`), portée invoquée calculée à
   l'origine par le poste auteur, colonne `covering_scope TEXT NOT NULL CHECK (…)`. *Choix réversible, à revoir* : une
@@ -2767,3 +2784,51 @@ corrigées **avant d'être figées** (jamais intégrées, donc modifiées en pla
   « incomplète » : branches sans base commune avec l'assemblage, hors M).
 - **Ouvert** : gestionnaires `recordingShares.*`, écrans du partage et conservation portée (§9.4 point 6) après la levée
   de MC31-K14C-1 et -3.
+
+## Moment C MC32 (LIV-20261002-1430-M, 2026-10-02) — compte rendu de la partie 1 (0006 avant le gel) et des mineurs
+
+Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC32-M.md`. `recordings.0006_shares`, jamais
+intégrée, est changée en place par un **nouveau commit** (aucune réécriture d'historique) ; 0001 à 0005 intactes.
+
+- **MC32-M-4** : `CHECK (covering_scope IN (…))` retiré ; `covering_scope TEXT NOT NULL`, valeur validée par le contrat
+  (`z.enum(RECORDING_SHARE_COVERING_SCOPES)`). Test : `not.toMatch(/CHECK \(covering_scope/)`.
+- **MC32-M-2** : `requestGrant` porte `meetingId` (identifiant seul) ; colonne `meeting_id TEXT NOT NULL` dans
+  `recording_share_grants`. Forme rendue `RecordingShareGrant` : `meetingId`, et `meetingTitle` lu **localement** si le
+  compte choisi lit le projet, sinon `null` (mention neutre à l'écran). À l'origine, le gestionnaire vérifiera que
+  l'enregistrement appartient au projet et à la réunion donnés.
+- **MC32-M-1** : `publish` porte `authorizationRef`, colonne `authorization_ref TEXT NOT NULL` de `recording_shares` :
+  identifiant de la ligne d'autorisation du responsable en vigueur à l'origine pour `future` et `past`, de la demande
+  acceptée pour `grant` (*choix réversible, à revoir* : une seule colonne pour les deux sortes de référence). Règle du
+  gestionnaire écrite au contrat : refus au point d'un partage fait sous une autorisation retirée ou remplacée (référence
+  qui n'est plus celle en vigueur pour la portée invoquée, ou demande qui n'est plus acceptée) ; limite « portée
+  vérifiable à l'origine seulement » rappelée dans le contrat (renvoi au §9.1 point 1). Le test « autorisation à venir
+  retirée puis réactivée, origine en retard refusée au point » viendra **avec les gestionnaires**.
+- `tests/unit/contrat-k14.test.ts` : seules les lignes portant ces champs adaptées (autorisation de la coordination) :
+  fixture `publish` (`authorizationRef`), cas refusé `sansReference`, formes de `requestGrant` (avec `meetingId` ;
+  sans `meetingId` refusée). `check-overlaps` signale ce fichier « hors attribution » : demande **M-13**.
+- **MC32-M-5** : en-tête de `recordingShares.ts` (« ni titre ni date de réunion, ni date de l'enregistrement, R-46 D
+  confirmée » ; « le titre et la date voyagent dans le contenu ») ; renvoi de la fiche corrigé (§9.1 point 1).
+- **MC32-M-6** : test de déclaration : **liste fermée** des colonnes des trois tables répliquées (toute colonne
+  nouvelle, quel que soit son nom, échoue) ; garde-fou **par type** des paramètres captés (toute chaîne dont le motif
+  reconnaît une date ou une heure, quel que soit son nom) : seule `publish.retention.dueAt` est admise ; témoins
+  `recordedAt` et motif de date réécrit.
+- **Audit de recette Windows (§4.2)** : `tests/e2e/connectors-mail.spec.ts` et `tests/e2e/recordings-micro.spec.ts`
+  lisent la disponibilité **réelle** du coffre par l'application (`vaultAvailable` d'une connexion créée désactivée,
+  adresse locale jamais contactée) et attendent strictement : sans coffre, refus du secret, aucune commande vers les
+  serveurs simulés ; avec coffre, secret enregistré, test de la messagerie contre le seul serveur IMAP simulé local
+  (`EXAMINE "INBOX"`, aucun `FETCH`, rien vers SMTP) ; pour la transcription, connexion non activable sans test réussi
+  (raisons d'activation vérifiées), aucun envoi. **Limite** : la branche « avec coffre » n'est pas exécutée ici (Linux
+  sans trousseau) ; elle le sera par la recette Windows.
+- **Mutations** (`recordings-excerpts`, `recordings-shares-declaration`, `contrat-k14`, `access-recording-shares`) :
+  `CHECK` de `covering_scope` remis ; `authorization_ref` retirée ; `meeting_id` retirée ; colonne `recorded_on`
+  ajoutée (M6 de la revue) ; paramètre `recordedAt` ajouté à `publish` (M7) ; `meetingId` retiré du contrat ;
+  `authorizationRef` retiré du contrat : **7 sur 7 détectées**.
+- **Vérifié** : tests ciblés (5 fichiers, 90 réussis, 1 ignoré) ; `npm run typecheck` sans erreur ; e2e ciblés
+  (`connectors-mail`, `recordings-micro`) : **2 réussis** ; `npm run verify` (14:28Z → 14:37Z, `HOME`, `TMPDIR`, `XDG_*`
+  et `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 542 tests
+  réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (14:37Z) : **1 bloquant nouveau**
+  `HORS_ATTRIBUTION` sur `tests/unit/contrat-k14.test.ts` (lignes autorisées ; M-13), 5 à examiner ; verdict
+  « incomplète » (branches sans base commune, hors M).
+- **Suite** : gestionnaires `recordingShares.*` (§9.4) en commits séparés, avec MC32-K-2 (compte attendu = compte choisi
+  si `tokenAccountId` est `null`), le test de MC32-M-1 et MC32-M-8 (branches `projectId` et `grantId` par le
+  dispatcher).

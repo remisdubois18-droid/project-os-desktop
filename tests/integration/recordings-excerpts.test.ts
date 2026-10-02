@@ -382,8 +382,8 @@ describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrem
     const s = a.requireSession();
     const other = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
     const now = new Date().toISOString();
-    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, created_at) VALUES ('sh-1', ?, 'transcript', 'acc', ?, 10, 'active', ?, 'acc', 0, ?, 1, 'future', ?)", other, 'a'.repeat(64), now, rec.id, now);
-    db.run("INSERT INTO recording_share_grants (id, recording_id, project_id, requested_by_account_id, requested_at, state) VALUES ('gr-1', ?, ?, 'acc', ?, 'pending')", rec.id, other, now);
+    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES ('sh-1', ?, 'transcript', 'acc', ?, 10, 'active', ?, 'acc', 0, ?, 1, 'future', 'auth-1', ?)", other, 'a'.repeat(64), now, rec.id, now);
+    db.run("INSERT INTO recording_share_grants (id, recording_id, meeting_id, project_id, requested_by_account_id, requested_at, state) VALUES ('gr-1', ?, ?, ?, 'acc', ?, 'pending')", rec.id, rec.meetingId, other, now);
     const target = (method: string, params: unknown) => resolveRecordingsAccessTarget({ method, params }, s);
     expect(target('recordingShares.stop', { shareId: 'sh-1' })).toEqual({ projectId: other });
     expect(target('recordingShares.decideGrant', { grantId: 'gr-1', accepted: true })).toEqual({ projectId: other });

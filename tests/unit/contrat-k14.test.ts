@@ -54,6 +54,7 @@ const publish = {
   sizeBytes: 1200,
   contentSha256: SHA,
   coveringScope: 'future',
+  authorizationRef: 'auth-1',
   authorAccountId: 'acc-1',
   retention,
 };
@@ -198,6 +199,7 @@ describe('K-14 : schémas des opérations captées', () => {
       date: { ...publish, meetingDate: '2026-10-01' },
       heure: { ...publish, recordingCreatedAt: '2026-10-01T09:30:00Z' },
       portee: { ...publish, coveringScope: 'toujours' },
+      sansReference: { ...publish, authorizationRef: undefined },
       sansAuteur: { ...publish, authorAccountId: undefined },
     })) expect(parse('recordingShares.publish', bad), label).toBe(false);
   });
@@ -226,9 +228,10 @@ describe('K-14 : schémas des opérations captées', () => {
   it('autorisation, demande, décision, arrêt, purge, file : formes strictes', () => {
     expect(parse('recordingShares.setAuthorization', { future: true, past: false })).toBe(true);
     expect(parse('recordingShares.setAuthorization', { future: true })).toBe(false);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p' })).toBe(true);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingTitle: 'COPIL' })).toBe(false);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', recordingCreatedAt: '2026-10-01T09:30:00Z' })).toBe(false);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingId: 'm' })).toBe(true);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p' })).toBe(false);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingId: 'm', meetingTitle: 'COPIL' })).toBe(false);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingId: 'm', recordingCreatedAt: '2026-10-01T09:30:00Z' })).toBe(false);
     expect(parse('recordingShares.decideGrant', { grantId: 'g', accepted: false })).toBe(true);
     expect(parse('recordingShares.decideGrant', { grantId: 'g' })).toBe(false);
     for (const m of ['stop', 'stopAsManager', 'purge', 'purgeAsManager', 'flagConsentWithdrawn', 'retire', 'content']) {
