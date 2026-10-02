@@ -2,13 +2,14 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `6e3e7a9`) |
+| Fonction | État (source : `STATUS.md`, commit `7bf287d`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), gestionnaires et écrans non codés ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
 | Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
+| Point déménagé à une nouvelle adresse, sortie de ce poste de l’équipe (UC-42, C7 (d) et (e), chantier K) | `STATUS.md` : écrans intégrés au moment C MC30, parcours e2e sur point réel (e2e `sync-move-leave.spec.ts`, poste sans coffre) ; UC-42 reste « en développement » ; **Windows non vérifié** |
 
 ## Mode individuel (par défaut)
 
@@ -114,5 +115,44 @@ de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce
 droits de l’équipe) est testée seulement sur serveur simulé. Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
 méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
+
+### Point déménagé à une nouvelle adresse — Windows non vérifié
+
+En espace d’équipe, la section **Point de synchronisation** contient le cadre **Point déménagé à une nouvelle
+adresse**, pour le cas où le point de l’équipe change de serveur ou de nom. Il est réservé aux comptes qui ont la
+permission « Suivre le point déménagé à une nouvelle adresse » ; sinon l’écran le dit (« Réservé aux comptes qui ont
+la permission … : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe. »).
+
+1. Saisissez la **Nouvelle adresse du point** (adresse `https`, `http` seulement vers ce poste lui-même) et, si
+   besoin, le **Profil d’hébergement à la nouvelle adresse** (« inchangé » par défaut).
+2. **Suivre le point à cette adresse** : avant tout envoi du jeton, l’application lit l’identité du point à la
+   nouvelle adresse (jusqu’à 10 s).
+   - Si c’est **un autre point**, rien n’est changé et aucun jeton n’y est envoyé ; pour rejoindre ce point, l’écran
+     renvoie à l’assistant « Rejoindre une équipe ».
+
+![Autre point : déménagement refusé](images/sync-move-01-refus.webp)
+
+   - Si c’est **le même point**, « Adresse changée : … » : la file d’envoi est conservée, sans réinscription.
+
+![Même point : adresse changée](images/sync-move-02-accepte.webp)
+
+> L’écran le rappelle : l’identité du point est publique. Elle protège d’une erreur d’adresse, pas d’un serveur hostile
+> qui la recopierait ; vérifiez l’adresse avant de valider.
+
+### Sortie de ce poste de l’équipe — Windows non vérifié
+
+Le cadre **Sortie de ce poste de l’équipe** (permission « Faire quitter l’équipe à ce poste ») arrête la
+synchronisation de ce poste avec le point. **Faire quitter l’équipe à ce poste…** ouvre une confirmation qui liste les
+conséquences avant d’agir : le nœud de ce poste est détaché au point, le jeton et l’adresse du point sont effacés sur ce
+poste, les opérations non encore envoyées sont gardées ici et présentées au journal, aucune donnée de l’espace n’est
+effacée, et le retour au mode individuel reste possible.
+
+![Confirmation de la sortie](images/sync-leave-01-confirmation.webp)
+
+**Quitter l’équipe** : « Ce poste a quitté l’équipe », avec le nombre d’opérations non envoyées gardées ici ; l’état
+du poste est affiché, et le retour au mode individuel se fait dans **Membres et rôles**. Dans le parcours e2e (poste
+sans coffre), le nœud du poste est illisible : le message le dit (« non détaché au point »).
+
+![Résultat de la sortie](images/sync-leave-02-resultat.webp)
 
 ![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)

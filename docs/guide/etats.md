@@ -1,6 +1,6 @@
 # Annexe — états des cas d’usage repris par le guide
 
-Source : `docs/STATUS.md` au commit `6e3e7a9` (colonne « État », recopiée sans la modifier). La colonne « Mention du
+Source : `docs/STATUS.md` au commit `7bf287d` (colonne « État », recopiée sans la modifier). La colonne « Mention du
 guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
 lignes. Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les apports postérieurs ne sont pas vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ».
 
@@ -47,12 +47,12 @@ lignes. Les parcours automatiques (option B de la recette) ont été exécutés 
 | UC-39 | Connecteurs | vérifié (Linux) | Connecteurs par fichiers vérifiés sous Linux ; connecteurs réseau **simulés seulement** | [12](12-connecteurs-assistants.md) |
 | UC-40 | Fournisseurs | intégré (Linux) | Intégré sous Linux ; coffre réel et fournisseurs réels non vérifiés | [12](12-connecteurs-assistants.md) |
 | UC-41 | Assistants IA | intégré (Linux) | **Simulé seulement** (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
-| UC-42 | Collaboration multi-postes | en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) | **Non prouvé de bout en bout** pour l’utilisateur : « Rejoindre » ouvre l’espace, inscription du poste non exercée | [13](13-comptes-equipe.md) |
+| UC-42 | Collaboration multi-postes | en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), gestionnaires et écrans non codés ; EC-56 fermé (MC31)) | **Non prouvé de bout en bout** pour l’utilisateur : « Rejoindre » ouvre l’espace, inscription du poste non exercée | [13](13-comptes-equipe.md) |
 
 ## Fonctions intégrées le 2026-09-30 au soir
 
 Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-2) ; la coordination les y a inscrites
-(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `6e3e7a9` :
+(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `7bf287d` :
 
 | Fonction | Chantier | État dans `STATUS.md` | Preuve à l’écran | Limites écrites | Chapitre |
 |---|---|---|---|---|---|
@@ -78,7 +78,7 @@ Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-
 ## Contradictions relevées dans `STATUS.md` (demande S-1)
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
-commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `6e3e7a9`). Le point 10 (UTF-16) :
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `7bf287d`). Le point 10 (UTF-16) :
 voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande
@@ -101,7 +101,7 @@ que la coordination corrige.
    chantier E est intégré (UC-18).
 8. **Tranche T2** : « hors jalons, faute de type jalon fourni », alors que la méthode fournie « par phases » et UC-15
    citent le prochain jalon issu des phases.
-9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `6e3e7a9` (voir la fiche S,
+9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `7bf287d` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
     le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » corrigée (QA-03, `f8de8b3`).
