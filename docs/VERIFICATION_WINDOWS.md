@@ -11,6 +11,20 @@ Ce qui a été tenté puis écarté, pour mémoire : exécuter l'application Win
 s'y construit, mais l'application Windows n'y est pas observable (fenêtre non rendue, port de pilotage injoignable).
 Un succès sous Wine n'aurait de toute façon pas valeur de preuve sur Windows.
 
+## Recette 0.8.0 par un agent sur votre PC (2026-10-02, recommandée)
+
+À votre demande (2026-10-02), la recette complète est décrite sous forme d'un **prompt à donner tel quel à un agent**
+(ChatGPT ou autre) qui travaille sur votre PC : `docs/RECETTE_WINDOWS_AGENT.md`, avec ses outils
+d'automatisation `docs/RECETTE_WINDOWS_OUTILS.md`. Il enchaîne : option B sur la tête courante (version **0.8.0**),
+essais de qualité à deux instances, mesure du portefeuille, puis tous les parcours sur l'application installée — ceux
+de l'option A ci-dessous, **corrigés** selon l'audit `chantiers/controle/revues/2026-10-02-audit-recette-windows.md`
+(étapes 3, 16, 31, 33, 34, 62, 65 et en-tête périmés), et les parcours ajoutés depuis 0.7.0 (équipe, point sur ce
+poste, deux profils, conflits, sortie, extensions à code refusées, formats et convertisseur, exports, import) —, les
+points propres à Windows, et un rapport publié sur `claude/recette-windows`. L'agent ne valide rien à votre place :
+il classe chaque étape (`OK`, `ÉCART`, `BLOQUÉ`, `HUMAIN`, `NON FAIT`) et vous laisse les vérifications humaines
+(oreille, Office, presse-papiers, pare-feu) et le jugement final. L'option A ci-dessous décrit la version 0.7.0 et reste
+pour l'historique ; les installateurs 0.7.0 (`95d065a`, `09cba6d`) sont périmés.
+
 ## Option A — Recette courte (environ 60 minutes, aucun outil de développement ; sections 1 à 3 : 15 minutes ; durées estimées)
 
 **Version à vérifier : 0.7.0**, construite dans le Cloud depuis le commit `95d065a` de `claude/cool-curie-c6snmd`

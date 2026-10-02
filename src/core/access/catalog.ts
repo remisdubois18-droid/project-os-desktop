@@ -414,8 +414,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordingShares.publish': w('Partager une transcription avec l’équipe', 'recordings', project()),
   'recordingShares.stop': w('Arrêter son partage', 'recordings', moduleEntity('shareId')),
   'recordingShares.purge': w('Arrêter son partage et supprimer ses copies', 'recordings', moduleEntity('shareId')),
-  'recordingShares.flagConsentWithdrawn': w('Signaler un accord retiré (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
-    note: 'née de la file du poste seulement (refus « file seulement » hors d’un élément du même compte)',
+  // Revue MC31-K14C-3 (choix réversible de la coordination, R-46 B) : lecture du projet, comme `retire` ; un auteur
+  // réduit à la lecture peut encore retirer son accord. Le gestionnaire de M garde « auteur de la ligne » et « file
+  // seulement » : aucun droit pour un autre compte.
+  'recordingShares.flagConsentWithdrawn': r('Signaler un accord retiré (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
+    note: 'née de la file du poste seulement ; auteur de la ligne qui lit le projet (refus « file seulement » hors d’un élément du même compte)',
   }),
   'recordingShares.retire': r('Retirer une copie échue (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
     note: 'née de la file du poste seulement ; tout compte qui lit le projet du partage (échéance contrôlée par le gestionnaire)',
@@ -470,7 +473,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
   // Mission 3 (C3) :
   'sync.contentDeliveries': r('Voir les remises d’un contenu partagé', 'sync', project()),
-  'sync.node': always('Lire le nœud de ce poste', 'sync', 'État du poste nécessaire aux données propres au poste ; aucune donnée de l’espace, ni jeton ni adresse (réponse K-11 (c)).'),
+  'sync.node': always(
+    'Lire le nœud de ce poste',
+    'sync',
+    'État du poste nécessaire aux données propres au poste : nœud et identifiant du compte titulaire du jeton (opaque ; la liste des comptes est déjà visible au choix du compte) ; ni jeton, ni adresse, ni autre donnée de l’espace (réponse K-11 (c), revue MC31-K14C-9).',
+  ),
   // Revue M3-K-5 : la réinscription guidée (coffre illisible, ADR-K6 (b)) est permise à tout titulaire d'un jeton de
   // compte ; le point vérifie ce jeton et le compte actif.
   'sync.register': always(

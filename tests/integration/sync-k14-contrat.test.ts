@@ -69,6 +69,28 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     expect(await a.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: camille.id });
     expect((await a.call('sync.status')).pointIdKnown).toBe(true);
 
+    // MC31-K14C-2 : le titulaire du jeton n'est pas le compte choisi (Lou choisie sur le poste de Camille).
+    await a.call('access.selectAccount', { accountId: lou.id });
+    expect((await a.call('sync.node')).tokenAccountId).toBe(camille.id);
+    await a.call('access.selectAccount', { accountId: camille.id });
+    // MC31-K14C-1 : nouveau jeton d'un autre compte, sans réinscription : titulaire inconnu (`null`) ; après la
+    // confirmation par le point (inscription), nouveau titulaire ; de retour au jeton de Camille : `null`, puis Camille.
+    const louToken = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+    await a.call('sync.setToken', { token: louToken });
+    expect((await a.call('sync.node')).tokenAccountId).toBeNull();
+    // Seul le titulaire du jeton inscrit ce poste : Lou choisie, puis inscription confirmée par le point.
+    await a.call('access.selectAccount', { accountId: lou.id });
+    await a.call('sync.register', { confirm: true });
+    expect((await a.call('sync.node')).tokenAccountId).toBe(lou.id);
+    await a.call('access.selectAccount', { accountId: camille.id });
+    await a.call('sync.setToken', { token });
+    expect((await a.call('sync.node')).tokenAccountId).toBeNull();
+    await a.call('sync.clearToken');
+    expect((await a.call('sync.node')).tokenAccountId).toBeNull();
+    await a.call('sync.setToken', { token });
+    await a.call('sync.register', { confirm: true });
+    expect((await a.call('sync.node')).tokenAccountId).toBe(camille.id);
+
     // Contenu déposé au point pour Alpha : présent ; jamais déposé, ou autre projet : absent.
     const bytes = Buffer.from('{"format":"essai"}', 'utf8');
     const sha = createHash('sha256').update(bytes).digest('hex');
@@ -77,5 +99,8 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: null });
     expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: beta })).toEqual({ present: false, deliveries: null });
     expect(await a.call('sync.contentDeliveries', { sha256: 'f'.repeat(64), projectId: alpha })).toEqual({ present: false, deliveries: null });
+    // MC31-K14C-4 : jeton refusé par le point → refus `FORBIDDEN` avec un message propre, jamais « absent ».
+    await a.call('sync.revokeAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
+    await expect(a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Le point refuse le jeton de ce poste/) });
   });
 });

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { RECORDING_SHARE_CAPTURED_METHODS, RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { SHARED_CONTENT_STATES } from '../../src/core/contracts/capture';
-import { buildRules } from '../../src/core/access';
+import { buildRules, decide, type AccessState } from '../../src/core/access';
 import {
   CONTENT_ERROR_CODES,
   CONTENT_GONE_CODES,
@@ -24,8 +24,11 @@ import { retiredStationEventRanges } from '../../src/backend/modules/sync/statio
 
 const RULES = buildRules(API_MODULE_PARAMS);
 
-/** §9.5 de `docs/CONTRACTS.md` : nature et forme de la cible de chaque méthode. */
-const SECTION_9_5: Record<string, [nature: string, target: string]> = {
+/**
+ * §9.5 de `docs/CONTRACTS.md` : nature, forme de la cible et « toute portée » (`anyScope`, revue MC31-K14C-10) de chaque
+ * méthode ; `flagConsentWithdrawn` en lecture comme `retire` (MC31-K14C-3).
+ */
+const SECTION_9_5: Record<string, [nature: string, target: string, anyScope?: true]> = {
   'recordingShares.setAuthorization': ['admin', 'workspace'],
   'recordingShares.decideGrant': ['admin', 'workspace'],
   'recordingShares.stopAsManager': ['admin', 'workspace'],
@@ -34,12 +37,12 @@ const SECTION_9_5: Record<string, [nature: string, target: string]> = {
   'recordingShares.publish': ['write', 'project'],
   'recordingShares.stop': ['write', 'moduleEntity'],
   'recordingShares.purge': ['write', 'moduleEntity'],
-  'recordingShares.flagConsentWithdrawn': ['write', 'moduleEntity'],
+  'recordingShares.flagConsentWithdrawn': ['read', 'moduleEntity'],
   'recordingShares.retire': ['read', 'moduleEntity'],
-  'recordingShares.authorization': ['read', 'workspace'],
-  'recordingShares.grants': ['read', 'workspace'],
-  'recordingShares.list': ['read', 'optionalProject'],
-  'recordingShares.received': ['read', 'optionalProject'],
+  'recordingShares.authorization': ['read', 'workspace', true],
+  'recordingShares.grants': ['read', 'workspace', true],
+  'recordingShares.list': ['read', 'optionalProject', true],
+  'recordingShares.received': ['read', 'optionalProject', true],
   'recordingShares.content': ['read', 'moduleEntity'],
   'recordingShares.preview': ['write', 'moduleEntity'],
 };
@@ -51,7 +54,8 @@ describe('K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*`'
     for (const m of methods) {
       const r = RULES.get(m)!;
       expect(r.status, m).toBe('precise');
-      expect([r.nature, r.target.kind], m).toEqual(SECTION_9_5[m]);
+      const [nature, target, anyScope] = SECTION_9_5[m]!;
+      expect([r.nature, r.target.kind, r.anyScope === true], m).toEqual([nature, target, anyScope === true]);
       expect(r.group, m).toBe('recordings');
     }
   });
@@ -88,7 +92,9 @@ describe('K-14 : protocole des contenus (§9.1 point 6, K14-2)', () => {
     expect([...FORBIDDEN_REASONS]).toEqual(['token_refused', 'account_disabled']);
     expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'Jeton refusé.' }).success).toBe(true);
     expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'Jeton refusé.', reason: 'token_refused' }).success).toBe(true);
-    expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'x', reason: 'autre' }).success).toBe(false);
+    // MC31-K14C-5 : motif inconnu accepté (ajout, §9.2), lu comme un refus `forbidden` ordinaire.
+    expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'x', reason: 'autre' }).success).toBe(true);
+    expect(FORBIDDEN_REASONS).not.toContain('autre');
   });
 });
 
@@ -103,6 +109,26 @@ describe('K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K1
   it('fonction de lecture exportée : plages dans l’ordre, sans contenu ; vide si la table manque', () => {
     const rows = [{ first_seq: 4, last_seq: 9, count: 3, context: 'initial-state', removed_at: '2026-10-02T12:00:00.000Z' }];
     expect(retiredStationEventRanges({ all: <T>() => rows as T[] })).toEqual([{ first: 4, last: 9, count: 3, context: 'initial-state', removedAt: '2026-10-02T12:00:00.000Z' }]);
-    expect(retiredStationEventRanges({ all: () => { throw new Error('no such table'); } })).toEqual([]);
+    expect(retiredStationEventRanges({ all: () => { throw new Error('no such table: sync_station_event_ranges'); } })).toEqual([]);
+    // MC31-K14C-11 : toute autre erreur remonte (jamais des lacunes inventées).
+    expect(() => retiredStationEventRanges({ all: () => { throw new Error('database disk image is malformed'); } })).toThrow(/malformed/);
+  });
+});
+
+describe('MC31-K14C-3 : retrait d’accord par un auteur réduit à la lecture', () => {
+  it('`flagConsentWithdrawn` accordé par la lecture du projet du partage ; jamais sans droit sur le projet', () => {
+    const rule = RULES.get('recordingShares.flagConsentWithdrawn')!;
+    const account = { id: 'a', name: 'Auteur', active: true, note: '', createdAt: '', createdBy: '', rev: 1 };
+    const state = (perms: AccessState['roles'][number]['permissions']): AccessState => ({
+      accounts: [account],
+      roles: [{ id: 'r', name: 'Rôle', description: '', permissions: perms, fromPreset: null, createdAt: '', rev: 1 }],
+      assignments: [{ id: 'as', accountId: 'a', roleId: 'r', scope: { kind: 'workspace' }, createdAt: '', createdBy: '' }],
+    });
+    const allowed = (perms: AccessState['roles'][number]['permissions'], projectId: string) =>
+      decide({ rule, target: { projectId }, account, state: state(perms), projectName: (id) => id }).allowed;
+    const readP = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: 'P' } }] as AccessState['roles'][number]['permissions'];
+    expect(allowed(readP, 'P')).toBe(true);
+    expect(allowed(readP, 'Q')).toBe(false);
+    expect(allowed([], 'P')).toBe(false);
   });
 });
