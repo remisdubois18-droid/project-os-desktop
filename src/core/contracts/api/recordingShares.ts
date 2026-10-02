@@ -14,8 +14,9 @@
  * - **aucun texte dans les paramètres d'une opération** ni dans les lignes répliquées : ni texte issu de
  *   l'enregistrement (transcription, citation), ni titre de réunion (K14-12, choix prudent d'ici la réponse R-46 D) ;
  *   métadonnées seulement (identifiants, dates, auteur, empreinte, taille, règle de conservation dont sa justification,
- *   seul texte libre admis, saisi pour R-31) ; le titre voyage **dans le contenu** (`RecordingShareEnvelope`), servi
- *   aux seuls lecteurs ;
+ *   seul texte libre admis, saisi pour R-31, « visible de toute l'équipe » dit à la saisie) ; le titre voyage **dans le
+ *   contenu** (`RecordingShareEnvelope`), servi aux seuls lecteurs ; **ni dans `events.data`** écrit par un gestionnaire
+ *   capté (identifiants seulement, K14L-5) ; garde-fou par type des paramètres captés (`tests/unit/contrat-k14.test.ts`) ;
  * - **une seule règle d'identifiants** (K14-13) : les identifiants des lignes répliquées (partage, demande) sont créés par
  *   le gestionnaire (`session.newEntityId()`) et imposés au rejeu par `createdIds` ; aucun `shareId` ni `grantId` en
  *   paramètre d'une création ;
@@ -26,12 +27,17 @@
  *   K14-16) ; les précisions d'accès sont écrites par K (`src/core/access/catalog.ts`) d'après la liste de M ;
  * - **méthodes « file seulement »** (`RECORDING_SHARE_QUEUE_ONLY_METHODS`) : nées de la file du poste
  *   (`sharedContent.outboxTable`) ou du rejeu, jamais d'un geste direct : à l'origine, le gestionnaire exige l'élément de
- *   file correspondant (même méthode, mêmes paramètres) et le retire dans sa transaction ; sinon `FORBIDDEN`, cause
- *   `queue_only` (K14-8) ;
+ *   file correspondant — même méthode, mêmes paramètres **et compte choisi = compte attendu de l'élément**
+ *   (`outboxCallMatches` de `src/core/contracts/capture.ts`, K14L-3) — et le retire dans sa transaction ; sinon
+ *   `FORBIDDEN`, cause `queue_only` (K14-8) ;
  * - **refus** : codes existants (`VALIDATION`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNSUPPORTED`) avec
  *   `details.cause` pris dans `RECORDING_SHARE_REFUSALS` (liste fermée) ;
  * - **rejeu** (`session.callInfo().replayed`) : aucune table propre au poste lue ni écrite ; auteur = compte de
- *   l'opération ; échéance de `retire` comparée à l'heure **du point** au rejeu, jamais à l'heure de l'opération (K14-13) ;
+ *   l'opération ;
+ * - **échéance de `retire`** (K14-13, K14L-4) : contrôlée à l'origine (appel non rejoué, horloge du poste) et au point
+ *   (`callInfo().replaySource === 'point'`, horloge du point), toujours sur `session.clockNow()`, jamais sur `now()`
+ *   (heure de l'opération pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point
+ *   (`replaySource === 'received'` : le point fait foi) ; rejeu sans source dite (`null`) : contrôlée, règle du point ;
  * - **audio** : refusé (`audio_until_c5`) jusqu'aux fichiers par empreinte (C5) ; l'ajout de `audio` à
  *   `RECORDING_SHARE_KINDS` sera additif (un poste ancien présente une sorte inconnue comme un échec reçu).
  */
@@ -103,17 +109,22 @@ export const RECORDING_SHARE_QUEUE_ONLY_METHODS = ['recordingShares.flagConsentW
 /** Durée maximale saisissable d'une règle de conservation portée (jours) : une borne de saisie, pas une règle. */
 export const RECORDING_SHARE_RETENTION_MAX_DAYS = 36_500;
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
+/** Formats des dates et heures des paramètres (date d'une réunion ; heure ISO 8601 UTC). */
+export const RECORDING_SHARE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const RECORDING_SHARE_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+const isoDate = z.string().regex(RECORDING_SHARE_DATE_PATTERN, 'Date attendue au format AAAA-MM-JJ.');
 const isoTimestamp = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/, 'Heure attendue au format ISO 8601 UTC.')
+  .regex(RECORDING_SHARE_TIMESTAMP_PATTERN, 'Heure attendue au format ISO 8601 UTC.')
   .refine((v) => !Number.isNaN(Date.parse(v)), 'Heure invalide.');
 const sha256Schema = z.string().regex(SHA256_HEX, 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
 const shareRef = z.strictObject({ shareId: idSchema });
 
 /**
  * Règle de conservation **portée** par le partage (R-31, ADK9-7) : durée en jours (`null` : aucune règle, rien n'est
- * retiré), justification (obligatoire avec une durée), échéance (ISO 8601 UTC, obligatoire avec une durée, `null`
+ * retiré), justification (obligatoire avec une durée ; seul texte libre d'une opération, **visible de toute l'équipe**,
+ * à dire à la saisie), échéance (ISO 8601 UTC, obligatoire avec une durée, `null`
  * sinon), application automatique (seulement si le responsable l'a activée ; jamais sans durée).
  */
 export const recordingShareRetentionSchema = z
@@ -328,10 +339,18 @@ export const recordingShareEnvelopeSchema = z.strictObject({
 });
 export type RecordingShareEnvelope = z.infer<typeof recordingShareEnvelopeSchema>;
 
-/** Octets de l'enveloppe (UTF-8), après validation ; `VALIDATION` (cause `too_large`) au-delà de `SHARED_CONTENT_MAX_BYTES`. */
+/**
+ * Octets de l'enveloppe (UTF-8), après validation : enveloppe non conforme → `VALIDATION` avec le champ en cause (jamais
+ * une erreur interne, K14L-11) ; au-delà de `SHARED_CONTENT_MAX_BYTES` → `VALIDATION`, cause `too_large`.
+ */
 export function encodeRecordingShareEnvelope(envelope: RecordingShareEnvelope): Uint8Array {
-  const valid = recordingShareEnvelopeSchema.parse(envelope);
-  const bytes = new TextEncoder().encode(JSON.stringify(valid));
+  const parsed = recordingShareEnvelopeSchema.safeParse(envelope);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
+    const first = issues[0];
+    throw new PosError('VALIDATION', `Contenu à partager non conforme${first ? ` (champ « ${first.path || 'enveloppe'} » : ${first.message})` : ''}.`, { issues });
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(parsed.data));
   if (bytes.length > SHARED_CONTENT_MAX_BYTES) {
     throw new PosError('VALIDATION', `Transcription trop volumineuse pour être partagée (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`, { cause: 'too_large', size: bytes.length });
   }

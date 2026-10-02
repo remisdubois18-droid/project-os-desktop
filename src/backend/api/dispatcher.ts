@@ -20,7 +20,7 @@ import {
 } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import type { ApiGuard, ApiResultFilter, HandlerFn, HandlerTable, ReplayRequest } from '../modules/types';
+import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
 
 export function toErrorData(e: unknown): PosErrorData {
@@ -139,6 +139,13 @@ export class ApiDispatcher {
         },
       });
     }
+    // Source du rejeu (K14L-4) : valeur fermée, jamais ignorée en silence (un contrôle d'échéance en dépend).
+    if (op.source !== undefined && !(REPLAY_SOURCES as readonly unknown[]).includes(op.source)) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: 'VALIDATION', message: 'Source du rejeu invalide (« point » ou « received » attendu).', details: { operationId: op.id, fields: ['source'] } },
+      });
+    }
     return this.dispatch(op.method, op.params, op);
   }
 
@@ -185,6 +192,7 @@ export class ApiDispatcher {
               ...(replay.actorId !== undefined && replay.actorName !== undefined ? { historyActor: { id: replay.actorId, name: replay.actorName } } : {}),
               imposedIds: [...replay.createdIds],
               at: replay.at ?? null,
+              source: replay.source ?? null,
               next: 0,
               diverged: false,
             }

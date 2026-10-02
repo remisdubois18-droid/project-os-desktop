@@ -14,6 +14,7 @@
  * par le canal des contenus du point (K).
  */
 import { z } from 'zod';
+import { isPortableSegment } from '../domain/archive-paths';
 
 /**
  * Opération échangée entre les postes et le point (type unique ; `SyncOperation` de K s'aligne sur lui ou en dérive).
@@ -124,8 +125,22 @@ export function localPathKeys(params: unknown): string[] {
 /** Empreinte SHA-256 en hexadécimal minuscule (64 caractères) : clé d'un contenu (magasin de l'espace et du point). */
 export const SHA256_HEX = /^[0-9a-f]{64}$/;
 
-/** Caractères refusés dans un nom de fichier porté par une référence : séparateurs de chemin et caractères de contrôle. */
-const UNSAFE_FILE_NAME = /[/\\\u0000-\u001f\u007f]/;
+/**
+ * Caractères refusés dans le nom d'une référence (K14L-6) : séparateurs de chemin, caractères interdits sous Windows
+ * (`<>:"|?*`, dont `:` des flux NTFS), caractères de contrôle, et caractères de sens d'écriture qui maquillent un nom
+ * (U+202A à U+202E, U+2066 à U+2069, ainsi que U+200E, U+200F et U+061C).
+ */
+const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/;
+
+/**
+ * Vrai si `name` est un nom affiché acceptable pour une référence venue d'un autre poste : sans espace de bord, sans
+ * caractère de `UNSAFE_FILE_NAME`, et portable sous Windows, macOS et Linux (`isPortableSegment` de
+ * `src/core/domain/archive-paths.ts` : ni `.`, ni `..`, ni point ou espace final, ni nom réservé de Windows comme `CON`
+ * ou `nul.txt`). Même ainsi, `fileName` n'est **jamais** un segment de chemin (`FilesPort.materialize`).
+ */
+export function isSafeFileRefName(name: string): boolean {
+  return name.trim() === name && !UNSAFE_FILE_NAME.test(name) && isPortableSegment(name);
+}
 
 /**
  * Référence **capturable** d'un fichier (C5, `analyse-2026-09-30-decoupage-C4-C7.md` §3.3) : le contenu est d'abord
@@ -137,7 +152,7 @@ export interface FileRef {
   /** Empreinte SHA-256 du contenu (`SHA256_HEX`). */
   sha256: string;
   size: number;
-  /** Nom affiché, sans séparateur de chemin ni caractère de contrôle, 1 à 255 caractères. */
+  /** Nom affiché (`isSafeFileRefName`), 1 à 255 caractères ; jamais un segment de chemin. */
   fileName: string;
   /** Type annoncé (`type/sous-type`), facultatif, jamais une preuve du format. */
   mediaType?: string;
@@ -151,7 +166,7 @@ export const fileRefSchema = z.strictObject({
     .string()
     .min(1)
     .max(255)
-    .refine((n) => n.trim() === n && n !== '.' && n !== '..' && !UNSAFE_FILE_NAME.test(n), 'Nom de fichier sans dossier ni caractère de contrôle attendu.'),
+    .refine(isSafeFileRefName, 'Nom de fichier portable attendu (sans dossier, caractère interdit, point final ni nom réservé).'),
   mediaType: z
     .string()
     .max(255)
@@ -227,3 +242,38 @@ export const SHARED_CONTENT_STATE_EFFECTS: Readonly<
   purged: { point: 'removed', copies: 'deleted', copyState: null },
   retired: { point: 'removed', copies: 'deleted', copyState: null },
 };
+
+/* ------------------------------------------------------------------ File des appels nés hors d'un appel (K14-8, K14L-3) */
+
+/** Élément de la file (`SharedContentDeclaration.outboxTable`), tel que le module le lit (paramètres décodés). */
+export interface OutboxElement {
+  method: string;
+  params: unknown;
+  /** Compte attendu pour l'exécution (colonne `account_id`) : titulaire du jeton du poste au moment de l'ajout. */
+  accountId: string;
+}
+
+/** Forme canonique d'une valeur JSON : clés d'objet triées, valeurs `undefined` retirées (comme `JSON.stringify`). */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v as Record<string, unknown>).sort().map((k) => [k, (v as Record<string, unknown>)[k]]))
+      : v,
+  );
+}
+
+/**
+ * Vrai si l'appel en cours correspond à l'élément de file : même méthode, mêmes paramètres (forme canonique, ordre des
+ * clés indifférent) et **compte choisi = compte attendu de l'élément** (K14L-3, option (b)). Règle d'une méthode « file
+ * seulement » à l'origine (appel non rejoué) : le gestionnaire exige un élément correspondant et le retire dans sa
+ * transaction ; sinon refus `FORBIDDEN`, cause `queue_only`. Reste de risque écrit (`docs/CONTRACTS.md` §9.1, point 5) :
+ * le même compte qui reproduit l'élément en appel direct l'exécute plus tôt, sans aucun droit nouveau.
+ */
+export function outboxCallMatches(element: OutboxElement, call: { method: string; params: unknown; accountId: string | null }): boolean {
+  return (
+    call.accountId !== null &&
+    element.accountId === call.accountId &&
+    element.method === call.method &&
+    canonicalJson(element.params) === canonicalJson(call.params)
+  );
+}

@@ -33,20 +33,44 @@ export const CONTENTS_DIR = 'files/.contents';
 export const CONTENTS_DIR_NAME = '.contents';
 
 /**
+ * Nom d'un segment tel que Windows le résout (K14L-7) : flux NTFS retiré (tout ce qui suit `:`), points et espaces finaux
+ * retirés, espaces de tête retirés (prudent), en minuscules. `.contents.`, `.Contents ` et `.contents::$DATA` désignent
+ * le même dossier que `.contents`.
+ */
+function resolvedSegment(segment: string): string {
+  const colon = segment.indexOf(':');
+  return (colon < 0 ? segment : segment.slice(0, colon)).replace(/[. ]+$/, '').trimStart().toLowerCase();
+}
+
+/**
  * Vrai si `name` (nom de premier niveau de `files/`, tel que déclaré dans `stationFileDirs`) désigne le magasin des
- * contenus : comparaison **sans la casse**, comme le retrait des dossiers propres au poste (revue LK4-4).
+ * contenus : comparaison **sans la casse**, comme le retrait des dossiers propres au poste (revue LK4-4), après
+ * résolution des alias de Windows (`resolvedSegment` : flux, points et espaces finaux).
  */
 export function isReservedFilesEntry(name: string): boolean {
-  return name.trim().toLowerCase() === CONTENTS_DIR_NAME;
+  return resolvedSegment(name) === CONTENTS_DIR_NAME;
 }
 
 /**
  * Vrai si `relativePath` (relatif au dossier de l'espace, séparateurs `/` ou `\\`) est le magasin des contenus ou se
- * trouve dessous, sans la casse.
+ * trouve dessous, sans la casse, **après normalisation** (K14L-7) : `.` retirés, `..` appliqués, autres segments
+ * résolus comme par Windows (`resolvedSegment` ; un segment fait seulement de points vaut `.`). Un chemin qui sortirait
+ * du dossier de l'espace rend faux : il est refusé avant, par la règle des chemins de l'espace. K normalise de même avant
+ * toute décision (`materialize`, retrait des données propres au poste).
  */
 export function isUnderContentsDir(relativePath: string): boolean {
-  const parts = relativePath.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
-  return parts.length >= 2 && parts[0]!.toLowerCase() === FILES_DIR && isReservedFilesEntry(parts[1]!);
+  const parts: string[] = [];
+  for (const raw of relativePath.split(/[\\/]+/)) {
+    const t = raw.trim();
+    if (t === '..') {
+      if (!parts.length) return false;
+      parts.pop();
+      continue;
+    }
+    const seg = resolvedSegment(t);
+    if (seg !== '') parts.push(seg);
+  }
+  return parts.length >= 2 && parts[0] === FILES_DIR && parts[1] === CONTENTS_DIR_NAME;
 }
 
 export const ManifestSchema = z.object({

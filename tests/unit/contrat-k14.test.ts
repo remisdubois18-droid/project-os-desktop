@@ -8,14 +8,17 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import {
   RECORDING_SHARE_CAPTURED_METHODS,
+  RECORDING_SHARE_DATE_PATTERN,
   RECORDING_SHARE_ENVELOPE_FORMAT,
   RECORDING_SHARE_KINDS,
   RECORDING_SHARE_QUEUE_ONLY_METHODS,
   RECORDING_SHARE_READ_METHODS,
   RECORDING_SHARE_REFUSALS,
+  RECORDING_SHARE_TIMESTAMP_PATTERN,
   UNSHARED_RECORDING_MENTION,
   decodeRecordingShareEnvelope,
   encodeRecordingShareEnvelope,
@@ -26,7 +29,9 @@ import {
   SHARED_CONTENT_STATES,
   SHARED_CONTENT_STATE_EFFECTS,
   SHARED_COPY_STATES,
+  SHA256_HEX,
   matchesMethodPattern,
+  outboxCallMatches,
 } from '../../src/core/contracts/capture';
 import { SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync/protocol';
 import type { AccessAccount, AccessPermission, AccessRole, AccessAssignment } from '../../src/core/contracts/api/access';
@@ -93,6 +98,53 @@ function deepKeys(schema: unknown, path = '', out: string[] = [], depth = 0): st
   return out;
 }
 
+/** Formats admis d'une chaîne captée autre qu'un identifiant (motifs de date, d'heure et d'empreinte). */
+const ALLOWED_PATTERNS = new Set([RECORDING_SHARE_DATE_PATTERN.source, RECORDING_SHARE_TIMESTAMP_PATTERN.source, SHA256_HEX.source]);
+/** Seul texte libre admis dans une opération (R-31). */
+const FREE_TEXT_ALLOWED = new Set(['retention.justification']);
+
+/**
+ * Chaînes et valeurs libres des paramètres (K14L-5) : chemins des chaînes qui ne sont ni un identifiant (64 caractères au
+ * plus), ni un format admis, ni le texte libre admis ; et des valeurs non typées (`unknown`, `any`, dictionnaire).
+ */
+function freeStrings(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
+  const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
+  if (!def || depth > 12) return out;
+  const next = (s: unknown, p: string) => freeStrings(s, p, out, depth + 1);
+  switch (def.type) {
+    case 'object':
+      for (const [k, v] of Object.entries((def.shape as Record<string, unknown>) ?? {})) next(v, path ? `${path}.${k}` : k);
+      break;
+    case 'array':
+      next(def.element, `${path}[]`);
+      break;
+    case 'union':
+      for (const o of (def.options as unknown[]) ?? []) next(o, path);
+      break;
+    case 'pipe':
+      next(def.in, path);
+      break;
+    case 'string': {
+      const checks = ((def.checks as { _zod: { def: { check: string; maximum?: number; format?: string; pattern?: RegExp } } }[]) ?? []).map((c) => c._zod.def);
+      const max = checks.find((c) => c.check === 'max_length')?.maximum;
+      const formatted = checks.some((c) => c.check === 'string_format' && c.format === 'regex' && ALLOWED_PATTERNS.has(c.pattern!.source));
+      if (!formatted && !(max !== undefined && max <= 64) && !FREE_TEXT_ALLOWED.has(path)) out.push(path);
+      break;
+    }
+    case 'number':
+    case 'boolean':
+    case 'enum':
+    case 'literal':
+    case 'null':
+    case 'undefined':
+      break;
+    default:
+      if (def.innerType) next(def.innerType, path);
+      else out.push(path);
+  }
+  return out;
+}
+
 /** Noms de paramètres qui porteraient du texte ou un titre (règle « aucun texte dans les paramètres d'une opération »). */
 const TEXT_KEY = /^(title|meetingTitle|text|content|excerpt|transcript|transcriptText|segments|notes|summary)$/i;
 
@@ -107,6 +159,22 @@ describe('K-14 : schémas des opérations captées', () => {
     expect(deepKeys(API_PARAM_SCHEMAS['recordingShares.requestGrant'])).not.toContain('grantId');
     // Le garde-fou voit un paramètre de texte (témoin).
     expect(TEXT_KEY.test('meetingTitle') && TEXT_KEY.test('text') && !TEXT_KEY.test('contentSha256')).toBe(true);
+  });
+
+  it('garde-fou par type (K14L-5) : toute chaîne captée est un identifiant, une date, une heure, une empreinte, une énumération, ou `retention.justification`', () => {
+    for (const m of RECORDING_SHARE_CAPTURED_METHODS) expect(freeStrings(API_PARAM_SCHEMAS[m]), m).toEqual([]);
+    // Témoins : texte libre, chaîne non bornée, valeur quelconque, dictionnaire ; la justification ailleurs qu'à sa place.
+    const witness = z.strictObject({
+      shareId: z.string().min(1).max(64),
+      subject: z.string(),
+      note: z.string().max(65),
+      motif: z.string().regex(/^.+$/),
+      libre: z.unknown(),
+      dico: z.record(z.string(), z.string()),
+      autre: z.strictObject({ justification: z.string().max(2000) }),
+      retention: z.strictObject({ justification: z.string().max(2000) }),
+    });
+    expect(freeStrings(witness)).toEqual(['subject', 'note', 'motif', 'libre', 'dico', 'autre.justification']);
   });
 
   it('publish : forme acceptée ; titre, texte, identifiant, audio et champs inconnus refusés', () => {
@@ -211,6 +279,26 @@ describe('K-14 : constantes et états communs', () => {
   });
 });
 
+describe('K-14 : file des appels nés hors d’un appel (K14-8, K14L-3)', () => {
+  const element = { method: 'recordingShares.retire', params: { shareId: 's1' }, accountId: 'acc-1' };
+  it('l’appel correspond à l’élément : même méthode, mêmes paramètres, compte choisi = compte attendu', () => {
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: { shareId: 's1' }, accountId: 'acc-1' })).toBe(true);
+    // Ordre des clés indifférent (paramètres relus depuis la table).
+    const multi = { method: 'x.y', params: { b: 2, a: { d: 1, c: [1, 2] } }, accountId: 'acc-1' };
+    expect(outboxCallMatches(multi, { method: 'x.y', params: { a: { c: [1, 2], d: 1 }, b: 2 }, accountId: 'acc-1' })).toBe(true);
+  });
+
+  it('refus (`queue_only`) : autre compte, aucun compte, autre méthode, autres paramètres', () => {
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: { shareId: 's1' }, accountId: 'acc-2' })).toBe(false);
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: { shareId: 's1' }, accountId: null })).toBe(false);
+    expect(outboxCallMatches(element, { method: 'recordingShares.flagConsentWithdrawn', params: { shareId: 's1' }, accountId: 'acc-1' })).toBe(false);
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: { shareId: 's2' }, accountId: 'acc-1' })).toBe(false);
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: { shareId: 's1', x: 1 }, accountId: 'acc-1' })).toBe(false);
+    expect(outboxCallMatches(element, { method: 'recordingShares.retire', params: undefined, accountId: 'acc-1' })).toBe(false);
+    expect(RECORDING_SHARE_REFUSALS as readonly string[]).toContain('queue_only');
+  });
+});
+
 describe('K-14 : enveloppe du contenu (titre hors des opérations, lecture stricte)', () => {
   const envelope: RecordingShareEnvelope = { format: RECORDING_SHARE_ENVELOPE_FORMAT, version: 1, kind: 'transcript', meetingTitle: 'Comité de pilotage', meetingDate: '2026-10-01', text: 'Bonjour à tous.' };
   const bytes = (v: unknown) => new TextEncoder().encode(typeof v === 'string' ? v : JSON.stringify(v));
@@ -247,6 +335,28 @@ describe('K-14 : enveloppe du contenu (titre hors des opérations, lecture stric
     expect(refused(bytes({ ...envelope, text: '' }))).toBe('VALIDATION');
     expect(refused(new Uint8Array(SHARED_CONTENT_MAX_BYTES + 1))).toBe('VALIDATION');
     expect(() => encodeRecordingShareEnvelope({ ...envelope, text: 'x'.repeat(SHARED_CONTENT_MAX_BYTES) })).toThrow(expect.objectContaining({ code: 'VALIDATION', details: expect.objectContaining({ cause: 'too_large' }) }));
+  });
+
+  it('écriture d’une enveloppe non conforme : `VALIDATION` avec le champ en cause, jamais une erreur interne (K14L-11)', () => {
+    const encodeError = (e: RecordingShareEnvelope) => {
+      try {
+        encodeRecordingShareEnvelope(e);
+        return null;
+      } catch (err) {
+        return err as { code?: string; message?: string; name?: string };
+      }
+    };
+    for (const [field, bad] of [
+      ['text', { ...envelope, text: '' }],
+      ['meetingTitle', { ...envelope, meetingTitle: '   ' }],
+      ['meetingTitle', { ...envelope, meetingTitle: 'x'.repeat(501) }],
+      ['meetingDate', { ...envelope, meetingDate: '2 octobre' }],
+    ] as const) {
+      const err = encodeError(bad as RecordingShareEnvelope);
+      expect(err, field).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(`« ${field} »`) });
+      expect(err?.name, field).not.toBe('ZodError');
+    }
+    expect(encodeError(envelope)).toBeNull();
   });
 });
 

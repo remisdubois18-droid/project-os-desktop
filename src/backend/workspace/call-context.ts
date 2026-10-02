@@ -44,6 +44,8 @@ export interface ReplayState {
   readonly imposedIds: readonly string[];
   /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu (revue P31-7) ; sinon l'heure du poste. */
   readonly at: string | null;
+  /** Source du rejeu (`ReplayRequest.source`, K14L-4) : `'point'`, `'received'` ou `null` si elle n'est pas dite. */
+  readonly source?: 'point' | 'received' | null;
   /** Rang du prochain identifiant imposé. */
   next: number;
   /** Vrai dès qu'un identifiant a manqué (même si l'erreur a été rattrapée) : le rejeu finit en `CONFLICT` (P31-10). */
