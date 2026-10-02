@@ -337,3 +337,9 @@
   redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `6e3e7a9`) ;
   `check-overlaps --chantier S` (02:30Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
   commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T03:12Z : **LIV-20261002-0310-S reçu** (relance `96e0b99` intégrée dans `c29515d`, revue MC29 levée, lue en
+  entier, suites comprises ; aucune relance). Assemblage `c29515d` fusionné ; `STATUS.md` : en-tête seul changé, aucun
+  état UC changé, guide inchangé (référence `6e3e7a9` gardée : états identiques, date du commit contrôlée). MC29-S-1,
+  S-2 : notés. **Vérifié (03:21Z)** : `npm run verify` code 0 (2422 tests, 34 ignorés ; 96 e2e ; redirections comme
+  avant) ; `verifier-guide.mjs` OK ; `check-overlaps --chantier S` (03:21Z) : 0 bloquant, « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
