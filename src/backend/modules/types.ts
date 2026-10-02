@@ -161,11 +161,24 @@ export interface ReplayRequest {
   method: string;
   params: unknown;
   createdIds: readonly string[];
-  /** Compte auteur (un rejeu n'existe qu'en mode équipe : toujours un compte). */
+  /**
+   * Compte auteur (un rejeu n'existe qu'en mode équipe : toujours un compte) : ses droits décident du rejeu
+   * (`session.actor`), et il est l'auteur inscrit à l'historique sauf si `actorId` est fourni.
+   */
   accountId: string;
   accountName: string;
   /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu ; sinon l'heure du poste. */
   at?: string;
+  /**
+   * Auteur inscrit à l'historique (table `events`) **à la place** du compte auteur (EC-56, K-16) : réalignement d'un
+   * poste sur le point sans droit d'écriture (« garder celle du point »), où le contrôle d'accès est fait pour `accountId`
+   * mais l'historique nomme le compte qui arbitre. Les deux champs vont ensemble, chaînes non vides ; sinon le rejeu est
+   * refusé (`VALIDATION`, rien n'est écrit). Absents : historique au nom du compte auteur (comportement inchangé). Aucun
+   * droit n'est jamais décidé pour `actorId` ; les colonnes d'auteur du contenu (`created_by`, `updated_by`…) restent
+   * celles du compte auteur (`session.actor`). Jamais repris d'une opération reçue : posé par `sync` pour ce poste.
+   */
+  actorId?: string;
+  actorName?: string;
 }
 
 /** Accès du module `sync` à la capture et au rejeu. */
@@ -174,8 +187,8 @@ export interface CapturePort {
   setHook(hook: CaptureHook | null): void;
   /**
    * Rejoue une opération : paramètres revalidés, contrôles d'accès appliqués **au compte auteur**, historique écrit à son
-   * nom, identifiants imposés dans l'ordre jusqu'aux services qui créent des entités (`session.newEntityId()`). Refusé
-   * pour une méthode non capturable. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT` dans la
+   * nom (ou à celui de `actorId`/`actorName`, EC-56), identifiants imposés dans l'ordre jusqu'aux services qui créent des
+   * entités (`session.newEntityId()`). Refusé pour une méthode non capturable. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT` dans la
    * transaction (annulée) ; moins → `CONFLICT` rendu à la fin de l'appel (les transactions déjà validées restent : à
    * présenter par `sync`, jamais à ignorer).
    */

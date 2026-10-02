@@ -118,11 +118,25 @@ export class ApiDispatcher {
   /**
    * Rejoue une opération captée (réservé au module `sync` par `ModuleContext.capture`) : nouvelle opération (jamais
    * imbriquée dans l'appel qui rejoue), auteur = compte de l'opération, identifiants imposés ; mêmes validation,
-   * contrôles d'accès et gestionnaire qu'un appel direct.
+   * contrôles d'accès et gestionnaire qu'un appel direct. Auteur de l'historique distinct (EC-56) : seulement par
+   * `actorId`/`actorName`, les droits restant ceux de `accountId`.
    */
   replay(op: ReplayRequest): Promise<ApiResponse> {
     if (op.at !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(op.at) && !Number.isNaN(Date.parse(op.at)))) {
       return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Heure d’origine invalide (ISO 8601 UTC attendu).', details: { operationId: op.id } } });
+    }
+    // Auteur distinct pour l'historique (EC-56) : refusé s'il est incomplet ou vide, jamais ignoré en silence (sinon
+    // l'historique nommerait le compte emprunté pour le contrôle d'accès, ce que le champ sert justement à éviter).
+    const filled = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+    if ((op.actorId !== undefined || op.actorName !== undefined) && !(filled(op.actorId) && filled(op.actorName))) {
+      return Promise.resolve({
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Auteur de l’historique invalide : son identifiant et son nom vont ensemble, en texte non vide.',
+          details: { operationId: op.id, fields: ['actorId', 'actorName'] },
+        },
+      });
     }
     return this.dispatch(op.method, op.params, op);
   }
@@ -162,8 +176,17 @@ export class ApiDispatcher {
         uncaptured: reason,
         createdIds: [],
         transactions: 0,
+        // Rejeu : droits du compte auteur (`actor`) ; historique au nom de `actorId`/`actorName` s'ils sont fournis
+        // (EC-56, validés par `replay()`). Un appel ordinaire n'a pas de rejeu : aucun auteur ne peut y être imposé.
         replay: replay
-          ? { actor: { id: replay.accountId, name: replay.accountName }, imposedIds: [...replay.createdIds], at: replay.at ?? null, next: 0, diverged: false }
+          ? {
+              actor: { id: replay.accountId, name: replay.accountName },
+              ...(replay.actorId !== undefined && replay.actorName !== undefined ? { historyActor: { id: replay.actorId, name: replay.actorName } } : {}),
+              imposedIds: [...replay.createdIds],
+              at: replay.at ?? null,
+              next: 0,
+              diverged: false,
+            }
           : null,
         ended: false,
         session: null,
