@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { SyncService } from '../../src/backend/modules/sync/service';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
@@ -133,5 +134,15 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     expect(await w.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, received: 0, receivedFailed: 0 });
     expect((await w.b.call('sync.journal')).received.failed).toHaveLength(1);
     expect(seen.filter((x) => x.where === 'B').map((x) => x.source)).toEqual(['received']);
+  });
+
+  it('MC35-KR-3 : réalignement « comme le point » réservé aux objets du noyau (aucun rejeu pour une autre méthode)', async () => {
+    const w = await world();
+    const svc = w.b.requireSession().service<SyncService>('sync', () => {
+      throw new Error('service sync absent');
+    });
+    const before = seen.length;
+    expect(await svc.realignAsPoint('recordingShares.stop', { shareId: 'x' }, 'x')).toMatchObject({ ok: false, error: { code: 'FORBIDDEN', message: 'Réalignement réservé aux objets du noyau.' } });
+    expect(seen.length).toBe(before);
   });
 });
