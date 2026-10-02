@@ -1588,7 +1588,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
   it('K-12 : tables et dossier propres au poste déclarés ; aucune méthode du module n’est captée', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
     expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] });
-    expect([...mod.replication!.stationTables!].sort()).toEqual(['recording_captures', 'recording_consents', 'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_transcripts', 'recordings']);
+    expect([...mod.replication!.stationTables!].sort()).toEqual(['recording_captures', 'recording_consents', 'recording_excerpts', 'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_transcripts', 'recordings']);
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
     const methods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
     expect(methods.length).toBeGreaterThan(20);
