@@ -10,6 +10,7 @@
  * après retrait de l'accord d'enregistrement ; retrait pendant la copie ; effacement réel dans la base ; nom long ;
  * signature du format).
  */
+import { RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1591,8 +1592,19 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
 
   it('K-12 : tables et dossier propres au poste déclarés ; aucune méthode du module n’est captée', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
-    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] });
-    expect([...mod.replication!.stationTables!].sort()).toEqual(['recording_captures', 'recording_consents', 'recording_excerpts', 'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_transcripts', 'recordings']);
+    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*', ...RECORDING_SHARE_READ_METHODS] });
+    expect([...mod.replication!.stationTables!].sort()).toEqual([
+      'recording_captures',
+      'recording_consents',
+      'recording_excerpts',
+      'recording_extractions',
+      'recording_retention_runs',
+      'recording_settings',
+      'recording_share_contents',
+      'recording_share_outbox',
+      'recording_transcripts',
+      'recordings',
+    ]);
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
     const methods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
     expect(methods.length).toBeGreaterThan(20);

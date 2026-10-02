@@ -212,4 +212,88 @@ export const recordingsMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'recordings.0006_shares',
+    description: 'Partage des transcriptions (lot K-14, ADR-K8 r4) : partages, autorisations et demandes répliqués ; contenus et file propres au poste',
+    up(db) {
+      // Colonnes imposées : docs/CONTRACTS.md §9 et `SharedContentDeclaration` (src/backend/modules/types.ts).
+      // Tables répliquées : aucun texte issu de l'enregistrement ni titre de réunion (K14-12, K14L-5 : aucune colonne
+      // qui corresponde à title|text|excerpt|transcript|summary), aucune clé étrangère vers une table propre au poste
+      // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Identifiants créés par les
+      // gestionnaires et imposés au rejeu (K14-13). Aucun gestionnaire avant le commit de contrat de K (K14L-14).
+      db.exec(`
+        -- Partages (sharesTable, répliquée) : une ligne par appel de publish.
+        CREATE TABLE recording_shares (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          kind TEXT NOT NULL CHECK (kind IN ('transcript')),
+          author_account_id TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL CHECK (size > 0),
+          state TEXT NOT NULL CHECK (state IN ('active', 'stopped', 'consent_withdrawn', 'purged', 'retired')),
+          state_at TEXT NOT NULL,
+          state_by_account_id TEXT NOT NULL,
+          retention_due_at TEXT,
+          retention_auto INTEGER NOT NULL DEFAULT 0 CHECK (retention_auto IN (0, 1)),
+          recording_id TEXT NOT NULL,
+          version INTEGER NOT NULL CHECK (version >= 1),
+          meeting_date TEXT,
+          recording_created_at TEXT NOT NULL,
+          retention_days INTEGER,
+          retention_justification TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX recording_shares_project ON recording_shares (project_id, state);
+        CREATE INDEX recording_shares_recording ON recording_shares (recording_id);
+        CREATE INDEX recording_shares_sha ON recording_shares (sha256, project_id);
+        -- Autorisations du responsable (Q1, répliquée) : une ligne par réglage ; la plus récente est en vigueur.
+        CREATE TABLE recording_share_authorizations (
+          id TEXT PRIMARY KEY,
+          future_active INTEGER NOT NULL CHECK (future_active IN (0, 1)),
+          future_since TEXT,
+          past_active INTEGER NOT NULL CHECK (past_active IN (0, 1)),
+          past_since TEXT,
+          set_at TEXT NOT NULL,
+          set_by_account_id TEXT NOT NULL
+        );
+        -- Demandes pour un enregistrement choisi (répliquée), sans titre de réunion.
+        CREATE TABLE recording_share_grants (
+          id TEXT PRIMARY KEY,
+          recording_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          recording_created_at TEXT NOT NULL,
+          requested_by_account_id TEXT NOT NULL,
+          requested_at TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('pending', 'accepted', 'refused')),
+          decided_by_account_id TEXT,
+          decided_at TEXT
+        );
+        CREATE INDEX recording_share_grants_recording ON recording_share_grants (recording_id, state);
+        -- Contenus (contentTable, propre au poste) : published écrites par M dans publish ; received par sync seul.
+        CREATE TABLE recording_share_contents (
+          share_id TEXT NOT NULL,
+          direction TEXT NOT NULL CHECK (direction IN ('published', 'received')),
+          account_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          content BLOB,
+          state TEXT NOT NULL CHECK (state IN ('pending', 'held', 'masked', 'stopped', 'consent_withdrawn', 'expired')),
+          received_at TEXT,
+          notice TEXT,
+          PRIMARY KEY (share_id, direction, account_id)
+        );
+        -- File (outboxTable, propre au poste) : appels nés hors d'un appel, exécutés par sync sous le compte attendu.
+        CREATE TABLE recording_share_outbox (
+          id TEXT PRIMARY KEY,
+          method TEXT NOT NULL,
+          params TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          account_name TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
