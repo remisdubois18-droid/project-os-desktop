@@ -29,7 +29,7 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
 
   await nav(page, 'Point de synchronisation');
   // Mission 3 : état « testé sur serveur simulé » (réplication exercée par les tests d'intégration), journal vide.
-  await expect(page.getByText(/testé sur serveur simulé : entités du noyau et droits de l’équipe/)).toBeVisible();
+  await expect(page.getByText(/testé sur serveur simulé : entités du noyau, droits de l’équipe et conflits \(C3, C4\) ; fichiers non synchronisés \(C5\)/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('Aucune opération à présenter.');
   await page.getByLabel('Profil d’hébergement').selectOption('cloud');
   await expect(page.getByLabel('Faits du profil')).toContainText('aucun n’est imposé ni fourni par l’éditeur');
