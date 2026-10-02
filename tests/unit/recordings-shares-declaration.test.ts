@@ -1,8 +1,8 @@
 /**
  * Chantier M, lot K-14 (docs/CONTRACTS.md §9.4 points 3 et 4) : migration `recordings.0006_shares` et déclaration du
  * module `recordings` (tables du partage, colonnes imposées sans texte ni titre, aucune clé étrangère vers une table
- * propre au poste, méthodes captées et lectures, file, genres d'historique propres au poste). Aucun gestionnaire
- * `recordingShares.*` n'est enregistré (condition d'ordre K14L-14) : vérifié aussi.
+ * propre au poste, méthodes captées et lectures, file, genres d'historique propres au poste). Gestionnaires
+ * `recordingShares.*` enregistrés par le module `recordings` (après le commit de contrat de K, K14L-14).
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -124,8 +124,8 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     expect(datedPaths(z.strictObject({ recordedAt: z.string().regex(RECORDING_SHARE_TIMESTAMP_PATTERN).optional(), jour: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/), id: z.string().max(64) }))).toEqual(['recordedAt', 'jour']);
   });
 
-  it('aucun gestionnaire recordingShares.* enregistré avant le commit de contrat de K (K14L-14)', () => {
+  it('gestionnaires recordingShares.* enregistrés par le module recordings : exactement les 16 méthodes du contrat (§9.4 point 5)', () => {
     const handlers = Object.keys(mod.createHandlers?.({} as never) ?? {});
-    expect(handlers.filter((m) => m.startsWith('recordingShares.'))).toEqual([]);
+    expect(handlers.filter((m) => m.startsWith('recordingShares.')).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS].sort());
   });
 });

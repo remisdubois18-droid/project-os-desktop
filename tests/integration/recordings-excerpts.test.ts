@@ -377,7 +377,7 @@ describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrem
     expect(db.all<{ proposal_id: string }>('SELECT proposal_id FROM recording_excerpts').map((r) => r.proposal_id)).not.toContain(outside.id);
   }, 60_000);
 
-  it('MC31-K14C-9 : cible d’accès des méthodes recordingShares.* (ligne répliquée, projet donné, enregistrement)', async () => {
+  it('MC31-K14C-9, MC32-M-8 : cible d’accès des méthodes recordingShares.* (ligne répliquée, enregistrement ; ni grantId ni projectId)', async () => {
     const { a, db, projectId, rec } = await ready();
     const s = a.requireSession();
     const other = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
@@ -386,8 +386,9 @@ describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrem
     db.run("INSERT INTO recording_share_grants (id, recording_id, meeting_id, project_id, requested_by_account_id, requested_at, state) VALUES ('gr-1', ?, ?, ?, 'acc', ?, 'pending')", rec.id, rec.meetingId, other, now);
     const target = (method: string, params: unknown) => resolveRecordingsAccessTarget({ method, params }, s);
     expect(target('recordingShares.stop', { shareId: 'sh-1' })).toEqual({ projectId: other });
-    expect(target('recordingShares.decideGrant', { grantId: 'gr-1', accepted: true })).toEqual({ projectId: other });
-    expect(target('recordingShares.publish', { recordingId: rec.id, projectId: other })).toEqual({ projectId: other });
+    // Branches retirées (MC32-M-8) : jamais atteintes par le dispatcher (administration ; règle `project()`).
+    expect(target('recordingShares.decideGrant', { grantId: 'gr-1', accepted: true })).toBeUndefined();
+    expect(target('recordingShares.requestGrant', { projectId: other })).toBeUndefined();
     expect(target('recordingShares.preview', { recordingId: rec.id })).toEqual({ projectId });
     expect(target('recordingShares.stop', { shareId: 'inconnu' })).toBeUndefined();
     expect(target('recordingShares.authorization', undefined)).toBeUndefined();

@@ -319,6 +319,12 @@ export interface RecordingSharePreview {
   refusal: RecordingShareRefusal | null;
   /** Portée qui couvre l'enregistrement : à venir, anciens, enregistrement choisi. */
   coveringScope: 'future' | 'past' | 'grant' | null;
+  /** Référence de l'autorisation à invoquer (`publish.authorizationRef`, MC32-M-1), `null` si rien ne couvre. */
+  authorizationRef: string | null;
+  /** Version de transcription qui serait partagée (la plus récente non supprimée). */
+  version: number | null;
+  /** Empreinte de l'enveloppe qui serait déposée (`publish.contentSha256`). */
+  contentSha256: string | null;
   noticeRecipients: string;
   point: { url: string | null; profile: string | null };
   /** Nombre de comptes qui lisent le projet (`access.projectReaderCount`, K), `null` s'il n'est pas connu. */
