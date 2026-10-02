@@ -551,7 +551,12 @@ export class SyncService {
           if (decided.has(projectId)) return decided.get(projectId)!;
           let ok = false;
           try {
-            listed ??= new Set(((await this.topCall('projects.list', {})) as { id: string }[]).map((x) => x.id));
+            if (!listed) {
+              // Aperçu des permissions (toujours permis) : sans aucune lecture des projets, rien n'est demandé.
+              const mine = (await this.topCall('access.myPermissions', {})) as { capabilities: { method: string; decision: string }[] };
+              const canList = mine.capabilities.find((x) => x.method === 'projects.list')?.decision;
+              listed = canList === 'denied' || canList === undefined ? new Set() : new Set(((await this.topCall('projects.list', {})) as { id: string }[]).map((x) => x.id));
+            }
             if (listed.has(projectId)) {
               await this.topCall('projects.get', { id: projectId });
               ok = true;
