@@ -446,3 +446,17 @@
   poussée à 11:49Z). `verify` rejoué ensuite sur la tête poussée (11:49Z à 12:02Z), mêmes redirections : vert
   (2 508 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
   0 bloquant, 42 « à examiner ». Balayage des droits rejoué sur cette tête : « 2 passed », mêmes classes.
+- 2026-10-02T13:27Z : **LIV-20261002-1330-Q reçu** (revue MC31-Q : levée ; relances MC31-Q-1, MC31-Q-3). Assemblage `2d5ef560` fusionné.
+- 2026-10-02T13:29Z : passage 24 (compte rendu écrit à cette heure) :
+  - **Suite datée (MC31-Q-1, choix réversible de la coordination, R-42), inscrite le 2026-10-02** : à la livraison des
+    gestionnaires `recordingShares.*` par M, Q retire l'exemption « non livrées » de `tests/qualite/droits-balayage.spec.ts`
+    (`NON_LIVREES` supprimée ; toute méthode `UNSUPPORTED` refait échouer le balayage). Rappel écrit aussi au-dessus de
+    `NON_LIVREES` dans le test. État sur `2d5ef560` : gestionnaires non livrés (balayage rejoué : « 2 passed » ; compte
+    sans attribution 260 refusées, 16 non livrées, 11 non sondées ; droits mêlés 187 refusées, 43 exécutées, 30 autres,
+    11 non sondées, 16 non livrées, aucune fuite).
+  - **Correction (MC31-Q-3)** de l'entrée de 12:03Z : la fusion poussée à 11:49Z sans nouveau `verify` est le commit de
+    fusion **`bbe2a5c`** (fusion de `107c7ce1` dans Q) ; `35f4140e`, cité à tort, est son parent (commit propre du passage 23).
+- 2026-10-02T13:38Z : avant poussée (13:29Z à 13:38Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `2d5ef560` + travaux de Q (tête poussée, aucune fusion ensuite), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
+  (2 525 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner » (CH-41).
