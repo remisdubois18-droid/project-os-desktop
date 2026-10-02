@@ -43,12 +43,38 @@ export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-v
 const BLANK_CHAR = /\s/;
 
 /**
+ * Cellules d'un enregistrement en lecture bornée (MC18-M-5, décision de la coordination) : une ligne CSV de 10 Mo de
+ * séparateurs était lue en entier (10 485 761 cellules, pic de 417 Mo) et donnait un fichier sans en-tête. 20 000 : au-dessus
+ * des tableurs courants (16 384 colonnes pour Excel et LibreOffice, 18 278 pour Google Sheets), et au-dessus des 16 001
+ * colonnes de l'essai d'EC-58, dont le refus garde son message (« compte 16 001 colonnes : la limite est de 500 »).
+ * Choix réversible, à revoir.
+ */
+export const CSV_MAX_RECORD_CELLS = 20_000;
+
+/** Refus d'un enregistrement de plus de `max` cellules : numéro de ligne, séparateur et limite, aucun contenu du fichier. */
+const recordTooWide = (line: number, delimiter: ImportDelimiter, max: number): PosError =>
+  new PosError(
+    'VALIDATION',
+    `La ligne ${line} compte plus de ${formatCount(max)} valeurs (séparateur : ${DELIMITER_LABELS[delimiter]}) : la limite est de ${formatCount(max)} par ligne. Vérifiez le séparateur ; sinon, retirez les valeurs ou séparateurs en trop.`,
+    { line, maxRecordCells: max },
+  );
+
+/**
  * Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement.
  * Un seul passage, en temps linéaire quel que soit le contenu (EC-57 : plus de relecture du champ à chaque guillemet).
  * `maxRecords` (EC-58) : la lecture s'arrête après ce nombre d'enregistrements (lignes vides comprises) ; s'il reste du
  * texte, le résultat porte `truncated` et l'appelant le refuse ou l'annonce, jamais en silence.
+ * `maxRecordCells` (MC18-M-5) : un enregistrement de plus de cellules est refusé (`VALIDATION`) dès le séparateur qui
+ * dépasse la borne, sans lire la suite de la ligne. Par défaut : `CSV_MAX_RECORD_CELLS` en lecture bornée (`maxRecords`
+ * donné : import et connecteurs), aucune borne sinon (détection du séparateur sur 64 Kio ; lecture MPX, bornée par ses
+ * propres règles et qui signale ses coupes, MC14-R-1).
  */
-export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean; maxRecords?: number } = {}): CsvParseResult {
+export function parseCsv(
+  text: string,
+  delimiter: ImportDelimiter,
+  opts: { raw?: boolean; maxRecords?: number; maxRecordCells?: number } = {},
+): CsvParseResult {
+  const maxCells = opts.maxRecordCells ?? (opts.maxRecords !== undefined ? CSV_MAX_RECORD_CELLS : Number.POSITIVE_INFINITY);
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let cells: string[] = [];
@@ -113,6 +139,8 @@ export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?:
     }
     if (ch === delimiter) {
       endCell();
+      // Une cellule suit toujours un séparateur : `maxCells` cellules finies, l'enregistrement en compte plus.
+      if (cells.length >= maxCells) throw recordTooWide(recordLine, delimiter, maxCells);
       i++;
       continue;
     }
