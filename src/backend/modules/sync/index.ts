@@ -147,6 +147,22 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0007_received_entities',
+    description: 'Objets touchés par chaque opération reçue du point et son compte auteur (EC-56, revue EC56-1 : compte emprunté au réalignement)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_received_entities (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          op_id TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          UNIQUE (op_id, entity_id)
+        );
+        CREATE INDEX sync_received_entities_entity ON sync_received_entities (entity_id, seq);
+      `);
+    },
+  },
 ];
 
 /**

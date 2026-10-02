@@ -544,12 +544,18 @@ export class SyncService {
   }
 
   /** Opérations reçues en cours de rejeu : la réception est écrite dans la transaction du rejeu (revue M3-K-2). */
-  private readonly receiving = new Map<string, { seq: number; method: string; accountName: string; refs: Record<string, string> | undefined }>();
+  private readonly receiving = new Map<string, { seq: number; method: string; accountId: string; accountName: string; refs: Record<string, string> | undefined }>();
 
   private receiveInReplay(tx: CaptureTransaction): void {
     if (!tx.operationId) return;
     const r = this.receiving.get(tx.operationId);
-    if (!r || this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
+    if (!r) return;
+    // Objets touchés et compte auteur de l'opération reçue (EC-56, revue EC56-1) : seule source du compte emprunté au
+    // réalignement ; une écriture de réalignement n'est jamais une opération reçue, donc jamais retenue.
+    for (const id of new Set(tx.notices.map((n) => n.entityId))) {
+      this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);
+    }
+    if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
       `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, 'applied', NULL, ?)`,
       tx.operationId,
@@ -910,7 +916,7 @@ export class SyncService {
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
-            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountName: op.accountName, refs: op.refs });
+            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
             let r: ApiResponse;
             try {
               r = this.replay
@@ -1237,19 +1243,22 @@ export class SyncService {
   /**
    * Écriture de réalignement de ce poste sur le point (« garder celle du point », revue MC12-K-3), quand le compte choisi
    * n'écrit plus dans le projet : rejouée localement **comme la réception**, jamais captée ni envoyée. Contrôle d'accès du
-   * rejeu : compte auteur de la dernière écriture d'un autre compte sur cet objet ; historique : nom du compte qui
-   * arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) » (MC13-K-3). Rend le résultat du rejeu.
+   * rejeu : compte auteur de la dernière **opération reçue du point** qui a touché cet objet (journal de réception, EC-56,
+   * revue EC56-1 : jamais un réalignement antérieur, donc jamais un arbitre sans droit). Historique : auteur distinct
+   * (`actorId`/`actorName`, EC-56), le compte qui arbitre, avec la mention « réalignement sur le point (sans droit
+   * d'écriture) » (MC13-K-3) ; `accountName` garde ce même texte (colonnes d'auteur du contenu inchangées). Limite : un
+   * objet reçu avant la version qui tient ce journal n'a pas d'auteur connu (« prendre acte » reste offert).
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
-    const author = this.s.db.get<{ actor_id: string; actor_name: string | null }>(
-      'SELECT actor_id, actor_name FROM events WHERE entity_id = ? AND actor_id IS NOT NULL AND actor_id <> ? ORDER BY seq DESC LIMIT 1',
+    const author = this.s.db.get<{ account_id: string }>(
+      'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',
       entityId,
       this.s.actor.id,
     );
     if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
-    // Historique (revue MC13-K-3) : l'écriture est nommée au compte qui arbitre, avec la mention du réalignement ; le
-    // compte auteur d'une valeur du point ne sert qu'au contrôle d'accès du rejeu.
-    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)` });
+    const mention = `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)`;
+    // Jamais repris d'une opération reçue : l'auteur inscrit est toujours le compte qui arbitre sur ce poste.
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.account_id, accountName: mention, actorId: this.s.actor.id, actorName: mention });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
