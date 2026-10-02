@@ -163,6 +163,23 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0008_station_event_ranges',
+    description: 'Relevé des numéros d’historique propres au poste d’origine retirés d’une copie (lot K-14, §9.1 point 8, K14L-2) : nombre et plage, sans contenu',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_station_event_ranges (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          first_seq INTEGER NOT NULL,
+          last_seq INTEGER NOT NULL,
+          count INTEGER NOT NULL CHECK (count >= 1),
+          context TEXT NOT NULL CHECK (context IN ('initial-state', 'join')),
+          removed_at TEXT NOT NULL,
+          CHECK (first_seq <= last_seq)
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -215,6 +232,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
     'sync.movePoint': (p) => svc().movePoint(p.url, p.profile),
     'sync.leave': () => svc().leave(),
+    'sync.contentDeliveries': (p) => svc().contentDeliveries(p.sha256, p.projectId),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
     'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
@@ -467,5 +485,9 @@ export const syncModule: BackendModule = {
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
    * poste, D3-2).
    */
-  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_received_entities', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'] },
+  replication: {
+    stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_received_entities', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'],
+    // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
+    reproducedTables: ['sync_station_event_ranges'],
+  },
 };
