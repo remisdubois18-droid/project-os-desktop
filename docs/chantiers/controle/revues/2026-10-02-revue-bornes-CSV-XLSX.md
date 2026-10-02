@@ -215,3 +215,4 @@ Aucune décision métier ni validation officielle n'est prise ici.
 - **IMP-8** : `maxRows` validé (entier positif ou nul).
 - **IMP-9** : transmis à M à sa prochaine livraison (`files.ts` : même règle que `readSheet`).
 - **IMP-10** : EC-58 mis à jour après la levée ; « lectures » au lieu de « feuilles » dans le prochain message de commit.
+- **Suite du 2026-10-02 (11:4xZ)** : reprise vérifiée, **levée** (`revues/2026-10-02-revue-bornes-CSV-XLSX-levee.md`) ; intégrée (`3ad2a46`, `46a3efd`).
