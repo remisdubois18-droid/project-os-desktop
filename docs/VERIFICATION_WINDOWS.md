@@ -273,9 +273,13 @@ npm run dist:win                          # → release/Project-OS-Setup-<versio
 node scripts/split-installer.mjs          # → release/parts/ : morceaux < 30 Mo + assembler-installateur.cmd
 ```
 
-Sous Windows, `npm run dist:win` fonctionne sans Wine. Construire depuis un clone ordinaire, pas depuis un worktree
-git : dans un worktree, electron-builder ne trouve pas le dépôt et s'arrête en erreur (code 1) après avoir produit
-l'installateur, à l'étape des informations de mise à jour (constaté le 2026-09-30).
+Sous Windows, `npm run dist:win` fonctionne sans Wine. Depuis le 2026-10-02 (`publish: null` dans
+`electron-builder.yml`), la construction marche aussi depuis un worktree git ou une archive ZIP des sources : aucune
+information de mise à jour n'est produite (ni `latest.yml`, ni `resources/app-update.yml` ; l'application n'a pas de mise
+à jour automatique). Avant, l'échec (code 1 après la production de l'installateur, constaté le 2026-09-30) demandait
+deux conditions : un jeton `GH_TOKEN` ou `GITHUB_TOKEN` dans l'environnement et aucun dépôt détecté par `.git/config`
+(revue `revues/2026-10-02-revue-paquet-P13.md`, PKG-3). Dans une session Cloud, ne redirigez pas `TMPDIR` vers un
+chemin très long : Wine échoue alors à lancer l'installateur pendant la construction (constaté le 2026-10-02).
 
 ## Autres possibilités, si vous le souhaitez plus tard
 

@@ -1,0 +1,378 @@
+/**
+ * CONTRAT DE MODULE « recordingShares » — **squelette publié par la coordination** (lot de contrat unique K-14, 2026-10-02 ;
+ * revue `docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md` et ses suites ; `docs/CONTRACTS.md` §9), puis
+ * attribué au chantier M — Fournisseurs (UC-30, UC-31, UC-42 ; décisions R-31, R-35). Les méthodes sont préfixées par
+ * `recordingShares.` (espace distinct de `recordings.*`, qui reste non capté, ADK9-3). Après l'attribution, seul le
+ * responsable du module modifie ce fichier (ajouts additifs ; tout changement des règles ci-dessous passe par la
+ * coordination).
+ *
+ * Partage d'une **transcription** entre les postes d'une équipe, au choix de l'auteur (R-35) : non partagé par défaut ;
+ * le responsable de l'espace autorise (portées), l'auteur de l'enregistrement choisit à chaque réunion ; arrêt ou
+ * suppression partout par l'auteur ou le responsable ; copie remise aux seuls comptes qui lisent le projet.
+ *
+ * Règles du lot (communes à K et M) :
+ * - **aucun texte dans les paramètres d'une opération** ni dans les lignes répliquées : ni texte issu de
+ *   l'enregistrement (transcription, citation), ni titre de réunion (K14-12, choix prudent d'ici la réponse R-46 D) ;
+ *   métadonnées seulement (identifiants, dates, auteur, empreinte, taille, règle de conservation dont sa justification,
+ *   seul texte libre admis, saisi pour R-31, « visible de toute l'équipe » dit à la saisie) ; le titre voyage **dans le
+ *   contenu** (`RecordingShareEnvelope`), servi aux seuls lecteurs ; **ni dans `events.data`** écrit par un gestionnaire
+ *   capté (identifiants seulement, K14L-5) ; garde-fou par type des paramètres captés (`tests/unit/contrat-k14.test.ts`) ;
+ * - **une seule règle d'identifiants** (K14-13) : les identifiants des lignes répliquées (partage, demande) sont créés par
+ *   le gestionnaire (`session.newEntityId()`) et imposés au rejeu par `createdIds` ; aucun `shareId` ni `grantId` en
+ *   paramètre d'une création ;
+ * - **gestionnaires enregistrés par le module backend `recordings`** (M), qui déclare `sharedContent`
+ *   (`src/backend/modules/types.ts`) et range les lectures dans `uncapturedMethods` (`RECORDING_SHARE_READ_METHODS`) ;
+ *   aucun module backend `recordingShares`. Tant que M ne les a pas enregistrés, toute méthode répond `UNSUPPORTED`
+ *   (« Opération inconnue ») avant tout contrôle, et le catalogue d'accès les range sous la règle par défaut (refus,
+ *   K14-16) ; les précisions d'accès sont écrites par K (`src/core/access/catalog.ts`) d'après la liste de M ;
+ * - **méthodes « file seulement »** (`RECORDING_SHARE_QUEUE_ONLY_METHODS`) : nées de la file du poste
+ *   (`sharedContent.outboxTable`) ou du rejeu, jamais d'un geste direct : à l'origine, le gestionnaire exige l'élément de
+ *   file correspondant — même méthode, mêmes paramètres **et compte choisi = compte attendu de l'élément**
+ *   (`outboxCallMatches` de `src/core/contracts/capture.ts`, K14L-3) — et le retire dans sa transaction ; sinon
+ *   `FORBIDDEN`, cause `queue_only` (K14-8) ;
+ * - **refus** : codes existants (`VALIDATION`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNSUPPORTED`) avec
+ *   `details.cause` pris dans `RECORDING_SHARE_REFUSALS` (liste fermée) ;
+ * - **rejeu** (`session.callInfo().replayed`) : aucune table propre au poste lue ni écrite ; auteur = compte de
+ *   l'opération ;
+ * - **échéance de `retire`** (K14-13, K14L-4) : contrôlée à l'origine (appel non rejoué, horloge du poste) et au point
+ *   (`callInfo().replaySource === 'point'`, horloge du point), toujours sur `session.clockNow()`, jamais sur `now()`
+ *   (heure de l'opération pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point
+ *   (`replaySource === 'received'` : le point fait foi) ; rejeu sans source dite (`null`) : contrôlée, règle du point ;
+ * - **audio** : refusé (`audio_until_c5`) jusqu'aux fichiers par empreinte (C5) ; l'ajout de `audio` à
+ *   `RECORDING_SHARE_KINDS` sera additif (un poste ancien présente une sorte inconnue comme un échec reçu).
+ */
+import { z } from 'zod';
+import { SHA256_HEX, type SharedContentState, type SharedCopyState } from '../capture';
+import { PosError } from '../errors';
+import { SHARED_CONTENT_MAX_BYTES } from '../../sync/protocol';
+import { idSchema, noParams, type ModuleApi } from './common';
+
+/** Sortes de contenu partageables. `audio` viendra après C5 (ajout). */
+export const RECORDING_SHARE_KINDS = ['transcript'] as const;
+export type RecordingShareKind = (typeof RECORDING_SHARE_KINDS)[number];
+
+/**
+ * Causes de refus (`details.cause`), liste fermée : mode individuel ; aucune autorisation du responsable ; portée qui ne
+ * couvre pas l'enregistrement ; compte qui n'est pas l'auteur ; auteur inconnu (anciennes lignes, ADK9-4) ; accord
+ * retiré ; contenu trop volumineux (`SHARED_CONTENT_MAX_BYTES`) ; partage qui n'est plus actif ; échéance non atteinte
+ * (`retire`) ; audio avant C5 ; méthode « file seulement » appelée directement (K14-8).
+ */
+export const RECORDING_SHARE_REFUSALS = [
+  'individual_mode',
+  'no_authorization',
+  'scope',
+  'not_author',
+  'unknown_author',
+  'consent_withdrawn',
+  'too_large',
+  'not_active',
+  'deadline_not_reached',
+  'audio_until_c5',
+  'queue_only',
+] as const;
+export type RecordingShareRefusal = (typeof RECORDING_SHARE_REFUSALS)[number];
+
+/** Mention portée par une proposition tirée d'une transcription, à la place de la citation (R-35, Q3 ; ADK9-6). */
+export const UNSHARED_RECORDING_MENTION = 'issue d’un enregistrement non partagé';
+
+/** États d'une demande d'autorisation pour un enregistrement choisi. */
+export const RECORDING_SHARE_GRANT_STATES = ['pending', 'accepted', 'refused'] as const;
+export type RecordingShareGrantState = (typeof RECORDING_SHARE_GRANT_STATES)[number];
+
+/** Méthodes captées (opérations : métadonnées seulement). */
+export const RECORDING_SHARE_CAPTURED_METHODS = [
+  'recordingShares.setAuthorization',
+  'recordingShares.requestGrant',
+  'recordingShares.decideGrant',
+  'recordingShares.publish',
+  'recordingShares.stop',
+  'recordingShares.stopAsManager',
+  'recordingShares.purge',
+  'recordingShares.purgeAsManager',
+  'recordingShares.flagConsentWithdrawn',
+  'recordingShares.retire',
+] as const;
+
+/** Lectures, jamais captées : M les déclare dans `uncapturedMethods` du module `recordings`. */
+export const RECORDING_SHARE_READ_METHODS = [
+  'recordingShares.authorization',
+  'recordingShares.grants',
+  'recordingShares.list',
+  'recordingShares.received',
+  'recordingShares.content',
+  'recordingShares.preview',
+] as const;
+
+/** Méthodes « file seulement » : jamais d'un geste direct de l'interface (K14-8). */
+export const RECORDING_SHARE_QUEUE_ONLY_METHODS = ['recordingShares.flagConsentWithdrawn', 'recordingShares.retire'] as const;
+
+/** Durée maximale saisissable d'une règle de conservation portée (jours) : une borne de saisie, pas une règle. */
+export const RECORDING_SHARE_RETENTION_MAX_DAYS = 36_500;
+
+/** Formats des dates et heures des paramètres (date d'une réunion ; heure ISO 8601 UTC). */
+export const RECORDING_SHARE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const RECORDING_SHARE_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+const isoDate = z.string().regex(RECORDING_SHARE_DATE_PATTERN, 'Date attendue au format AAAA-MM-JJ.');
+const isoTimestamp = z
+  .string()
+  .regex(RECORDING_SHARE_TIMESTAMP_PATTERN, 'Heure attendue au format ISO 8601 UTC.')
+  .refine((v) => !Number.isNaN(Date.parse(v)), 'Heure invalide.');
+const sha256Schema = z.string().regex(SHA256_HEX, 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
+const shareRef = z.strictObject({ shareId: idSchema });
+
+/**
+ * Règle de conservation **portée** par le partage (R-31, ADK9-7) : durée en jours (`null` : aucune règle, rien n'est
+ * retiré), justification (obligatoire avec une durée ; seul texte libre d'une opération, **visible de toute l'équipe**,
+ * à dire à la saisie), échéance (ISO 8601 UTC, obligatoire avec une durée, `null`
+ * sinon), application automatique (seulement si le responsable l'a activée ; jamais sans durée).
+ */
+export const recordingShareRetentionSchema = z
+  .strictObject({
+    durationDays: z.number().int().min(1).max(RECORDING_SHARE_RETENTION_MAX_DAYS).nullable(),
+    justification: z.string().trim().max(2000),
+    dueAt: isoTimestamp.nullable(),
+    automatic: z.boolean(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.durationDays === null) {
+      if (r.dueAt !== null) ctx.addIssue({ code: 'custom', path: ['dueAt'], message: 'Aucune échéance sans durée de conservation.' });
+      if (r.automatic) ctx.addIssue({ code: 'custom', path: ['automatic'], message: 'Aucune application automatique sans durée de conservation.' });
+    } else {
+      if (r.dueAt === null) ctx.addIssue({ code: 'custom', path: ['dueAt'], message: 'Échéance exigée avec une durée de conservation.' });
+      if (r.justification.length === 0) ctx.addIssue({ code: 'custom', path: ['justification'], message: 'Justification exigée avec une durée de conservation (R-31).' });
+    }
+  });
+export type RecordingShareRetention = z.infer<typeof recordingShareRetentionSchema>;
+
+export const recordingSharesParams = {
+  /* ---------------------------------------------------------------- Opérations captées (métadonnées seulement) */
+  /**
+   * Autorisation du responsable (Q1) : portées `future` (enregistrements créés après la date d'effet) et `past` (créés
+   * avant), combinables ; une portée retirée arrête les **nouveaux** partages qu'elle couvrait. Administration de l'espace.
+   */
+  'recordingShares.setAuthorization': z.strictObject({ future: z.boolean(), past: z.boolean() }),
+  /** Demande d'autorisation pour un enregistrement choisi, par son auteur (sans titre de réunion, K14-12). */
+  'recordingShares.requestGrant': z.strictObject({ recordingId: idSchema, projectId: idSchema, recordingCreatedAt: isoTimestamp }),
+  /** Décision du responsable sur une demande. */
+  'recordingShares.decideGrant': z.strictObject({ grantId: idSchema, accepted: z.boolean() }),
+  /**
+   * Partage d'une version de la transcription par son auteur. Identifiant du partage créé par le gestionnaire (K14-13).
+   * `contentSha256` et `sizeBytes` : empreinte et taille des octets **déposés au point** (l'enveloppe
+   * `RecordingShareEnvelope` complète, pas le texte seul), bornée par `SHARED_CONTENT_MAX_BYTES` (refus avant l'envoi
+   * et au rejeu). Aucun titre de réunion (K14-12). À l'origine : compte = auteur (`created_by_account_id`), une portée
+   * active couvre l'enregistrement, aucun accord retiré ; au rejeu : `authorAccountId` = compte de l'opération, portée
+   * lue dans la table répliquée.
+   */
+  'recordingShares.publish': z.strictObject({
+    recordingId: idSchema,
+    projectId: idSchema,
+    kind: z.enum(RECORDING_SHARE_KINDS),
+    version: z.number().int().min(1),
+    sizeBytes: z.number().int().min(1).max(SHARED_CONTENT_MAX_BYTES),
+    contentSha256: sha256Schema,
+    meetingDate: isoDate.nullable(),
+    recordingCreatedAt: isoTimestamp,
+    authorAccountId: idSchema,
+    retention: recordingShareRetentionSchema,
+  }),
+  /** Arrêt par l'auteur du partage (copies gardées et signalées, Q4). */
+  'recordingShares.stop': shareRef,
+  /** Arrêt par le responsable (administration de l'espace, ADK9-10). */
+  'recordingShares.stopAsManager': shareRef,
+  /** Arrêt et suppression des copies partout, par l'auteur (Q4). */
+  'recordingShares.purge': shareRef,
+  /** Arrêt et suppression des copies partout, par le responsable. */
+  'recordingShares.purgeAsManager': shareRef,
+  /** Retrait d'accord (Q5) : **file seulement** ; admis au rejeu pour l'auteur déclaré de la ligne. */
+  'recordingShares.flagConsentWithdrawn': shareRef,
+  /** Copie échue (R-31) : **file seulement** ; admis quel que soit le compte, échéance atteinte à l'heure du point. */
+  'recordingShares.retire': shareRef,
+
+  /* ---------------------------------------------------------------- Lectures (jamais captées) */
+  /** Autorisation en vigueur (`null` : aucune). */
+  'recordingShares.authorization': noParams,
+  /** Demandes : toutes pour le responsable, sinon celles du compte choisi. */
+  'recordingShares.grants': z.strictObject({ state: z.enum(RECORDING_SHARE_GRANT_STATES).optional() }).optional(),
+  /** Partages, **masqués** selon la règle des dépendances (MC24) : en clair seulement si le compte choisi lit le projet. */
+  'recordingShares.list': z.strictObject({ projectId: idSchema.optional(), recordingId: idSchema.optional() }).optional(),
+  /** Copies détenues par ce poste et lisibles par le compte choisi. */
+  'recordingShares.received': z.strictObject({ projectId: idSchema.optional() }).optional(),
+  /** Texte d'une copie détenue (`held` seulement), présenté en texte seul, jamais interprété. */
+  'recordingShares.content': shareRef,
+  /** Ce que l'auteur voit avant de partager (notice, point, lecteurs, taille et borne, conservation, portée, limites). */
+  'recordingShares.preview': z.strictObject({ recordingId: idSchema }),
+} as const;
+
+/* ------------------------------------------------------------------ Formes rendues (de départ ; extensions additives par M) */
+
+export interface RecordingShareAuthorizationScope {
+  active: boolean;
+  /** Date d'effet de la portée active (ISO 8601 UTC), `null` si inactive. */
+  since: string | null;
+}
+
+export interface RecordingShareAuthorization {
+  future: RecordingShareAuthorizationScope;
+  past: RecordingShareAuthorizationScope;
+  updatedAt: string;
+  updatedByAccountId: string;
+}
+
+export interface RecordingShareGrant {
+  id: string;
+  recordingId: string;
+  projectId: string;
+  recordingCreatedAt: string;
+  requestedByAccountId: string;
+  requestedAt: string;
+  state: RecordingShareGrantState;
+  decidedByAccountId: string | null;
+  decidedAt: string | null;
+}
+
+/**
+ * Partage (ligne répliquée). `masked` : le compte choisi ne lit pas le projet (règle des dépendances, MC24) ; seuls
+ * l'identifiant, l'auteur, l'état, les dates et les actions d'arrêt sont alors donnés, les autres champs valent `null`.
+ */
+export interface RecordingShare {
+  id: string;
+  masked: boolean;
+  authorAccountId: string;
+  state: SharedContentState;
+  stateAt: string;
+  stateByAccountId: string;
+  createdAt: string;
+  projectId: string | null;
+  recordingId: string | null;
+  kind: RecordingShareKind | null;
+  version: number | null;
+  sizeBytes: number | null;
+  contentSha256: string | null;
+  meetingDate: string | null;
+  recordingCreatedAt: string | null;
+  retention: RecordingShareRetention | null;
+  /** Actions permises au compte choisi (calculées, sans effet sur le contrôle d'accès). */
+  actions: { stop: boolean; stopAsManager: boolean; purge: boolean; purgeAsManager: boolean };
+}
+
+/** Copie détenue sur ce poste (table `contentTable`, ligne `received`), sans le texte. */
+export interface RecordingShareCopy {
+  shareId: string;
+  projectId: string;
+  kind: RecordingShareKind;
+  sizeBytes: number;
+  state: SharedCopyState;
+  sharedByAccountId: string;
+  sharedAt: string;
+  receivedAt: string | null;
+  meetingDate: string | null;
+  /** Annonce présentée (retrait, arrêt, accord retiré, copie échue…), sinon `null`. */
+  notice: string | null;
+}
+
+/** Texte d'une copie détenue, lu dans l'enveloppe reçue (`decodeRecordingShareEnvelope`). */
+export interface RecordingShareContent {
+  shareId: string;
+  text: string;
+  sharedByAccountId: string;
+  sharedAt: string;
+  meetingTitle: string | null;
+  meetingDate: string | null;
+}
+
+/** Ce que l'auteur voit avant de partager (ADK8-8, ADK9-15). */
+export interface RecordingSharePreview {
+  recordingId: string;
+  projectId: string;
+  allowed: boolean;
+  refusal: RecordingShareRefusal | null;
+  /** Portée qui couvre l'enregistrement : à venir, anciens, enregistrement choisi. */
+  coveringScope: 'future' | 'past' | 'grant' | null;
+  noticeRecipients: string;
+  point: { url: string | null; profile: string | null };
+  /** Nombre de comptes qui lisent le projet (`access.projectReaderCount`, K), `null` s'il n'est pas connu. */
+  projectReaderCount: number | null;
+  sizeBytes: number | null;
+  maxBytes: number;
+  retention: RecordingShareRetention | null;
+  limits: string[];
+}
+
+export interface RecordingSharesResults {
+  'recordingShares.setAuthorization': RecordingShareAuthorization;
+  'recordingShares.requestGrant': RecordingShareGrant;
+  'recordingShares.decideGrant': RecordingShareGrant;
+  'recordingShares.publish': RecordingShare;
+  'recordingShares.stop': RecordingShare;
+  'recordingShares.stopAsManager': RecordingShare;
+  'recordingShares.purge': RecordingShare;
+  'recordingShares.purgeAsManager': RecordingShare;
+  'recordingShares.flagConsentWithdrawn': RecordingShare;
+  'recordingShares.retire': RecordingShare;
+  'recordingShares.authorization': RecordingShareAuthorization | null;
+  'recordingShares.grants': RecordingShareGrant[];
+  'recordingShares.list': RecordingShare[];
+  'recordingShares.received': RecordingShareCopy[];
+  'recordingShares.content': RecordingShareContent;
+  'recordingShares.preview': RecordingSharePreview;
+}
+
+export type RecordingSharesApi = ModuleApi<typeof recordingSharesParams, RecordingSharesResults>;
+
+/* ------------------------------------------------------------------ Contenu déposé au point (enveloppe stricte, K14-12) */
+
+/** Format de l'enveloppe du contenu partagé. */
+export const RECORDING_SHARE_ENVELOPE_FORMAT = 'project-os/recording-share';
+
+/**
+ * Enveloppe du contenu partagé : seuls octets déposés au point et remis aux lecteurs (UTF-8, JSON). Le titre de la
+ * réunion voyage ici, jamais dans une opération (K14-12). Lecture **stricte** : taille bornée, UTF-8 strict, objet strict.
+ */
+export const recordingShareEnvelopeSchema = z.strictObject({
+  format: z.literal(RECORDING_SHARE_ENVELOPE_FORMAT),
+  version: z.literal(1),
+  kind: z.enum(RECORDING_SHARE_KINDS),
+  meetingTitle: z.string().trim().min(1).max(500).nullable(),
+  meetingDate: isoDate.nullable(),
+  text: z.string().min(1),
+});
+export type RecordingShareEnvelope = z.infer<typeof recordingShareEnvelopeSchema>;
+
+/**
+ * Octets de l'enveloppe (UTF-8), après validation : enveloppe non conforme → `VALIDATION` avec le champ en cause (jamais
+ * une erreur interne, K14L-11) ; au-delà de `SHARED_CONTENT_MAX_BYTES` → `VALIDATION`, cause `too_large`.
+ */
+export function encodeRecordingShareEnvelope(envelope: RecordingShareEnvelope): Uint8Array {
+  const parsed = recordingShareEnvelopeSchema.safeParse(envelope);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
+    const first = issues[0];
+    throw new PosError('VALIDATION', `Contenu à partager non conforme${first ? ` (champ « ${first.path || 'enveloppe'} » : ${first.message})` : ''}.`, { issues });
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(parsed.data));
+  if (bytes.length > SHARED_CONTENT_MAX_BYTES) {
+    throw new PosError('VALIDATION', `Transcription trop volumineuse pour être partagée (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`, { cause: 'too_large', size: bytes.length });
+  }
+  return bytes;
+}
+
+/**
+ * Lecture stricte d'une enveloppe reçue d'un autre poste (contenu non fiable) : taille bornée, décodage UTF-8 strict
+ * (`fatal`), JSON, schéma strict. Toute anomalie : `VALIDATION`, rien n'est rendu. Le texte est ensuite montré en texte
+ * seul, jamais interprété (ni HTML ni Markdown).
+ */
+export function decodeRecordingShareEnvelope(bytes: Uint8Array): RecordingShareEnvelope {
+  if (bytes.length > SHARED_CONTENT_MAX_BYTES) {
+    throw new PosError('VALIDATION', 'Contenu reçu trop volumineux : ignoré.', { cause: 'too_large', size: bytes.length });
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw new PosError('VALIDATION', 'Contenu reçu illisible (UTF-8 ou JSON invalide) : ignoré.');
+  }
+  const parsed = recordingShareEnvelopeSchema.safeParse(raw);
+  if (!parsed.success) throw new PosError('VALIDATION', 'Contenu reçu non conforme au format du partage : ignoré.');
+  return parsed.data;
+}
