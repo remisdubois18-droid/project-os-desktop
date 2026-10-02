@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `2ffbfbf`) |
+| Fonction | État (source : `STATUS.md`, commit `149bafb`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -36,6 +36,8 @@ Ensuite :
   **Attribuer**.
 
 **Choisir mon compte** puis **Utiliser ce compte** change le compte courant, affiché dans le cadre de l’application.
+Depuis le moment C MC26 (`STATUS.md`, UC-36), la liste des projets de la barre latérale est relue au changement de
+compte ou de droits ; après **Quitter ce compte**, elle se vide.
 
 ## Refus et aperçu des permissions
 
