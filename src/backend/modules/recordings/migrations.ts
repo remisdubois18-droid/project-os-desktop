@@ -191,8 +191,10 @@ export const recordingsMigrations: Migration[] = [
       // clé : la proposition). Propositions concernées : celles des extractions d'une transcription.
       const has = (table: string) => !!db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table);
       if (!has('proposals')) return;
+      // Transcription vidée par la conservation (R-31, `deleted_at` posé) : ses citations ne sont pas copiées (MC31-M-2,
+      // option (a) de la coordination ; docs/CONTRACTS.md §9.1 point 13).
       const extractions = db.all<{ proposal_ids: string; recording_id: string | null }>(
-        'SELECT e.proposal_ids, t.recording_id FROM recording_extractions e LEFT JOIN recording_transcripts t ON t.id = e.transcript_id',
+        'SELECT e.proposal_ids, t.recording_id FROM recording_extractions e JOIN recording_transcripts t ON t.id = e.transcript_id WHERE t.deleted_at IS NULL',
       );
       for (const e of extractions) {
         let ids: unknown;
@@ -219,14 +221,17 @@ export const recordingsMigrations: Migration[] = [
       // Colonnes imposées : docs/CONTRACTS.md §9 et `SharedContentDeclaration` (src/backend/modules/types.ts).
       // Tables répliquées : aucun texte issu de l'enregistrement ni titre de réunion (K14-12, K14L-5 : aucune colonne
       // qui corresponde à title|text|excerpt|transcript|summary), aucune clé étrangère vers une table propre au poste
-      // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Identifiants créés par les
-      // gestionnaires et imposés au rejeu (K14-13). Aucun gestionnaire avant le commit de contrat de K (K14L-14).
+      // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Ni date de la réunion ni date
+      // de l'enregistrement (R-46 D, MC31-M-1) : portée invoquée `covering_scope`, calculée à l'origine. `kind` sans
+      // contrainte (MC31-M-7 : `audio` viendra après C5 sans reconstruire une table répliquée ; validé par le contrat).
+      // Identifiants créés par les gestionnaires et imposés au rejeu (K14-13). Aucun gestionnaire avant le commit de
+      // contrat de K (K14L-14).
       db.exec(`
         -- Partages (sharesTable, répliquée) : une ligne par appel de publish.
         CREATE TABLE recording_shares (
           id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL REFERENCES projects(id),
-          kind TEXT NOT NULL CHECK (kind IN ('transcript')),
+          kind TEXT NOT NULL,
           author_account_id TEXT NOT NULL,
           sha256 TEXT NOT NULL,
           size INTEGER NOT NULL CHECK (size > 0),
@@ -237,8 +242,7 @@ export const recordingsMigrations: Migration[] = [
           retention_auto INTEGER NOT NULL DEFAULT 0 CHECK (retention_auto IN (0, 1)),
           recording_id TEXT NOT NULL,
           version INTEGER NOT NULL CHECK (version >= 1),
-          meeting_date TEXT,
-          recording_created_at TEXT NOT NULL,
+          covering_scope TEXT NOT NULL CHECK (covering_scope IN ('future', 'past', 'grant')),
           retention_days INTEGER,
           retention_justification TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL
@@ -261,7 +265,6 @@ export const recordingsMigrations: Migration[] = [
           id TEXT PRIMARY KEY,
           recording_id TEXT NOT NULL,
           project_id TEXT NOT NULL REFERENCES projects(id),
-          recording_created_at TEXT NOT NULL,
           requested_by_account_id TEXT NOT NULL,
           requested_at TEXT NOT NULL,
           state TEXT NOT NULL CHECK (state IN ('pending', 'accepted', 'refused')),

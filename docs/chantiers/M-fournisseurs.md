@@ -2271,6 +2271,9 @@ compte réel, R-26) :
 ### 2026-10-02T11:34Z — moment C MC30
 - **LIV-20261002-1135-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `270fede`.
 
+### 2026-10-02T13:28Z — moment C MC31
+- **LIV-20261002-1330-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2d5ef56` (contient `32639d5`).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2724,3 +2727,43 @@ compte réel, R-26) :
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 495 tests réussis**, 34
   ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (12:02Z) : **0 bloquant** (à examiner : M-12 et UC
   partagés ; verdict « incomplète » : branches sans base commune avec l'assemblage, hors M).
+
+## Moment C MC31 (LIV-20261002-1330-M, 2026-10-02) — compte rendu de la partie 1 et du résolveur
+
+Revue lue en entier : `revues/2026-10-02-moment-C-MC31-M.md`. Migrations `recordings.0005` et `recordings.0006_shares`
+corrigées **avant d'être figées** (jamais intégrées, donc modifiées en place).
+
+- **MC31-M-1** : `meetingDate` retiré de `publish` et `meeting_date` de `recording_shares` (la date est lue dans
+  l'enveloppe ou la réunion, §9.5) ; `recordingCreatedAt` retiré des paramètres de `requestGrant` et `publish`, de
+  `RecordingShareGrant` et des lignes répliquées (`recording_shares`, `recording_share_grants`). À la place :
+  `coveringScope` (`RECORDING_SHARE_COVERING_SCOPES = ['future', 'past', 'grant']`), portée invoquée calculée à
+  l'origine par le poste auteur, colonne `covering_scope TEXT NOT NULL CHECK (…)`. *Choix réversible, à revoir* : une
+  indication à trois valeurs plutôt qu'un booléen, pour distinguer l'accord ponctuel. `tests/unit/contrat-k14.test.ts` :
+  seules les lignes portant ces champs adaptées (autorisation de la coordination) ; cas refusés `date`, `heure`,
+  `portée` inconnue.
+- **MC31-M-2** : 0005 ne copie pas les citations d'une transcription dont `deleted_at` est posé (jointure
+  `recording_transcripts … WHERE t.deleted_at IS NULL`, option (a)). Test : transcription vidée avant 0005, aucune ligne
+  copiée, recherche brute → la citation n'est que dans `proposals` (traitée par la coordination, §9.1 point 13).
+- **MC31-M-7** : `CHECK (kind IN ('transcript'))` retiré de 0006 (vérifié par test de déclaration).
+- **MC31-M-3** : test de la garde `deleted_at` de `transcript()` (ligne de `recording_excerpts` laissée en place,
+  transcription marquée supprimée → `excerpts: []`).
+- **MC31-M-6** : test d'une proposition d'assistant hors enregistrement (`providers.run` sur un texte saisi, citation de
+  même forme) : jamais copiée par 0005.
+- **Partie 2 (en partie)** : `resolveRecordingSharesAccessTarget` (`src/backend/modules/recordings/service.ts`), appelé en
+  tête du résolveur du module pour `recordingShares.*` : `shareId` → projet de la ligne répliquée ; `grantId` → projet
+  de la demande ; sinon `projectId` donné ; sinon projet de l'enregistrement ; sinon aucune cible propre. Test
+  MC31-K14C-9. En-tête de `recordingShares.ts` mis à jour (§9.5, `32639d5`). La vérification « l'enregistrement
+  appartient au projet donné » dans `publish` et `requestGrant` sera écrite **avec les gestionnaires**, toujours
+  bloqués par MC31-K14C-1 et -3 (K).
+- **Partie 3** : la ligne `UC42.partage-enregistrements-module` du registre porte déjà `recordingShares.ts` et
+  `tests/unit-web/recordings*.test.ts` (MC31-M-8, M-12) : rien à demander.
+- **Mutations** (`recordings-excerpts`, `recordings-shares-declaration`, `contrat-k14`, `access-recording-shares`) :
+  0005 sans filtre `deleted_at` ; garde de `transcript()` retirée ; 0005 copiant toute proposition ; `CHECK` sur `kind`
+  remis ; `meeting_date` remis ; date remise dans le contrat ; résolveur sans `shareId`, sans `grantId`, sans
+  `recordingId`, non branché : **11 sur 11 détectées**.
+- **Vérifié** : tests ciblés (5 fichiers, 110 réussis) ; `npm run verify` (13:33Z → 13:43Z, `HOME`, `TMPDIR`, `XDG_*`
+  et `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 538 tests
+  réussis**, 34 ignorés. `check-overlaps --chantier M` (13:43Z) : **0 bloquant** (5 points à examiner ; verdict
+  « incomplète » : branches sans base commune avec l'assemblage, hors M).
+- **Ouvert** : gestionnaires `recordingShares.*`, écrans du partage et conservation portée (§9.4 point 6) après la levée
+  de MC31-K14C-1 et -3.
