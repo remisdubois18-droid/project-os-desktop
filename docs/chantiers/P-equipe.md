@@ -430,3 +430,18 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `check-overlaps --chantier P` à 15:48Z : 0 bloquant. Après ces passages, seul le commentaire d'en-tête du parcours a
   changé : `npm run typecheck` et le parcours rejoués (1 réussi, 15:48Z). Libellés des parcours J et K inchangés.
   **Reste** : recette Windows.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-P reçu** (lu à 17:23Z ; déclencheur à 17:23:41Z) ; assemblage `64b33c0a` fusionné.
+  **En attente (point 1, épinglage O-3)** : à `64b33c0a`, K n'expose aucune fonction de normalisation de l'empreinte du
+  certificat (avec ou sans deux-points) : ni dans `src/core/contracts/api/sync.ts` (schéma `/^[0-9a-f]{64}$/i`
+  seulement), ni dans `src/core`, ni sur `origin/claude/chantier-k-collaboration` (`f8b627da`) ; conformément à la
+  consigne, le champ « Empreinte du certificat du point » de « Rejoindre une équipe » et son parcours HTTPS autosigné
+  attendent cette fonction (rien de recopié).
+  **Fait** : MC35-P-1 — coffre exigé dans la seconde instance si le lancement est « avec coffre » **ou** si la première
+  instance l'a lu disponible (Windows) ; MC35-P-2 — seconde instance arrêtée dans un `finally` ; MC35-P-3 — rôle de Bob
+  réduit à une copie du préréglage « Observateur » (toutes les lectures, aucune écriture), créée et attribuée sur tout
+  l'espace par l'écran de K : suffisant pour voir le point (`sync.status` est une lecture).
+  **Vérifié** : parcours `team-setup.spec.ts` sans trousseau : 1 réussi (branche « coffre indisponible ») ; avec
+  trousseau réel et `POS_P_COFFRE=1` (méthode de l'entrée précédente) : 1 réussi (branche « coffre disponible ») ;
+  `npm run check` terminé à 17:29Z : vert (2 585 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:35Z :
+  97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:35Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés). **Reste** : épinglage (après la fonction de K) ; recette Windows.
