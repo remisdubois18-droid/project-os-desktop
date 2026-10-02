@@ -298,3 +298,16 @@
   `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs`
   OK (42 états identiques) ; `check-overlaps --chantier S` (22:35Z) : 0 bloquant, verdict « vérification incomplète »
   (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-01T23:58Z : **LIV-20261001-2355-S reçu** (relance `486b838` intégrée dans `149bafb`, revue MC26 levée, lue en
+  entier, suites comprises). Assemblage `149bafb` fusionné ; aucun état UC changé. **Fait** : MC26-S-1 — UC-39
+  (chapitre 12) : limite MC25-M-1 retirée (commentaire interne citant une balise de ligne : feuille lue, aucune valeur
+  perdue en silence) ; MC26-S-2 — UC-21 (chapitre 7) : phrase corrigée reprise (« « Lire les dépendances » attribué sur
+  tout l'espace ou sous condition ne lève jamais le masque » ; lire l'élément ou son projet le met en clair) ; UC-21 :
+  limite MC20-K-2 de l'onglet levée (élément masqué par son seul libellé neutre, sans bouton ni projet, statut, type,
+  état, dates ou « supprimé ») ; UC-36 (chapitre 13) : barre latérale relue au changement de compte ou de droits, vidée
+  après « Quitter ce compte » ; UC-37 et UC-01 : le guide ne cite pas ces libellés d'historique et ne décrit pas la
+  construction du paquet, aucun texte à changer ; référence des états passée à `149bafb`. **Vérifié (2026-10-02T00:07Z)** :
+  `npm run verify` code 0 (2421 tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite,
+  `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
+  `check-overlaps --chantier S` (00:07Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
