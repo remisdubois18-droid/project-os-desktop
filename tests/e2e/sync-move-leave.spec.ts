@@ -124,7 +124,8 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(consequences).toContainText('nœud de ce poste est détaché au point');
   await expect(consequences).toContainText('jeton et l’adresse du point sont effacés sur ce poste');
   await expect(consequences).toContainText('opérations non encore envoyées sont gardées ici et présentées au journal');
-  await expect(consequences).toContainText('aucune donnée de l’espace n’est effacée');
+  await expect(consequences).toContainText('copies de contenus partagés par l’équipe (transcriptions) reçues sur ce poste en sont retirées');
+  await expect(consequences).toContainText('aucune autre donnée de l’espace n’est effacée');
   await expect(consequences).toContainText('retour au mode individuel reste possible');
   await shot(page, 'sync-leave-01-confirmation');
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();

@@ -57,6 +57,7 @@ import {
 } from '../../../core/sync';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
+import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, type ContentCycle } from './contents';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -260,6 +261,11 @@ export class SyncService {
     private readonly replay: ((op: ReplayRequest) => Promise<ApiResponse>) | null = null,
     /** Modules de l'application : déclarations de réplication (concordance fondée sur les tables répliquées, LK3-3). */
     private readonly modules: readonly BackendModule[] = [],
+    /**
+     * Appel **de premier niveau** par le dispatcher, hors de toute opération en cours (`session.outsideOperation`) :
+     * exécuteur de la file des modules (K14-8, §9.1 point 5).
+     */
+    private readonly topCall: ((method: string, params: unknown) => Promise<unknown>) | null = null,
   ) {}
 
   /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
@@ -512,6 +518,120 @@ export class SyncService {
   private unconfirmHolder(): void {
     this.s.tx(() => this.stateSet('token_holder_unconfirmed', '1'));
     this.nodeCache = null;
+  }
+
+  /**
+   * Réception des contenus partagés et état des copies détenues pour le titulaire confirmé du jeton (lot K-14, §9.1
+   * point 6) ; rend le bilan du cycle. Appelée par la synchronisation quand `CONTENT_RECEPTION_IN_CYCLE` le dit.
+   */
+  async receiveContents(): Promise<ContentCycle> {
+    this.requireTeam();
+    const cycle: ContentCycle = { notDeposited: new Set(), deposited: 0, depositRefused: 0, received: 0, removed: 0, tokenRefused: false };
+    const flows = this.contentFlows(this.tokenFor());
+    if (flows) await flows.receive(this.node().tokenAccountId ?? null, cycle);
+    return cycle;
+  }
+
+  /** Flux des contenus partagés (lot K-14) ; `null` si aucun module ne déclare `sharedContent`. */
+  private contentFlows(token: string): ContentFlows | null {
+    if (!this.modules.some((m) => m.replication?.sharedContent)) return null;
+    return new ContentFlows(
+      this.s,
+      this.modules,
+      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 }),
+      // Lecture du projet décidée par le dispatcher (contrôle d'accès réel, état d'accès répliqué de ce poste), pour le
+      // compte choisi seulement : les copies ne sont reçues que pour le compte choisi, titulaire confirmé du jeton.
+      // Projets listés d'abord (résultat filtré par l'accès, aucun refus tracé), puis lecture du projet lui-même ; une
+      // décision par projet et par cycle.
+      (() => {
+        const decided = new Map<string, boolean>();
+        let listed: Set<string> | null = null;
+        return async (accountId: string, projectId: string) => {
+          if (accountId !== this.s.actor.id || !this.topCall) return false;
+          if (decided.has(projectId)) return decided.get(projectId)!;
+          let ok = false;
+          try {
+            listed ??= new Set(((await this.topCall('projects.list', {})) as { id: string }[]).map((x) => x.id));
+            if (listed.has(projectId)) {
+              await this.topCall('projects.get', { id: projectId });
+              ok = true;
+            }
+          } catch {
+            ok = false;
+          }
+          decided.set(projectId, ok);
+          return ok;
+        };
+      })(),
+    );
+  }
+
+  /**
+   * Titulaire pour le tri des envois (revue MC33-K-3) : compte de l'inscription gardé avec le nœud, valable seulement si
+   * le jeton actuel du coffre est celui de l'inscription (même contrôle d'empreinte que `holderOf`) ; sinon `null`.
+   */
+  private sendingHolder(): string | null {
+    try {
+      const p = this.point();
+      const origin = p ? originOf(p.url) : null;
+      if (!origin) return null;
+      const node = this.readSecret(this.nodeKey);
+      const current = this.readSecret(this.secretKey);
+      if (node === UNREADABLE || current === UNREADABLE) return null;
+      const n = readBoundSecret(node, origin);
+      const t = readBoundSecret(current, origin);
+      if (n.state !== 'ok' || t.state !== 'ok') return null;
+      const v = JSON.parse(n.secret) as { accountId?: unknown; tokenSha?: unknown };
+      return typeof v.accountId === 'string' && v.tokenSha === tokenDigest(t.secret) ? v.accountId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Exécuteur de la file des modules (K14-8, §9.1 point 5) : chaque élément est un **appel de premier niveau** par le
+   * dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en cours, seulement si le compte attendu
+   * est le compte choisi **et** le titulaire confirmé du jeton ; sinon gardé et présenté. Méthode hors
+   * `outboxMethods`, refus ou erreur : gardé et présenté, jamais perdu. Dernier essai et dernier refus tenus par K
+   * (`sync_outbox_attempts`). Le module retire l'élément dans la transaction de l'appel qui l'exécute.
+   */
+  private async runOutbox(): Promise<number> {
+    if (!this.topCall) return 0;
+    const holder = this.node().tokenAccountId;
+    const chosen = this.s.actor.id;
+    let executed = 0;
+    for (const m of this.modules) {
+      const d = m.replication?.sharedContent;
+      if (!d || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(d.outboxTable)) continue;
+      for (const r of this.s.db.all<{ id: string; method: string; params: string; account_id: string }>(`SELECT id, method, params, account_id FROM ${d.outboxTable} ORDER BY created_at, id`)) {
+        let outcome: 'done' | 'kept' = 'kept';
+        let error: string | null = null;
+        if (!d.outboxMethods.includes(r.method)) error = 'Méthode non admise dans la file : élément gardé, jamais exécuté.';
+        else if (!holder) error = 'Titulaire du jeton non confirmé par le point : élément gardé jusqu’à la confirmation.';
+        else if (r.account_id !== holder || r.account_id !== chosen) error = 'Élément d’un autre compte que le compte choisi et titulaire du jeton : gardé, exécuté sous son compte seulement.';
+        else {
+          try {
+            await this.topCall(r.method, JSON.parse(r.params) as unknown);
+            outcome = 'done';
+            executed += 1;
+          } catch (e) {
+            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';
+          }
+        }
+        this.s.tx(() =>
+          this.s.db.run(
+            `INSERT INTO sync_outbox_attempts (element_id, method, tried_at, outcome, error) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (element_id) DO UPDATE SET tried_at = excluded.tried_at, outcome = excluded.outcome, error = excluded.error`,
+            r.id,
+            r.method,
+            new Date().toISOString(),
+            outcome,
+            error,
+          ),
+        );
+      }
+    }
+    return executed;
   }
 
   /**
@@ -814,7 +934,7 @@ export class SyncService {
   }
 
   /** Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. */
-  private async pointRequest(method: 'GET' | 'POST' | 'HEAD', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
+  private async pointRequest(method: 'GET' | 'POST' | 'HEAD' | 'PUT', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
@@ -822,13 +942,15 @@ export class SyncService {
     const url = `${check.url}${path}`;
     const via = this.viaFor(url);
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    // Contenu partagé (`PUT`, lot K-14) : octets bruts ; autres routes : JSON.
+    if (body instanceof Uint8Array) headers['content-type'] = 'application/octet-stream';
+    else if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
     // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
-    const idempotent = method === 'GET' || method === 'HEAD' || path === '/v1/ops';
+    const idempotent = method === 'GET' || method === 'HEAD' || method === 'PUT' || path === '/v1/ops';
     for (let attempt = 0; ; attempt++) {
       try {
-        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
+        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: body instanceof Uint8Array ? body : JSON.stringify(body) } : {}) }, limits);
       } catch (e) {
         if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
         // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
@@ -973,7 +1095,22 @@ export class SyncService {
     }
     const token = this.tokenFor();
     const retired = this.retireOtherNodes(node.node);
-    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
+    // Tri des envois par le titulaire **du coffre** (revue MC33-K-3) : compte de l'inscription gardé avec le nœud, si le
+    // jeton actuel est celui de l'inscription ; jamais `token_account`, qui peut venir d'une archive restaurée. Nouveau
+    // jeton pas encore confirmé : le point est d'abord interrogé (confirmation sans nouveau nœud, MC32-K-3).
+    let sender = this.sendingHolder();
+    if (!sender && this.stateGet('token_holder_unconfirmed') !== null) {
+      try {
+        const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
+        if (probe.status === 200) {
+          const r = readPointResponse(pullResponseSchema, probe.body, 'à la réception');
+          if (r.accountId) this.confirmHolder(r.accountId, token);
+        }
+      } catch {
+        /* point injoignable : l'envoi échouera de même, message ci-dessous */
+      }
+      sender = this.sendingHolder();
+    }
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
     if (resend.length) {
@@ -1016,10 +1153,18 @@ export class SyncService {
     let receivedFailed = 0;
     let waiting = 0;
     let resetProposals = 0;
+    let awaitingContent = 0;
+    let executed = 0;
+    const cycle: ContentCycle = { notDeposited: new Set(), deposited: 0, depositRefused: 0, received: 0, removed: 0, tokenRefused: false };
     try {
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
       const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
-      const mine = rows.filter((r) => !tokenAccount || r.account_id === tokenAccount.id);
+      const mine = rows.filter((r) => sender !== null && r.account_id === sender);
+      // Contenus publiés déposés **avant** l'envoi (§9.1 point 9, K-14) : une publication dont le contenu n'est pas au
+      // point attend, avec les opérations suivantes de ce poste (ordre gardé).
+      const flows = this.contentFlows(token);
+      if (flows) await flows.deposit(cycle);
+      const publishMethods = new Set(this.modules.flatMap((m) => m.replication?.sharedContent?.methods.publish ?? []));
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -1038,6 +1183,10 @@ export class SyncService {
       let batch: OpRow[] = [];
       let size = 0;
       for (const r of mine) {
+        if (awaitingContent || (publishMethods.has(r.method) && (JSON.parse(r.created_ids) as string[]).some((id) => cycle.notDeposited.has(id)))) {
+          awaitingContent += 1;
+          continue;
+        }
         const bytes = Buffer.byteLength(JSON.stringify(toOp(r)));
         if (bytes > MAX_BATCH_BYTES) {
           this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'too-large', updated_at = ? WHERE id = ?`, new Date().toISOString(), r.id));
@@ -1182,6 +1331,10 @@ export class SyncService {
         const reached = Number(this.stateGet('last_seq') ?? '0');
         if (reached <= after || reached >= pull.last) break;
       }
+      // 3. Contenus reçus et état des copies (titulaire confirmé du jeton) : `receiveContents`, branché dans le cycle
+      //    quand le test de bout en bout de M l'admet (demande K-20 ; choix réversible R-42) ; puis file des modules.
+      if (flows && CONTENT_RECEPTION_IN_CYCLE) await flows.receive(this.node().tokenAccountId ?? null, cycle);
+      executed = await this.runOutbox();
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
       return { ok: false, message, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
@@ -1189,6 +1342,12 @@ export class SyncService {
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
+    if (awaitingContent) parts.push(`${awaitingContent} en attente du dépôt du contenu partagé (${cycle.depositRefused ? 'dépôt refusé : voir le journal' : 'nouvel essai à la prochaine synchronisation'})`);
+    if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
+    if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
+    if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
+    if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
     if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
@@ -1612,8 +1771,14 @@ export class SyncService {
       this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id')`);
       return n;
     });
+    // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la
+    // confirmation à l'écran C7 (e)).
+    const copies = this.modules.some((m) => m.replication?.sharedContent) ? new ContentFlows(this.s, this.modules, () => Promise.reject(new Error('hors ligne')), () => Promise.resolve(false)).removeReceived() : 0;
     this.forget();
-    return { status: this.status(), message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal.` };
+    return {
+      status: this.status(),
+      message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal ; ${copies} copie(s) de contenus partagés reçue(s) retirée(s) de ce poste.`,
+    };
   }
 
   /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
