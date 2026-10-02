@@ -59,6 +59,45 @@ function datedPaths(schema: unknown, path = '', out: string[] = [], depth = 0): 
   return out;
 }
 
+/**
+ * Chemins des paramètres captés, **liste fermée** (MC33-M-2) : tout paramètre nouveau, quel que soit son type (une heure
+ * en nombre, `recordedAtMs`…), fait échouer le test et passe par une revue (les paramètres partent dans `sync_ops`).
+ */
+const CAPTURED_PATHS: Record<string, string[]> = {
+  'recordingShares.setAuthorization': ['future', 'past'],
+  'recordingShares.requestGrant': ['recordingId', 'projectId', 'meetingId'],
+  'recordingShares.decideGrant': ['grantId', 'accepted'],
+  'recordingShares.publish': [
+    'recordingId', 'projectId', 'kind', 'version', 'sizeBytes', 'contentSha256', 'coveringScope', 'authorizationRef', 'authorAccountId',
+    'retention', 'retention.durationDays', 'retention.justification', 'retention.dueAt', 'retention.automatic',
+  ],
+  'recordingShares.stop': ['shareId'],
+  'recordingShares.stopAsManager': ['shareId'],
+  'recordingShares.purge': ['shareId'],
+  'recordingShares.purgeAsManager': ['shareId'],
+  'recordingShares.flagConsentWithdrawn': ['shareId'],
+  'recordingShares.retire': ['shareId'],
+};
+
+/** Tous les chemins de clés d'un schéma (objets, listes, unions, options, enveloppes). */
+function allPaths(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
+  const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
+  if (!def || depth > 12) return out;
+  const next = (s: unknown, p: string) => allPaths(s, p, out, depth + 1);
+  if (def.type === 'object') {
+    for (const [k, v] of Object.entries((def.shape as Record<string, unknown>) ?? {})) {
+      const p = path ? `${path}.${k}` : k;
+      out.push(p);
+      next(v, p);
+    }
+  } else if (def.type === 'array') next(def.element, `${path}[]`);
+  else if (def.type === 'union') for (const o of (def.options as unknown[]) ?? []) next(o, path);
+  else if (def.type === 'pipe') next(def.in, path);
+  else if (def.innerType) next(def.innerType, path);
+  else if (def.schema) next(def.schema, path);
+  return out;
+}
+
 function schema() {
   const db = new SqliteDb(':memory:');
   for (const m of BACKEND_MODULES) for (const migration of m.migrations) migration.up(db);
@@ -105,16 +144,24 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
       expect(columns(t).map((c) => c.name).filter((c) => /meeting_(?!id$)|recording_created/.test(c)), t).toEqual([]);
       expect(fks(t).filter((x) => station.has(x)), t).toEqual([]);
     }
-    // États admis par les contraintes = états du contrat.
     const sql = (t: string) => db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = ?", t)!.sql;
-    for (const s of SHARED_CONTENT_STATES) expect(sql('recording_shares')).toContain(`'${s}'`);
-    // `kind` sans contrainte (MC31-M-7) : `audio` viendra après C5 sans reconstruire la table répliquée.
-    expect(sql('recording_shares')).not.toMatch(/CHECK \(kind/);
-    // `covering_scope` sans contrainte (MC32-M-4) : validé par le contrat.
-    expect(sql('recording_shares')).not.toMatch(/CHECK \(covering_scope/);
-    expect(columns('recording_shares').map((c) => c.name)).toContain('covering_scope');
+    // Aucune contrainte `CHECK` à liste de valeurs dans une table répliquée (§9.1 point 1 ; MC31-M-7, MC32-M-4,
+    // MC33-M-3) : `kind`, `covering_scope`, `state` validés par le contrat ; seuls des `CHECK` de bornes ou de booléens.
+    for (const t of rep.replicatedTables ?? []) expect(sql(t), t).not.toMatch(/CHECK \(\w+ IN \('/);
+    expect(sql('recording_shares')).not.toMatch(/CHECK \((kind|covering_scope|state)/);
+    expect(sql('recording_share_grants')).not.toMatch(/CHECK \(state/);
+    // États validés par le contrat (schémas des formes rendues et de la sortie des gestionnaires) : ceux de K.
+    expect([...SHARED_CONTENT_STATES]).toEqual(['active', 'stopped', 'consent_withdrawn', 'purged', 'retired']);
+    // Table propre au poste (copies) : liste des états gardée (aucune concordance entre postes).
     for (const s of SHARED_COPY_STATES) expect(sql('recording_share_contents')).toContain(`'${s}'`);
     db.close();
+  });
+
+  it('paramètres captés : liste fermée des chemins de chaque méthode, tout type compris (MC33-M-2)', () => {
+    const paths = Object.fromEntries(RECORDING_SHARE_CAPTURED_METHODS.map((m) => [m, allPaths(recordingSharesParams[m])]));
+    expect(paths).toEqual(CAPTURED_PATHS);
+    // Témoin : un nombre ajouté (heure en millisecondes) change la liste.
+    expect(allPaths(z.strictObject({ recordedAtMs: z.number().int().optional(), shareId: z.string() }))).toEqual(['recordedAtMs', 'shareId']);
   });
 
   it('paramètres captés : aucune date ni heure hors de l’échéance de conservation, quel que soit le nom (MC32-M-6)', () => {

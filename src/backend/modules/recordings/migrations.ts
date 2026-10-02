@@ -224,11 +224,11 @@ export const recordingsMigrations: Migration[] = [
       // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Ni date de la réunion ni date
       // de l'enregistrement (R-46 D, MC31-M-1) : portée invoquée `covering_scope`, calculée à l'origine, et référence de
       // l'autorisation en vigueur à l'origine `authorization_ref` (MC32-M-1 : le point refuse un partage fait sous une
-      // autorisation retirée ou remplacée). `kind` et `covering_scope` sans contrainte (MC31-M-7, MC32-M-4 : une valeur
-      // nouvelle sans reconstruire une table répliquée ; validés par le contrat). Demande : identifiant de la réunion seul
-      // (`meeting_id`, MC32-M-2), ni titre ni date.
-      // Identifiants créés par les gestionnaires et imposés au rejeu (K14-13). Aucun gestionnaire avant le commit de
-      // contrat de K (K14L-14).
+      // autorisation retirée ou remplacée). Aucune contrainte `CHECK` à liste de valeurs dans une table répliquée
+      // (`docs/CONTRACTS.md` §9.1 point 1 ; MC31-M-7, MC32-M-4, MC33-M-3) : `kind`, `covering_scope` et les deux `state`
+      // sont validés par le contrat à l'entrée et au rejeu ; une valeur nouvelle n'exige pas de reconstruire une table
+      // répliquée. Demande : identifiant de la réunion seul (`meeting_id`, MC32-M-2), ni titre ni date.
+      // Identifiants créés par les gestionnaires et imposés au rejeu (K14-13).
       db.exec(`
         -- Partages (sharesTable, répliquée) : une ligne par appel de publish.
         CREATE TABLE recording_shares (
@@ -238,7 +238,7 @@ export const recordingsMigrations: Migration[] = [
           author_account_id TEXT NOT NULL,
           sha256 TEXT NOT NULL,
           size INTEGER NOT NULL CHECK (size > 0),
-          state TEXT NOT NULL CHECK (state IN ('active', 'stopped', 'consent_withdrawn', 'purged', 'retired')),
+          state TEXT NOT NULL,
           state_at TEXT NOT NULL,
           state_by_account_id TEXT NOT NULL,
           retention_due_at TEXT,
@@ -272,7 +272,7 @@ export const recordingsMigrations: Migration[] = [
           project_id TEXT NOT NULL REFERENCES projects(id),
           requested_by_account_id TEXT NOT NULL,
           requested_at TEXT NOT NULL,
-          state TEXT NOT NULL CHECK (state IN ('pending', 'accepted', 'refused')),
+          state TEXT NOT NULL,
           decided_by_account_id TEXT,
           decided_at TEXT
         );

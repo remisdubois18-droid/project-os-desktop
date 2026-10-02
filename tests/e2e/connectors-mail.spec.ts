@@ -57,7 +57,9 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
       // Seul le serveur IMAP simulé local est joint : boîte examinée, aucun message lu ; rien vers SMTP (pas d'envoi).
       expect(mail.imapLog.some((l) => /^\S+ EXAMINE "INBOX"$/.test(l))).toBe(true);
       expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
-      expect(mail.imapLog.join('\n')).not.toContain(mail.password);
+      // Le serveur simulé remplace le mot de passe reçu par « *** » dans son journal : la présence de « *** » prouve que
+      // le mot de passe enregistré dans le coffre a bien été envoyé, et lui seul (MC33-M-6).
+      expect(mail.imapLog.some((l) => /^\S+ LOGIN "[^"]+" "\*\*\*"$/.test(l))).toBe(true);
     } else {
       await expect(card.getByRole('alert')).toContainText('chiffrement des secrets n’est pas disponible');
       await card.getByRole('button', { name: 'Tester' }).click();
