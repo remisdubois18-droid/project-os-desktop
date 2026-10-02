@@ -112,6 +112,8 @@ describe('K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K1
     expect(retiredStationEventRanges({ all: () => { throw new Error('no such table: sync_station_event_ranges'); } })).toEqual([]);
     // MC31-K14C-11 : toute autre erreur remonte (jamais des lacunes inventées).
     expect(() => retiredStationEventRanges({ all: () => { throw new Error('database disk image is malformed'); } })).toThrow(/malformed/);
+    // MC32-K-4 (Y6) : une colonne absente n'est pas une table absente.
+    expect(() => retiredStationEventRanges({ all: () => { throw new Error('no such column: last_seq'); } })).toThrow(/no such column/);
   });
 });
 

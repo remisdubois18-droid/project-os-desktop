@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -102,5 +103,62 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     // MC31-K14C-4 : jeton refusé par le point → refus `FORBIDDEN` avec un message propre, jamais « absent ».
     await a.call('sync.revokeAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
     await expect(a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Le point refuse le jeton de ce poste/) });
+  });
+
+  it('MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier', async () => {
+    env = testEnv();
+    const a = app('Camille');
+    const dir = join(env.root, 'espaces', 'A');
+    await a.call('workspace.create', { directory: dir, name: 'Équipe' });
+    const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const archive0 = join(env.root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive0 });
+    const p = app('Point');
+    await openPointWorkspace(p, join(env.root, 'point'), archive0);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(env.root, 'point')) });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    const camilleToken = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+    const louToken = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+    await a.call('sync.setToken', { token: camilleToken });
+    await a.call('sync.register');
+    const holder = async () => (await a.call('sync.node')).tokenAccountId;
+    expect(await holder()).toBe(camille.id);
+    // Y1 : jeton effacé juste après une inscription confirmée → `null`.
+    await a.call('sync.clearToken');
+    expect(await holder()).toBeNull();
+    // Y3 : nouveau jeton (le même, ressaisi) ; ni `syncNow` ni `test` ne confirment le titulaire.
+    await a.call('sync.setToken', { token: camilleToken });
+    expect(await holder()).toBeNull();
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect((await a.call('sync.test')).ok).toBe(true);
+    expect(await holder()).toBeNull();
+    await a.call('sync.register', { confirm: true });
+    expect(await holder()).toBe(camille.id);
+    const archive = join(env.root, 'sauvegarde-camille.zip');
+    await a.call('backup.create', { destination: archive });
+    const restoreSameDir = async () => {
+      await a.call('workspace.close');
+      rmSync(dir, { recursive: true, force: true });
+      await a.call('backup.restore', { path: archive, directory: dir });
+      if (!a.currentSession) await a.call('workspace.open', { directory: dir });
+    };
+    // Essai E5 : inscription sous Lou, puis restauration de l'archive (titulaire Camille) dans le même dossier : le coffre
+    // garde le jeton et le nœud de Lou ; le titulaire rendu est celui du coffre (Lou), jamais Camille.
+    await a.call('sync.setToken', { token: louToken });
+    await a.call('access.selectAccount', { accountId: lou.id });
+    await a.call('sync.register', { confirm: true });
+    expect(await holder()).toBe(lou.id);
+    await restoreSameDir();
+    expect(await holder()).toBe(lou.id);
+    // Variante : nouveau jeton sans réinscription, puis restauration (la suspension de l'archive est absente) : le jeton
+    // du coffre n'est pas celui de l'inscription gardée avec le nœud → `null`.
+    await a.call('access.selectAccount', { accountId: lou.id });
+    await a.call('sync.setToken', { token: camilleToken });
+    expect(await holder()).toBeNull();
+    await restoreSameDir();
+    expect(await holder()).toBeNull();
   });
 });
