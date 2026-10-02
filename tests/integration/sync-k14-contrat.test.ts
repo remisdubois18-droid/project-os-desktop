@@ -13,6 +13,8 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { bindSecret, readBoundSecret } from '../../src/core/providers/secret-binding';
+import { originOf } from '../../src/core/providers/endpoint';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -161,4 +163,36 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await restoreSameDir();
     expect(await holder()).toBeNull();
   });
+
+  it('MC33-K-2 : nœud inscrit avant le titulaire gardé dans le coffre (ancien format `{ node, since }`) : inscrit, même nœud, titulaire `null`', async () => {
+    env = testEnv();
+    const vault = new MemorySecretStore();
+    const a = env.makeApp({ settingsDir: join(env.root, 'reglages-A'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille', secrets: vault });
+    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+    const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const archive = join(env.root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = app('Point');
+    await openPointWorkspace(p, join(env.root, 'point'), archive);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(env.root, 'point')) });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    await a.call('sync.register');
+    const node = (await a.call('sync.node')).node!;
+    // Secret du nœud récrit à l'ancien format (version antérieure à MC32-K-1), puis espace rouvert (cache vidé).
+    const key = vault.keys('sync/node-')[0]!;
+    const old = readBoundSecret(vault.get(key), originOf(url));
+    const parsed = JSON.parse(old.secret!) as { node: string; since: string };
+    vault.set(key, bindSecret(JSON.stringify({ node: parsed.node, since: parsed.since }), originOf(url)!));
+    const dir = a.currentSession!.info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    await a.call('access.selectAccount', { accountId: camille.id });
+    expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: null });
+    await a.call('items.create', { projectId: (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id, typeKey: 'action', title: 'Après la mise à jour' });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+  });
 });
+

@@ -4,8 +4,10 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
+import { isIP } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
 import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
@@ -93,6 +95,8 @@ interface PointRow {
   profile: SyncHostingProfile;
   updated_at: string;
   updated_by: string;
+  /** Empreinte SHA-256 épinglée du certificat du point (UC42.epinglage-point, O-3) ; `null` : validation habituelle. */
+  certificate_sha256: string | null;
 }
 
 type FetchFn = Parameters<typeof boundedFetch>[0];
@@ -154,6 +158,79 @@ export const plainLocalhostFetch: FetchFn = (url, init) =>
     req.end();
   });
 
+
+/** Cause d'un refus de l'épinglage (empreinte du certificat présenté différente de l'empreinte épinglée). */
+export const PIN_MISMATCH_CODE = 'POS_CERT_PIN_MISMATCH';
+export const PIN_MISMATCH_MESSAGE =
+  'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
+
+/** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
+export function isPinMismatch(e: unknown): boolean {
+  return e instanceof TransportError && e.code === PIN_MISMATCH_CODE;
+}
+
+/**
+ * Transport épinglé (O-3, UC42.epinglage-point, choix de la coordination R-42) : la connexion TLS est ouverte **avant**
+ * toute requête ; le certificat feuille présenté est accepté **si et seulement si** son empreinte SHA-256 égale
+ * l'empreinte épinglée (comparaison à temps constant) ; la requête HTTP (en-têtes, jeton, corps) n'est écrite qu'après.
+ * Avec une empreinte, ni l'autorité ni le nom d'hôte ne sont exigés (certificat autosigné, adresse IP) : l'empreinte
+ * seule fait foi. Même forme que `fetch`, pour `boundedFetch` (délai, taille, aucune redirection suivie).
+ */
+export function pinnedFetch(fingerprint: string): FetchFn {
+  const want = Buffer.from(fingerprint.toLowerCase(), 'hex');
+  return (url, init) =>
+    new Promise((resolve, reject) => {
+      let u: URL;
+      try {
+        u = new URL(url);
+      } catch {
+        reject(new TypeError('Adresse illisible.'));
+        return;
+      }
+      if (u.protocol !== 'https:') {
+        reject(new TypeError('Épinglage : adresse https attendue.'));
+        return;
+      }
+      const host = u.hostname.replace(/^\[|\]$/g, '');
+      const port = u.port ? Number(u.port) : 443;
+      const socket = tlsConnect({ host, port, ...(isIP(host) ? {} : { servername: host }), rejectUnauthorized: false, ALPNProtocols: ['http/1.1'] });
+      const fail = (cause: unknown) => {
+        socket.destroy();
+        reject(Object.assign(new TypeError('fetch failed'), { cause }));
+      };
+      const onAbort = () => fail({ code: 'ABORT_ERR' });
+      init.signal?.addEventListener('abort', onAbort, { once: true });
+      socket.once('error', (e) => fail(e));
+      socket.once('secureConnect', () => {
+        const raw = socket.getPeerCertificate(false)?.raw;
+        const got = raw ? createHash('sha256').update(raw).digest() : Buffer.alloc(0);
+        if (got.length !== want.length || !timingSafeEqual(got, want)) {
+          fail({ code: PIN_MISMATCH_CODE });
+          return;
+        }
+        // Requête HTTP écrite sur **cette** connexion TLS déjà vérifiée : sans `agent` (un agent ignorerait
+        // `createConnection` et ouvrirait une seconde connexion, non vérifiée) ; aucune seconde validation.
+        const req = httpRequest(
+          { host, port, path: `${u.pathname}${u.search}`, method: init.method, headers: { ...init.headers, host: u.host }, createConnection: () => socket },
+          (res) => {
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: {
+                get: (name: string) => {
+                  const v = res.headers[name.toLowerCase()];
+                  return v === undefined ? null : Array.isArray(v) ? v.join(', ') : String(v);
+                },
+              },
+              body: Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>,
+            });
+          },
+        );
+        req.on('error', (e) => fail(e));
+        if (init.body !== undefined) req.write(init.body);
+        req.end();
+      });
+    });
+}
 
 /** Empreinte d'un jeton, gardée **dans le coffre du poste** avec le nœud (revue MC32-K-1) ; jamais ailleurs. */
 function tokenDigest(token: string): string {
@@ -257,8 +334,17 @@ export class SyncService {
     }
   }
 
+  /**
+   * Transport vers une adresse du point : `localhost` en clair par `127.0.0.1` ; adresse https avec une empreinte épinglée
+   * (celle de l'adresse configurée, ou `pin` pour une adresse nouvelle) : transport épinglé ; sinon validation habituelle.
+   */
+  private viaFor(url: string, pin: string | null = this.point()?.certificate_sha256 ?? null): FetchFn {
+    if (plainLocalhostTarget(url)) return this.localhostFetch;
+    return pin && url.startsWith('https:') ? pinnedFetch(pin) : this.fetchFn;
+  }
+
   private point(): PointRow | null {
-    return this.s.db.get<PointRow>(`SELECT url, profile, updated_at, updated_by FROM sync_point WHERE id = 'point'`) ?? null;
+    return this.s.db.get<PointRow>(`SELECT url, profile, updated_at, updated_by, certificate_sha256 FROM sync_point WHERE id = 'point'`) ?? null;
   }
 
   private requireTeam(): void {
@@ -306,6 +392,7 @@ export class SyncService {
             destination: destinationLabel(checkPointEndpoint(p.url)),
             updatedAt: p.updated_at,
             updatedBy: p.updated_by,
+            certificateSha256: p.certificate_sha256,
           }
         : null,
       token,
@@ -317,20 +404,38 @@ export class SyncService {
     };
   }
 
-  configure(url: string, profile: SyncHostingProfile): SyncStatus {
+  /**
+   * Adresse du point. `certificateSha256` (O-3, UC42.epinglage-point) : empreinte du certificat à épingler (adresse https
+   * seulement) ; `null` : aucune ; absente : celle déjà gardée pour la même origine est conservée (un nouvel
+   * enregistrement de la même adresse ne retire jamais l'épinglage en silence), aucune pour une autre origine. Un
+   * changement d'empreinte exige donc une nouvelle configuration explicite avec la nouvelle empreinte.
+   */
+  configure(url: string, profile: SyncHostingProfile, certificateSha256?: string | null): SyncStatus {
     this.requireTeam();
     // HTTPS toujours exigé hors de la boucle locale (M2-K-2, M2R1-K-2) : aucun accord « liaison non chiffrée ».
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const before = this.point();
+    const pin =
+      certificateSha256 === undefined
+        ? before && originOf(before.url) === originOf(check.url)
+          ? before.certificate_sha256
+          : null
+        : certificateSha256 === null
+          ? null
+          : certificateSha256.toLowerCase();
+    if (pin && !check.url.startsWith('https:')) {
+      throw new PosError('VALIDATION', 'Empreinte de certificat donnée pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.', [{ path: 'certificateSha256', message: 'adresse https attendue' }]);
+    }
     this.s.tx(() => {
       this.s.db.run(
-        `INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        `INSERT INTO sync_point (id, url, profile, updated_at, updated_by, certificate_sha256) VALUES ('point', ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, updated_at = excluded.updated_at, updated_by = excluded.updated_by, certificate_sha256 = excluded.certificate_sha256`,
         check.url,
         profile,
         this.s.now(),
         this.s.actor.name,
+        pin,
       );
       this.s.record({
         projectId: null,
@@ -340,6 +445,8 @@ export class SyncService {
         changes: [
           { field: 'url', before: before?.url ?? null, after: check.url },
           { field: 'profile', before: before?.profile ?? null, after: profile },
+          // Empreinte publique du certificat (aucun secret) : son changement est tracé.
+          ...((before?.certificate_sha256 ?? null) !== pin ? [{ field: 'certificateSha256', before: before?.certificate_sha256 ?? null, after: pin }] : []),
         ],
         data: { summary: `Point de synchronisation de l’équipe : ${destinationLabel(check)} (profil « ${HOSTING_PROFILES.find((x) => x.key === profile)!.label} »)` },
       });
@@ -410,7 +517,7 @@ export class SyncService {
     const sentAt = Date.now();
     try {
       const target = `${check.url}/v1/health`;
-      const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+      const via = this.viaFor(target);
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { authorization: `Bearer ${bound.secret}`, accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
       if (res.status === 401 || res.status === 403) return { ok: false, message: 'Le point refuse ce jeton : vérifiez-le auprès de la personne qui l’administre.', protocol: null, clockOffsetMs: null };
       if (res.status === 429) return { ok: false, message: 'Trop d’essais refusés : le point bloque temporairement ce poste.', protocol: null, clockOffsetMs: null };
@@ -668,7 +775,7 @@ export class SyncService {
     const check = checkPointEndpoint(p.url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
     const url = `${check.url}${path}`;
-    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(url);
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
@@ -680,6 +787,7 @@ export class SyncService {
       } catch (e) {
         if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
         // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
+        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
         throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
       }
     }
@@ -1323,15 +1431,17 @@ export class SyncService {
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
-  private async identityAt(url: string): Promise<string | null> {
+  private async identityAt(url: string, pin: string | null): Promise<string | null> {
     const target = `${url}/v1/identity`;
-    const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(target, pin);
     try {
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 4096 });
       if (res.status !== 200) return null;
       const body = identityResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
       return body.success && body.data.protocol === SYNC_PROTOCOL ? body.data.pointId : null;
-    } catch {
+    } catch (e) {
+      // Empreinte différente (O-3) : dit tel quel, jamais « ne répond pas ».
+      if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
       return null;
     }
   }
@@ -1341,15 +1451,18 @@ export class SyncService {
    * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
    * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
    */
-  async movePoint(url: string, profile?: SyncHostingProfile): Promise<SyncStatus> {
+  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string): Promise<SyncStatus> {
     this.requireTeam();
     const current = this.point();
     if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
-    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url));
+    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url, current.certificate_sha256));
+    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu).
+    const pin = certificateSha256?.toLowerCase() ?? current.certificate_sha256;
+    if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
     if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
-    const found = await this.identityAt(check.url);
+    const found = await this.identityAt(check.url, pin);
     if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
     if (found !== known) {
       throw new PosError('VALIDATION', 'La nouvelle adresse est un autre point (identité différente) : rien n’est changé, aucun jeton n’y est envoyé. Pour un point créé depuis une archive, rejoignez l’espace de nouveau.');
@@ -1358,7 +1471,7 @@ export class SyncService {
     const newOrigin = originOf(check.url)!;
     const token = this.readSecret(this.secretKey);
     const node = this.readSecret(this.nodeKey);
-    this.configure(check.url, profile ?? current.profile);
+    this.configure(check.url, profile ?? current.profile, pin);
     // Jeton et nœud reliés à la nouvelle origine (même point : vérifié ci-dessus).
     for (const [key, stored] of [[this.secretKey, token], [this.nodeKey, node]] as const) {
       if (typeof stored !== 'string') continue;
@@ -1597,7 +1710,7 @@ export class SyncService {
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
     const token = this.tokenFor();
     const url = `${check.url}${CONTENT_ROUTE_PREFIX}${sha256}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`;
-    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(url);
     try {
       return await boundedFetch(
         via,
@@ -1605,6 +1718,7 @@ export class SyncService {
         { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
       );
     } catch (e) {
+      if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
       throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
     }
   }
@@ -1771,6 +1885,7 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
   if (!(e instanceof TransportError)) return 'Point injoignable : erreur de connexion.';
+  if (isPinMismatch(e)) return PIN_MISMATCH_MESSAGE;
   const detail = scrubSecrets(e.message, secrets);
   if (e.kind === 'timeout') return `Le point n’a pas répondu à temps : ${detail}`;
   if (e.kind === 'too_large') return `Réponse du point trop volumineuse pour ce poste : ${detail}`;
