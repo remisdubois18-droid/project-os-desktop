@@ -383,7 +383,16 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    réunion pour une capture du micro, suit la même règle : le contrôle des portées « à venir » et « anciens » repose sur
    une indication calculée à l'origine (choix réversible de la coordination, R-42 ; M la définit avant que
    `recordings.0006` soit figée ; si un contrôle exige la date elle-même, M le dit avec sa raison et la coordination
-   tranche). Le titre et la date voyagent dans le contenu, une enveloppe stricte
+   tranche). La portée invoquée (`coveringScope`) n'est vérifiable qu'à l'origine, seule à connaître la date de
+   l'enregistrement : un auteur qui modifie son poste peut partager un enregistrement ancien sous une autorisation « à
+   venir » (risque écrit et accepté par la coordination : il détient déjà le texte, MC32-M-1) ; pour un poste honnête
+   mais en retard, `publish` porte la référence de l'autorisation en vigueur à l'origine, et le gestionnaire refuse au
+   point un partage fait sous une autorisation retirée ou remplacée (choix réversible, R-42). La demande d'accord
+   (`requestGrant`) porte l'identifiant de la réunion (`meetingId`, identifiant seul) pour que le responsable sache de
+   quelle réunion il s'agit s'il lit le projet (MC32-M-2). **Limite générale** (MC32-M-7) : l'objet réunion lui-même
+   (titre, date) est un objet du noyau (`items`), copié comme tout objet de projet sur tous les postes de l'équipe et
+   masqué à l'écran aux comptes qui ne lisent pas le projet (contrôle local) ; la décision R-46 D est tenue pour les
+   données du partage, pas pour cette copie générale (question R-48 au propriétaire). Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
@@ -408,10 +417,13 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    purge, conservation de l'origine), jamais modifiées par K (état du dépôt tenu par K hors de cette table) ; lignes
    `received` écrites, changées et supprimées par K seul ; chacun lit l'autre direction.
 5. **File = appel de premier niveau** (K14-8, K14L-3, K14L-15) : M écrit la file (`outboxTable` : ajout dans la
-   transaction de l'écriture locale, avec le **compte attendu** `account_id` = titulaire du jeton du poste à l'ajout ;
-   retrait de l'élément dans la transaction de l'appel qui l'exécute) ; K l'exécute : chaque élément est un appel de
-   premier niveau par le dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en cours, sous le
-   compte attendu, qui doit être le compte choisi et le titulaire du jeton (sinon gardé et présenté) ; méthode hors
+   transaction de l'écriture locale, avec le **compte attendu** `account_id` = titulaire du jeton du poste à l'ajout,
+   ou, s'il est inconnu (`tokenAccountId` `null` : nouveau jeton non encore confirmé, MC32-K-2, choix réversible de la
+   coordination), le compte choisi ; une écriture locale, un retrait d'accord surtout, n'est **jamais refusée** faute de
+   titulaire connu ; retrait de l'élément dans la transaction de l'appel qui l'exécute) ; K l'exécute : chaque élément
+   est un appel de premier niveau par le dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en
+   cours, sous le compte attendu, qui doit être le compte choisi et le titulaire **confirmé** du jeton (sinon gardé et
+   présenté ; titulaire inconnu : gardé jusqu'à la confirmation) ; méthode hors
    `outboxMethods`, refus ou erreur : gardé et présenté, jamais envoyé ni perdu ; **le dernier essai et le dernier
    refus sont tenus par K hors de la file**, dans ses propres tables. Moyen existant, vérifié par test : depuis un
    gestionnaire de `sync`, `session.outsideOperation(() => ctx.app.call(…))` ouvre une opération de premier niveau
@@ -510,7 +522,8 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 ### 9.3 Ce que K fait ensuite (fichiers de K ; d'abord un commit de contrat seul)
 
 1. **Commit de contrat seul**, intégré vite, **avant tout gestionnaire de M** (condition d'ordre, K14L-14) :
-   - `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton du poste, `null` hors inscription ;
+   - `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton du poste, `null` hors inscription et, depuis MC31-K14C-1, après un
+     nouveau jeton ou un jeton effacé tant que le point ne l'a pas confirmé ;
      K14V-2), lu par M par `ctx.app.call('sync.node')` pour écrire le compte attendu d'un élément de file ; un élément
      dont le titulaire a changé (nouveau jeton) est gardé et présenté, jamais exécuté sous un autre compte ;
    - `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` + `share_stopped`, `share_purged` (410, §9.1 point 6) ;
