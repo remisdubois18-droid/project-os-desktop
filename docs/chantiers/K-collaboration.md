@@ -3569,6 +3569,12 @@ UC couverts : UC-42 (C7 (d), (e) ; réalignement C4).
 - **Limite** : un objet reçu avant la version qui tient ce journal n'a pas d'auteur connu : « garder celle du point »
   sans droit y est refusé (« prendre acte » offert), comme avant EC-56 en l'absence d'auteur. Choix réversible, à revoir.
 
+**Vérifications des parties 1 et 2** (sur `23e476c`, arbre propre hors du test de contrat K-14 non suivi) :
+`check-overlaps --chantier K` (11:51:50Z) : sortie 2, 0 bloquant, « vérification incomplète » ; `npm run verify`,
+environnement redirigé (11:51:55Z → 12:02:19Z) : **exit 0** ; vitest 229 fichiers réussis, 1 ignoré ; 2490 tests
+réussis, 34 ignorés ; Playwright 97 réussis. Un lancement précédent (sur `30fcb40`, sans `sync_received_entities`
+dans `stationTables`) a été arrêté par son identifiant avant sa fin, pour cette correction ; non compté.
+
 **Mutations, partie 1** (`TMPDIR` privé, worktree jetable de `HEAD`, `git worktree prune` au début ; « détectée »
 seulement si un test échoue, rapport JSON Playwright ou vitest) : **10 sur 10 détectées**.
 
