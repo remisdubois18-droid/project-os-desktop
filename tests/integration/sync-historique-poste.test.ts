@@ -130,6 +130,34 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     expect(kinds(p)).toEqual([sp]);
   });
 
+  it('inscription refusée (contenu changé après l’archive) : les lignes de ces genres ne sont ni comptées ni prises pour le dernier événement du point', async () => {
+    const o = await origin();
+    const p = await point(o.a);
+    // Dernière ligne du point : un genre propre au poste (écrite directement) ; jamais prise pour le dernier événement.
+    event(p, KIND);
+    const authority = new PointAuthority(p, join(env.root, 'point'));
+    authorities.push(authority);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+    // Après l'archive, sur l'origine : une écriture de contenu et deux lignes propres au poste.
+    const lastBefore = o.a.requireSession().db.get<{ seq: number }>('SELECT MAX(seq) AS seq FROM events')!.seq;
+    event(o.a, KIND);
+    await o.a.call('items.create', { projectId: o.alpha, typeKey: 'action', title: 'Écrite après l’archive' });
+    event(o.a, KIND);
+    const content = o.a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE seq > ? AND entity_kind <> ? AND action NOT LIKE 'sync.%' AND action NOT LIKE 'backup.%'`, lastBefore, KIND)!.n;
+    expect(content).toBeGreaterThan(0);
+    await o.a.call('sync.configure', { url, profile: 'poste' });
+    await o.a.call('sync.setToken', { token: (await o.a.call('sync.issueAccountToken', { accountId: o.camille.id, bootstrapToken: BOOT })).token });
+    const err = await o.a.call('sync.register').then(
+      () => null,
+      (e: unknown) => e as { message: string; details?: { writesAfterPointState?: number } },
+    );
+    expect(err?.message).not.toMatch(/introuvable/);
+    expect(err?.details?.writesAfterPointState).toBe(content);
+    expect(err?.message).not.toContain(`${KIND}.essai`);
+  });
+
   it('aucune ligne de ces genres : aucune plage écrite', async () => {
     const o = await origin();
     const p = await point(o.a);
