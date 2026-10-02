@@ -4,8 +4,10 @@
  * initial = sauvegarde faite par l'assistant). Le passage en équipe et la création des comptes passent par l'écran
  * « Membres et rôles » de K (renvoi, NOUVEAU-V7-01) ; aucun second test du parcours d'API de K (NOUVEAU-V7-02).
  *
- * Limite écrite : dans l'Electron du conteneur Linux, le coffre du poste est indisponible ; l'enregistrement du jeton de
- * ce poste, l'inscription et un « Rejoindre » complet ne sont donc pas exercés ici (non vérifiés sous Windows).
+ * Coffre du poste : l'état lu par l'application (`sync.status`, étape 5) choisit les attentes, strictes dans les deux cas.
+ * Dans l'Electron du conteneur Linux, il est indisponible : seule la branche « coffre indisponible » y est exercée ; la
+ * branche « coffre disponible » (Windows, DPAPI : champ actif, « Rejoindre » complet et poste inscrit) est à prouver à la
+ * recette Windows.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -224,10 +226,20 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   expect(await readClip(app, 'clipboard')).toBe('autre contenu');
   if (linux) expect(await readClip(app, 'selection')).toBe('autre contenu');
 
-  // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
+  // Ce poste : état du coffre lu par l'application (`sync.status`, affiché à l'étape 5). Il décide des attentes de ce
+  // parcours, strictes dans les deux cas (§4.2 de l'audit de recette Windows) : coffre indisponible (conteneur Linux de
+  // test) ou disponible (Windows, DPAPI).
   await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);
-  if ((await page.getByTestId('team-station-state').textContent())?.includes('coffre du poste indisponible')) await expect(own).toBeDisabled();
-  else await expect(own).toBeEnabled();
+  const vaultAvailable = !(await page.getByTestId('team-station-state').textContent())?.includes('coffre du poste indisponible');
+  if (vaultAvailable) {
+    await expect(page.getByTestId('team-station-state')).toHaveText('Jeton : aucun jeton sur ce poste. Inscription : poste non inscrit au point.');
+    await expect(own).toBeEnabled();
+  } else {
+    await expect(page.getByTestId('team-station-state')).toHaveText(
+      'Jeton : coffre du poste indisponible : aucun jeton ne peut être enregistré sur ce poste. Inscription : coffre du poste indisponible : inscription impossible.',
+    );
+    await expect(own).toBeDisabled();
+  }
   await expect(page.getByTestId('team-files-limit')).toContainText('les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore');
   await step(page, 6).getByRole('button', { name: 'Ouvrir « Point de synchronisation »' }).click();
   await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
@@ -275,13 +287,18 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await expect(welcome.getByRole('alert')).toContainText('Le point refuse de fournir son état');
   await welcome.getByLabel('Jeton de votre compte').fill(bobToken2);
   await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
-  // État téléchargé, restauré et ouvert : l'espace d'équipe « Équipe » s'affiche. Dans le conteneur, le coffre est
-  // indisponible : l'enregistrement du jeton et l'inscription échouent ensuite (limite écrite en tête), l'espace reste
-  // ouvert.
+  // État téléchargé, restauré et ouvert : l'espace d'équipe « Équipe » s'affiche, quel que soit le coffre.
   await expect(second.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe', { timeout: 30_000 });
-  // Le message de l'échec qui suit l'ouverture reste lisible après le changement d'espace (notification) et dit que
-  // l'espace rejoint est ouvert mais non inscrit (P-9, corrigé par K ; texte de l'assistant exact, MC12-P-2).
-  await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText('mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »');
+  if (vaultAvailable) {
+    // Coffre disponible (Windows) : jeton enregistré et poste inscrit par `sync.join` ; aucune notification d'échec.
+    await second.page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+    await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/, { timeout: 30_000 });
+    await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' })).toHaveCount(0);
+  } else {
+    // Coffre indisponible (conteneur Linux) : l'enregistrement du jeton échoue après l'ouverture ; le message reste lisible
+    // après le changement d'espace (notification) et dit que l'espace rejoint est ouvert mais non inscrit (P-9, MC12-P-2).
+    await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText('mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »');
+  }
   await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
   await second.app.close();
 });
