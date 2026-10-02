@@ -2233,6 +2233,9 @@ compte réel, R-26) :
 ### 2026-10-01T22:23Z — moment C MC25
 - **LIV-20261001-2225-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2ffbfbf`.
 
+### 2026-10-01T23:57Z — moment C MC26
+- **LIV-20261001-2355-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `149bafb`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2536,3 +2539,17 @@ compte réel, R-26) :
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 393 tests réussis**, 34
   ignorés ; e2e **95 réussis**. `check-overlaps --chantier M` (22:33Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-01 nuit (LIV-20261001-2355-M, moment C MC26) — compte rendu
+
+- **MC26-M-1** : test ajouté (`connectors-guards.test.ts`) : 20 commentaires, 20 sections CDATA ou 20 instructions (sans
+  `row` cité) avant la ligne fautive, après un saut de numéros → lue (299 lignes). S'ils étaient comptés, la coupe
+  s'allongerait de 20 éléments et les 16 essais ne suffiraient plus : la mutation **MM16** (ligne
+  `if (m[1] === undefined) continue;` retirée de `rowsBefore`) est **détectée**.
+- **MC19-M-10** (facultatif, fait) : `countText` (`spreadsheet.ts`) reprend `formatCount` exporté par
+  `src/core/imports/csv.ts` (plus de copie).
+
+- **Vérifié** : `npm run verify` (2026-10-01 23:58Z → 2026-10-02 00:06Z, `HOME`, `TMPDIR`, `XDG_*` et
+  `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ;
+  **2 421 tests réussis**, 34 ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (00:06Z) : **0 bloquant**
+  (verdict « incomplète » : branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
