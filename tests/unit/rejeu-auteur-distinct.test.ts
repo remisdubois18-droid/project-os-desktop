@@ -51,7 +51,7 @@ function withContexts(): BackendModule[] {
   );
 }
 
-/** Espace d'équipe : propriétaire (tous droits), Lou (écrit dans Alpha), Max (lit seulement Alpha). */
+/** Espace d'équipe : propriétaire (tous droits), Lou (écrit dans Alpha), Max et Zoé (lisent seulement Alpha). */
 async function setup() {
   env = testEnv();
   contexts.clear();
@@ -73,8 +73,9 @@ async function setup() {
   };
   const lou = await make('Lou', [READ, WRITE]);
   const max = await make('Max', [READ]);
+  const zoe = await make('Zoé', [READ]);
   const sync = contexts.get('sync')!;
-  return { app, alpha, owner, lou, max, sync, s: app.requireSession() };
+  return { app, alpha, owner, lou, max, zoe, sync, s: app.requireSession() };
 }
 
 /** Événements d'historique d'une entité, lus dans la table du noyau. */
@@ -192,6 +193,9 @@ describe('EC-56 : auteur inscrit à l’historique distinct du compte contrôlé
       { actorId: 42 as unknown as string, actorName: 'Max' },
       { actorId: null as unknown as string, actorName: 'Max' },
       { actorId: max.id, actorName: { name: 'Max' } as unknown as string },
+      // Bornes du fil de synchronisation (EC56-5) : identifiant ≤ 64, nom ≤ 200.
+      { actorId: 'i'.repeat(65), actorName: 'Max' },
+      { actorId: max.id, actorName: 'n'.repeat(201) },
     ];
     for (const extra of bad) {
       const req = createReq(alpha.id, 'Auteur invalide', { accountId: lou.id, accountName: 'Lou', ...extra });
@@ -200,6 +204,10 @@ describe('EC-56 : auteur inscrit à l’historique distinct du compte contrôlé
       expect(eventsOf(app, req.createdIds[0]!)).toEqual([]);
     }
     expect((await app.call('items.list', { projectId: alpha.id })).map((i) => i.title)).not.toContain('Auteur invalide');
+    // Aux bornes exactes : accepté, inscrit tel quel.
+    const edge = createReq(alpha.id, 'Aux bornes', { accountId: lou.id, accountName: 'Lou', actorId: 'i'.repeat(64), actorName: 'n'.repeat(200) });
+    expect(await sync.capture.replay(edge)).toMatchObject({ ok: true });
+    expect(eventsOf(app, edge.createdIds[0]!)[0]).toMatchObject({ actor_id: 'i'.repeat(64), actor_name: 'n'.repeat(200) });
   });
 
   it('(d) un appel ordinaire ne peut pas imposer d’auteur', async () => {
@@ -254,5 +262,75 @@ describe('EC-56 : auteur inscrit à l’historique distinct du compte contrôlé
     expect(concurrentEvents.length).toBeGreaterThan(0);
     for (const e of concurrentEvents) expect(e).toMatchObject({ actor_id: owner.id, actor_name: owner.name });
     expect(s.actor).toEqual({ id: owner.id, name: owner.name });
+  });
+
+  it('(e) refus pendant le rejeu, trois comptes distincts : trace au nom de l’auteur distinct, compte contrôlé dans data (EC56-2, EC56-3)', async () => {
+    const { app, alpha, owner, max, zoe, sync, s } = await setup();
+    await app.call('access.selectAccount', { accountId: owner.id });
+    // Poste : propriétaire ; compte contrôlé : Max (lecture seule) ; auteur d'historique : Zoé.
+    const req = createReq(alpha.id, 'Refusée (e)', { accountId: max.id, accountName: 'Max', actorId: zoe.id, actorName: 'Zoé — arbitre' });
+    expect(await sync.capture.replay(req)).toMatchObject({ ok: false, error: { code: 'FORBIDDEN', message: expect.stringContaining('le compte « Max »') } });
+    const denial = s.db
+      .all<{ actor_id: string; actor_name: string; data: string }>(`SELECT actor_id, actor_name, data FROM events WHERE action = 'access.denied' ORDER BY seq`)
+      .at(-1)!;
+    expect(denial).toMatchObject({ actor_id: zoe.id, actor_name: 'Zoé — arbitre' });
+    expect(JSON.parse(denial.data)).toMatchObject({ accountId: max.id });
+  });
+
+  it('(f) écriture tardive après la fin d’un rejeu à auteur distinct : compte du poste (EC56-4)', async () => {
+    const { app, alpha, owner, lou, s } = await setup();
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const marker = newId();
+    const operation = {
+      id: newId(),
+      method: 'items.create',
+      params: {},
+      uncaptured: null,
+      createdIds: [] as string[],
+      transactions: 0,
+      replay: { actor: { id: lou.id, name: 'Lou' }, historyActor: { id: 'arbitre', name: 'Arbitre' }, imposedIds: [], at: null, next: 0, diverged: false },
+      ended: false,
+      session: null,
+    };
+    let late!: Promise<void>;
+    runInCall({ method: 'items.create', depth: 0, service: null, operation, phase: 'handler' }, () => {
+      late = new Promise<void>((resolve) =>
+        setTimeout(() => {
+          s.tx(() => s.record({ projectId: alpha.id, entityKind: 'item', entityId: marker, action: 'tardif' }));
+          resolve();
+        }, 5),
+      );
+    });
+    operation.ended = true;
+    await late;
+    expect(eventsOf(app, marker)).toEqual([expect.objectContaining({ actor_id: owner.id, actor_name: owner.name })]);
+  });
+
+  it('(g) recordedAs reste prioritaire pendant un rejeu à auteur distinct (EC56-2)', async () => {
+    const { app, alpha, lou, s } = await setup();
+    const marker = newId();
+    const operation = {
+      id: newId(),
+      method: 'items.create',
+      params: {},
+      uncaptured: null,
+      createdIds: [] as string[],
+      transactions: 0,
+      replay: { actor: { id: lou.id, name: 'Lou' }, historyActor: { id: 'arbitre', name: 'Arbitre' }, imposedIds: [], at: AT, next: 0, diverged: false },
+      ended: false,
+      session: null,
+    };
+    runInCall({ method: 'items.create', depth: 0, service: null, operation, phase: 'handler' }, () =>
+      s.tx(() =>
+        s.record({
+          projectId: alpha.id,
+          entityKind: 'item',
+          entityId: marker,
+          action: 'decision',
+          recordedAs: { at: '2026-09-01T00:00:00.000Z', actorId: 'point', actorName: 'Point — décision' },
+        }),
+      ),
+    );
+    expect(eventsOf(app, marker)).toEqual([expect.objectContaining({ actor_id: 'point', actor_name: 'Point — décision', at: '2026-09-01T00:00:00.000Z' })]);
   });
 });

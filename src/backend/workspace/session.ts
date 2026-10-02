@@ -116,9 +116,10 @@ export class WorkspaceSession {
   }
 
   /**
-   * Auteur des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
-   * (ou le profil du poste en mode individuel). Propre à chaque appel : un rejeu ne change pas l'auteur d'un appel
-   * concurrent.
+   * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
+   * (ou le profil du poste en mode individuel). Il décide des droits et nomme les colonnes d'auteur du contenu ;
+   * l'historique peut nommer un auteur distinct pendant un rejeu (`historyActor`, EC-56). Propre à chaque appel : un
+   * rejeu ne change pas le compte d'un appel concurrent.
    */
   get actor(): Actor {
     const op = currentCall()?.operation;

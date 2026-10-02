@@ -172,10 +172,14 @@ export interface ReplayRequest {
   /**
    * Auteur inscrit à l'historique (table `events`) **à la place** du compte auteur (EC-56, K-16) : réalignement d'un
    * poste sur le point sans droit d'écriture (« garder celle du point »), où le contrôle d'accès est fait pour `accountId`
-   * mais l'historique nomme le compte qui arbitre. Les deux champs vont ensemble, chaînes non vides ; sinon le rejeu est
-   * refusé (`VALIDATION`, rien n'est écrit). Absents : historique au nom du compte auteur (comportement inchangé). Aucun
-   * droit n'est jamais décidé pour `actorId` ; les colonnes d'auteur du contenu (`created_by`, `updated_by`…) restent
-   * celles du compte auteur (`session.actor`). Jamais repris d'une opération reçue : posé par `sync` pour ce poste.
+   * mais l'historique nomme le compte qui arbitre. Les deux champs vont ensemble, en texte non blanc, bornés comme le fil
+   * (identifiant ≤ 64, nom ≤ 200) ; sinon le rejeu est refusé (`VALIDATION`, rien n'est écrit). Absents : historique au
+   * nom du compte auteur (comportement inchangé). Aucun droit n'est jamais décidé pour `actorId` ; les colonnes d'auteur
+   * du contenu (`created_by`, `updated_by`…) restent celles du compte auteur (`session.actor`). Toute écriture
+   * d'historique faite dans le contexte du rejeu est au nom de l'auteur distinct : appels imbriqués, et trace d'un refus
+   * pendant les contrôles, où le compte contrôlé reste dans `data.accountId` (EC56-3). L'option `recordedAs` de
+   * `session.record()` reste prioritaire. Jamais repris d'une opération reçue : posé par `sync` pour ce poste
+   * (contrôle statique : `tests/unit/rejeu-auteur-reserve.test.ts`).
    */
   actorId?: string;
   actorName?: string;
@@ -188,9 +192,9 @@ export interface CapturePort {
   /**
    * Rejoue une opération : paramètres revalidés, contrôles d'accès appliqués **au compte auteur**, historique écrit à son
    * nom (ou à celui de `actorId`/`actorName`, EC-56), identifiants imposés dans l'ordre jusqu'aux services qui créent des
-   * entités (`session.newEntityId()`). Refusé pour une méthode non capturable. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT` dans la
-   * transaction (annulée) ; moins → `CONFLICT` rendu à la fin de l'appel (les transactions déjà validées restent : à
-   * présenter par `sync`, jamais à ignorer).
+   * entités (`session.newEntityId()`). Refusé pour une méthode non capturable. Divergence : plus d'identifiants demandés
+   * qu'imposés → `CONFLICT` dans la transaction (annulée) ; moins → `CONFLICT` rendu à la fin de l'appel (les
+   * transactions déjà validées restent : à présenter par `sync`, jamais à ignorer).
    */
   replay(op: ReplayRequest): Promise<ApiResponse>;
 }
