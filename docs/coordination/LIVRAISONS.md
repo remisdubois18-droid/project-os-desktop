@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-1135-K, -M, -Q — Moment C MC30 et lot de contrat K-14 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC30-{K,M}.md` (K et M levés sous réserves, intégrés) ; lot de contrat K-14 avec les contrats C5 publié (`revues/2026-10-02-verification-lot-K14.md`, `-levee.md`).
+- Intégration poussée : `270fede` (`npm run verify` de 11:21Z à 11:32Z sur `2b22e44` : 2486 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `270fede` n'ajoute que l'en-tête de `STATUS.md` et la ligne UC-42).
+- Déclencheurs tirés à 11:33Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : K (MC30-K-1 à K-5 ; emploi d'EC-56 avec la consigne EC56-1 ; commit de contrat K-14 seul, avant tout gestionnaire de M, puis code générique) ; M (MC30-M-1 accès, MC30-M-2 conservation des citations ; copie des citations anciennes, K14V-1 ; lot K-14, condition d'ordre ; information IMP-9) ; Q (méthodes `recordingShares.*` rangées « non livrées » dans le balayage des droits par la liste fermée du contrat, K14L-10).
+
 ### LIV-20261002-1000-M — K-14, étape 0 (relance, journal réduit, R-42)
 - Objet : revue de l'ADR-K8 révision 4 rendue (`revues/2026-10-02-revue-ADR-K8-r4.md`, « prête sous réserves ») ; K14-5 : le choix Q3 n'est pas appliqué dans le produit intégré (citation dans `proposals.source_excerpt`, répliquée).
 - Demande portée : citation dans `recording_excerpts` dans tous les modes (ADK9-6), `created_by_account_id` par la migration `recordings.0003_*` (ADK9-4), texte de la borne corrigé dans la fiche (K14-11) ; tests de recherche brute et de migration, mutations ; aucun code de partage avant le lot ; citations anciennes et historique : coordination.
