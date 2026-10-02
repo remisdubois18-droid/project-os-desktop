@@ -4154,3 +4154,108 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 
 ### 2026-10-02T14:23Z — LIV-20261002-1430-K reçu (lu à 14:23Z ; MC32 : réserves du contrat K-14 levées sous réserves ; MC32-K-1 à K-5 ; partie 2 de LIV-20261002-1330-K déjà poussée après 4009008 ; assemblage db1c452 fusionné)
+
+### 2026-10-02T14:26Z — LIV-20261002-1430-K : compte rendu, partie 1 (réserves MC32 du titulaire du jeton)
+
+**Fait, vérifié**
+- **MC32-K-1** (choix de la coordination) : le titulaire est gardé **avec le nœud dans le coffre** (`{ node, since,
+  accountId, tokenSha }` écrit à l'inscription). `tokenAccountId` = `null` si une suspension est posée, ou si le jeton
+  actuel du coffre n'est pas celui de l'inscription (empreinte gardée dans le coffre seulement, jamais dans l'espace,
+  une sauvegarde ou l'historique ; ajout de K au choix de la coordination : une restauration qui ramène l'absence de
+  suspension ne ramène jamais un titulaire périmé) ; sinon le compte du secret du nœud. Ancien secret de nœud sans
+  titulaire : `null`. Test **E5** : inscription sous Lou après une archive faite sous Camille, puis restauration dans le
+  même dossier → Lou (le coffre), jamais Camille ; variante sans réinscription (nouveau jeton puis restauration) → `null`.
+- **MC32-K-2** : commentaire de `SyncNode.tokenAccountId` aligné (« `null` aussi après un nouveau jeton ou un jeton
+  effacé, tant que le point ne l'a pas confirmé » ; compte attendu = compte choisi si inconnu ; exécution seulement si
+  compte choisi = titulaire confirmé = compte attendu).
+- **MC32-K-4** : tests de Y1 (`clearToken` juste après une inscription confirmée → `null`), Y3 (après `setToken`,
+  `syncNow` et `test` ne confirment pas), Y6 (« no such column » remonte).
+- **MC32-K-5** : la suspension est posée **avant** l'écriture du jeton dans le coffre.
+- MC32-K-3 (confirmation sans nouveau nœud, écran du jeton) : partie 3, avec le code générique.
+
+**Mutations** : **5 sur 5 détectées** (Y1, Y3, Y6 du relecteur ; E5 : titulaire relu dans `sync_state` ; titulaire du
+nœud sans contrôle d'empreinte).
+
+```text
+[14:26:15Z → 14:26:22Z] Y1 clearToken sans suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:22Z → 14:26:27Z] Y1b suspension et empreinte ignorées (titulaire du nœud seul): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:27Z → 14:26:33Z] Y3 syncNow lève la suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:33Z → 14:26:35Z] Y6 motif « no such » élargi: détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction de lecture exportée : plages dans l’ordre, sans contenu ; vide si la table manque »
+[14:26:35Z → 14:26:41Z] E5 titulaire lu dans sync_state (avant MC32-K-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+{"detected": 5, "total": 5}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des réserves MC32 (LIV-20261002-1430-K). Usage : TMPDIR=<dossier privé> python3 mut-mc32.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+STA = 'src/backend/modules/sync/station.ts'
+MUTS = [
+  ('Y1 clearToken sans suspension', SVC, "    this.secrets.delete(this.secretKey);\n    this.unconfirmHolder();", "    this.secrets.delete(this.secretKey);", [I]),
+  ('Y1b suspension et empreinte ignorées (titulaire du nœud seul)', SVC, "      return bound.state === 'ok' && tokenDigest(bound.secret) === nodeSecret.tokenSha ? nodeSecret.accountId : null;", "      return bound.state === 'ok' ? nodeSecret.accountId : null;", [I]),
+  ('Y3 syncNow lève la suspension', SVC, "    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;", "    this.s.tx(() => this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`));\n    this.nodeCache = null;\n    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;", [I]),
+  ('Y6 motif « no such » élargi', STA, "/no such table/i.test(e.message)", "/no such/i.test(e.message)", [U]),
+  ('E5 titulaire lu dans sync_state (avant MC32-K-1)', SVC, "                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.holderOf(v) }", "                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.stateGet('token_holder_unconfirmed') !== null ? null : ((JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: string } | null)?.id ?? null) }", [I]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `src/core/contracts/api/sync.ts`,
+`tests/integration/sync-k14-contrat.test.ts`, `tests/unit/access-recording-shares.test.ts`, cette fiche.
+
