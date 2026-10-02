@@ -458,7 +458,9 @@ des responsables, en lecture seule.
 
 ### K-14 — ADR-K8 révisée (révision 3) : nouvelle revue et ajout de contrat
 
-- Statut : en attente d'une réponse
+- Statut : **révision 4, alignée, lot publié** (`docs/CONTRACTS.md` §9, LIV-20261002-1135-K) ; commit de contrat seul de
+  K livré (§9.3 point 1), code générique ensuite ; choix métier R-46 (A à F) en attente du propriétaire (propositions
+  prudentes du §9 appliquées d'ici sa réponse)
 - Répondant attendu : coordination (M pour sa partie de l'ADR commune ; propriétaire pour Q1 à Q5)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit `f678c97` (révision 3 ; révision 4, alignement : voir le journal du 2026-09-30, LIV-20260930-1520-K) — 2026-09-30
@@ -1043,21 +1045,9 @@ propriétaire avant toute mise en service.
    l'origine émet `purge` par la file ; le point et tout poste qui détient la capacité de conservation l'appliquent
    aux copies orphelines (poste d'origine perdu, jeton révoqué), avec aperçu et trace, automatiquement seulement si le
    responsable l'active.
-7. **Seul ajout de contrat proposé** (additif ; décidé et écrit par la coordination seule, avant tout code de K et de
-   M) :
-   ```ts
-   // src/backend/modules/types.ts, ReplicationDeclaration (champ facultatif)
-   sharedContent?: {
-     /** Méthodes captées du partage ; `stop` garde les copies reçues, `purge` les fait supprimer partout. */
-     methods: { publish: string; stop: string; purge: string };
-     /** Table propre au poste des contenus reçus ou publiés (share_id, project_id, author_id, kind, sha256, size, content). */
-     contentTable: string;
-     /** File durable des opérations émises hors d'un appel (id, method, params, account_id, account_name, created_at). */
-     outboxTable: string;
-     /** Actions d'historique propres au poste, retirées de l'état initial (Q3 : retirées de l'historique commun). */
-     stationEventActions?: readonly string[];
-   };
-   ```
+7. **Ajout de contrat** : remplacé par le lot de contrat publié par la coordination — `docs/CONTRACTS.md` §9 (règles 1
+   à 13, part de K au §9.3, ordre au §9.6 ; `ReplicationDeclaration.sharedContent`, `managedFiles`,
+   `stationEventKinds`, `ModuleContext.files`, `ReplayRequest.source`), qui fait foi (LIV-20261002-1135-K).
    `sync` lit ces déclarations génériquement ; aucun nom de M n'est codé dans K.
 
 **(c) Citation et historique (Q3, ADK8-9)** : la citation est rangée **dès l'extraction** dans une table propre au
@@ -3766,3 +3756,43 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-02T12:05Z — LIV-20261002-1135-K : compte rendu, partie 3 (K-14), commit de contrat seul (§9.3 point 1)
+
+UC couverts : UC-42 (partage des transcriptions, préalable ; aucun code de partage dans ce commit).
+
+**Fait, vérifié**
+- `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton, `null` hors inscription ; champ
+  ajouté, facultatif pour les appelants anciens, K14V-2), rempli par `sync.node` d'après le compte gardé à
+  l'inscription ; `SyncStatus.pointIdKnown` (identité du point gardée sur ce poste, C7 (d)) ;
+  `sync.contentDeliveries { sha256, projectId } → { deliveries: number | null, present }` (`HEAD` du couple au point :
+  `200` présent ; `404`/`410` absent ; remises lues dans `x-pos-deliveries`, `null` tant que le point ne les dit pas).
+- `src/core/contracts/api/access.ts` : `access.projectReaderCount { projectId } → { count }` (comptes actifs qui lisent
+  le projet, même décision que `projects.get`, calcul local ; espace individuel : 0, choix réversible).
+- `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` (+ `share_stopped`, `share_purged`), `CONTENT_GONE_STATUS` (410)
+  et `CONTENT_GONE_CODES` (d'après l'état de la ligne, §9.1 point 6), en-têtes `x-pos-error` (K14-2), `x-pos-reason`
+  et motifs `token_refused` / `account_disabled` du code `forbidden` (inchangé), `x-pos-deliveries` et route
+  `/deliveries`, `pointErrorBodySchema` (corps ancien toujours lu) ; ligne « 429 : inchangé, essai plus tard » et routes
+  C5 décrites. Le point n'émet pas encore ces ajouts (code générique, étape suivante).
+- `src/core/access/catalog.ts` : précisions des **16** méthodes `recordingShares.*` selon le §9.5 (administration de
+  l'espace : `setAuthorization`, `decideGrant`, `stopAsManager`, `purgeAsManager` ; écriture sur le projet :
+  `requestGrant`, `publish` par `projectId`, `stop`, `purge`, `flagConsentWithdrawn` par `shareId` résolu par le
+  module ; `retire` : lecture du projet du partage, « file du poste seulement » ; lectures : `authorization`, `grants`
+  (espace, toute portée), `list`, `received` (projet facultatif, toute portée, par ligne), `content` (par `shareId`) ;
+  `preview` : écriture, par `recordingId`) ; `sync.contentDeliveries` et `access.projectReaderCount` : lecture du projet.
+  Choix de K (réversible) pour les deux méthodes « file seulement » : `flagConsentWithdrawn` en écriture (auteur),
+  `retire` en lecture (tout compte qui lit le projet).
+- Table **reproduite** `sync_station_event_ranges` (migration `sync.0008_station_event_ranges`, déclarée dans
+  `reproducedTables`, ni répliquée ni propre au poste ; K14L-2) et fonction de lecture exportée
+  `retiredStationEventRanges` (`src/backend/modules/sync/station.ts`), pour `backup/audit.ts` (coordination). Écrite par
+  le code générique (retrait des genres `stationEventKinds`).
+- Tests : `tests/unit/access-recording-shares.test.ts` (fige le §9.5 : nature, forme de cible, groupe, statut
+  `precise` des 16 méthodes ; méthodes ajoutées ; constantes du protocole ; table reproduite et sa lecture) ;
+  `tests/integration/sync-k14-contrat.test.ts` (point réel : `tokenAccountId`, `pointIdKnown`, lecteurs, remises d'un
+  contenu déposé ou absent). Test du dépôt `contrat-k14.test.ts` (règle par défaut) inchangé et réussi.
+- Fiche : K-14 « révision 4, alignée, lot publié » ; (b) point 7 remplacé par un renvoi au §9.
+
+**Reste (partie 3, code générique, §9.3 point 2)** : 410 au point, retrait par compte des références, `PRAGMA
+user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par copie, exécution de la file,
+`stationEventKinds` (retrait et relevé), refus de `CONTENTS_DIR`, magasin C5 et `FilesPort`, cinq chemins de K14-10,
+`x-pos-error`/`reason`/remises émis par le point. Prochaine livraison de K.

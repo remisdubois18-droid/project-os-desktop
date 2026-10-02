@@ -164,3 +164,30 @@ export async function restoreWithoutStationData(app: BackendApp, archive: string
     throw !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e;
   }
 }
+
+/** Plage de numéros d'historique propres au poste d'origine retirée d'une copie (lot K-14, §9.1 point 8). */
+export interface RetiredStationEventRange {
+  first: number;
+  last: number;
+  count: number;
+  /** `initial-state` : préparation de l'état initial par le point ; `join` : espace rejoint après `sync.join`. */
+  context: 'initial-state' | 'join';
+  removedAt: string;
+}
+
+/**
+ * Relevé des numéros d'historique retirés (K14L-2), sans contenu, dans l'ordre : lu par le contrôle d'intégrité du
+ * journal (`src/backend/modules/backup/audit.ts`, coordination), qui dit « lignes propres au poste d'origine retirées
+ * (R-35, Q3) » au lieu d'une lacune. Vide si l'espace n'a pas encore la table (espace non migré) : jamais une erreur.
+ */
+export function retiredStationEventRanges(db: { all<T>(sql: string, ...params: unknown[]): T[] }): RetiredStationEventRange[] {
+  try {
+    return db
+      .all<{ first_seq: number; last_seq: number; count: number; context: RetiredStationEventRange['context']; removed_at: string }>(
+        'SELECT first_seq, last_seq, count, context, removed_at FROM sync_station_event_ranges ORDER BY seq',
+      )
+      .map((r) => ({ first: r.first_seq, last: r.last_seq, count: r.count, context: r.context, removedAt: r.removed_at }));
+  } catch {
+    return [];
+  }
+}

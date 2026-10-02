@@ -31,6 +31,8 @@ import {
   JOURNAL_STATE_LABELS,
   parseHlc,
   CONTENT_ROUTE_PREFIX,
+  CONTENT_GONE_STATUS,
+  POS_DELIVERIES_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
@@ -173,6 +175,16 @@ export class SyncService {
     }
   }
 
+  /** Titulaire du jeton de ce poste, gardé à l'inscription (lot K-14, K14V-2) ; `null` s'il n'est pas connu. */
+  private tokenAccountId(): string | null {
+    try {
+      const v = JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: unknown } | null;
+      return typeof v?.id === 'string' ? v.id : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
@@ -239,6 +251,15 @@ export class SyncService {
     }
   }
 
+  /** Identité du point gardée sur ce poste (inscription, jonction, déménagement ; lot K-14 §9.3, C7 (d)). */
+  private pointIdKnown(): boolean {
+    try {
+      return this.stateGet('point_id') !== null;
+    } catch {
+      return false;
+    }
+  }
+
   /** Décalage de l'horloge du poste sur celle du point, mesuré au dernier envoi (revue LK3-2). */
   private clockOffset(): number | null {
     try {
@@ -274,6 +295,7 @@ export class SyncService {
       token,
       node: this.node(),
       clockOffsetMs: this.clockOffset(),
+      pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
       statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau et droits de l’équipe (C3) ; conflits, créations concurrentes et fichiers non synchronisés (C4, C5)`,
     };
@@ -385,7 +407,7 @@ export class SyncService {
     const key = `${this.isTeam()}|${this.point()?.url ?? ''}`;
     if (this.nodeCache && this.nodeCacheKey === key) return this.nodeCache;
     this.nodeCacheKey = key;
-    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null });
+    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null, tokenAccountId: null });
     let result: SyncNode;
     if (!this.isTeam()) result = none('individual');
     else if (!this.secrets.available()) result = none('unavailable');
@@ -406,7 +428,10 @@ export class SyncService {
         else {
           try {
             const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown };
-            result = typeof v.node === 'string' ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null } : none('unreadable');
+            result =
+              typeof v.node === 'string'
+                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.tokenAccountId() }
+                : none('unreadable');
           } catch {
             result = none('unreadable');
           }
@@ -606,7 +631,7 @@ export class SyncService {
   }
 
   /** Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. */
-  private async pointRequest(method: 'GET' | 'POST', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
+  private async pointRequest(method: 'GET' | 'POST' | 'HEAD', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
@@ -617,7 +642,7 @@ export class SyncService {
     if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
     // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
-    const idempotent = method === 'GET' || path === '/v1/ops';
+    const idempotent = method === 'GET' || method === 'HEAD' || path === '/v1/ops';
     for (let attempt = 0; ; attempt++) {
       try {
         return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
@@ -1307,6 +1332,20 @@ export class SyncService {
     this.s.tx(() => this.stateSet('point_id', found));
     this.nodeCache = null;
     return this.status();
+  }
+
+  /**
+   * Remises d'un contenu partagé (lot K-14, §9.3) : `HEAD` du couple (empreinte, projet) au point. Présent : `200` ;
+   * absent, retiré ou non lisible par ce compte : `404` ou `410`, `present: false`. Nombre de remises : en-tête
+   * `x-pos-deliveries` (déposant ou administrateur) ; `null` si le point ne le dit pas.
+   */
+  async contentDeliveries(sha256: string, projectId: string): Promise<{ deliveries: number | null; present: boolean }> {
+    this.requireTeam();
+    const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
+    if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    const n = Number(res.headers.get(POS_DELIVERIES_HEADER));
+    return { deliveries: res.headers.get(POS_DELIVERIES_HEADER) !== null && Number.isInteger(n) && n >= 0 ? n : null, present: true };
   }
 
   /**
