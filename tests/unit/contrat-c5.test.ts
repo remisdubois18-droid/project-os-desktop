@@ -72,7 +72,7 @@ describe('C5 : référence de fichier capturable', () => {
       'CON', 'con', 'nul.txt', 'COM1.tar.gz', 'lpt¹', 'conin$', 'aux .txt',
       'a:b.docx', 'x.docx:flux', 'q?.txt', 'a*b', '<x>', 'a|b', '"x"', 'a/b', 'a\\b',
       'fin.', 'fin ', ' debut', '.', '..', '',
-      'a\u0001b', 'a\u007fb', 'a\u202eb.exe', 'facture\u202Efdp.exe', 'a\u2066b', 'a\u2069b', 'a\u200eb', 'a\u200fb', 'a\u061cb',
+      'a\u0001b', 'a\u007fb', 'a\u202eb.exe', 'facture\u202Efdp.exe', 'a\u2066b', 'a\u2069b', 'a\u200eb', 'a\u200fb', 'a\u061cb', 'a\u200bb', 'a\u200db', 'a\u2028b', 'a\u2029b', '\ufeffa',
     ];
     for (const n of refused) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
     for (const n of refused) expect(fileRefSchema.safeParse({ ...REF, fileName: n }).success, JSON.stringify(n)).toBe(false);

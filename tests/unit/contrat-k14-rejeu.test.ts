@@ -170,7 +170,9 @@ const SOURCE_ALLOWED: Record<string, string> = {
 function sourceIssues(calls: { file: string; arg: string }[]): string[] {
   const out: string[] = [];
   for (const c of calls) {
-    const m = /\bsource\s*:\s*([^,}\n]+)/.exec(c.arg);
+    // Clé écrite (`source: 'point'`) ou abrégée (`{ ...op, source }`) : une source abrégée hors des deux emplacements
+    // admis est signalée telle quelle (K14V-5).
+    const m = /\bsource\s*:\s*([^,}\n]+)/.exec(c.arg) ?? (/[{,]\s*source\s*[,}]/.test(c.arg) ? [, '(abrégée)'] : null);
     if (!m) continue;
     const value = m[1]!.trim().replace(/^['"`]|['"`]$/g, '');
     if (SOURCE_ALLOWED[c.file] !== value) out.push(`${c.file} : source « ${value} »`);
