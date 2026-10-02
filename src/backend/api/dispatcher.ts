@@ -125,15 +125,16 @@ export class ApiDispatcher {
     if (op.at !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(op.at) && !Number.isNaN(Date.parse(op.at)))) {
       return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Heure d’origine invalide (ISO 8601 UTC attendu).', details: { operationId: op.id } } });
     }
-    // Auteur distinct pour l'historique (EC-56) : refusé s'il est incomplet ou vide, jamais ignoré en silence (sinon
-    // l'historique nommerait le compte emprunté pour le contrôle d'accès, ce que le champ sert justement à éviter).
-    const filled = (v: unknown) => typeof v === 'string' && v.trim() !== '';
-    if ((op.actorId !== undefined || op.actorName !== undefined) && !(filled(op.actorId) && filled(op.actorName))) {
+    // Auteur distinct pour l'historique (EC-56) : refusé s'il est incomplet, blanc ou trop long, jamais ignoré en silence
+    // (sinon l'historique nommerait le compte emprunté pour le contrôle d'accès, ce que le champ sert justement à
+    // éviter). Bornes du fil de synchronisation (`src/core/sync/protocol.ts` : identifiant ≤ 64, nom ≤ 200) (EC56-5).
+    const filled = (v: unknown, max: number) => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+    if ((op.actorId !== undefined || op.actorName !== undefined) && !(filled(op.actorId, 64) && filled(op.actorName, 200))) {
       return Promise.resolve({
         ok: false,
         error: {
           code: 'VALIDATION',
-          message: 'Auteur de l’historique invalide : son identifiant et son nom vont ensemble, en texte non vide.',
+          message: 'Auteur de l’historique invalide : son identifiant (64 caractères au plus) et son nom (200 au plus) vont ensemble, en texte non blanc.',
           details: { operationId: op.id, fields: ['actorId', 'actorName'] },
         },
       });
