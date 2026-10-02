@@ -92,8 +92,12 @@ export const POS_DELIVERIES_HEADER = 'x-pos-deliveries';
 export const CONTENT_DELIVERIES_SUFFIX = '/deliveries';
 export const contentDeliveriesResponseSchema = z.strictObject({ sha256: contentKeySchema, projectId: z.string().min(1).max(64), deliveries: z.number().int().min(0) });
 
-/** Corps d'erreur du point (toutes routes) : code, message, motif d'un refus de jeton (ajout toléré par un poste ancien). */
-export const pointErrorBodySchema = z.object({ error: z.string().max(40), message: z.string().max(4000), reason: z.enum(FORBIDDEN_REASONS).optional() });
+/**
+ * Corps d'erreur du point (toutes routes) : code, message, motif d'un refus de jeton. Le motif est un ajout (§9.2) : un
+ * motif inconnu est accepté et lu comme un refus `forbidden` ordinaire (revue MC31-K14C-5) ; seuls `FORBIDDEN_REASONS`
+ * sont interprétés.
+ */
+export const pointErrorBodySchema = z.object({ error: z.string().max(40), message: z.string().max(4000), reason: z.string().max(40).optional() });
 
 export const syncOperationSchema = z.strictObject({
   id,
