@@ -154,6 +154,12 @@ export const plainLocalhostFetch: FetchFn = (url, init) =>
     req.end();
   });
 
+
+/** Empreinte d'un jeton, gardée **dans le coffre du poste** avec le nœud (revue MC32-K-1) ; jamais ailleurs. */
+function tokenDigest(token: string): string {
+  return createHash('sha256').update(`project-os-sync/jeton\u0000${token}`).digest('hex');
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -175,12 +181,21 @@ export class SyncService {
     }
   }
 
-  /** Titulaire du jeton de ce poste, gardé à l'inscription (lot K-14, K14V-2) ; `null` s'il n'est pas connu. */
-  private tokenAccountId(): string | null {
+  /**
+   * Titulaire du jeton de ce poste (lot K-14, K14V-2 ; revues MC31-K14C-1, MC32-K-1) : compte confirmé par le point à
+   * l'inscription, gardé **avec le nœud dans le coffre**, valable seulement si le jeton actuel du coffre est celui de
+   * cette inscription et si aucune suspension n'est posée ; sinon `null` (nouveau jeton, jeton effacé, ancien secret de
+   * nœud sans titulaire). `nodeSecret` : secret du nœud déjà lu.
+   */
+  private holderOf(nodeSecret: { accountId?: unknown; tokenSha?: unknown }): string | null {
     try {
       if (this.stateGet('token_holder_unconfirmed') !== null) return null;
-      const v = JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: unknown } | null;
-      return typeof v?.id === 'string' ? v.id : null;
+      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return null;
+      const p = this.point();
+      const stored = this.readSecret(this.secretKey);
+      if (!p || stored === UNREADABLE) return null;
+      const bound = readBoundSecret(stored, originOf(p.url));
+      return bound.state === 'ok' && tokenDigest(bound.secret) === nodeSecret.tokenSha ? nodeSecret.accountId : null;
     } catch {
       return null;
     }
@@ -354,9 +369,11 @@ export class SyncService {
     if (!p) throw new PosError('VALIDATION', 'Indiquez d’abord l’adresse du point : le jeton est lié à cette adresse.');
     const origin = originOf(p.url);
     if (!origin) throw new PosError('VALIDATION', 'Adresse du point illisible.');
-    // Coffre du poste seulement (refus explicite si le poste ne sait pas chiffrer) ; l'historique ne dit rien du jeton.
-    this.secrets.set(this.secretKey, bindSecret(token, origin));
+    // Suspension posée **avant** l'écriture du jeton (revue MC32-K-5) : le cas inverse, suspension sans jeton écrit, est
+    // prudent. Coffre du poste seulement (refus explicite si le poste ne sait pas chiffrer) ; l'historique ne dit rien du
+    // jeton.
     this.unconfirmHolder();
+    this.secrets.set(this.secretKey, bindSecret(token, origin));
     return this.status();
   }
 
@@ -441,10 +458,10 @@ export class SyncService {
         if (bound.state !== 'ok') result = none('not-registered');
         else {
           try {
-            const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown };
+            const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown; accountId?: unknown; tokenSha?: unknown };
             result =
               typeof v.node === 'string'
-                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.tokenAccountId() }
+                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.holderOf(v) }
                 : none('unreadable');
           } catch {
             result = none('unreadable');
@@ -734,7 +751,10 @@ export class SyncService {
     if (concordant) this.assertConcordance(r.lastEventId, r.replicated);
     const p = this.point()!;
     const since = new Date().toISOString();
-    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since }), originOf(p.url)!));
+    // Titulaire gardé avec le nœud dans le coffre (revue MC32-K-1) : compte confirmé par le point et empreinte du jeton
+    // employé (coffre du poste seulement, jamais dans l'espace, une sauvegarde ou l'historique) ; coffre et titulaire ne
+    // divergent plus, même après une restauration dans le même dossier.
+    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since, accountId: r.accountId, tokenSha: tokenDigest(token) }), originOf(p.url)!));
     this.nodeCache = null;
     this.s.tx(() => {
       if (r.pointId) this.stateSet('point_id', r.pointId);

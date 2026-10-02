@@ -70,6 +70,22 @@ export function migrationReadFingerprints(): Record<string, string> {
   return out;
 }
 
+/**
+ * Empreinte du texte de la fonction `up` (espaces normalisés), pour les migrations de données : sur la base factice,
+ * une boucle sur des lignes lues ne s'exécute pas, et ni ses lectures ni ses écritures ne sont comptées (MC33-M-7).
+ * Le texte est celui que rend l'outil de test après transformation du TypeScript : une montée de version de cet outil
+ * peut changer l'empreinte sans changement de la migration ; on le vérifie alors à la main avant de mettre à jour.
+ */
+export function migrationSourceFingerprints(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const mod of BACKEND_MODULES) {
+    for (const m of mod.migrations ?? []) {
+      out[m.id] = createHash('sha256').update(m.up.toString().replace(/\s+/g, ' ').trim()).digest('hex');
+    }
+  }
+  return out;
+}
+
 export function migrationFingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const mod of BACKEND_MODULES) {
@@ -165,6 +181,15 @@ const INTEGRATED_READS: Record<string, string> = {
   'recordings.0003_author_account': 'e581a67cf4af3f2e84302efd7691349b86ebb369f93283661e675ffd6cc28a38',
 };
 
+/**
+ * Empreintes du texte de `up` (MC33-M-7, 2026-10-02) des migrations de données intégrées : complètent `INTEGRATED` et
+ * `INTEGRATED_READS`, qui ne voient pas le corps d'une boucle sur des lignes lues (la base factice n'en rend aucune).
+ */
+const INTEGRATED_SOURCES: Record<string, string> = {
+  'finance.0002_capacity_unit': 'd67f93a62a679bb1551c808d26dfdbc2e7b8ab2a76164d246419c7fd568881ad',
+  'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
+};
+
 describe('migrations livrées figées', () => {
   const current = migrationFingerprints();
   it('l’empreinte du SQL est stable', () => {
@@ -177,10 +202,16 @@ describe('migrations livrées figées', () => {
   it.skipIf(!process.env.MIGRATIONS_FINGERPRINTS_OUT)('écrit les empreintes actuelles (préparation d’une diffusion)', () => {
     writeFileSync(process.env.MIGRATIONS_FINGERPRINTS_OUT!, JSON.stringify(current, null, 2));
     writeFileSync(`${process.env.MIGRATIONS_FINGERPRINTS_OUT!}.lectures.json`, JSON.stringify(migrationReadFingerprints(), null, 2));
+    writeFileSync(`${process.env.MIGRATIONS_FINGERPRINTS_OUT!}.sources.json`, JSON.stringify(migrationSourceFingerprints(), null, 2));
   });
   const currentReads = migrationReadFingerprints();
   it.each(Object.entries(INTEGRATED_READS))('%s n’est ni modifiée ni retirée (lectures comprises)', (id, hash) => {
     expect(currentReads[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
     expect(currentReads[id], `Migration intégrée modifiée (lectures comprises) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
+  });
+  const currentSources = migrationSourceFingerprints();
+  it.each(Object.entries(INTEGRATED_SOURCES))('%s n’est ni modifiée ni retirée (texte de la migration)', (id, hash) => {
+    expect(currentSources[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
+    expect(currentSources[id], `Migration intégrée modifiée (texte, commentaires compris) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
   });
 });
