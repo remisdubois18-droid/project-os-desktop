@@ -386,6 +386,9 @@ export class RecordingService {
           this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ?, retention_run_id = ? WHERE id = ?', now, who, id, c.id);
         } else {
           this.s.db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = ?, retention_run_id = ? WHERE id = ?", now, who, id, c.id);
+          // Citations des actions extraites, dérivées du texte : retirées avec lui (R-31, MC30-M-2, choix prudent de la
+          // coordination, réversible), même transaction et même trace.
+          for (const proposalId of this.extractedProposalIds(c.id)) this.s.db.run('DELETE FROM recording_excerpts WHERE proposal_id = ?', proposalId);
         }
       }
       this.s.db.run(
@@ -528,14 +531,6 @@ export class RecordingService {
     const extractions = this.s.db
       .all<{ id: string; at: string; by_name: string; proposal_ids: string }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
       .map((e) => ({ id: e.id, at: e.at, by: e.by_name, proposals: parseJson<string[]>(e.proposal_ids, []).length }));
-    // Citations propres au poste (Q3, ADK9-6) : celles des propositions de toutes les extractions de cette transcription.
-    const ids = this.s.db
-      .all<{ proposal_ids: string }>('SELECT proposal_ids FROM recording_extractions WHERE transcript_id = ? ORDER BY at', t.id)
-      .flatMap((e) => parseJson<string[]>(e.proposal_ids, []));
-    const excerpts = ids.flatMap((id) => {
-      const x = this.s.db.get<{ proposal_id: string; excerpt: string; created_at: string }>('SELECT * FROM recording_excerpts WHERE proposal_id = ?', id);
-      return x ? [{ proposalId: x.proposal_id, excerpt: x.excerpt, createdAt: x.created_at }] : [];
-    });
     return {
       id: t.id,
       recordingId: t.recording_id,
@@ -550,7 +545,6 @@ export class RecordingService {
       createdBy: t.created_by,
       deletedAt: t.deleted_at,
       extractions,
-      excerpts,
     };
   }
 
@@ -1209,7 +1203,22 @@ export class RecordingService {
   transcript(id: string): TranscriptDetail {
     const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', id);
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${id}`);
-    return { ...this.toTranscriptSummary(t), text: t.text, segments: parseJson(t.segments, []) };
+    return { ...this.toTranscriptSummary(t), text: t.text, segments: parseJson(t.segments, []), excerpts: t.deleted_at ? [] : this.excerptsOf(t.id) };
+  }
+
+  /** Propositions de toutes les extractions d'une transcription (citations propres au poste, Q3, ADK9-6). */
+  private extractedProposalIds(transcriptId: string): string[] {
+    return this.s.db
+      .all<{ proposal_ids: string }>('SELECT proposal_ids FROM recording_extractions WHERE transcript_id = ? ORDER BY at', transcriptId)
+      .flatMap((e) => parseJson<string[]>(e.proposal_ids, []));
+  }
+
+  /** Citations propres au poste des actions extraites (rendues seulement avec la transcription, MC30-M-1). */
+  private excerptsOf(transcriptId: string): TranscriptDetail['excerpts'] {
+    return this.extractedProposalIds(transcriptId).flatMap((id) => {
+      const x = this.s.db.get<{ proposal_id: string; excerpt: string; created_at: string }>('SELECT * FROM recording_excerpts WHERE proposal_id = ?', id);
+      return x ? [{ proposalId: x.proposal_id, excerpt: x.excerpt, createdAt: x.created_at }] : [];
+    });
   }
 
   /* --------------------------------------------------------------------------------- Extraction */
@@ -1269,6 +1278,7 @@ export class RecordingService {
 
 /** Cible d'accès d'un appel `recordings.*` sur les tables du module (D2-2) : enregistrement, transcription, réunion. */
 export function resolveRecordingsAccessTarget(call: { method: string; params: unknown }, session: WorkspaceSession): { projectId: string | null; objectId?: string } | undefined {
+  if (call.method.startsWith('recordingShares.')) return resolveRecordingSharesAccessTarget(call.params, session);
   if (!call.method.startsWith('recordings.') || typeof call.params !== 'object' || call.params === null) return undefined;
   const p = call.params as Record<string, unknown>;
   const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
@@ -1299,4 +1309,29 @@ export function resolveRecordingsAccessTarget(call: { method: string; params: un
   }
   const projectId = str('projectId');
   return projectId ? { projectId } : undefined;
+}
+
+/**
+ * Cible d'accès des méthodes `recordingShares.*` (docs/CONTRACTS.md §9.4 point 5, MC31-K14C-9) : seuls les paramètres
+ * des règles `moduleEntity` du catalogue arrivent ici (`resolveCallTarget`) : `shareId` → projet de la ligne répliquée
+ * (présente sur tous les postes) ; `recordingId` → projet de l'enregistrement (`preview`). Les branches `grantId` et
+ * `projectId` sont retirées (MC32-M-8) : `decideGrant` est une méthode d'administration de l'espace, `publish` et
+ * `requestGrant` suivent la règle `project()` (projet donné, l'appartenance de l'enregistrement est vérifiée par le
+ * gestionnaire à l'origine, MC31-K14C-8). Sinon : aucune cible propre, règle du catalogue.
+ */
+export function resolveRecordingSharesAccessTarget(params: unknown, session: WorkspaceSession): { projectId: string | null } | undefined {
+  if (typeof params !== 'object' || params === null) return undefined;
+  const p = params as Record<string, unknown>;
+  const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
+  const shareId = str('shareId');
+  if (shareId) {
+    const s = session.db.get<{ project_id: string }>('SELECT project_id FROM recording_shares WHERE id = ?', shareId);
+    return s ? { projectId: s.project_id } : undefined;
+  }
+  const recordingId = str('recordingId');
+  if (recordingId) {
+    const r = session.db.get<{ project_id: string }>('SELECT project_id FROM recordings WHERE id = ?', recordingId);
+    return r ? { projectId: r.project_id } : undefined;
+  }
+  return undefined;
 }

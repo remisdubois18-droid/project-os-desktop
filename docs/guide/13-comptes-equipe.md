@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `7bf287d`) |
+| Fonction | État (source : `STATUS.md`, commit `1f3c2ca`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -74,6 +74,12 @@ jeton**. Par défaut, le point écoute seulement sur ce poste (« Joignable depu
 **Sauvegarder** (archive du dossier du point) sont disponibles. Le point n’est pas relancé automatiquement au
 démarrage de l’application.
 
+> **Limite** (`docs/exploitation/POINT_SYNCHRONISATION.md`, §6) : l’épinglage de l’empreinte du certificat du point
+> n’est pas encore livré. Un poste **ne joint pas** un point à certificat autosigné sans réglage : l’adresse
+> s’enregistre, mais tout échange échoue (« Point injoignable »). Un réglage du processus (variable
+> `NODE_EXTRA_CA_CERTS` désignant le certificat du point) a fonctionné avec Node seul sous Linux ; il n’est **pas
+> vérifié** pour l’application, ni sous Windows.
+
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
 ![Point relancé à la même adresse](images/hosting-02-en-marche.webp)
@@ -116,6 +122,8 @@ droits de l’équipe) est testée seulement sur serveur simulé. Depuis le mome
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
 méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
 
+![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)
+
 ### Point déménagé à une nouvelle adresse — Windows non vérifié
 
 En espace d’équipe, la section **Point de synchronisation** contient le cadre **Point déménagé à une nouvelle
@@ -154,5 +162,3 @@ du poste est affiché, et le retour au mode individuel se fait dans **Membres et
 sans coffre), le nœud du poste est illisible : le message le dit (« non détaché au point »).
 
 ![Résultat de la sortie](images/sync-leave-02-resultat.webp)
-
-![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)

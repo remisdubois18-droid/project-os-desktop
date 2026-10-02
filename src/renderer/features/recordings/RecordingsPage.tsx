@@ -10,6 +10,7 @@ import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSu
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { TranscriptExcerpts } from './TranscriptExcerpts';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -212,18 +213,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
           <p className="recordings-text">{t.text}</p>
         </details>
       )}
-      {t.excerpts.length > 0 && (
-        <details className="recordings-excerpts">
-          <summary>Citations des actions extraites ({t.excerpts.length}) — gardées sur ce poste, jamais dans les propositions</summary>
-          <ul>
-            {t.excerpts.map((x) => (
-              <li key={x.proposalId} className="small">
-                « {x.excerpt} » <span className="muted">({formatDateTime(x.createdAt)})</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <TranscriptExcerpts transcript={t} />
       {!t.deletedAt && (
         <fieldset className="recordings-box">
           <legend>Extraire des actions (propositions à valider)</legend>
