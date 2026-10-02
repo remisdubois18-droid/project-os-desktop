@@ -152,6 +152,13 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('sync.setToken', { token: camilleToken });
     await a.call('sync.syncNow');
     expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
+    // Rotation réelle (nouveau jeton du même compte, l'ancien révoqué) : confirmé sur le même nœud, empreinte du nouveau
+    // jeton gardée (le titulaire reste confirmé après la synchronisation).
+    const rotated = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+    await a.call('sync.setToken', { token: rotated });
+    expect(await holder()).toBeNull();
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
     await a.call('sync.register', { confirm: true });
     expect(await holder()).toBe(camille.id);
     const archive = join(env.root, 'sauvegarde-camille.zip');
