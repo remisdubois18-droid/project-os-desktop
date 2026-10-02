@@ -374,9 +374,14 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
 1. **Aucun texte dans les paramètres d'une opération** : ni texte issu de l'enregistrement (transcription, citation),
    ni titre de réunion. Les opérations `recordingShares.*` ne portent que des métadonnées (identifiants, dates, auteur,
    empreinte, taille, règle de conservation ; seul texte libre admis : la justification de cette règle, saisie pour
-   R-31, bornée à 2 000 caractères, dite « visible de toute l'équipe » à la saisie). **Aucun titre de réunion** dans les
-   paramètres captés, dans les lignes répliquées (K14-12, décision R-46 D), **ni dans `events.data` écrit
-   par un gestionnaire capté** (identifiants seulement, K14L-5). Le titre voyage dans le contenu, une enveloppe stricte
+   R-31, bornée à 2 000 caractères, dite « visible de toute l'équipe » à la saisie). **Aucun titre ni aucune date de
+   réunion** dans les paramètres captés, dans les lignes répliquées (K14-12, décision R-46 D : « titre et date » réservés
+   aux lecteurs du projet ; date ajoutée le 2026-10-02, MC31-M-1), **ni dans `events.data` écrit
+   par un gestionnaire capté** (identifiants seulement, K14L-5). La date de l'enregistrement, proche de celle de la
+   réunion pour une capture du micro, suit la même règle : le contrôle des portées « à venir » et « anciens » repose sur
+   une indication calculée à l'origine (choix réversible de la coordination, R-42 ; M la définit avant que
+   `recordings.0006` soit figée ; si un contrôle exige la date elle-même, M le dit avec sa raison et la coordination
+   tranche). Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
@@ -479,7 +484,10 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     équipe), **avant** l'archive de l'état initial et **après** leur copie par M dans `recording_excerpts`, la
     coordination remplace `proposals.source_excerpt` par `UNSHARED_RECORDING_MENTION` sur le poste d'origine lui-même
     (le remplacement n'a lieu que pour une proposition dont la citation est **déjà** présente dans `recording_excerpts` ;
-    sinon la proposition est gardée telle quelle et signalée, jamais perdue ; K14V-1) :
+    sinon la proposition est gardée telle quelle et signalée, jamais perdue ; K14V-1). Exception (MC31-M-2, choix
+    réversible de la coordination) : une citation dont la transcription a déjà été vidée par la conservation (R-31,
+    `deleted_at` posé) n'est **pas** copiée par M ; à l'origine, la coordination la remplace quand même par la mention,
+    sans copie, puisque la conservation en a déjà décidé la suppression :
     origine et copie restent concordantes (retirer dans la seule copie ferait refuser l'inscription du poste d'origine,
     `proposals` étant répliquée). Responsable : coordination (ligne `UC42.citations-anciennes-equipe` du registre) ;
     non codé dans ce lot. Test attendu : passage en équipe avec une citation ancienne, inscription du poste d'origine
