@@ -1743,3 +1743,8 @@ LibreOffice sous Linux »).
 ### 2026-10-01T22:32Z — LIV-20261001-2225-L reçu
 
 - **LIV-20261001-2225-L reçu** (22:22Z) : relance MC24 intégrée (`2ffbfbf`, levée ; revue MC25-L lue) ; MC25-L-1 repris par la coordination ; aucune relance. Fusion de l'assemblage (avance rapide). `npm run verify` (22:32Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 422 tests réussis, 5 ignorés ; e2e 95 réussis. `check-overlaps --chantier L` (22:32Z) : 0 bloquant. Disponible.
+
+### 2026-10-01T23:57Z — LIV-20261001-2355-L reçu (lue à 23:57Z)
+
+- **LIV-20261001-2355-L reçu** (lue à 23:57:06Z) : accusé `99514f2` intégré (`149bafb`, levée ; revue MC26-PRL) ; MC25-L-1 fait par la coordination (`scripts/check-package.mjs`) ; aucune relance. Fusion de l'assemblage (avance rapide).
+- `npm run verify`, 1er passage (2026-10-02T00:01Z) : **code 1** — 1 échec hors L : `tests/unit/imports-planning-bornes.test.ts` « MC15-R-2 : XML aux listes recopiées par tâche …, sous Electron » (fichier de R), délai de 20 s dépassé sous la charge de la suite complète ; seul, ce fichier réussit (10 sur 10). 2e passage (00:10Z) : code 0 ; 2 450 tests réussis, 5 ignorés ; e2e 96 réussis. À signaler à R et à la coordination : essai sensible à la charge (délai de 20 s). `check-overlaps --chantier L` (00:01Z) : 0 bloquant. Disponible.
