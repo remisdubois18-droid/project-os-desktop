@@ -2242,6 +2242,11 @@ compte réel, R-26) :
 ### 2026-10-02T02:19Z — moment C MC28
 - **LIV-20261002-0217-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6e3e7a9`.
 
+### 2026-10-02T03:11Z — moment C MC29
+- **LIV-20261002-0310-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c29515d`. Aucune relance (MC28-M-1 et M-2 levés ; MC29-M-1 : information) : disponible.
+- **Vérifié** : `npm run verify` (03:11Z → 03:20Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 422 tests réussis**, 34 ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (03:20Z) : **0 bloquant**.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
