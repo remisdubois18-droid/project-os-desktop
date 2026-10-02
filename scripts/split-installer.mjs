@@ -1,19 +1,17 @@
 // Découpe l'installateur Windows en morceaux de moins de 30 Mo (limite de transfert de fichiers vers
 // l'utilisateur) et produit un script de réassemblage Windows qui vérifie l'empreinte SHA-256.
 // Usage : node scripts/split-installer.mjs [release/Project-OS-Setup-<version>.exe]  (après npm run dist:win)
-//         → release/parts/ ; sans argument : l'installateur le plus récent de release/.
+//         → release/parts/ ; sans argument : l'installateur de la version de package.json, jamais celui d'une autre
+//         version resté dans release/ (une construction échouée n'en laisse aucun : PKG-1).
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const PART_SIZE = 28 * 1024 * 1024;
-const candidates = readdirSync('release')
-  .filter((f) => /^Project-OS-Setup-.*\.exe$/.test(f))
-  .map((f) => join('release', f))
-  .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-const source = process.argv[2] ?? candidates[0];
-if (!source) {
-  console.error('Aucun installateur dans release/ : lancez « npm run dist:win ».');
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const source = process.argv[2] ?? join('release', `Project-OS-Setup-${version}.exe`);
+if (!existsSync(source)) {
+  console.error(`Installateur introuvable : ${source}. Lancez « npm run dist:win » (version ${version} de package.json).`);
   process.exit(1);
 }
 const exe = basename(source);
