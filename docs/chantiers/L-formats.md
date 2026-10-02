@@ -1752,3 +1752,7 @@ LibreOffice sous Linux »).
 ### 2026-10-02T01:21Z — LIV-20261002-0119-L reçu (lue à 01:21Z)
 
 - **LIV-20261002-0119-L reçu** (lue à 01:21:03Z) : accusé `a7b9a71` intégré (`b4ddbcc`, levée ; revue MC27-KPRL) ; aucune relance. Fusion de l'assemblage (avance rapide). `npm run verify` (01:30Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 450 tests réussis, 5 ignorés ; e2e 96 réussis. `check-overlaps --chantier L` (01:30Z) : 0 bloquant. Disponible.
+
+### 2026-10-02T02:18Z — LIV-20261002-0217-L reçu (lue à 02:18Z)
+
+- **LIV-20261002-0217-L reçu** (lue à 02:18:46Z) : accusé `e121d1f` intégré (`6e3e7a9`, levée ; revue MC28-KPRL) ; aucune relance. Fusion de l'assemblage (avance rapide). `npm run verify` (02:27Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 451 tests réussis, 5 ignorés ; e2e 96 réussis. `check-overlaps --chantier L` (02:27Z) : 0 bloquant. Disponible.
