@@ -426,3 +426,7 @@
   Avant poussée (02:28Z à 02:38Z) : `npm run verify` vert sur `6e3e7a9b` + travaux de Q, HOME, XDG_*, TMPDIR et
   `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ;
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T03:11Z : **LIV-20261002-0310-Q reçu** (revue MC29-Q : levée, aucune relance ; MC29-Q-1 et MC29-Q-2 notés). Assemblage `c29515d3` fusionné.
+- 2026-10-02T03:21Z : avant poussée (03:12Z à 03:21Z) : `npm run verify` vert sur `c29515d3` + travaux de Q, HOME, XDG_*,
+  TMPDIR et `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis,
+  1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Q reste disponible.
