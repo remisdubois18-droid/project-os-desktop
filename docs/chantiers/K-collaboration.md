@@ -3394,3 +3394,6 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
   221 fichiers réussis, 1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
 
 ### 2026-10-02T02:18Z — LIV-20261002-0217-K reçu (lu à 02:18Z ; accusé c25723f intégré dans 6e3e7a9, levée ; K-18 corrigé par M, d3b44b6 ; MC28-K-1 noté ; aucune relance ; assemblage 6e3e7a9 fusionné)
+- Vérifications de la poussée (sur `40d799d`) : `check-overlaps --chantier K` (02:18:20Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (02:18:25Z → 02:27:13Z) : **exit 0** ; vitest
+  222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
