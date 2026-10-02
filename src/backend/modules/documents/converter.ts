@@ -18,7 +18,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { accessSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, extname, join } from 'node:path';
+import { basename, delimiter, extname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -80,26 +80,67 @@ interface RunResult {
 }
 
 /** Programme du système Windows par son chemin absolu (jamais le `PATH`). */
-function system32(name: string): string {
-  return join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', name);
+function system32(name: string, systemRoot = process.env['SystemRoot']): string {
+  return win32.join(systemRoot ?? 'C:\\Windows', 'System32', name);
 }
 
 /** Métacaractères de `cmd.exe`, échappés par `^`. */
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
 
 /**
- * Ligne passée à `cmd.exe /d /s /c` pour un lanceur `.cmd` ou `.bat` désigné par `PROJECT_OS_CONVERTER` (Windows
- * seulement ; LIV-20261002-1400-L : faux convertisseur des essais sur l'application installée). Node refuse de lancer
- * un tel fichier sans interpréteur (`spawn` : `EINVAL`, correctif CVE-2024-27980) ; la détection, elle, l'accepte comme
- * `soffice.exe`. Chaque argument est mis entre guillemets selon les règles de Windows (barres obliques inverses
- * doublées devant un guillemet et en fin d'argument), puis tous les métacaractères sont échappés deux fois : une pour
- * `cmd.exe /c`, une pour la reprise des arguments (`%*`) dans le lanceur ; aucun argument n'est donc interprété
- * (`%VAR%`, `&`, `|`…). Même méthode que `cross-spawn` (MIT), réécrite ici sans dépendance. Choix réversible, à revoir ;
- * non vérifié sous Windows (recette, section F du prompt).
+ * Ligne passée à `cmd.exe /d /s /c` pour un lanceur `.cmd` ou `.bat` (voir `spawnPlan`). Chaque argument est mis entre
+ * guillemets selon les règles de Windows (barres obliques inverses doublées devant un guillemet et en fin d'argument ;
+ * parcours linéaire, sans expression à retour arrière, MC33-L-5 : les expressions de `cross-spawn` 7.0.6 qui l'évitent
+ * comptent mal deux barres ou plus, essai du 2026-10-02), puis tous les métacaractères sont
+ * échappés deux fois : une pour `cmd.exe /c`, une pour la reprise des arguments par `%*` dans le lanceur ; aucun
+ * argument n'est donc interprété (`%VAR%`, `!VAR!`, `&`, `|`…). Ce double échappement suppose un lanceur **qui reprend
+ * `%*`** (comme le faux convertisseur des essais) : un lanceur qui lirait `%1` directement recevrait des `^` littéraux
+ * et la conversion échouerait, sans rien interpréter (MC33-L-4). Même méthode que `cross-spawn` (MIT), réécrite ici
+ * sans dépendance ; non vérifié sous Windows (recette, section F du prompt).
  */
 export function batchCommandLine(file: string, args: readonly string[]): string {
-  const quoted = (a: string) => `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`.replace(CMD_META, '^$1').replace(CMD_META, '^$1');
+  const windowsQuoted = (a: string) => {
+    let out = '"';
+    let slashes = 0;
+    for (const c of a) {
+      if (c === '\\') slashes++;
+      else {
+        out += c === '"' ? `${'\\'.repeat(2 * slashes + 1)}"` : `${'\\'.repeat(slashes)}${c}`;
+        slashes = 0;
+      }
+    }
+    return `${out}${'\\'.repeat(2 * slashes)}"`;
+  };
+  const quoted = (a: string) => windowsQuoted(a).replace(CMD_META, '^$1').replace(CMD_META, '^$1');
   return `"${[file.replace(CMD_META, '^$1'), ...args.map(quoted)].join(' ')}"`;
+}
+
+/** Programme, arguments et options du lancement du convertisseur (fonction pure, MC33-L-1). */
+export interface SpawnPlan {
+  file: string;
+  args: string[];
+  options: { windowsHide: true; detached: boolean; windowsVerbatimArguments: boolean };
+}
+
+/**
+ * Plan de lancement. Cas général : le convertisseur lui-même, sans interpréteur (`detached` hors Windows, pour arrêter
+ * tout le groupe de processus au délai).
+ *
+ * **Lanceur `.cmd` ou `.bat` sous Windows** (LIV-20261002-1400-L ; portée fixée par la coordination, MC33-L-3, R-42) :
+ * Node refuse de lancer un tel fichier sans interpréteur (`spawn` : `EINVAL`, correctif CVE-2024-27980) ; il est donc
+ * lancé par `%SystemRoot%\System32\cmd.exe /d /s /c "<ligne>"` (chemin absolu, jamais le `PATH`), la ligne étant
+ * passée telle quelle (`windowsVerbatimArguments` : sans lui, Node remettrait des guillemets autour de la ligne déjà
+ * échappée). Portée : seulement un chemin **désigné explicitement** par `PROJECT_OS_CONVERTER` (la recherche
+ * automatique, `locateConverter`, ne retient que `soffice.exe` et `soffice.com`, jamais un `.cmd` ni un `.bat`) ; il
+ * sert au faux convertisseur des essais sur l'application installée (`tests/e2e/documents-pdf.spec.ts`). Seuls des
+ * chemins du poste atteignent `cmd.exe` (dossier temporaire, profil jetable, sortie, extension), jamais un nom de
+ * document : l'entrée est copiée en `source<ext>`. Voir `docs/formats/CONVERTISSEUR.md`.
+ */
+export function spawnPlan(exe: string, args: readonly string[], platform: NodeJS.Platform = process.platform, systemRoot = process.env['SystemRoot']): SpawnPlan {
+  if (platform === 'win32' && /\.(?:cmd|bat)$/i.test(exe)) {
+    return { file: system32('cmd.exe', systemRoot), args: ['/d', '/s', '/c', batchCommandLine(exe, args)], options: { windowsHide: true, detached: false, windowsVerbatimArguments: true } };
+  }
+  return { file: exe, args: [...args], options: { windowsHide: true, detached: platform !== 'win32', windowsVerbatimArguments: false } };
 }
 
 /** Lance le convertisseur ; arrête tout son groupe de processus au-delà du délai. */
@@ -110,10 +151,8 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
     let timedOut = false;
     let child: ChildProcessByStdio<null, Readable, Readable>;
     try {
-      child =
-        process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(exe)
-          ? spawn(system32('cmd.exe'), ['/d', '/s', '/c', batchCommandLine(exe, args)], { windowsHide: true, windowsVerbatimArguments: true, stdio: ['ignore', 'pipe', 'pipe'] })
-          : spawn(exe, args, { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+      const plan = spawnPlan(exe, args);
+      child = spawn(plan.file, plan.args, { ...plan.options, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       resolve({ code: null, stdout: '', stderr: e instanceof Error ? e.message : String(e), timedOut: false });
       return;
