@@ -401,7 +401,7 @@ export class SyncService {
       clockOffsetMs: this.clockOffset(),
       pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
-      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau et droits de l’équipe (C3) ; conflits, créations concurrentes et fichiers non synchronisés (C4, C5)`,
+      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
     };
   }
 
