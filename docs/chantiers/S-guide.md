@@ -343,3 +343,19 @@
   S-2 : notés. **Vérifié (03:21Z)** : `npm run verify` code 0 (2422 tests, 34 ignorés ; 96 e2e ; redirections comme
   avant) ; `verifier-guide.mjs` OK ; `check-overlaps --chantier S` (03:21Z) : 0 bloquant, « vérification incomplète »
   (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T13:52Z : **LIV-20261002-1400-S reçu** (recette Windows par un agent, version 0.8.0 ; audit
+  `2026-10-02-audit-recette-windows.md` lu aux §1.6, §2 (dont 2.0 et 2.7) et §4.2). Assemblage `7bf287d` fusionné
+  (version 0.8.0 dans `package.json`). **Fait** (§1.6 de l'audit) : chapitre 13 — sections « Point déménagé à une
+  nouvelle adresse » et « Sortie de ce poste de l'équipe » (libellés relus dans `PointMoveLeave.tsx` et
+  `sync-move-leave.spec.ts`), ligne d'état « écrans intégrés au moment C MC30, parcours e2e sur point réel ; Windows non
+  vérifié », quatre captures `sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation`,
+  `sync-leave-02-resultat` produites par l'e2e existant ; état UC-42 recopié de `STATUS.md` à `7bf287d` (C5 sans
+  écran) dans `etats.md` et au chapitre 13 ; version **0.8.0** au chapitre 1 (seule mention de version de
+  l'application) ; renvoi à `docs/RECETTE_WINDOWS_AGENT.md` au chapitre 1 et dans `README.md` (recette par un agent,
+  rien n'est validé par lui, pas encore faite) ; citations d'enregistrement (M) non décrites (suites de M non
+  intégrées) ; référence des états passée à `7bf287d`. Le contrôle `verifier-guide.mjs` avait signalé l'écart UC-42
+  avant correction. **Vérifié (14:03Z)** : `npm run verify` code 0 (2525 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`,
+  `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,84 Mio) ;
+  `verifier-guide.mjs` OK (42 états identiques ; référence `7bf287d`) ; `check-overlaps --chantier S` (14:03Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
+  finale avant la remise ; citations d'enregistrement après intégration des suites de M.
