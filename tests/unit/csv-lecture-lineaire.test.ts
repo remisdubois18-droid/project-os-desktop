@@ -139,7 +139,9 @@ describe('lecture CSV en temps linéaire (EC-57)', () => {
     ];
     for (const [label, text] of traps) {
       const start = performance.now();
-      const result = parseCsv(text, ';');
+      // Borne de cellules par enregistrement levée explicitement (MC18-M-5, IMP-2) : le troisième piège en compte 140 001,
+      // et seul le temps de lecture est mesuré ici.
+      const result = parseCsv(text, ';', { maxRecordCells: Number.POSITIVE_INFINITY });
       const ms = performance.now() - start;
       expect(ms, `${label} : ${Math.round(ms)} ms`).toBeLessThan(4000);
       expect(result.records.length).toBe(1);
