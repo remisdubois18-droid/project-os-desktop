@@ -16,6 +16,8 @@ import { sample } from './params';
  * Méthodes du contrat sans gestionnaire livré (LIV-20261002-1135-Q, lot K-14) : elles répondent `UNSUPPORTED` avant tout
  * contrôle, ce qui est voulu. Liste fermée importée du contrat, jamais recopiée : la classe « non livrée » ne vaut que pour
  * elles et se resserre d'elle-même quand M livre ses gestionnaires ; toute autre méthode `UNSUPPORTED` reste un échec.
+ * Suite (MC31-Q-1, choix réversible de la coordination) : à la livraison des gestionnaires `recordingShares.*` par M,
+ * cette exemption est retirée (toute méthode `UNSUPPORTED` refait échouer le balayage).
  */
 const NON_LIVREES: ReadonlySet<string> = new Set<string>([...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS]);
 

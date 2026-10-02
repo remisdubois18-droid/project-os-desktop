@@ -32,6 +32,44 @@ function recordedSql(up: (db: Db) => void): string {
   return statements.map((s) => s.replace(/\s+/g, ' ').trim()).join('\n');
 }
 
+/**
+ * Variante qui compte aussi les lectures (`get`, `all`) : une migration de données qui ne fait que lire puis écrire
+ * ligne à ligne (par exemple une copie filtrée) a sinon une empreinte vide sur la base factice (MC32-M-3). Les tables
+ * interrogées dans `sqlite_master` y sont dites présentes, les autres lectures ne rendent rien.
+ */
+function recordedSqlWithReads(up: (db: Db) => void): string {
+  const statements: string[] = [];
+  const db = {
+    exec: (sql: string) => void statements.push(sql),
+    run: (sql: string) => {
+      statements.push(sql);
+      return { changes: 0, lastInsertRowid: 0 };
+    },
+    get: (sql: string) => {
+      statements.push(sql);
+      return /sqlite_master/.test(sql) ? { present: 1 } : undefined;
+    },
+    all: (sql: string) => {
+      statements.push(sql);
+      return [];
+    },
+    transaction: <T>(fn: () => T): T => fn(),
+    inTransaction: true,
+    path: ':memory:',
+    close: () => undefined,
+  } as unknown as Db;
+  up(db);
+  return statements.map((s) => s.replace(/\s+/g, ' ').trim()).join('\n');
+}
+
+export function migrationReadFingerprints(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const mod of BACKEND_MODULES) {
+    for (const m of mod.migrations ?? []) out[m.id] = createHash('sha256').update(recordedSqlWithReads(m.up)).digest('hex');
+  }
+  return out;
+}
+
 export function migrationFingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const mod of BACKEND_MODULES) {
@@ -116,6 +154,17 @@ const INTEGRATED: Record<string, string> = {
   'sync.0008_station_event_ranges': '360182357a59694881681d1d6b55c14c21b7e688d2e84476a447b65454279f32',
 };
 
+/**
+ * Empreintes « lectures comprises » (MC32-M-3, 2026-10-02) des migrations de données intégrées : complètent la liste
+ * `INTEGRATED`, dont l'empreinte ne voit pas une migration qui lit avant d'écrire.
+ */
+const INTEGRATED_READS: Record<string, string> = {
+  // Diffusée dans 0.4.0 (lit les capacités avant de les compléter).
+  'finance.0002_capacity_unit': '28589a184e1612fc19e5919d4c72fb0b88e4fd0edff87a1af199000321095d4d',
+  // Moment C MC30 (lit les comptes et les auteurs avant de remplir le compte auteur).
+  'recordings.0003_author_account': 'e581a67cf4af3f2e84302efd7691349b86ebb369f93283661e675ffd6cc28a38',
+};
+
 describe('migrations livrées figées', () => {
   const current = migrationFingerprints();
   it('l’empreinte du SQL est stable', () => {
@@ -127,5 +176,11 @@ describe('migrations livrées figées', () => {
   });
   it.skipIf(!process.env.MIGRATIONS_FINGERPRINTS_OUT)('écrit les empreintes actuelles (préparation d’une diffusion)', () => {
     writeFileSync(process.env.MIGRATIONS_FINGERPRINTS_OUT!, JSON.stringify(current, null, 2));
+    writeFileSync(`${process.env.MIGRATIONS_FINGERPRINTS_OUT!}.lectures.json`, JSON.stringify(migrationReadFingerprints(), null, 2));
+  });
+  const currentReads = migrationReadFingerprints();
+  it.each(Object.entries(INTEGRATED_READS))('%s n’est ni modifiée ni retirée (lectures comprises)', (id, hash) => {
+    expect(currentReads[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
+    expect(currentReads[id], `Migration intégrée modifiée (lectures comprises) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
   });
 });
