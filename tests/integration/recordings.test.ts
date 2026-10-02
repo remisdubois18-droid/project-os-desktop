@@ -1125,6 +1125,8 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const rec = await app.call('recordings.stopCapture', { captureId: started.id });
     expect(app.microphone.allows('media', ['audio'])).toBe(false);
     expect(rec).toMatchObject({ meetingId, mimeType: 'audio/webm', size: 1710, fileName: expect.stringMatching(/^capture-.*\.webm$/) });
+    // Compte auteur (ADK9-4, MC30-M-3) : celui de l'appel qui produit l'enregistrement.
+    expect(app.requireSession().db.get<{ a: string }>('SELECT created_by_account_id AS a FROM recordings WHERE id = ?', rec.id)!.a).toBe(app.requireSession().actor.id);
     const file = join(wsDir, 'files', 'recordings', meetingId);
     expect(readdirSync(file).filter((f) => f.endsWith('.webm'))).toHaveLength(1);
     expect(readdirSync(file).some((f) => f.endsWith('.project-os-partial'))).toBe(false);
@@ -1169,6 +1171,8 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect(kept.status).toBe('recovered');
     st = await app.call('recordings.meeting', { meetingId });
     expect(st.recordings).toEqual([expect.objectContaining({ size: 500, fileName: expect.stringMatching(/partielle\.webm$/) })]);
+    // Compte auteur d'une capture récupérée (MC30-M-3) : le compte qui récupère, comme `created_by`.
+    expect(app.requireSession().db.get<{ a: string }>('SELECT created_by_account_id AS a FROM recordings WHERE id = ?', st.recordings[0]!.id)!.a).toBe(app.requireSession().actor.id);
     // Abandon d'une capture : fichier partiel retiré, rien d'enregistré.
     const d = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: d.id, seq: 0, chunk: webm(100) });
