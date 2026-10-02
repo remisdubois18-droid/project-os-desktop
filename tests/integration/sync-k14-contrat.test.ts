@@ -1,0 +1,81 @@
+/**
+ * Lot K-14, commit de contrat seul (CONTRACTS.md §9.3 point 1) sur un point réel : `SyncNode.tokenAccountId` (K14V-2),
+ * `SyncStatus.pointIdKnown` (C7 (d)), `access.projectReaderCount` (calcul local) et `sync.contentDeliveries` (`HEAD` du
+ * couple (empreinte, projet) ; nombre de remises `null` tant que le point ne le dit pas).
+ */
+import { createHash } from 'node:crypto';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let env: TestEnv;
+let server: Server | null = null;
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  env.cleanup();
+});
+
+function app(name: string): BackendApp {
+  return env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+}
+
+describe('K-14 : contrat seul, sur un point réel', () => {
+  it('titulaire du jeton, identité du point connue, lecteurs d’un projet, remises d’un contenu', async () => {
+    env = testEnv();
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const beta = (await a.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' })).id;
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 0 });
+    const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const reader = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await a.call('access.assign', { accountId: lou.id, roleId: reader.id, scope: { kind: 'project', projectId: alpha } });
+    // Lecteurs : Camille (administrateur) et Lou sur Alpha ; Camille seule sur Beta.
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 2 });
+    expect(await a.call('access.projectReaderCount', { projectId: beta })).toEqual({ count: 1 });
+    await expect(a.call('access.projectReaderCount', { projectId: 'inconnu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // Compte désactivé : plus compté ; réactivé : compté de nouveau.
+    const louAcc = (await a.call('access.accounts')).find((x) => x.id === lou.id)!;
+    const off = await a.call('access.updateAccount', { id: lou.id, rev: louAcc.rev, active: false });
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 1 });
+    await a.call('access.updateAccount', { id: lou.id, rev: off.rev, active: true });
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 2 });
+
+    const archive = join(env.root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = app('Point');
+    await openPointWorkspace(p, join(env.root, 'point'), archive);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(env.root, 'point')) });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    expect((await a.call('sync.node')).tokenAccountId).toBeNull();
+    expect((await a.call('sync.status')).pointIdKnown).toBe(false);
+    const token = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+    await a.call('sync.setToken', { token });
+    await a.call('sync.register');
+    expect(await a.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: camille.id });
+    expect((await a.call('sync.status')).pointIdKnown).toBe(true);
+
+    // Contenu déposé au point pour Alpha : présent ; jamais déposé, ou autre projet : absent.
+    const bytes = Buffer.from('{"format":"essai"}', 'utf8');
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const put = await fetch(`${url}/v1/contents/${sha}?projectId=${alpha}`, { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes });
+    expect(put.status).toBe(200);
+    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: null });
+    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: beta })).toEqual({ present: false, deliveries: null });
+    expect(await a.call('sync.contentDeliveries', { sha256: 'f'.repeat(64), projectId: alpha })).toEqual({ present: false, deliveries: null });
+  });
+});
