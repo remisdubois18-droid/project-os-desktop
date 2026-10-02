@@ -3878,6 +3878,17 @@ print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results)
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
+**Vérifications** (sur `5f5eaf4`, arbre propre) : `check-overlaps --chantier K` (12:06:11Z) : sortie 2, 0 bloquant,
+« vérification incomplète » ; `npm run verify`, environnement redirigé (12:06:15Z → 12:16:17Z) : **exit 0** ; vitest
+231 fichiers réussis, 1 ignoré ; 2499 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/core/contracts/api/access.ts`, `src/core/sync/protocol.ts`,
+`src/core/access/catalog.ts`, `src/backend/modules/sync/{index,service,station}.ts`,
+`src/backend/modules/access/{index,service}.ts`, `tests/unit/access-recording-shares.test.ts` (nouveau),
+`tests/integration/sync-k14-contrat.test.ts` (nouveau), `tests/integration/sync-replication.test.ts`, cette fiche.
+Migrations nouvelles : `sync.0007_received_entities` (partie 2), `sync.0008_station_event_ranges` ; aucune migration
+figée touchée.
+
 **Reste (partie 3, code générique, §9.3 point 2)** : 410 au point, retrait par compte des références, `PRAGMA
 user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par copie, exécution de la file,
 `stationEventKinds` (retrait et relevé), refus de `CONTENTS_DIR`, magasin C5 et `FilesPort`, cinq chemins de K14-10,
