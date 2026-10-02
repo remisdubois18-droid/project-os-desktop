@@ -163,6 +163,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/core/recordings/**`, `src/backend/modules/recordings/**`, `src/renderer/features/recordings/**`,
   `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
   `tests/fixtures/recordings/**`
+- Lot K-14 (cession de la coordination, LIV-20261002-1135-M) : `src/core/contracts/api/recordingShares.ts` ; test de
+  rendu de l'écran des enregistrements `tests/unit-web/recordings*.test.ts` (MC30-M-4)
 - `docs/chantiers/M-fournisseurs.md`
 
 Tout autre fichier est en lecture seule, en particulier `src/backend/app/secrets.ts`, `src/core/imports/**`, le noyau
@@ -359,6 +361,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout le reste.
 - Réponse en vigueur : REP-20260930-2130-MC11 (table de K à `b30795c` ; (1) à (4) appliqués dans l'ADR ci-dessous)
 - Historique des réponses : REP-20260930-2130-MC11
+
+### M-12 — Registre : `recordingShares.ts` cédé à M ; test de rendu `tests/unit-web/recordings*.test.ts`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1135-M)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La livraison LIV-20261002-1135-M cède `src/core/contracts/api/recordingShares.ts` à M ; je l'ai ajouté à mes fichiers attribués, mais `check-overlaps` signale encore « responsabilité TECH.contrat-k14-c5 (ligne 251) de la coordination sur ce fichier » (à examiner). Pouvez-vous mettre le registre à jour ? Même question pour le test de rendu de mon écran `tests/unit-web/recordings-excerpts.test.ts` (MC30-M-4), ajouté à mes fichiers attribués (motif `tests/unit-web/recordings*.test.ts`). »
+- Contexte : LIV-20261002-1135-M (parties 1 et 3) ; `docs/CONTRACTS.md` §9.4 point 2.
+- Options : (a) registre mis à jour comme ci-dessus (recommandé) ; (b) autre attribution.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -766,7 +782,8 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
   `created_by_account_id` sur `recordings` et `recording_transcripts`, remplie à chaque création par le compte de
   l'appel. Anciennes lignes, règle prudente de la coordination (*choix réversible, à revoir*, à signaler au
   propriétaire) : créée avant le passage en équipe de ce poste → compte dont l'identifiant est celui du profil
-  (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration ;
+  (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration (sans
+  tenir compte de la casse ni des espaces de bord, homonymes compris, MC30-M-8) ;
   sinon « auteur inconnu » : partage impossible, arrêt et suppression par le responsable seulement, dit à l'écran.
 - **(g) Trace du choix (ADK9-13)** : la trace vit dans les lignes répliquées `recording_shares` et
   `recording_share_authorizations`/`grants` (qui, quand, quoi, état) et dans le journal des remises du point (K) ;
@@ -2251,6 +2268,9 @@ compte réel, R-26) :
 ### 2026-10-02T09:44Z — K-14, étape 0
 - **LIV-20261002-1000-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e2bc2b6`.
 
+### 2026-10-02T11:34Z — moment C MC30
+- **LIV-20261002-1135-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `270fede`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2635,3 +2655,42 @@ compte réel, R-26) :
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 425 tests réussis**, 34
   ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (10:02Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Moment C MC30 (LIV-20261002-1135-M, 2026-10-02) — compte rendu des parties 1 et 2
+
+- **MC30-M-1** (réserve) : `excerpts` retiré de `TranscriptSummary` (résumés de `recordings.meeting` et
+  `recordings.list`) et rendu seulement par `recordings.transcript` (`TranscriptDetail`). Test : en mode équipe, un compte
+  qui a `recordings.meeting`, `recordings.list`, `meetings.get`, `projects.get` et `items.get` voit la réunion et son
+  enregistrement sans la citation ; `recordings.transcript` lui est refusé (`FORBIDDEN`) ; résumés sans citation pour
+  tous.
+- **MC30-M-2** (réserve, choix prudent de la coordination) : la conservation qui vide le texte d'une transcription
+  retire aussi les citations des propositions de ses extractions, dans la même transaction (même trace) ;
+  `recordings.transcript` ne rend aucune citation pour une transcription supprimée, et l'écran ne les montre pas. Tests :
+  conservation manuelle et automatique (à l'ouverture) → plus aucune ligne, recherche brute de la citation vide.
+- **MC30-M-3** : compte auteur d'une capture testé (arrêt et récupération, `recordings.test.ts`).
+- **MC30-M-4** : citations rendues par un composant (`TranscriptExcerpts.tsx`) et test de rendu sans navigateur
+  (`tests/unit-web/recordings-excerpts.test.ts`) : texte seul (balises échappées), rien pour une transcription supprimée
+  ni sans citation.
+- **MC30-M-5 à M-8** : informations ; mention : `UNSHARED_RECORDING_MENTION` du contrat (`recordingShares.ts`) remplace
+  mon doublon `RECORDING_EXCERPT_NOTICE` (fichier `src/core/recordings/excerpt.ts` retiré) ; la provenance de
+  l'assistant reste devant la mention (*choix réversible, à revoir*, à confirmer par la coordination) ; (f) précisé
+  (casse et espaces de bord ignorés).
+- **Partie 2, K14V-1** : migration `recordings.0005_old_excerpts` : copie dans `recording_excerpts` la citation
+  ancienne (« Assistant « … » (…) — « citation » ») des propositions des extractions d'une transcription, clé la
+  proposition (`INSERT OR IGNORE`), **sans aucune écriture dans `proposals`**. Test : citation copiée une fois
+  (`recording_id` compris), proposition sans citation ignorée, migration jouée deux fois sans effet, déclencheurs
+  temporaires qui interdisent toute écriture dans `proposals` pendant la migration, `proposals` identique octet pour
+  octet. Les tables du partage prendront donc `recordings.0006`.
+- Mutations (`recordings-excerpts.test.ts`, `recordings.test.ts`, `unit-web/recordings-excerpts.test.ts`) : citations
+  dans le résumé ; conservation sans retrait ; citations rendues pour une transcription supprimée ; capture sans compte
+  auteur ; écran qui montre les citations d'une transcription supprimée ; 0005 sans copie ; 0005 non rejouable ; 0005
+  qui écrit dans `proposals` : **8 sur 8 détectées**.
+- **Partie 3** (lot K-14 publié) : `docs/CONTRACTS.md` §9 lu en entier ; contrat cédé ajouté à mes fichiers (demande
+  M-12 pour le registre) ; tables du partage, déclaration et écrans : poussée suivante ; aucun gestionnaire
+  `recordingShares.*` avant le commit de contrat de K.
+
+- **Vérifié** : `npm run verify` (11:40Z → 11:49Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 492 tests réussis**, 34
+  ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (11:49Z) : **0 bloquant** ; un nouveau point à examiner
+  (responsabilité de la coordination sur `recordingShares.ts`, demande M-12) ; verdict « incomplète » (branches sans
+  base commune avec l'assemblage, hors M).

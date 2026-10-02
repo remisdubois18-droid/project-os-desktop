@@ -181,4 +181,35 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0005_old_excerpts',
+    description: 'Citations anciennes des propositions extraites d’un enregistrement copiées dans recording_excerpts (K14V-1), proposals inchangée',
+    up(db) {
+      // Préalable au remplacement par la coordination (docs/CONTRACTS.md §9.1 point 13) : la citation ancienne, écrite
+      // dans `proposals.source_excerpt` avant `recordings.0004_excerpts` (« Assistant « … » (…) — « citation » »), est
+      // copiée dans `recording_excerpts` ; **aucune écriture dans `proposals`**. Rejouable sans effet (`INSERT OR IGNORE`,
+      // clé : la proposition). Propositions concernées : celles des extractions d'une transcription.
+      const has = (table: string) => !!db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+      if (!has('proposals')) return;
+      const extractions = db.all<{ proposal_ids: string; recording_id: string | null }>(
+        'SELECT e.proposal_ids, t.recording_id FROM recording_extractions e LEFT JOIN recording_transcripts t ON t.id = e.transcript_id',
+      );
+      for (const e of extractions) {
+        let ids: unknown;
+        try {
+          ids = JSON.parse(e.proposal_ids);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(ids)) continue;
+        for (const id of ids) {
+          if (typeof id !== 'string') continue;
+          const p = db.get<{ source_excerpt: string | null; created_at: string }>('SELECT source_excerpt, created_at FROM proposals WHERE id = ?', id);
+          const excerpt = p?.source_excerpt ? /^Assistant « [\s\S]*? — « ([\s\S]*) »$/.exec(p.source_excerpt)?.[1] : undefined;
+          if (!excerpt) continue;
+          db.run('INSERT OR IGNORE INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', id, excerpt, e.recording_id, p!.created_at);
+        }
+      }
+    },
+  },
 ];
