@@ -430,3 +430,14 @@
 - 2026-10-02T03:21Z : avant poussée (03:12Z à 03:21Z) : `npm run verify` vert sur `c29515d3` + travaux de Q, HOME, XDG_*,
   TMPDIR et `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis,
   1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Q reste disponible.
+- 2026-10-02T11:33Z : **LIV-20261002-1135-Q reçu** (lot de contrat K-14, `recordingShares`). Assemblage `270fedef` fusionné.
+- 2026-10-02T11:49Z : passage 23 (compte rendu écrit à cette heure) : balayage des droits (`droits-balayage.spec.ts`) : classe
+  « non livrée (UNSUPPORTED) » limitée à la liste fermée importée du contrat (`RECORDING_SHARE_CAPTURED_METHODS` +
+  `RECORDING_SHARE_READ_METHODS`, aucune liste recopiée) ; toute autre méthode `UNSUPPORTED` reste « autre » et fait
+  échouer le balayage. Rejoué sur `270fedef` (11:34Z, hors `verify`) : « 2 passed (38.4s) » ; compte sans attribution :
+  258 refusées, 16 non livrées (les 16 `recordingShares.*`), 11 non sondées, aucun suspect ; droits mêlés : 187 refusées,
+  42 exécutées (Alpha seulement), 29 autres, 11 non sondées, 16 non livrées, aucune fuite. Mutation (liste privée de son
+  premier élément, remise ensuite) : « 1 failed », `autre (UNSUPPORTED) — recordingShares.setAuthorization`.
+  Avant poussée (11:36Z à 11:48Z) : `npm run verify` vert sur `270fedef` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 486 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
