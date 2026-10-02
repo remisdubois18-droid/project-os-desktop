@@ -3895,3 +3895,118 @@ user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par c
 `x-pos-error`/`reason`/remises émis par le point. Prochaine livraison de K.
 
 ### 2026-10-02T13:27Z — LIV-20261002-1330-K reçu (lu à 13:27Z ; MC31 : EC-56 fermé, contrat K-14 levé sous réserves ; R-46 « a » ; relance en trois parties : réserves du contrat seules, suites EC-56 et MC30, code générique ; assemblage 32639d5 fusionné)
+
+### 2026-10-02T13:31Z — LIV-20261002-1330-K : compte rendu, partie 1 (réserves du contrat K-14, poussées seules)
+
+**Fait, vérifié**
+- **MC31-K14C-1** (choix de la coordination) : `sync.setToken` et `sync.clearToken` suspendent le titulaire connu
+  (`token_holder_unconfirmed`) ; `tokenAccountId` vaut `null` jusqu'à la confirmation suivante par le point
+  (inscription, ou jonction qui inscrit) ; le compte gardé à l'inscription sert toujours au tri des opérations envoyées
+  (inchangé). Test : nouveau jeton de Lou sans réinscription → `null` ; inscription → Lou ; retour au jeton de Camille →
+  `null`, puis Camille. **Limite** : « file gardée tant que `null` » sera tenu par l'exécution de la file (code
+  générique, partie 3) : aucune file n'est encore exécutée.
+- **MC31-K14C-2** : test où le compte choisi (Lou) n'est pas le titulaire (Camille) : `tokenAccountId` = Camille.
+- **MC31-K14C-3** (choix de la coordination, R-46 B) : `flagConsentWithdrawn` en **lecture** du projet du partage, comme
+  `retire` ; le gestionnaire de M garde « auteur de la ligne » et « file seulement ». Test (décision d'accès) : auteur
+  réduit à la lecture du projet → accordé ; autre projet ou aucun droit → refusé.
+- **MC31-K14C-4** : `sync.contentDeliveries` : `401`/`403` → `FORBIDDEN` « Le point refuse le jeton de ce poste (jeton
+  révoqué, compte désactivé ou jeton d’un autre point) : remises inconnues, rien n’est déposé de nouveau. », jamais
+  `present: false` ; test (jeton révoqué au point).
+- **MC31-K14C-5** : `pointErrorBodySchema.reason` : texte borné ; motif inconnu accepté, lu comme un refus `forbidden`
+  ordinaire ; test inversé.
+- **MC31-K14C-9** : note de `sync.node` au catalogue (identifiant opaque du titulaire). **MC31-K14C-10** : `anyScope`
+  figé par le test du §9.5. **MC31-K14C-11** : `retiredStationEventRanges` ne rend `[]` que si la table manque.
+- MC31-K14C-6, -7, -8, -12 : informations, sans action de K (K14C-7 réglé par K14C-1 à l'exécution de la file).
+
+**Mutations** (worktree jetable, `TMPDIR` privé, « détectée » seulement par un test en échec) : **8 sur 8**, dont X5 et
+X6 du relecteur.
+
+```text
+[13:30:50Z → 13:30:59Z] R1 nouveau jeton : titulaire gardé (MC31-K14C-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
+[13:30:59Z → 13:31:05Z] R2 titulaire jamais confirmé par l’inscription: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
+[13:31:05Z → 13:31:11Z] X6 titulaire = compte choisi (MC31-K14C-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue,
+[13:31:11Z → 13:31:13Z] R3 retrait d’accord en écriture (MC31-K14C-3): détectée — 2 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 mé
+[13:31:13Z → 13:31:19Z] X5 refus du jeton lu comme absent (MC31-K14C-4): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point co
+[13:31:19Z → 13:31:21Z] R4 motif inconnu refusé (MC31-K14C-5): détectée — 1 test(s) en échec, dont « K-14 : protocole des contenus (§9.1 point 6, K14-2) en-têtes et motifs du refus d’un j
+[13:31:21Z → 13:31:24Z] R5 anyScope retiré de `grants` (MC31-K14C-10): détectée — 1 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méth
+[13:31:24Z → 13:31:26Z] R6 toute erreur rendue vide (MC31-K14C-11): détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction d
+{"detected": 8, "total": 8}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des réserves du contrat K-14 (LIV-20261002-1330-K). Usage : TMPDIR=<dossier privé> python3 mut-k14r.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+STA = 'src/backend/modules/sync/station.ts'
+MUTS = [
+  ('R1 nouveau jeton : titulaire gardé (MC31-K14C-1)', SVC, "      if (this.stateGet('token_holder_unconfirmed') !== null) return null;\n", '', [I]),
+  ('R2 titulaire jamais confirmé par l’inscription', SVC, "      this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`);\n", '', [I]),
+  ('X6 titulaire = compte choisi (MC31-K14C-2)', SVC, ", tokenAccountId: this.tokenAccountId() }", ", tokenAccountId: this.s.actor.id }", [I]),
+  ('R3 retrait d’accord en écriture (MC31-K14C-3)', CAT, "'recordingShares.flagConsentWithdrawn': r(", "'recordingShares.flagConsentWithdrawn': w(", [U]),
+  ('X5 refus du jeton lu comme absent (MC31-K14C-4)', SVC, "if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return", "if (res.status === 404 || res.status === 403 || res.status === CONTENT_GONE_STATUS) return", [I]),
+  ('R4 motif inconnu refusé (MC31-K14C-5)', PRO, "reason: z.string().max(40).optional() });", "reason: z.enum(FORBIDDEN_REASONS).optional() });", [U]),
+  ('R5 anyScope retiré de `grants` (MC31-K14C-10)', CAT, "'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, { anyScope: true,", "'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, {", [U]),
+  ('R6 toute erreur rendue vide (MC31-K14C-11)', STA, "    if (e instanceof Error && /no such table/i.test(e.message)) return [];\n    throw e;", "    void e;\n    return [];", [U]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/{service,station}.ts`, `src/core/access/catalog.ts`, `src/core/sync/protocol.ts`,
+`tests/unit/access-recording-shares.test.ts`, `tests/integration/sync-k14-contrat.test.ts`, cette fiche.
+
