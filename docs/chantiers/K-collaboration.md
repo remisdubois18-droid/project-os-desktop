@@ -4152,3 +4152,5 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 **Reste** : partie 3, code générique du lot K-14 (§9.3 point 2, §9.1 complété par R-46 « a ») : prochaine livraison de K.
 
+
+### 2026-10-02T14:23Z — LIV-20261002-1430-K reçu (lu à 14:23Z ; MC32 : réserves du contrat K-14 levées sous réserves ; MC32-K-1 à K-5 ; partie 2 de LIV-20261002-1330-K déjà poussée après 4009008 ; assemblage db1c452 fusionné)
