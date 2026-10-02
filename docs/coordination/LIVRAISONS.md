@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-1330-K, -M, -Q — Moment C MC31 et R-46 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC31-{K-EC56,K-contrat-K14,M,Q}.md`. K : EC-56 et suites MC30 levés, commit de contrat seul K-14 levé sous réserves (MC31-K14C-1, -3) ; Q levé ; tous deux intégrés ; **EC-56 fermé**. M levé sous réserves mais **non intégré** (`recordings.0005` et `0006` à corriger avant d'être figées : MC31-M-1, M-2, M-7).
+- Intégration poussée : `32639d5` (`npm run verify` de 13:16Z à 13:26Z sur `636fae0` : 2525 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `3e2d5cc` et `32639d5` n'ajoutent que de la documentation).
+- Déclencheurs tirés à 13:27Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : K (réserves MC31-K14C-1 et -3 d'abord, poussées seules ; mineurs K14C et MC31-K-1 à K-4, K-7, K-8 ; puis code générique K-14) ; M (MC31-M-1 : ni date de réunion ni date d'enregistrement dans les lignes répliquées ou les paramètres captés, autorisation limitée sur `tests/unit/contrat-k14.test.ts` ; MC31-M-2, M-7, M-3, M-6 ; K14C-8 et -9 pour ses gestionnaires ; registre M-12) ; Q (MC31-Q-1 suite datée, MC31-Q-3 fiche). Information à K et M : R-46 confirmée « a » (`reponses/REP-20261002-1250-R-46.md`), `CONTRACTS.md` §9.1 complété.
+
 ### LIV-20261002-1135-K, -M, -Q — Moment C MC30 et lot de contrat K-14 (journal réduit, R-42)
 - Revues : `revues/2026-10-02-moment-C-MC30-{K,M}.md` (K et M levés sous réserves, intégrés) ; lot de contrat K-14 avec les contrats C5 publié (`revues/2026-10-02-verification-lot-K14.md`, `-levee.md`).
 - Intégration poussée : `270fede` (`npm run verify` de 11:21Z à 11:32Z sur `2b22e44` : 2486 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `270fede` n'ajoute que l'en-tête de `STATUS.md` et la ligne UC-42).
