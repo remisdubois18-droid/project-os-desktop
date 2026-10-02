@@ -65,10 +65,20 @@ else {
 }
 `;
 
-/** Écrit le convertisseur simulé (script Node et lanceur exécutable) ; rend le chemin du lanceur. */
-export function writeFakeConverter(dir = mkdtempSync(join(tmpdir(), 'faux-convertisseur-'))): string {
+/**
+ * Écrit le convertisseur simulé (script Node et lanceur exécutable) ; rend le chemin du lanceur. Sous Windows
+ * (LIV-20261002-1400-L), le lanceur est `soffice.cmd`, qui appelle le Node des essais (`%` doublés : jamais une
+ * variable) sur le script voisin (`%~dp0` : chemin jamais écrit dans le lanceur) ; le produit le lance par `cmd.exe`
+ * (`batchCommandLine` de `converter.ts`). Sous Linux et macOS : script `#!/bin/sh`, inchangé.
+ */
+export function writeFakeConverter(dir = mkdtempSync(join(tmpdir(), 'faux-convertisseur-')), platform: NodeJS.Platform = process.platform): string {
   const js = join(dir, 'faux-soffice.cjs');
   writeFileSync(js, SCRIPT);
+  if (platform === 'win32') {
+    const launcher = join(dir, 'soffice.cmd');
+    writeFileSync(launcher, `@echo off\r\n"${process.execPath.replace(/%/g, '%%')}" "%~dp0faux-soffice.cjs" %*\r\n`);
+    return launcher;
+  }
   const launcher = join(dir, 'soffice');
   writeFileSync(launcher, `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`);
   chmodSync(launcher, 0o755);
