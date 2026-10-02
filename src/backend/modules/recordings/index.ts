@@ -5,11 +5,12 @@
  * (`src/backend/util/files.ts`, coordination). Envoi à un moteur externe : méthode `providers.*` appelée par le
  * dispatcher (`ctx.app.call`), jamais un second client dans ce module ; la réunion est lue par `meetings.get`.
  */
-import type { RecordingsApi } from '../../../core/contracts/api';
+import type { RecordingsApi, RecordingSharesApi } from '../../../core/contracts/api';
 import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/recordingShares';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
+import { RecordingShareService } from './shares';
 import {
   RECORDING_CAPTURE_ENTITY,
   RECORDING_CONSENT_ENTITY,
@@ -23,6 +24,7 @@ import {
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
 const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('recordings', (x) => new RecordingService(x, call, media));
+const sharesService = (s: WorkspaceSession, call: Call) => s.service('recordings.shares', (x) => new RecordingShareService(x, call));
 /**
  * Accès au micro reçu par `createHandlers` (une application par processus) : à l'ouverture d'un espace, l'armement d'une
  * capture restée ouverte par la session précédente est retiré aussitôt (M3-M-3), sans attendre son expiration.
@@ -62,7 +64,7 @@ export const RECORDINGS_REPLICATED_TABLES = ['recording_shares', 'recording_shar
  */
 export const RECORDINGS_STATION_EVENT_KINDS = [RECORDING_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_TRANSCRIPT_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_CAPTURE_ENTITY] as const;
 
-/** Contenu partagé (ADR-K8 r4, docs/CONTRACTS.md §9.4 point 4) ; gestionnaires après le commit de contrat de K. */
+/** Contenu partagé (ADR-K8 r4, docs/CONTRACTS.md §9.4 points 4 et 5) ; gestionnaires dans `./shares.ts`. */
 export const RECORDINGS_SHARED_CONTENT: SharedContentDeclaration = {
   sharesTable: 'recording_shares',
   methods: {
@@ -117,11 +119,12 @@ export const recordingsModule: BackendModule = {
       }
     }
   },
-  createHandlers: (ctx): Handlers<keyof RecordingsApi & string> => {
+  createHandlers: (ctx): Handlers<(keyof RecordingsApi | keyof RecordingSharesApi) & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: Call = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     openingMedia = ctx.media;
     const svc = () => service(ctx.requireSession(), call, ctx.media);
+    const shares = () => sharesService(ctx.requireSession(), call);
     return {
       'recordings.settings': () => svc().settings(),
       'recordings.setNotice': (p) => svc().setNotice(p.notice),
@@ -148,6 +151,23 @@ export const recordingsModule: BackendModule = {
       'recordings.transcript': (p) => svc().transcript(p.id),
       'recordings.previewExtraction': (p) => svc().previewExtraction(p),
       'recordings.extractActions': (p) => svc().extractActions(p),
+      // Partage des transcriptions (lot K-14, §9.4 point 5).
+      'recordingShares.setAuthorization': (p) => shares().setAuthorization(p),
+      'recordingShares.requestGrant': (p) => shares().requestGrant(p),
+      'recordingShares.decideGrant': (p) => shares().decideGrant(p),
+      'recordingShares.publish': (p) => shares().publish(p),
+      'recordingShares.stop': (p) => shares().stop(p),
+      'recordingShares.stopAsManager': (p) => shares().stopAsManager(p),
+      'recordingShares.purge': (p) => shares().purge(p),
+      'recordingShares.purgeAsManager': (p) => shares().purgeAsManager(p),
+      'recordingShares.flagConsentWithdrawn': (p) => shares().flagConsentWithdrawn(p),
+      'recordingShares.retire': (p) => shares().retire(p),
+      'recordingShares.authorization': () => shares().authorization(),
+      'recordingShares.grants': (p) => shares().grants(p ?? {}),
+      'recordingShares.list': (p) => shares().list(p ?? {}),
+      'recordingShares.received': (p) => shares().received(p ?? {}),
+      'recordingShares.content': (p) => shares().content(p),
+      'recordingShares.preview': (p) => shares().preview(p),
     };
   },
 };

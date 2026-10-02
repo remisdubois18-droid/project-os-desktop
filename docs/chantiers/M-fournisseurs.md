@@ -390,6 +390,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### M-14 — Gestionnaires `recordingShares.*` livrés : test « méthodes non livrées » de la coordination et liste de Q
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1430-M, point 3)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les 16 gestionnaires `recordingShares.*` sont enregistrés par le module `recordings` (commit séparé de celui des migrations). Le test de la coordination `tests/unit/contrat-k14.test.ts` › « K-14 : méthodes non livrées sur l’application réelle » (attente `UNSUPPORTED` pour `publish`, `list`, `retire`) échoue donc sur ma branche, et `npm run verify` s'arrête sur lui. Je ne le modifie pas (fichier de la coordination, hors des lignes autorisées). Pouvez-vous, à l'intégration des gestionnaires, remplacer ce test (par exemple : refus `individual_mode` en mode individuel, rien d'écrit) et livrer à Q la sortie de ces 16 méthodes de sa liste « non livrée » (§9.1 point 11) ? »
+- Contexte : `docs/CONTRACTS.md` §9.1 point 11, §9.4 point 5 ; la coordination intègre d'abord les migrations (`5804da2`).
+- Options : (a) test remplacé et liste de Q mise à jour à l'intégration des gestionnaires (recommandé) ; (b) autorisation donnée à M d'adapter ce seul test.
+- Bloqué : `npm run verify` vert sur la branche de M tant que les gestionnaires y sont.
+- Peut continuer : tout (écrans, conservation portée).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -2832,3 +2846,71 @@ intégrée, est changée en place par un **nouveau commit** (aucune réécriture
 - **Suite** : gestionnaires `recordingShares.*` (§9.4) en commits séparés, avec MC32-K-2 (compte attendu = compte choisi
   si `tokenAccountId` est `null`), le test de MC32-M-1 et MC32-M-8 (branches `projectId` et `grantId` par le
   dispatcher).
+
+## Moment C MC32 (LIV-20261002-1430-M) — compte rendu de la partie 3 (gestionnaires `recordingShares.*`)
+
+Commit séparé de celui des migrations (`5804da2`), comme demandé : la coordination peut intégrer les migrations seules.
+
+- **Gestionnaires** : `src/backend/modules/recordings/shares.ts` (`RecordingShareService`), enregistrés par le module
+  `recordings` (`index.ts`) pour les 16 méthodes du contrat (test de déclaration : exactement ces 16).
+  - **Mode individuel** : toute opération refusée (`FORBIDDEN`, `individual_mode`) ; l'aperçu le dit.
+  - **Origine** (appel non rejoué) : enregistrement de ce poste, du projet donné (MC31-K14C-8) et, pour `requestGrant`,
+    de la réunion donnée (MC32-M-2) ; auteur = compte choisi (`not_author`, `unknown_author`) ; accord d'enregistrement
+    en vigueur (`consent_withdrawn`) ; portée invoquée et référence de l'autorisation en vigueur recalculées
+    (`scope`, `no_authorization`) ; enveloppe recalculée (titre et date lus dans la réunion) : empreinte et taille
+    comparées aux paramètres (`CONFLICT` si la transcription a changé), borne `SHARED_CONTENT_MAX_BYTES` ; ligne
+    `published` écrite dans la transaction (§9.1 point 4), retirée à l'arrêt, à la purge et au retrait.
+  - **Rejeu** : aucune table propre au poste lue ni écrite ; portée nommée contrôlée dans les tables répliquées
+    (**MC32-M-1** : référence = autorisation en vigueur et portée active ; demande référencée acceptée pour cet
+    enregistrement et ce projet).
+  - **File seulement** (`flagConsentWithdrawn`, `retire`) : à l'origine, élément de file exigé (`outboxCallMatches`,
+    compte choisi = compte attendu), retiré dans la transaction ; sinon `queue_only`.
+  - **Échéance de `retire`** : `session.clockNow()` à l'origine et au point (source `point` ou non dite), jamais au
+    rejeu `received`.
+  - **`enqueueShareCall`** : ajout à la file dans la transaction de l'écriture locale ; compte attendu = titulaire du
+    jeton, ou **compte choisi** s'il est inconnu (**MC32-K-2**) ; jamais de refus faute de titulaire. Pas encore branché
+    sur le retrait d'accord ni sur la conservation : tranche suivante (écrans, conservation portée).
+  - **Lectures** : `authorization` ; `grants` (responsable : toutes ; sinon les siennes ; `meetingTitle` lu localement
+    si le compte lit le projet, sinon `null`) ; `list` (masquage MC24 par la décision de `projects.get`, lue dans
+    `access.myPermissions` sans trace de refus ; date de la réunion à l'origine seulement) ; `received` et `content`
+    (copies du compte choisi ; texte d'une copie `held` seulement, enveloppe lue strictement) ; `preview` (refus,
+    portée et référence, version, empreinte et taille de l'enveloppe, point, lecteurs, borne, limites dont les
+    sauvegardes du point).
+  - Historique : genres répliqués `recording_share`, `recording_share_authorization`, `recording_share_grant` ;
+    `events.data` : identifiants, version et portée seulement (vérifié par recherche brute).
+- **Contrat** (additif) : `RecordingSharePreview` porte `authorizationRef`, `version`, `contentSha256` (ce que l'écran
+  passe à `publish`).
+- **MC32-M-8** : branches `grantId` et `projectId` du résolveur **retirées** avec un commentaire (option de la revue) :
+  le dispatcher ne les atteint jamais (`decideGrant` : administration ; `publish`, `requestGrant` : règle `project()`).
+  Test MC31-K14C-9 adapté (ces paramètres ne donnent plus de cible).
+- *Choix réversibles, à revoir* :
+  - référence d'autorisation **stricte** : elle doit être la ligne en vigueur ; un réglage qui change l'autre portée
+    remplace aussi la référence (partage en préparation à refaire) ; un réglage identique n'écrit rien ;
+  - date d'effet d'une portée gardée tant qu'elle reste active, reposée à sa réactivation ;
+  - application automatique de la conservation d'un partage refusée (`VALIDATION`) tant que le réglage du
+    responsable n'existe pas ;
+  - élément de file devenu sans objet (partage déjà arrêté) : refus `not_active`, l'élément reste dans la file (point
+    ouvert du §9.6 : présenté par K).
+- **Tests** : `tests/integration/recordings-shares.test.ts` (9 tests) : mode individuel ; partage complet et
+  recherche brute ; auteur, auteur inconnu, accord retiré ; demande (réunion et projet vérifiés, décidée une fois,
+  demande en attente ou refusée sans effet au rejeu) ; **MC32-M-1** au rejeu (autorisation « à venir » retirée puis
+  réactivée : référence périmée refusée `scope`, référence en vigueur acceptée, portée retirée `no_authorization`) ;
+  file seulement et MC32-K-2 ; échéance de `retire` (origine, point, heure de l'opération ignorée, `received`) ;
+  copies reçues et masquage ; **bout à bout avec un vrai point** : partage capté (`sync_ops`), accepté au point, reçu par
+  B, sans texte ni titre hors de l'objet réunion du noyau (R-48) ; **origine en retard** : Lou (administratrice) retire
+  puis réactive « à venir » sur B, A partage avec l'ancienne référence → opération **refusée au point**
+  (`sync_ops.state = 'refused'`), aucune ligne au point.
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : référence non comparée ; demande acceptée non
+  exigée ; échéance contrôlée au rejeu reçu ; échéance jamais contrôlée ; échéance sur `now()` ; file seulement
+  ignorée ; élément non retiré ; auteur non vérifié ; accord non vérifié ; empreinte non vérifiée ; contenu publié
+  gardé à l'arrêt ; compte attendu toujours le compte choisi ; jamais masqué ; copies de tous les comptes ; réunion non
+  vérifiée ; réglage identique écrit ; portée d'origine ignorée ; mode individuel admis ; auteur déclaré non vérifié ;
+  date d'effet reposée à chaque réglage : **20 sur 20 détectées** (dont 3 après ajout de tests ; une mutation
+  équivalente remplacée).
+- **Vérifié** : tests ciblés (`recordings-shares`, `recordings-shares-declaration`, `recordings-excerpts` : 24 réussis) ;
+  `npm run typecheck` sans erreur ; `npm run verify` (14:53Z → 14:57Z, dossier temporaire court redirigé, retiré
+  ensuite) → **code 1** : **1 échec**, le test de la coordination « K-14 : méthodes non livrées sur l'application
+  réelle » (`tests/unit/contrat-k14.test.ts`), attendu puisque les gestionnaires existent désormais (demande **M-14**) ;
+  **2 550 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e lancés à part (construction puis
+  `run-e2e`, depuis 14:58Z, résultat consigné au commit suivant). `check-overlaps --chantier M` (14:58Z) : 1 bloquant
+  `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, lignes autorisées, M-13), 5 à examiner.
