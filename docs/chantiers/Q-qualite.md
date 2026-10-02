@@ -392,3 +392,20 @@
 - 2026-10-01T22:41Z : avant poussée : `npm run verify` vert sur `2ffbfbf` + travaux de Q, HOME, XDG_*, TMPDIR et
   `npm_config_cache` redirigés (2 393 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `6584967` (coordination).
+- 2026-10-01T23:58Z : **LIV-20261001-2355-Q reçu** (revue MC26-Q : levée sous réserves). Assemblage `87765063` fusionné.
+- 2026-10-02T00:06Z : passage 20 (compte rendu écrit à cette heure) : MC26-Q-1 (la partie interne est lancée par `setsid`
+  dans son propre groupe ; le `trap` du lanceur arrête ce groupe par son numéro, attend qu'aucun de ses processus ne vive,
+  `KILL` après 15 s, puis retire le dossier). Un premier essai restait sans effet : le `kill` de dash refuse « -- »
+  (« Illegal number »), le passage continuait jusqu'au bout : corrigé (numéro de groupe négatif sans « -- »). Essais
+  d'interruption (lanceur dans sa propre session, processus relevés par la valeur de `POS_QA_HOME` dans leur
+  environnement, 3 s après l'arrêt) : `SIGINT` au groupe du lanceur (Ctrl+C) pendant le parcours à deux postes, 25 s
+  après le départ (Electron en cours) : code 130 en 2,4 s ; `SIGTERM` au lanceur seul, même parcours : code 130 en 1,8 s ;
+  sans Electron (`--list`, 1,5 s) : `SIGINT` au groupe, code 130 en 1,6 s ; `SIGHUP` au lanceur seul, code 130 en 1,4 s.
+  Dans les quatre cas : aucun `dbus-daemon`, `gnome-keyring-daemon`, `Xvfb` ni autre processus restant, aucun
+  `/tmp/pos-q-*`. Suite Q complète avec trousseau sur `87765063` : « 31 passed (2.4m) », dont 1 échec attendu (QA-04),
+  aucun « Expected to fail, but passed », sortie 0. MC26-Q-2 : noté.
+- 2026-10-02T00:21Z : avant poussée : `npm run verify` vert sur `87765063` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 421 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Un premier `verify` (00:05Z), avec le dossier
+  redirigé sous le dossier de travail de la session (chemin long), s'arrêtait au lancement d'Electron (93 e2e en échec) :
+  rejoué avec un dossier court sous `/tmp`, retiré ensuite.

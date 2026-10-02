@@ -5,7 +5,8 @@
 # Usage : sh tests/qualite/avec-trousseau.sh [arguments de Playwright]
 #   ex. : sh tests/qualite/avec-trousseau.sh equipe-deux-instances
 # Rien n'est écrit hors d'un dossier temporaire : HOME et XDG_* y sont redirigés pour tout le passage (trousseau,
-# Electron, Chromium, cache de npx, TMPDIR), puis le dossier est retiré, même si le passage est interrompu, réussite ou échec ; le code de sortie de Playwright est conservé.
+# Electron, Chromium, cache de npx, TMPDIR), puis le dossier est retiré, réussite ou échec, et aussi si le passage est interrompu (Ctrl+C, arrêt du
+# lanceur : tout le groupe du passage est arrêté et attendu avant, MC26-Q-1) ; le code de sortie de Playwright est conservé.
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
@@ -17,11 +18,27 @@ if [ -z "$POS_QA_TROUSSEAU" ]; then
   mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR" "$TMPDIR"
   chmod 700 "$XDG_RUNTIME_DIR"
   set +e
-  dbus-run-session -- sh "$0" "$@" &
+  # Partie interne dans son propre groupe et sa propre session (MC26-Q-1) : `setsid` remplace le processus lancé avec
+  # `&` (qui n'est pas chef de groupe), donc son numéro est aussi celui du groupe ; Ctrl+C n'atteint que ce lanceur, qui
+  # arrête lui-même le groupe.
+  setsid dbus-run-session -- sh "$0" "$@" &
   enfant=$!
-  # Passage interrompu (Ctrl+C, arrêt) : on arrête le passage lancé ici (par son numéro, jamais par son nom), on attend
-  # sa fin, puis le dossier est retiré (MC25-Q-2).
-  trap 'kill -TERM "$enfant" 2>/dev/null; wait "$enfant"; rm -rf "$POS_QA_HOME"; exit 130' INT TERM HUP
+  # Passage interrompu (Ctrl+C, arrêt du lanceur) : on arrête tout le groupe du passage, par son numéro (jamais par un
+  # nom de processus), on attend qu'aucun de ses processus ne vive encore (KILL après 15 s), puis le dossier est retiré.
+  # Numéro de groupe négatif sans « -- » : le `kill` de dash refuse « -- » (essai MC26).
+  arreter() {
+    kill -TERM "-$enfant" 2>/dev/null
+    attente=0
+    while kill -0 "-$enfant" 2>/dev/null; do
+      attente=$((attente + 1))
+      if [ "$attente" -eq 75 ]; then kill -KILL "-$enfant" 2>/dev/null; fi
+      sleep 0.2
+    done
+    wait "$enfant" 2>/dev/null
+    rm -rf "$POS_QA_HOME"
+    exit 130
+  }
+  trap arreter INT TERM HUP
   wait "$enfant"
   code=$?
   rm -rf "$POS_QA_HOME"
