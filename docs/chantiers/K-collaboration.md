@@ -4430,3 +4430,5 @@ Playwright 97 réussis.
 
 **Reste** : partie 3 (code générique K-14, §9.3 point 2) avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » de
 `sync/service.ts` et MC33-K-3 : prochaine livraison de K.
+
+### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
