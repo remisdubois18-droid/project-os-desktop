@@ -7,6 +7,8 @@
 # Rien n'est écrit hors d'un dossier temporaire : HOME et XDG_* y sont redirigés pour tout le passage (trousseau,
 # Electron, Chromium, cache de npx, TMPDIR), puis le dossier est retiré, réussite ou échec, et aussi si le passage est interrompu (Ctrl+C, arrêt du
 # lanceur : tout le groupe du passage est arrêté et attendu avant, MC26-Q-1) ; le code de sortie de Playwright est conservé.
+# Limite (MC27-Q-2) : un arrêt forcé du lanceur (`kill -9`, non interceptable) laisse le passage, dans sa propre session,
+# continuer sans lui, dossier compris : arrêter alors le groupe du passage par son numéro, puis retirer le dossier.
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
