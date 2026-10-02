@@ -15,7 +15,8 @@ fiche (`docs/chantiers/<X>.md`, section « Demandes au coordinateur ») et conto
 | API du shell desktop | `src/core/contracts/api/shell.ts` | Dialogues natifs, ouverture de fichiers de l'espace | Coordination |
 | API de module | `src/core/contracts/api/<module>.ts` | Méthodes `<module>.*` | **Le chantier du module** |
 | Pont interface | `src/core/contracts/bridge.ts` | `window.projectOs` : `invoke`, `on`, événements | Coordination |
-| Format d'espace | `src/backend/workspace/layout.ts` | Dossier, manifeste v1, base, `files/`, verrou | Coordination |
+| Format d'espace | `src/backend/workspace/layout.ts` | Dossier, manifeste v1, base, `files/`, verrou ; magasin réservé `files/.contents` (`CONTENTS_DIR`, C5, §9) | Coordination |
+| Capture, fichiers par empreinte, contenu partagé | `src/core/contracts/capture.ts`, `src/backend/modules/types.ts` (`ReplicationDeclaration`, `ModuleContext.files`) | Opération = appel de premier niveau ; règles de capture ; `FileRef` ; états du contenu partagé ; déclarations `stationEventKinds`, `sharedContent`, `managedFiles` (§9) | Coordination |
 | Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` (synchrone ou asynchrone, EC-25), `guardApi` (contrôle d'accès de tout appel d'API, appels imbriqués compris, 2026-09-28) | Coordination |
 | Coffre des secrets du poste | `src/backend/app/secrets.ts`, `ModuleContext.secrets` | `SecretStore` ; chaque module reçoit dans **son** contexte une vue limitée à ses clés `<module>/…` (`ctx.secrets`) ; le coffre complet n'est conservé ni exposé par l'application ; jamais en clair, jamais dans un espace | Coordination |
 | Précisions des capacités | `src/core/access/**` | Libellé, nature, portée des méthodes d'API ; catalogue déduit de `API_PARAM_SCHEMAS` ; règle par défaut (RC-03) | **Chantier K** (seul) |
@@ -355,3 +356,184 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-01 | `src/core/contracts/api/documents.ts` (chantier L, relance MC17 intégrée, moment C MC18 ; demande L-15) | Exports de Documents (`exportTemplateFile`, `exportView`, `exportPdf`, `exportProjectXml`) : paramètre facultatif `overwrite` (remplacement confirmé, R-41) et champ de résultat `replaced` | Additif pour la forme ; **plus strict** : dossier de destination absent refusé (il était créé) |
 | 2026-10-01 | `src/core/contracts/api/portfolio.ts` (coordination, L-13 (2), moment C MC18) | `portfolio.exportDependenciesVsdx` (`today`, `projectId` et `includeClosed` facultatifs comme `portfolio.dependencies`, `targetPath`, `overwrite` facultatif) → `{ path, size, sha256, replaced, nodes, edges }` : graphe des dépendances en diagramme Visio, règles R-41 ; aucune dépendance : `VALIDATION` | Additif |
 | 2026-10-02 | `src/backend/modules/types.ts`, `src/backend/workspace/call-context.ts`, `src/backend/workspace/session.ts`, `src/backend/api/dispatcher.ts` (coordination, EC-56, demande K-16) | `ReplayRequest.actorId` et `actorName` (facultatifs, ensemble, texte non blanc, ≤ 64 et ≤ 200) : auteur inscrit à l'historique à la place du compte de l'opération ; droits, colonnes d'auteur du contenu et capture inchangés ; `ReplayState.historyActor` ; posés seulement par `sync/service.ts` (contrôle statique `tests/unit/rejeu-auteur-reserve.test.ts`) ; revue `revues/2026-10-02-revue-EC56.md` | Additif : sans les champs, comportement inchangé |
+| 2026-10-02 | `src/backend/modules/types.ts`, `src/core/contracts/capture.ts`, `src/backend/workspace/layout.ts`, `src/core/contracts/api/index.ts`, `src/core/contracts/api/recordingShares.ts` (coordination : lot de contrat unique K-14 avec les contrats C5 ; revue `revues/2026-10-02-revue-ADR-K8-r4.md` et ses suites) | `ReplicationDeclaration` : `stationEventKinds`, `sharedContent` (`SharedContentDeclaration`), `managedFiles` (`ManagedFilesDeclaration`) ; `ModuleContext.files` **facultatif** (`FilesPort`, fourni par K à partir de C5) ; `FileRef`, `fileRefSchema`, `FILE_REF_PARAM`, `fileRefsOf`, `isFileRef`, `SHA256_HEX`, `SHARED_CONTENT_STATES`, `SHARED_COPY_STATES`, `SHARED_CONTENT_STATE_EFFECTS` ; `CONTENTS_DIR`, `CONTENTS_DIR_NAME`, `isReservedFilesEntry`, `isUnderContentsDir`, `workspacePaths().contents` ; clé `recordingShares` de l'API : squelette de 16 méthodes (10 captées, 6 lectures), constantes, enveloppe du contenu ; aucun gestionnaire (module `recordings`, M, ensuite). Règles, suites de K et de M et ordre : §9 | Additif (champs facultatifs, constantes et méthodes nouvelles) ; protocole `project-os-sync/1` inchangé, aucun schéma `sync*Schema` modifié ; migrations figées intactes ; méthodes sans gestionnaire : `UNSUPPORTED` avant tout contrôle (K14-15, K14-16) |
+
+## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
+
+Lot de contrat unique écrit par la coordination (suites de la revue `docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md`,
+qui font foi ; `docs/chantiers/controle/analyse-2026-09-30-decoupage-C4-C7.md` §3.3). Choix techniques réversibles
+(R-42) ; les points métier restent au propriétaire (question R-46, A à F) et, d'ici sa réponse, le choix prudent du
+relecteur s'applique. **Aucun code de partage** dans ce lot : contrats, constantes, squelette d'API et tests de contrat
+seulement (`tests/unit/contrat-k14.test.ts`, `tests/unit/contrat-c5.test.ts`).
+
+### 9.1 Règles communes
+
+1. **Aucun texte dans les paramètres d'une opération** : ni texte issu de l'enregistrement (transcription, citation),
+   ni titre de réunion. Les opérations `recordingShares.*` ne portent que des métadonnées (identifiants, dates, auteur,
+   empreinte, taille, règle de conservation ; seul texte libre admis : la justification de cette règle, saisie pour
+   R-31, bornée à 2 000 caractères). **Aucun titre de réunion** dans
+   les paramètres captés ni dans les lignes répliquées (K14-12, choix prudent d'ici R-46 D) : le titre voyage dans le
+   contenu, une enveloppe stricte (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux
+   seuls lecteurs et lue par `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte
+   reçu est montré en texte seul, jamais interprété. Garde-fou : test « aucun texte ni titre dans les paramètres
+   captés ».
+2. **Une seule règle d'identifiants** (K14-13) : les identifiants des lignes répliquées (partage, demande) sont créés
+   par le gestionnaire (`session.newEntityId()`) et imposés au rejeu par `createdIds` ; ni `shareId` dans `publish`
+   ni `grantId` dans `requestGrant` ; `publish` crée **une seule** ligne de `sharesTable`.
+3. **Un seul magasin** (C5 et ADR-K8, K14-3) : au point, `managedFiles` et `sharedContent` passent par le même magasin
+   et le même canal (`/v1/contents/<sha256>?projectId=`, clé (empreinte, projet)). Un couple n'est retiré du point que
+   si **aucune** ligne `active` d'un `sharesTable` ni **aucune** ligne d'une table `managedFiles` ne le désigne (sans
+   `projectColumn` : la référence vaut pour tout projet) ; le balayage du point ne vise que les contenus désignés par
+   une déclaration ; `PRAGMA user_version` posé avant tout changement de schéma du magasin. Sur le poste, un fichier
+   géré a son contenu dans `CONTENTS_DIR` ; un contenu partagé n'y est **jamais** rangé (`contentTable`, propre au
+   poste, hors de l'état initial).
+4. **Écrivains de `contentTable`** (K14-7) : lignes `published` écrites par M dans la transaction de `publish`,
+   supprimées par M (arrêt, purge, conservation de l'origine), jamais modifiées par K (état du dépôt tenu par K hors de
+   cette table) ; lignes `received` écrites, changées et supprimées par K seul ; chacun lit l'autre direction.
+5. **File = appel de premier niveau** (K14-8) : M écrit la file (`outboxTable` : ajout dans la transaction de
+   l'écriture locale, retrait de l'élément dans la transaction de l'appel qui l'exécute) ; K l'exécute : chaque
+   élément est un appel de premier niveau par le dispatcher (schémas, contrôle d'accès, capture), hors de toute
+   opération en cours, sous le compte titulaire du jeton (sinon gardé et présenté) ; méthode hors `outboxMethods`, refus
+   ou erreur : gardé et présenté, jamais envoyé ni perdu. Moyen existant, vérifié par test : depuis un gestionnaire de
+   `sync`, `session.outsideOperation(() => ctx.app.call(…))` ouvre une opération de premier niveau captée, distincte
+   (un appel simplement imbriqué appartiendrait à l'opération du poste, non captée). Méthodes « file seulement »
+   (`flagConsentWithdrawn`, `retire`) : à l'origine, le gestionnaire exige l'élément de file correspondant, sinon
+   `FORBIDDEN`, cause `queue_only`. Le module n'écrit jamais une table répliquée hors d'un appel.
+6. **Lecture de l'état** (K14-1) : le poste lit d'abord l'état de la ligne répliquée, reçue avant tout `HEAD` du même
+   cycle ; le point répond `410` (`share_stopped`, `share_purged`) d'après `sharesTable`, après la décision de lecture
+   (non-lecteur : `404`) ; un `404` ne retire une copie détenue que si la ligne est encore `active` et que le compte ne
+   lit plus le projet d'après l'état d'accès répliqué du poste (sinon : « contenu absent du point », copie gardée,
+   signalée, nouveau dépôt demandé à l'origine) ; un `404` sur une copie `pending` est un nouvel essai, sans annonce.
+   Effets de chaque état : `SHARED_CONTENT_STATE_EFFECTS` (`active` : servi ; `stopped`, `consent_withdrawn` : retiré du
+   point, copies gardées et signalées ; `purged`, `retired` : retiré, copies supprimées partout).
+7. **Retrait d'accord** (K14-9, choix prudent d'ici R-46 B) : `flagConsentWithdrawn` est rangé dans `methods.stop`
+   (contenu retiré du point, copies signalées « accord retiré », suppression partout proposée à l'auteur).
+8. **Historique propre au poste : dérogation en ajout seul** (ADK9-5 retenu) : `stationEventKinds` (genres
+   `events.entity_kind`, jamais des actions) ; lignes retirées de la seule **copie** de l'état initial et de l'espace
+   rejoint après `sync.join`, déclencheurs levés puis recréés dans la même transaction de cette copie ; l'historique
+   reste en ajout seul partout ailleurs, celui du poste d'origine n'est jamais modifié ; nombre et plage des numéros
+   retirés gardés sans contenu, lus par le contrôle d'intégrité (« lignes propres au poste d'origine retirées (R-35,
+   Q3) » au lieu d'une lacune). Ils ne vont jamais dans une table répliquée (`workspace_meta` l'est : la concordance
+   du poste d'origine différerait).
+9. **Fichiers par empreinte** (C5) : une méthode qui porte un `FileRef` de premier niveau (`FILE_REF_PARAM` :
+   `fileRef`, `fileRefs`, `…FileRef`, `…FileRefs`) reste capturable (ni chemin local ni octets ; vérifié sur le
+   dispatcher réel) ; jamais de référence imbriquée ni sous un autre nom (garde-fou statique sur tous les contrats) ;
+   tout contrat emploie `fileRefSchema`. `sync` garantit la présence du contenu au point avant d'y faire accepter
+   l'opération et sur le poste avant le rejeu, sinon `retry`. `CONTENTS_DIR` (`files/.contents`) est réservé : jamais
+   dans `stationFileDirs` (comparaison sans la casse, `isReservedFilesEntry`), jamais désigné par `managedFiles` ni par
+   `materialize`.
+10. **`ModuleContext.files` facultatif** (choix réversible de la coordination) : le contexte est construit par
+    `src/backend/app/backend-app.ts`, hors de ce lot ; le champ deviendra obligatoire quand K fournira le magasin.
+    Aucune implémentation factice : vérifié absent de tout contexte de module.
+11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
+    (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
+    gestionnaire, le dispatcher répond `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel
+    comme en équipe, sans rien écrire (vérifié). Aucun module backend `recordingShares` n'est pré-câblé : les
+    gestionnaires seront enregistrés par le module `recordings` (ADK9-3), qui reste capté pour `recordingShares.*`
+    malgré son motif `recordings.*` (vérifié sur le dispatcher). Conséquence connue : le balayage des droits de Q
+    (`tests/qualite/droits-balayage.spec.ts`, hors `verify`, non lancé ici) classera ces méthodes « autre
+    (UNSUPPORTED) » jusqu'aux gestionnaires de M.
+
+### 9.2 Compatibilité (K14-15)
+
+Protocole `project-os-sync/1` gardé : aucun schéma `sync*Schema` de `src/core/sync/protocol.ts` modifié (le lot n'en
+importe que `SHARED_CONTENT_MAX_BYTES`). Un poste ancien qui reçoit une opération `recordingShares.*` la présente
+comme un échec reçu (« Opération inconnue ») ; un point ancien refuse `publish`, refus présenté à l'auteur. Les
+en-têtes `x-pos-error` et le champ `reason` de K seront des ajouts. Migrations figées non touchées. Hypothèse déjà
+écrite : postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KINDS` après C5.
+
+### 9.3 Ce que K fait ensuite (fichiers de K ; d'abord un commit de contrat seul)
+
+1. **Commit de contrat seul**, intégré vite :
+   - `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` + `share_stopped`, `share_purged` (410) ; en-tête
+     `x-pos-error` sur toute erreur des routes de contenus, `HEAD` compris (K14-2) ; `reason: 'token_refused' |
+     'account_disabled'` (champ et en-tête) ajouté au code `forbidden`, sans le changer ; ligne « 429 → inchangée, essai
+     plus tard » ; nombre de remises (`x-pos-deliveries` sur `HEAD` pour le déposant ou un administrateur, ou
+     `GET /v1/contents/<sha256>/deliveries`) ; routes C5 décrites ; `SyncStatus.pointIdKnown` (C7 (d)) ;
+   - `src/core/contracts/api/sync.ts` : `sync.contentDeliveries { sha256, projectId } → { deliveries: number | null,
+     present: boolean }` ;
+   - `src/core/contracts/api/access.ts` : `access.projectReaderCount { projectId } → { count }` (calcul local sur
+     l'état d'accès répliqué) ;
+   - `src/core/access/catalog.ts` : précisions des 16 méthodes `recordingShares.*` (§9.5).
+2. **Code générique**, testé avec un module de test qui déclare `sharedContent`, `managedFiles` et
+   `stationEventKinds` (comme la relance LK3) :
+   - point : `410` lus dans `sharesTable` après la décision de lecture ; retrait au rejeu de `stop` et `purge` par
+     compte des références (§9.1, 3) ; balayage limité ; `PRAGMA user_version` du magasin ;
+   - poste : lecture générique de `sharedContent` ; dépôt des lignes `published` ; réception et lignes `received` ;
+     `HEAD` par copie selon §9.1, 6 (arrêt des `HEAD` du cycle au premier jeton refusé) ; exécution de la file
+     (§9.1, 5) ; `stationEventKinds` dans `src/backend/modules/sync/station.ts`, avec le nombre et la plage des numéros
+     retirés (emplacement à fixer avec la coordination, jamais une table répliquée) ; refus de `CONTENTS_DIR` dans
+     `stationFileDirs` (`isReservedFilesEntry`) dans `stationDataOf` ou `removeStationData` ;
+   - C5 : magasin de l'espace et implémentation de `FilesPort` (fichiers nouveaux à attribuer à K, par exemple
+     `src/backend/content-store/**`), dépôt et lecture par empreinte avant l'envoi et avant le rejeu ; la coordination
+     branche ensuite `ModuleContext.files` dans `backend-app.ts` et le rend obligatoire ;
+   - les cinq chemins de K14-10 au tableau (f), avec leurs tests ; sortie d'équipe : copies retirées, dit avant la
+     confirmation (choix prudent d'ici R-46 C, écran C7 (e)) ; sauvegardes du point : limite écrite et montrée (R-46 F) ;
+   - écran du point : annonces ;
+   - fiche de K : point (b)7 remplacé par un renvoi à ce lot ; K-14 « révision 4, alignée, lot publié » (K14-14).
+3. **Tests** : liste (i) de l'ADR-K8, tests de K14-1 (`stop` puis `HEAD` avant et après la réception ; nouveau partage
+   du même texte) et de K14-3 (deux partages de la même empreinte ; fichier de C5 de même empreinte) ; e2e sur deux
+   postes avec un vrai processus de point (outil de Q, R-42).
+
+### 9.4 Ce que M fait ensuite (fichiers de M)
+
+1. **Étape 0, en cours** (LIV-20261002-1000-M) : citation dans `recording_excerpts` dans tous les modes ;
+   `created_by_account_id` ; migration `recordings.0003_*`.
+2. **Contrat** `src/core/contracts/api/recordingShares.ts` : cédé à M (fiche de M à compléter par la coordination) ;
+   formes de résultat de départ, extensions additives ; `publishProposals` (EC-54) dans un second ajout, additif, sans
+   identifiant de proposition en paramètre (K14-13).
+3. **Migrations** `recordings.0004_*` (0001 et 0002 figées intactes) : tables répliquées `recording_shares` (colonnes
+   imposées de `sharesTable`, sans texte ni titre), `recording_share_authorizations`, `recording_share_grants`, sans clé
+   étrangère vers une table propre au poste ; tables propres au poste `recording_share_contents` et
+   `recording_share_outbox` (colonnes imposées).
+4. **Déclaration** (`src/backend/modules/recordings/index.ts`) : tables ci-dessus ; `uncapturedMethods :
+   ['recordings.*', …RECORDING_SHARE_READ_METHODS]` ; `sharedContent : { sharesTable: 'recording_shares', methods: {
+   publish: ['recordingShares.publish'], stop: ['recordingShares.stop', 'recordingShares.stopAsManager',
+   'recordingShares.flagConsentWithdrawn'], purge: ['recordingShares.purge', 'recordingShares.purgeAsManager',
+   'recordingShares.retire'] }, contentTable: 'recording_share_contents', outboxTable: 'recording_share_outbox',
+   outboxMethods: ['recordingShares.flagConsentWithdrawn', 'recordingShares.purge', 'recordingShares.retire'] }` ;
+   `stationEventKinds` : genres des enregistrements (ADK9-5 en relève cinq : `recording`, `recording_consent`,
+   `recording_transcript`, `recording_retention`, `recording_capture` ; liste exacte établie par M). Le test de
+   contrat vérifie la déclaration dès qu'elle existe (tables, colonnes imposées, méthodes captées, `shareId`).
+5. **Gestionnaires** `recordingShares.*`, enregistrés par le module `recordings` : contrôles de la table §9.5 ; au rejeu,
+   aucune table propre au poste ; « file seulement » (§9.1, 5) ; échéance de `retire` sur l'horloge réelle du point,
+   jamais `session.now()` (qui rend l'heure de l'opération pendant un rejeu) ; cible d'accès de `shareId` et `grantId`
+   par `resolveAccessTarget` (projet de la ligne).
+6. **Conservation portée, retrait d'accord, écrans** (`src/renderer/features/recordings/**`) : masquage MC24 ; avant de
+   partager : notice, profil et adresse du point, lecteurs (`access.projectReaderCount`), taille et borne, conservation,
+   limites ; remises (`sync.contentDeliveries`) ; copie reçue en lecture seule, ni envoi à un assistant ni export
+   (d'ici R-46 A).
+7. **Fiche de M** : borne lue dans `SHARED_CONTENT_MAX_BYTES` (K14-11) ; `meetingTitle` retiré de `requestGrant` et de
+   `publish` ; `shareId` retiré de `publish` ; `textSha256` remplacé par `contentSha256` (empreinte de l'enveloppe) ;
+   liste des précisions d'accès (§9.5) confirmée à K.
+
+### 9.5 Précisions d'accès demandées à K (liste de M, revue K-14)
+
+| Méthode | Nature et portée | Contrôles du gestionnaire (M) |
+|---|---|---|
+| `setAuthorization`, `decideGrant`, `stopAsManager`, `purgeAsManager` | administration de l'espace | — |
+| `requestGrant`, `publish`, `stop`, `purge` | écriture sur le projet | auteur (origine : `created_by_account_id` ; rejeu : compte de l'opération) |
+| `flagConsentWithdrawn` | file seulement ; forme au catalogue au choix de K | auteur de la ligne (= compte de l'opération) |
+| `retire` | file seulement ; forme au catalogue au choix de K | tout compte, échéance atteinte à l'heure du point |
+| `authorization` | lecture, espace, `anyScope` | — |
+| `grants` | lecture | responsable : toutes ; sinon les siennes |
+| `list`, `received` | lecture du projet, par ligne | masquage MC24 (`list`) ; copies du compte choisi (`received`) |
+| `content` | lecture du projet | copie `held` seulement |
+| `preview` | écriture sur le projet | auteur |
+
+### 9.6 Ordre de travail sans chevauchement
+
+0. M, étape 0 (en cours).
+1. Coordination : ce lot ; vérification ciblée par un relecteur indépendant ; intégration après celle d'EC-56 (même
+   fichier `src/backend/modules/types.ts`) ; cession de `recordingShares.ts` à M ; plus tard : branchement de
+   `ModuleContext.files`, message du contrôle d'intégrité pour `stationEventKinds` (`src/backend/modules/backup/audit.ts`),
+   retrait des citations anciennes de `proposals.source_excerpt` de la copie de l'état initial (K14-5 (3)).
+2. K : commit de contrat seul (§9.3, 1), intégré vite.
+3. En parallèle : K, code générique avec un module de test ; M, tables, gestionnaires, écrans. Aucun fichier commun.
+4. Assemblage : tests d'intégration de K avec la vraie déclaration de M ; e2e sur deux postes avec un vrai point ;
+   `npm run verify`, `npm run lint:overlaps`, `migrations-frozen`.
+
+Points ouverts : R-46 A à F (propriétaire) ; emplacement du nombre et de la plage des numéros retirés (K et
+coordination) ; fichier de l'espace hors projet au magasin du point (`projectColumn` absent, C5) ; échéance de `retire`
+rejouée par un poste dont l'horloge retarde sur celle du point (K et M) ; élément de file devenu sans objet (partage
+déjà dans l'état visé : présenté, puis retiré par M, règle à écrire).
