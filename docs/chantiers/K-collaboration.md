@@ -422,9 +422,11 @@ des responsables, en lecture seule.
 
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
-- Statut : **option (b) appliquée par K** (R-42) : le contrôle des chevauchements (14:26:57Z) a signalé le fichier
-  « hors attribution » (bloquant) ; test déplacé sous `tests/unit/sync-point-move-leave.test.ts` (même environnement
-  `node`). Option (a) toujours possible si la coordination l'attribue.
+- Statut : **en attente d'une réponse — obstacle** : le contrôle des chevauchements (14:26:57Z) signale le fichier
+  « hors attribution » (**bloquant**). L'option (b) est impossible : sous `tests/unit`, le fichier est vérifié par la
+  configuration TypeScript du nœud (sans types DOM) et `npm run typecheck` échoue (essai `0d6e2b3`, 14:27:55Z) ; il
+  doit rester sous `tests/unit-web` (configuration web). Test remis à sa place ; **option (a) demandée** : attribuer
+  `tests/unit-web/sync*` à K. Le constat reste dans l'historique de la branche (aucune réécriture) jusqu'à la décision.
 - Répondant attendu : coordination (registre des responsabilités, fichiers attribués à K)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1330-K — 2026-10-02
@@ -4269,4 +4271,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
   (`aggregateNameStatus` : statut `D`) ; il disparaît à l'intégration de `b9aaf28` (base déplacée). Le contenu de la
   branche ne contient plus ce fichier ; aucune réécriture d'historique (interdite). **Demande à la coordination**
   (K-19) : attribuer `tests/unit-web/sync*` à K (option (a)), ou constater le retrait à l'intégration.
+- **Correction (suite)** : le déplacement sous `tests/unit` fait échouer `npm run typecheck` (`verify` sur `0d6e2b3`,
+  14:27:55Z → 14:28:02Z, **exit 1** : types DOM absents de la configuration du nœud pour `PointMoveLeave.tsx` et
+  `ui.tsx` importés par le test). Test remis sous `tests/unit-web/` ; K-19 : option (a) demandée (obstacle écrit).
 
