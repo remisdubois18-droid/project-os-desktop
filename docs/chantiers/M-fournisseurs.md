@@ -2239,6 +2239,9 @@ compte réel, R-26) :
 ### 2026-10-02T01:21Z — moment C MC27
 - **LIV-20261002-0119-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `b4ddbcc`.
 
+### 2026-10-02T02:19Z — moment C MC28
+- **LIV-20261002-0217-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6e3e7a9`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2564,11 +2567,24 @@ compte réel, R-26) :
   inactives et `close()` les ferme toutes. Aucun code applicatif modifié. **Preuve** (`tests/integration/providers-keepalive.test.ts`) :
   deux appels `POST /chat/completions` (non idempotents, comme une requête d'assistant) séparés par **6 s de boucle
   d'événements bloquée** : **avant** la correction, échec reproduit deux fois sur deux (« fetch failed », cause
-  « read ECONNRESET » ; avec un blocage de 5,05 s ou 5,5 s, ou un `GET`, pas d'échec : le client relance d'office un
-  `GET`) ; **après**, réussite trois fois sur trois. Les 9 fichiers de tests qui emploient le serveur simulé : 154
-  tests réussis.
+  « read ECONNRESET » ; avec un blocage de 5,05 s ou 5,5 s sur un seul tour, pas d'échec) ; **après**, réussite trois
+  fois sur trois. Corrigé par MC28-M-1 : l'échec dépend du nombre de réutilisations de la connexion, pas de la méthode
+  — sans le correctif, un `GET` échoue aussi au second tour (revue MC28) ; mon essai `GET` sur un seul tour ne pouvait
+  pas le montrer. Corrigé par MC28-M-2 : **8** fichiers vitest emploient le serveur simulé (nouvel essai compris) ;
+  avec `providers-loopback.test.ts`, qui ne l'emploie pas, la commande lancée comptait 9 fichiers et 154 tests.
 
 - **Vérifié** : `npm run verify` (01:25Z → 01:34Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 422 tests réussis**, 34
   ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (01:34Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Relance du 2026-10-02 nuit (LIV-20261002-0217-M, moment C MC28) — compte rendu
+
+- **MC28-M-1** et **MC28-M-2** : phrases du compte rendu MC27 corrigées ci-dessus (le `GET` échoue aussi sans le
+  correctif, au second tour ; 8 fichiers emploient le serveur simulé, le neuvième de ma commande était
+  `providers-loopback.test.ts`). **MC28-M-3** (essai de 12 s) : accepté par la coordination. Aucun code modifié.
+
+- **Vérifié** : `npm run verify` (02:19Z → 02:27Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 422 tests réussis**, 34
+  ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (02:27Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
