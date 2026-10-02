@@ -4515,3 +4515,39 @@ lignes de fichier géré sont écrites directement dans l'espace du point (aucun
 avant C5). **Reste** (tranches suivantes) : poste (dépôt des lignes `published` d'un partage `active` seulement —
 règle 2 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3), `stationEventKinds`, `CONTENTS_DIR`, magasin
 C5 et `FilesPort`, cinq chemins de K14-10, annonces, MC32-K-3, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:17Z — Compte rendu : code générique K-14, tranche B (données propres au poste ; §9.1 points 3, 8, 9)
+
+**Fait** (commits `46eafe6`, `16127c7`) :
+- `src/backend/modules/sync/station.ts` : à la préparation d'une **copie** (état initial du point : contexte
+  `initial-state` ; espace rejoint après `sync.join` : contexte `join`), lignes d'`events` des genres
+  `stationEventKinds` de tous les modules retirées ; déclencheur `events_no_delete` levé puis recréé à l'identique
+  dans la même transaction ; nombre et plages (suites de lignes retirées qu'aucune ligne gardée n'interrompt) écrits
+  sans contenu dans `sync_station_event_ranges` (cumulative : le relevé du point part avec l'espace rejoint) ;
+  historique du poste d'origine jamais modifié. `CONTENTS_DIR` refusé dans `stationFileDirs` (`isReservedFilesEntry` :
+  sans la casse, alias de Windows) — le retrait n'a pas lieu, état initial non chargé. Magasin des contenus de la
+  copie : seuls les fichiers nommés par une empreinte désignée par une ligne `managedFiles` restent ; tout autre
+  élément est retiré de la copie (K14L-13). Organisation du magasin choisie par K (contenu à
+  `files/.contents/<sha256>`, à plat ; choix réversible, à revoir avec le magasin C5).
+- `isStationHistory` (actions propres au poste **et** genres déclarés), employé dans `sync/service.ts` (écritures
+  après l'état du point, à l'inscription) et `sync-server/authority.ts` (dernier événement de contenu du point) (K14L-16).
+- Effet sur l'assemblage : la déclaration réelle de M (`RECORDINGS_STATION_EVENT_KINDS`) est désormais appliquée à
+  l'état initial et à la jonction.
+
+**Vérifié** :
+- `tests/integration/sync-historique-poste.test.ts` (nouveau, module de test `temoin`) : deux plages séparées par une
+  ligne de contenu ; déclencheur recréé (suppression refusée `IMMUTABLE`) ; origine intacte ; inscription concordante
+  avec une ligne de ce genre écrite après l'archive ; jonction : ligne du point retirée de la copie, relevé cumulé
+  (`initial-state` puis `join`) ; inscription refusée : lignes de ce genre ni comptées ni prises pour le dernier
+  événement du point ; aucune plage sans ligne ; `CONTENTS_DIR` sous quatre graphies refusé, aucun espace créé ;
+  magasin de la copie nettoyé, origine intacte.
+- Mutations (`mut-station.py`, worktree jetable de `16127c7`, 17:05:42Z → 17:06:48Z) : **10/10 détectées** (B9, non
+  détectée au premier passage sur `46eafe6` à 17:05:04Z, a demandé le test de l'inscription refusée).
+- `check-overlaps --chantier K` (17:06:54Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:06:58Z → 17:16:46Z) : **exit 0** ; vitest 243 fichiers réussis, 1
+  ignoré ; 2586 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : l'appel par `src/backend/modules/backup/audit.ts` (coordination) de `retiredStationEventRanges` n'est pas
+de K ; non vérifié ici. **Reste** : tranche C (poste : dépôt `published`+`active` seulement — règle 2 —, réception,
+`HEAD` par copie, exécuteur de file avec MC33-K-3 et MC32-K-3), magasin C5 et `FilesPort`, cinq chemins de K14-10,
+annonces, MC32-M-7, mention « (C4, C5) ».
