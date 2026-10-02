@@ -3559,7 +3559,8 @@ UC couverts : UC-42 (C7 (d), (e) ; réalignement C4).
   d’écriture) »` ; jamais repris d'une opération reçue. (c) `accountName` : texte actuel gardé.
 - (b) **Compte emprunté** (revue EC56-1) : lu au journal de réception — nouvelle table `sync_received_entities`
   (migration `sync.0007_received_entities` : objets touchés par chaque opération reçue du point, et son compte), remplie
-  dans la transaction du rejeu de réception ; dernière opération reçue d'un autre compte sur l'objet. Un réalignement
+  dans la transaction du rejeu de réception, **propre au poste** (`stationTables` du module `sync`, comme
+  `sync_received`) ; dernière opération reçue d'un autre compte sur l'objet. Un réalignement
   n'est jamais une opération reçue : il n'est donc jamais retenu ; aucune reconnaissance par `actor_name`.
 - (d) Tests (`sync-conflicts.test.ts`) : E15 (`actor_id` = arbitre) ; **E15d** (deux arbitres sans droit, Zoé puis
   Max, même poste, même objet : les deux réalignent, chacun auteur) ; trace d'un refus pendant le réalignement

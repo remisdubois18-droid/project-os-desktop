@@ -467,5 +467,5 @@ export const syncModule: BackendModule = {
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
    * poste, D3-2).
    */
-  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'] },
+  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_received_entities', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'] },
 };
