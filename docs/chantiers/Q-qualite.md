@@ -415,3 +415,14 @@
   dossier compris ; commentaire seul, aucun changement de comportement). Avant poussée : `npm run verify` vert sur
   `b4ddbcc8` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 421 tests unitaires et d'intégration
   réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T02:19Z : **LIV-20261002-0217-Q reçu** (revue MC28-Q : levée). Assemblage `6e3e7a9b` fusionné.
+- 2026-10-02T02:46Z : passage 22 (compte rendu écrit à cette heure) : MC28-Q-1 (`arbitrerTout` reçoit le nombre de conflits ouverts
+  lu par l'API et attend que l'écran affiche ce nombre de cartes avant de compter ; `QA-07 garde` vérifie d'abord le
+  refus sur B et un seul conflit ouvert, puis que l'écran en arbitre exactement 1). Essai répété sur `6e3e7a9b` : parcours
+  à deux postes avec trousseau 5 fois de suite (02:20Z à 02:24Z), « 13 passed » à chaque fois, sortie 0 ; puis
+  `-g "QA-07 garde" --repeat-each=10` : « 10 passed (46.3s) ». MC28-Q-2 (facultatif, fait) : le lanceur écrit au départ,
+  sur la sortie d'erreur, « Passage : groupe <numéro>, dossier <chemin> » et le remède d'un arrêt forcé. Suite Q
+  complète avec trousseau : « 31 passed (2.4m) » dont 1 échec attendu (QA-04), sortie 0 ; aucun `/tmp/pos-q-*` restant.
+  Avant poussée (02:28Z à 02:38Z) : `npm run verify` vert sur `6e3e7a9b` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
