@@ -4281,3 +4281,5 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
   **exit 0** ; vitest 233 fichiers réussis, 1 ignoré ; 2534 tests réussis, 34 ignorés ; Playwright 97 réussis.
   Poussée malgré ce bloquant : il est dans l'historique déjà poussé (partie 2) et ne peut être levé que par la
   coordination (K-19) ; les corrections MC32 doivent lui parvenir.
+
+### 2026-10-02T15:32Z — LIV-20261002-1530-K reçu (lu à 15:32Z ; MC33 levée, travail jusqu’à f8b627d intégré ; K-19 option (a) retenue ; relance : épinglage du certificat du point (O-3) avant le code générique K-14, mineurs MC33-K-1, K-2, K-4, puis code générique avec MC33-K-3 ; assemblage 1f3c2ca fusionné)
