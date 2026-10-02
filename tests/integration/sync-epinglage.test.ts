@@ -12,7 +12,7 @@
  * Exige `sh` et OpenSSL ≥ 1.1.1 (sautés sinon, dit au lancement).
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -22,6 +22,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { certificateSha256 } from '../../src/backend/point-admin/certificate';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { CERTIFICATE_SHA256_INVALID_MESSAGE } from '../../src/core/sync';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -90,7 +91,45 @@ async function world() {
   return { a, camille, authority };
 }
 
+/**
+ * Chaîne réelle racine → intermédiaire → feuille (`openssl`) : le point présente la feuille et l'intermédiaire ; seule
+ * l'empreinte de la **feuille** est acceptée (revue MC35-K-E2 : jamais celle de l'émetteur).
+ */
+function chain(): { cert: string; key: string; leafSha: string; interSha: string; rootSha: string } {
+  const dir = join(env.root, 'chaine');
+  mkdirSync(dir, { recursive: true });
+  const f = (n: string) => join(dir, n);
+  const run = (args: string[]) => execFileSync('openssl', args, { stdio: 'ignore', cwd: dir });
+  const ec = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes'];
+  writeFileSync(f('ca.ext'), 'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n');
+  writeFileSync(f('feuille.ext'), 'basicConstraints=critical,CA:FALSE\nsubjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n');
+  run(['req', '-x509', ...ec, '-keyout', f('racine.key'), '-out', f('racine.crt'), '-subj', '/CN=Racine essai', '-days', '30', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign']);
+  run(['req', ...ec, '-keyout', f('inter.key'), '-out', f('inter.csr'), '-subj', '/CN=Intermediaire essai']);
+  run(['x509', '-req', '-in', f('inter.csr'), '-CA', f('racine.crt'), '-CAkey', f('racine.key'), '-CAcreateserial', '-out', f('inter.crt'), '-days', '30', '-extfile', f('ca.ext')]);
+  run(['req', ...ec, '-keyout', f('feuille.key'), '-out', f('feuille.csr'), '-subj', '/CN=127.0.0.1']);
+  run(['x509', '-req', '-in', f('feuille.csr'), '-CA', f('inter.crt'), '-CAkey', f('inter.key'), '-CAcreateserial', '-out', f('feuille.crt'), '-days', '30', '-extfile', f('feuille.ext')]);
+  const leaf = readFileSync(f('feuille.crt'), 'utf8');
+  const inter = readFileSync(f('inter.crt'), 'utf8');
+  return { cert: leaf + inter, key: readFileSync(f('feuille.key'), 'utf8'), leafSha: certificateSha256(leaf), interSha: certificateSha256(inter), rootSha: certificateSha256(readFileSync(f('racine.crt'), 'utf8')) };
+}
+
 describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné)', () => {
+  it('chaîne feuille + intermédiaire : empreintes de l’intermédiaire et de la racine refusées sans requête ; celle de la feuille acceptée', async () => {
+    const w = await world();
+    const c = chain();
+    expect(new Set([c.leafSha, c.interSha, c.rootSha]).size).toBe(3);
+    const point = await httpsPoint(w.authority, c);
+    for (const sha of [c.interSha, c.rootSha]) {
+      await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: sha });
+      await expect(w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/empreinte épinglée/) });
+      expect(point.seen).toMatchObject({ requests: 0, withToken: 0 });
+    }
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: c.leafSha });
+    const token = (await w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).token;
+    await w.a.call('sync.setToken', { token });
+    expect((await w.a.call('sync.test')).ok).toBe(true);
+  });
+
   it('bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel', async () => {
     const w = await world();
     const c1 = certificate('un');
@@ -104,6 +143,17 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
       message: expect.stringMatching(/n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé\. Rien n’a été envoyé/),
     });
     // Aucune requête HTTP n'a suivi la poignée de main (le poste ferme la connexion dès l'empreinte lue).
+    expect(point.seen).toMatchObject({ requests: 0, withToken: 0 });
+    // « Tester la connexion » dit l'empreinte différente, jamais « Serveur injoignable » (revue MC35-K-E1).
+    await w.a.call('sync.setToken', { token: 'jeton-factice-pour-l-essai-0123456789' });
+    const tested = await w.a.call('sync.test');
+    expect(tested).toMatchObject({ ok: false, message: expect.stringMatching(/n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé/) });
+    expect(tested.message).not.toMatch(/injoignable/i);
+    // Empreinte différente au **dernier** octet seulement : refus, aucune requête (comparaison entière, MC35-K-E2).
+    const lastByte = c1.sha.slice(0, 62) + (c1.sha.endsWith('00') ? '01' : '00');
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: lastByte });
+    expect((await w.a.call('sync.test')).message).toMatch(/empreinte épinglée/);
+    await expect(w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(point.seen).toMatchObject({ requests: 0, withToken: 0 });
 
     // Sans empreinte (adresse oubliée puis configurée sans) : validation habituelle, certificat autosigné refusé.
@@ -134,6 +184,37 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     expect((await w.a.call('sync.status')).point!.certificateSha256).toBe(c1.sha);
     // Une empreinte sur une adresse sans HTTPS est refusée.
     await expect(w.a.call('sync.configure', { url: 'http://127.0.0.1:9', profile: 'poste', certificateSha256: c1.sha })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('saisie normalisée (sortie d’OpenSSL), refus au message exact ; retrait sans oublier l’adresse ; empreinte héritée vers http (MC35-K-E5, E8)', async () => {
+    const w = await world();
+    const c1 = certificate('un');
+    const point = await httpsPoint(w.authority, c1);
+    const openssl = `sha256 Fingerprint=${c1.sha.toUpperCase().match(/.{2}/g)!.join(':')}\n`;
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: openssl });
+    expect((await w.a.call('sync.status')).point!.certificateSha256).toBe(c1.sha);
+    for (const bad of ['pas une empreinte', c1.sha.slice(0, 63)]) {
+      const err = await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: bad }).then(() => null, (e: unknown) => e as { code: string; message: string });
+      expect(err).toMatchObject({ code: 'VALIDATION', message: CERTIFICATE_SHA256_INVALID_MESSAGE });
+    }
+    expect((await w.a.call('sync.status')).point!.certificateSha256).toBe(c1.sha);
+    const token = (await w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).token;
+    await w.a.call('sync.setToken', { token });
+    await w.a.call('sync.register');
+    const node = (await w.a.call('sync.node')).node;
+    // Empreinte héritée vers une adresse sans HTTPS : message propre au cas hérité (rien n'est changé).
+    await expect(w.a.call('sync.movePoint', { url: 'http://127.0.0.1:9' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/épinglée pour l’adresse actuelle .* retirez l’empreinte/) });
+    // Retrait explicite (`null`) : adresse, jeton et nœud gardés ; le certificat autosigné est alors refusé (validation habituelle).
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: null });
+    const st = await w.a.call('sync.status');
+    expect(st.point).toMatchObject({ url: point.url, certificateSha256: null });
+    expect(st.token).toBe('ok');
+    expect(await w.a.call('sync.node')).toMatchObject({ state: 'registered', node });
+    expect((await w.a.call('sync.test')).ok).toBe(false);
+    // Nouvelle empreinte sans oublier l'adresse : même nœud, synchronisation de nouveau possible.
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: c1.sha });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect((await w.a.call('sync.node')).node).toBe(node);
   });
 
   it('déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée', async () => {

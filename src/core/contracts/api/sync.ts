@@ -211,13 +211,18 @@ export const syncParams = {
     url: z.string().trim().min(1).max(500),
     profile: z.enum(SYNC_HOSTING_PROFILES),
     /**
-     * Empreinte SHA-256 du certificat du point (64 caractères hexadécimaux), pour un certificat autosigné ou d'une
-     * autorité interne (C6 (d), sans achat, R-39). Épinglage (O-3, UC42.epinglage-point) : le poste n'accepte le
-     * certificat du point que si l'empreinte SHA-256 du certificat feuille présenté égale celle-ci (comparaison à temps
-     * constant ; ni autorité ni nom d'hôte exigés), avant tout envoi du jeton ; gardée avec l'adresse. Absente : celle
-     * déjà épinglée pour la même origine est conservée ; aucune pour une autre origine (validation habituelle).
+     * Empreinte SHA-256 du certificat du point, pour un certificat autosigné ou d'une autorité interne (C6 (d), sans
+     * achat, R-39). Saisie normalisée par `normalizeCertificateSha256` (`src/core/sync/fingerprint.ts`, revue MC35-K-E5 :
+     * 64 hexadécimaux, avec ou sans deux-points ni espaces, sortie d'OpenSSL admise ; sinon `VALIDATION` avec
+     * `CERTIFICATE_SHA256_INVALID_MESSAGE`). Épinglage (O-3, UC42.epinglage-point) : le poste n'accepte le certificat du
+     * point que si l'empreinte SHA-256 du certificat **feuille** présenté égale celle-ci (comparaison à temps constant ;
+     * ni autorité, ni nom d'hôte, ni dates de validité contrôlés — revue MC35-K-E4 : un certificat expiré de bonne
+     * empreinte est accepté ; au renouvellement, l'empreinte change et se saisit de nouveau sur chaque poste), avant tout
+     * envoi du jeton ; gardée avec l'adresse. Absente : celle déjà épinglée pour la même origine est conservée ; aucune
+     * pour une autre origine (validation habituelle). `null` : épinglage retiré, adresse, jeton et nœud gardés (revue
+     * MC35-K-E8).
      */
-    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    certificateSha256: z.string().max(300).nullable().optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,
@@ -249,21 +254,25 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
-    /** Empreinte du certificat du point (voir `sync.configure`). */
-    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    /** Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). */
+    certificateSha256: z.string().max(300).optional(),
   }),
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
    * envoi) ; jeton et nœud reliés de nouveau, sans réinscription. Identité différente : refus (rejoindre de nouveau).
-   * Limite (revue MC11-K-5) : l'identité du point est publique (`/v1/identity`, sans jeton) ; elle protège d'une erreur
-   * d'adresse, **pas** d'un serveur hostile qui la recopierait. La garde reste l'administrateur qui saisit l'adresse,
-   * puis TLS ; une preuve d'identité (certificat épinglé ou signature) n'est pas livrée.
+   * Limite (revue MC11-K-5) : l'identité du point est publique (`/v1/identity`, sans jeton) ; **sans empreinte
+   * épinglée**, elle protège d'une erreur d'adresse, pas d'un serveur hostile qui la recopierait (la garde reste
+   * l'administrateur qui saisit l'adresse, puis TLS) ; **avec une empreinte**, l'identité est lue sur la connexion
+   * épinglée : un serveur qui la recopierait sans la clé du certificat est refusé (revue MC35-K-E3).
    */
   'sync.movePoint': z.strictObject({
     url: z.string().trim().min(1).max(500),
     profile: z.enum(SYNC_HOSTING_PROFILES).optional(),
-    /** Empreinte du certificat à la nouvelle adresse (O-3, ajout) ; absente : celle déjà épinglée, s'il y en a une. */
-    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    /**
+     * Empreinte du certificat à la nouvelle adresse (O-3, ajout ; forme normalisée comme pour `sync.configure`) ;
+     * absente : celle déjà épinglée, s'il y en a une ; `null` : aucune (épinglage retiré, revue MC35-K-E8).
+     */
+    certificateSha256: z.string().max(300).nullable().optional(),
   }),
   /**
    * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;

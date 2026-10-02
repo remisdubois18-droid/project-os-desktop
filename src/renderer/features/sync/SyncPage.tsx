@@ -11,6 +11,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { CertificateField, certificateParam, displayPin } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
 import { HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
@@ -41,6 +42,7 @@ export function SyncPage() {
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
   const [token, setToken] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
@@ -108,6 +110,24 @@ export function SyncPage() {
                     ))}
                   </select>
                 </FormField>
+                <CertificateField
+                  id={`${id}-pin`}
+                  value={pin}
+                  onChange={setPin}
+                  emptyMeans={s.point?.certificateSha256 ? 'Vide : l’empreinte déjà épinglée pour cette adresse est gardée.' : 'Vide : validation habituelle du certificat (autorité reconnue).'}
+                />
+                {s.point?.certificateSha256 && (
+                  <p className="small" aria-label="Empreinte épinglée">
+                    Empreinte épinglée pour cette adresse : <code>{displayPin(s.point.certificateSha256)}</code>{' '}
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => run(() => call('sync.configure', { url: s.point!.url, profile: s.point!.profile, certificateSha256: null }))}
+                    >
+                      Retirer l’empreinte
+                    </Button>
+                  </p>
+                )}
                 {facts && (
                   <dl className="small" aria-label="Faits du profil">
                     <dt>Où sont les données</dt>
@@ -121,7 +141,15 @@ export function SyncPage() {
                   </dl>
                 )}
                 <div>
-                  <Button variant="primary" disabled={busy || !currentUrl.trim()} onClick={() => run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile }))}>
+                  <Button
+                    variant="primary"
+                    disabled={busy || !currentUrl.trim() || !certificateParam(pin).ok}
+                    onClick={async () => {
+                      const p = certificateParam(pin);
+                      if (!p.ok) return;
+                      if (await run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile, ...(p.value ? { certificateSha256: p.value } : {}) }))) setPin('');
+                    }}
+                  >
                     Enregistrer l’adresse
                   </Button>
                   {s.point && (

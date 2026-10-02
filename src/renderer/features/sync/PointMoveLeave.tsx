@@ -9,6 +9,7 @@ import type { SyncHostingProfile, SyncStatus } from '../../../core/contracts/api
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { CertificateField, certificateParam } from './CertificateField';
 
 /** Attente pendant la lecture de l'identité du point (revue MC30-K-5) ; zone `role="status"` toujours montée. */
 export function MoveProgress({ busy }: { busy: boolean }) {
@@ -42,6 +43,8 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [url, setUrl] = useState('');
   const [profile, setProfile] = useState<SyncHostingProfile | ''>('');
+  const [pin, setPin] = useState('');
+  const [dropPin, setDropPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moveError, setMoveError] = useState<ApiError | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
@@ -71,9 +74,15 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
     setMoveError(null);
     setMoved(null);
     try {
-      const r = await call('sync.movePoint', { url: url.trim(), ...(profile ? { profile } : {}) });
+      const p = certificateParam(pin);
+      if (!p.ok) return;
+      // Empreinte : celle saisie ; sinon retirée sur demande (MC35-K-E8) ; sinon celle déjà épinglée (champ absent).
+      const certificate = p.value !== undefined ? { certificateSha256: p.value } : dropPin ? { certificateSha256: null } : {};
+      const r = await call('sync.movePoint', { url: url.trim(), ...(profile ? { profile } : {}), ...certificate });
       setMoved(`Adresse changée : ${r.point?.url ?? url.trim()}. Même point (identité vérifiée sans jeton) : file d’envoi conservée ; jeton et nœud de ce poste, s’il en a, reliés à la nouvelle adresse, sans réinscription.`);
       setUrl('');
+      setPin('');
+      setDropPin(false);
       onChanged();
     } catch (e) {
       setMoveError(toApiError(e));
@@ -116,8 +125,9 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
                 du point est lue à la nouvelle adresse ; si c’est un autre point, rien n’est changé.
               </p>
               <p className="banner banner-warning" role="note" aria-label="Limite de la vérification">
-                Vérifiez l’adresse avant de valider : l’identité du point est publique. Elle protège d’une erreur d’adresse, pas d’un serveur hostile qui la
-                recopierait ; la protection reste l’adresse saisie par un administrateur, puis le chiffrement HTTPS.
+                Vérifiez l’adresse avant de valider : sans empreinte épinglée, l’identité du point est publique. Elle protège d’une erreur d’adresse, pas d’un
+                serveur hostile qui la recopierait ; la protection reste l’adresse saisie par un administrateur, puis le chiffrement HTTPS. Avec une empreinte,
+                l’identité est lue sur la connexion épinglée : un serveur sans le certificat du point est refusé.
               </p>
               <FormField label="Nouvelle adresse du point" htmlFor={`${id}-move-url`} hint="Adresse https du point (http seulement vers ce poste lui-même).">
                 <input id={`${id}-move-url`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://nouveau-serveur.exemple" />
@@ -132,7 +142,19 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
                   ))}
                 </select>
               </FormField>
-              <Button disabled={busy || !url.trim()} onClick={move}>
+              <CertificateField
+                id={`${id}-move-pin`}
+                value={pin}
+                onChange={setPin}
+                emptyMeans={status.point.certificateSha256 ? 'Vide : l’empreinte déjà épinglée est attendue à la nouvelle adresse.' : 'Vide : validation habituelle du certificat.'}
+              />
+              {status.point.certificateSha256 && !pin.trim() && (
+                <label className="small">
+                  <input type="checkbox" checked={dropPin} onChange={(e) => setDropPin(e.target.checked)} /> Aucune empreinte à la nouvelle adresse (épinglage
+                  retiré ; validation habituelle du certificat)
+                </label>
+              )}
+              <Button disabled={busy || !url.trim() || !certificateParam(pin).ok} onClick={move}>
                 Suivre le point à cette adresse
               </Button>
               <MoveProgress busy={busy && !confirming} />

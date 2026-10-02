@@ -33,6 +33,8 @@ import {
   parseHlc,
   CONTENT_ROUTE_PREFIX,
   CONTENT_GONE_STATUS,
+  CERTIFICATE_SHA256_INVALID_MESSAGE,
+  normalizeCertificateSha256,
   POS_DELIVERIES_HEADER,
   POS_REASON_HEADER,
   MAX_PUSH_OPS,
@@ -166,6 +168,16 @@ export const PIN_MISMATCH_MESSAGE =
   'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
 
 /** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
+/**
+ * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
+ * illisible : refus `VALIDATION` au message exact, jamais « Paramètres invalides ».
+ */
+export function pinOf(input: string): string {
+  const pin = normalizeCertificateSha256(input);
+  if (!pin) throw new PosError('VALIDATION', CERTIFICATE_SHA256_INVALID_MESSAGE, [{ path: 'certificateSha256', message: CERTIFICATE_SHA256_INVALID_MESSAGE }]);
+  return pin;
+}
+
 export function isPinMismatch(e: unknown): boolean {
   return e instanceof TransportError && e.code === PIN_MISMATCH_CODE;
 }
@@ -424,7 +436,7 @@ export class SyncService {
           : null
         : certificateSha256 === null
           ? null
-          : certificateSha256.toLowerCase();
+          : pinOf(certificateSha256);
     if (pin && !check.url.startsWith('https:')) {
       throw new PosError('VALIDATION', 'Empreinte de certificat donnée pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.', [{ path: 'certificateSha256', message: 'adresse https attendue' }]);
     }
@@ -563,6 +575,8 @@ export class SyncService {
       const offset = typeof body.time === 'number' ? Math.round(body.time - (sentAt + Date.now()) / 2) : null;
       return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
     } catch (e) {
+      // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
+      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
     }
@@ -1455,6 +1469,9 @@ export class SyncService {
    * objet reçu avant la version qui tient ce journal n'a pas d'auteur connu (« prendre acte » reste offert).
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
+    // Réalignement d'un objet du noyau seulement (revue MC35-KR-3) : la source `received` ne couvre jamais une autre
+    // méthode choisie par ce poste.
+    if (!method.startsWith('items.')) return { ok: false, error: { code: 'FORBIDDEN', message: 'Réalignement réservé aux objets du noyau.' } } as ApiResponse;
     const author = this.s.db.get<{ account_id: string }>(
       'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',
       entityId,
@@ -1487,16 +1504,25 @@ export class SyncService {
    * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
    * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
    */
-  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string): Promise<SyncStatus> {
+  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string | null): Promise<SyncStatus> {
     this.requireTeam();
     const current = this.point();
     if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url, current.certificate_sha256));
-    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu).
-    const pin = certificateSha256?.toLowerCase() ?? current.certificate_sha256;
-    if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
+    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu) ; `null` :
+    // aucune (MC35-K-E8).
+    const pin = certificateSha256 === null ? null : certificateSha256 !== undefined ? pinOf(certificateSha256) : current.certificate_sha256;
+    if (pin && !check.url.startsWith('https:')) {
+      throw new PosError(
+        'VALIDATION',
+        certificateSha256 === undefined
+          ? 'Une empreinte de certificat est épinglée pour l’adresse actuelle ; elle ne vaut que pour une adresse https. Pour suivre le point à une adresse sans HTTPS, retirez l’empreinte (champ vidé, « aucune empreinte »).'
+          : 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.',
+        [{ path: 'certificateSha256', message: 'adresse https attendue' }],
+      );
+    }
     if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
     const found = await this.identityAt(check.url, pin);
     if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
