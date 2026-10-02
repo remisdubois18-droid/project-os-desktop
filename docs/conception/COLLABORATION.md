@@ -192,7 +192,11 @@ traitées. **Sans crochet ni décision installés, rien ne change** (mode indivi
   reste dans `data.accountId`) est au nom de l'auteur distinct ; l'option `recordedAs` reste prioritaire. Posé seulement
   par `sync/service.ts` (réalignement sur le point sans droit d'écriture, K-16), jamais repris d'une opération reçue
   (contrôle statique). Tests : `tests/unit/rejeu-auteur-distinct.test.ts` (8), `tests/unit/rejeu-auteur-reserve.test.ts`
-  (3).
+  (3). Employé par K depuis le moment C MC31 (EC-56 fermé) : au réalignement, l'auteur inscrit est l'arbitre (compte du
+  poste, nom suivi de « réalignement sur le point (sans droit d'écriture) ») ; le compte emprunté pour le contrôle est
+  l'auteur de la dernière opération reçue du point sur l'objet, lu dans le journal de réception propre au poste
+  (`sync.0007_received_entities`). Limite : un objet reçu avant cette migration n'a pas d'auteur connu ; seul « prendre
+  acte » est alors possible (MC31-K-5).
 - **Déclarations** (`BackendModule.replication`) : `replicatedTables` (contenu de l'espace), `reproducedTables`
   (reproduites par le rejeu, **jamais copiées ni envoyées** : `events`, dont les identifiants et heures sont propres à
   chaque poste, revue P31-17), `stationTables` (propres au poste : `actors`), `uncapturedMethods`, `externalMethods`.
