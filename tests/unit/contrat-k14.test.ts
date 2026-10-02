@@ -2,9 +2,10 @@
  * Lot de contrat unique K-14 (coordination, 2026-10-02 ; revue `2026-10-02-revue-ADR-K8-r4.md` et ses suites ;
  * `docs/CONTRACTS.md` §9) — partage des transcriptions entre postes : squelette `recordingShares.*` (formes, bornes,
  * aucun texte ni titre dans les opérations, une seule règle d'identifiants), constantes, états communs, enveloppe
- * stricte du contenu, refus par défaut tant que K n'a pas écrit les précisions d'accès (K14-16), méthodes « non
- * livrées » sans exécution, capture hors de `recordings.*`, et exécution d'un élément de file comme appel de premier
- * niveau (K14-8) avec les moyens existants du noyau.
+ * stricte du contenu, refus par défaut tant que K n'a pas écrit les précisions d'accès (K14-16), méthodes livrées
+ * par M refusées en mode individuel sans rien écrire (moment C MC34, M-14 ; auparavant « non livrées »), capture hors
+ * de `recordings.*`, et exécution d'un élément de file comme appel de premier niveau (K14-8) avec les moyens existants
+ * du noyau.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -411,32 +412,23 @@ afterEach(() => {
   env = null;
 });
 
-describe('K-14 : méthodes non livrées sur l’application réelle', () => {
-  it('sans gestionnaire : `UNSUPPORTED` avant tout contrôle, en mode individuel et en équipe ; rien n’est écrit', async () => {
+describe('K-14 : méthodes livrées sur l’application réelle (gestionnaires de M, M-14)', () => {
+  it('mode individuel : `publish` et `retire` refusés (`FORBIDDEN`, cause `individual_mode`), `list` vide ; rien n’est écrit', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'k14'), name: 'K14' });
-    const events = async () => (await app.call('history.list', {})).length;
-    const before = await events();
-    const codes = async () => {
-      const out: Record<string, string> = {};
-      for (const [m, p] of [['recordingShares.publish', publish], ['recordingShares.list', undefined], ['recordingShares.retire', { shareId: 's1' }]] as const) {
-        const r = await app.invoke(m, p);
-        out[m] = r.ok ? 'OK' : `${r.error.code} ${r.error.message}`;
+    const before = (await app.call('history.list', {})) as unknown[];
+    for (const [m, p] of [['recordingShares.publish', publish], ['recordingShares.retire', { shareId: 's1' }]] as const) {
+      const r = await app.invoke(m, p);
+      expect(r.ok, m).toBe(false);
+      if (!r.ok) {
+        expect(r.error.code, m).toBe('FORBIDDEN');
+        expect((r.error.details as { cause?: string } | undefined)?.cause, m).toBe('individual_mode');
       }
-      return out;
-    };
-    const individual = await codes();
-    for (const [m, c] of Object.entries(individual)) expect(c, m).toBe(`UNSUPPORTED Opération inconnue : ${m}.`);
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const bob = await app.call('access.createAccount', { name: 'Bob' });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    expect(await codes()).toEqual(individual);
-    // Seules les écritures de l'activation de l'équipe figurent à l'historique (aucune du partage).
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const after = (await app.call('history.list', {})) as { entityKind: string }[];
-    expect(after.length).toBeGreaterThanOrEqual(before);
-    expect(after.filter((e) => /share/i.test(e.entityKind))).toEqual([]);
+    }
+    expect(await app.call('recordingShares.list', {})).toEqual([]);
+    const after = (await app.call('history.list', {})) as unknown[];
+    expect(after).toEqual(before);
   });
 
   it('capture : `recordingShares.*` enregistrées par le module `recordings` restent captées malgré `recordings.*` (ADK9-3)', () => {
