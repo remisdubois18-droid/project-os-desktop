@@ -374,3 +374,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `npm_config_cache` redirigés) : `npm run check` terminé à 01:25Z : vert (2 421 tests réussis, 34 ignorés) ;
   `npm run test:e2e` terminé à 01:31Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 01:31Z : 0 bloquant.
   Disponible. **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T02:19Z : **LIV-20261002-0217-P reçu** (lu à 02:19Z ; déclencheur à 02:19:13Z) ; assemblage `6e3e7a9b` fusionné
+  (avance rapide). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés) : `npm run check` terminé à 02:23Z : vert (2 422 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 02:29Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 02:29Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows (coffre disponible).
