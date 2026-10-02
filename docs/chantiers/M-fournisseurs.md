@@ -2948,3 +2948,33 @@ dépendent d'aucune des contraintes retirées.
   `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13, autorisé par la coordination), 5 à examiner.
 - **Suite** (commit séparé) : MC33-M-1 (échéance depuis le partage), MC33-M-4 (a) et (b), MC33-M-5 dans les
   gestionnaires.
+
+## Moment C MC33 (LIV-20261002-1530-M) — compte rendu : suites des gestionnaires (commit séparé)
+
+Commit séparé de celui de 0006 (`b45f677`) ; aucune migration touchée.
+
+- **MC33-M-1** (option (a) de la coordination) : `publish` exige que `dueAt − durationDays` tombe à l'heure du partage
+  (`now()`, heure de l'opération, la même au rejeu), avec une marge pour la préparation (*choix réversible, à revoir* :
+  une heure avant, cinq minutes après), sinon `VALIDATION` (champ `retention.dueAt`). Contrat : base de l'échéance
+  écrite sur `recordingShareRetentionSchema`. Test : partage deux jours après l'enregistrement ; échéance comptée
+  depuis l'enregistrement refusée ; depuis le partage acceptée, `dueAt − durationDays` = `createdAt` du partage
+  exactement, différent de l'heure de l'enregistrement.
+- **MC33-M-4 (a)** : la référence n'est plus comparée par identité de ligne : pour la portée invoquée, la ligne
+  référencée doit l'avoir active **avec la même date d'effet** que l'autorisation en vigueur (un réglage de l'autre
+  portée ne périme plus la référence ; une portée retirée puis réactivée, si). Remplace le choix « référence stricte »
+  du compte rendu MC32. Test : « anciens » réglé après la préparation, partage `future` accepté au point.
+- **MC33-M-4 (b)** (*choix réversible, à revoir*) : un réglage dont l'heure ne dépasse pas celle du réglage en vigueur
+  (horloge en retard) est refusé (`CONFLICT`) à l'origine et au point, admis au rejeu reçu : l'ordre accepté au point
+  est strictement croissant. Test : origine, point, reçu.
+- **MC33-M-5** : `requestGrant` vérifie partout (origine et rejeu) que `meetingId` désigne une réunion non supprimée du
+  projet donné (`items`, type au trait `meeting`). Test au rejeu : objet « action », réunion d'un autre projet,
+  identifiant inconnu refusés ; réunion du projet acceptée.
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : échéance non vérifiée ; référence par identité
+  de ligne ; date d'effet non comparée ; ordre des réglages non vérifié ; ordre vérifié au rejeu reçu ; réunion du
+  projet non vérifiée ; réunion vérifiée à l'origine seulement ; trait « réunion » non vérifié : **8 sur 8 détectées**.
+- **Vérifié** : `recordings-shares` 10 réussis ; `npm run typecheck`, `lint:boundaries` conformes ; `npm run verify`
+  (15:41Z → 15:44Z, dossier temporaire court redirigé, retiré ensuite) → **code 1** : **1 échec**, le test « méthodes
+  non livrées » de la coordination (M-14) ; **2 562 tests réussis**, 34 ignorés ; e2e non relancés (`verify` s'arrête
+  avant ; aucun fichier e2e ni écran touché depuis les 2 e2e ciblés de 15:37Z). `check-overlaps --chantier M` (15:45Z) :
+  1 bloquant `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13), 5 à examiner.
+- **Suite** : file branchée sur le retrait d'accord et la conservation ; écrans du partage (§9.4 point 6).
