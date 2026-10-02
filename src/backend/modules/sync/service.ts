@@ -1307,7 +1307,11 @@ export class SyncService {
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    let told = 'aucun nœud à détacher';
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point.
+    let told =
+      node.state === 'unavailable' || node.state === 'unreadable'
+        ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
+        : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
