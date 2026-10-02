@@ -184,6 +184,15 @@ traitées. **Sans crochet ni décision installés, rien ne change** (mode indivi
   rattrape l'erreur** (revue P31-10) ; moins → `CONFLICT` rendu à la fin (transactions déjà validées, à présenter).
   Aucun identifiant ne peut être imposé par un appel de l'interface. Tout module qui crée une entité d'une table
   répliquée doit prendre son identifiant par `session.newEntityId()` avant que ses méthodes soient rejouées.
+  **Auteur d'historique distinct** (EC-56, 2026-10-02) : `ReplayRequest.actorId` et `actorName` (facultatifs, ensemble,
+  texte non blanc, identifiant ≤ 64 et nom ≤ 200, sinon `VALIDATION` sans écriture) nomment l'auteur inscrit à
+  l'historique (`events`) à la place du compte de l'opération ; les droits restent décidés pour `accountId`, les colonnes
+  d'auteur du contenu (`created_by`, `updated_by`…) et la capture restent au compte de l'opération ; toute écriture
+  d'historique du contexte du rejeu (appels imbriqués, trace d'un refus pendant les contrôles, où le compte contrôlé
+  reste dans `data.accountId`) est au nom de l'auteur distinct ; l'option `recordedAs` reste prioritaire. Posé seulement
+  par `sync/service.ts` (réalignement sur le point sans droit d'écriture, K-16), jamais repris d'une opération reçue
+  (contrôle statique). Tests : `tests/unit/rejeu-auteur-distinct.test.ts` (8), `tests/unit/rejeu-auteur-reserve.test.ts`
+  (3).
 - **Déclarations** (`BackendModule.replication`) : `replicatedTables` (contenu de l'espace), `reproducedTables`
   (reproduites par le rejeu, **jamais copiées ni envoyées** : `events`, dont les identifiants et heures sont propres à
   chaque poste, revue P31-17), `stationTables` (propres au poste : `actors`), `uncapturedMethods`, `externalMethods`.
