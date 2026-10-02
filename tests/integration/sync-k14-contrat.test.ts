@@ -93,6 +93,10 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('sync.setToken', { token });
     await a.call('sync.register', { confirm: true });
     expect((await a.call('sync.node')).tokenAccountId).toBe(camille.id);
+    // Libellé de l'état : conflits (C4) livrés, seuls les fichiers (C5) restent annoncés comme non synchronisés.
+    const label = (await a.call('sync.status')).statusLabel;
+    expect(label).toMatch(/conflits \(C3, C4\) ; fichiers non synchronisés \(C5\)$/);
+    expect(label).not.toContain('(C4, C5)');
 
     // Contenu déposé au point pour Alpha : présent ; jamais déposé, ou autre projet : absent.
     const bytes = Buffer.from('{"format":"essai"}', 'utf8');
