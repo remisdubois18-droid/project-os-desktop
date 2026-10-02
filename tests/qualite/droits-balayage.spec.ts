@@ -8,8 +8,16 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { RECORDING_SHARE_CAPTURED_METHODS, RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { api, apiRaw, createWorkspace, launch, sandbox } from './aides';
 import { sample } from './params';
+
+/**
+ * Méthodes du contrat sans gestionnaire livré (LIV-20261002-1135-Q, lot K-14) : elles répondent `UNSUPPORTED` avant tout
+ * contrôle, ce qui est voulu. Liste fermée importée du contrat, jamais recopiée : la classe « non livrée » ne vaut que pour
+ * elles et se resserre d'elle-même quand M livre ses gestionnaires ; toute autre méthode `UNSUPPORTED` reste un échec.
+ */
+const NON_LIVREES: ReadonlySet<string> = new Set<string>([...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS]);
 
 interface Capability {
   method: string;
@@ -44,7 +52,7 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
       apiRaw(page, cap.method, gen.value),
       new Promise<{ ok: false; code: string; message: string }>((res) => setTimeout(() => res({ ok: false, code: 'DÉLAI', message: 'pas de réponse en 15 s' }), 15_000)),
     ]);
-    const outcome = r.ok ? 'EXÉCUTÉE' : r.code === 'FORBIDDEN' ? 'refusée' : `autre (${r.code})`;
+    const outcome = r.ok ? 'EXÉCUTÉE' : r.code === 'FORBIDDEN' ? 'refusée' : r.code === 'UNSUPPORTED' && NON_LIVREES.has(cap.method) ? 'non livrée (UNSUPPORTED)' : `autre (${r.code})`;
     const text = JSON.stringify(r.ok ? (r.data ?? null) : (r.message ?? ''));
     // Un message d'erreur qui répète un identifiant fourni n'est pas une divulgation : seuls comptent les motifs absents
     // des paramètres (ou toute présence dans une réponse réussie).
@@ -85,7 +93,7 @@ test('compte sans attribution : toute capacité non « toujours permise » est r
 
   const results = await balayer(page, capabilities, { projectId: beta.id, itemId: item.id, __path: join(s.root, 'sortie.csv') }, 'Bob');
   report('balayage-droits', { alpha: alpha.id, beta: beta.id, item: item.id }, results);
-  const suspects = results.filter((r) => r.outcome !== 'refusée' && !r.outcome.startsWith('non sondé'));
+  const suspects = results.filter((r) => r.outcome !== 'refusée' && !r.outcome.startsWith('non sondé') && !r.outcome.startsWith('non livrée'));
   for (const r of suspects) console.log(`  ${r.outcome} — ${r.method} — ${r.message ?? ''}`);
   await app.close();
   expect(suspects.map((r) => r.method)).toEqual([]);

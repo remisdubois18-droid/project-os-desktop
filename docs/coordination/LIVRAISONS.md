@@ -1332,6 +1332,34 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-1330-K, -M, -Q — Moment C MC31 et R-46 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC31-{K-EC56,K-contrat-K14,M,Q}.md`. K : EC-56 et suites MC30 levés, commit de contrat seul K-14 levé sous réserves (MC31-K14C-1, -3) ; Q levé ; tous deux intégrés ; **EC-56 fermé**. M levé sous réserves mais **non intégré** (`recordings.0005` et `0006` à corriger avant d'être figées : MC31-M-1, M-2, M-7).
+- Intégration poussée : `32639d5` (`npm run verify` de 13:16Z à 13:26Z sur `636fae0` : 2525 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `3e2d5cc` et `32639d5` n'ajoutent que de la documentation).
+- Déclencheurs tirés à 13:27Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : K (réserves MC31-K14C-1 et -3 d'abord, poussées seules ; mineurs K14C et MC31-K-1 à K-4, K-7, K-8 ; puis code générique K-14) ; M (MC31-M-1 : ni date de réunion ni date d'enregistrement dans les lignes répliquées ou les paramètres captés, autorisation limitée sur `tests/unit/contrat-k14.test.ts` ; MC31-M-2, M-7, M-3, M-6 ; K14C-8 et -9 pour ses gestionnaires ; registre M-12) ; Q (MC31-Q-1 suite datée, MC31-Q-3 fiche). Information à K et M : R-46 confirmée « a » (`reponses/REP-20261002-1250-R-46.md`), `CONTRACTS.md` §9.1 complété.
+
+### LIV-20261002-1135-K, -M, -Q — Moment C MC30 et lot de contrat K-14 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC30-{K,M}.md` (K et M levés sous réserves, intégrés) ; lot de contrat K-14 avec les contrats C5 publié (`revues/2026-10-02-verification-lot-K14.md`, `-levee.md`).
+- Intégration poussée : `270fede` (`npm run verify` de 11:21Z à 11:32Z sur `2b22e44` : 2486 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `270fede` n'ajoute que l'en-tête de `STATUS.md` et la ligne UC-42).
+- Déclencheurs tirés à 11:33Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : K (MC30-K-1 à K-5 ; emploi d'EC-56 avec la consigne EC56-1 ; commit de contrat K-14 seul, avant tout gestionnaire de M, puis code générique) ; M (MC30-M-1 accès, MC30-M-2 conservation des citations ; copie des citations anciennes, K14V-1 ; lot K-14, condition d'ordre ; information IMP-9) ; Q (méthodes `recordingShares.*` rangées « non livrées » dans le balayage des droits par la liste fermée du contrat, K14L-10).
+
+### LIV-20261002-1000-M — K-14, étape 0 (relance, journal réduit, R-42)
+- Objet : revue de l'ADR-K8 révision 4 rendue (`revues/2026-10-02-revue-ADR-K8-r4.md`, « prête sous réserves ») ; K14-5 : le choix Q3 n'est pas appliqué dans le produit intégré (citation dans `proposals.source_excerpt`, répliquée).
+- Demande portée : citation dans `recording_excerpts` dans tous les modes (ADK9-6), `created_by_account_id` par la migration `recordings.0003_*` (ADK9-4), texte de la borne corrigé dans la fiche (K14-11) ; tests de recherche brute et de migration, mutations ; aucun code de partage avant le lot ; citations anciennes et historique : coordination.
+- Assemblage de référence : `e2bc2b6`. Déclencheur tiré à 09:43Z, un seul tir, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
+### LIV-20261002-0940-K — Écrans C7 (d) et (e) attribués à K (relance, journal réduit, R-42)
+- Objet : changement de point (`sync.movePoint`) et sortie d'un poste (`sync.leave`) n'avaient pas d'écran ni de responsable (K les donnait à P ; la fiche de P les donne à K). Choix de la coordination : K, dans `src/renderer/features/sync/**` (décision « Lot parallèle 1 » de `REGISTRE_DECISIONS.md`).
+- Demande portée : section de changement de point réservée au droit de l'API, limite MC11-K-5 dite avant validation, refus exact affiché ; sortie confirmée avec ses conséquences, message `left` affiché ; parcours e2e sur un point réel, mutations ; K-14 et EC-56 annoncés comme livraisons séparées à venir.
+- Assemblage de référence : `cb19102`. Déclencheur tiré à 09:39Z, un seul tir, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
+### LIV-20261002-0310-K, -L, -M, -P, -Q, -R, -S — Moment C MC29 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC29-{Q,S,MKPRL}.md`. Q, S, M et accusés K, P, R, L levés, sans réserve ; tous intégrés.
+- Intégration poussée : `c29515d` (`npm run verify` de 03:01Z à 03:09Z sur `7faeeb2` : 2422 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `c29515d` n'ajoute que l'en-tête de `STATUS.md`).
+- Déclencheurs tirés de 03:10Z à 03:12Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : aucune relance (avis d'intégration seulement).
+
 ### LIV-20261002-0217-K, -L, -M, -P, -Q, -R, -S — Moment C MC28 (journal réduit, R-42)
 - Revues : `revues/2026-10-02-moment-C-MC28-{M,Q,S,KPRL}.md`. M, Q, S et accusés K, P, R, L levés, sans réserve ; tous intégrés. K-18 corrigé par M dans son outil de test (`d3b44b6`, test en échec sans le correctif).
 - Intégration poussée : `6e3e7a9` (`npm run verify` de 02:08Z à 02:17Z sur `e499c35` : 2422 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `6e3e7a9` n'ajoute que l'en-tête de `STATUS.md`).

@@ -736,8 +736,9 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
   accusé de suppression.
 - **(b) Contenu de la copie** : dernière version non supprimée au moment du partage ; texte seul (segments : non,
   *choix réversible, à revoir*) ; métadonnées de la table ; `text_sha256` vérifiée avant l'émission. **Taille** : refus
-  **avant** l'envoi au-delà de la limite du canal de K (aujourd'hui 64 Kio pour un corps hors de `/v1/ops`,
-  `server.ts:136,177`, ADK9-8), valeur lue dans le contrat commun, jamais une borne propre à M.
+  **avant** l'envoi au-delà de la limite du canal de K (**4 Mio**, `SHARED_CONTENT_MAX_BYTES` de
+  `src/core/sync/protocol.ts` ; texte périmé « 64 Kio … `server.ts:136,177` » corrigé, K14-11), valeur lue dans le
+  contrat commun, jamais une borne propre à M.
 - **(b2) Réception (Q2)** : forme de K ((b) points 2 et 3) ; M range le texte dans `recording_share_contents`, le montre
   « partagée par X le … » ; retrait annoncé à la perte du droit ; les motifs de K (ADK9-8 : sens des réponses du point)
   fixent le texte de l'annonce.
@@ -2242,6 +2243,14 @@ compte réel, R-26) :
 ### 2026-10-02T02:19Z — moment C MC28
 - **LIV-20261002-0217-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `6e3e7a9`.
 
+### 2026-10-02T03:11Z — moment C MC29
+- **LIV-20261002-0310-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c29515d`. Aucune relance (MC28-M-1 et M-2 levés ; MC29-M-1 : information) : disponible.
+- **Vérifié** : `npm run verify` (03:11Z → 03:20Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 422 tests réussis**, 34 ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (03:20Z) : **0 bloquant**.
+
+### 2026-10-02T09:44Z — K-14, étape 0
+- **LIV-20261002-1000-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e2bc2b6`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2587,4 +2596,42 @@ compte réel, R-26) :
 - **Vérifié** : `npm run verify` (02:19Z → 02:27Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 422 tests réussis**, 34
   ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (02:27Z) : **0 bloquant** (verdict « incomplète » :
+  branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## K-14, étape 0 (LIV-20261002-1000-M, 2026-10-02) — compte rendu
+
+- **ADK9-6, point (h) (K14-5)** : dans **tous les modes**, l'extraction d'actions d'une transcription range la citation
+  dans `recording_excerpts` (`proposal_id`, `excerpt`, `recording_id`, `created_at` ; migration
+  `recordings.0004_excerpts`), déclarée **table propre au poste** (`RECORDINGS_STATION_TABLES`). Écriture dans
+  `providers.run` (fichier de M), dans le même point de sauvegarde que la proposition (un refus retire les deux) ; la
+  proposition ne porte que « Assistant « … » (fournisseur, modèle) — issue d'un enregistrement non partagé »
+  (`RECORDING_EXCERPT_NOTICE`, `src/core/recordings/excerpt.ts`, constante de M en attendant `recordingShares.ts`) ;
+  provenance de l'assistant gardée dans la mention, *choix réversible, à revoir*. Aucune écriture de M dans `proposals`
+  hors de `proposals.create`. **Affichage chez l'auteur** : la transcription (`recordings.transcript`, champ `excerpts`)
+  et l'écran des enregistrements (« Citations des actions extraites — gardées sur ce poste, jamais dans les
+  propositions »).
+- **ADK9-4, point (f)** : migration `recordings.0003_author_account` : `created_by_account_id` sur `recordings` et
+  `recording_transcripts`, rempli à chaque création (import, capture, transcription : compte de l'appel). Anciennes
+  lignes, règle prudente (*choix réversible, à revoir*, à signaler au propriétaire) : avant le passage en équipe (ou poste
+  jamais passé en équipe) → profil du poste ; en mode équipe → compte au nom unique identique ; sinon `NULL` (« auteur
+  inconnu »). Migrations 0001 et 0002 intactes (`migrations-frozen` réussi).
+- **K14-11** : texte de la borne corrigé dans (b) : 4 Mio, `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`).
+- **Preuves** (`tests/integration/recordings-excerpts.test.ts`, 3 tests) : extraction en mode individuel, passage en
+  équipe, état initial, point, poste A inscrit, poste B qui rejoint ; nouvelle extraction en mode équipe ; acceptations
+  sur A (opérations captées) et synchronisation : recherche brute de la citation dans **toutes** les tables → présente
+  sur A dans `recording_excerpts` seulement ; **absente** de `proposals`, de `sync_ops` (non vide), du point et du poste
+  B ; la proposition partie avec l'état initial porte la mention, son acceptation arrive sur B. Migration 0003 : poste
+  jamais passé en équipe (profil) ; poste passé en équipe (avant : profil malgré un ancien nom ; après : nom unique ;
+  homonyme et nom inconnu : `NULL`), enregistrements et transcriptions. Mutations : citation remise dans la
+  proposition ; citation non rangée ; table non déclarée propre au poste ; compte auteur non rempli (import,
+  transcription) ; règle (avant → nom ; après → profil ; homonyme → premier compte ; transcriptions oubliées) : **9 sur 9
+  détectées**. Liste des tables propres au poste mise à jour dans `recordings.test.ts`.
+- **Limites** : la publication des propositions d'une extraction en mode équipe (`recordingShares.publishProposals`)
+  attend le lot du contrat unique : aujourd'hui, ces propositions restent sur le poste (méthodes `recordings.*` non
+  captées). Hors de mon travail (coordination, ADK9-5) : citations déjà présentes dans `proposals` avant cette version,
+  lignes d'historique des enregistrements. Écran : pas de parcours e2e propre (rendu vérifié par les types et l'API).
+
+- **Vérifié** : `npm run verify` (09:53Z → 10:02Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 425 tests réussis**, 34
+  ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (10:02Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
