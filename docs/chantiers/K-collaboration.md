@@ -422,7 +422,7 @@ des responsables, en lecture seule.
 
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
-- Statut : **en attente d'une réponse — obstacle** : le contrôle des chevauchements (14:26:57Z) signale le fichier
+- Statut : **répondue** (LIV-20261002-1530-K : option (a) retenue, `tests/unit-web/sync*.test.ts` attribué à K). Historique : le contrôle des chevauchements (14:26:57Z) signalait le fichier
   « hors attribution » (**bloquant**). L'option (b) est impossible : sous `tests/unit`, le fichier est vérifié par la
   configuration TypeScript du nœud (sans types DOM) et `npm run typecheck` échoue (essai `0d6e2b3`, 14:27:55Z) ; il
   doit rester sous `tests/unit-web` (configuration web). Test remis à sa place ; **option (a) demandée** : attribuer
@@ -4423,3 +4423,10 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 `tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-relance-lk3.test.ts`,
 `tests/unit-web/sync-point-move-leave-erreur.test.ts` (nouveau), cette fiche. Migration nouvelle `sync.0009`.
 
+**Vérifications** (sur `f9ddfbe`, arbre propre) : `check-overlaps --chantier K` (15:48:46Z) : sortie 2, **0 bloquant**
+(K-19 réglée : `tests/unit-web/sync*` attribué), « vérification incomplète » ; `npm run verify`, environnement redirigé
+(15:48:50Z → 15:59:03Z) : **exit 0** ; vitest 236 fichiers réussis, 1 ignoré ; 2542 tests réussis, 34 ignorés ;
+Playwright 97 réussis.
+
+**Reste** : partie 3 (code générique K-14, §9.3 point 2) avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » de
+`sync/service.ts` et MC33-K-3 : prochaine livraison de K.
