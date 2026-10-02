@@ -1332,6 +1332,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-1400-O, -P, -L, -S — Suites de l'audit de recette Windows (journal réduit, R-42)
+- Objet : préparer la recette Windows par un agent (`docs/RECETTE_WINDOWS_AGENT.md`) d'après l'audit `revues/2026-10-02-audit-recette-windows.md` (§1.6, §4.2).
+- Demandes portées : O (renvoi du texte de `HostingPage.tsx` vers « Mise en place de l’équipe » ; épinglage non livré : limite exacte à écrire dans `POINT_SYNCHRONISATION.md` après essai d'un point HTTPS autosigné) ; P (`team-setup.spec.ts` : attente dépendante du coffre réel, stricte dans les deux cas) ; L (faux convertisseur : lanceur `.cmd` sous `win32` pour `documents-pdf.spec.ts`) ; S (guide chap. 13 : déménagement du point et sortie d'un poste ; version 0.8.0 ; renvoi au prompt de recette).
+- Assemblage de référence : `7bf287d`. Déclencheurs tirés à 13:51Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+
 ### LIV-20261002-1330-K, -M, -Q — Moment C MC31 et R-46 (journal réduit, R-42)
 - Revues : `revues/2026-10-02-moment-C-MC31-{K-EC56,K-contrat-K14,M,Q}.md`. K : EC-56 et suites MC30 levés, commit de contrat seul K-14 levé sous réserves (MC31-K14C-1, -3) ; Q levé ; tous deux intégrés ; **EC-56 fermé**. M levé sous réserves mais **non intégré** (`recordings.0005` et `0006` à corriger avant d'être figées : MC31-M-1, M-2, M-7).
 - Intégration poussée : `32639d5` (`npm run verify` de 13:16Z à 13:26Z sur `636fae0` : 2525 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `3e2d5cc` et `32639d5` n'ajoutent que de la documentation).
