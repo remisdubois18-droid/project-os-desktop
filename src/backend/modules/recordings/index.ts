@@ -37,6 +37,8 @@ export const RECORDINGS_STATION_TABLES = [
   'recording_extractions',
   'recording_retention_runs',
   'recording_captures',
+  // Citations des actions extraites (Q3, ADK9-6) : propres au poste dans tous les modes.
+  'recording_excerpts',
 ] as const;
 
 export const recordingsModule: BackendModule = {
