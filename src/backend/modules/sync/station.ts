@@ -178,7 +178,8 @@ export interface RetiredStationEventRange {
 /**
  * Relevé des numéros d'historique retirés (K14L-2), sans contenu, dans l'ordre : lu par le contrôle d'intégrité du
  * journal (`src/backend/modules/backup/audit.ts`, coordination), qui dit « lignes propres au poste d'origine retirées
- * (R-35, Q3) » au lieu d'une lacune. Vide si l'espace n'a pas encore la table (espace non migré) : jamais une erreur.
+ * (R-35, Q3) » au lieu d'une lacune. Vide si l'espace n'a pas encore la table (espace non migré) ; toute autre erreur
+ * de lecture remonte (jamais des lacunes inventées).
  */
 export function retiredStationEventRanges(db: { all<T>(sql: string, ...params: unknown[]): T[] }): RetiredStationEventRange[] {
   try {
@@ -187,7 +188,9 @@ export function retiredStationEventRanges(db: { all<T>(sql: string, ...params: u
         'SELECT first_seq, last_seq, count, context, removed_at FROM sync_station_event_ranges ORDER BY seq',
       )
       .map((r) => ({ first: r.first_seq, last: r.last_seq, count: r.count, context: r.context, removedAt: r.removed_at }));
-  } catch {
-    return [];
+  } catch (e) {
+    // Revue MC31-K14C-11 : `[]` seulement si la table manque (espace non migré) ; toute autre erreur remonte.
+    if (e instanceof Error && /no such table/i.test(e.message)) return [];
+    throw e;
   }
 }

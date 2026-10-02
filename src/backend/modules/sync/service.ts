@@ -178,6 +178,7 @@ export class SyncService {
   /** Titulaire du jeton de ce poste, gardé à l'inscription (lot K-14, K14V-2) ; `null` s'il n'est pas connu. */
   private tokenAccountId(): string | null {
     try {
+      if (this.stateGet('token_holder_unconfirmed') !== null) return null;
       const v = JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: unknown } | null;
       return typeof v?.id === 'string' ? v.id : null;
     } catch {
@@ -355,12 +356,25 @@ export class SyncService {
     if (!origin) throw new PosError('VALIDATION', 'Adresse du point illisible.');
     // Coffre du poste seulement (refus explicite si le poste ne sait pas chiffrer) ; l'historique ne dit rien du jeton.
     this.secrets.set(this.secretKey, bindSecret(token, origin));
+    this.unconfirmHolder();
     return this.status();
   }
 
   clearToken(): SyncStatus {
     this.secrets.delete(this.secretKey);
+    this.unconfirmHolder();
     return this.status();
+  }
+
+  /**
+   * Nouveau jeton (ou jeton effacé) : titulaire inconnu jusqu'à la confirmation suivante par le point (inscription ou
+   * jonction ; revue MC31-K14C-1, choix réversible de la coordination). `tokenAccountId` vaut alors `null` : aucun
+   * élément de file n'est exécuté, il est gardé et présenté. Le compte gardé à l'inscription (`token_account`) sert
+   * toujours au tri des opérations envoyées ; seul le titulaire rendu aux autres modules est suspendu.
+   */
+  private unconfirmHolder(): void {
+    this.s.tx(() => this.stateSet('token_holder_unconfirmed', '1'));
+    this.nodeCache = null;
   }
 
   /** Essai de connexion : protocole et heure du point, rien d'autre. Le jeton n'apparaît jamais dans un message. */
@@ -726,6 +740,8 @@ export class SyncService {
       if (r.pointId) this.stateSet('point_id', r.pointId);
       if (lastSeq === null) this.stateSet('last_seq', String(r.seq));
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
+      // Titulaire confirmé par le point (MC31-K14C-1).
+      this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`);
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
       // Inscription d'origine concordante (revue LK3-4) : les écritures « poste non inscrit » sont déjà dans l'état
       // initial du point (mêmes tables répliquées) ; elles sont closes, jamais renvoyées.
@@ -1343,6 +1359,11 @@ export class SyncService {
     this.requireTeam();
     const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
     if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
+    // Refus du jeton (revue MC31-K14C-4) : jamais lu comme « absent » (un nouveau dépôt n'est fondé que sur `present`) ;
+    // un `HEAD` n'a pas de corps : message propre, précisé plus tard par `x-pos-error` / `x-pos-reason`.
+    if (res.status === 401 || res.status === 403) {
+      throw new PosError('FORBIDDEN', 'Le point refuse le jeton de ce poste (jeton révoqué, compte désactivé ou jeton d’un autre point) : remises inconnues, rien n’est déposé de nouveau.');
+    }
     if (res.status !== 200) throw this.pointError(res.status, res.body);
     const n = Number(res.headers.get(POS_DELIVERIES_HEADER));
     return { deliveries: res.headers.get(POS_DELIVERIES_HEADER) !== null && Number.isInteger(n) && n >= 0 ? n : null, present: true };
