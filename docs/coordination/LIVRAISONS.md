@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-0310-K, -L, -M, -P, -Q, -R, -S — Moment C MC29 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC29-{Q,S,MKPRL}.md`. Q, S, M et accusés K, P, R, L levés, sans réserve ; tous intégrés.
+- Intégration poussée : `c29515d` (`npm run verify` de 03:01Z à 03:09Z sur `7faeeb2` : 2422 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `c29515d` n'ajoute que l'en-tête de `STATUS.md`).
+- Déclencheurs tirés de 03:10Z à 03:12Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : aucune relance (avis d'intégration seulement).
+
 ### LIV-20261002-0217-K, -L, -M, -P, -Q, -R, -S — Moment C MC28 (journal réduit, R-42)
 - Revues : `revues/2026-10-02-moment-C-MC28-{M,Q,S,KPRL}.md`. M, Q, S et accusés K, P, R, L levés, sans réserve ; tous intégrés. K-18 corrigé par M dans son outil de test (`d3b44b6`, test en échec sans le correctif).
 - Intégration poussée : `6e3e7a9` (`npm run verify` de 02:08Z à 02:17Z sur `e499c35` : 2422 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `6e3e7a9` n'ajoute que l'en-tête de `STATUS.md`).
