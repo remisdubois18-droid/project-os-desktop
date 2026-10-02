@@ -4010,3 +4010,6 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 **Fichiers** : `src/backend/modules/sync/{service,station}.ts`, `src/core/access/catalog.ts`, `src/core/sync/protocol.ts`,
 `tests/unit/access-recording-shares.test.ts`, `tests/integration/sync-k14-contrat.test.ts`, cette fiche.
 
+**Vérifications** (sur `e8c186e`, arbre propre) : `check-overlaps --chantier K` (13:31:41Z) : sortie 2, 0 bloquant,
+« vérification incomplète » ; `npm run verify`, environnement redirigé (13:31:56Z → 13:43:04Z) : **exit 0** ; vitest
+232 fichiers réussis, 1 ignoré ; 2526 tests réussis, 34 ignorés ; Playwright 97 réussis.
