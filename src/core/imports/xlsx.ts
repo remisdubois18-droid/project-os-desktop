@@ -11,7 +11,7 @@
  * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
  */
 import { PosError } from '../contracts/errors';
-import { attr, decodeXml, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
+import { attr, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
 import { formatCount, type CsvIssue, type CsvParseResult, type CsvRecord } from './csv';
 
 const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
@@ -172,18 +172,32 @@ function columnIndex(ref: string): number | null {
 export const MAX_SHEET_CELLS = 2_000_000;
 
 const NAME = '[A-Za-z_][\\w.-]*';
-/** Élément qui porte une valeur de cellule : valeur, texte en ligne, formule (MC19-R-1). */
-const VALUE = `<(?:${NAME}:)?(?:v|is|f)[\\s/>]`;
 /** Commentaire, section CDATA, instruction, déclaration `<!…>` : sautés ou refusés par `nextTag`, jamais pris pour une balise. */
 const SECTION = '<!--|<!\\[CDATA\\[|<\\?|<!';
-/** Début de balise ouvrante ou fermante ; nom écrit comme le lit l'analyseur (`core/documents/xml.ts`). */
+/**
+ * Expressions fixes, compilées une fois (revue IMP-3 : aucune expression compilée à partir d'un nom lu dans le fichier).
+ * `TAG` : toute balise ouvrante ou fermante, nom écrit comme le lit l'analyseur (`core/documents/xml.ts`) ; `ROW_TAG` et
+ * `SHEET_DATA_TAG` : balises de nom local `row` ou `sheetData` (tout préfixe), pour sauter une ligne sans s'arrêter à
+ * chacune de ses cellules ; `VALUE_TAG` : élément qui porte une valeur de cellule (valeur, texte en ligne, formule,
+ * MC19-R-1).
+ */
 const TAG = new RegExp(`${SECTION}|<(\\/?)([A-Za-z_][\\w.:-]*)`, 'g');
-/** Attribut d'une balise ouvrante et fin d'une balise fermante, mêmes règles que l'analyseur. */
-const ATTR = /\s*([A-Za-z_][\w.:-]*)\s*=\s*("[^"<]*"|'[^'<]*')/y;
+const ROW_TAG = new RegExp(`${SECTION}|<(\\/?)((?:${NAME}:)?row)(?=[\\s/>])`, 'g');
+const SHEET_DATA_TAG = new RegExp(`${SECTION}|<(\\/?)((?:${NAME}:)?sheetData)(?=[\\s/>])`, 'g');
+/** Mêmes balises sans préfixe (cas courant) : la recherche ne tente pas un préfixe à chaque cellule, aussi rapide qu'avant. */
+const ROW_PLAIN = new RegExp(`${SECTION}|<(\\/?)(row)(?=[\\s/>])`, 'g');
+const SHEET_DATA_PLAIN = new RegExp(`${SECTION}|<(\\/?)(sheetData)(?=[\\s/>])`, 'g');
+/** Expression fixe qui rend les balises de nom `name` (et d'autres, écartées par `closeOf`). */
+const tagsOf = (name: string): RegExp =>
+  name === 'row' ? ROW_PLAIN : name === 'sheetData' ? SHEET_DATA_PLAIN : localName(name) === 'row' ? ROW_TAG : localName(name) === 'sheetData' ? SHEET_DATA_TAG : TAG;
+const VALUE_TAG = new RegExp(`${SECTION}|<(?:${NAME}:)?(?:v|is|f)[\\s/>]`, 'g');
+/** Attribut d'une balise ouvrante, blancs, fin d'une balise fermante : mêmes règles que l'analyseur. */
+const ATTR = /\s*[A-Za-z_][\w.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*')/y;
+const SPACES = /\s*/y;
 const END_REST = /\s*>/y;
 
 /**
- * Prochaine balise `re` (expression globale `SECTION|motif`) à partir de `from`, hors commentaires, sections CDATA et
+ * Prochaine balise de `re` (expression globale `SECTION|motif`) à partir de `from`, hors commentaires, sections CDATA et
  * instructions, qui sont sautés (MC19-M-1 : un commentaire faisait renoncer à la coupe et analyser toute la feuille).
  * `null` : aucune ; `undefined` : texte non sûr (section non refermée, déclaration `<!…>` telle qu'une DTD), l'appelant
  * renonce alors à la coupe.
@@ -200,79 +214,42 @@ function nextTag(xml: string, re: RegExp, from: number): RegExpExecArray | null 
   return null;
 }
 
-function firstTag(xml: string, target: string, from: number): RegExpExecArray | null | undefined {
-  return nextTag(xml, new RegExp(`${SECTION}|${target}`, 'g'), from);
-}
-
-/** Suite d'une balise ouvrante à partir de `from` (après son nom) : attributs, fin, élément vide ; `null` si mal formée. */
-function startTagRest(xml: string, from: number): { attrs: { name: string; raw: string }[]; end: number; empty: boolean } | null {
-  const attrs: { name: string; raw: string }[] = [];
+/** Fin d'une balise ouvrante dont le nom finit à `from` (après ses attributs), élément vide ou non ; `null` si mal formée. */
+function startTagEnd(xml: string, from: number): { end: number; empty: boolean } | null {
   let p = from;
   for (;;) {
     ATTR.lastIndex = p;
-    const a = ATTR.exec(xml);
-    if (!a) break;
-    attrs.push({ name: a[1]!, raw: a[2]!.slice(1, -1) });
+    if (!ATTR.test(xml)) break;
     p = ATTR.lastIndex;
   }
-  while (p < xml.length && /\s/.test(xml[p]!)) p++;
-  if (xml.startsWith('/>', p)) return { attrs, end: p + 2, empty: true };
-  return xml[p] === '>' ? { attrs, end: p + 1, empty: false } : null;
+  SPACES.lastIndex = p;
+  SPACES.test(xml);
+  p = SPACES.lastIndex;
+  if (xml.startsWith('/>', p)) return { end: p + 2, empty: true };
+  return xml[p] === '>' ? { end: p + 1, empty: false } : null;
 }
-
-/** Préfixe → espace de noms en vigueur (`''` : espace par défaut). */
-type NsScope = ReadonlyMap<string, string>;
-const NO_NS: NsScope = new Map();
-
-/** Espaces de noms en vigueur sur un élément : ceux de son parent, plus ses déclarations `xmlns` et `xmlns:p`. */
-function withDecls(scope: NsScope, attrs: readonly { name: string; raw: string }[]): NsScope {
-  let out: Map<string, string> | null = null;
-  for (const a of attrs) {
-    if (a.name !== 'xmlns' && !a.name.startsWith('xmlns:')) continue;
-    let uri = a.raw;
-    try {
-      uri = decodeXml(a.raw);
-    } catch {
-      // Entité numérique hors plage : valeur brute, comparée telle quelle.
-    }
-    out ??= new Map(scope);
-    out.set(a.name === 'xmlns' ? '' : a.name.slice(6), uri);
-  }
-  return out ?? scope;
-}
-
-/** Espace de noms d'un nom qualifié ; un préfixe non déclaré vaut pour lui-même (jamais égal à un espace déclaré). */
-function nsOf(qname: string, scope: NsScope): string {
-  const i = qname.indexOf(':');
-  const prefix = i < 0 ? '' : qname.slice(0, i);
-  return scope.get(prefix) ?? (prefix === '' ? '' : `\u0000${prefix}`);
-}
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const closeRes = new Map<string, RegExp>();
 
 /**
- * Balise fermante de l'élément `qname` ouvert, à `depth` niveaux d'éléments de même nom, à partir de `from` : seules
- * les balises de ce nom comptent (document bien formé), le reste est sauté par l'expression régulière. `null` : non
- * refermé ; `undefined` : texte non sûr ou balise mal formée.
+ * Balise fermante de l'élément `name` ouvert juste avant `from`. `re` (`tagsOf`) rend les balises de même nom local
+ * ou toutes (`TAG`) ; seules celles dont le nom est égal à `name` changent la profondeur (document bien formé).
+ * `null` : non refermé ; `undefined` : texte non sûr ou balise mal formée.
  */
-function closeOf(xml: string, qname: string, from: number, depth = 1): { start: number; end: number } | null | undefined {
-  let re = closeRes.get(qname);
-  if (!re) {
-    const q = escapeRe(qname);
-    re = new RegExp(`${SECTION}|<(?:(\\/)${q}\\s*>|${q}(?=[\\s/>]))`, 'g');
-    if (closeRes.size < 64) closeRes.set(qname, re);
-  }
+function closeOf(xml: string, re: RegExp, name: string, from: number): { start: number; end: number } | null | undefined {
+  let depth = 1;
   let p = from;
   for (;;) {
     const m = nextTag(xml, re, p);
     if (!m) return m;
+    p = m.index + m[0].length;
+    if (m[2] !== name) continue;
     if (m[1]) {
-      if (--depth === 0) return { start: m.index, end: m.index + m[0].length };
-      p = m.index + m[0].length;
+      END_REST.lastIndex = p;
+      if (!END_REST.test(xml)) return undefined;
+      p = END_REST.lastIndex;
+      if (--depth === 0) return { start: m.index, end: p };
       continue;
     }
-    const t = startTagRest(xml, m.index + m[0].length);
+    const t = startTagEnd(xml, p);
     if (!t) return undefined;
     if (!t.empty) depth++;
     p = t.end;
@@ -280,42 +257,51 @@ function closeOf(xml: string, qname: string, from: number, depth = 1): { start: 
 }
 
 /**
+ * Ligne de la feuille : enfant direct de `sheetData` de nom local `row`, quel que soit son préfixe ou son espace de noms
+ * (règle de la lecture complète, `children(data, 'row')`, inchangée depuis `cb19102` ; revue IMP-4).
+ */
+const isRowName = (name: string): boolean => localName(name) === 'row';
+
+/**
  * Texte de la feuille coupé avant sa ligne numéro `maxRows + 1` (EC-58, MC18-R-1) : une feuille plus longue n'est plus
  * analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal). Une ligne
- * est un élément `row` enfant direct de `sheetData`, dans l'espace de noms de `sheetData` (`isSheetRow`, comme la
- * lecture complète) : ni les `xdr:row` d'ancrage écrits après `sheetData` (MC18-XLSX-1), ni un élément nommé `row`
- * imbriqué dans une ligne (`extLst`) ou d'un autre espace de noms (MC19-M-8). Le contenu de chaque enfant de `sheetData`
- * est sauté sans être analysé. Prudence : au-delà de `maxRows` enfants de `sheetData` qui ne sont pas des lignes (non
- * conformes), coupe aussi, pour qu'une feuille fabriquée de millions d'éléments étrangers ne soit jamais analysée en
- * entier. Les éléments ouverts autour des lignes (`sheetData` et tous ses ancêtres, MC18-XLSX-2) sont refermés ; ce qui
- * suit les lignes (fusions, mise en page) n'est pas lu. Commentaires, sections CDATA et instructions sont sautés
- * (« <row » n'y est que du texte) ; une déclaration `<!…>` (DTD), une section non refermée ou une balise mal formée :
- * `null` (lecture complète, bornée par `maxCells`, que l'analyseur refuse alors). `blankTail` : aucune valeur de cellule
- * ne suit la coupe dans `sheetData` (MC19-R-1).
+ * est un enfant direct de `sheetData` de nom local `row` (`isRowName`, même règle que la lecture complète) : ni les
+ * `xdr:row` d'ancrage écrits après `sheetData` (MC18-XLSX-1), ni un élément nommé `row` imbriqué dans une ligne
+ * (`extLst`, MC19-M-8). Le contenu de chaque enfant de `sheetData` est sauté jusqu'à sa balise fermante, sans analyse et
+ * sans expression compilée par nom (IMP-3) ; aucune portée d'espaces de noms n'est tenue (IMP-1). Prudence : au-delà de
+ * `maxRows` enfants de `sheetData` qui ne sont pas des lignes (non conformes), coupe aussi, pour qu'une feuille fabriquée
+ * de millions d'éléments étrangers ne soit jamais analysée en entier. Les éléments ouverts autour des lignes
+ * (`sheetData` et tous ses ancêtres, MC18-XLSX-2) sont refermés ; ce qui suit les lignes (fusions, mise en page) n'est
+ * pas lu. Commentaires, sections CDATA et instructions sont sautés (« <row » n'y est que du texte) ; une déclaration
+ * `<!…>` (DTD), une section non refermée ou une balise mal formée : `null` (lecture complète, bornée par `maxCells`, que
+ * l'analyseur refuse alors). `blankTail` : aucune valeur de cellule ne suit la coupe dans `sheetData` (MC19-R-1).
  */
 function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: boolean; blankTail: boolean } | null {
-  // Éléments ouverts jusqu'à `sheetData` (le premier, dans l'ordre du document, comme `sheetDataOf`).
-  const open: { name: string; scope: NsScope }[] = [];
+  // Noms des éléments ouverts jusqu'à `sheetData` compris (le premier sous la racine, dans l'ordre du document, comme
+  // `descendants`).
+  const open: string[] = [];
   let p = 0;
-  let data: { name: string; scope: NsScope; ns: string } | null = null;
-  while (!data) {
+  let data: string | null = null;
+  while (data === null) {
     const m = nextTag(xml, TAG, p);
     if (!m) return null;
+    p = m.index + m[0].length;
     if (m[1]) {
-      END_REST.lastIndex = m.index + m[0].length;
-      if (!END_REST.test(xml) || open.pop()?.name !== m[2]) return null;
+      END_REST.lastIndex = p;
+      if (!END_REST.test(xml) || open.pop() !== m[2]) return null;
       p = END_REST.lastIndex;
       continue;
     }
-    const t = startTagRest(xml, m.index + m[0].length);
+    const t = startTagEnd(xml, p);
     if (!t) return null;
-    const scope = withDecls(open.at(-1)?.scope ?? NO_NS, t.attrs);
-    if (open.length > 0 && localName(m[2]!) === 'sheetData') {
-      if (t.empty) return { xml, truncated: false, blankTail: false };
-      data = { name: m[2]!, scope, ns: nsOf(m[2]!, scope) };
-    }
-    if (!t.empty) open.push({ name: m[2]!, scope });
     p = t.end;
+    const isData = open.length > 0 && localName(m[2]!) === 'sheetData';
+    if (t.empty) {
+      if (isData) return { xml, truncated: false, blankTail: false };
+      continue;
+    }
+    open.push(m[2]!);
+    if (isData) data = m[2]!;
   }
   // Enfants directs de `sheetData`, chacun sauté jusqu'à sa balise fermante.
   let rows = 0;
@@ -323,67 +309,38 @@ function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: bo
   for (;;) {
     const m = nextTag(xml, TAG, p);
     if (!m) return null;
+    p = m.index + m[0].length;
     if (m[1]) {
       // Fin de `sheetData` : toutes les lignes tiennent dans la borne.
-      END_REST.lastIndex = m.index + m[0].length;
-      return END_REST.test(xml) && m[2] === data.name ? { xml, truncated: false, blankTail: false } : null;
+      END_REST.lastIndex = p;
+      return END_REST.test(xml) && m[2] === data ? { xml, truncated: false, blankTail: false } : null;
     }
-    const t = startTagRest(xml, m.index + m[0].length);
-    if (!t) return null;
-    const row = isSheetRow(m[2]!, withDecls(data.scope, t.attrs), data.ns);
+    const row = isRowName(m[2]!);
     if (row ? ++rows > maxRows : ++others > maxRows) {
-      const end = closeOf(xml, data.name, m.index);
+      const end = closeOf(xml, tagsOf(data), data, m.index);
       if (!end) return null;
-      const value = firstTag(xml, VALUE, m.index);
+      const value = nextTag(xml, VALUE_TAG, m.index);
       if (value === undefined) return null;
-      const closing = open.map((o) => `</${o.name}>`).reverse().join('');
+      const closing = open.map((name) => `</${name}>`).reverse().join('');
       return { xml: `${xml.slice(0, m.index)}${closing}`, truncated: true, blankTail: value === null || value.index > end.start };
     }
+    const t = startTagEnd(xml, p);
+    if (!t) return null;
     if (t.empty) {
       p = t.end;
       continue;
     }
-    const close = closeOf(xml, m[2]!, t.end);
+    const close = closeOf(xml, tagsOf(m[2]!), m[2]!, t.end);
     if (!close) return null;
     p = close.end;
   }
-}
-
-/** Ligne de la feuille : élément `row` dans l'espace de noms de `sheetData` (`scope` : espaces en vigueur sur l'élément). */
-const isSheetRow = (qname: string, scope: NsScope, dataNs: string): boolean => localName(qname) === 'row' && nsOf(qname, scope) === dataNs;
-
-/**
- * Premier élément `sheetData` sous la racine (ordre du document, comme la coupe) et espaces de noms en vigueur sur lui.
- * Parcours itératif, comme `descendants`.
- */
-function sheetDataOf(root: XmlElement): { data: XmlElement; scope: NsScope } | null {
-  const stack: { el: XmlElement; next: number; scope: NsScope }[] = [{ el: root, next: 0, scope: withDecls(NO_NS, root.attrs) }];
-  while (stack.length > 0) {
-    const top = stack[stack.length - 1]!;
-    const c = top.el.children[top.next++];
-    if (c === undefined) {
-      stack.pop();
-      continue;
-    }
-    if (c.type !== 'element') continue;
-    const scope = withDecls(top.scope, c.attrs);
-    if (localName(c.name) === 'sheetData') return { data: c, scope };
-    stack.push({ el: c, next: 0, scope });
-  }
-  return null;
-}
-
-/** Lignes de `sheetData` : enfants directs `row` de son espace de noms (MC19-M-8), dans l'ordre du document. */
-function sheetRows(data: XmlElement, scope: NsScope): XmlElement[] {
-  const ns = nsOf(data.name, scope);
-  return data.children.filter((c): c is XmlElement => c.type === 'element' && isSheetRow(c.name, withDecls(scope, c.attrs), ns));
 }
 
 const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['v', 'is', 'f'].some((n) => children(c, n).length > 0));
 
 /**
  * Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. Une ligne est un
- * élément `row` enfant direct de `sheetData`, dans l'espace de noms de `sheetData` (MC19-M-8). `maxRows` (EC-58) :
+ * enfant direct de `sheetData` de nom local `row`, quel que soit son préfixe (`isRowName`, MC19-M-8). `maxRows` (EC-58) :
  * lecture arrêtée après ce nombre de lignes (lignes vides écrites dans le fichier comprises) ; s'il en reste, le
  * résultat porte `truncated` (même sens que `parseCsv`) et l'appelant le refuse ou l'annonce, jamais en silence ;
  * `blankTail` en plus si aucune des lignes restantes ne porte de valeur (MC19-R-1).
@@ -396,6 +353,10 @@ export function readSheet(
   opts: { maxCells?: number; maxRows?: number } = {},
 ): CsvParseResult {
   const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
+  // Borne hors domaine (MC18-XLSX-2 (3), revue IMP-8) : `NaN` lisait toute la feuille sans borne ; erreur de l'appelant.
+  if (opts.maxRows !== undefined && !(Number.isInteger(opts.maxRows) && opts.maxRows >= 0)) {
+    throw new TypeError(`readSheet : maxRows doit être un entier positif ou nul (reçu ${String(opts.maxRows)}).`);
+  }
   let xml = sheetXml;
   let truncated = false;
   let blankTail = false;
@@ -407,14 +368,15 @@ export function readSheet(
       blankTail = cut.blankTail;
     }
   }
-  const found = sheetDataOf(rootElement(parseXml(xml)));
+  const root = rootElement(parseXml(xml));
+  const data = descendants(root, 'sheetData')[0];
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   const done = (): CsvParseResult => (truncated ? { records, issues, truncated: true, ...(blankTail ? { blankTail: true as const } : {}) } : { records, issues });
-  if (!found) return done();
+  if (!data) return done();
   let expectedRow = 1;
   let total = 0;
-  for (const row of sheetRows(found.data, found.scope)) {
+  for (const row of children(data, 'row')) {
     // Lecture complète (coupe non sûre) : la borne s'applique quand même, sans gain de mémoire ; les lignes restantes
     // sont seulement examinées pour `blankTail`.
     if (opts.maxRows !== undefined && records.length >= opts.maxRows) {
