@@ -46,6 +46,12 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 2 });
     expect(await a.call('access.projectReaderCount', { projectId: beta })).toEqual({ count: 1 });
     await expect(a.call('access.projectReaderCount', { projectId: 'inconnu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // Compte désactivé : plus compté ; réactivé : compté de nouveau.
+    const louAcc = (await a.call('access.accounts')).find((x) => x.id === lou.id)!;
+    const off = await a.call('access.updateAccount', { id: lou.id, rev: louAcc.rev, active: false });
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 1 });
+    await a.call('access.updateAccount', { id: lou.id, rev: off.rev, active: true });
+    expect(await a.call('access.projectReaderCount', { projectId: alpha })).toEqual({ count: 2 });
 
     const archive = join(env.root, 'etat-initial.zip');
     await a.call('backup.create', { destination: archive });
