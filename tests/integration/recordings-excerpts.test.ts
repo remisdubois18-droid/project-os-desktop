@@ -15,9 +15,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { recordingsMigrations } from '../../src/backend/modules/recordings/migrations';
+import { resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { RECORDING_EXCERPT_NOTICE } from '../../src/core/recordings/excerpt';
+import { UNSHARED_RECORDING_MENTION } from '../../src/core/contracts/api/recordingShares';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -38,6 +39,7 @@ beforeAll(async () => {
 });
 afterAll(() => assistant.close());
 afterEach(async () => {
+  now = null;
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
@@ -45,8 +47,9 @@ afterEach(async () => {
   env.cleanup();
 });
 
+let now: Date | null = null;
 const app = (name: string): BackendApp =>
-  env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+  env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), clock: () => now ?? new Date() });
 
 /** Tables de la base qui contiennent `needle` (recherche brute dans toutes les colonnes de toutes les lignes). */
 function tablesWith(x: BackendApp, needle: string): string[] {
@@ -99,7 +102,7 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
     // 1. Mode individuel : extraction.
     const solo = await extract(a, t.id, config.id);
     const withCitation = solo.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
-    expect(withCitation.sourceExcerpt).toMatch(new RegExp(`${RECORDING_EXCERPT_NOTICE}$`));
+    expect(withCitation.sourceExcerpt).toMatch(new RegExp(`${UNSHARED_RECORDING_MENTION}$`));
     expect(withCitation.sourceExcerpt).not.toContain(CITATION);
     expect(tablesWith(a, CITATION)).toEqual(['recording_excerpts']);
     const db = a.requireSession().db;
@@ -129,7 +132,7 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
 
     // La proposition de l'extraction individuelle est partie avec l'état initial (point et B) : sans la citation.
     for (const [who, x] of [['point', p], ['poste B', b]] as const) {
-      expect(x.requireSession().db.get<{ source_excerpt: string }>('SELECT source_excerpt FROM proposals WHERE id = ?', withCitation.id)?.source_excerpt, who).toMatch(new RegExp(`${RECORDING_EXCERPT_NOTICE}$`));
+      expect(x.requireSession().db.get<{ source_excerpt: string }>('SELECT source_excerpt FROM proposals WHERE id = ?', withCitation.id)?.source_excerpt, who).toMatch(new RegExp(`${UNSHARED_RECORDING_MENTION}$`));
     }
 
     // 3. Mode équipe : nouvelle extraction sur A (confirmée) ; les deux propositions sont acceptées sur A (opérations
@@ -234,4 +237,160 @@ describe('migration recordings.0003_author_account (ADK9-4, anciennes lignes)', 
     expect(author('recording_transcripts', 'tr-lou')).toBe(lou.id);
     expect(author('recording_transcripts', 'tr-max')).toBeNull();
   });
+});
+
+describe('citation : droit de lire la transcription, conservation, rendu (MC30-M-1, M-2, M-4)', () => {
+  async function solo() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const ctx = await transcript(a, projectId);
+    await extract(a, ctx.t.id, ctx.config.id);
+    return { a, projectId, ...ctx };
+  }
+
+  it('MC30-M-1 : citation rendue par recordings.transcript seulement ; un compte qui a recordings.meeting sans « Lire une transcription » ne la voit pas', async () => {
+    const { a, meetingId, t } = await solo();
+    // Résumés (réunion, liste) : jamais de citation, pour personne.
+    expect(JSON.stringify(await a.call('recordings.meeting', { meetingId }))).not.toContain(CITATION);
+    expect(JSON.stringify(await a.call('recordings.list', { meetingId }))).not.toContain(CITATION);
+    expect((await a.call('recordings.transcript', { id: t.id })).excerpts.map((x) => x.excerpt)).toEqual([CITATION]);
+    // Mode équipe : Max lit la réunion et ses enregistrements, pas la transcription.
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const max = await a.call('access.createAccount', { name: 'Max' });
+    const role = await a.call('access.createRole', {
+      name: 'Réunion seulement',
+      permissions: ['recordings.meeting', 'recordings.list', 'meetings.get', 'projects.get', 'items.get'].map((method) => ({ grant: { kind: 'capability' as const, method }, scope: { kind: 'workspace' as const } })),
+    });
+    await a.call('access.assign', { accountId: max.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: max.id });
+    const seen = await a.call('recordings.meeting', { meetingId });
+    expect(seen.recordings.length).toBe(1);
+    expect(JSON.stringify(seen)).not.toContain(CITATION);
+    await expect(a.call('recordings.transcript', { id: t.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await a.call('access.selectAccount', { accountId: owner.id });
+    expect((await a.call('recordings.transcript', { id: t.id })).excerpts).toHaveLength(1);
+  }, 60_000);
+
+  it('MC30-M-2 : la conservation de la transcription (manuelle) retire ses citations ; l’écran ne les montre plus', async () => {
+    const { a, t } = await solo();
+    const db = a.requireSession().db;
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(1);
+    await a.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai' });
+    now = new Date(Date.now() + 3 * 86_400_000);
+    const p = await a.call('recordings.previewRetention', { kind: 'transcript' });
+    await a.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(0);
+    expect(tablesWith(a, CITATION)).toEqual([]);
+    const detail = await a.call('recordings.transcript', { id: t.id });
+    expect(detail).toMatchObject({ text: '', deletedAt: expect.any(String), excerpts: [] });
+  }, 60_000);
+
+  it('MC30-M-2 : la conservation automatique (à l’ouverture) retire aussi les citations', async () => {
+    const { a } = await solo();
+    const db = () => a.requireSession().db;
+    await a.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai' });
+    const p = await a.call('recordings.previewRetention', { kind: 'transcript' });
+    await a.call('recordings.setAutoRetention', { kind: 'transcript', enabled: true, fingerprint: p.fingerprint });
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    now = new Date(Date.now() + 3 * 86_400_000);
+    await a.call('workspace.open', { directory: dir });
+    expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_transcripts WHERE deleted_at IS NOT NULL")!.n).toBe(1);
+    expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(0);
+    expect(tablesWith(a, CITATION)).toEqual([]);
+  }, 60_000);
+});
+
+describe('migration recordings.0005_old_excerpts (K14V-1) : citations anciennes copiées, proposals inchangée', () => {
+  const migration = recordingsMigrations.find((m) => m.id === 'recordings.0005_old_excerpts')!;
+
+  it('citation ancienne copiée une fois, migration rejouable sans effet, aucune écriture dans proposals', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Solo' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const { rec, t, config } = await transcript(a, projectId);
+    const r = await extract(a, t.id, config.id);
+    const old = r.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
+    const plain = r.proposals.find((p) => p.payload.title === 'Préparer le budget')!;
+    const db = a.requireSession().db;
+    // État d'avant 0004 : citation dans la proposition (forme ancienne), aucune ligne dans recording_excerpts.
+    db.run('DELETE FROM recording_excerpts');
+    db.run("UPDATE proposals SET source_excerpt = ? WHERE id = ?", `Assistant « Actions » (Simulé, modèle modele-simule-a) — « ${CITATION} »`, old.id);
+    db.run("UPDATE proposals SET source_excerpt = 'Assistant « Actions » (Simulé, modèle modele-simule-a)' WHERE id = ?", plain.id);
+    const proposalsBefore = JSON.stringify(db.all('SELECT * FROM proposals ORDER BY id'));
+    // Aucune écriture dans proposals pendant la migration : déclencheurs qui l'interdisent.
+    for (const op of ['INSERT', 'UPDATE', 'DELETE']) db.exec(`CREATE TEMP TRIGGER garde_${op.toLowerCase()} BEFORE ${op} ON proposals BEGIN SELECT RAISE(ABORT, 'écriture interdite dans proposals'); END;`);
+    migration.up(db);
+    migration.up(db);
+    expect(db.all('SELECT proposal_id, excerpt, recording_id FROM recording_excerpts')).toEqual([{ proposal_id: old.id, excerpt: CITATION, recording_id: rec.id }]);
+    expect(JSON.stringify(db.all('SELECT * FROM proposals ORDER BY id'))).toBe(proposalsBefore);
+  }, 60_000);
+});
+
+describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrement, cible d’accès du partage)', () => {
+  const migration = recordingsMigrations.find((m) => m.id === 'recordings.0005_old_excerpts')!;
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Solo' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const ctx = await transcript(a, projectId);
+    const r = await extract(a, ctx.t.id, ctx.config.id);
+    const old = r.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
+    const db = a.requireSession().db;
+    return { a, db, projectId, old, ...ctx };
+  }
+
+  it('MC31-M-2 : 0005 ne copie pas la citation d’une transcription vidée par la conservation', async () => {
+    const { a, db, old, t } = await ready();
+    db.run('DELETE FROM recording_excerpts');
+    db.run('UPDATE proposals SET source_excerpt = ? WHERE id = ?', `Assistant « Actions » (Simulé, modèle modele-simule-a) — « ${CITATION} »`, old.id);
+    db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = 'essai' WHERE id = ?", new Date().toISOString(), t.id);
+    migration.up(db);
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(0);
+    // Recherche brute : la citation ancienne n'est que dans la proposition (traitée par la coordination, §9.1 point 13).
+    expect(tablesWith(a, CITATION)).toEqual(['proposals']);
+  }, 60_000);
+
+  it('MC31-M-3 : transcript() ne rend aucune citation pour une transcription supprimée, même si une ligne subsiste', async () => {
+    const { a, db, t } = await ready();
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(1);
+    db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = 'essai' WHERE id = ?", new Date().toISOString(), t.id);
+    expect((await a.call('recordings.transcript', { id: t.id })).excerpts).toEqual([]);
+  }, 60_000);
+
+  it('MC31-M-6 : proposition d’assistant hors enregistrement, citation de même forme : jamais copiée par 0005', async () => {
+    const { a, db, projectId, config } = await ready();
+    const input = { configId: config.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Compte rendu saisi à la main : Alice enverra le compte rendu.' };
+    const pv = await a.call('providers.preview', input);
+    const run = await a.call('providers.run', { ...input, fingerprint: pv.fingerprint });
+    const outside = run.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
+    expect(outside.sourceExcerpt).toContain(`— « ${CITATION} »`);
+    db.run('DELETE FROM recording_excerpts');
+    migration.up(db);
+    expect(db.all<{ proposal_id: string }>('SELECT proposal_id FROM recording_excerpts').map((r) => r.proposal_id)).not.toContain(outside.id);
+  }, 60_000);
+
+  it('MC31-K14C-9, MC32-M-8 : cible d’accès des méthodes recordingShares.* (ligne répliquée, enregistrement ; ni grantId ni projectId)', async () => {
+    const { a, db, projectId, rec } = await ready();
+    const s = a.requireSession();
+    const other = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+    const now = new Date().toISOString();
+    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES ('sh-1', ?, 'transcript', 'acc', ?, 10, 'active', ?, 'acc', 0, ?, 1, 'future', 'auth-1', ?)", other, 'a'.repeat(64), now, rec.id, now);
+    db.run("INSERT INTO recording_share_grants (id, recording_id, meeting_id, project_id, requested_by_account_id, requested_at, state) VALUES ('gr-1', ?, ?, ?, 'acc', ?, 'pending')", rec.id, rec.meetingId, other, now);
+    const target = (method: string, params: unknown) => resolveRecordingsAccessTarget({ method, params }, s);
+    expect(target('recordingShares.stop', { shareId: 'sh-1' })).toEqual({ projectId: other });
+    // Branches retirées (MC32-M-8) : jamais atteintes par le dispatcher (administration ; règle `project()`).
+    expect(target('recordingShares.decideGrant', { grantId: 'gr-1', accepted: true })).toBeUndefined();
+    expect(target('recordingShares.requestGrant', { projectId: other })).toBeUndefined();
+    expect(target('recordingShares.preview', { recordingId: rec.id })).toEqual({ projectId });
+    expect(target('recordingShares.stop', { shareId: 'inconnu' })).toBeUndefined();
+    expect(target('recordingShares.authorization', undefined)).toBeUndefined();
+  }, 60_000);
 });
