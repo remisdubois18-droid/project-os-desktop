@@ -361,6 +361,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-02 | `src/core/sync/protocol.ts`, `src/core/contracts/api/sync.ts`, `src/core/contracts/api/access.ts`, `src/core/access/catalog.ts`, `src/core/sync/journal.ts` (chantier K : commit de contrat seul du lot K-14, §9.3 point 1 ; EC-56 ; intégré au moment C MC31) | Protocole des contenus : `410` `share_stopped` / `share_purged`, en-tête `x-pos-error`, `reason` (et `x-pos-reason`) ajouté à `forbidden`, `429`, remises ; `sync.contentDeliveries`, `access.projectReaderCount` (lecture du projet) ; `SyncNode.tokenAccountId` (K14V-2), `SyncStatus.pointIdKnown` ; précisions d'accès des 16 méthodes `recordingShares.*` (§9.5, test) ; migrations `sync.0007_received_entities` (compte emprunté au réalignement, EC56-1, table propre au poste) et `sync.0008_station_event_ranges` (relevé reproduit des numéros retirés, K14L-2) ; réserves MC31-K14C-1 (`tokenAccountId` après un nouveau jeton) et MC31-K14C-3 (`flagConsentWithdrawn` en lecture) à lever avant la file | Additif (méthodes, champs, codes et motifs nouveaux ; version du protocole inchangée ; un poste ancien ne lit que `message`) |
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1 et 13 (coordination ; R-46 « a », MC31-M-1, MC31-M-2) | Ni titre ni date de réunion dans les paramètres captés, les lignes répliquées et `events.data` (décision R-46 D) ; portées « à venir » / « anciens » sur une indication calculée à l'origine ; citation d'une transcription déjà vidée par la conservation : ni copiée, ni gardée (mention à l'origine) | Règle resserrée avant tout code de partage ; M adapte `recordingShares.ts` (`meetingDate`, `recordingCreatedAt`) avant que `recordings.0006` soit figée |
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 point 1 (coordination ; moments C MC32 et MC33) | MC32 : portée invoquée vérifiable à l'origine seulement, référence de l'autorisation dans `publish`, `meetingId` dans `requestGrant`, titulaire inconnu → compte choisi (point 5, §9.3). MC33 : lien enregistrement-réunion vérifiable à l'origine seulement, contrôle de `meetingId` dans `items` au rejeu (MC33-M-5) ; échéance de conservation d'un partage comptée depuis le partage (MC33-M-1) ; aucune contrainte `CHECK` à liste de valeurs dans une table répliquée (MC33-M-3) | Précisions avant les gestionnaires de M ; `recordings.0006` à changer une dernière fois avant le gel (retrait des `CHECK` d'état) |
+| 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1, 4, 11 et §9.4 point 5 (coordination ; moment C MC34) ; `tests/unit/contrat-k14.test.ts` (test « méthodes livrées ») | Gestionnaires de M intégrés : refus `individual_mode` en mode individuel (M-14) ; identifiants UUID v7 datés : limite rattachée à R-48 (MC34-M-1) ; marge de l'échéance 10 min / 5 min (MC34-M-6) ; liste complète du « vérifiable à l'origine seulement » (MC34-M-12) ; retrait de la ligne `published` d'un partage devenu non actif, dépôt seulement d'un partage actif (MC34-M-4) ; rejeu reçu du point : « le point fait foi », source du rejeu posée par K (MC34-M-3) | Précisions sans changement de schéma ; `recordings.0005` et `recordings.0006_shares` figées |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -398,13 +399,18 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    ou de la transcription, pour que `dueAt − durationDays` ne redonne pas la date de l'enregistrement ; la purge de
    l'origine (retrait par la file à l'échéance de l'original) reste le chemin normal ; une copie dont l'origine a
    disparu vit au plus l'écart entre la création de l'original et son partage au-delà de l'échéance de l'original
-   (limite écrite) ; test du gestionnaire : `dueAt − durationDays` égale l'heure du partage. **Aucune contrainte
+   (limite écrite) ; test du gestionnaire : `dueAt − durationDays` égale l'heure du partage, avec une marge de **10 minutes avant et 5 minutes après** pour l'écart d'horloge entre l'origine et le point (MC34-M-6, choix réversible : une marge d'une heure laissait passer une échéance comptée depuis un enregistrement partagé dans l'heure). Sont vérifiables **à l'origine seulement** (liste complète, MC34-M-12) : la portée invoquée, le lien enregistrement-réunion, l'appartenance de l'enregistrement au projet donné, l'auteur de l'enregistrement, l'accord d'enregistrement en vigueur, l'empreinte et la taille du contenu. **Aucune contrainte
    `CHECK` à liste de valeurs** dans une table répliquée (sorte, portée, état d'un partage ou d'une demande ; MC31-M-7,
    MC32-M-4, MC33-M-3) : la valeur est validée par le contrat à l'entrée du gestionnaire et au rejeu ; un état nouveau
    n'exige pas de reconstruire une table répliquée. **Limite générale** (MC32-M-7) : l'objet réunion lui-même
    (titre, date) est un objet du noyau (`items`), copié comme tout objet de projet sur tous les postes de l'équipe et
    masqué à l'écran aux comptes qui ne lisent pas le projet (contrôle local) ; la décision R-46 D est tenue pour les
-   données du partage, pas pour cette copie générale (question R-48 au propriétaire). Le titre et la date voyagent dans le contenu, une enveloppe stricte
+   données du partage, pas pour cette copie générale (question R-48 au propriétaire). Même limite pour les
+   **identifiants** (MC34-M-1, moment C MC34) : les identifiants du noyau sont des UUID v7, qui portent leur heure de
+   création à la milliseconde ; l'identifiant d'un enregistrement (`recordingId`), répliqué dans les paramètres captés,
+   les lignes du partage et `events.data`, redonne donc l'heure de l'enregistrement à tous les postes de l'équipe, comme
+   l'identifiant et la date de la réunion copiés dans `items` ; limite écrite, rattachée à R-48 (si le propriétaire
+   demande une réplication partielle, les identifiants répliqués du partage deviendront opaques). Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
@@ -427,7 +433,11 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
 4. **Écrivains de `contentTable`** (K14-7) : lignes `published` écrites par M dans la transaction de `publish`
    (`account_id` = auteur, `state = 'held'`, `received_at` et `notice` à `NULL`, K14L-15), supprimées par M (arrêt,
    purge, conservation de l'origine), jamais modifiées par K (état du dépôt tenu par K hors de cette table) ; lignes
-   `received` écrites, changées et supprimées par K seul ; chacun lit l'autre direction.
+   `received` écrites, changées et supprimées par K seul ; chacun lit l'autre direction. **Partage devenu non actif par
+   une opération reçue** (arrêt ou purge faits sur un autre poste, MC34-M-4, choix réversible de la coordination) : M
+   retire la ligne `published` de l'origine hors rejeu (appel de premier niveau non capté, après la réception ou à
+   l'ouverture de l'espace), jamais dans le rejeu ; K ne dépose que pour une ligne `published` dont le partage est
+   `active` (un contenu arrêté ou purgé n'est jamais redéposé).
 5. **File = appel de premier niveau** (K14-8, K14L-3, K14L-15) : M écrit la file (`outboxTable` : ajout dans la
    transaction de l'écriture locale, avec le **compte attendu** `account_id` = titulaire du jeton du poste à l'ajout,
    ou, s'il est inconnu (`tokenAccountId` `null` : nouveau jeton non encore confirmé, MC32-K-2, choix réversible de la
@@ -489,13 +499,17 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     Aucune implémentation factice : vérifié absent de tout contexte de module.
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
     (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
-    gestionnaire, le dispatcher répond `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel
-    comme en équipe, sans rien écrire (vérifié). Aucun module backend `recordingShares` n'est pré-câblé : les
+    gestionnaire, le dispatcher répondait `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel
+    comme en équipe, sans rien écrire (vérifié) ; **depuis le moment C MC34** (gestionnaires de M intégrés, demande
+    M-14) : en mode individuel, `publish` et `retire` sont refusés (`FORBIDDEN`, cause `individual_mode`) et `list` est
+    vide, sans rien écrire (test « méthodes livrées » de `tests/unit/contrat-k14.test.ts`). Aucun module backend `recordingShares` n'est pré-câblé : les
     gestionnaires seront enregistrés par le module `recordings` (ADK9-3), qui reste capté pour `recordingShares.*`
     malgré son motif `recordings.*` (vérifié sur le dispatcher). **Balayage des droits de Q** (K14L-10,
     `tests/qualite/droits-balayage.spec.ts`, hors `verify`) : Q range « non livrée » la liste fermée
     `RECORDING_SHARE_CAPTURED_METHODS` + `RECORDING_SHARE_READ_METHODS` (seules méthodes sans gestionnaire) tant qu'elles
-    répondent `UNSUPPORTED` ; la coordination le lui livre.
+    répondent `UNSUPPORTED` ; la coordination le lui livre. Depuis le moment C MC34, aucune ne répond plus « non livrée »
+    (les 16 sont refusées pour un compte sans attribution, balayage rejoué par le relecteur) : Q retire l'exemption
+    (suite datée MC31-Q-1).
 12. **Échéance de `retire`** (K14-13, K14L-4) : contrôlée **à l'origine** (appel non rejoué, horloge du poste) et **au
     point** (horloge du point), toujours sur `session.clockNow()`, jamais sur `session.now()` (heure de l'opération
     pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point (le point fait foi). Moyen,
@@ -619,7 +633,14 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
    précisions d'accès de K (K14L-14) : contrôles de la table §9.5 ; au rejeu, aucune table propre au poste ; « file
    seulement » par `outboxCallMatches` (§9.1 point 5) ; échéance de `retire` selon §9.1 point 12
    (`callInfo().replaySource`, `session.clockNow()`) ; `events.data` sans texte ni titre (identifiants seulement) ;
-   cible d'accès de `shareId` et `grantId` par `resolveAccessTarget` (projet de la ligne).
+   cible d'accès de `shareId` et `grantId` par `resolveAccessTarget` (projet de la ligne). **Rejeu reçu du point**
+   (MC34-M-3, choix réversible de la coordination : « le point fait foi », comme pour l'échéance de `retire`) : une
+   opération que le point a acceptée est appliquée sur chaque poste sans y refaire les contrôles qui dépendent de l'état
+   local (portée, réunion du projet, état de départ, réglages en attente) ; seuls restent les contrôles de forme et
+   d'identité ; un refus au rejeu reçu est une divergence à signaler (test), jamais une ligne manquante en silence. K
+   pose la source du rejeu (`point` au point, `station` sur un poste qui reçoit) dans ses deux appels (§9.3), avant
+   l'exécuteur de file ; tant qu'elle manque (`null`), M garde ses contrôles (le point doit les faire) et la divergence
+   possible sur un poste reste une limite écrite.
 6. **Conservation portée, retrait d'accord, écrans** (`src/renderer/features/recordings/**`) : masquage MC24 ; avant de
    partager : notice, profil et adresse du point, lecteurs (`access.projectReaderCount`), taille et borne, conservation
    (justification « visible de toute l'équipe »), limites (dont les sauvegardes du point) ; remises
