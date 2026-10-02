@@ -3893,3 +3893,5 @@ figée touchée.
 user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par copie, exécution de la file,
 `stationEventKinds` (retrait et relevé), refus de `CONTENTS_DIR`, magasin C5 et `FilesPort`, cinq chemins de K14-10,
 `x-pos-error`/`reason`/remises émis par le point. Prochaine livraison de K.
+
+### 2026-10-02T13:27Z — LIV-20261002-1330-K reçu (lu à 13:27Z ; MC31 : EC-56 fermé, contrat K-14 levé sous réserves ; R-46 « a » ; relance en trois parties : réserves du contrat seules, suites EC-56 et MC30, code générique ; assemblage 32639d5 fusionné)
