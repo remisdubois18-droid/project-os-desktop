@@ -9,9 +9,10 @@
 // - chaque chapitre, README.md et etats.md citent le même commit de référence de STATUS.md, connu de git, dont le
 //   tableau des états est identique à celui de docs/STATUS.md (MC27-S-2) ; les citations secondaires d'etats.md
 //   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2) ;
-// - chaque citation « `STATUS.md` : « … » » d'un chapitre se retrouve dans la ligne de STATUS.md de l'UC cité sur la
-//   même ligne du chapitre (dans tout STATUS.md si aucun UC n'est cité) ; « … » dans la citation sépare des morceaux
-//   à retrouver dans l'ordre (MC33-S-4).
+// - dans un chapitre, chaque citation « … » d'un bloc (ligne de tableau ou paragraphe) qui nomme `STATUS.md` se
+//   retrouve dans la ligne de STATUS.md du dernier UC cité avant elle dans le bloc (le premier du bloc sinon ; tout
+//   STATUS.md si aucun) ; « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et
+//   non fermée est signalée (MC33-S-4, MC34-S-1).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -89,33 +90,57 @@ for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : $
 const norme = (t) => t.replace(/[’']/g, "'").replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
 const texteStatut = readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8');
 const lignesUc = new Map(texteStatut.split('\n').map((l) => [/^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1], norme(l)]).filter(([uc]) => uc));
-/** Citation entre guillemets français qui suit `ouverture`, guillemets imbriqués compris. */
-function citations(ligne) {
-  const trouvees = [];
-  for (let i = ligne.indexOf('`STATUS.md` : « '); i >= 0; i = ligne.indexOf('`STATUS.md` : « ', i + 1)) {
-    let profondeur = 0;
-    for (let j = i + '`STATUS.md` : '.length; j < ligne.length; j++) {
-      if (ligne[j] === '«') profondeur++;
-      if (ligne[j] === '»' && --profondeur === 0) {
-        trouvees.push(ligne.slice(i + '`STATUS.md` : « '.length, j - 1));
-        break;
-      }
-    }
+/** Position de `morceau` dans `source` à partir de `depuis`, sans lettre collée avant ni après (« X4 fait » ≠ « X4 faite »). */
+function trouve(source, morceau, depuis) {
+  const lettre = /[\p{L}\p{N}]/u;
+  for (let k = source.indexOf(morceau, depuis); k >= 0; k = source.indexOf(morceau, k + 1)) {
+    const avant = source[k - 1] ?? ' ';
+    const apres = source[k + morceau.length] ?? ' ';
+    if (!(lettre.test(morceau[0]) && lettre.test(avant)) && !(lettre.test(morceau.at(-1)) && lettre.test(apres))) return k;
   }
+  return -1;
+}
+/** Citations de premier niveau entre guillemets français d'un bloc (imbrications comprises), avec leur position. */
+function citations(bloc, nom) {
+  const trouvees = [];
+  let profondeur = 0;
+  let debut = -1;
+  for (let j = 0; j < bloc.length; j++) {
+    if (bloc[j] === '«' && profondeur++ === 0) debut = j;
+    if (bloc[j] === '»' && profondeur > 0 && --profondeur === 0) trouvees.push({ texte: bloc.slice(debut + 1, j), position: debut });
+  }
+  if (profondeur > 0) erreurs.push(`${nom} : citation ouverte et non fermée : « ${bloc.slice(debut + 1, debut + 60)}…`);
   return trouvees;
 }
+// Blocs : chaque ligne de tableau, sinon chaque paragraphe (lignes jointes, citations sur plusieurs lignes comprises).
+// Seuls les blocs qui nomment `STATUS.md` (hors en-tête du commit de référence) sont contrôlés (MC33-S-4, MC34-S-1).
 let nbCitations = 0;
 for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
+  const blocs = [];
+  let courant = [];
   for (const ligne of readFileSync(join(guide, nom), 'utf8').split('\n')) {
-    const uc = /UC-\d+/.exec(ligne)?.[0];
-    const source = uc && lignesUc.has(uc) ? lignesUc.get(uc) : norme(texteStatut);
-    for (const citation of citations(ligne)) {
+    if (ligne.startsWith('|')) {
+      if (courant.length) blocs.push(courant.join(' '));
+      courant = [];
+      blocs.push(ligne);
+    } else if (!ligne.trim()) {
+      if (courant.length) blocs.push(courant.join(' '));
+      courant = [];
+    } else courant.push(ligne.replace(/^>\s?/, ''));
+  }
+  if (courant.length) blocs.push(courant.join(' '));
+  for (const bloc of blocs) {
+    if (!bloc.includes('`STATUS.md`') || /État \(source : `STATUS\.md`, commit/.test(bloc)) continue;
+    for (const { texte, position } of citations(bloc, nom)) {
+      const avant = [...bloc.slice(0, position).matchAll(/UC-\d+/g)].pop()?.[0] ?? /UC-\d+/.exec(bloc)?.[0];
+      const ligneUc = avant && lignesUc.has(avant);
+      const source = ligneUc ? lignesUc.get(avant) : norme(texteStatut);
       nbCitations++;
       let depuis = 0;
-      for (const morceau of norme(citation).split(/\s*…\s*/).filter(Boolean)) {
-        const k = source.indexOf(morceau, depuis);
+      for (const morceau of norme(texte).split(/\s*…\s*/).filter(Boolean)) {
+        const k = trouve(source, morceau, depuis);
         if (k < 0) {
-          erreurs.push(`${nom} : citation de STATUS.md absente de ${uc && lignesUc.has(uc) ? `la ligne ${uc}` : 'STATUS.md'} : « ${morceau} »`);
+          erreurs.push(`${nom} : citation de STATUS.md absente de ${ligneUc ? `la ligne ${avant}` : 'STATUS.md'} : « ${morceau} »`);
           break;
         }
         depuis = k + morceau.length;
