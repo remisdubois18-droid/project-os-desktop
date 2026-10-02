@@ -4275,3 +4275,9 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
   14:27:55Z → 14:28:02Z, **exit 1** : types DOM absents de la configuration du nœud pour `PointMoveLeave.tsx` et
   `ui.tsx` importés par le test). Test remis sous `tests/unit-web/` ; K-19 : option (a) demandée (obstacle écrit).
 
+- **Vérifications de la partie 1** (sur `5fe8b60`, arbre propre) : `check-overlaps --chantier K` (14:28:41Z) : sortie 2,
+  **1 bloquant** `HORS_ATTRIBUTION` (`tests/unit-web/sync-point-move-leave.test.ts`, K-19, décision de la coordination
+  attendue), « vérification incomplète » ; `npm run verify`, environnement redirigé (14:28:44Z → 14:39:12Z) :
+  **exit 0** ; vitest 233 fichiers réussis, 1 ignoré ; 2534 tests réussis, 34 ignorés ; Playwright 97 réussis.
+  Poussée malgré ce bloquant : il est dans l'historique déjà poussé (partie 2) et ne peut être levé que par la
+  coordination (K-19) ; les corrections MC32 doivent lui parvenir.
