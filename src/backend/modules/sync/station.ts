@@ -5,26 +5,45 @@
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
  */
-import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
+import { isStationEvent } from '../../../core/sync';
 import { SqliteDb } from '../../db/sqlite';
-import { workspacePaths } from '../../workspace/layout';
+import { isReservedFilesEntry, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** Tables et dossiers propres au poste déclarés par les modules (dédoublonnés, dans l'ordre des modules). */
-export function stationDataOf(modules: readonly BackendModule[]): { tables: string[]; fileDirs: string[] } {
+/**
+ * Tables, dossiers et genres d'historique propres au poste déclarés par les modules (dédoublonnés, dans l'ordre des
+ * modules). Le magasin des contenus (`CONTENTS_DIR`) n'est jamais un dossier propre au poste (§9.1 point 9, K14L-7) :
+ * sa déclaration est refusée, sans la casse et sous ses alias de Windows (`isReservedFilesEntry`).
+ */
+export function stationDataOf(modules: readonly BackendModule[]): { tables: string[]; fileDirs: string[]; eventKinds: string[] } {
   const tables = new Set<string>();
   const fileDirs = new Set<string>();
+  const eventKinds = new Set<string>();
   for (const m of modules) {
     for (const t of m.replication?.stationTables ?? []) tables.add(t);
-    for (const d of m.replication?.stationFileDirs ?? []) fileDirs.add(d);
+    for (const d of m.replication?.stationFileDirs ?? []) {
+      if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’espace (module ${m.id}).`);
+      fileDirs.add(d);
+    }
+    for (const k of m.replication?.stationEventKinds ?? []) eventKinds.add(k);
   }
-  return { tables: [...tables], fileDirs: [...fileDirs] };
+  return { tables: [...tables], fileDirs: [...fileDirs], eventKinds: [...eventKinds] };
+}
+
+/**
+ * Vrai si une ligne d'historique est propre au poste (K14L-16) : action propre au poste (`isStationEvent`) **ou** genre
+ * d'entité déclaré dans `stationEventKinds`. Employé partout où l'historique est comparé (concordance, dernier
+ * événement de contenu du point).
+ */
+export function isStationHistory(e: { action: string; entity_kind: string }, eventKinds: ReadonlySet<string>): boolean {
+  return isStationEvent(e.action) || eventKinds.has(e.entity_kind);
 }
 
 export interface StationRemoval {
@@ -32,15 +51,39 @@ export interface StationRemoval {
   tables: Record<string, number>;
   /** Dossiers de `files/` retirés (présents). */
   fileDirs: string[];
+  /** Lignes d'historique propres au poste retirées de la copie (genres `stationEventKinds`), par plages sans contenu. */
+  events: { count: number; ranges: { first: number; last: number; count: number }[] };
+  /** Contenus du magasin de la copie retirés car désignés par aucun fichier géré (K14L-13). */
+  contents: number;
 }
+
+/** Plages de numéros retirés : suites de lignes retirées qu'aucune ligne gardée n'interrompt (ordre des numéros). */
+export function removedRanges(rows: readonly { seq: number; removed: boolean }[]): { first: number; last: number; count: number }[] {
+  const out: { first: number; last: number; count: number }[] = [];
+  let cur: { first: number; last: number; count: number } | null = null;
+  for (const r of rows) {
+    if (!r.removed) {
+      cur = null;
+      continue;
+    }
+    if (cur) {
+      cur.last = r.seq;
+      cur.count += 1;
+    } else out.push((cur = { first: r.seq, last: r.seq, count: 1 }));
+  }
+  return out;
+}
+
+const SHA256_NAME = /^[0-9a-f]{64}$/;
 
 /**
  * Vide les tables propres au poste et retire leurs dossiers de fichiers dans l'espace restauré `directory` (fermé).
  * Les clés étrangères entre tables propres au poste sont suspendues le temps du retrait, puis contrôlées : une table
  * répliquée qui pointerait vers une ligne retirée annule tout le retrait (erreur de déclaration, message exact).
  */
-export function removeStationData(directory: string, modules: readonly BackendModule[]): StationRemoval {
-  const { tables, fileDirs } = stationDataOf(modules);
+export function removeStationData(directory: string, modules: readonly BackendModule[], context: RetiredStationEventRange['context'] = 'initial-state'): StationRemoval {
+  const { tables, fileDirs, eventKinds } = stationDataOf(modules);
+  for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
   for (const d of fileDirs) {
     if (!d || d === '.' || d === '..' || d.includes('/') || d.includes('\\') || d.includes(sep)) {
@@ -48,8 +91,9 @@ export function removeStationData(directory: string, modules: readonly BackendMo
     }
   }
   const paths = workspacePaths(directory);
-  const out: StationRemoval = { tables: {}, fileDirs: [] };
+  const out: StationRemoval = { tables: {}, fileDirs: [], events: { count: 0, ranges: [] }, contents: 0 };
   const db = new SqliteDb(paths.db);
+  let designated = new Set<string>();
   try {
     const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
     db.exec('PRAGMA foreign_keys = OFF');
@@ -58,6 +102,25 @@ export function removeStationData(directory: string, modules: readonly BackendMo
         if (!present.has(t)) continue;
         out.tables[t] = db.run(`DELETE FROM ${t}`).changes;
       }
+      // Historique propre au poste d'origine (§9.1 point 8, ADK9-5) : lignes des genres déclarés retirées de cette
+      // **copie** seulement ; déclencheur d'ajout seul levé puis recréé à l'identique dans la même transaction ; nombre
+      // et plages gardés sans contenu dans la table reproduite de K.
+      if (eventKinds.length && present.has('events')) {
+        const marks = db.all<{ seq: number; kind: string }>('SELECT seq, entity_kind AS kind FROM events ORDER BY seq').map((r) => ({ seq: r.seq, removed: eventKinds.includes(r.kind) }));
+        const ranges = removedRanges(marks);
+        if (ranges.length) {
+          const trigger = db.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'events_no_delete'`)?.sql ?? null;
+          if (trigger) db.exec('DROP TRIGGER events_no_delete');
+          const marksPlaceholders = eventKinds.map(() => '?').join(', ');
+          out.events.count = db.run(`DELETE FROM events WHERE entity_kind IN (${marksPlaceholders})`, ...eventKinds).changes;
+          if (trigger) db.exec(trigger);
+          out.events.ranges = ranges;
+          if (!present.has('sync_station_event_ranges')) throw new PosError('VALIDATION', 'Relevé des numéros d’historique retirés absent de l’état initial (espace non migré) : retrait impossible, état initial non chargé.');
+          const at = new Date().toISOString();
+          for (const r of ranges) db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, ?, ?, ?)', r.first, r.last, r.count, context, at);
+        }
+      }
+      designated = designatedContents(db, modules, present);
       const broken = db.all<{ table: string; parent: string }>('PRAGMA foreign_key_check');
       if (broken.length) {
         const shown = [...new Set(broken.map((b) => `${b.table} → ${b.parent}`))].slice(0, 5).join(', ');
@@ -76,6 +139,29 @@ export function removeStationData(directory: string, modules: readonly BackendMo
     if (!wanted.has(name.toLowerCase())) continue;
     rmWithRetry(join(paths.files, name));
     out.fileDirs.push(name);
+  }
+  // Magasin des contenus de la copie (K14L-13) : seuls les contenus désignés par une table `managedFiles` restent ;
+  // tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré de la copie.
+  if (existsSync(paths.contents)) {
+    for (const name of readdirSync(paths.contents)) {
+      const full = join(paths.contents, name);
+      if (SHA256_NAME.test(name) && designated.has(name) && lstatSync(full).isFile()) continue;
+      rmWithRetry(full);
+      out.contents += 1;
+    }
+  }
+  return out;
+}
+
+/** Empreintes désignées par les lignes des tables `managedFiles` (C5) de la copie. */
+function designatedContents(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const m of modules) {
+    for (const f of m.replication?.managedFiles ?? []) {
+      if (!IDENT.test(f.table) || !IDENT.test(f.sha256Column)) throw new PosError('INTERNAL', `Déclaration de fichiers gérés mal nommée (module ${m.id}).`);
+      if (!present.has(f.table)) continue;
+      for (const r of db.all<{ sha: string }>(`SELECT ${f.sha256Column} AS sha FROM ${f.table}`)) if (typeof r.sha === 'string') out.add(r.sha);
+    }
   }
   return out;
 }
@@ -135,7 +221,13 @@ function lockedError(e: unknown, what: string): PosError {
  * en `directory`. Un échec ou un arrêt entre deux étapes ne laisse jamais la cible avec ces données : au plus un
  * dossier de préparation, retiré au prochain essai. `directory` doit être absent ou vide.
  */
-export async function restoreWithoutStationData(app: BackendApp, archive: string, directory: string, modules: readonly BackendModule[]): Promise<StationRemoval> {
+export async function restoreWithoutStationData(
+  app: BackendApp,
+  archive: string,
+  directory: string,
+  modules: readonly BackendModule[],
+  context: RetiredStationEventRange['context'] = 'initial-state',
+): Promise<StationRemoval> {
   const target = resolve(directory);
   const prep = preparationDirOf(target);
   try {
@@ -148,7 +240,7 @@ export async function restoreWithoutStationData(app: BackendApp, archive: string
   try {
     await app.call('backup.restore', { path: archive, directory: prep });
     step = 'Retrait des données propres au poste';
-    const removed = removeStationData(prep, modules);
+    const removed = removeStationData(prep, modules, context);
     step = 'Renommage de l’espace préparé';
     if (existsSync(target)) rmdirSync(target); // vide, vérifié par l'appelant ; échoue s'il ne l'est plus
     await renameWithRetry(prep, target);

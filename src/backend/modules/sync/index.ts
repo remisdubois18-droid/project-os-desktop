@@ -286,7 +286,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         if (ctx.app.currentSession) await ctx.app.call('workspace.close');
         // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module ; retrait
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
-        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
+        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules, 'join');
       } catch (e) {
         await reopen(e, '');
       } finally {

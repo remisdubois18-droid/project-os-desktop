@@ -1,0 +1,170 @@
+/**
+ * Code générique K-14, données propres au poste (`docs/CONTRACTS.md` §9.1 points 3, 8 et 9 ; §9.3 point 2), avec un
+ * module de test (`temoin`) qui déclare `stationEventKinds` et `managedFiles` :
+ * - historique des genres propres au poste retiré de la **copie** seulement (état initial du point, espace rejoint),
+ *   déclencheur d'ajout seul recréé, nombre et plages gardés sans contenu (`sync_station_event_ranges`, cumulative) ;
+ *   historique du poste d'origine jamais modifié ; inscription de l'origine toujours concordante ;
+ * - `CONTENTS_DIR` refusé comme dossier propre au poste (sans la casse, alias de Windows) ;
+ * - préparation de l'état initial : retrait de la copie de tout contenu du magasin non désigné par `managedFiles`.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { retiredStationEventRanges } from '../../src/backend/modules/sync/station';
+import type { BackendModule } from '../../src/backend/modules/types';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+const KIND = 'temoin_poste';
+let env: TestEnv;
+let server: Server | null = null;
+const authorities: PointAuthority[] = [];
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  for (const a of authorities.splice(0)) a.close();
+  env.cleanup();
+});
+
+function temoin(stationFileDirs: string[] = []): BackendModule {
+  return {
+    id: 'temoin',
+    migrations: [{ id: 'temoin.0001_fichiers', description: 'fichiers gérés de test', up: (db) => db.exec('CREATE TABLE temoin_fichiers (id TEXT PRIMARY KEY, project_id TEXT, path TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL)') }],
+    replication: {
+      replicatedTables: ['temoin_fichiers'],
+      stationEventKinds: [KIND],
+      stationFileDirs,
+      managedFiles: [{ table: 'temoin_fichiers', pathColumn: 'path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+    },
+  };
+}
+
+function app(name: string, mod: BackendModule = temoin()): BackendApp {
+  return env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules: [...BACKEND_MODULES, mod] });
+}
+
+/** Ligne d'historique écrite directement (comme un module l'écrirait) : genre donné, aucun texte. */
+function event(x: BackendApp, kind: string): number {
+  const db = x.requireSession().db;
+  db.run(`INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes) VALUES (?, ?, NULL, NULL, NULL, ?, ?, ?, '[]')`, randomUUID(), new Date().toISOString(), kind, randomUUID(), `${kind}.essai`);
+  return db.get<{ seq: number }>('SELECT MAX(seq) AS seq FROM events')!.seq;
+}
+
+const kinds = (x: BackendApp) => x.requireSession().db.all<{ seq: number }>('SELECT seq FROM events WHERE entity_kind = ? ORDER BY seq', KIND).map((r) => r.seq);
+
+async function origin() {
+  env = testEnv();
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+  return { a, alpha, camille };
+}
+
+async function point(a: BackendApp, mod?: BackendModule) {
+  const archive = join(env.root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point', mod);
+  await openPointWorkspace(p, join(env.root, 'point'), archive);
+  return p;
+}
+
+describe('K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu', () => {
+  it('état initial du point : genres retirés par plages, déclencheur recréé, origine intacte, inscription concordante ; jonction : relevé cumulé', async () => {
+    const o = await origin();
+    const s1 = event(o.a, KIND);
+    const s2 = event(o.a, KIND);
+    await o.a.call('items.create', { projectId: o.alpha, typeKey: 'action', title: 'Contenu entre deux plages' });
+    const s3 = event(o.a, KIND);
+    const before = kinds(o.a);
+    expect(before).toEqual([s1, s2, s3]);
+    const p = await point(o.a);
+
+    // Copie du point : plus aucune ligne de ces genres ; deux plages (une ligne gardée les sépare), sans contenu.
+    expect(kinds(p)).toEqual([]);
+    const ranges = retiredStationEventRanges(p.requireSession().db);
+    expect(ranges.map((r) => [r.first, r.last, r.count, r.context])).toEqual([
+      [s1, s2, 2, 'initial-state'],
+      [s3, s3, 1, 'initial-state'],
+    ]);
+    // Déclencheur d'ajout seul recréé à l'identique : l'historique de la copie reste en ajout seul.
+    expect(() => p.requireSession().db.run('DELETE FROM events WHERE seq = (SELECT MIN(seq) FROM events)')).toThrow(/IMMUTABLE/);
+    // Origine jamais modifiée.
+    expect(kinds(o.a)).toEqual(before);
+
+    // Inscription de l'origine : concordante, même avec une ligne de ce genre écrite après l'archive.
+    const authority = new PointAuthority(p, join(env.root, 'point'));
+    authorities.push(authority);
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+    event(o.a, KIND);
+    await o.a.call('sync.configure', { url, profile: 'poste' });
+    const token = (await o.a.call('sync.issueAccountToken', { accountId: o.camille.id, bootstrapToken: BOOT })).token;
+    await o.a.call('sync.setToken', { token });
+    await o.a.call('sync.register');
+    expect(await o.a.call('sync.node')).toMatchObject({ state: 'registered' });
+
+    // Une ligne de ce genre au point (écrite directement) : retirée de l'espace rejoint ; relevé cumulé (table reproduite).
+    const sp = event(p, KIND);
+    const b = app('Second-poste');
+    await b.call('sync.join', { url, profile: 'poste', token, directory: join(env.root, 'espaces', 'B') });
+    expect(kinds(b)).toEqual([]);
+    expect(retiredStationEventRanges(b.requireSession().db).map((r) => [r.first, r.last, r.count, r.context])).toEqual([
+      [s1, s2, 2, 'initial-state'],
+      [s3, s3, 1, 'initial-state'],
+      [sp, sp, 1, 'join'],
+    ]);
+    // Le point garde sa propre ligne (seule la copie est modifiée).
+    expect(kinds(p)).toEqual([sp]);
+  });
+
+  it('aucune ligne de ces genres : aucune plage écrite', async () => {
+    const o = await origin();
+    const p = await point(o.a);
+    expect(retiredStationEventRanges(p.requireSession().db)).toEqual([]);
+  });
+});
+
+describe('K-14 : magasin des contenus (`CONTENTS_DIR`)', () => {
+  it('déclaré comme dossier propre au poste (casse, alias de Windows) : refusé, état initial non chargé', async () => {
+    for (const name of ['.contents', '.Contents', '.contents. ', '.contents::$DATA']) {
+      const o = await origin();
+      const archive = join(env.root, 'etat-initial.zip');
+      await o.a.call('backup.create', { destination: archive });
+      const p = app('Point', temoin([name]));
+      await expect(openPointWorkspace(p, join(env.root, 'point'), archive), name).rejects.toMatchObject({ message: expect.stringMatching(/désigne le magasin des contenus/) });
+      expect(existsSync(join(env.root, 'point', 'espace')), name).toBe(false);
+      env.cleanup();
+    }
+    env = testEnv();
+  });
+
+  it('préparation de l’état initial : seuls les contenus désignés par un fichier géré restent dans la copie ; origine intacte', async () => {
+    const o = await origin();
+    const store = join(env.root, 'espaces', 'A', 'files', '.contents');
+    mkdirSync(join(store, 'sous-dossier'), { recursive: true });
+    const kept = createHash('sha256').update('gardé').digest('hex');
+    const dropped = createHash('sha256').update('retiré').digest('hex');
+    writeFileSync(join(store, kept), 'gardé');
+    writeFileSync(join(store, dropped), 'retiré');
+    writeFileSync(join(store, 'note.txt'), 'nom qui n’est pas une empreinte');
+    writeFileSync(join(store, 'sous-dossier', kept), 'gardé');
+    o.a.requireSession().db.run('INSERT INTO temoin_fichiers (id, project_id, path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f1', o.alpha, 'files/docs/a.txt', kept, 5);
+    const p = await point(o.a);
+    expect(readdirSync(join(env.root, 'point', 'espace', 'files', '.contents'))).toEqual([kept]);
+    expect(readdirSync(store).sort()).toEqual([kept, dropped, 'note.txt', 'sous-dossier'].sort());
+    expect(p.requireSession()).toBeTruthy();
+  });
+});

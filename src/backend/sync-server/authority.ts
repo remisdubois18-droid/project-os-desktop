@@ -19,14 +19,14 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
 import { contentReferenced, goneCode, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
-import { restoreWithoutStationData } from '../modules/sync/station';
+import { isStationHistory, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
@@ -155,8 +155,9 @@ export class PointAuthority implements SyncAuthority {
 
   /** Dernier événement de contenu de l'espace du point (hors événements propres au poste). */
   private lastContentEventId(): string | null {
-    for (const e of this.db.all<{ id: string; action: string }>('SELECT id, action FROM events ORDER BY seq DESC LIMIT 500')) {
-      if (!isStationEvent(e.action)) return e.id;
+    const kinds = new Set(stationDataOf(this.app.modules).eventKinds);
+    for (const e of this.db.all<{ id: string; action: string; entity_kind: string }>('SELECT id, action, entity_kind FROM events ORDER BY seq DESC LIMIT 500')) {
+      if (!isStationHistory(e, kinds)) return e.id;
     }
     return null;
   }
@@ -726,7 +727,7 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
     // journal de synchronisation, choix locaux…) : jamais chargées au point (EC-52, REP-20260929-1545-K-12, LK3-7).
     // Retrait fait avant que `espace` n'existe (préparation puis renommage, LK4-1) : un arrêt entre la restauration et
     // le retrait laisse le point sans espace, et le démarrage suivant recommence.
-    await restoreWithoutStationData(app, archive, directory, app.modules);
+    await restoreWithoutStationData(app, archive, directory, app.modules, 'initial-state');
   }
   await app.call('workspace.open', { directory });
   const db = app.requireSession().db;

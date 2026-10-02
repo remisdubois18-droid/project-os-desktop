@@ -26,7 +26,6 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import {
   baseRevsOf,
   finalState,
-  isStationEvent,
   formatHlc,
   initialHlc,
   JOURNAL_REASON_LABELS,
@@ -57,6 +56,7 @@ import {
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
 import type { SecretStore } from '../../app/secrets';
+import { isStationHistory, stationDataOf } from './station';
 import type { WorkspaceSession } from '../../workspace/session';
 
 
@@ -894,8 +894,9 @@ export class SyncService {
       throw new PosError('VALIDATION', `Cet espace ne correspond pas à l’état initial du point (contenu différent : ${tables} ; dernier événement du point introuvable ici) : inscription refusée.`, { differingTables: differing });
     }
     const after = this.s.db
-      .all<{ action: string; entity_id: string }>('SELECT action, entity_id FROM events WHERE seq > ? ORDER BY seq', ref.seq)
-      .filter((e) => !isStationEvent(e.action));
+      .all<{ action: string; entity_id: string; entity_kind: string }>('SELECT action, entity_id, entity_kind FROM events WHERE seq > ? ORDER BY seq', ref.seq)
+      // Historique propre au poste : actions du poste et genres `stationEventKinds` (K14L-16), jamais comptés.
+      .filter((e) => !isStationHistory(e, new Set(stationDataOf(this.modules).eventKinds)));
     const shown = after.slice(0, 5).map((e) => e.action).join(', ');
     throw new PosError(
       'VALIDATION',
