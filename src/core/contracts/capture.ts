@@ -130,7 +130,7 @@ export const SHA256_HEX = /^[0-9a-f]{64}$/;
  * (`<>:"|?*`, dont `:` des flux NTFS), caractères de contrôle, et caractères de sens d'écriture qui maquillent un nom
  * (U+202A à U+202E, U+2066 à U+2069, ainsi que U+200E, U+200F et U+061C).
  */
-const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/;
+const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200b-\u200f\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/;
 
 /**
  * Vrai si `name` est un nom affiché acceptable pour une référence venue d'un autre poste : sans espace de bord, sans
@@ -267,7 +267,9 @@ function canonicalJson(value: unknown): string {
  * clés indifférent) et **compte choisi = compte attendu de l'élément** (K14L-3, option (b)). Règle d'une méthode « file
  * seulement » à l'origine (appel non rejoué) : le gestionnaire exige un élément correspondant et le retire dans sa
  * transaction ; sinon refus `FORBIDDEN`, cause `queue_only`. Reste de risque écrit (`docs/CONTRACTS.md` §9.1, point 5) :
- * le même compte qui reproduit l'élément en appel direct l'exécute plus tôt, sans aucun droit nouveau.
+ * le même compte qui reproduit l'élément en appel direct l'exécute plus tôt, sans aucun droit nouveau. Paramètres
+ * comparés par égalité au sens de JSON (clés triées ; `-0` et `0`, `undefined` et absence confondus), puisque l'élément
+ * est relu depuis du JSON (K14V-6).
  */
 export function outboxCallMatches(element: OutboxElement, call: { method: string; params: unknown; accountId: string | null }): boolean {
   return (

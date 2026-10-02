@@ -34,6 +34,7 @@ import {
   outboxCallMatches,
 } from '../../src/core/contracts/capture';
 import { SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync/protocol';
+import { idSchema } from '../../src/core/contracts/api/common';
 import type { AccessAccount, AccessPermission, AccessRole, AccessAssignment } from '../../src/core/contracts/api/access';
 import { WORKSPACE_TARGET, buildRules, decide, type AccessState } from '../../src/core/access';
 import { ApiDispatcher } from '../../src/backend/api/dispatcher';
@@ -108,6 +109,9 @@ const FREE_TEXT_ALLOWED = new Set(['retention.justification']);
  * plus), ni un format admis, ni le texte libre admis ; et des valeurs non typées (`unknown`, `any`, dictionnaire).
  */
 function freeStrings(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
+  // Identifiant reconnu par identité avec `idSchema` (`.optional()` garde le même nœud intérieur), jamais par sa seule
+  // longueur : un titre court tient aussi en 64 caractères (K14V-3).
+  if (schema === idSchema) return out;
   const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
   if (!def || depth > 12) return out;
   const next = (s: unknown, p: string) => freeStrings(s, p, out, depth + 1);
@@ -128,7 +132,7 @@ function freeStrings(schema: unknown, path = '', out: string[] = [], depth = 0):
       const checks = ((def.checks as { _zod: { def: { check: string; maximum?: number; format?: string; pattern?: RegExp } } }[]) ?? []).map((c) => c._zod.def);
       const max = checks.find((c) => c.check === 'max_length')?.maximum;
       const formatted = checks.some((c) => c.check === 'string_format' && c.format === 'regex' && ALLOWED_PATTERNS.has(c.pattern!.source));
-      if (!formatted && !(max !== undefined && max <= 64) && !FREE_TEXT_ALLOWED.has(path)) out.push(path);
+      if (!formatted && !(FREE_TEXT_ALLOWED.has(path) && max !== undefined && max <= 2000)) out.push(path);
       break;
     }
     case 'number':
@@ -165,7 +169,9 @@ describe('K-14 : schémas des opérations captées', () => {
     for (const m of RECORDING_SHARE_CAPTURED_METHODS) expect(freeStrings(API_PARAM_SCHEMAS[m]), m).toEqual([]);
     // Témoins : texte libre, chaîne non bornée, valeur quelconque, dictionnaire ; la justification ailleurs qu'à sa place.
     const witness = z.strictObject({
-      shareId: z.string().min(1).max(64),
+      shareId: idSchema,
+      autreId: idSchema.optional(),
+      meetingLabel: z.string().max(60),
       subject: z.string(),
       note: z.string().max(65),
       motif: z.string().regex(/^.+$/),
@@ -174,7 +180,7 @@ describe('K-14 : schémas des opérations captées', () => {
       autre: z.strictObject({ justification: z.string().max(2000) }),
       retention: z.strictObject({ justification: z.string().max(2000) }),
     });
-    expect(freeStrings(witness)).toEqual(['subject', 'note', 'motif', 'libre', 'dico', 'autre.justification']);
+    expect(freeStrings(witness)).toEqual(['meetingLabel', 'subject', 'note', 'motif', 'libre', 'dico', 'autre.justification']);
   });
 
   it('publish : forme acceptée ; titre, texte, identifiant, audio et champs inconnus refusés', () => {

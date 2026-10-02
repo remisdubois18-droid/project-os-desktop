@@ -477,12 +477,16 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     imbriqués, `null` hors rejeu, valeur invalide refusée, aucune fuite vers un appel concurrent, suivant ou tardif.
 13. **Citations anciennes** (K14-5 (3), K14L-1, choix de la coordination) : à l'**origine** (poste qui passe en
     équipe), **avant** l'archive de l'état initial et **après** leur copie par M dans `recording_excerpts`, la
-    coordination remplace `proposals.source_excerpt` par `UNSHARED_RECORDING_MENTION` sur le poste d'origine lui-même :
+    coordination remplace `proposals.source_excerpt` par `UNSHARED_RECORDING_MENTION` sur le poste d'origine lui-même
+    (le remplacement n'a lieu que pour une proposition dont la citation est **déjà** présente dans `recording_excerpts` ;
+    sinon la proposition est gardée telle quelle et signalée, jamais perdue ; K14V-1) :
     origine et copie restent concordantes (retirer dans la seule copie ferait refuser l'inscription du poste d'origine,
     `proposals` étant répliquée). Responsable : coordination (ligne `UC42.citations-anciennes-equipe` du registre) ;
     non codé dans ce lot. Test attendu : passage en équipe avec une citation ancienne, inscription du poste d'origine
     réussie (concordance), recherche brute de la citation au point et dans l'archive (absente), citation présente dans
-    `recording_excerpts` à l'origine. Espaces déjà passés en équipe : question R-46 E.
+    `recording_excerpts` à l'origine **avant** le remplacement (vérifié par le test). La copie des citations anciennes
+    dans `recording_excerpts` est faite par **M** (sa table ; migration qui suit `recordings.0004_excerpts`, §9.4 point 1).
+    Espaces déjà passés en équipe : question R-46 E.
 
 ### 9.2 Compatibilité (K14-15)
 
@@ -496,6 +500,9 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 ### 9.3 Ce que K fait ensuite (fichiers de K ; d'abord un commit de contrat seul)
 
 1. **Commit de contrat seul**, intégré vite, **avant tout gestionnaire de M** (condition d'ordre, K14L-14) :
+   - `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton du poste, `null` hors inscription ;
+     K14V-2), lu par M par `ctx.app.call('sync.node')` pour écrire le compte attendu d'un élément de file ; un élément
+     dont le titulaire a changé (nouveau jeton) est gardé et présenté, jamais exécuté sous un autre compte ;
    - `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` + `share_stopped`, `share_purged` (410, §9.1 point 6) ;
      en-tête `x-pos-error` sur toute erreur des routes de contenus, `HEAD` compris (K14-2) ; `reason: 'token_refused' |
      'account_disabled'` (champ et en-tête) ajouté au code `forbidden`, sans le changer ; ligne « 429 → inchangée, essai
@@ -550,13 +557,16 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 
 ### 9.4 Ce que M fait ensuite (fichiers de M)
 
-1. **Étape 0, en cours** (LIV-20261002-1000-M) : citation dans `recording_excerpts` dans tous les modes ;
-   `created_by_account_id` ; migration `recordings.0003_*` (copie des citations anciennes dans `recording_excerpts`,
-   préalable au remplacement par la coordination, §9.1 point 13).
+1. **Étape 0** (LIV-20261002-1000-M, livrée par M en `1f4a4f0`, moment C MC30) : citation dans `recording_excerpts`
+   dans tous les modes ; `recordings.0003_author_account` (`created_by_account_id`) ; `recordings.0004_excerpts` (table
+   `recording_excerpts`, vide à sa création). **Suite de l'étape 0, responsable M** (K14V-1) : migration suivante qui
+   copie dans `recording_excerpts` les citations anciennes des propositions issues d'un enregistrement
+   (`proposals.source_excerpt`), sans modifier `proposals` ; préalable au remplacement par la coordination (§9.1
+   point 13).
 2. **Contrat** `src/core/contracts/api/recordingShares.ts` : cédé à M (fiche de M à compléter par la coordination) ;
    formes de résultat de départ, extensions additives ; `publishProposals` (EC-54) dans un second ajout, additif, sans
    identifiant de proposition en paramètre (K14-13).
-3. **Migrations** `recordings.0004_*` (0001 et 0002 figées intactes) : tables répliquées `recording_shares` (colonnes
+3. **Migrations** suivantes de M (après la copie des citations anciennes ; 0001 à 0004 figées intactes) : tables répliquées `recording_shares` (colonnes
    imposées de `sharesTable`, sans texte ni titre), `recording_share_authorizations`, `recording_share_grants`, sans clé
    étrangère vers une table propre au poste ; tables propres au poste `recording_share_contents` et
    `recording_share_outbox` (colonnes imposées).
