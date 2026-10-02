@@ -61,7 +61,7 @@
 - Historique des réponses : aucune
 
 ### S-3 — Notifications empilées sur les captures de `sync-move-leave.spec.ts` (MC33-S-5)
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination (fichier du chantier K)
 - Pris en charge par : aucune
 - Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 1f3c2ca — 2026-10-02T15:40Z
@@ -71,7 +71,7 @@
 - Options : (a) K corrige le test, S refait les captures au passage suivant ; (b) S garde les captures actuelles, sans effet sur le sens (choix réversible appliqué, à revoir).
 - Bloqué : rien.
 - Peut continuer : tout le guide.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : LIV-20261002-1700-S (option b acceptée à titre provisoire : captures gardées ; la coordination traitera les notifications dans `shot()` de `tests/e2e/app.ts` et dira quand refaire les captures, dont `c05-compte-rendu-publie`)
 - Historique des réponses : aucune
 
 ## Journal
@@ -392,3 +392,21 @@
   identiques ; 6 citations ; référence `1f3c2ca`) ; `check-overlaps --chantier S` (15:44Z) : 0 bloquant, « vérification
   incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
   citations d'enregistrement après intégration des suites de M ; limite TLS à reprendre quand K livrera l'épinglage.
+- 2026-10-02T16:26Z : **LIV-20261002-1700-S reçu** (commit `dd1cde2` intégré dans `c90a02b`, revue MC34 levée, lue en
+  entier, suites comprises ; S-3 : option (b) acceptée à titre provisoire, consignée dans la demande). Assemblage
+  `c90a02b` fusionné. **Fait** : état UC-42 recopié de `STATUS.md` (partage des enregistrements : tables et 16
+  gestionnaires de M intégrés au MC34, sans écran ni exécuteur de file : rien n'est encore échangé entre postes) dans
+  `etats.md` et au chapitre 13, sans parcours de partage décrit ; MC34-S-1 — `verifier-guide.mjs` contrôle désormais
+  toute citation « … » d'un bloc (ligne de tableau ou paragraphe, citations sur plusieurs lignes comprises) qui nomme
+  `STATUS.md`, contre la ligne du dernier UC cité avant elle (sinon tout `STATUS.md`), morceaux bornés (pas de lettre
+  collée) ; une citation ouverte et non fermée est signalée : 28 citations retrouvées (6 avant). Trois libellés d'écran
+  placés dans ces blocs ont été mis en gras (**Exporter…**, **Mise en place de l'équipe**) ou séparés en un paragraphe
+  (chap. 13, MC25). Mutations essayées puis annulées, toutes détectées : M-S3 (chap. 5, « hors rôles » retiré), M-S4
+  (chap. 13, « en développement » → « vérifié (Linux) »), M-S6 (guillemet fermant retiré, chap. 12), « X4 non fait » →
+  « X4 fait » (chap. 11 ; détectée seulement après l'ajout des bornes de mot, « X4 faite » figurant dans `STATUS.md`).
+  Référence des états passée à `c90a02b`. **Vérifié (16:37Z)** : `npm run verify` code 0 (2569 tests, 34 ignorés ; 97
+  e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites
+  (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ; 28 citations ; référence `c90a02b`) ; `check-overlaps
+  --chantier S` (16:37Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone).
+  **Reste** : relecture finale avant la remise ; captures à refaire quand `shot()` écartera les notifications ;
+  citations d'enregistrement après intégration des suites de M ; limite TLS quand K livrera l'épinglage.
