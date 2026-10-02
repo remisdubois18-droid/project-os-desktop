@@ -4470,7 +4470,7 @@ Playwright 97 réussis.
 K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
 point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
 
-### 2026-10-02T17:01Z — Compte rendu : code générique K-14, tranche A (côté point ; §9.3 point 2)
+### 2026-10-02T17:00Z — Compte rendu : code générique K-14, tranche A (côté point ; §9.3 point 2)
 
 **Fait** (commit `7748f6b`) :
 - `src/backend/sync-server/shared-contents.ts` (nouveau, dossier de K) : lecture générique de `sharedContent` et
@@ -4552,7 +4552,7 @@ de K ; non vérifié ici. **Reste** : tranche C (poste : dépôt `published`+`ac
 `HEAD` par copie, exécuteur de file avec MC33-K-3 et MC32-K-3), magasin C5 et `FilesPort`, cinq chemins de K14-10,
 annonces, MC32-M-7, mention « (C4, C5) ».
 
-### 2026-10-02T17:44Z — Compte rendu : MC32-K-3, MC32-M-7, libellé de l'état
+### 2026-10-02T17:43Z — Compte rendu : MC32-K-3, MC32-M-7, libellé de l'état
 
 **Fait** (commits `a25a86d` test MC32-M-7, `1806ae1` libellé, `8cbb36b` et `d5f6549` MC32-K-3, `e567b63` e2e) :
 - **MC32-K-3** (confirmation sans nouveau nœud) : la réponse de `GET /v1/ops` porte le compte du jeton employé
@@ -4583,3 +4583,5 @@ annonces, MC32-M-7, mention « (C4, C5) ».
 
 **Reste** : MC33-K-3 (tri des envois par le titulaire du coffre) et tranche C (dépôt `published` + `active` — règle 2
 —, réception, `HEAD` par copie, exécuteur de file), magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-02T17:44Z — LIV-20261002-1800-K reçu (lu à 17:44Z ; MC35 : travail jusqu'à `8cc77d0` intégré, `sync.0009` figée, deux revues levées sous réserves ; relance MC35-K-E1, écran de l'empreinte et normalisation partagée, mineurs E2, E3, E4, E8, KR-1, KR-6, puis code générique K-14 avec KR-5 ; assemblage af86ecd fusionné). MC35-KR-6 : titres de 17:01Z et 17:44Z (postérieurs à leurs commits de 17:00:33Z et 17:43:56Z) ramenés à 17:00Z et 17:43Z ; règle tenue désormais (heure du titre lue avant l'écriture, jamais après le commit).
