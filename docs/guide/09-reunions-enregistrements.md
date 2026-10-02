@@ -2,12 +2,12 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `7bf287d`) |
+| Fonction | État (source : `STATUS.md`, commit `1f3c2ca`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
 | Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
-| Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée ; micro réel et Windows non vérifiés (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux, source audio simulée) ») |
+| Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée ; micro réel et Windows non vérifiés (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux, source audio simulée ; micro réel et Windows non vérifiés) ») |
 | Transcription par un moteur externe — UC-31 | **Simulé seulement** (serveur simulé ; jamais activée dans le parcours à l’écran) |
 | Transcription locale — UC-31 | **Conçu, non disponible** (moteur non inclus) |
 | Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
