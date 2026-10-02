@@ -518,6 +518,17 @@ export class AccessService {
     );
   }
 
+  /**
+   * Nombre de comptes actifs qui lisent un projet (lot K-14, §9.3) : même décision que `projects.get`, calcul local sur
+   * l'état d'accès du poste (répliqué) ; nombre seulement. Espace individuel : aucun lecteur d'équipe (0).
+   */
+  projectReaderCount(projectId: string): { count: number } {
+    if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    if (!this.isTeam()) return { count: 0 };
+    const count = this.load().accounts.filter((acc) => acc.active && this.decideFor('projects.get', { projectId }, acc).allowed).length;
+    return { count };
+  }
+
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */
   private nameUsedInItems(name: string): boolean {
     // Titre d'objet compris : une règle peut porter sur `title` (revue R3-K-5).

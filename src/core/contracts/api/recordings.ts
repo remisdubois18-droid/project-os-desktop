@@ -243,6 +243,11 @@ export interface TranscriptSummary {
   deletedAt: string | null;
   /** Extractions déjà faites pour cette version du texte. */
   extractions: { id: string; at: string; by: string; proposals: number }[];
+  /**
+   * Citations des actions extraites de cette transcription (Q3, ADK9-6) : gardées sur ce poste seulement
+   * (`recording_excerpts`), jamais dans la proposition.
+   */
+  excerpts: { proposalId: string; excerpt: string; createdAt: string }[];
 }
 
 export interface RecordingSummary {

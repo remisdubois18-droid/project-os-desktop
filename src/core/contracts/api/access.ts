@@ -255,6 +255,11 @@ export const accessParams = {
   'access.effective': z.strictObject({ accountId: idSchema, projectId: idSchema.optional() }),
   /** Aperçu des permissions effectives du compte courant (toujours permis). */
   'access.myPermissions': z.strictObject({ projectId: idSchema.optional() }).optional(),
+  /**
+   * Nombre de comptes actifs qui lisent un projet (lot K-14, §9.3) : calcul local sur l'état d'accès répliqué du poste,
+   * montré avant de partager (« lecteurs »). Nombre seulement, jamais de nom.
+   */
+  'access.projectReaderCount': z.strictObject({ projectId: idSchema }),
 } as const;
 
 export interface AccessResults {
@@ -277,6 +282,7 @@ export interface AccessResults {
   'access.unassign': null;
   'access.effective': EffectivePermissions;
   'access.myPermissions': EffectivePermissions;
+  'access.projectReaderCount': { count: number };
 }
 
 export type AccessApi = ModuleApi<typeof accessParams, AccessResults>;
