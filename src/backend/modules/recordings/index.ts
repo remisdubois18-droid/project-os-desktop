@@ -10,7 +10,8 @@ import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/record
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
-import { RecordingShareService } from './shares';
+import { RecordingShareService, sweepInactivePublished, watchInactivePublished } from './shares';
+import { PosError } from '../../../core/contracts/errors';
 import {
   RECORDING_CAPTURE_ENTITY,
   RECORDING_CONSENT_ENTITY,
@@ -107,6 +108,20 @@ export const recordingsModule: BackendModule = {
         /* espace illisible : l'ouverture elle-même le signalera */
       }
     }
+    // Partage (MC34-M-4) : lignes `published` des partages devenus non actifs par une opération reçue, retirées hors
+    // rejeu à l'ouverture, puis après chaque changement d'état reçu.
+    try {
+      sweepInactivePublished(session);
+      watchInactivePublished(session);
+    } catch (e) {
+      try {
+        session.tx(() =>
+          session.record({ projectId: null, entityKind: 'recording_capture', entityId: 'ouverture', action: 'open_failed', data: { ref: 'Enregistrement', summary: `Contenus publiés non revus à l’ouverture : ${e instanceof Error ? e.message : String(e)}` } }),
+        );
+      } catch {
+        /* espace illisible : l'ouverture elle-même le signalera */
+      }
+    }
     try {
       svc.applyAutomaticRetention();
     } catch (e) {
@@ -125,6 +140,18 @@ export const recordingsModule: BackendModule = {
     openingMedia = ctx.media;
     const svc = () => service(ctx.requireSession(), call, ctx.media);
     const shares = () => sharesService(ctx.requireSession(), call);
+    /**
+     * Rejeu reçu du point (MC34-M-3) : une opération acceptée au point et refusée ici est une **divergence**, signalée
+     * comme telle (`details.divergence`), jamais une ligne manquante en silence.
+     */
+    const diverged = <T>(run: () => Promise<T>): Promise<T> =>
+      run().catch((e: unknown) => {
+        if (e instanceof PosError && ctx.requireSession().callInfo().replaySource === 'received') {
+          const details = e.details && typeof e.details === 'object' && !Array.isArray(e.details) ? (e.details as Record<string, unknown>) : { details: e.details };
+          throw new PosError(e.code, `Divergence : opération acceptée au point, refusée sur ce poste — ${e.message}`, { ...details, divergence: true });
+        }
+        throw e;
+      });
     return {
       'recordings.settings': () => svc().settings(),
       'recordings.setNotice': (p) => svc().setNotice(p.notice),
@@ -152,16 +179,16 @@ export const recordingsModule: BackendModule = {
       'recordings.previewExtraction': (p) => svc().previewExtraction(p),
       'recordings.extractActions': (p) => svc().extractActions(p),
       // Partage des transcriptions (lot K-14, §9.4 point 5).
-      'recordingShares.setAuthorization': (p) => shares().setAuthorization(p),
-      'recordingShares.requestGrant': (p) => shares().requestGrant(p),
-      'recordingShares.decideGrant': (p) => shares().decideGrant(p),
-      'recordingShares.publish': (p) => shares().publish(p),
-      'recordingShares.stop': (p) => shares().stop(p),
-      'recordingShares.stopAsManager': (p) => shares().stopAsManager(p),
-      'recordingShares.purge': (p) => shares().purge(p),
-      'recordingShares.purgeAsManager': (p) => shares().purgeAsManager(p),
-      'recordingShares.flagConsentWithdrawn': (p) => shares().flagConsentWithdrawn(p),
-      'recordingShares.retire': (p) => shares().retire(p),
+      'recordingShares.setAuthorization': (p) => diverged(() => shares().setAuthorization(p)),
+      'recordingShares.requestGrant': (p) => diverged(() => shares().requestGrant(p)),
+      'recordingShares.decideGrant': (p) => diverged(() => shares().decideGrant(p)),
+      'recordingShares.publish': (p) => diverged(() => shares().publish(p)),
+      'recordingShares.stop': (p) => diverged(() => shares().stop(p)),
+      'recordingShares.stopAsManager': (p) => diverged(() => shares().stopAsManager(p)),
+      'recordingShares.purge': (p) => diverged(() => shares().purge(p)),
+      'recordingShares.purgeAsManager': (p) => diverged(() => shares().purgeAsManager(p)),
+      'recordingShares.flagConsentWithdrawn': (p) => diverged(() => shares().flagConsentWithdrawn(p)),
+      'recordingShares.retire': (p) => diverged(() => shares().retire(p)),
       'recordingShares.authorization': () => shares().authorization(),
       'recordingShares.grants': (p) => shares().grants(p ?? {}),
       'recordingShares.list': (p) => shares().list(p ?? {}),

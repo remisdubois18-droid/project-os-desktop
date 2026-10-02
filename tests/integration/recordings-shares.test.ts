@@ -18,12 +18,12 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { decodeRecordingShareEnvelope } from '../../src/core/contracts/api/recordingShares';
+import { decodeRecordingShareEnvelope, RECORDING_SHARE_CAPTURED_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { newId } from '../../src/core/domain/ids';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -74,10 +74,16 @@ function app(name: string): BackendApp {
   return a;
 }
 
-/** Rejeu d'une opération sur `a`, comme le point (`source: 'point'`) ou un poste qui reçoit (`'received'`). */
-function replay(a: BackendApp, method: string, params: unknown, account: { id: string; name: string }, source: 'point' | 'received', createdIds: string[] = [], at?: string) {
-  return contexts.get(a)!.get('sync')!.capture.replay({ id: newId(), method, params, createdIds, accountId: account.id, accountName: account.name, source, ...(at ? { at } : {}) });
+/**
+ * Rejeu d'une opération sur `a`, comme le point (`source: 'point'`), un poste qui reçoit (`'received'`), ou sans source
+ * dite (`null` : ce que fait K aujourd'hui).
+ */
+function replay(a: BackendApp, method: string, params: unknown, account: { id: string; name: string }, source: 'point' | 'received' | null, createdIds: string[] = [], at?: string) {
+  return contexts.get(a)!.get('sync')!.capture.replay({ id: newId(), method, params, createdIds, accountId: account.id, accountName: account.name, ...(source ? { source } : {}), ...(at ? { at } : {}) });
 }
+
+/** Attente de la fin des tâches différées (retrait hors rejeu des lignes `published`, MC34-M-4). */
+const settled = () => new Promise<void>((r) => setImmediate(() => setImmediate(r)));
 
 /** Tables de la base qui contiennent `needle` (recherche brute). */
 function tablesWith(x: BackendApp, needle: string): string[] {
@@ -147,10 +153,20 @@ describe('recordingShares.* : mode individuel', () => {
     const a = app('Camille');
     const { recording } = await space(a, false);
     const { rec } = await recording();
-    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: true }))).toBe('FORBIDDEN individual_mode');
+    // Les 10 opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
+    const shareRef = { shareId: newId() };
+    const calls: [string, unknown][] = [
+      ['recordingShares.setAuthorization', { future: true, past: true }],
+      ['recordingShares.requestGrant', { recordingId: rec.id, projectId: rec.projectId, meetingId: rec.meetingId }],
+      ['recordingShares.decideGrant', { grantId: newId(), accepted: true }],
+      ['recordingShares.publish', { recordingId: rec.id, projectId: rec.projectId, kind: 'transcript', version: 1, sizeBytes: 10, contentSha256: 'a'.repeat(64), coveringScope: 'future', authorizationRef: newId(), authorAccountId: newId(), retention }],
+      ...['stop', 'stopAsManager', 'purge', 'purgeAsManager', 'flagConsentWithdrawn', 'retire'].map((m) => [`recordingShares.${m}`, shareRef] as [string, unknown]),
+    ];
+    expect(calls.map(([m]) => m).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS].sort());
+    for (const [m, params] of calls) expect(await cause((a.call as (x: string, y: unknown) => Promise<unknown>)(m, params)), m).toBe('FORBIDDEN individual_mode');
     expect((await a.call('recordingShares.preview', { recordingId: rec.id })).refusal).toBe('individual_mode');
     const db = a.requireSession().db;
-    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_authorizations')!.n).toBe(0);
+    for (const t of ['recording_share_authorizations', 'recording_shares', 'recording_share_grants', 'recording_share_outbox', 'recording_share_contents']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     expect(await a.call('recordingShares.authorization')).toBeNull();
   }, 60_000);
 });
@@ -382,12 +398,144 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     expect(await a.call('recordingShares.received')).toEqual([]);
     const owner = (await a.call('access.status')).currentAccount!;
     await a.call('access.selectAccount', { accountId: max.id });
-    expect(await a.call('recordingShares.received')).toEqual([expect.objectContaining({ shareId: share.id, state: 'held', meetingDate: DATE, sharedByAccountId: owner.id })]);
-    expect(await a.call('recordingShares.content', { shareId: share.id })).toMatchObject({ text: TEXT, meetingTitle: TITLE, meetingDate: DATE });
-    // Max ne lit pas le projet : partage masqué (identifiant, auteur, état, dates).
+    // Max ne lit pas le projet : une seule définition du lecteur (MC34-M-8) : partage masqué, date de la copie masquée,
+    // texte refusé.
+    expect(await a.call('recordingShares.received')).toEqual([expect.objectContaining({ shareId: share.id, state: 'held', meetingDate: null, sharedByAccountId: owner.id })]);
+    expect(await cause(a.call('recordingShares.content', { shareId: share.id }))).toBe('FORBIDDEN');
     expect(await a.call('recordingShares.list')).toEqual([expect.objectContaining({ id: share.id, masked: true, projectId: null, recordingId: null, contentSha256: null, meetingDate: null, retention: null })]);
+    // Max lit désormais le projet : date, titre et texte rendus.
+    await a.call('access.selectAccount', { accountId: owner.id });
+    const reader = await a.call('access.createRole', { name: 'Lecture du projet', permissions: [{ grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId } }] });
+    await a.call('access.assign', { accountId: max.id, roleId: reader.id, scope: { kind: 'project', projectId } });
+    await a.call('access.selectAccount', { accountId: max.id });
+    expect(await a.call('recordingShares.received')).toEqual([expect.objectContaining({ shareId: share.id, meetingDate: DATE })]);
+    expect(await a.call('recordingShares.content', { shareId: share.id })).toMatchObject({ text: TEXT, meetingTitle: TITLE, meetingDate: DATE });
     db.run("UPDATE recording_share_contents SET state = 'pending', content = NULL WHERE direction = 'received'");
     expect(await cause(a.call('recordingShares.content', { shareId: share.id }))).toBe('CONFLICT not_active');
+  }, 60_000);
+});
+
+describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge)', () => {
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    await a.call('recordingShares.setAuthorization', { future: true, past: true });
+    // Max : lecture et écriture sur l'espace (ni responsable, ni auteur).
+    const max = await a.call('access.createAccount', { name: 'Max' });
+    const role = await a.call('access.createRole', { name: 'Écriture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } }] });
+    await a.call('access.assign', { accountId: max.id, roleId: role.id, scope: { kind: 'workspace' } });
+    const account = { id: ctx.owner!.id, name: ctx.owner!.name };
+    const asMax = { id: max.id, name: 'Max' };
+    return { a, db: a.requireSession().db, max, account, asMax, ...ctx };
+  }
+
+  it('MC34-M-2 : `stop` et `purge` par un écrivain non auteur, `flagConsentWithdrawn` rejoué par un autre compte, `grants` d’un non-responsable, demande d’un autre enregistrement', async () => {
+    const { a, db, max, account, asMax, projectId, meetingId, recording } = await ready();
+    const { rec } = await recording();
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const g = await a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId });
+    await a.call('recordingShares.decideGrant', { grantId: g.id, accepted: true });
+    await a.call('access.selectAccount', { accountId: max.id });
+    expect(await cause(a.call('recordingShares.stop', { shareId: share.id }))).toBe('FORBIDDEN not_author');
+    expect(await cause(a.call('recordingShares.purge', { shareId: share.id }))).toBe('FORBIDDEN not_author');
+    expect(await a.call('recordingShares.grants')).toEqual([]);
+    await a.call('access.selectAccount', { accountId: account.id });
+    expect(await replay(a, 'recordingShares.stop', { shareId: share.id }, asMax, 'point')).toMatchObject({ ok: false, error: { details: { cause: 'not_author' } } });
+    expect(await replay(a, 'recordingShares.flagConsentWithdrawn', { shareId: share.id }, asMax, 'point')).toMatchObject({ ok: false, error: { details: { cause: 'not_author' } } });
+    expect((await a.call('recordingShares.grants')).map((x) => x.id)).toEqual([g.id]);
+    // Portée `grant` avec la demande acceptée d'un **autre** enregistrement : refusée à l'origine et au point.
+    await a.call('recordingShares.setAuthorization', { future: false, past: false });
+    const { rec: other } = await recording();
+    const pv = await a.call('recordingShares.preview', { recordingId: other.id });
+    expect(pv.refusal).toBe('scope');
+    const params = { recordingId: other.id, projectId, kind: 'transcript' as const, version: pv.version!, sizeBytes: pv.sizeBytes!, contentSha256: pv.contentSha256!, coveringScope: 'grant' as const, authorizationRef: g.id, authorAccountId: account.id, retention };
+    expect(await cause(a.call('recordingShares.publish', params))).toBe('FORBIDDEN scope');
+    expect(await replay(a, 'recordingShares.publish', params, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'scope' } } });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_shares')!.n).toBe(1);
+  }, 60_000);
+
+  it('MC34-M-9 et M-2 : `retire` direct refusé `queue_only` avant comme après l’échéance', async () => {
+    const { a, recording } = await ready();
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: false } }));
+    expect(await cause(a.call('recordingShares.retire', { shareId: share.id }))).toBe('FORBIDDEN queue_only');
+    now = new Date(Date.parse(due) + 1000);
+    expect(await cause(a.call('recordingShares.retire', { shareId: share.id }))).toBe('FORBIDDEN queue_only');
+  }, 60_000);
+
+  it('MC34-M-7 : réglage identique rejoué : ligne écrite (pas de « Rejeu divergent »), dates d’effet gardées', async () => {
+    const { a, db, account } = await ready();
+    const before = (await a.call('recordingShares.authorization'))!;
+    const n = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_authorizations')!.n;
+    now = new Date(Date.now() + 1000);
+    expect(await replay(a, 'recordingShares.setAuthorization', { future: true, past: true }, account, 'point', [newId()])).toMatchObject({ ok: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_authorizations')!.n).toBe(n + 1);
+    const after = (await a.call('recordingShares.authorization'))!;
+    expect([after.future.since, after.past.since]).toEqual([before.future.since, before.past.since]);
+  }, 60_000);
+
+  it('MC34-M-6 : marge de l’échéance de 10 minutes avant et 5 minutes après l’heure du partage', async () => {
+    const { a, recording } = await ready();
+    const { rec } = await recording();
+    expect([SHARE_DUE_MARGIN_BEFORE_MS, SHARE_DUE_MARGIN_AFTER_MS]).toEqual([600_000, 300_000]);
+    now = new Date(Date.now() + 3_600_000);
+    const at = now.getTime();
+    const due = (shift: number) => ({ durationDays: 1, justification: 'Suivi', dueAt: new Date(at + shift + 86_400_000).toISOString(), automatic: false });
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: due(-11 * 60_000) })))).toBe('VALIDATION');
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: due(6 * 60_000) })))).toBe('VALIDATION');
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: due(-9 * 60_000) })))).toBe('OK');
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: due(4 * 60_000) })))).toBe('OK');
+  }, 60_000);
+
+  it('MC34-M-3 : au rejeu reçu du point, aucun contrôle de l’état local (portée, réunion, état de départ, demande décidée) ; sans source dite, contrôles gardés ; refus reçu = divergence signalée', async () => {
+    const { a, db, account, asMax, projectId, meetingId, recording } = await ready();
+    const { rec } = await recording();
+    const stale = await prepared(a, rec.id);
+    // Réglage local divergent : plus aucune portée.
+    now = new Date(Date.now() + 1000);
+    await a.call('recordingShares.setAuthorization', { future: false, past: false });
+    expect(await replay(a, 'recordingShares.publish', stale, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
+    expect(await replay(a, 'recordingShares.publish', stale, account, null, [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
+    const received = await replay(a, 'recordingShares.publish', stale, account, 'received', [newId()]);
+    expect(received).toMatchObject({ ok: true });
+    const shareId = db.get<{ id: string }>('SELECT id FROM recording_shares')!.id;
+    // Réunion qui n'en est pas une ici, demande déjà décidée, partage déjà arrêté : appliqués tels que le point les a acceptés.
+    const action = await a.call('items.create', { projectId, typeKey: 'action', title: 'Action' });
+    expect(await replay(a, 'recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId: action.id }, account, 'received', [newId()])).toMatchObject({ ok: true });
+    const g = await a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId });
+    await a.call('recordingShares.decideGrant', { grantId: g.id, accepted: true });
+    expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: false }, account, 'received')).toMatchObject({ ok: true });
+    await a.call('recordingShares.stop', { shareId });
+    expect(await replay(a, 'recordingShares.stopAsManager', { shareId }, account, 'received')).toMatchObject({ ok: true });
+    expect(await replay(a, 'recordingShares.stopAsManager', { shareId }, account, 'point')).toMatchObject({ ok: false, error: { details: { cause: 'not_active' } } });
+    // Contrôle d'identité gardé au rejeu reçu ; son refus est une divergence signalée.
+    const div = await replay(a, 'recordingShares.purge', { shareId }, asMax, 'received');
+    expect(div).toMatchObject({ ok: false, error: { code: 'FORBIDDEN', details: { cause: 'not_author', divergence: true } } });
+    expect((div as { error: { message: string } }).error.message).toMatch(/^Divergence/);
+  }, 60_000);
+
+  it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
+    const { a, db, account, recording } = await ready();
+    const { rec } = await recording();
+    const first = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const second = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const published = () => db.all<{ share_id: string }>("SELECT share_id FROM recording_share_contents WHERE direction = 'published' ORDER BY share_id").map((r) => r.share_id).sort();
+    expect(published()).toEqual([first.id, second.id].sort());
+    // Purge reçue (faite sur un autre poste) : le rejeu n'écrit aucune table propre au poste…
+    expect(await replay(a, 'recordingShares.purgeAsManager', { shareId: first.id }, account, 'received')).toMatchObject({ ok: true });
+    // … puis la ligne est retirée hors de l'opération.
+    await settled();
+    expect(published()).toEqual([second.id]);
+    // À l'ouverture : un partage devenu non actif sans retrait (état écrit à la main) perd sa ligne `published`.
+    db.run("UPDATE recording_shares SET state = 'stopped' WHERE id = ?", second.id);
+    expect(published()).toEqual([second.id]);
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    expect(a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE direction = 'published'")!.n).toBe(0);
   }, 60_000);
 });
 

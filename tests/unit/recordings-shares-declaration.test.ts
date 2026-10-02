@@ -157,6 +157,27 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     db.close();
   });
 
+  it('tables répliquées : une valeur inconnue (`kind`, `covering_scope`, `state`) est acceptée par le schéma, quelle que soit l’écriture du SQL (MC34-MG-1)', () => {
+    const { db } = schema();
+    const t = '2026-10-02T00:00:00.000Z';
+    // Clés étrangères suspendues : seul le comportement des contraintes de valeur est éprouvé ici.
+    db.exec('PRAGMA foreign_keys = OFF');
+    expect(() =>
+      db.run(
+        `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at)
+         VALUES ('s1', 'p1', 'zz_nouvelle', 'acc', ?, 1, 'zz_nouvelle', ?, 'acc', 0, 'r1', 1, 'zz_nouvelle', 'a1', ?)`,
+        'a'.repeat(64),
+        t,
+        t,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      db.run("INSERT INTO recording_share_grants (id, recording_id, meeting_id, project_id, requested_by_account_id, requested_at, state) VALUES ('g1', 'r1', 'm1', 'p1', 'acc', ?, 'zz_nouvelle')", t),
+    ).not.toThrow();
+    expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_shares WHERE state = 'zz_nouvelle' AND kind = 'zz_nouvelle' AND covering_scope = 'zz_nouvelle'")!.n).toBe(1);
+    db.close();
+  });
+
   it('paramètres captés : liste fermée des chemins de chaque méthode, tout type compris (MC33-M-2)', () => {
     const paths = Object.fromEntries(RECORDING_SHARE_CAPTURED_METHODS.map((m) => [m, allPaths(recordingSharesParams[m])]));
     expect(paths).toEqual(CAPTURED_PATHS);
