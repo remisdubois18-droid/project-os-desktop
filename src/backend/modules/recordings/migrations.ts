@@ -222,8 +222,11 @@ export const recordingsMigrations: Migration[] = [
       // Tables répliquées : aucun texte issu de l'enregistrement ni titre de réunion (K14-12, K14L-5 : aucune colonne
       // qui corresponde à title|text|excerpt|transcript|summary), aucune clé étrangère vers une table propre au poste
       // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Ni date de la réunion ni date
-      // de l'enregistrement (R-46 D, MC31-M-1) : portée invoquée `covering_scope`, calculée à l'origine. `kind` sans
-      // contrainte (MC31-M-7 : `audio` viendra après C5 sans reconstruire une table répliquée ; validé par le contrat).
+      // de l'enregistrement (R-46 D, MC31-M-1) : portée invoquée `covering_scope`, calculée à l'origine, et référence de
+      // l'autorisation en vigueur à l'origine `authorization_ref` (MC32-M-1 : le point refuse un partage fait sous une
+      // autorisation retirée ou remplacée). `kind` et `covering_scope` sans contrainte (MC31-M-7, MC32-M-4 : une valeur
+      // nouvelle sans reconstruire une table répliquée ; validés par le contrat). Demande : identifiant de la réunion seul
+      // (`meeting_id`, MC32-M-2), ni titre ni date.
       // Identifiants créés par les gestionnaires et imposés au rejeu (K14-13). Aucun gestionnaire avant le commit de
       // contrat de K (K14L-14).
       db.exec(`
@@ -242,7 +245,8 @@ export const recordingsMigrations: Migration[] = [
           retention_auto INTEGER NOT NULL DEFAULT 0 CHECK (retention_auto IN (0, 1)),
           recording_id TEXT NOT NULL,
           version INTEGER NOT NULL CHECK (version >= 1),
-          covering_scope TEXT NOT NULL CHECK (covering_scope IN ('future', 'past', 'grant')),
+          covering_scope TEXT NOT NULL,
+          authorization_ref TEXT NOT NULL,
           retention_days INTEGER,
           retention_justification TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL
@@ -260,10 +264,11 @@ export const recordingsMigrations: Migration[] = [
           set_at TEXT NOT NULL,
           set_by_account_id TEXT NOT NULL
         );
-        -- Demandes pour un enregistrement choisi (répliquée), sans titre de réunion.
+        -- Demandes pour un enregistrement choisi (répliquée) : identifiant de la réunion seul, ni titre ni date.
         CREATE TABLE recording_share_grants (
           id TEXT PRIMARY KEY,
           recording_id TEXT NOT NULL,
+          meeting_id TEXT NOT NULL,
           project_id TEXT NOT NULL REFERENCES projects(id),
           requested_by_account_id TEXT NOT NULL,
           requested_at TEXT NOT NULL,
