@@ -422,7 +422,9 @@ des responsables, en lecture seule.
 
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
-- Statut : en attente d'une réponse (information ; choix réversible de K appliqué, R-42)
+- Statut : **option (b) appliquée par K** (R-42) : le contrôle des chevauchements (14:26:57Z) a signalé le fichier
+  « hors attribution » (bloquant) ; test déplacé sous `tests/unit/sync-point-move-leave.test.ts` (même environnement
+  `node`). Option (a) toujours possible si la coordination l'attribue.
 - Répondant attendu : coordination (registre des responsabilités, fichiers attribués à K)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1330-K — 2026-10-02
@@ -4258,4 +4260,8 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 **Fichiers** : `src/backend/modules/sync/service.ts`, `src/core/contracts/api/sync.ts`,
 `tests/integration/sync-k14-contrat.test.ts`, `tests/unit/access-recording-shares.test.ts`, cette fiche.
+- **Correction** : `check-overlaps --chantier K` (14:26:57Z, sur `152986d`) : **1 bloquant** `HORS_ATTRIBUTION`
+  (`tests/unit-web/sync-point-move-leave.test.ts`, poussé avec la partie 2). Test déplacé sous
+  `tests/unit/sync-point-move-leave.test.ts` (K-19, option (b)) ; lancement de `verify` sur `152986d` arrêté par son
+  identifiant avant sa fin, non compté.
 
