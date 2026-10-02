@@ -76,7 +76,7 @@ async function launchWithFakeMic(s: Sandbox, wav: string): Promise<{ app: Electr
 
 type Cap = { status: string; bytes: number; seconds: number; recordingId: string | null };
 
-test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier WebM ; transcription simulée non activable sans coffre', async () => {
+test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier WebM ; transcription simulée non activable sans test réussi (coffre selon le poste)', async () => {
   const server = await startSimulatedAssistantServer({ key: 'cle-factice', transcript: 'Texte simulé de la réunion.' });
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace micro');
@@ -145,14 +145,23 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     expect(bytes.length).toBe(done.bytes);
     expect([...bytes.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3]); // en-tête EBML (WebM)
 
-    // Transcription simulée : moteur externe réglé sur le serveur simulé local ; sans coffre du poste, la clé est
-    // refusée, la connexion reste désactivée, l'aperçu d'envoi est refusé et rien ne part vers le serveur.
+    // Transcription simulée : moteur externe réglé sur le serveur simulé local. Attente selon la disponibilité réelle du
+    // coffre lue par l'application (`vaultAvailable`, audit de recette Windows §4.2, MC32), stricte dans les deux cas :
+    // sans coffre, la clé est refusée ; avec coffre, elle est enregistrée. Dans les deux cas, sans test réussi, la
+    // connexion reste désactivée, l'aperçu d'envoi est refusé et rien ne part vers le serveur.
     const card = panel.locator('[data-recording^="capture-"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText('Aucun moteur de transcription activé');
-    const cfg = await api<{ id: string; rev: number }>(page, 'providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
-    await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).rejects.toThrow(/chiffrement des secrets n’est pas disponible/);
-    await expect(api(page, 'providers.enable', { id: cfg.id, rev: cfg.rev, consent: true })).rejects.toThrow();
+    const cfg = await api<{ id: string; rev: number; vaultAvailable: boolean }>(page, 'providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    expect(typeof cfg.vaultAvailable).toBe('boolean');
+    if (cfg.vaultAvailable) await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).resolves.toBeDefined();
+    else await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).rejects.toThrow(/chiffrement des secrets n’est pas disponible/);
+    const after = await api<{ rev: number; hasKey: boolean; enabled: boolean; activationBlockers: string[] }>(page, 'providers.get', { id: cfg.id });
+    expect(after.hasKey).toBe(cfg.vaultAvailable);
+    expect(after.enabled).toBe(false);
+    expect(after.activationBlockers).toContain('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
+    expect(after.activationBlockers.includes('Enregistrez la clé du fournisseur (coffre du poste).')).toBe(!cfg.vaultAvailable);
+    await expect(api(page, 'providers.enable', { id: cfg.id, rev: after.rev, consent: true })).rejects.toThrow(/ne peut pas être activée/);
     await expect(api(page, 'recordings.previewSend', { recordingId: recs[0]!.id, configId: cfg.id })).rejects.toThrow();
     expect(server.uploads).toHaveLength(0);
     expect(server.requests.filter((r) => r.path.endsWith('/audio/transcriptions'))).toHaveLength(0);

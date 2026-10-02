@@ -168,6 +168,10 @@ const INTEGRATED: Record<string, string> = {
   // Moment C MC31 (2026-10-02, K) : compte emprunté lu au journal de réception (EC-56, EC56-1) ; relevé des numéros retirés (K14L-2).
   'sync.0007_received_entities': 'ca5aa3ff2fd6b2d7e4b840ee375a7fdcf0ac57ebcd6a53f6501a69ee0b703f1c',
   'sync.0008_station_event_ranges': '360182357a59694881681d1d6b55c14c21b7e688d2e84476a447b65454279f32',
+  // Moment C MC34 (2026-10-02, M : lot K-14) : citations anciennes copiées (empreinte d'écriture vide sur la base factice :
+  // protégée par ses empreintes de lecture et de texte ci-dessous) ; tables du partage des transcriptions.
+  'recordings.0005_old_excerpts': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
 };
 
 /**
@@ -179,6 +183,9 @@ const INTEGRATED_READS: Record<string, string> = {
   'finance.0002_capacity_unit': '28589a184e1612fc19e5919d4c72fb0b88e4fd0edff87a1af199000321095d4d',
   // Moment C MC30 (lit les comptes et les auteurs avant de remplir le compte auteur).
   'recordings.0003_author_account': 'e581a67cf4af3f2e84302efd7691349b86ebb369f93283661e675ffd6cc28a38',
+  // Moment C MC34 (lit les extractions d'une transcription non vidée avant de copier leurs citations).
+  'recordings.0005_old_excerpts': '96e7fc9686bdd046a288cf524efb28a73d466a3b1c8897319ec0a017ca8c193b',
+  'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
 };
 
 /**
@@ -188,6 +195,8 @@ const INTEGRATED_READS: Record<string, string> = {
 const INTEGRATED_SOURCES: Record<string, string> = {
   'finance.0002_capacity_unit': 'd67f93a62a679bb1551c808d26dfdbc2e7b8ab2a76164d246419c7fd568881ad',
   'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
+  'recordings.0005_old_excerpts': '5001f06c8e264554edec6737ecbc10134243f03a90eaaadb8b6340b84b670abc',
+  'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
 };
 
 describe('migrations livrées figées', () => {

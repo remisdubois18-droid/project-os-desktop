@@ -87,18 +87,18 @@ Format du protocole `docs/coordination/README.md`.
 - Historique des réponses : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 
 ### O-3 — Épinglage de l'empreinte du certificat du point (C6 (d))
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (pour K)
 - Pris en charge par : aucune
-- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit (voir le journal du 2026-10-02) — 2026-10-02T14:00Z
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit d647d32 — 2026-10-02T13:54Z
 - Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
 - Question exacte : « Pouvez-vous transmettre à K la livraison de l'épinglage `certificateSha256` dans `sync.configure` et `sync.join` (vérification de l'empreinte du certificat du point par le transport du poste) ? »
 - Contexte : essai du 2026-10-02 (Linux, Node 22) : un poste ne joint pas un point à certificat autosigné (`DEPTH_ZERO_SELF_SIGNED_CERT`, « Point injoignable ») ; `sync.configure` refuse l'empreinte (`CERTIFICATE_PINNING_UNAVAILABLE`, `src/backend/modules/sync/index.ts`). Contournement vérifié avec Node seul : `NODE_EXTRA_CA_CERTS=<point.crt>` (non vérifié dans Electron ni sous Windows). Sans épinglage, un point sur le réseau de l'équipe exige un certificat d'une autorité reconnue par Node ou ce réglage d'environnement sur chaque poste.
 - Options : (a) épinglage par K (agent TLS avec `checkServerIdentity` comparant l'empreinte) ; (b) laisser le contournement documenté (limite écrite, §6 de `POINT_SYNCHRONISATION.md`).
 - Bloqué : rien chez O (limite écrite) ; le profil « serveur local » avec certificat autosigné, côté poste.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : LIV-20261002-1530-O (option (a) : K livre l'épinglage, `sync.movePoint` compris ; registre `UC42.epinglage-point` ; mise à jour du §6 demandée à O à la livraison)
+- Historique des réponses : LIV-20261002-1530-O
 
 ## ADR proposées (choix réversibles, à revoir ; règle R-42)
 
@@ -289,6 +289,13 @@ Format du protocole `docs/coordination/README.md`.
   reproduire. Vérifié à 14:05Z (`date -u`) sur `7bf287d` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
   `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (233 fichiers, 2 525 réussis, 34 ignorés ; e2e 97
   réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 15:32Z : **LIV-20261002-1530-O reçu** (intégré dans `1f3c2ca`, levée ; O-3 répondue, option (a)).
+  Fusion de `1f3c2ca`. Traités : MC33-O-1 (`generer-certificat.sh` affiche « Empreinte SHA-256 » et dit que
+  l'épinglage par les postes n'est pas encore livré, renvoi au §6 ; aide du champ « Certificat (PEM) » complétée ;
+  test mis à jour), MC33-O-2 (heure de O-3 ramenée à 13:54Z, commit `d647d32`). Libellés des boutons inchangés.
+  Vérifié à 15:43Z (`date -u`) sur `1f3c2ca` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (235 fichiers, 2 538 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
