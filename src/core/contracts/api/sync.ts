@@ -84,9 +84,12 @@ export interface SyncNode {
   node: string | null;
   since: string | null;
   /**
-   * Titulaire du jeton de ce poste (identifiant de compte), `null` hors inscription (lot K-14, K14V-2) : lu par M pour
-   * écrire le compte attendu d'un élément de file ; un élément dont le titulaire a changé (nouveau jeton) est gardé et
-   * présenté, jamais exécuté sous un autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
+   * Titulaire **confirmé** du jeton de ce poste (identifiant de compte ; lot K-14, K14V-2) : `null` hors inscription, et
+   * `null` aussi après un nouveau jeton ou un jeton effacé, tant que le point ne l'a pas confirmé (à l'inscription ;
+   * revues MC31-K14C-1, MC32-K-2). Gardé avec le nœud dans le coffre du poste (MC32-K-1). Lu par M pour le compte
+   * attendu d'un élément de file (titulaire inconnu : compte choisi, `CONTRACTS.md` §9.1 point 5) ; K n'exécute un
+   * élément que si compte choisi = titulaire confirmé = compte attendu ; sinon gardé et présenté, jamais exécuté sous un
+   * autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
    */
   tokenAccountId?: string | null;
 }

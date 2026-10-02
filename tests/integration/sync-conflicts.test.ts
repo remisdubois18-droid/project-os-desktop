@@ -1401,7 +1401,7 @@ describe('EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte 
   const lastEvent = (x: BackendApp, entityId: string) =>
     x.requireSession().db.get<{ actor_id: string; actor_name: string; entity_kind: string; data: string | null }>(`SELECT actor_id, actor_name, entity_kind, data FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1`, entityId)!;
 
-  it('E15d : deux arbitres successifs sans droit sur le même objet (même poste) : les deux réalignent, chacun inscrit comme auteur', async () => {
+  it('E15f (revue EC56-1, essai E6) : deux arbitres successifs sans droit sur le même objet et le même poste : les deux réalignent, chacun inscrit comme auteur', async () => {
     const s = await setup();
     const { c, zoe } = await s.third();
     const zoeAssignment = (await s.a.call('access.assignments')).find((x) => x.accountId === zoe.id)!;
@@ -1443,6 +1443,58 @@ describe('EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte 
     const after = await s.get(c, s.item.id);
     expect(after).toMatchObject({ title: 'Titre de Camille', fields: expect.objectContaining({ description: 'Description de Camille', priorite: 'normale' }) });
     expect(after.fields.responsable ?? null).toBeNull();
+    // Réalignements jamais envoyés (MC31-K-7).
+    expect(await c.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 0 });
+  });
+
+  it('MC31-K-2 (essai E3) : le compte emprunté est l’auteur de la **dernière** opération reçue : dernier sans droit, plus ancien avec droit → refus qui nomme le dernier', async () => {
+    const s = await setup();
+    const { c, zoe } = await s.third();
+    const zoeAssignment = (await s.a.call('access.assignments')).find((x) => x.accountId === zoe.id)!;
+    // Camille (A), puis Zoé (C) écrivent l'objet au point ; Lou (B) l'a changé hors ligne.
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de Camille' });
+    await s.a.call('sync.syncNow');
+    await c.call('sync.syncNow');
+    await c.call('items.update', { id: s.item.id, rev: (await s.get(c, s.item.id)).rev, fields: { description: 'Description de Zoé' } });
+    await c.call('sync.syncNow');
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de Lou', fields: { priorite: 'haute' } });
+    await s.b.call('sync.syncNow');
+    const conflict = (await s.b.call('sync.conflicts'))[0]!;
+    // Lou et Zoé perdent l'écriture ; Camille la garde.
+    await demote(s, s.lou.id, s.assignment.id);
+    await demote(s, zoe.id, zoeAssignment.id);
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await expect(s.b.call('sync.resolveConflict', { id: conflict.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/« Zoé »/) });
+  });
+
+  it('MC31-K-1 : le journal de réception reste propre au poste (absent de l’état initial d’un nouveau point et d’un poste qui le rejoint)', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de Camille' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const rows = (x: BackendApp) => x.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_received_entities')!.n;
+    expect(rows(s.b)).toBeGreaterThan(0);
+    // Archive du poste B → nouveau point → poste qui le rejoint : aucune ligne du journal de B.
+    const archive = join(root, 'archive-de-B.zip');
+    await s.b.call('access.selectAccount', { accountId: s.camille.id });
+    await s.b.call('backup.create', { destination: archive });
+    const q = app('Nouveau-point');
+    await openPointWorkspace(q, join(root, 'nouveau-point'), archive);
+    expect(rows(q)).toBe(0);
+    const other = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(q, join(root, 'nouveau-point')) });
+    await new Promise<void>((r) => other.listen(0, '127.0.0.1', () => r()));
+    try {
+      const url = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
+      const d = app('Poste-D');
+      // Le nouveau point a ses propres jetons : jeton émis par lui pour Lou.
+      const qToken = (await (await fetch(`${url}/v1/tokens`, { method: 'POST', headers: { authorization: `Bearer ${BOOT}`, 'content-type': 'application/json' }, body: JSON.stringify({ accountId: s.lou.id }) })).json()) as { token: string };
+      await d.call('sync.join', { url, profile: 'poste', token: qToken.token, directory: join(root, 'espaces', 'D') });
+      expect(rows(d)).toBe(0);
+    } finally {
+      other.closeAllConnections?.();
+      await new Promise<void>((r) => other.close(() => r()));
+    }
   });
 
   it('trace d’un refus pendant le réalignement : auteur inscrit = arbitre, compte contrôlé dans `data.accountId`', async () => {
@@ -1460,7 +1512,8 @@ describe('EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte 
     await demote(s, zoe.id, zoeAssignment.id);
     await s.a.call('sync.syncNow');
     await s.b.call('sync.syncNow');
-    await expect(s.b.call('sync.resolveConflict', { id: conflict.id, choice: 'theirs' })).rejects.toBeTruthy();
+    // MC31-K-7 : code et message exacts du refus.
+    await expect(s.b.call('sync.resolveConflict', { id: conflict.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Zoé.*prenez acte/s) });
     const denial = s.b.requireSession().db.get<{ actor_id: string; data: string }>(`SELECT actor_id, data FROM events WHERE action = 'access.denied' ORDER BY seq DESC LIMIT 1`)!;
     expect(denial.actor_id).toBe(s.lou.id);
     expect(JSON.parse(denial.data)).toMatchObject({ accountId: zoe.id, capability: 'items.update' });
