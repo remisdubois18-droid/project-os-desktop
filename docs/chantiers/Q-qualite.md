@@ -441,3 +441,8 @@
   Avant poussée (11:36Z à 11:48Z) : `npm run verify` vert sur `270fedef` + travaux de Q, HOME, XDG_*, TMPDIR et
   `npm_config_cache` redirigés (2 486 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ;
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T12:03Z : correction de la chronologie du passage 23 : la fusion faite après le `verify` de 11:48Z (assemblage
+  `107c7ce1`, 10 fichiers dont du code d'import) a été poussée sans nouveau `verify` (commit `35f4140e`, fusion
+  poussée à 11:49Z). `verify` rejoué ensuite sur la tête poussée (11:49Z à 12:02Z), mêmes redirections : vert
+  (2 508 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner ». Balayage des droits rejoué sur cette tête : « 2 passed », mêmes classes.
