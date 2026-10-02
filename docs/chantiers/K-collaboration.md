@@ -3375,3 +3375,15 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
 `isMaskedEnd` ; EC-56 ; K-14 ouverte ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat).
 
 ### 2026-10-01T23:56Z — LIV-20261001-2355-K reçu (lu à 23:56Z ; LK20 intégrée dans 149bafb, levée ; aucune relance obligatoire ; MC26-K-1 noté : heure de lecture réelle ; MC26-K-2 facultatif, `git worktree prune` en tête du prochain script de mutations ; assemblage 149bafb fusionné)
+
+### 2026-10-02T00:14Z — LIV-20261001-2355-K : vérifications de la poussée de l'accusé
+
+- `check-overlaps --chantier K` (2026-10-01T23:57:04Z, sur `63e23cb`) : sortie 2, 0 bloquant, « vérification incomplète »
+  (chantiers A à H et CTRL), 3 `UC_PARTAGE` déjà connus.
+- `npm run verify` sur `63e23cb`, environnement redirigé : 1er lancement (23:57:26Z → 00:02:17Z) : **exit 1**, 1 test en
+  échec hors de K : `tests/integration/providers.test.ts` « coffre des secrets > retrait » (« Fournisseur injoignable
+  (ECONNRESET) », fournisseur d'essai local). Ce fichier seul, rejoué 3 fois : 25 sur 25. Le seul écart avec
+  l'assemblage 149bafb est la fiche. 2e lancement (00:03:06Z → 00:14:27Z) : **exit 0** ; vitest 221 fichiers réussis,
+  1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
+- **Demande K-18 au coordinateur (information)** : échec intermittent observé une fois dans `providers.test.ts`
+  (chantier M), cause non établie par K ; à transmettre au responsable du fichier.
