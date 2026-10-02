@@ -68,6 +68,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
+import { RECORDING_EXCERPT_NOTICE } from '../../../core/recordings/excerpt';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 
@@ -770,18 +771,30 @@ export class ProviderService {
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
     let refused = 0;
+    // Texte d'une transcription (Q3, ADK9-6) : dans tous les modes, la citation reste sur le poste (`recording_excerpts`,
+    // table propre au poste du module `recordings`) ; la proposition, répliquée en mode équipe, ne porte que la mention.
+    const recordingId = p.recordingGuard
+      ? (this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null)
+      : null;
+    const source = `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})`;
     try {
       this.s.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: actor.id, accountName: actor.name }, () => this.s.tx(() => {
         for (const a of parsed.actions) {
-          const create = (fields: FieldValues) =>
-            this.s.proposals.create({
+          const create = (fields: FieldValues) => {
+            const proposal = this.s.proposals.create({
               projectId: p.projectId,
               sourceKind: 'ai',
               sourceId: p.sourceItemId ?? null,
-              sourceExcerpt: `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
+              sourceExcerpt: p.recordingGuard ? `${source} — ${RECORDING_EXCERPT_NOTICE}` : `${source}${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
               targetTypeKey: type.key,
               payload: { title: a.title, fields },
             });
+            // Même point de sauvegarde que la proposition : un refus retire les deux.
+            if (p.recordingGuard && a.excerpt) {
+              this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', proposal.id, a.excerpt, recordingId, this.s.now());
+            }
+            return proposal;
+          };
           this.s.db.exec('SAVEPOINT assistant_proposal');
           try {
             try {
