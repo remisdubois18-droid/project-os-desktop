@@ -165,6 +165,36 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
   });
 });
 
+describe('MC32-M-7 : historique d’un enregistrement (déclaration réelle de M) absent de l’état initial', () => {
+  it('`recording/imported` (titre, heure) et consentement : retirés de la copie du point, gardés à l’origine', async () => {
+    env = testEnv();
+    const real = (name: string) => env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+    const a = real('Camille');
+    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const meetingId = (await a.call('meetings.schedule', { projectId: alpha, title: 'Comité', date: '2026-10-01' })).meeting.id;
+    mkdirSync(join(env.root, 'sources'));
+    const audio = join(env.root, 'sources', 'comite.wav');
+    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+    await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+    await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    const rec = await a.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    await a.call('access.enableTeam', { confirm: true });
+    const stationKinds = ['recording', 'recording_consent', 'recording_transcript', 'recording_retention', 'recording_capture'];
+    const recEvents = (x: BackendApp) => x.requireSession().db.all<{ action: string }>(`SELECT action FROM events WHERE entity_kind IN (${stationKinds.map(() => '?').join(', ')}) ORDER BY seq`, ...stationKinds);
+    const atOrigin = recEvents(a);
+    expect(atOrigin.map((e) => e.action)).toContain('imported');
+    const archive = join(env.root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = real('Point');
+    await openPointWorkspace(p, join(env.root, 'point'), archive);
+    expect(recEvents(p)).toEqual([]);
+    expect(p.requireSession().db.get('SELECT 1 AS x FROM events WHERE entity_id = ?', rec.id)).toBeUndefined();
+    expect(retiredStationEventRanges(p.requireSession().db).reduce((n, r) => n + r.count, 0)).toBe(atOrigin.length);
+    expect(recEvents(a)).toEqual(atOrigin);
+  });
+});
+
 describe('K-14 : magasin des contenus (`CONTENTS_DIR`)', () => {
   it('déclaré comme dossier propre au poste (casse, alias de Windows) : refusé, état initial non chargé', async () => {
     for (const name of ['.contents', '.Contents', '.contents. ', '.contents::$DATA']) {
