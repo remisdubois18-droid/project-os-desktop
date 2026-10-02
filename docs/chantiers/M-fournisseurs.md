@@ -2694,3 +2694,33 @@ compte réel, R-26) :
   ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (11:49Z) : **0 bloquant** ; un nouveau point à examiner
   (responsabilité de la coordination sur `recordingShares.ts`, demande M-12) ; verdict « incomplète » (branches sans
   base commune avec l'assemblage, hors M).
+
+## Moment C MC30 (LIV-20261002-1135-M) — compte rendu de la partie 3 (lot K-14, premières pièces)
+
+- **Migration `recordings.0006_shares`** (après la copie des citations anciennes ; 0001 à 0005 intactes) :
+  - répliquées, métadonnées seulement : `recording_shares` (colonnes imposées de `sharesTable` : `id`, `project_id`,
+    `kind`, `author_account_id`, `sha256`, `size`, `state` (états de `SHARED_CONTENT_STATES`), `state_at`,
+    `state_by_account_id`, `retention_due_at`, `retention_auto` ; colonnes de M : `recording_id`, `version`,
+    `meeting_date`, `recording_created_at`, `retention_days`, `retention_justification`, `created_at`),
+    `recording_share_authorizations` (une ligne par réglage, la plus récente en vigueur ; *choix réversible, à
+    revoir*), `recording_share_grants` ; aucune colonne `title|text|excerpt|transcript|summary`, aucune clé étrangère
+    vers une table propre au poste (`recording_id` n'en est pas une) ;
+  - propres au poste : `recording_share_contents` (colonnes imposées de `contentTable`, états de `SHARED_COPY_STATES`,
+    clé (`share_id`, `direction`, `account_id`)) et `recording_share_outbox` (colonnes imposées de `outboxTable`).
+- **Déclaration** (`src/backend/modules/recordings/index.ts`) : `replicatedTables`, `stationTables` complétées,
+  `uncapturedMethods : ['recordings.*', …RECORDING_SHARE_READ_METHODS]`, `sharedContent` (exactement le §9.4 point 4),
+  `stationEventKinds` = les cinq genres écrits par le module (`recording`, `recording_consent`, `recording_transcript`,
+  `recording_retention`, `recording_capture` ; relevé des appels `record` du service).
+- **Aucun gestionnaire `recordingShares.*`** (condition d'ordre K14L-14 : après le commit de contrat de K) ; vérifié
+  par test. Écrans du partage et conservation portée : après les gestionnaires (rien à montrer tant que les méthodes
+  répondent `UNSUPPORTED`).
+- **Tests** : `tests/unit/recordings-shares-declaration.test.ts` (3 tests : déclaration, colonnes imposées sans texte ni
+  clé vers une table propre au poste, états du contrat dans les contraintes, aucun gestionnaire) ; test K-12 de
+  `recordings.test.ts` mis à jour. Mutations : titre de réunion ajouté ; clé étrangère vers `recordings` ; colonne
+  imposée absente ; état de copie oublié ; file non déclarée propre au poste ; lectures captées ; `retire` hors de la
+  file ; genre d'historique oublié : **8 sur 8 détectées**.
+
+- **Vérifié** : `npm run verify` (11:53Z → 12:02Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 495 tests réussis**, 34
+  ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (12:02Z) : **0 bloquant** (à examiner : M-12 et UC
+  partagés ; verdict « incomplète » : branches sans base commune avec l'assemblage, hors M).

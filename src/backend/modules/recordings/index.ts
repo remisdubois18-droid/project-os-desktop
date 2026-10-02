@@ -6,10 +6,19 @@
  * dispatcher (`ctx.app.call`), jamais un second client dans ce module ; la réunion est lue par `meetings.get`.
  */
 import type { RecordingsApi } from '../../../core/contracts/api';
+import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/recordingShares';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, Handlers } from '../types';
+import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
-import { RecordingService, resolveRecordingsAccessTarget } from './service';
+import {
+  RECORDING_CAPTURE_ENTITY,
+  RECORDING_CONSENT_ENTITY,
+  RECORDING_ENTITY,
+  RECORDING_RETENTION_ENTITY,
+  RECORDING_TRANSCRIPT_ENTITY,
+  RecordingService,
+  resolveRecordingsAccessTarget,
+} from './service';
 
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
@@ -39,12 +48,44 @@ export const RECORDINGS_STATION_TABLES = [
   'recording_captures',
   // Citations des actions extraites (Q3, ADK9-6) : propres au poste dans tous les modes.
   'recording_excerpts',
+  // Partage (lot K-14) : contenus publiés et reçus, file des appels nés hors d'un appel.
+  'recording_share_contents',
+  'recording_share_outbox',
 ] as const;
+
+/** Tables répliquées du partage (lot K-14, docs/CONTRACTS.md §9.4 point 3) : métadonnées seulement, sans texte ni titre. */
+export const RECORDINGS_REPLICATED_TABLES = ['recording_shares', 'recording_share_authorizations', 'recording_share_grants'] as const;
+
+/**
+ * Genres d'historique propres au poste (ADK9-5, `stationEventKinds`) : tous les genres que le module écrit dans
+ * `events.entity_kind` (relevé exact des appels `record` du service).
+ */
+export const RECORDINGS_STATION_EVENT_KINDS = [RECORDING_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_TRANSCRIPT_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_CAPTURE_ENTITY] as const;
+
+/** Contenu partagé (ADR-K8 r4, docs/CONTRACTS.md §9.4 point 4) ; gestionnaires après le commit de contrat de K. */
+export const RECORDINGS_SHARED_CONTENT: SharedContentDeclaration = {
+  sharesTable: 'recording_shares',
+  methods: {
+    publish: ['recordingShares.publish'],
+    stop: ['recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.flagConsentWithdrawn'],
+    purge: ['recordingShares.purge', 'recordingShares.purgeAsManager', 'recordingShares.retire'],
+  },
+  contentTable: 'recording_share_contents',
+  outboxTable: 'recording_share_outbox',
+  outboxMethods: ['recordingShares.flagConsentWithdrawn', 'recordingShares.purge', 'recordingShares.retire'],
+};
 
 export const recordingsModule: BackendModule = {
   id: 'recordings',
   migrations: recordingsMigrations,
-  replication: { stationTables: RECORDINGS_STATION_TABLES, stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] },
+  replication: {
+    replicatedTables: RECORDINGS_REPLICATED_TABLES,
+    stationTables: RECORDINGS_STATION_TABLES,
+    stationFileDirs: ['recordings'],
+    uncapturedMethods: ['recordings.*', ...RECORDING_SHARE_READ_METHODS],
+    stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
+    sharedContent: RECORDINGS_SHARED_CONTENT,
+  },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
   resolveAccessTarget: resolveRecordingsAccessTarget,
   // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais
