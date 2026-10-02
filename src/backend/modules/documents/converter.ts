@@ -79,6 +79,29 @@ interface RunResult {
   timedOut: boolean;
 }
 
+/** Programme du système Windows par son chemin absolu (jamais le `PATH`). */
+function system32(name: string): string {
+  return join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', name);
+}
+
+/** Métacaractères de `cmd.exe`, échappés par `^`. */
+const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
+
+/**
+ * Ligne passée à `cmd.exe /d /s /c` pour un lanceur `.cmd` ou `.bat` désigné par `PROJECT_OS_CONVERTER` (Windows
+ * seulement ; LIV-20261002-1400-L : faux convertisseur des essais sur l'application installée). Node refuse de lancer
+ * un tel fichier sans interpréteur (`spawn` : `EINVAL`, correctif CVE-2024-27980) ; la détection, elle, l'accepte comme
+ * `soffice.exe`. Chaque argument est mis entre guillemets selon les règles de Windows (barres obliques inverses
+ * doublées devant un guillemet et en fin d'argument), puis tous les métacaractères sont échappés deux fois : une pour
+ * `cmd.exe /c`, une pour la reprise des arguments (`%*`) dans le lanceur ; aucun argument n'est donc interprété
+ * (`%VAR%`, `&`, `|`…). Même méthode que `cross-spawn` (MIT), réécrite ici sans dépendance. Choix réversible, à revoir ;
+ * non vérifié sous Windows (recette, section F du prompt).
+ */
+export function batchCommandLine(file: string, args: readonly string[]): string {
+  const quoted = (a: string) => `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`.replace(CMD_META, '^$1').replace(CMD_META, '^$1');
+  return `"${[file.replace(CMD_META, '^$1'), ...args.map(quoted)].join(' ')}"`;
+}
+
 /** Lance le convertisseur ; arrête tout son groupe de processus au-delà du délai. */
 function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult> {
   return new Promise((resolve) => {
@@ -87,7 +110,10 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
     let timedOut = false;
     let child: ChildProcessByStdio<null, Readable, Readable>;
     try {
-      child = spawn(exe, args, { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+      child =
+        process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(exe)
+          ? spawn(system32('cmd.exe'), ['/d', '/s', '/c', batchCommandLine(exe, args)], { windowsHide: true, windowsVerbatimArguments: true, stdio: ['ignore', 'pipe', 'pipe'] })
+          : spawn(exe, args, { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       resolve({ code: null, stdout: '', stderr: e instanceof Error ? e.message : String(e), timedOut: false });
       return;
@@ -99,8 +125,7 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
         if (process.platform === 'win32' && child.pid) {
           // Chemin absolu (jamais le `PATH`) ; un échec du lancement de `taskkill` n'est jamais une exception non
           // rattrapée (MC11-L-1) : repli sur l'arrêt du seul processus lancé.
-          const taskkill = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-          spawn(taskkill, ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
+          spawn(system32('taskkill.exe'), ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
         }
         else if (child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
