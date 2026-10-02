@@ -4264,4 +4264,9 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
   (`tests/unit-web/sync-point-move-leave.test.ts`, poussé avec la partie 2). Test déplacé sous
   `tests/unit/sync-point-move-leave.test.ts` (K-19, option (b)) ; lancement de `verify` sur `152986d` arrêté par son
   identifiant avant sa fin, non compté.
+- `check-overlaps --chantier K` (14:27:25Z, sur `b9aaf28`) : sortie 2 ; **1 bloquant** `HORS_ATTRIBUTION` toujours
+  compté : le contrôle lit les commits de la branche depuis la base de l'assemblage, fichier supprimé ensuite compris
+  (`aggregateNameStatus` : statut `D`) ; il disparaît à l'intégration de `b9aaf28` (base déplacée). Le contenu de la
+  branche ne contient plus ce fichier ; aucune réécriture d'historique (interdite). **Demande à la coordination**
+  (K-19) : attribuer `tests/unit-web/sync*` à K (option (a)), ou constater le retrait à l'intégration.
 
