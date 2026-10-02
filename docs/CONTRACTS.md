@@ -408,10 +408,13 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    purge, conservation de l'origine), jamais modifiées par K (état du dépôt tenu par K hors de cette table) ; lignes
    `received` écrites, changées et supprimées par K seul ; chacun lit l'autre direction.
 5. **File = appel de premier niveau** (K14-8, K14L-3, K14L-15) : M écrit la file (`outboxTable` : ajout dans la
-   transaction de l'écriture locale, avec le **compte attendu** `account_id` = titulaire du jeton du poste à l'ajout ;
-   retrait de l'élément dans la transaction de l'appel qui l'exécute) ; K l'exécute : chaque élément est un appel de
-   premier niveau par le dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en cours, sous le
-   compte attendu, qui doit être le compte choisi et le titulaire du jeton (sinon gardé et présenté) ; méthode hors
+   transaction de l'écriture locale, avec le **compte attendu** `account_id` = titulaire du jeton du poste à l'ajout,
+   ou, s'il est inconnu (`tokenAccountId` `null` : nouveau jeton non encore confirmé, MC32-K-2, choix réversible de la
+   coordination), le compte choisi ; une écriture locale, un retrait d'accord surtout, n'est **jamais refusée** faute de
+   titulaire connu ; retrait de l'élément dans la transaction de l'appel qui l'exécute) ; K l'exécute : chaque élément
+   est un appel de premier niveau par le dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en
+   cours, sous le compte attendu, qui doit être le compte choisi et le titulaire **confirmé** du jeton (sinon gardé et
+   présenté ; titulaire inconnu : gardé jusqu'à la confirmation) ; méthode hors
    `outboxMethods`, refus ou erreur : gardé et présenté, jamais envoyé ni perdu ; **le dernier essai et le dernier
    refus sont tenus par K hors de la file**, dans ses propres tables. Moyen existant, vérifié par test : depuis un
    gestionnaire de `sync`, `session.outsideOperation(() => ctx.app.call(…))` ouvre une opération de premier niveau
@@ -510,7 +513,8 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 ### 9.3 Ce que K fait ensuite (fichiers de K ; d'abord un commit de contrat seul)
 
 1. **Commit de contrat seul**, intégré vite, **avant tout gestionnaire de M** (condition d'ordre, K14L-14) :
-   - `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton du poste, `null` hors inscription ;
+   - `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton du poste, `null` hors inscription et, depuis MC31-K14C-1, après un
+     nouveau jeton ou un jeton effacé tant que le point ne l'a pas confirmé ;
      K14V-2), lu par M par `ctx.app.call('sync.node')` pour écrire le compte attendu d'un élément de file ; un élément
      dont le titulaire a changé (nouveau jeton) est gardé et présenté, jamais exécuté sous un autre compte ;
    - `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` + `share_stopped`, `share_purged` (410, §9.1 point 6) ;
