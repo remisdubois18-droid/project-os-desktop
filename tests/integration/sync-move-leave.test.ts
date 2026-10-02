@@ -76,6 +76,8 @@ describe('C7 (d) : point déménagé', () => {
     const before = (await s.a.call('sync.node')).node;
     const st = await s.a.call('sync.movePoint', { url: moved.url });
     expect(st).toMatchObject({ token: 'ok', node: { state: 'registered', node: before }, point: { url: moved.url } });
+    // MC33-K-4 : le titulaire confirmé suit le nœud au déménagement (secret du nœud relié à la nouvelle adresse).
+    expect((await s.a.call('sync.node')).tokenAccountId).toBe(s.camille.id);
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
   });
 
