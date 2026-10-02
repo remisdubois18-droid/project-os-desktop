@@ -12,9 +12,18 @@
  * - contenus (C5 partie protocole, ADR-K8) : `PUT /v1/contents/<sha256>?projectId=` (dépôt par un compte qui écrit
  *   dans le projet, empreinte et taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi
  *   seulement à un compte qui lit le projet au moment de la demande ; remise tracée), `HEAD` (état sans contenu).
- *   Erreurs : `invalid_key`, `project_required`, `unknown_project`, `no_write_access`, `sha_mismatch`, `too_large`,
- *   `unknown_content` (contenu inconnu **ou** d'aucun projet lisible par ce compte : son existence n'est pas révélée,
- *   revue MC11-K-6) ; retrait (410) avec le partage des enregistrements.
+ *   Erreurs : `CONTENT_ERROR_CODES` — `invalid_key`, `project_required`, `unknown_project`, `no_write_access`,
+ *   `sha_mismatch`, `too_large`, `unknown_content` (contenu inconnu **ou** d'aucun projet lisible par ce compte : son
+ *   existence n'est pas révélée, revue MC11-K-6) ; retrait **410** `share_stopped` / `share_purged` (lot K-14, §9.1
+ *   point 6), d'après `sharesTable`, après la décision de lecture (non-lecteur : 404), seulement si aucune ligne `active`
+ *   ne désigne le couple (empreinte, projet). Toute erreur de ces routes porte l'en-tête `x-pos-error` (code), `HEAD`
+ *   compris (K14-2) ; remises : en-tête `x-pos-deliveries` sur `HEAD` pour le déposant ou un administrateur, ou
+ *   `GET /v1/contents/<sha256>/deliveries?projectId=` ;
+ * - refus d'un jeton : code `forbidden` inchangé, avec `reason` (`token_refused` | `account_disabled`) dans le corps et
+ *   l'en-tête `x-pos-reason` (ajouts, lot K-14) ;
+ * - `429` (trop d'essais) : inchangé, essai plus tard ;
+ * - fichiers par empreinte (C5) : mêmes routes de contenus, clé (empreinte, projet), un seul magasin pour `managedFiles`
+ *   et `sharedContent` (§9.1 point 3).
  */
 import { z } from 'zod';
 
@@ -49,6 +58,42 @@ export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
  * du module avant l'envoi et par le point (route `/v1/contents`, bornée à part des 64 Kio des autres routes).
  */
 export const SHARED_CONTENT_MAX_BYTES = 4 * 1024 * 1024;
+
+/** Codes d'erreur des routes de contenus (champ `error` et en-tête `x-pos-error`, lot K-14 §9.3). */
+export const CONTENT_ERROR_CODES = [
+  'invalid_key',
+  'project_required',
+  'unknown_project',
+  'no_write_access',
+  'sha_mismatch',
+  'too_large',
+  'unknown_content',
+  'share_stopped',
+  'share_purged',
+] as const;
+export type ContentErrorCode = (typeof CONTENT_ERROR_CODES)[number];
+
+/**
+ * Retrait d'un contenu partagé (statut 410, §9.1 point 6) d'après l'état de la ligne de `sharesTable` : `stopped` et
+ * `consent_withdrawn` → `share_stopped` ; `purged` et `retired` → `share_purged` (`active` : servi, jamais 410).
+ */
+export const CONTENT_GONE_STATUS = 410;
+export const CONTENT_GONE_CODES = { stopped: 'share_stopped', consent_withdrawn: 'share_stopped', purged: 'share_purged', retired: 'share_purged' } as const;
+
+/** En-tête du code d'erreur sur toute erreur des routes de contenus, `HEAD` compris (K14-2). */
+export const POS_ERROR_HEADER = 'x-pos-error';
+/** Motifs du refus `forbidden` d'un jeton (champ `reason` et en-tête `x-pos-reason`), sans changer le code. */
+export const FORBIDDEN_REASONS = ['token_refused', 'account_disabled'] as const;
+export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
+export const POS_REASON_HEADER = 'x-pos-reason';
+/** Nombre de remises d'un contenu (en-tête de `HEAD`, pour le déposant ou un administrateur). */
+export const POS_DELIVERIES_HEADER = 'x-pos-deliveries';
+/** Suffixe de la route des remises : `GET /v1/contents/<sha256>/deliveries?projectId=`. */
+export const CONTENT_DELIVERIES_SUFFIX = '/deliveries';
+export const contentDeliveriesResponseSchema = z.strictObject({ sha256: contentKeySchema, projectId: z.string().min(1).max(64), deliveries: z.number().int().min(0) });
+
+/** Corps d'erreur du point (toutes routes) : code, message, motif d'un refus de jeton (ajout toléré par un poste ancien). */
+export const pointErrorBodySchema = z.object({ error: z.string().max(40), message: z.string().max(4000), reason: z.enum(FORBIDDEN_REASONS).optional() });
 
 export const syncOperationSchema = z.strictObject({
   id,

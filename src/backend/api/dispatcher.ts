@@ -20,7 +20,7 @@ import {
 } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import type { ApiGuard, ApiResultFilter, HandlerFn, HandlerTable, ReplayRequest } from '../modules/types';
+import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
 
 export function toErrorData(e: unknown): PosErrorData {
@@ -118,11 +118,33 @@ export class ApiDispatcher {
   /**
    * Rejoue une opération captée (réservé au module `sync` par `ModuleContext.capture`) : nouvelle opération (jamais
    * imbriquée dans l'appel qui rejoue), auteur = compte de l'opération, identifiants imposés ; mêmes validation,
-   * contrôles d'accès et gestionnaire qu'un appel direct.
+   * contrôles d'accès et gestionnaire qu'un appel direct. Auteur de l'historique distinct (EC-56) : seulement par
+   * `actorId`/`actorName`, les droits restant ceux de `accountId`.
    */
   replay(op: ReplayRequest): Promise<ApiResponse> {
     if (op.at !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(op.at) && !Number.isNaN(Date.parse(op.at)))) {
       return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Heure d’origine invalide (ISO 8601 UTC attendu).', details: { operationId: op.id } } });
+    }
+    // Auteur distinct pour l'historique (EC-56) : refusé s'il est incomplet, blanc ou trop long, jamais ignoré en silence
+    // (sinon l'historique nommerait le compte emprunté pour le contrôle d'accès, ce que le champ sert justement à
+    // éviter). Bornes du fil de synchronisation (`src/core/sync/protocol.ts` : identifiant ≤ 64, nom ≤ 200) (EC56-5).
+    const filled = (v: unknown, max: number) => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+    if ((op.actorId !== undefined || op.actorName !== undefined) && !(filled(op.actorId, 64) && filled(op.actorName, 200))) {
+      return Promise.resolve({
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Auteur de l’historique invalide : son identifiant (64 caractères au plus) et son nom (200 au plus) vont ensemble, en texte non blanc.',
+          details: { operationId: op.id, fields: ['actorId', 'actorName'] },
+        },
+      });
+    }
+    // Source du rejeu (K14L-4) : valeur fermée, jamais ignorée en silence (un contrôle d'échéance en dépend).
+    if (op.source !== undefined && !(REPLAY_SOURCES as readonly unknown[]).includes(op.source)) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: 'VALIDATION', message: 'Source du rejeu invalide (« point » ou « received » attendu).', details: { operationId: op.id, fields: ['source'] } },
+      });
     }
     return this.dispatch(op.method, op.params, op);
   }
@@ -162,8 +184,18 @@ export class ApiDispatcher {
         uncaptured: reason,
         createdIds: [],
         transactions: 0,
+        // Rejeu : droits du compte auteur (`actor`) ; historique au nom de `actorId`/`actorName` s'ils sont fournis
+        // (EC-56, validés par `replay()`). Un appel ordinaire n'a pas de rejeu : aucun auteur ne peut y être imposé.
         replay: replay
-          ? { actor: { id: replay.accountId, name: replay.accountName }, imposedIds: [...replay.createdIds], at: replay.at ?? null, next: 0, diverged: false }
+          ? {
+              actor: { id: replay.accountId, name: replay.accountName },
+              ...(replay.actorId !== undefined && replay.actorName !== undefined ? { historyActor: { id: replay.actorId, name: replay.actorName } } : {}),
+              imposedIds: [...replay.createdIds],
+              at: replay.at ?? null,
+              source: replay.source ?? null,
+              next: 0,
+              diverged: false,
+            }
           : null,
         ended: false,
         session: null,
