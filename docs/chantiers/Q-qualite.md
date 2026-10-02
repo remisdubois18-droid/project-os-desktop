@@ -487,3 +487,4 @@
   TMPDIR et `npm_config_cache` redirigés (2 585 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis,
   1 ignoré) ; `check-overlaps --chantier Q` à 17:33Z : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule
   ensuite : `af86ecda` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-02T17:34Z : correction : l'entrée précédente, datée « 17:34Z », a été écrite à 17:33Z (commit `5a9e5896` à 17:33:58Z) ; heure à lire 17:33Z.
