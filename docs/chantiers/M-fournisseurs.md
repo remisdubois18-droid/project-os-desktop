@@ -2912,5 +2912,5 @@ Commit séparé de celui des migrations (`5804da2`), comme demandé : la coordin
   ensuite) → **code 1** : **1 échec**, le test de la coordination « K-14 : méthodes non livrées sur l'application
   réelle » (`tests/unit/contrat-k14.test.ts`), attendu puisque les gestionnaires existent désormais (demande **M-14**) ;
   **2 550 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e lancés à part (construction puis
-  `run-e2e`, depuis 14:58Z, résultat consigné au commit suivant). `check-overlaps --chantier M` (14:58Z) : 1 bloquant
+  `run-e2e`, 14:57Z → 15:03Z, sur l'arbre du commit `419951e`) → **code 0** : e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (14:58Z) : 1 bloquant
   `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, lignes autorisées, M-13), 5 à examiner.
