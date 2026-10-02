@@ -53,6 +53,7 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
       const s = svc();
       return s.effective(s.isTeam() ? (s.currentAccount(profile().id)?.id ?? null) : null, p?.projectId);
     },
+    'access.projectReaderCount': (p) => svc().projectReaderCount(p.projectId),
   };
 }
 

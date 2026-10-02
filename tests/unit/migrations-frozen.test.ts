@@ -108,6 +108,12 @@ const INTEGRATED: Record<string, string> = {
   'core.0009_project_roles': 'dadba74cf10472c99c772ef5033c1e5d16a71f14bfd2226e50a9e2d3d0334706',
   // Moment C du 2026-09-30 soir (N) : planifications propres au poste.
   'extensions.0006_station_data': 'e27f4181a056d6cc45bd0410bd501800a46dd5efb341c83191ac5967ce4a70b7',
+  // Moment C MC30 (2026-10-02, M : K-14 étape 0) ; ajoutées au moment C MC31 (MC31-M-5).
+  'recordings.0003_author_account': '44b3d7d5b8ed5e0d218e72a8d16fed29d96bccf3433872a6eb87e402bcaf872b',
+  'recordings.0004_excerpts': '3a6698bf500863ca5509dce0cd30b48ccc2642045ecb03124c7831e1fcf61a2e',
+  // Moment C MC31 (2026-10-02, K) : compte emprunté lu au journal de réception (EC-56, EC56-1) ; relevé des numéros retirés (K14L-2).
+  'sync.0007_received_entities': 'ca5aa3ff2fd6b2d7e4b840ee375a7fdcf0ac57ebcd6a53f6501a69ee0b703f1c',
+  'sync.0008_station_event_ranges': '360182357a59694881681d1d6b55c14c21b7e688d2e84476a447b65454279f32',
 };
 
 describe('migrations livrées figées', () => {

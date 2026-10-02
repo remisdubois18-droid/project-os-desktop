@@ -311,8 +311,8 @@ export function SyncPage() {
                 Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions
                 et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
                 initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
-                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version ; rejoindre un espace et émettre ou révoquer un
-                jeton ne se font que par l’API et les tests ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
+                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version (rejoindre une équipe : assistant « Rejoindre une
+                équipe » de « Mise en place de l’équipe ») ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
               </p>
             </>
           )}

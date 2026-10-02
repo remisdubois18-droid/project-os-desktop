@@ -358,14 +358,16 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-02 | `src/backend/modules/types.ts`, `src/backend/workspace/call-context.ts`, `src/backend/workspace/session.ts`, `src/backend/api/dispatcher.ts` (coordination, EC-56, demande K-16) | `ReplayRequest.actorId` et `actorName` (facultatifs, ensemble, texte non blanc, ≤ 64 et ≤ 200) : auteur inscrit à l'historique à la place du compte de l'opération ; droits, colonnes d'auteur du contenu et capture inchangés ; `ReplayState.historyActor` ; posés seulement par `sync/service.ts` (contrôle statique `tests/unit/rejeu-auteur-reserve.test.ts`) ; revue `revues/2026-10-02-revue-EC56.md` | Additif : sans les champs, comportement inchangé |
 | 2026-10-02 | `src/backend/modules/types.ts`, `src/core/contracts/capture.ts`, `src/backend/workspace/layout.ts`, `src/core/contracts/api/index.ts`, `src/core/contracts/api/recordingShares.ts` (coordination : lot de contrat unique K-14 avec les contrats C5 ; revue `revues/2026-10-02-revue-ADR-K8-r4.md` et ses suites) | `ReplicationDeclaration` : `stationEventKinds`, `sharedContent` (`SharedContentDeclaration`), `managedFiles` (`ManagedFilesDeclaration`) ; `ModuleContext.files` **facultatif** (`FilesPort`, fourni par K à partir de C5) ; `FileRef`, `fileRefSchema`, `FILE_REF_PARAM`, `fileRefsOf`, `isFileRef`, `SHA256_HEX`, `SHARED_CONTENT_STATES`, `SHARED_COPY_STATES`, `SHARED_CONTENT_STATE_EFFECTS` ; `CONTENTS_DIR`, `CONTENTS_DIR_NAME`, `isReservedFilesEntry`, `isUnderContentsDir`, `workspacePaths().contents` ; clé `recordingShares` de l'API : squelette de 16 méthodes (10 captées, 6 lectures), constantes, enveloppe du contenu ; aucun gestionnaire (module `recordings`, M, ensuite). Règles, suites de K et de M et ordre : §9 | Additif (champs facultatifs, constantes et méthodes nouvelles) ; protocole `project-os-sync/1` inchangé, aucun schéma `sync*Schema` modifié ; migrations figées intactes ; méthodes sans gestionnaire : `UNSUPPORTED` avant tout contrôle (K14-15, K14-16) |
 | 2026-10-02 | `src/backend/modules/types.ts`, `src/backend/api/dispatcher.ts`, `src/backend/workspace/session.ts`, `src/backend/workspace/call-context.ts`, `src/core/contracts/capture.ts`, `src/backend/workspace/layout.ts`, `src/core/contracts/api/recordingShares.ts` (coordination : correction du lot K-14 après sa vérification ciblée, K14L-1 à K14L-16) | `ReplayRequest.source?` (`'point'` \| `'received'`, `REPLAY_SOURCES`, valeur validée), `SessionCallInfo.replaySource`, `session.clockNow()` (échéance de `retire`) ; `isSafeFileRefName` (nom affiché portable) ; `outboxCallMatches` (compte attendu d'un élément de file) ; `isReservedFilesEntry` et `isUnderContentsDir` normalisés (alias de Windows, `..`) ; `encodeRecordingShareEnvelope` : `VALIDATION` ; `RECORDING_SHARE_DATE_PATTERN`, `RECORDING_SHARE_TIMESTAMP_PATTERN` ; règles du §9 complétées | Additif (champ facultatif, champ de sortie, fonctions nouvelles) ; plus strict, sans appelant : `fileRefSchema.fileName` ; plus large : noms reconnus comme magasin réservé |
+| 2026-10-02 | `src/core/sync/protocol.ts`, `src/core/contracts/api/sync.ts`, `src/core/contracts/api/access.ts`, `src/core/access/catalog.ts`, `src/core/sync/journal.ts` (chantier K : commit de contrat seul du lot K-14, §9.3 point 1 ; EC-56 ; intégré au moment C MC31) | Protocole des contenus : `410` `share_stopped` / `share_purged`, en-tête `x-pos-error`, `reason` (et `x-pos-reason`) ajouté à `forbidden`, `429`, remises ; `sync.contentDeliveries`, `access.projectReaderCount` (lecture du projet) ; `SyncNode.tokenAccountId` (K14V-2), `SyncStatus.pointIdKnown` ; précisions d'accès des 16 méthodes `recordingShares.*` (§9.5, test) ; migrations `sync.0007_received_entities` (compte emprunté au réalignement, EC56-1, table propre au poste) et `sync.0008_station_event_ranges` (relevé reproduit des numéros retirés, K14L-2) ; réserves MC31-K14C-1 (`tokenAccountId` après un nouveau jeton) et MC31-K14C-3 (`flagConsentWithdrawn` en lecture) à lever avant la file | Additif (méthodes, champs, codes et motifs nouveaux ; version du protocole inchangée ; un poste ancien ne lit que `message`) |
+| 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1 et 13 (coordination ; R-46 « a », MC31-M-1, MC31-M-2) | Ni titre ni date de réunion dans les paramètres captés, les lignes répliquées et `events.data` (décision R-46 D) ; portées « à venir » / « anciens » sur une indication calculée à l'origine ; citation d'une transcription déjà vidée par la conservation : ni copiée, ni gardée (mention à l'origine) | Règle resserrée avant tout code de partage ; M adapte `recordingShares.ts` (`meetingDate`, `recordingCreatedAt`) avant que `recordings.0006` soit figée |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
 Lot de contrat unique écrit par la coordination (suites de la revue `docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md`,
 qui font foi ; `docs/chantiers/controle/analyse-2026-09-30-decoupage-C4-C7.md` §3.3), corrigé après sa vérification
 ciblée indépendante du 2026-10-02 (« prêt sous réserves », constats K14L-1 à K14L-17 ; choix de la coordination). Choix techniques
-réversibles (R-42) ; les points métier restent au propriétaire (question R-46, A à F) et, d'ici sa réponse, le choix
-prudent du relecteur s'applique. **Aucun code de partage** dans ce lot : contrats, constantes, squelette d'API, source
+réversibles (R-42) ; les points métier ont été tranchés par le propriétaire (R-46, A à F, réponse « a » du 2026-10-02 :
+les choix prudents du relecteur deviennent des règles, `coordination/reponses/REP-20261002-1250-R-46.md`). **Aucun code de partage** dans ce lot : contrats, constantes, squelette d'API, source
 d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tests/unit/contrat-k14-rejeu.test.ts`,
 `tests/unit/contrat-c5.test.ts`).
 
@@ -374,9 +376,14 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
 1. **Aucun texte dans les paramètres d'une opération** : ni texte issu de l'enregistrement (transcription, citation),
    ni titre de réunion. Les opérations `recordingShares.*` ne portent que des métadonnées (identifiants, dates, auteur,
    empreinte, taille, règle de conservation ; seul texte libre admis : la justification de cette règle, saisie pour
-   R-31, bornée à 2 000 caractères, dite « visible de toute l'équipe » à la saisie). **Aucun titre de réunion** dans les
-   paramètres captés, dans les lignes répliquées (K14-12, choix prudent d'ici R-46 D), **ni dans `events.data` écrit
-   par un gestionnaire capté** (identifiants seulement, K14L-5). Le titre voyage dans le contenu, une enveloppe stricte
+   R-31, bornée à 2 000 caractères, dite « visible de toute l'équipe » à la saisie). **Aucun titre ni aucune date de
+   réunion** dans les paramètres captés, dans les lignes répliquées (K14-12, décision R-46 D : « titre et date » réservés
+   aux lecteurs du projet ; date ajoutée le 2026-10-02, MC31-M-1), **ni dans `events.data` écrit
+   par un gestionnaire capté** (identifiants seulement, K14L-5). La date de l'enregistrement, proche de celle de la
+   réunion pour une capture du micro, suit la même règle : le contrôle des portées « à venir » et « anciens » repose sur
+   une indication calculée à l'origine (choix réversible de la coordination, R-42 ; M la définit avant que
+   `recordings.0006` soit figée ; si un contrôle exige la date elle-même, M le dit avec sa raison et la coordination
+   tranche). Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
@@ -426,7 +433,7 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    annoncé après le délai fixé par K. Effets de chaque état : `SHARED_CONTENT_STATE_EFFECTS` (`active` : servi ;
    `stopped`, `consent_withdrawn` : retiré du point, copies gardées et signalées ; `purged`, `retired` : retiré, copies
    supprimées partout).
-7. **Retrait d'accord** (K14-9, choix prudent d'ici R-46 B) : `flagConsentWithdrawn` est rangé dans `methods.stop`
+7. **Retrait d'accord** (K14-9, décision R-46 B) : `flagConsentWithdrawn` est rangé dans `methods.stop`
    (contenu retiré du point, copies signalées « accord retiré », suppression partout proposée à l'auteur).
 8. **Historique propre au poste : dérogation en ajout seul** (ADK9-5 retenu) : `stationEventKinds` (genres
    `events.entity_kind`, jamais des actions) ; lignes retirées de la seule **copie** de l'état initial et de l'espace
@@ -479,14 +486,17 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     équipe), **avant** l'archive de l'état initial et **après** leur copie par M dans `recording_excerpts`, la
     coordination remplace `proposals.source_excerpt` par `UNSHARED_RECORDING_MENTION` sur le poste d'origine lui-même
     (le remplacement n'a lieu que pour une proposition dont la citation est **déjà** présente dans `recording_excerpts` ;
-    sinon la proposition est gardée telle quelle et signalée, jamais perdue ; K14V-1) :
+    sinon la proposition est gardée telle quelle et signalée, jamais perdue ; K14V-1). Exception (MC31-M-2, choix
+    réversible de la coordination) : une citation dont la transcription a déjà été vidée par la conservation (R-31,
+    `deleted_at` posé) n'est **pas** copiée par M ; à l'origine, la coordination la remplace quand même par la mention,
+    sans copie, puisque la conservation en a déjà décidé la suppression :
     origine et copie restent concordantes (retirer dans la seule copie ferait refuser l'inscription du poste d'origine,
     `proposals` étant répliquée). Responsable : coordination (ligne `UC42.citations-anciennes-equipe` du registre) ;
     non codé dans ce lot. Test attendu : passage en équipe avec une citation ancienne, inscription du poste d'origine
     réussie (concordance), recherche brute de la citation au point et dans l'archive (absente), citation présente dans
     `recording_excerpts` à l'origine **avant** le remplacement (vérifié par le test). La copie des citations anciennes
     dans `recording_excerpts` est faite par **M** (sa table ; migration qui suit `recordings.0004_excerpts`, §9.4 point 1).
-    Espaces déjà passés en équipe : question R-46 E.
+    Espaces déjà passés en équipe : aucun espace réel (décision R-46 E) ; aucune correction pour d'anciens passages.
 
 ### 9.2 Compatibilité (K14-15)
 
@@ -538,8 +548,8 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
      2. *Nouveau point créé depuis l'archive de l'espace* : le magasin est absent ; un lecteur reçoit `404` alors que
         la ligne est `active` et qu'il lit le projet → copie gardée et signalée « contenu absent du point » ; l'origine
         dépose de nouveau (chemin 4). Test : copies gardées, puis servies après le nouveau dépôt.
-     3. *Sortie d'équipe* (`sync.leave`) : copies reçues retirées du poste, dit avant la confirmation (choix prudent
-        d'ici R-46 C, écran C7 (e)). Test : après la sortie, aucune ligne `received` ni aucun octet du texte sur le
+     3. *Sortie d'équipe* (`sync.leave`) : copies reçues retirées du poste, dit avant la confirmation (décision
+        R-46 C, écran C7 (e)). Test : après la sortie, aucune ligne `received` ni aucun octet du texte sur le
         poste.
      4. *Contenu jamais déposé* (dépôt refusé, origine hors ligne ou disparue) : la copie reste `pending`, nouvel essai
         à chaque cycle, **annonce après un délai** fixé et écrit par K ; **l'origine contrôle elle-même la présence de
@@ -547,7 +557,7 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
         seul « canal » vers l'origine (aucun message entre postes) ; un dépôt refusé est présenté à l'auteur. Tests :
         dépôt différé (hors ligne), dépôt refusé (droit d'écriture perdu), annonce après le délai.
      5. *Sauvegardes du dossier du point* : elles contiennent les textes partagés à leur date ; la purge ne les atteint
-        pas : limite écrite et montrée avant de partager (R-46 F). Test : la limite figure dans `recordingShares.preview`
+        pas : limite écrite et montrée avant de partager (décision R-46 F). Test : la limite figure dans `recordingShares.preview`
         (`limits`) et à l'écran.
    - écran du point : annonces ;
    - fiche de K : point (b)7 remplacé par un renvoi à ce lot ; K-14 « révision 4, alignée, lot publié » (K14-14).
@@ -588,7 +598,7 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 6. **Conservation portée, retrait d'accord, écrans** (`src/renderer/features/recordings/**`) : masquage MC24 ; avant de
    partager : notice, profil et adresse du point, lecteurs (`access.projectReaderCount`), taille et borne, conservation
    (justification « visible de toute l'équipe »), limites (dont les sauvegardes du point) ; remises
-   (`sync.contentDeliveries`) ; copie reçue en lecture seule, ni envoi à un assistant ni export (d'ici R-46 A).
+   (`sync.contentDeliveries`) ; copie reçue en lecture seule, ni envoi à un assistant ni export (décision R-46 A).
 7. **Fiche de M** : borne lue dans `SHARED_CONTENT_MAX_BYTES` (K14-11) ; `meetingTitle` retiré de `requestGrant` et de
    `publish` ; `shareId` retiré de `publish` ; `textSha256` remplacé par `contentSha256` (empreinte de l'enveloppe) ;
    liste des précisions d'accès (§9.5) confirmée à K.
@@ -622,6 +632,6 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 4. Assemblage : tests d'intégration de K avec la vraie déclaration de M ; e2e sur deux postes avec un vrai point ;
    `npm run verify`, `npm run lint:overlaps`, `migrations-frozen`.
 
-Points ouverts : R-46 A à F (propriétaire) ; fichier de l'espace hors projet au magasin du point (`projectColumn`
+Points ouverts : fichier de l'espace hors projet au magasin du point (`projectColumn`
 absent, C5) ; élément de file devenu sans objet (partage déjà dans l'état visé : présenté, puis retiré par M, règle à
 écrire) ; méthode commune de dépôt `workspace.stageFile` (proposition, coordination).
