@@ -324,3 +324,16 @@
   redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `b4ddbcc`) ;
   `check-overlaps --chantier S` (01:33Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
   commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T02:20Z : **LIV-20261002-0217-S reçu** (relance `b36b6bc` intégrée dans `6e3e7a9`, revue MC28 levée, lue en
+  entier, suites comprises). Assemblage `6e3e7a9` fusionné ; `STATUS.md` : en-tête seul changé, aucun état UC changé.
+  **Fait** : MC28-S-1 — date de la copie dans `README.md` : 2026-10-02 (date UTC du commit `6e3e7a9`) ; l'outil la
+  contrôle désormais (date de `README.md` égale à la date UTC du commit cité) ; MC28-S-2 (facultatif) — les trois
+  citations secondaires d'`etats.md` (« États recopiés au commit », « aujourd'hui à », « l'état vérifié au commit ») sont
+  contrôlées : chacune présente une fois, même valeur que les autres. Mutations essayées puis annulées : SM10 (citation
+  « États recopiés au commit » remise à `09cba6d` : détectée, « références différentes ») ; date remise au 2026-10-01
+  (détectée). MC28-S-3 : noté, limite gardée (référence ancienne aux états identiques acceptée ; hors d'un dépôt git
+  complet, l'outil échoue). Référence des états passée à `6e3e7a9`. **Vérifié (02:29Z)** : `npm run verify` code 0
+  (2422 tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `6e3e7a9`) ;
+  `check-overlaps --chantier S` (02:30Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
