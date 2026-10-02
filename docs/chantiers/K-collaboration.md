@@ -422,7 +422,9 @@ des responsables, en lecture seule.
 
 ### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
 
-- Statut : **répondue** (LIV-20261001-0230-K, moment C MC15)
+- Statut : **option (a) livrée et employée** (EC-56 livré par la coordination, LIV-20261002-1135-K ; employé par K dans
+  `realignAsPoint` : `actorId`/`actorName` = compte qui arbitre ; compte emprunté lu au journal de réception, revue
+  EC56-1 ; **MC14-K-4 repris**). Réponse antérieure : répondue (LIV-20261001-0230-K, moment C MC15)
 - Répondant attendu : coordination (dispatcher, `src/backend/api/**`, et `ReplicationDeclaration`/`ReplayRequest` dans `src/backend/modules/types.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
@@ -437,7 +439,7 @@ des responsables, en lecture seule.
 - Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
   n'offrir que « prendre acte ».
 - Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : option (b) gardée (limite écrite) ; option (a) devenue l'écart EC-56 de la coordination, à employer quand il sera livré.
+- Réponse en vigueur : option (a), EC-56 livré et employé (LIV-20261002-1135-K). Réponse précédente : option (b) gardée, option (a) devenue l'écart EC-56.
 
 ### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
 
