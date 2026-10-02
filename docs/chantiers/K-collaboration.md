@@ -3387,3 +3387,8 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
   1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
 - **Demande K-18 au coordinateur (information)** : échec intermittent observé une fois dans `providers.test.ts`
   (chantier M), cause non établie par K ; à transmettre au responsable du fichier.
+
+### 2026-10-02T01:20Z — LIV-20261002-0119-K reçu (lu à 01:20Z ; accusé 2d44ad1 intégré dans b4ddbcc, levée ; K-18 transmise à M, MC27-K-1 ; aucune relance ; assemblage b4ddbcc fusionné)
+- Vérifications de la poussée (sur `17be5fe`) : `check-overlaps --chantier K` (01:20:52Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (01:21:10Z → 01:30:30Z) : **exit 0** ; vitest
+  221 fichiers réussis, 1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
