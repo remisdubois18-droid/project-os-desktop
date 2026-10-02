@@ -12,5 +12,8 @@ export interface DistWinEffects {
 }
 
 export declare const UNPACKED: 'release/win-unpacked';
-/** Séquence de `npm run dist:win` : construction, suppression du dossier dépaqueté, electron-builder, inspection, retrait de l'installateur refusé. */
+/**
+ * Séquence de `npm run dist:win` : construction, suppression du dossier dépaqueté et de l'installateur précédents,
+ * electron-builder, inspection ; installateur retiré à toute sortie non nulle après le début d'electron-builder (PKG-1).
+ */
 export declare function distWin(fx: DistWinEffects): number;

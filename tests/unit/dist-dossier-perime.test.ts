@@ -1,7 +1,10 @@
 /**
  * MC26-COORD-P-13 : `dist:linux` et `dist:win` suppriment le dossier dépaqueté (`release/*-unpacked`) après la
  * construction de l'application et avant electron-builder, pour que l'inspection (`check-package.mjs`) ne lise jamais
- * celui d'une construction précédente (MC26-COORD-P-3). Sans construction, sans réseau, sans Electron :
+ * celui d'une construction précédente (MC26-COORD-P-3). PKG-1 (revue PKG) : `dist:win` retire aussi l'installateur et
+ * son `.blockmap` avant electron-builder et à toute sortie non nulle après son début (échec d'electron-builder après
+ * l'écriture de l'installateur, ou paquet refusé) : aucun installateur non inspecté ne reste dans `release/`.
+ * Sans construction, sans réseau, sans Electron :
  *   1. séquences des deux scripts (`distLinux`, `distWin`) jouées avec des effets factices sur un disque simulé ;
  *   2. scripts réels lancés par `node`, outils factices seuls dans le PATH (POSIX) : câblage des vrais effets ;
  *   3. import des scripts sans effet, point d'entrée reconnu même par un lien ou une jonction.
@@ -41,13 +44,15 @@ type RmOptions = { recursive?: boolean; force?: boolean };
 
 /**
  * Disque simulé (chemins de fichiers) et journal des appels. `rm` retire un fichier, ou un dossier avec `recursive` ;
- * electron-builder factice écrit un paquet neuf dans `directories.output` ; l'inspection factice refuse, comme la vraie,
- * un dossier sans `resources/app.asar` et note ce qu'elle a lu.
+ * electron-builder factice note le disque qu'il trouve, écrit un paquet neuf dans `directories.output` et sort en 0 ;
+ * avec `builder`, il sort avec ce statut sans rien écrire, ou après avoir écrit si `writes` (PKG-1). L'inspection factice
+ * refuse, comme la vraie, un dossier sans `resources/app.asar` et note ce qu'elle a lu.
  */
-function scene(initial: string[], opts: { builder?: Status; check?: Status; build?: Status } = {}) {
+function scene(initial: string[], opts: { builder?: Status; writes?: boolean; check?: Status; build?: Status } = {}) {
   const disk = new Set(initial);
   const calls: string[] = [];
   const inspected: string[][] = [];
+  const atBuilder: string[][] = [];
   const under = (dir: string) => [...disk].filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1)).sort();
   const rm = ((path: string, o?: RmOptions) => {
     calls.push(`rm ${path} ${JSON.stringify(o)}`);
@@ -58,13 +63,14 @@ function scene(initial: string[], opts: { builder?: Status; check?: Status; buil
     const all = [cmd, ...args];
     const eb = all.indexOf('electron-builder');
     if (eb >= 0) {
-      if (opts.builder) return opts.builder;
+      atBuilder.push([...disk].sort());
+      if (opts.builder && !opts.writes) return opts.builder;
       const out = all.find((a) => a.startsWith('-c.directories.output='))?.split('=')[1] ?? 'release';
       const win = all.includes('--win');
       disk.add(`${out}/${win ? 'win' : 'linux'}-unpacked/resources/app.asar`);
       disk.add(`${out}/${win ? 'win' : 'linux'}-unpacked/neuf`);
       if (win) for (const f of ['Project-OS-Setup-9.9.9.exe', 'Project-OS-Setup-9.9.9.exe.blockmap']) disk.add(`${out}/${f}`);
-      return { status: 0 };
+      return opts.builder ?? { status: 0 };
     }
     if (args[0] === 'scripts/check-package.mjs') {
       const seen = under(args[1] ?? '');
@@ -74,12 +80,18 @@ function scene(initial: string[], opts: { builder?: Status; check?: Status; buil
     }
     return opts.build ?? { status: 0 };
   };
-  return { disk, calls, inspected, rm, run };
+  return { disk, calls, inspected, atBuilder, rm, run };
 }
 
 const STALE_LINUX = [`${OUT}/resources/app.asar`, `${OUT}/perime`];
 const STALE_WIN = [`${UNPACKED}/resources/app.asar`, `${UNPACKED}/perime`];
 const RM_DIR = '{"recursive":true,"force":true}';
+const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap'];
+const RM_SETUP = SETUP.map((f) => `rm ${f} {"force":true}`);
+const setupOn = (disk: Iterable<string>) => [...disk].filter((p) => p.includes('Setup')).sort();
+const REFUS = 'Installateur retiré : le paquet a été refusé par l’inspection.';
+const echec = (cause: string) =>
+  `Installateur retiré : electron-builder a échoué (${cause}) ; ${SETUP[0]} et son .blockmap, s’ils ont été écrits, ne sont pas conservés car ils n’ont pas été inspectés.`;
 
 describe('MC26-COORD-P-13 : dist:linux supprime le dossier dépaqueté avant electron-builder', () => {
   it('construction ordinaire : seul le paquet neuf est inspecté, dossier périmé supprimé avant electron-builder', () => {
@@ -112,7 +124,7 @@ describe('MC26-COORD-P-13 : dist:linux supprime le dossier dépaqueté avant ele
   });
 });
 
-describe('MC26-COORD-P-13 : dist:win supprime le dossier dépaqueté avant electron-builder, retire l’installateur refusé', () => {
+describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l’installateur avant electron-builder, retire l’installateur non inspecté', () => {
   const fx = (s: ReturnType<typeof scene>, over: Partial<Parameters<typeof distWin>[0]> = {}) => {
     const errors: string[] = [];
     const envs: NodeJS.ProcessEnv[] = [];
@@ -144,6 +156,7 @@ describe('MC26-COORD-P-13 : dist:win supprime le dossier dépaqueté avant elect
     expect(s.calls).toEqual([
       'node scripts/build.mjs',
       `rm release/win-unpacked ${RM_DIR}`,
+      ...RM_SETUP,
       'sonde wine --version',
       'xvfb-run -a npx electron-builder --win nsis --publish never',
       'node scripts/check-package.mjs release/win-unpacked',
@@ -159,41 +172,85 @@ describe('MC26-COORD-P-13 : dist:win supprime le dossier dépaqueté avant elect
     const s = scene(STALE_WIN, { check: { status: 1 } });
     const f = fx(s);
     expect(distWin(f.args)).toBe(1);
-    expect(s.calls.slice(-2)).toEqual(['rm release/Project-OS-Setup-9.9.9.exe {"force":true}', 'rm release/Project-OS-Setup-9.9.9.exe.blockmap {"force":true}']);
-    expect([...s.disk].filter((p) => p.includes('Setup'))).toEqual([]);
-    expect(f.errors).toEqual(['Installateur retiré : le paquet a été refusé par l’inspection.']);
+    expect(s.calls.slice(-2)).toEqual(RM_SETUP);
+    expect(setupOn(s.disk)).toEqual([]);
+    expect(f.errors).toEqual([REFUS]);
+  });
+
+  it('installateur d’une construction précédente retiré avant Wine et electron-builder : electron-builder ne le trouve pas (PKG-1)', () => {
+    const s = scene([...STALE_WIN, ...SETUP, 'release/Project-OS-Setup-9.9.8.exe']);
+    const f = fx(s);
+    expect(distWin(f.args)).toBe(0);
+    expect(s.calls.slice(0, 5)).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'sonde wine --version']);
+    expect(s.atBuilder).toEqual([['release/Project-OS-Setup-9.9.8.exe']]);
+    expect(setupOn(s.disk)).toEqual(['release/Project-OS-Setup-9.9.8.exe', ...SETUP]);
+    expect(f.errors).toEqual([]);
+
+    // electron-builder échoue sans rien écrire : l'installateur précédent ne reste pas non plus.
+    const early = scene([...STALE_WIN, ...SETUP], { builder: { status: 3 } });
+    const fe = fx(early);
+    expect(distWin(fe.args)).toBe(3);
+    expect(early.atBuilder).toEqual([[]]);
+    expect(setupOn(early.disk)).toEqual([]);
+    expect(fe.errors).toEqual([echec('code 3')]);
+  });
+
+  it('electron-builder écrit l’installateur puis échoue : sortie rendue, installateur et .blockmap retirés, inspection non lancée (PKG-1)', () => {
+    for (const [status, code, cause] of [
+      [1, 1, 'code 1'],
+      [7, 7, 'code 7'],
+      [null, 1, 'processus interrompu ou non lancé'],
+    ] as const) {
+      const s = scene(STALE_WIN, { builder: { status }, writes: true });
+      const f = fx(s);
+      expect(distWin(f.args), String(status)).toBe(code);
+      expect(s.calls.slice(-3)).toEqual(['xvfb-run -a npx electron-builder --win nsis --publish never', ...RM_SETUP]);
+      expect(s.inspected).toEqual([]);
+      expect(setupOn(s.disk)).toEqual([]);
+      expect(f.errors).toEqual([echec(cause)]);
+      expect(f.errors[0]).not.toBe(REFUS);
+    }
   });
 
   it('Windows, ou Linux avec écran : electron-builder direct ; Wine absent : arrêt avant electron-builder', () => {
     const win = scene(STALE_WIN);
     const fw = fx(win, { platform: 'win32' });
     expect(distWin(fw.args)).toBe(0);
-    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked']);
+    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked']);
     expect(fw.envs).toEqual([{ FOO: 'bar' }]);
 
     const display = scene(STALE_WIN);
     const fd = fx(display, { env: { DISPLAY: ':0' } });
     expect(distWin(fd.args)).toBe(0);
-    expect(display.calls[3]).toBe('npx electron-builder --win nsis --publish never');
+    expect(display.calls[5]).toBe('npx electron-builder --win nsis --publish never');
 
     const noWine = scene(STALE_WIN);
     const fn = fx(noWine, { probe: () => ({ status: null }) });
     expect(distWin(fn.args)).toBe(1);
-    expect(noWine.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`]);
+    expect(noWine.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP]);
     expect(fn.errors[0]).toMatch(/^Wine est introuvable/);
   });
 
-  it('installateur retiré = celui que produit la configuration effective (directories.output, nsis.artifactName) (MC26-COORD-P-14, en partie)', async () => {
+  it('installateur retiré (avant electron-builder, après son échec, après un refus) = celui que produit la configuration effective (MC26-COORD-P-14, en partie)', async () => {
     // Chargeur d'electron-builder lui-même (comme le test de configuration de L) : `electron-builder.yml` ou clé `build`.
     const { getConfig } = await import('app-builder-lib/out/util/config/config');
     const config = (await getConfig(root, null, null)) as unknown as { directories?: { output?: string }; nsis?: { artifactName?: string } };
     const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string };
     const name = (config.nsis?.artifactName ?? '').replaceAll('${version}', version).replaceAll('${ext}', 'exe');
     const produced = `${config.directories?.output}/${name}`;
+    const rmProduced = [`rm ${produced} {"force":true}`, `rm ${produced}.blockmap {"force":true}`];
+    const readFile = (path: string) => readFileSync(join(root, path), 'utf8');
     const s = scene(STALE_WIN, { check: { status: 1 } });
-    const f = fx(s, { readFile: (path) => readFileSync(join(root, path), 'utf8') });
+    const f = fx(s, { readFile });
     expect(distWin(f.args)).toBe(1);
-    expect(s.calls.slice(-2)).toEqual([`rm ${produced} {"force":true}`, `rm ${produced}.blockmap {"force":true}`]);
+    expect(s.calls.slice(2, 4)).toEqual(rmProduced);
+    expect(s.calls.slice(-2)).toEqual(rmProduced);
+    const failed = scene(STALE_WIN, { builder: { status: 1 }, writes: true });
+    const ff = fx(failed, { readFile });
+    expect(distWin(ff.args)).toBe(1);
+    expect(failed.calls.slice(2, 4)).toEqual(rmProduced);
+    expect(failed.calls.slice(-2)).toEqual(rmProduced);
+    expect(ff.errors[0]).toContain(`; ${produced} et son .blockmap`);
   });
 });
 
@@ -242,7 +299,10 @@ describe('MC26-COORD-P-13 : points d’entrée', () => {
   });
 });
 
-/** Outils factices (`node`, `npx`, `wine`, `xvfb-run`) : notent leur appel et ce qu'ils voient sur le disque. */
+/**
+ * Outils factices (`node`, `npx`, `wine`, `xvfb-run`) : notent leur appel et ce qu'ils voient sur le disque ;
+ * electron-builder factice sort avec `FAKE_BUILDER` après avoir écrit le paquet et l'installateur (PKG-1).
+ */
 const FAKE = `import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 const [tool, ...args] = process.argv.slice(2);
 const list = (d) => (existsSync(d) ? readdirSync(d, { recursive: true }).map(String).sort() : null);
@@ -250,12 +310,14 @@ const call = { tool, args, USE_SYSTEM_WINE: process.env.USE_SYSTEM_WINE ?? null,
 let status = 0;
 if (args.includes('electron-builder')) {
   call.before = { linux: list('release/linux-unpacked'), win: list('release/win-unpacked') };
+  call.release = list('release');
   const out = args.find((a) => a.startsWith('-c.directories.output='))?.split('=')[1] ?? 'release';
   const win = args.includes('--win');
   const dir = out + (win ? '/win-unpacked' : '/linux-unpacked');
   mkdirSync(dir + '/resources', { recursive: true });
   writeFileSync(dir + '/resources/app.asar', 'neuf');
   if (win) for (const f of ['Project-OS-Setup-9.9.9.exe', 'Project-OS-Setup-9.9.9.exe.blockmap']) writeFileSync(out + '/' + f, 'neuf');
+  status = Number(process.env.FAKE_BUILDER ?? 0);
 } else if (tool === 'node' && args[0] === 'scripts/check-package.mjs') {
   call.inspected = list(args[1]);
   status = call.inspected?.includes('resources/app.asar') ? Number(process.env.FAKE_CHECK ?? 0) : 1;
@@ -325,5 +387,19 @@ describe.skipIf(process.platform === 'win32')('MC26-COORD-P-13 : scripts réels,
     expect(r.calls[3]?.['inspected']).toEqual(['resources', 'resources/app.asar']);
     expect(readdirSync(join(work, 'release')).sort()).toEqual(['win-unpacked']);
     expect(r.stderr).toContain('Installateur retiré');
+  });
+
+  it('dist-win.mjs : installateur précédent retiré avant electron-builder ; electron-builder écrit l’installateur puis sort en 1 : sortie 1, rien ne reste (PKG-1)', () => {
+    const { work, exec } = setup([...STALE_WIN, ...SETUP], { version: '9.9.9' });
+    const r = exec('dist-win.mjs', [], { FAKE_BUILDER: '1' });
+    expect(r.status).toBe(1);
+    expect(r.calls.map((c) => [c['tool'], ...(c['args'] as string[])].join(' '))).toEqual([
+      'node scripts/build.mjs',
+      'wine --version',
+      'xvfb-run -a npx electron-builder --win nsis --publish never',
+    ]);
+    expect(r.calls[2]?.['release']).toEqual([]);
+    expect(readdirSync(join(work, 'release')).sort()).toEqual(['win-unpacked']);
+    expect(r.stderr.trim()).toBe(echec('code 1'));
   });
 });
