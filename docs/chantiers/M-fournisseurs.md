@@ -404,6 +404,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### M-15 — Source du rejeu reçu : `station` (§9.4 point 5) ou `received` (§9.1 point 12 et code) ?
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1700-M, MC34-M-3)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La relance et le §9.4 point 5 nomment la source d'un rejeu reçu `station` (« `point` au point, `station` sur un poste qui reçoit »), alors que le contrat codé (`ReplayRequest.source`, `SessionCallInfo.replaySource` : `'point' | 'received' | null`, fichier figé `src/backend/workspace/session.ts`) et le §9.1 point 12 disent `received`. J'applique `received` (seule valeur que le code accepte ; choix réversible, à revoir). Pouvez-vous corriger le §9.4 point 5, ou dire si le contrat doit changer ? »
+- Contexte : MC34-M-3 ; `shares.ts` (`checkedHere`), `index.ts` (divergence signalée).
+- Options : (a) §9.4 point 5 corrigé en `received` (recommandé) ; (b) contrat changé en `station` par la coordination, puis M suit.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -2308,6 +2322,9 @@ compte réel, R-26) :
 ### 2026-10-02T15:32Z — moment C MC33
 - **LIV-20261002-1530-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `1f3c2ca` (version 0.8.0).
 
+### 2026-10-02T16:26Z — moment C MC34
+- **LIV-20261002-1700-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c90a02b` (avance rapide ; M intégré, 0005 et 0006 figées).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2978,3 +2995,46 @@ Commit séparé de celui de 0006 (`b45f677`) ; aucune migration touchée.
   avant ; aucun fichier e2e ni écran touché depuis les 2 e2e ciblés de 15:37Z). `check-overlaps --chantier M` (15:45Z) :
   1 bloquant `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13), 5 à examiner.
 - **Suite** : file branchée sur le retrait d'accord et la conservation ; écrans du partage (§9.4 point 6).
+
+## Moment C MC34 (LIV-20261002-1700-M, 2026-10-02) — compte rendu des points 1 à 4
+
+Revues lues en entier, suites comprises : `revues/2026-10-02-moment-C-MC34-M-gel.md` et `…-MC34-M-gestionnaires.md`.
+M intégré (`c90a02b`) ; `recordings.0005` et `0006` figées : **aucune migration touchée** (vérifié : `migrations-frozen`
+réussit). MC34-M-1 : rien de changé d'ici la réponse du propriétaire à R-48.
+
+1. **MC34-M-4** : `sweepInactivePublished` retire, **hors rejeu** (`outsideOperation`, appel non capté), les lignes
+   `published` des partages non actifs ; appelée à l'ouverture de l'espace (`onSessionOpen`) et, après chaque
+   changement d'état d'un partage (notice de l'historique, après validation), dans une tâche différée hors de
+   l'opération (`watchInactivePublished`). Le rejeu n'écrit toujours aucune table propre au poste. Test : purge reçue →
+   ligne gardée pendant le rejeu, retirée ensuite ; partage non actif à l'ouverture → ligne retirée.
+2. **MC34-M-3** : au rejeu reçu du point (`replaySource === 'received'`, voir **M-15** sur le nom `station`), plus de
+   contrôle de l'état local : portée (`checkNamedScope`), réunion du projet, état de départ (`stop`, `purge`,
+   `flagConsentWithdrawn`, `retire`), demande déjà décidée, ordre des réglages, échéance. Gardés : mode équipe, auteur
+   égal au compte de l'opération, base de l'échéance (heure de l'opération), validation des paramètres. Un refus au
+   rejeu reçu est **signalé comme divergence** (`details.divergence: true`, message « Divergence : opération acceptée au
+   point, refusée sur ce poste — … »). Sans source dite (`null`, K aujourd'hui) : contrôles gardés (limite écrite au
+   §9.4 point 5). Tests avec la source posée à la main.
+3. **MC34-M-6** : marge ramenée à 10 minutes avant et 5 minutes après ; tests à −11 et +6 minutes refusés, −9 et +4
+   acceptés.
+4. **MC34-M-2** : tests des cinq garde-fous (auteur de `stop` et `purge` à l'origine, `stop` rejoué par un non-auteur,
+   `flagConsentWithdrawn` rejoué par un autre compte, `grants` d'un non-responsable, portée `grant` avec la demande d'un
+   autre enregistrement à l'origine et au point). **MC34-M-7** : réglage identique rejoué : ligne écrite, dates d'effet
+   gardées (plus de « Rejeu divergent »). **MC34-M-8** : une seule définition du lecteur (décision de `projects.get`) :
+   `received` masque la date, `content` refuse (`FORBIDDEN`) au compte qui ne lit pas le projet ; test adapté (puis
+   rendu après attribution de la lecture du projet). **MC34-M-9** : `retire` direct refusé `queue_only` avant comme après
+   l'échéance (file contrôlée avant l'échéance). **MC34-MG-1** : test de comportement : valeurs inconnues de `kind`,
+   `covering_scope` et `state` acceptées par les deux tables répliquées. **MC34-MG-5** : les 10 opérations captées
+   refusées `individual_mode`, rien d'écrit dans les cinq tables.
+5. **MC34-M-5** et **MC34-M-10** : en attente de l'exécuteur de file de K (relance).
+
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : `CHECK(` sans espace sur les demandes (G2) ;
+  `check` en minuscules sur les partages (G3) ; X1, X5, X6, X7, X8 de la revue ; portée, réunion, état de départ et
+  demande décidée recontrôlés au rejeu reçu ; divergence non signalée ; retrait après réception absent ; retrait à
+  l'ouverture absent ; marge d'une heure ; réglage identique non écrit au rejeu ; date de la copie sans lecture ; texte
+  sans lecture ; échéance contrôlée avant la file ; `publish` sans contrôle du mode équipe (G8) : **20 sur 20
+  détectées**.
+- **Vérifié** : `recordings-shares` 16 réussis ; déclaration 6 réussis ; `npm run typecheck` sans erreur ; `npm run
+  verify` (16:33Z → 16:42Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier temporaire court
+  `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 576 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré.
+  `check-overlaps --chantier M` (16:42Z) : **0 bloquant** (CH-47 inscrite), 5 à examiner (UC partagés) ; verdict
+  « incomplète » (branches sans base commune, hors M).
