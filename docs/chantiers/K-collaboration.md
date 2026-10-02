@@ -4469,3 +4469,49 @@ Playwright 97 réussis.
 **Reste** : règle 2 (dépôt seulement pour une ligne `published` dont le partage est `active`) et le code générique
 K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
 point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
+
+### 2026-10-02T17:01Z — Compte rendu : code générique K-14, tranche A (côté point ; §9.3 point 2)
+
+**Fait** (commit `7748f6b`) :
+- `src/backend/sync-server/shared-contents.ts` (nouveau, dossier de K) : lecture générique de `sharedContent` et
+  `managedFiles` de tous les modules ; couple (empreinte, projet) **référencé** par une ligne `active` d'un partage ou
+  une ligne de fichier géré (sans `projectColumn` : tout projet) ; code du `410` d'après la ligne non active dont le
+  changement d'état est le plus récent (choix réversible, à revoir ; état inconnu lu comme une purge) ; noms SQL des
+  déclarations contrôlés avant toute requête.
+- `authority.ts` : lecture `GET`/`HEAD` — décision de lecture d'abord (non-lecteur : `404`), puis `410`
+  `share_stopped` / `share_purged` si aucune ligne active ni fichier géré ne désigne le couple (même un contenu encore au
+  magasin n'est plus servi) ; retrait au rejeu **appliqué** d'une méthode `stop` ou `purge` déclarée, par compte des
+  références ; balayage limité au démarrage du point (seuls les couples d'un partage non actif que plus rien ne
+  désigne ; un contenu non déclaré n'est jamais touché) ; `x-pos-deliveries` sur `HEAD` pour le déposant ou un
+  administrateur de l'espace seulement.
+- `contents.ts` : `PRAGMA user_version` (= 1) posé ; magasin d'une version plus récente refusé sans rien modifier ;
+  remises comptées par projet.
+- `server.ts` : `x-pos-error` sur toute erreur des routes de contenus (`HEAD` compris, 401, 403, 405, 413, 429, 500) ;
+  `reason` et `x-pos-reason` (`token_refused`, `account_disabled`) sur un jeton refusé, code `forbidden` inchangé.
+- `access/service.ts` : `accountManagesWorkspace` ; `sync/service.ts` : `sync.contentDeliveries` dit le motif lu dans
+  `x-pos-reason`.
+- Route `GET /v1/contents/<sha256>/deliveries` **non codée** : le contrat dit « en-tête sur `HEAD` **ou** route » ; le
+  poste lit l'en-tête (choix réversible, à revoir).
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` (nouveau ; module de test `partages` qui déclare `sharedContent` et
+  `managedFiles`, gestionnaires de test sous les noms du contrat `recordingShares.*`, ceux de M retirés de l'application
+  d'essai) : deux partages de la même empreinte, retrait au second arrêt seulement ; `410` (lecteur, avec et sans
+  projet) et `404` (non-lecteur) ; purge ensuite → `share_purged` ; nouveau partage du même texte → servi de nouveau ;
+  fichier géré de même empreinte : jamais retiré à l'arrêt, retiré au balayage quand le fichier part ; contenu non
+  déclaré jamais balayé ; contenu d'un partage arrêté redéposé : jamais servi, balayé ; remises (déposant oui, lecteur
+  non, `sync.contentDeliveries`) ; `x-pos-error` ; motifs `token_refused` et `account_disabled` ; version du magasin.
+- `tests/integration/sync-k14-contrat.test.ts` : remises du déposant désormais `0` au lieu de `null` (en-tête codé).
+- Mutations (`mut-point.py`, worktree jetable de `7748f6b`, 16:48:35Z → 16:50:11Z) : **15/15 détectées** (A1 à A15 :
+  ligne active non comptée, fichiers gérés ignorés, code d'état, `410` avant la lecture, contenu retiré servi, pas de
+  retrait au rejeu, retrait sans compte des références, pas de balayage, balayage de tout le magasin, remises à tout
+  lecteur, magasin plus récent ouvert, version jamais posée, `x-pos-error` absent, deux motifs absents).
+- `check-overlaps --chantier K` (16:50:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (16:50:22Z → 17:00:15Z) : **exit 0** ; vitest 242 fichiers réussis, 1
+  ignoré ; 2581 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : le test essaie le point avec un module de test, pas encore la déclaration réelle de M (assemblage) ; les
+lignes de fichier géré sont écrites directement dans l'espace du point (aucune méthode de contrat pour un fichier géré
+avant C5). **Reste** (tranches suivantes) : poste (dépôt des lignes `published` d'un partage `active` seulement —
+règle 2 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3), `stationEventKinds`, `CONTENTS_DIR`, magasin
+C5 et `FilesPort`, cinq chemins de K14-10, annonces, MC32-K-3, MC32-M-7, mention « (C4, C5) ».
