@@ -2,7 +2,8 @@
  * Section « Point de synchronisation de l'équipe » (UC-42, R-22 ; chantier K, missions 2 et 3) : adresse du point,
  * profil d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion ; mission 3 :
  * inscription de ce poste (nœud gardé dans le coffre), synchronisation, journal des opérations (« écrite localement, non
- * synchronisée », refusées, interrompues ; opérations reçues non appliquées). Rien n'est activé pour un espace individuel.
+ * synchronisée », refusées, interrompues ; opérations reçues non appliquées) ; écrans C7 (d) point déménagé et (e) sortie
+ * de ce poste (`PointMoveLeave`). Rien n'est activé pour un espace individuel.
  */
 import { useId, useState } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
@@ -11,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { ConflictsSection } from './ConflictsSection';
+import { PointMoveLeave } from './PointMoveLeave';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -214,6 +216,18 @@ export function SyncPage() {
                 </section>
               )}
               {s.available && <ConflictsSection run={run} busy={busy} version={version} />}
+              <PointMoveLeave
+                status={s}
+                nodeLabel={(state) => NODE_LABELS[state]}
+                onChanged={() => {
+                  setUrl(null);
+                  setProfile(null);
+                  setLast(null);
+                  status.reload();
+                  journal.reload();
+                  setVersion((v) => v + 1);
+                }}
+              />
               <section className="card" aria-label="Journal de ce poste">
                 <h2>Journal de ce poste</h2>
                 {journal.data && (
@@ -298,7 +312,7 @@ export function SyncPage() {
                 et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
                 initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
                 synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version ; rejoindre un espace et émettre ou révoquer un
-                jeton ne se font que par l’API et les tests.
+                jeton ne se font que par l’API et les tests ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
               </p>
             </>
           )}

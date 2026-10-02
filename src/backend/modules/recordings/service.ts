@@ -528,6 +528,14 @@ export class RecordingService {
     const extractions = this.s.db
       .all<{ id: string; at: string; by_name: string; proposal_ids: string }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
       .map((e) => ({ id: e.id, at: e.at, by: e.by_name, proposals: parseJson<string[]>(e.proposal_ids, []).length }));
+    // Citations propres au poste (Q3, ADK9-6) : celles des propositions de toutes les extractions de cette transcription.
+    const ids = this.s.db
+      .all<{ proposal_ids: string }>('SELECT proposal_ids FROM recording_extractions WHERE transcript_id = ? ORDER BY at', t.id)
+      .flatMap((e) => parseJson<string[]>(e.proposal_ids, []));
+    const excerpts = ids.flatMap((id) => {
+      const x = this.s.db.get<{ proposal_id: string; excerpt: string; created_at: string }>('SELECT * FROM recording_excerpts WHERE proposal_id = ?', id);
+      return x ? [{ proposalId: x.proposal_id, excerpt: x.excerpt, createdAt: x.created_at }] : [];
+    });
     return {
       id: t.id,
       recordingId: t.recording_id,
@@ -542,6 +550,7 @@ export class RecordingService {
       createdBy: t.created_by,
       deletedAt: t.deleted_at,
       extractions,
+      excerpts,
     };
   }
 
@@ -794,8 +803,8 @@ export class RecordingService {
     })();
     const name = `capture-${c.started_at.slice(0, 16).replace(/[:T]/g, '-')}${partial ? '-partielle' : ''}${c.mime_type === 'audio/ogg' ? '.ogg' : '.webm'}`;
     this.s.db.run(
-      `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       c.meeting_id,
       c.project_id,
@@ -807,6 +816,7 @@ export class RecordingService {
       digest,
       this.s.now(),
       this.s.actor.name,
+      this.s.actor.id,
     );
     this.record(c.project_id, RECORDING_ENTITY, id, partial ? 'captured_partial' : 'captured', `Audio capté pour la réunion « ${title} » (${Math.round(this.activeMs(c) / 1000)} s, ${Math.ceil(size / 1024)} Ko${partial ? ', capture interrompue : partie synchronisée conservée' : ''})`, {
       meetingId: c.meeting_id,
@@ -1006,8 +1016,8 @@ export class RecordingService {
           throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
         }
         this.s.db.run(
-          `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           id,
           m.id,
           m.projectId,
@@ -1019,6 +1029,7 @@ export class RecordingService {
           copied.sha256,
           this.s.now(),
           this.s.actor.name,
+          this.s.actor.id,
         );
         this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
       });
@@ -1122,8 +1133,8 @@ export class RecordingService {
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         r.id,
         r.meeting_id,
@@ -1140,6 +1151,7 @@ export class RecordingService {
         out.result.text.length,
         this.s.now(),
         this.s.actor.name,
+        this.s.actor.id,
       );
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
