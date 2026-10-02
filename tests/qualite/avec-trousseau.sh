@@ -8,7 +8,8 @@
 # Electron, Chromium, cache de npx, TMPDIR), puis le dossier est retiré, réussite ou échec, et aussi si le passage est interrompu (Ctrl+C, arrêt du
 # lanceur : tout le groupe du passage est arrêté et attendu avant, MC26-Q-1) ; le code de sortie de Playwright est conservé.
 # Limite (MC27-Q-2) : un arrêt forcé du lanceur (`kill -9`, non interceptable) laisse le passage, dans sa propre session,
-# continuer sans lui, dossier compris : arrêter alors le groupe du passage par son numéro, puis retirer le dossier.
+# continuer sans lui, dossier compris : arrêter alors le groupe du passage par son numéro, puis retirer le dossier (le
+# numéro et le dossier sont écrits au départ sur la sortie d'erreur, MC28-Q-2).
 set -e
 if [ -z "$POS_QA_TROUSSEAU" ]; then
   export POS_QA_TROUSSEAU=1
@@ -25,6 +26,7 @@ if [ -z "$POS_QA_TROUSSEAU" ]; then
   # arrête lui-même le groupe.
   setsid dbus-run-session -- sh "$0" "$@" &
   enfant=$!
+  echo "Passage : groupe $enfant, dossier $POS_QA_HOME (après un arrêt forcé du lanceur : kill -TERM -$enfant, puis rm -rf $POS_QA_HOME)" >&2
   # Passage interrompu (Ctrl+C, arrêt du lanceur) : on arrête tout le groupe du passage, par son numéro (jamais par un
   # nom de processus), on attend qu'aucun de ses processus ne vive encore (KILL après 15 s), puis le dossier est retiré.
   # Numéro de groupe négatif sans « -- » : le `kill` de dash refuse « -- » (essai MC26).
