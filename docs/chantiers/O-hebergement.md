@@ -293,6 +293,9 @@ Format du protocole `docs/coordination/README.md`.
   Fusion de `1f3c2ca`. Traités : MC33-O-1 (`generer-certificat.sh` affiche « Empreinte SHA-256 » et dit que
   l'épinglage par les postes n'est pas encore livré, renvoi au §6 ; aide du champ « Certificat (PEM) » complétée ;
   test mis à jour), MC33-O-2 (heure de O-3 ramenée à 13:54Z, commit `d647d32`). Libellés des boutons inchangés.
+  Vérifié à 15:43Z (`date -u`) sur `1f3c2ca` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (235 fichiers, 2 538 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
