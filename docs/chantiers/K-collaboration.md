@@ -4585,3 +4585,45 @@ annonces, MC32-M-7, mention « (C4, C5) ».
 —, réception, `HEAD` par copie, exécuteur de file), magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
 
 ### 2026-10-02T17:44Z — LIV-20261002-1800-K reçu (lu à 17:44Z ; MC35 : travail jusqu'à `8cc77d0` intégré, `sync.0009` figée, deux revues levées sous réserves ; relance MC35-K-E1, écran de l'empreinte et normalisation partagée, mineurs E2, E3, E4, E8, KR-1, KR-6, puis code générique K-14 avec KR-5 ; assemblage af86ecd fusionné). MC35-KR-6 : titres de 17:01Z et 17:44Z (postérieurs à leurs commits de 17:00:33Z et 17:43:56Z) ramenés à 17:00Z et 17:43Z ; règle tenue désormais (heure du titre lue avant l'écriture, jamais après le commit).
+
+### 2026-10-02T18:02Z — Compte rendu : suites MC35 (LIV-20261002-1800-K, points 1 à 3)
+
+**Fait** (commit `bdeed1b`) :
+- **MC35-K-E1** (réserve) : `sync.test` rend le message de l'épinglage (« … n'a pas l'empreinte épinglée sur ce
+  poste : certificat du point changé, ou point usurpé. Rien n'a été envoyé … »), jamais « Serveur injoignable ».
+- **Écran de l'empreinte** (MC35-K-E6) : champ facultatif « Empreinte du certificat du point » dans « Adresse du point »
+  (`SyncPage`) et « Point déménagé » (`PointMoveLeave`), composant `CertificateField.tsx` (nouveau) ; message exact sous
+  le champ si la saisie est illisible, bouton désactivé ; empreinte épinglée affichée (groupée par deux-points) avec
+  « Retirer l'empreinte » ; au déménagement, case « Aucune empreinte à la nouvelle adresse ».
+- **Normalisation partagée** (MC35-K-E5) : `normalizeCertificateSha256`, `CERTIFICATE_SHA256_INVALID_MESSAGE`,
+  `CERTIFICATE_SHA256_PATTERN` dans `src/core/sync/fingerprint.ts` (exportés par `src/core/sync`, sans dépendance :
+  importables par P dans `JoinWizard` depuis `src/core/sync/fingerprint`) ; 64 hexadécimaux, majuscules, deux-points,
+  espaces et fins de ligne, sortie d'OpenSSL (`sha256 Fingerprint=…`) admis ; contrat : chaîne bornée (300), le service
+  normalise (`pinOf`) et refuse `VALIDATION` avec le message exact, jamais « Paramètres invalides ».
+- **MC35-K-E8** (choix réversible, à revoir) : `null` admis dans `sync.configure` et `sync.movePoint` : épinglage
+  retiré, adresse, jeton et nœud gardés ; changement d'empreinte = configuration de la même adresse avec la nouvelle
+  empreinte (sans oublier l'adresse) ; message propre au cas de l'empreinte héritée vers une adresse sans HTTPS.
+- **MC35-K-E3** : commentaire orphelin retiré (`sync/index.ts`) ; limite de `sync.movePoint` récrite au contrat (avec
+  une empreinte, identité lue sur la connexion épinglée) et à l'écran.
+- **MC35-K-E4** : contrat (`sync.configure`) : « ni autorité, ni nom d'hôte, ni dates de validité contrôlés » ;
+  renouvellement du certificat = nouvelle empreinte à saisir sur chaque poste. Même phrase dans l'aide du champ.
+- **MC35-K-E2** : tests « dernier octet seulement » et chaîne réelle racine → intermédiaire → feuille (`openssl`) :
+  empreintes de l'intermédiaire et de la racine refusées sans aucune requête, celle de la feuille acceptée.
+- **MC35-KR-1** : page entière rendue (`tests/unit-web/sync-page-empreinte.test.ts`, API simulée) : « Écart avec le
+  point » affiché par `SyncPage`. **MC35-KR-3** (option prudente) : `realignAsPoint` réservé à `items.*`.
+  **MC35-KR-6** : voir l'accusé (titres corrigés). MC35-KR-2 : information, sans changement.
+
+**Vérifié** :
+- Tests : `sync-epinglage.test.ts` (E1, E2, E5, E8 ; quatre tests sur point HTTPS réel), `tests/unit/sync-empreinte.test.ts`
+  (nouveau), `tests/unit-web/sync-page-empreinte.test.ts` (nouveau), `sync-source-rejeu.test.ts` (KR-3).
+- Mutations (`mut-mc35.py`, worktree jetable de `bdeed1b`, 17:50:04Z → 17:51:12Z) : **12/12 détectées**, dont R1
+  (8 premiers octets) et R3 (empreinte de l'émetteur) du relecteur, E1, E5 (trois), E8 (deux), E6 (deux), KR-1, KR-3.
+- `check-overlaps --chantier K` (17:51:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:51:22Z → 18:01:46Z) : **exit 0** ; vitest 246 fichiers réussis, 1
+  ignoré ; 2603 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : écrans vérifiés par rendu statique (API simulée) ; aucun parcours e2e ne saisit encore l'empreinte (le
+point des e2e est en http local). Ligne `UC42.epinglage-point` : utilisable depuis les écrans de K ; l'assistant de P
+reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tranche C : dépôt `published` d'un partage
+`active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
+magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
