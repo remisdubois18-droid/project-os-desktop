@@ -502,6 +502,36 @@ export class SyncService {
     this.nodeCache = null;
   }
 
+  /**
+   * Confirmation du titulaire du jeton **sans nouveau nœud** (revue MC32-K-3, choix réversible) : le point a rendu le
+   * compte du jeton employé (`GET /v1/ops`) ; la suspension n'est levée que si ce compte est **celui de l'inscription**
+   * du nœud (rotation du jeton d'un même compte) et si le jeton employé est encore le jeton actuel du coffre. Le
+   * titulaire est alors réécrit dans le secret du nœud existant (`{ accountId, tokenSha }`, coffre du poste seulement).
+   * Autre compte, ancien secret de nœud sans titulaire, coffre illisible : rien n'est levé (réinscription nécessaire).
+   */
+  private confirmHolder(accountId: string, token: string): void {
+    if (this.stateGet('token_holder_unconfirmed') === null) return;
+    const p = this.point();
+    const origin = p ? originOf(p.url) : null;
+    if (!origin) return;
+    const node = this.readSecret(this.nodeKey);
+    const current = this.readSecret(this.secretKey);
+    if (node === UNREADABLE || current === UNREADABLE) return;
+    const boundNode = readBoundSecret(node, origin);
+    const boundToken = readBoundSecret(current, origin);
+    if (boundNode.state !== 'ok' || boundToken.state !== 'ok' || boundToken.secret !== token) return;
+    let v: { node?: unknown; accountId?: unknown };
+    try {
+      v = JSON.parse(boundNode.secret) as { node?: unknown; accountId?: unknown };
+    } catch {
+      return;
+    }
+    if (typeof v.node !== 'string' || v.accountId !== accountId) return;
+    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ ...v, accountId, tokenSha: tokenDigest(token) }), origin));
+    this.s.tx(() => this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`));
+    this.nodeCache = null;
+  }
+
   /** Essai de connexion : protocole et heure du point, rien d'autre. Le jeton n'apparaît jamais dans un message. */
   async test(): Promise<SyncTestResult> {
     this.requireTeam();
@@ -1083,6 +1113,8 @@ export class SyncService {
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
+        // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu par le point.
+        if (pull.accountId) this.confirmHolder(pull.accountId, token);
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);

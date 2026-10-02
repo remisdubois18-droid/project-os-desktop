@@ -112,7 +112,7 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await expect(a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Le point refuse le jeton de ce poste/) });
   });
 
-  it('MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier', async () => {
+  it('MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; confirmé par l’inscription ou, sans nouveau nœud, par la synchronisation (MC32-K-3) ; restauration dans le même dossier', async () => {
     env = testEnv();
     const a = app('Camille');
     const dir = join(env.root, 'espaces', 'A');
@@ -136,12 +136,22 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     // Y1 : jeton effacé juste après une inscription confirmée → `null`.
     await a.call('sync.clearToken');
     expect(await holder()).toBeNull();
-    // Y3 : nouveau jeton (le même, ressaisi) ; ni `syncNow` ni `test` ne confirment le titulaire.
+    // Y3 : nouveau jeton (le même, ressaisi) : `test` ne confirme pas ; `syncNow` confirme **sans nouveau nœud** quand le
+    // point rend le compte de l'inscription (MC32-K-3).
     await a.call('sync.setToken', { token: camilleToken });
     expect(await holder()).toBeNull();
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     expect((await a.call('sync.test')).ok).toBe(true);
     expect(await holder()).toBeNull();
+    const nodeBefore = (await a.call('sync.node')).node;
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
+    // Jeton d'un autre compte sur ce nœud : jamais confirmé par une synchronisation (réinscription nécessaire).
+    await a.call('sync.setToken', { token: louToken });
+    await a.call('sync.syncNow');
+    expect(await holder()).toBeNull();
+    await a.call('sync.setToken', { token: camilleToken });
+    await a.call('sync.syncNow');
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
     await a.call('sync.register', { confirm: true });
     expect(await holder()).toBe(camille.id);
     const archive = join(env.root, 'sauvegarde-camille.zip');
