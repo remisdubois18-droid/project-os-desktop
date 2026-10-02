@@ -368,3 +368,9 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   terminé le 2026-10-02 à 00:01Z : vert (2 421 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 00:07Z :
   96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 00:07Z : 0 bloquant. Disponible.
   **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T01:21Z : **LIV-20261002-0119-P reçu** (lu à 01:21Z ; déclencheur à 01:21:19Z) ; assemblage `b4ddbcc8` fusionné
+  (avance rapide). Aucune relance ; MC27-P-1 noté (`verify` passé en deux commandes, `check` puis `test:e2e`, même
+  enchaînement que `package.json`). Aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés) : `npm run check` terminé à 01:25Z : vert (2 421 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 01:31Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 01:31Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows (coffre disponible).
