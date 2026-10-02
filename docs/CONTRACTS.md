@@ -362,6 +362,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1 et 13 (coordination ; R-46 « a », MC31-M-1, MC31-M-2) | Ni titre ni date de réunion dans les paramètres captés, les lignes répliquées et `events.data` (décision R-46 D) ; portées « à venir » / « anciens » sur une indication calculée à l'origine ; citation d'une transcription déjà vidée par la conservation : ni copiée, ni gardée (mention à l'origine) | Règle resserrée avant tout code de partage ; M adapte `recordingShares.ts` (`meetingDate`, `recordingCreatedAt`) avant que `recordings.0006` soit figée |
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 point 1 (coordination ; moments C MC32 et MC33) | MC32 : portée invoquée vérifiable à l'origine seulement, référence de l'autorisation dans `publish`, `meetingId` dans `requestGrant`, titulaire inconnu → compte choisi (point 5, §9.3). MC33 : lien enregistrement-réunion vérifiable à l'origine seulement, contrôle de `meetingId` dans `items` au rejeu (MC33-M-5) ; échéance de conservation d'un partage comptée depuis le partage (MC33-M-1) ; aucune contrainte `CHECK` à liste de valeurs dans une table répliquée (MC33-M-3) | Précisions avant les gestionnaires de M ; `recordings.0006` à changer une dernière fois avant le gel (retrait des `CHECK` d'état) |
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1, 4, 11 et §9.4 point 5 (coordination ; moment C MC34) ; `tests/unit/contrat-k14.test.ts` (test « méthodes livrées ») | Gestionnaires de M intégrés : refus `individual_mode` en mode individuel (M-14) ; identifiants UUID v7 datés : limite rattachée à R-48 (MC34-M-1) ; marge de l'échéance 10 min / 5 min (MC34-M-6) ; liste complète du « vérifiable à l'origine seulement » (MC34-M-12) ; retrait de la ligne `published` d'un partage devenu non actif, dépôt seulement d'un partage actif (MC34-M-4) ; rejeu reçu du point : « le point fait foi », source du rejeu posée par K (MC34-M-3) | Précisions sans changement de schéma ; `recordings.0005` et `recordings.0006_shares` figées |
+| 2026-10-02 | `src/core/contracts/api/sync.ts` (chantier K, moment C MC35) ; `docs/CONTRACTS.md` §9.1 point 11, §9.4 point 5 (coordination) | K : `certificateSha256` facultatif ajouté à `sync.movePoint` ; épinglage de l'empreinte du certificat feuille du point (`configure`, `join`, `movePoint`), migration `sync.0009_point_certificate` (figée) ; source du rejeu `point` / `received` posée. Coordination : nom `received` (MC35-KR-4), transitions vers l'avant seulement au rejeu reçu (MC35-M-1), dates d'effet d'un réglage portées par l'opération (MC35-M-2), exemption de Q retirée (MC35-Q-2) | Additif ; aucun écran de saisie de l'empreinte encore (MC35-K-E6) |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -507,9 +508,9 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     malgré son motif `recordings.*` (vérifié sur le dispatcher). **Balayage des droits de Q** (K14L-10,
     `tests/qualite/droits-balayage.spec.ts`, hors `verify`) : Q range « non livrée » la liste fermée
     `RECORDING_SHARE_CAPTURED_METHODS` + `RECORDING_SHARE_READ_METHODS` (seules méthodes sans gestionnaire) tant qu'elles
-    répondent `UNSUPPORTED` ; la coordination le lui livre. Depuis le moment C MC34, aucune ne répond plus « non livrée »
-    (les 16 sont refusées pour un compte sans attribution, balayage rejoué par le relecteur) : Q retire l'exemption
-    (suite datée MC31-Q-1).
+    répondaient `UNSUPPORTED`. Depuis le moment C MC34, aucune ne répond plus « non livrée » (les 16 sont refusées pour
+    un compte sans attribution) ; **Q a retiré l'exemption au moment C MC35** (`b112a60`, suite MC31-Q-1, MC35-Q-2) :
+    toute méthode `UNSUPPORTED` fait de nouveau échouer le balayage.
 12. **Échéance de `retire`** (K14-13, K14L-4) : contrôlée **à l'origine** (appel non rejoué, horloge du poste) et **au
     point** (horloge du point), toujours sur `session.clockNow()`, jamais sur `session.now()` (heure de l'opération
     pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point (le point fait foi). Moyen,
@@ -638,9 +639,13 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
    opération que le point a acceptée est appliquée sur chaque poste sans y refaire les contrôles qui dépendent de l'état
    local (portée, réunion du projet, état de départ, réglages en attente) ; seuls restent les contrôles de forme et
    d'identité ; un refus au rejeu reçu est une divergence à signaler (test), jamais une ligne manquante en silence. K
-   pose la source du rejeu (`point` au point, `station` sur un poste qui reçoit) dans ses deux appels (§9.3), avant
-   l'exécuteur de file ; tant qu'elle manque (`null`), M garde ses contrôles (le point doit les faire) et la divergence
-   possible sur un poste reste une limite écrite.
+   pose la source du rejeu (`point` au point, `received` sur un poste qui reçoit : valeurs du contrat codé de K,
+   MC35-KR-4, demande M-15) dans ses deux appels (§9.3) ; fait au moment C MC35 (un refus au rejeu reçu est consigné,
+   compté et annoncé « Écart avec le point »). Au rejeu reçu, **seules les transitions vers l'avant** s'appliquent
+   (MC35-M-1, choix réversible de la coordination) : un état final (`purged`, `retired`, demande décidée) n'est jamais
+   quitté, une opération qui ramènerait en arrière est ignorée et signalée comme écart. **Dates d'effet d'un réglage
+   d'autorisation** (MC35-M-2, choix réversible) : posées à l'origine et portées par l'opération, vérifiées par le point
+   (ordre, cohérence), reprises telles quelles au rejeu reçu, jamais recalculées sur l'état local d'un poste.
 6. **Conservation portée, retrait d'accord, écrans** (`src/renderer/features/recordings/**`) : masquage MC24 ; avant de
    partager : notice, profil et adresse du point, lecteurs (`access.projectReaderCount`), taille et borne, conservation
    (justification « visible de toute l'équipe »), limites (dont les sauvegardes du point) ; remises

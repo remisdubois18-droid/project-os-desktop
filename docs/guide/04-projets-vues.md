@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `1f3c2ca`) |
+| Fonction | État (source : `STATUS.md`, commit `c90a02b`) |
 |---|---|
 | Actions en Liste, Kanban, Planning, Calendrier — UC-16 | Vérifié sous Linux (e2e `tranche1.spec.ts`, `kanban-scroll.spec.ts`) |
 | Transition bloquée expliquée | Vérifié sous Linux (e2e `tranche1.spec.ts`, `studio.spec.ts`) |
@@ -49,7 +49,7 @@ Quand une transition est interdite par la méthode, l’application **explique p
 
 ## Exporter une vue
 
-Le bouton d’export d’une vue (« Exporter… ») enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
+Le bouton d’export d’une vue (**Exporter…**) enregistre ce qui est affiché — mêmes colonnes, filtres, recherche et tri
 — en `.xlsx`, `.ods` ou `.csv`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
 fichier existant n’est remplacé qu’après votre confirmation (décision R-41, `STATUS.md` UC-23).
 
