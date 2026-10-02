@@ -68,7 +68,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
-import { RECORDING_EXCERPT_NOTICE } from '../../../core/recordings/excerpt';
+import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordingShares';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 
@@ -785,7 +785,7 @@ export class ProviderService {
               projectId: p.projectId,
               sourceKind: 'ai',
               sourceId: p.sourceItemId ?? null,
-              sourceExcerpt: p.recordingGuard ? `${source} — ${RECORDING_EXCERPT_NOTICE}` : `${source}${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
+              sourceExcerpt: p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
               targetTypeKey: type.key,
               payload: { title: a.title, fields },
             });
