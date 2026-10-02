@@ -20,6 +20,11 @@ const EXTERNAL = {
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
+// Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat (fichier → fichier, jamais un
+// module entier). `docs/CONTRACTS.md` §9.1 point 8 : le contrôle d'intégrité du journal (coordination) lit le relevé
+// des lignes propres au poste retirées par la fonction exportée par K (un seul responsable, K14L-2) ; choix réversible
+// R-42 du moment C MC36.
+const MODULE_IMPORT_EXCEPTIONS = [['backend/modules/backup/audit.ts', 'backend/modules/sync/station.ts']];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -63,7 +68,9 @@ for (const file of walk(ROOT)) {
       if (layer === 'backend' && from[1] === 'modules' && to[1] === 'modules' && from[2] !== 'registry.ts') {
         const a = from[2];
         const b = to[2];
-        if (a !== b && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
+        const pair = [from.join('/'), `${to.join('/')}${to.at(-1).endsWith('.ts') ? '' : '.ts'}`];
+        const excepted = MODULE_IMPORT_EXCEPTIONS.some(([f, t]) => f === pair[0] && t === pair[1]);
+        if (a !== b && !excepted && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
       }
     } else if (!EXTERNAL[layer].some((re) => re.test(spec))) {
       errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);
