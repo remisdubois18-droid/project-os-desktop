@@ -1332,6 +1332,10 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
 
 ### ADR-K10 — Changement de point et sortie d'un poste (C7 (d), (e)) (appliquée, vague 7, 2026-09-30 ; choix réversibles, à revoir)
 
+**Écrans (LIV-20261002-0940-K, attribués à K par la coordination, R-42)** : section « Point déménagé » et « Sortie de ce
+poste » de la page « Point de synchronisation » (`src/renderer/features/sync/PointMoveLeave.tsx`), gardées par les mêmes
+permissions que l'API ; parcours `tests/e2e/sync-move-leave.spec.ts`. Linux seulement (Windows non vérifié).
+
 - **Déménagement du point** (même dossier du point recopié ailleurs, même numéro d'ordre) : le point a une identité
   (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/identity` **sans jeton** rend seulement le
   protocole et cette identité (aucune donnée de l'espace), pour qu'un poste vérifie la nouvelle adresse **avant** d'y
@@ -3397,3 +3401,127 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
 - Vérifications de la poussée (sur `40d799d`) : `check-overlaps --chantier K` (02:18:20Z) : sortie 2, 0 bloquant,
   « vérification incomplète » ; `npm run verify`, environnement redirigé (02:18:25Z → 02:27:13Z) : **exit 0** ; vitest
   222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T03:11Z — LIV-20261002-0310-K reçu (lu à 03:11Z ; accusé bf8c9a8 intégré dans c29515d, levée ; MC29-K-1 noté ; aucune relance ; assemblage c29515d fusionné)
+- Vérifications de la poussée (sur `f48f006`) : `check-overlaps --chantier K` (03:11:04Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (03:11:08Z → 03:19:53Z) : **exit 0** ; vitest
+  222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T09:39Z — LIV-20261002-0940-K reçu (lu à 09:39Z ; écrans C7 (d) changement de point et C7 (e) sortie d’un poste attribués à K, choix R-42 de la coordination ; assemblage fusionné)
+
+### 2026-10-02T09:55Z — LIV-20261002-0940-K : compte rendu (écrans C7 (d), C7 (e))
+
+UC couverts : UC-42 (C7 (d) changement de point, C7 (e) sortie d'un poste : écrans).
+
+**Fait, vérifié**
+- **C7 (d), « Point déménagé à une nouvelle adresse »** (`PointMoveLeave.tsx`, page « Point de synchronisation ») :
+  visible dès qu'une adresse est configurée ; utilisable seulement si l'aperçu des permissions du compte courant
+  (`access.myPermissions`, toujours permis) accorde `sync.movePoint` (même règle que l'API, qui garde son refus) ;
+  sinon refus explicite qui nomme la permission. Avant validation, la limite MC11-K-5 en clair (« l'identité du point
+  est publique : elle protège d'une erreur d'adresse, pas d'un serveur hostile ; vérifiez l'adresse »). Saisie de la
+  nouvelle adresse, profil facultatif (« inchangé » par défaut). Résultat : « Adresse changée : … ; file d'envoi
+  conservée ; jeton et nœud de ce poste, s'il en a, reliés à la nouvelle adresse » ; ou le motif exact de l'API sous
+  « Déménagement refusé » (identité différente : « … rejoignez l'espace de nouveau »).
+- **C7 (e), « Sortie de ce poste de l'équipe »** : même garde (`sync.leave`) ; bouton « Faire quitter l'équipe à ce
+  poste… » → fenêtre de confirmation qui énonce les conséquences (nœud détaché au point ou révocation par
+  l'administrateur, jeton et adresse effacés ici, opérations non envoyées gardées et présentées, aucune donnée de
+  l'espace effacée, retour au mode individuel possible) ; « Quitter l'équipe » → `message` rendu par l'API (détachement
+  du nœud ou non, MC11-K-4) et état qui suit (état du nœud, adresse) ; le journal reste affiché.
+- **Parcours e2e** `tests/e2e/sync-move-leave.spec.ts` (Electron réel, point réel lancé par le test, servi à deux
+  adresses avec la même identité, plus un autre point) : compte en lecture seule → deux refus explicites, aucun bouton ;
+  compte administrateur → déménagement vers l'autre point refusé (adresse inchangée), vers le même point accepté
+  (adresse changée, opération à envoyer toujours au journal) ; sortie confirmée → message (« 1 opération(s) non
+  envoyée(s) gardée(s) ici »), adresse vide, opération toujours présentée (« 1 écrite(s) localement »). Seul : réussi
+  (18,9 s).
+- **Mutations** (script ci-dessous : worktree jetable de `HEAD` sous un `TMPDIR` privé, `git worktree prune` au début
+  — MC26-K-2 —, construction puis parcours ; « détectée » seulement si le rapport JSON de Playwright a un test en échec) :
+  **5 sur 5 détectées** — section C7 (d) absente, section C7 (e) absente, garde des droits retirée, sortie sans
+  confirmation, message de la sortie non affiché. Le parcours est un seul test : tout échec compte.
+
+```python
+#!/usr/bin/env python3
+"""Mutations des écrans C7 (d), (e) (LIV-20261002-0940-K). Usage : TMPDIR=<dossier privé court> python3 mut-c7.py [RACINE].
+Worktree jetable de HEAD sous $TMPDIR (obligatoire), `git worktree prune` au début (MC26-K-2) ; pour chaque mutation :
+construction puis parcours e2e `sync-move-leave.spec.ts` ; « détectée » seulement si le parcours a un test en échec
+(rapport JSON de Playwright, distinct par mutation et effacé avant), « erreur » si la construction échoue."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+SPEC = 'tests/e2e/sync-move-leave.spec.ts'
+MUTS = [
+  ('C7d section du déménagement absente', UI, '      {status.point && (\n        <section className="card" aria-label="Point déménagé">', '      {false && (\n        <section className="card" aria-label="Point déménagé">'),
+  ('C7e section de la sortie absente', UI, '      {(status.point || left) && (', '      {false && ('),
+  ('garde des droits retirée (toujours permis)', UI, "return { allowed: c?.decision === 'always' || c?.decision === 'granted',", 'return { allowed: true,'),
+  ('sortie sans confirmation (appel direct)', UI, 'onClick={() => setConfirming(true)}>', 'onClick={leave}>'),
+  ('message de la sortie non affiché', UI, '              <p>{left.message}</p>\n', ''),
+]
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé.')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+base = tempfile.mkdtemp(prefix='kc7-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+home = os.path.join(base, 'h')
+env = dict(os.environ)
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', XDG_RUNTIME_DIR=home + '/r', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new) in enumerate(MUTS):
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'pw-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=env, capture_output=True, text=True)
+            if b.returncode != 0:
+                verdict, failed = 'erreur (construction)', []
+            else:
+                e2 = dict(env, PLAYWRIGHT_JSON_OUTPUT_NAME=report)
+                subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', SPEC], cwd=wt, env=e2, capture_output=True, text=True)
+                failed = []
+                try:
+                    data = json.load(open(report))
+                    def walk(suite):
+                        for s in suite.get('suites', []): yield from walk(s)
+                        for sp in suite.get('specs', []):
+                            for t in sp.get('tests', []):
+                                if any(r.get('status') in ('failed', 'timedOut') for r in t.get('results', [])): yield sp['title']
+                    failed = [t for s in data.get('suites', []) for t in walk(s)]
+                    verdict = 'détectée' if failed else 'NON détectée'
+                except Exception:
+                    verdict = 'erreur (rapport illisible)'
+        finally:
+            open(p, 'w').write(src)
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f'{name}: {verdict}' + (f" — « {failed[0]} » en échec" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `b9c6a23`, arbre propre) : `check-overlaps --chantier K` (09:46:18Z) : sortie 2, 0 bloquant,
+« vérification incomplète » (chantiers A à H et CTRL), aucun chevauchement des nouveaux fichiers. `npm run verify`,
+environnement redirigé (09:46:30Z → 09:55:24Z) : **exit 0** ; vitest 222 fichiers réussis, 1 ignoré ; 2422 tests
+réussis, 34 ignorés ; Playwright **97 réussis** (96 + ce parcours).
+
+**Fichiers** : `src/renderer/features/sync/PointMoveLeave.tsx` (nouveau), `src/renderer/features/sync/SyncPage.tsx`,
+`tests/e2e/sync-move-leave.spec.ts` (nouveau), cette fiche. Aucun contrat ni migration modifiés.
+
+**Limites** : Linux seulement, **Windows non vérifié**. Sans trousseau dans ce conteneur, le coffre de l'application
+est indisponible : le poste ouvert dans Electron n'a ni jeton ni nœud lisibles, le message de sortie y dit donc
+« aucun nœud à détacher » ; le détachement réel au point (« nœud détaché au point », MC11-K-4) reste prouvé par
+`tests/integration/sync-move-leave.test.ts`, pas par l'écran. La garde de l'écran lit l'aperçu des permissions à
+l'ouverture de la page (changement de compte : la page est rechargée par la navigation).
+
+**Reste** : K-14 (coordination, ADR-K8 révision 4) et EC-56 (coordination) : non anticipés, livraisons séparées
+attendues ; C5 modules en attente du lot de contrat ; `GET /v1/ops` hors de la file exclusive [H] ; limites du masquage
+inchangées. La limite « aucun écran `movePoint`/`leave` » des comptes rendus précédents est levée par cette tranche.
