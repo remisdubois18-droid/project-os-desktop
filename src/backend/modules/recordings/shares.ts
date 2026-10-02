@@ -136,6 +136,16 @@ export function shareRefusal(cause: RecordingShareRefusal, code: 'FORBIDDEN' | '
 }
 
 const STOPPABLE: readonly SharedContentState[] = ['active'];
+/**
+ * Rang des états d'un partage (MC35-M-1) : actif, puis arrêté (arrêt ou accord retiré), puis final (purgé, retiré). Au
+ * rejeu reçu, seules les transitions vers un rang supérieur s'appliquent ; un état final n'est jamais quitté.
+ */
+const STATE_RANK: Record<SharedContentState, number> = { active: 0, stopped: 1, consent_withdrawn: 1, purged: 2, retired: 2 };
+
+/** Écart au rejeu reçu (MC35-M-1) : opération ignorée, rien n'est écrit ; signalée comme divergence par `index.ts`. */
+function backwardRefusal(what: string): PosError {
+  return new PosError('CONFLICT', `${what} : l’opération reçue ramènerait en arrière un état déjà atteint sur ce poste ; elle est ignorée.`, { cause: 'not_active', backward: true });
+}
 /** Marge admise entre l'origine de l'échéance (`dueAt − durationDays`) et l'heure du partage (MC33-M-1). */
 export const SHARE_DUE_MARGIN_BEFORE_MS = 600_000;
 export const SHARE_DUE_MARGIN_AFTER_MS = 300_000;
@@ -263,6 +273,30 @@ export class RecordingShareService {
     return !!findType(def, item.type_key)?.traits.includes('meeting');
   }
 
+  /**
+   * Cohérence d'une date d'effet portée par l'opération (MC35-M-2) : `null` pour une portée inactive ; la date en vigueur
+   * pour une portée qui reste active ; pour une portée (ré)activée, l'heure du réglage à la marge près (10 minutes
+   * avant, 5 minutes après, comme l'échéance) et postérieure au réglage en vigueur (ordre).
+   */
+  private checkSince(field: string, active: boolean, given: string | null, wasActive: boolean, wasSince: string | null, at: string, prevSetAt: string | null): void {
+    const refuse = (why: string) => {
+      throw new PosError('VALIDATION', `Date d’effet du réglage incohérente (${field}) : ${why}. Relisez l’autorisation en vigueur, puis recommencez.`, { field });
+    };
+    if (!active) {
+      if (given !== null) refuse('une portée inactive n’a pas de date d’effet');
+      return;
+    }
+    if (given === null) return refuse('une portée active a une date d’effet');
+    if (wasActive && wasSince) {
+      if (given !== wasSince) refuse('une portée qui reste active garde sa date d’effet');
+      return;
+    }
+    const t = Date.parse(given);
+    const now = Date.parse(at);
+    if (t < now - SHARE_DUE_MARGIN_BEFORE_MS || t > now + SHARE_DUE_MARGIN_AFTER_MS) refuse('une portée activée prend effet à l’heure du réglage');
+    if (prevSetAt && given <= prevSetAt) refuse('elle précède le réglage en vigueur');
+  }
+
   /** Contrôles à l'origine et au point (pas au rejeu d'une opération reçue du point : le point fait foi). */
   private get checkedHere(): boolean {
     const info = this.s.callInfo();
@@ -353,7 +387,7 @@ export class RecordingShareService {
 
   /* ------------------------------------------------------------------------------ Opérations captées */
 
-  async setAuthorization(p: { future: boolean; past: boolean }): Promise<RecordingShareAuthorization> {
+  async setAuthorization(p: { future: boolean; past: boolean; futureSince?: string | null | undefined; pastSince?: string | null | undefined }): Promise<RecordingShareAuthorization> {
     await this.requireTeam();
     const prev = this.currentAuthorization();
     // Réglage identique : rien n'est écrit (une nouvelle ligne remplacerait la référence des partages en préparation).
@@ -366,14 +400,23 @@ export class RecordingShareService {
     if (prev && at <= prev.set_at && this.checkedHere) {
       throw new PosError('CONFLICT', `L’horloge de ce poste est en retard sur le dernier réglage de l’autorisation (${prev.set_at.slice(0, 16).replace('T', ' ')}) : vérifiez l’heure du poste, puis recommencez.`);
     }
-    // Date d'effet gardée tant que la portée reste active ; reposée à sa réactivation.
+    // Dates d'effet portées par l'opération (MC35-M-2, §9.4 point 5) : vérifiées à l'origine et au point, reprises telles
+    // quelles au rejeu reçu, jamais recalculées sur l'état local d'un poste.
+    const given = p.futureSince !== undefined && p.pastSince !== undefined;
+    if (this.checkedHere) {
+      if (!given) throw new PosError('VALIDATION', 'Les dates d’effet du réglage (futureSince, pastSince) sont exigées : elles sont posées par le poste qui règle.');
+      this.checkSince('futureSince', p.future, p.futureSince ?? null, prev?.future_active === 1, prev?.future_since ?? null, at, prev?.set_at ?? null);
+      this.checkSince('pastSince', p.past, p.pastSince ?? null, prev?.past_active === 1, prev?.past_since ?? null, at, prev?.set_at ?? null);
+    }
+    // Rejeu reçu d'une opération sans dates (forme ancienne, aucune en service) : calcul local, seule possibilité
+    // (choix réversible, à revoir).
     const since = (active: boolean, was: boolean, before: string | null) => (active ? (was && before ? before : at) : null);
     const row: AuthorizationRow = {
       id: this.s.newEntityId(),
       future_active: p.future ? 1 : 0,
-      future_since: since(p.future, prev?.future_active === 1, prev?.future_since ?? null),
+      future_since: given ? (p.futureSince ?? null) : since(p.future, prev?.future_active === 1, prev?.future_since ?? null),
       past_active: p.past ? 1 : 0,
-      past_since: since(p.past, prev?.past_active === 1, prev?.past_since ?? null),
+      past_since: given ? (p.pastSince ?? null) : since(p.past, prev?.past_active === 1, prev?.past_since ?? null),
       set_at: at,
       set_by_account_id: this.s.actor.id,
     };
@@ -433,7 +476,9 @@ export class RecordingShareService {
   async decideGrant(p: { grantId: string; accepted: boolean }): Promise<RecordingShareGrant> {
     await this.requireTeam();
     const g = this.grant(p.grantId);
-    if (g.state !== 'pending' && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
+    // Au rejeu reçu, une demande décidée est un état final, jamais quitté (MC35-M-1).
+    if (g.state !== 'pending' && !this.checkedHere) throw backwardRefusal('Demande déjà décidée sur ce poste');
+    if (g.state !== 'pending') throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
     const at = this.s.now();
     const state: RecordingShareGrantState = p.accepted ? 'accepted' : 'refused';
     this.s.tx(() => {
@@ -554,6 +599,8 @@ export class RecordingShareService {
       if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
     }
     if (!opts.from.includes(r.state) && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT');
+    // Au rejeu reçu : transitions vers l'avant seulement ; un état final n'est jamais quitté (MC35-M-1).
+    if (!this.checkedHere && STATE_RANK[to] <= STATE_RANK[r.state]) throw backwardRefusal(`Partage déjà « ${r.state} » sur ce poste`);
     const at = this.s.now();
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_shares SET state = ?, state_at = ?, state_by_account_id = ? WHERE id = ?', to, at, this.s.actor.id, r.id);

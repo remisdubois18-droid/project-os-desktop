@@ -405,7 +405,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : aucune
 
 ### M-15 — Source du rejeu reçu : `station` (§9.4 point 5) ou `received` (§9.1 point 12 et code) ?
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1700-M, MC34-M-3)
@@ -413,6 +413,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « La relance et le §9.4 point 5 nomment la source d'un rejeu reçu `station` (« `point` au point, `station` sur un poste qui reçoit »), alors que le contrat codé (`ReplayRequest.source`, `SessionCallInfo.replaySource` : `'point' | 'received' | null`, fichier figé `src/backend/workspace/session.ts`) et le §9.1 point 12 disent `received`. J'applique `received` (seule valeur que le code accepte ; choix réversible, à revoir). Pouvez-vous corriger le §9.4 point 5, ou dire si le contrat doit changer ? »
 - Contexte : MC34-M-3 ; `shares.ts` (`checkedHere`), `index.ts` (divergence signalée).
 - Options : (a) §9.4 point 5 corrigé en `received` (recommandé) ; (b) contrat changé en `station` par la coordination, puis M suit.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : LIV-20261002-1800-M (MC35-M-3 : `received`, §9.4 point 5 corrigé)
+- Historique des réponses : LIV-20261002-1800-M
+
+### M-16 — `setAuthorization` : dates d'effet facultatives dans le schéma, exigées par le gestionnaire
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1800-M, MC35-M-2)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « MC35-M-2 fait porter les dates d'effet par l'opération (`futureSince`, `pastSince`). Les rendre **obligatoires** dans le schéma ferait échouer la ligne de `tests/unit/contrat-k14.test.ts` qui accepte `{ future: true, past: false }` (hors exception CH-47). J'ai donc pris le choix réversible le plus sûr : facultatives dans le schéma, **exigées par le gestionnaire** à l'origine et au point (`VALIDATION`), reprises telles quelles au rejeu reçu (absentes : calcul local, forme ancienne). Pouvez-vous adapter cette ligne (dates présentes) pour que je les rende obligatoires dans le schéma, ou garder ce choix ? »
+- Contexte : `src/core/contracts/api/recordingShares.ts` (`setAuthorization`, `authorizationSinces`) ; `shares.ts` (`checkSince`).
+- Options : (a) ligne du test de contrat adaptée par la coordination, puis dates obligatoires dans le schéma (recommandé) ; (b) choix actuel gardé.
 - Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
@@ -2325,6 +2339,9 @@ compte réel, R-26) :
 ### 2026-10-02T16:26Z — moment C MC34
 - **LIV-20261002-1700-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `c90a02b` (avance rapide ; M intégré, 0005 et 0006 figées).
 
+### 2026-10-02T17:23Z — moment C MC35
+- **LIV-20261002-1800-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `64b33c0` (avance rapide ; `791b5c0` intégré ; M-15 répondue).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3037,4 +3054,35 @@ réussit). MC34-M-1 : rien de changé d'ici la réponse du propriétaire à R-48
   verify` (16:33Z → 16:42Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier temporaire court
   `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 576 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré.
   `check-overlaps --chantier M` (16:42Z) : **0 bloquant** (CH-47 inscrite), 5 à examiner (UC partagés) ; verdict
+  « incomplète » (branches sans base commune, hors M).
+
+## Moment C MC35 (LIV-20261002-1800-M, 2026-10-02) — compte rendu
+
+Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC35-M.md`. `791b5c0` intégré ; M-15 répondue
+(`received`). Aucune migration : 0006 (figée) suffit, aucune colonne ne manque.
+
+- **MC35-M-1** (§9.4 point 5) : au rejeu reçu, rang des états (`active` < `stopped`, `consent_withdrawn` < `purged`,
+  `retired`) ; seule une transition vers un rang supérieur s'applique ; même rang ou recul : opération **ignorée**, rien
+  n'est écrit, refus `CONFLICT` (`details.backward`) signalé comme divergence (« Écart avec le point » chez K) ; une
+  demande décidée n'est jamais quittée. Tests : purge locale puis arrêt reçu → reste `purged`, écart signalé ; même rang
+  ignoré ; vers l'avant appliqué ; décision reçue contraire ignorée, demande en attente décidée ; **bout à bout** (vrai
+  point, deux postes) : Lou purge sur B, Camille arrête sur A envoyé d'abord → `purged` au point, sur A et sur B.
+- **MC35-M-2** (§9.4 point 5) : `setAuthorization` porte `futureSince` et `pastSince` (dates d'état, admises dans les
+  paramètres captés : listes fermées du test de déclaration mises à jour), calculées à l'origine
+  (`authorizationSinces`, exporté du contrat pour l'écran) ; vérifiées à l'origine et au point (`checkSince` : `null`
+  pour une portée inactive ; date en vigueur pour une portée qui reste active ; pour une portée (ré)activée, heure du
+  réglage à 10 min / 5 min près et postérieure au réglage en vigueur) ; reprises telles quelles au rejeu reçu.
+  *Choix réversible* : facultatives dans le schéma, exigées par le gestionnaire (demande **M-16**). Tests : dates
+  absentes ou incohérentes refusées ; réglage local de B (t1) puis réglage du point (t2) reçu → date d'effet t2, non
+  t1 ; au point, ce même réglage, incohérent avec l'état local, est refusé ; **bout à bout** : réglage de B refusé au
+  point (`sync_ops` `refused`), B finit avec la date d'effet du point.
+- **MC35-M-4** : commentaire du test corrigé (K pose la source depuis MC35).
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : recul admis au rejeu reçu ; même rang admis ;
+  demande décidée quittée ; dates recalculées localement ; dates non exigées ; date gardée non comparée ; marge de la
+  date d'effet absente ; date admise pour une portée inactive : **8 sur 8 détectées**.
+- **Suite** : MC34-M-5 et M-10 avec l'exécuteur de file de K ; écrans du partage (§9.4 point 6).
+- **Vérifié** : `recordings-shares` 18 réussis ; déclaration et `contrat-k14` 26 réussis ; `npm run typecheck` sans
+  erreur ; `npm run verify` (17:28Z → 17:37Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 587 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (17:37Z) : **0 bloquant**, 5 à examiner (UC partagés) ; verdict
   « incomplète » (branches sans base commune, hors M).
