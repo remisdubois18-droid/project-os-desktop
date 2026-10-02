@@ -1,42 +1,74 @@
 // Construit l'installateur Windows (NSIS, par utilisateur, sans droits administrateur).
 // Sous Windows : aucun prérequis supplémentaire. Sous Linux (sessions Cloud) : Wine 32 et 64 bits est
 // nécessaire pour générer le désinstalleur NSIS — voir scripts/cloud/install-wine.sh.
+// La séquence (`distWin`) reçoit ses effets en paramètres : son ordre est tenu par un test sans construction
+// (`tests/unit/dist-dossier-perime.test.ts`, MC26-COORD-P-13). Elle ne s'exécute que si ce fichier est le point d'entrée.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
+import { isEntryPoint } from './check-package.mjs';
 
-const run = (cmd, args, env = process.env) => spawnSync(cmd, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+export const UNPACKED = 'release/win-unpacked';
 
-let r = run('node', ['scripts/build.mjs']);
-if (r.status !== 0) process.exit(r.status ?? 1);
+/**
+ * Séquence de `npm run dist:win` ; rend le code de sortie.
+ * @param {{
+ *   run: (cmd: string, args: string[], env?: NodeJS.ProcessEnv) => { status: number | null },
+ *   probe: (cmd: string, args: string[]) => { status: number | null },
+ *   rm: typeof rmSync,
+ *   readFile: (path: string) => string,
+ *   error: (message: string) => void,
+ *   platform: NodeJS.Platform,
+ *   env: NodeJS.ProcessEnv,
+ * }} fx effets et environnement
+ */
+export function distWin({ run, probe, rm, readFile, error, platform, env: baseEnv }) {
+  let r = run('node', ['scripts/build.mjs']);
+  if (r.status !== 0) return r.status ?? 1;
 
-// Dossier dépaqueté d'une construction précédente supprimé : le contrôle lit celui de cette construction (MC26-COORD-P-3).
-rmSync('release/win-unpacked', { recursive: true, force: true });
+  // Dossier dépaqueté d'une construction précédente supprimé : le contrôle lit celui de cette construction (MC26-COORD-P-3).
+  rm(UNPACKED, { recursive: true, force: true });
 
-const env = { ...process.env };
-let cmd = 'npx';
-let args = ['electron-builder', '--win', 'nsis', '--publish', 'never'];
-if (process.platform !== 'win32') {
-  const wine = spawnSync('wine', ['--version'], { encoding: 'utf8' });
-  if (wine.status !== 0) {
-    console.error('Wine est introuvable : exécutez « sudo bash scripts/cloud/install-wine.sh » (Linux) ou construisez sous Windows.');
-    process.exit(1);
+  const env = { ...baseEnv };
+  let cmd = 'npx';
+  let args = ['electron-builder', '--win', 'nsis', '--publish', 'never'];
+  if (platform !== 'win32') {
+    const wine = probe('wine', ['--version']);
+    if (wine.status !== 0) {
+      error('Wine est introuvable : exécutez « sudo bash scripts/cloud/install-wine.sh » (Linux) ou construisez sous Windows.');
+      return 1;
+    }
+    env.USE_SYSTEM_WINE = 'true';
+    env.WINEDEBUG = '-all';
+    if (!env.DISPLAY) {
+      cmd = 'xvfb-run';
+      args = ['-a', 'npx', ...args];
+    }
   }
-  env.USE_SYSTEM_WINE = 'true';
-  env.WINEDEBUG = '-all';
-  if (!env.DISPLAY) {
-    cmd = 'xvfb-run';
-    args = ['-a', 'npx', ...args];
-  }
-}
-r = run(cmd, args, env);
-if (r.status !== 0) process.exit(r.status ?? 1);
+  r = run(cmd, args, env);
+  if (r.status !== 0) return r.status ?? 1;
 
-// Inspection du paquet construit (MC25-L-1) : aucun fichier d'essai, racine de app.asar conforme. Paquet refusé :
-// l'installateur produit est retiré, pour qu'il ne soit jamais diffusé (MC26-COORD-P-6).
-r = run('node', ['scripts/check-package.mjs', 'release/win-unpacked']);
-if (r.status !== 0) {
-  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-  for (const f of [`release/Project-OS-Setup-${version}.exe`, `release/Project-OS-Setup-${version}.exe.blockmap`]) rmSync(f, { force: true });
-  console.error('Installateur retiré : le paquet a été refusé par l’inspection.');
+  // Inspection du paquet construit (MC25-L-1) : aucun fichier d'essai, racine de app.asar conforme. Paquet refusé :
+  // l'installateur produit est retiré, pour qu'il ne soit jamais diffusé (MC26-COORD-P-6).
+  r = run('node', ['scripts/check-package.mjs', UNPACKED]);
+  if (r.status !== 0) {
+    const { version } = JSON.parse(readFile('package.json'));
+    for (const f of [`release/Project-OS-Setup-${version}.exe`, `release/Project-OS-Setup-${version}.exe.blockmap`]) rm(f, { force: true });
+    error('Installateur retiré : le paquet a été refusé par l’inspection.');
+  }
+  return r.status ?? 1;
 }
-process.exit(r.status ?? 1);
+
+if (isEntryPoint(import.meta.url)) {
+  const run = (cmd, args, env = process.env) => spawnSync(cmd, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+  process.exit(
+    distWin({
+      run,
+      probe: (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' }),
+      rm: rmSync,
+      readFile: (path) => readFileSync(path, 'utf8'),
+      error: (message) => console.error(message),
+      platform: process.platform,
+      env: process.env,
+    }),
+  );
+}
