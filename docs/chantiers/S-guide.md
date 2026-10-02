@@ -311,3 +311,16 @@
   `npm_config_cache` redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques) ;
   `check-overlaps --chantier S` (00:07Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
   commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T01:22Z : **LIV-20261002-0119-S reçu** (relance `3472f8e` intégrée dans `b4ddbcc`, revue MC27 levée, lue en
+  entier, suites comprises). Assemblage `b4ddbcc` fusionné ; `STATUS.md` : en-tête seul changé, aucun état UC changé,
+  aucun texte du guide à réaligner. **Fait** : MC27-S-2 (facultatif) — `verifier-guide.mjs` contrôle maintenant le
+  commit de référence : une citation par chapitre, dans `README.md` et dans `etats.md`, une seule valeur dans tout le
+  guide, commit connu de git dont le tableau des états de `STATUS.md` est identique à l'actuel. Mutations essayées puis
+  annulées (`git checkout`) : une référence remise à `2ffbfbf` (détectée : « références différentes »), commit
+  inconnu `abcdef1` (détecté), toutes à l'ancien `09cba6d` (détecté : UC-06, UC-09, UC-19, UC-42 différents), référence
+  retirée d'un chapitre (détectée). Choix réversible, à revoir : un clone sans le commit cité fait échouer le contrôle.
+  Référence des états passée à `b4ddbcc`. MC27-S-1, S-3 : notés. **Vérifié (01:32Z)** : `npm run verify` code 0 (2421
+  tests, 34 ignorés ; 96 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `b4ddbcc`) ;
+  `check-overlaps --chantier S` (01:33Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
+  commune dans ce clone). **Reste** : relecture finale avant la remise.
