@@ -10,6 +10,24 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 
+/** Attente pendant la lecture de l'identité du point (revue MC30-K-5) ; zone `role="status"` toujours montée. */
+export function MoveProgress({ busy }: { busy: boolean }) {
+  return (
+    <p className="small muted" role="status" data-testid="sync-move-progress">
+      {busy ? 'Vérification de l’adresse… (lecture de l’identité du point, jusqu’à 10 s)' : ''}
+    </p>
+  );
+}
+
+/** Aperçu des permissions en cours de lecture ou illisible : dit, jamais une section muette (revue MC30-K-5). */
+export function RightsState({ error }: { error: ApiError | null }) {
+  return error ? (
+    <ErrorBanner error={error} title="Permissions de ce compte illisibles : action indisponible" />
+  ) : (
+    <p className="small muted">Lecture des permissions de ce compte…</p>
+  );
+}
+
 interface Props {
   status: SyncStatus;
   /** Libellé de l'état du nœud de ce poste (même texte que la section « Inscription et synchronisation »). */
@@ -41,12 +59,7 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
     const c = rights.data?.capabilities.find((x) => x.method === method);
     return { allowed: c?.decision === 'always' || c?.decision === 'granted', label: c?.label ?? method };
   };
-  /** Aperçu des permissions en cours de lecture ou illisible : dit, jamais une section muette (MC30-K-5). */
-  const rightsState = rights.error ? (
-    <ErrorBanner error={rights.error} title="Permissions de ce compte illisibles : action indisponible" />
-  ) : (
-    <p className="small muted">Lecture des permissions de ce compte…</p>
-  );
+  const rightsState = <RightsState error={rights.error} />;
   const refusal = (label: string) => (
     <p className="banner banner-info" role="note">
       Réservé aux comptes qui ont la permission « {label} » : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe.
@@ -122,9 +135,7 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
               <Button disabled={busy || !url.trim()} onClick={move}>
                 Suivre le point à cette adresse
               </Button>
-              <p className="small muted" role="status" data-testid="sync-move-progress">
-                {busy && !confirming ? 'Vérification de l’adresse… (lecture de l’identité du point, jusqu’à 10 s)' : ''}
-              </p>
+              <MoveProgress busy={busy && !confirming} />
               <ErrorBanner error={moveError} title="Déménagement refusé" />
               {moveError && /identité différente/.test(moveError.message) && (
                 <p className="small" data-testid="sync-move-join-hint">
