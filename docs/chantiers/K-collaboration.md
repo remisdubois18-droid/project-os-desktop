@@ -175,6 +175,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
   `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
   (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
+- `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre)
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
@@ -4432,3 +4434,38 @@ Playwright 97 réussis.
 `sync/service.ts` et MC33-K-3 : prochaine livraison de K.
 
 ### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
+
+### 2026-10-02T16:43Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
+
+**Fait** (commit `2dc20dd`) :
+- `src/backend/sync-server/authority.ts` : rejeu au point de source `'point'` (contrôles de l'origine refaits au point).
+- `src/backend/modules/sync/service.ts` : rejeux reçus (rejeu principal, réalignements, `realignAsPoint`) de source
+  `'received'` (« le point fait foi » ; le mot « station » de la livraison correspond à `'received'` du contrat,
+  `REPLAY_SOURCES`).
+- Refus au rejeu reçu signalé : il était déjà consigné `failed`, compté au bilan (`receivedFailed`, « N reçue(s) non
+  appliquée(s) ici ») et listé au journal ; il est maintenant aussi annoncé en tête du journal, avertissement « Écart
+  avec le point » (`src/renderer/features/sync/ReceivedDivergence.tsx`, nouveau ; appelé par `SyncPage.tsx`), avec
+  chaque opération, son compte, son numéro au point et le motif. Rien n'est corrigé ni renvoyé automatiquement.
+- Fichiers attribués de cette fiche : ligne `tests/unit-web/sync*.test.ts` ajoutée (attribution de la coordination,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre) ; le contrôle des chevauchements la signalait hors
+  attribution.
+
+**Vérifié** :
+- `tests/integration/sync-source-rejeu.test.ts` (nouveau, deux postes et un point réels, module témoin qui enveloppe
+  `items.create`) : origine `null`, point `'point'`, poste qui reçoit `'received'` ; refus témoin au rejeu reçu :
+  consigné, compté, présenté au journal, jamais renvoyé, pas rejoué en silence au cycle suivant.
+- `tests/unit-web/sync-divergence-recue.test.ts` (nouveau) : avertissement absent sans refus, présent avec chaque
+  opération sinon.
+- `tests/unit/contrat-k14-rejeu.test.ts` (garde-fou statique de la coordination) : réussi, sources posées seulement aux
+  deux emplacements admis.
+- Mutations (`mut-source.py`, worktree jetable de `2dc20dd` sous un TMPDIR privé, 16:31:01Z → 16:31:27Z) : **5/5
+  détectées** — S1 rejeu au point sans source ; S2 rejeu reçu sans source ; S3 rejeu reçu de source `point` ; S4 refus
+  reçu non consigné ; S5 écart jamais affiché.
+- `check-overlaps --chantier K` (16:31:29Z) : un bloquant `HORS_ATTRIBUTION` sur `tests/unit-web/sync-point-move-leave-erreur.test.ts`
+  (fiche lue sur la branche poussée, sans la ligne d'attribution) → ligne ajoutée ci-dessus ; à relire après la poussée.
+- `npm run verify`, environnement redirigé (16:32:05Z → 16:42:04Z) : **exit 0** ; vitest 241 fichiers réussis, 1 ignoré ;
+  2576 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : règle 2 (dépôt seulement pour une ligne `published` dont le partage est `active`) et le code générique
+K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
+point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
