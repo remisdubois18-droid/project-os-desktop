@@ -3397,3 +3397,5 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
 - Vérifications de la poussée (sur `40d799d`) : `check-overlaps --chantier K` (02:18:20Z) : sortie 2, 0 bloquant,
   « vérification incomplète » ; `npm run verify`, environnement redirigé (02:18:25Z → 02:27:13Z) : **exit 0** ; vitest
   222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T03:11Z — LIV-20261002-0310-K reçu (lu à 03:11Z ; accusé bf8c9a8 intégré dans c29515d, levée ; MC29-K-1 noté ; aucune relance ; assemblage c29515d fusionné)
