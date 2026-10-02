@@ -2305,6 +2305,9 @@ compte réel, R-26) :
 ### 2026-10-02T14:23Z — moment C MC32
 - **LIV-20261002-1430-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `db1c452` (version 0.8.0).
 
+### 2026-10-02T15:32Z — moment C MC33
+- **LIV-20261002-1530-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `1f3c2ca` (version 0.8.0).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2831,8 +2834,11 @@ intégrée, est changée en place par un **nouveau commit** (aucune réécriture
   adresse locale jamais contactée) et attendent strictement : sans coffre, refus du secret, aucune commande vers les
   serveurs simulés ; avec coffre, secret enregistré, test de la messagerie contre le seul serveur IMAP simulé local
   (`EXAMINE "INBOX"`, aucun `FETCH`, rien vers SMTP) ; pour la transcription, connexion non activable sans test réussi
-  (raisons d'activation vérifiées), aucun envoi. **Limite** : la branche « avec coffre » n'est pas exécutée ici (Linux
-  sans trousseau) ; elle le sera par la recette Windows.
+  (raisons d'activation vérifiées), aucun envoi. **Limite** : la branche « avec coffre » n'est pas exécutée ici
+  (raison corrigée au moment C MC33, MC33-M-6 : sous Linux, le chargeur Electron de Playwright impose
+  `--password-store=basic` à toute application lancée par `_electron.launch` — `playwright-core`,
+  `lib/server/electron/loader.js` —, même avec un trousseau ; le relecteur l'a exécutée par une copie lancée avec
+  `launchAvecCoffre` (`tests/qualite/aides.ts`) sous un trousseau réel : réussie) ; elle le sera par la recette Windows.
 - **Mutations** (`recordings-excerpts`, `recordings-shares-declaration`, `contrat-k14`, `access-recording-shares`) :
   `CHECK` de `covering_scope` remis ; `authorization_ref` retirée ; `meeting_id` retirée ; colonne `recorded_on`
   ajoutée (M6 de la revue) ; paramètre `recordedAt` ajouté à `publish` (M7) ; `meetingId` retiré du contrat ;
@@ -2914,3 +2920,31 @@ Commit séparé de celui des migrations (`5804da2`), comme demandé : la coordin
   **2 550 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e lancés à part (construction puis
   `run-e2e`, 14:57Z → 15:03Z, sur l'arbre du commit `419951e`) → **code 0** : e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (14:58Z) : 1 bloquant
   `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, lignes autorisées, M-13), 5 à examiner.
+
+## Moment C MC33 (LIV-20261002-1530-M, 2026-10-02) — compte rendu : dernier changement de 0006 avant le gel
+
+Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC33-M.md`. Nouveau commit, sans réécriture.
+**Ordre des commits** : les gestionnaires (`419951e`, `81bbe0f`) ont été poussés **avant** cette relance, sur le commit
+des migrations relu (`5804da2`) ; ce commit-ci (0006) vient donc après eux sur la branche. Les gestionnaires ne
+dépendent d'aucune des contraintes retirées.
+
+- **MC33-M-3** : `CHECK (state IN (…))` retirés de `recording_shares` et de `recording_share_grants` ; plus aucune
+  contrainte `CHECK` à liste de valeurs dans les trois tables répliquées (`kind`, `covering_scope`, `state` validés par
+  le contrat ; règle du §9.1 point 1). La table propre au poste `recording_share_contents` garde sa liste d'états.
+  Test de déclaration adapté : aucune `CHECK (<colonne> IN ('…` dans une table répliquée (au lieu d'exiger les listes).
+- **MC33-M-2** : liste fermée des chemins de paramètres de chaque méthode captée (`CAPTURED_PATHS`, tout type compris ;
+  témoin `recordedAtMs` en nombre).
+- **MC33-M-6** : raison de la limite e2e corrigée dans le compte rendu MC32 (chargeur Electron de Playwright,
+  `--password-store=basic` ; essai du relecteur par `launchAvecCoffre`) ; assertion de `connectors-mail.spec.ts` qui ne
+  pouvait pas échouer remplacée par la présence de `LOGIN "<identifiant>" "***"` (le mot de passe du coffre a bien été
+  envoyé ; motif vérifié sur la ligne du journal citée par la revue). Branche « avec coffre » toujours non exécutable
+  ici (même raison).
+- **Mutations** (`recordings-shares-declaration`) : `CHECK` d'état remis sur les partages ; sur les demandes ; nombre
+  `recordedAtMs` ajouté à `publish` (M7 de la revue) : **3 sur 3 détectées**.
+- **Vérifié** : `npm run verify` (15:33Z → 15:37Z, dossier temporaire court redirigé, retiré ensuite) → **code 1** :
+  **1 échec**, toujours le test « méthodes non livrées » de la coordination (gestionnaires présents, demande **M-14**) ;
+  **2 561 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e ciblés (`connectors-mail`,
+  `recordings-micro`, après construction) → **2 réussis** (15:37Z). `check-overlaps --chantier M` (15:37Z) : 1 bloquant
+  `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13, autorisé par la coordination), 5 à examiner.
+- **Suite** (commit séparé) : MC33-M-1 (échéance depuis le partage), MC33-M-4 (a) et (b), MC33-M-5 dans les
+  gestionnaires.
