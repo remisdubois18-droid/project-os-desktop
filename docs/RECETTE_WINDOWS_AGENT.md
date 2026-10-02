@@ -141,7 +141,14 @@ message exact :
 - `team-setup.spec.ts` attend « … ce poste n’est pas inscrit … » après « Rejoindre » ; sous Windows, l'inscription
   peut réussir ;
 - `documents-pdf.spec.ts` emploie un faux convertisseur écrit en script `sh` ;
-- `hosting.spec.ts` attend que le verrou `point-admin.lock` soit retiré en 10 s.
+- `hosting.spec.ts` attend que le verrou `point-admin.lock` soit retiré en 10 s ;
+- essais du chantier L (formats) jamais lancés sous Windows (revue du moment C MC36, MC36-L-1, L-2) :
+  `formats-converter-windows.test.ts` (partie « vrai lancement » d'un faux convertisseur `sh`) ;
+  `formats-conversion.test.ts`, `formats-pieces.test.ts`, `formats-pdf.test.ts` (dossier temporaire redirigé par
+  `TMPDIR`, que Windows ignore au profit de `TEMP`) ; `formats-conversion.test.ts` (fichier non exécutable, modes
+  POSIX 0700/0600, liens symboliques) — relance de L en cours ;
+- liens symboliques ou modes POSIX sans garde de plateforme (non analysés) : `check-package.test.ts`,
+  `save-dialog-export-target.test.ts`, `hosting-archive.test.ts`, `point-package.test.ts`.
 
 Ces écarts sont des **renseignements utiles**, pas des fautes de ta part. Si l'un d'eux arrête le script avant la
 construction de l'installateur, relance avec `-SansInstallateur` pour finir les sources, puis construis et installe
