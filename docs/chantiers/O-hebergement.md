@@ -303,7 +303,9 @@ Format du protocole `docs/coordination/README.md`.
   (épinglage livré et testé par l'API, saisie dans l'application à venir, dates de validité non contrôlées MC35-K-E4,
   renouvellement = nouvelle empreinte sur chaque poste, `NODE_EXTRA_CA_CERTS` en information), message de
   `generer-certificat.sh` et test, aide du champ « Certificat (PEM) », commentaires « à épingler » (MC34-O-2). Libellés
-  des boutons inchangés.
+  des boutons inchangés. Vérifié à 17:35Z (`date -u`) sur `64b33c0` + O, depuis un clone placé sous `/tmp`, `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (242 fichiers, 2 585 réussis, 34 ignorés ;
+  e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
