@@ -460,3 +460,4 @@
   `2d5ef560` + travaux de Q (tête poussée, aucune fusion ensuite), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
   (2 525 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
   0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T16:26Z : **LIV-20261002-1700-Q reçu** (gestionnaires `recordingShares.*` de M intégrés ; appliquer MC31-Q-1). Assemblage `c90a02bf` fusionné.
