@@ -409,3 +409,9 @@
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Un premier `verify` (00:05Z), avec le dossier
   redirigé sous le dossier de travail de la session (chemin long), s'arrêtait au lancement d'Electron (93 e2e en échec) :
   rejoué avec un dossier court sous `/tmp`, retiré ensuite.
+- 2026-10-02T01:21Z : **LIV-20261002-0119-Q reçu** (revue MC27-Q : levée). Assemblage `b4ddbcc8` fusionné.
+- 2026-10-02T01:32Z : passage 21 (compte rendu écrit à cette heure, heures désormais tronquées à la minute, MC27-Q-1) :
+  MC27-Q-2 (limite écrite dans l'en-tête du lanceur : un arrêt forcé `kill -9` du lanceur laisse le passage continuer,
+  dossier compris ; commentaire seul, aucun changement de comportement). Avant poussée : `npm run verify` vert sur
+  `b4ddbcc8` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 421 tests unitaires et d'intégration
+  réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
