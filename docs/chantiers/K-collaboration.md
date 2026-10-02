@@ -438,7 +438,7 @@ des responsables, en lecture seule.
   celui du compte emprunté.
 - Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
   n'offrir que « prendre acte ».
-- Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
+- Bloqué : rien (MC14-K-4 repris par EC-56, fermé au moment C MC31).
 - Réponse en vigueur : option (a), EC-56 livré et employé (LIV-20261002-1135-K). Réponse précédente : option (b) gardée, option (a) devenue l'écart EC-56.
 
 ### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
@@ -1228,10 +1228,14 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   révision locale n'est pas recopiée de celle du point (compteur propre au poste, table du noyau) ; le rejeu s'adapte.
 - **« Garder celle du point » sans droit d'écriture (revues MC12-K-3, MC13-K-3)** : si le compte choisi n'écrit plus
   dans le projet (refus `FORBIDDEN` seulement ; toute autre erreur est rendue telle quelle), et s'il lit encore l'objet,
-  l'écriture locale de réalignement est rejouée comme la réception, jamais envoyée. Le contrôle d'accès du rejeu se
-  fait sous le compte auteur de la dernière écriture d'un autre compte sur l'objet ; l'historique la nomme au compte
-  qui arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) ». « Prendre acte » est offert pour
-  toutes les sortes de conflits : aucun conflit sans issue. Choix réversible, à revoir.
+  l'écriture locale de réalignement est rejouée comme la réception, jamais envoyée. Règle en vigueur (EC-56 fermé,
+  MC31) : le contrôle d'accès du rejeu se fait sous le compte auteur de la **dernière opération reçue du point** qui a
+  touché l'objet (journal de réception `sync_received_entities`, migration `sync.0007`, propre au poste ; un
+  réalignement n'y figure jamais) ; l'historique inscrit comme auteur le compte qui arbitre (`actorId`/`actorName`,
+  EC-56), avec la mention « réalignement sur le point (sans droit d'écriture) » ; colonnes d'auteur du contenu
+  inchangées. Limites : objet reçu avant `sync.0007`, ou dernier auteur reçu sans droit (un plus ancien en aurait) :
+  « prendre acte » seulement (MC31-K-5, `COLLABORATION.md` §5.1). « Prendre acte » est offert pour toutes les sortes de
+  conflits : aucun conflit sans issue. Choix réversible, à revoir.
 - **Propositions émises depuis un poste (revue MC13-K-1)** : au point, une `proposals.create` (modification ou
   transition) suit la même référence causale que les écritures directes : si aucune opération d'un autre nœud n'a
   touché l'objet depuis la base du poste (`baseSeq`), sa `baseRev` (révision locale, décalée après un refus ou un
