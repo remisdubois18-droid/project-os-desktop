@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-0119-K, -L, -M, -P, -Q, -R, -S — Moment C MC27 (journal réduit, R-42)
+- Revues : `revues/2026-10-02-moment-C-MC27-{M,Q,S,KPRL}.md`. M, Q, S et accusés K, P, R, L levés, sans réserve ; tous intégrés. K-18 (échec intermittent de `providers.test.ts`, chantier M) : non reproduit (12 sur 12), cause plausible dans l'outil de test, transmise à M.
+- Intégration poussée : `b4ddbcc` (`npm run verify` de 01:10Z à 01:19Z sur `4f797de` : 2421 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `b4ddbcc` n'ajoute que l'en-tête de `STATUS.md`).
+- Déclencheurs tirés de 01:20Z à 01:22Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : M (MC27-M-1, outil de test du coffre des secrets) ; Q, S (facultatif) ; K, L, P, R (aucune relance ; information MC27-L-1 pour R).
+
 ### LIV-20261001-2355-K, -L, -M, -P, -Q, -R, -S — Moment C MC26 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC26-{K,M,Q,S,PRL,COORD-onglet,COORD-onglet-2,COORD-paquet,COORD-paquet-2}.md`. K, M, S, P, R, L levés ; Q levé sous réserves (MC26-Q-1, outil de test) ; tous intégrés. Travaux de la coordination relus et intégrés : MC20-K-2 côté onglet (`445c327`), MC25-L-1 inspection du paquet construit (`42c122b`, `8f684bf`), MC18-R-3 et MC26-COORD-6 à -8, -11, -13 (libellés d'historique, `e0495ff`, `b094591`, `caadcc9`, `47b2402`), MC26-COORD-1, -12 (barre latérale, `bd7a425`, `d693ff3`), MC18-COORD-4 (`9103970`), MC20-COORD-CSV-2 (`1e49d57`).
 - Intégration poussée : `149bafb` (`npm run verify` de 23:46Z à 23:55Z sur `419bb6c` : 2421 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `149bafb` n'ajoute que l'en-tête de `STATUS.md`).
