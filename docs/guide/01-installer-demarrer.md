@@ -2,9 +2,9 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `6e3e7a9`) |
+| Fonction | État (source : `STATUS.md`, commit `7bf287d`) |
 |---|---|
-| Installateur Windows (version de recette 0.7.0) | Construit, non signé ; **Windows non vérifié** (installation et lancement à vérifier : `docs/VERIFICATION_WINDOWS.md`) |
+| Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recette complète à faire par un agent : `docs/RECETTE_WINDOWS_AGENT.md`) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
@@ -25,6 +25,8 @@ La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.p
 
 > Ces étapes sont celles de la recette humaine Windows (option A), **pas encore faite**. L’installation silencieuse de
 > l’option B, elle, a été exécutée une fois par le propriétaire (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
+> La recette Windows de la version 0.8.0 est décrite dans [`RECETTE_WINDOWS_AGENT.md`](../RECETTE_WINDOWS_AGENT.md) :
+> elle est exécutée par un agent sur le PC du propriétaire, qui constate et signale ; rien n’est validé par lui.
 > Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
 > [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
 > version.
