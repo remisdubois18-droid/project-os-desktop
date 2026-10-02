@@ -8,7 +8,10 @@
 // - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné) ;
 // - chaque chapitre, README.md et etats.md citent le même commit de référence de STATUS.md, connu de git, dont le
 //   tableau des états est identique à celui de docs/STATUS.md (MC27-S-2) ; les citations secondaires d'etats.md
-//   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2).
+//   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2) ;
+// - chaque citation « `STATUS.md` : « … » » d'un chapitre se retrouve dans la ligne de STATUS.md de l'UC cité sur la
+//   même ligne du chapitre (dans tout STATUS.md si aucun UC n'est cité) ; « … » dans la citation sépare des morceaux
+//   à retrouver dans l'ordre (MC33-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -82,6 +85,46 @@ for (const [uc, etat] of statut) {
 }
 for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : ${uc} absent de STATUS.md`);
 
+// Citations de STATUS.md dans les chapitres (MC33-S-4). Apostrophes, gras et blancs normalisés avant la comparaison.
+const norme = (t) => t.replace(/[’']/g, "'").replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+const texteStatut = readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8');
+const lignesUc = new Map(texteStatut.split('\n').map((l) => [/^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1], norme(l)]).filter(([uc]) => uc));
+/** Citation entre guillemets français qui suit `ouverture`, guillemets imbriqués compris. */
+function citations(ligne) {
+  const trouvees = [];
+  for (let i = ligne.indexOf('`STATUS.md` : « '); i >= 0; i = ligne.indexOf('`STATUS.md` : « ', i + 1)) {
+    let profondeur = 0;
+    for (let j = i + '`STATUS.md` : '.length; j < ligne.length; j++) {
+      if (ligne[j] === '«') profondeur++;
+      if (ligne[j] === '»' && --profondeur === 0) {
+        trouvees.push(ligne.slice(i + '`STATUS.md` : « '.length, j - 1));
+        break;
+      }
+    }
+  }
+  return trouvees;
+}
+let nbCitations = 0;
+for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
+  for (const ligne of readFileSync(join(guide, nom), 'utf8').split('\n')) {
+    const uc = /UC-\d+/.exec(ligne)?.[0];
+    const source = uc && lignesUc.has(uc) ? lignesUc.get(uc) : norme(texteStatut);
+    for (const citation of citations(ligne)) {
+      nbCitations++;
+      let depuis = 0;
+      for (const morceau of norme(citation).split(/\s*…\s*/).filter(Boolean)) {
+        const k = source.indexOf(morceau, depuis);
+        if (k < 0) {
+          erreurs.push(`${nom} : citation de STATUS.md absente de ${uc && lignesUc.has(uc) ? `la ligne ${uc}` : 'STATUS.md'} : « ${morceau} »`);
+          break;
+        }
+        depuis = k + morceau.length;
+      }
+    }
+  }
+}
+if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md reconnue');
+
 // Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
 const formes = [
   [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, commit `([0-9a-f]{7,40})`\)/g],
@@ -142,5 +185,5 @@ if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; référence ${[...references.keys()][0]}).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; référence ${[...references.keys()][0]}).`);
 }
