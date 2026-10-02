@@ -137,7 +137,7 @@ export function shareRefusal(cause: RecordingShareRefusal, code: 'FORBIDDEN' | '
 
 const STOPPABLE: readonly SharedContentState[] = ['active'];
 /** Marge admise entre l'origine de l'échéance (`dueAt − durationDays`) et l'heure du partage (MC33-M-1). */
-export const SHARE_DUE_MARGIN_BEFORE_MS = 3_600_000;
+export const SHARE_DUE_MARGIN_BEFORE_MS = 600_000;
 export const SHARE_DUE_MARGIN_AFTER_MS = 300_000;
 const PURGEABLE: readonly SharedContentState[] = ['active', 'stopped', 'consent_withdrawn'];
 
@@ -357,7 +357,8 @@ export class RecordingShareService {
     await this.requireTeam();
     const prev = this.currentAuthorization();
     // Réglage identique : rien n'est écrit (une nouvelle ligne remplacerait la référence des partages en préparation).
-    if (prev && (prev.future_active === 1) === p.future && (prev.past_active === 1) === p.past) return this.toAuthorization(prev);
+    // Au rejeu, la ligne est écrite quand même (même réglage, dates d'effet gardées) : l'origine l'a créée (MC34-M-7).
+    if (!this.replayed && prev && (prev.future_active === 1) === p.future && (prev.past_active === 1) === p.past) return this.toAuthorization(prev);
     const at = this.s.now();
     // Ordre des réglages (MC33-M-4 (b), choix réversible) : « la plus récente » est lue d'après `set_at` ; un réglage
     // dont l'heure ne dépasse pas celle du réglage en vigueur (horloge du poste en retard) est refusé à l'origine et au
@@ -396,7 +397,7 @@ export class RecordingShareService {
     await this.requireTeam();
     // Partout (origine et rejeu, MC33-M-5) : la réunion est une réunion du projet donné (`items`, répliquée). Le lien
     // enregistrement-réunion n'est vérifiable qu'à l'origine (limite du §9.1 point 1).
-    if (!this.meetingOfProject(p.meetingId, p.projectId)) throw new PosError('VALIDATION', 'La réunion indiquée n’est pas une réunion de ce projet.');
+    if (this.checkedHere && !this.meetingOfProject(p.meetingId, p.projectId)) throw new PosError('VALIDATION', 'La réunion indiquée n’est pas une réunion de ce projet.');
     if (!this.replayed) {
       const rec = this.localRecording(p.recordingId);
       if (rec.project_id !== p.projectId) throw new PosError('VALIDATION', 'Cet enregistrement n’appartient pas au projet indiqué.');
@@ -432,7 +433,7 @@ export class RecordingShareService {
   async decideGrant(p: { grantId: string; accepted: boolean }): Promise<RecordingShareGrant> {
     await this.requireTeam();
     const g = this.grant(p.grantId);
-    if (g.state !== 'pending') throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
+    if (g.state !== 'pending' && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
     const at = this.s.now();
     const state: RecordingShareGrantState = p.accepted ? 'accepted' : 'refused';
     this.s.tx(() => {
@@ -489,7 +490,8 @@ export class RecordingShareService {
     const at = this.s.now();
     this.s.tx(() => {
       // Portée nommée relue dans la transaction (origine et rejeu, MC32-M-1).
-      this.checkNamedScope(p.coveringScope, p.authorizationRef, p.recordingId, p.projectId);
+      // Au rejeu reçu du point, le point fait foi (MC34-M-3) : portée non recontrôlée sur l'état local.
+      if (this.checkedHere) this.checkNamedScope(p.coveringScope, p.authorizationRef, p.recordingId, p.projectId);
       this.s.db.run(
         `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_due_at, retention_auto,
            recording_id, version, covering_scope, authorization_ref, retention_days, retention_justification, created_at)
@@ -538,12 +540,7 @@ export class RecordingShareService {
     const t = await this.requireTeam();
     const r = this.share(shareId);
     if (opts.author && r.author_account_id !== this.s.actor.id) throw shareRefusal('not_author');
-    if (opts.deadline) {
-      // Échéance : à l'origine (non rejoué) et au point (source `point` ou non dite) ; jamais au rejeu reçu du point.
-      if (this.checkedHere) {
-        if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
-      }
-    }
+    // « File seulement » contrôlé avant l'échéance : tout appel direct est refusé `queue_only` (MC34-M-9).
     let element: string | null = null;
     if (opts.queueMethod && !this.replayed) {
       const call = { method: opts.queueMethod, params: { shareId }, accountId: this.s.actor.id };
@@ -551,7 +548,12 @@ export class RecordingShareService {
       element = rows.find((e) => outboxCallMatches({ method: e.method, params: safeJson(e.params), accountId: e.account_id }, call))?.id ?? null;
       if (!element) throw shareRefusal('queue_only');
     }
-    if (!opts.from.includes(r.state)) throw shareRefusal('not_active', 'CONFLICT');
+    // Échéance et état de départ : à l'origine et au point ; jamais au rejeu reçu du point (le point fait foi, §9.1
+    // point 12, MC34-M-3).
+    if (opts.deadline && this.checkedHere) {
+      if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
+    }
+    if (!opts.from.includes(r.state) && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT');
     const at = this.s.now();
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_shares SET state = ?, state_at = ?, state_by_account_id = ? WHERE id = ?', to, at, this.s.actor.id, r.id);
@@ -634,16 +636,18 @@ export class RecordingShareService {
     return out;
   }
 
-  received(p: { projectId?: string | undefined } = {}): RecordingShareCopy[] {
+  async received(p: { projectId?: string | undefined } = {}): Promise<RecordingShareCopy[]> {
     const rows = this.s.db.all<ContentRow & { shared_by: string | null; shared_at: string | null }>(
       `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at FROM recording_share_contents c
          LEFT JOIN recording_shares s ON s.id = c.share_id
         WHERE c.direction = 'received' AND c.account_id = ? ORDER BY s.created_at DESC, c.share_id`,
       this.s.actor.id,
     );
-    return rows
-      .filter((r) => !p.projectId || r.project_id === p.projectId)
-      .map((r) => ({
+    const reads = new Map<string, boolean>();
+    const out: RecordingShareCopy[] = [];
+    for (const r of rows.filter((x) => !p.projectId || x.project_id === p.projectId)) {
+      if (!reads.has(r.project_id)) reads.set(r.project_id, await this.readsProject(r.project_id));
+      out.push({
         shareId: r.share_id,
         projectId: r.project_id,
         kind: r.kind as RecordingShareCopy['kind'],
@@ -652,12 +656,15 @@ export class RecordingShareService {
         sharedByAccountId: r.shared_by ?? '',
         sharedAt: r.shared_at ?? '',
         receivedAt: r.received_at,
-        meetingDate: r.state === 'held' && r.content ? envelopeOrNull(r.content)?.meetingDate ?? null : null,
+        // Date de la réunion : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
+        meetingDate: reads.get(r.project_id) && r.state === 'held' && r.content ? (envelopeOrNull(r.content)?.meetingDate ?? null) : null,
         notice: r.notice,
-      }));
+      });
+    }
+    return out;
   }
 
-  content(p: { shareId: string }): RecordingShareContent {
+  async content(p: { shareId: string }): Promise<RecordingShareContent> {
     const r = this.s.db.get<ContentRow & { shared_by: string | null; shared_at: string | null }>(
       `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at FROM recording_share_contents c
          LEFT JOIN recording_shares s ON s.id = c.share_id
@@ -667,6 +674,8 @@ export class RecordingShareService {
     );
     if (!r) throw new PosError('NOT_FOUND', 'Aucune copie de ce partage sur ce poste pour ce compte.');
     if (r.state !== 'held' || !r.content) throw shareRefusal('not_active', 'CONFLICT', 'Cette copie n’est pas lisible (en attente, masquée, arrêtée ou échue).');
+    // Titre, date et texte : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
+    if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
     const e = decodeRecordingShareEnvelope(r.content);
     return { shareId: r.share_id, text: e.text, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
   }
@@ -760,4 +769,38 @@ export function enqueueShareCall(
     account.name,
   );
   return id;
+}
+
+/**
+ * Lignes `published` des partages devenus non actifs (MC34-M-4, §9.1 point 4) : retirées **hors rejeu**, par un appel
+ * de premier niveau non capté (après la réception ou à l'ouverture de l'espace), jamais dans le rejeu. Rend le nombre
+ * de lignes retirées.
+ */
+export function sweepInactivePublished(s: WorkspaceSession): number {
+  if (s.isClosed) return 0;
+  return s.outsideOperation(() =>
+    s.tx(
+      () =>
+        s.db.run(
+          "DELETE FROM recording_share_contents WHERE direction = 'published' AND share_id IN (SELECT id FROM recording_shares WHERE state <> 'active')",
+        ).changes,
+    ),
+  );
+}
+
+/**
+ * Surveille les changements d'état des partages (notices de l'historique, après validation) et retire ensuite, hors de
+ * l'opération qui les a faits, les lignes `published` devenues sans objet (MC34-M-4). Rend la fonction de retrait.
+ */
+export function watchInactivePublished(s: WorkspaceSession): () => void {
+  return s.onChange((notices) => {
+    if (!notices.some((n) => n.entityKind === RECORDING_SHARE_ENTITY && n.action !== 'published' && n.action !== 'active')) return;
+    setImmediate(() => {
+      try {
+        sweepInactivePublished(s);
+      } catch {
+        /* espace fermé ou occupé : repris à la prochaine ouverture */
+      }
+    });
+  });
 }
