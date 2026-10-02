@@ -163,6 +163,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/core/recordings/**`, `src/backend/modules/recordings/**`, `src/renderer/features/recordings/**`,
   `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
   `tests/fixtures/recordings/**`
+- Lot K-14 (cession de la coordination, LIV-20261002-1135-M) : `src/core/contracts/api/recordingShares.ts` ; test de
+  rendu de l'écran des enregistrements `tests/unit-web/recordings*.test.ts` (MC30-M-4)
 - `docs/chantiers/M-fournisseurs.md`
 
 Tout autre fichier est en lecture seule, en particulier `src/backend/app/secrets.ts`, `src/core/imports/**`, le noyau
@@ -359,6 +361,48 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout le reste.
 - Réponse en vigueur : REP-20260930-2130-MC11 (table de K à `b30795c` ; (1) à (4) appliqués dans l'ADR ci-dessous)
 - Historique des réponses : REP-20260930-2130-MC11
+
+### M-12 — Registre : `recordingShares.ts` cédé à M ; test de rendu `tests/unit-web/recordings*.test.ts`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1135-M)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « La livraison LIV-20261002-1135-M cède `src/core/contracts/api/recordingShares.ts` à M ; je l'ai ajouté à mes fichiers attribués, mais `check-overlaps` signale encore « responsabilité TECH.contrat-k14-c5 (ligne 251) de la coordination sur ce fichier » (à examiner). Pouvez-vous mettre le registre à jour ? Même question pour le test de rendu de mon écran `tests/unit-web/recordings-excerpts.test.ts` (MC30-M-4), ajouté à mes fichiers attribués (motif `tests/unit-web/recordings*.test.ts`). »
+- Contexte : LIV-20261002-1135-M (parties 1 et 3) ; `docs/CONTRACTS.md` §9.4 point 2.
+- Options : (a) registre mis à jour comme ci-dessus (recommandé) ; (b) autre attribution.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### M-13 — `check-overlaps` : `tests/unit/contrat-k14.test.ts` signalé « hors attribution » (lignes autorisées)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1430-M)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les livraisons LIV-20261002-1330-M (MC31-M-1) et LIV-20261002-1430-M (MC32-M-1, M-2) m'autorisent à adapter les seules lignes de `tests/unit/contrat-k14.test.ts` (fichier de la coordination) qui portent les champs changés. Depuis la poussée de `4ae30b0`, `check-overlaps --chantier M` compte un **bloquant nouveau** `HORS_ATTRIBUTION` sur ce fichier. Pouvez-vous inscrire l'autorisation au registre (exception bornée à ces lignes) ou reprendre ces lignes vous-même à l'intégration ? »
+- Contexte : MC31 et MC32 ; lignes touchées : fixture `publish` (`coveringScope`, `authorizationRef`), cas refusés `date`, `heure`, `portee`, `sansReference`, formes de `requestGrant` (`meetingId`).
+- Options : (a) exception inscrite au registre (recommandé) ; (b) lignes reprises par la coordination.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### M-14 — Gestionnaires `recordingShares.*` livrés : test « méthodes non livrées » de la coordination et liste de Q
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1430-M, point 3)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Les 16 gestionnaires `recordingShares.*` sont enregistrés par le module `recordings` (commit séparé de celui des migrations). Le test de la coordination `tests/unit/contrat-k14.test.ts` › « K-14 : méthodes non livrées sur l’application réelle » (attente `UNSUPPORTED` pour `publish`, `list`, `retire`) échoue donc sur ma branche, et `npm run verify` s'arrête sur lui. Je ne le modifie pas (fichier de la coordination, hors des lignes autorisées). Pouvez-vous, à l'intégration des gestionnaires, remplacer ce test (par exemple : refus `individual_mode` en mode individuel, rien d'écrit) et livrer à Q la sortie de ces 16 méthodes de sa liste « non livrée » (§9.1 point 11) ? »
+- Contexte : `docs/CONTRACTS.md` §9.1 point 11, §9.4 point 5 ; la coordination intègre d'abord les migrations (`5804da2`).
+- Options : (a) test remplacé et liste de Q mise à jour à l'intégration des gestionnaires (recommandé) ; (b) autorisation donnée à M d'adapter ce seul test.
+- Bloqué : `npm run verify` vert sur la branche de M tant que les gestionnaires y sont.
+- Peut continuer : tout (écrans, conservation portée).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -766,7 +810,8 @@ Divergences de la révision précédente de M abandonnées : `recordingsTeam.*`,
   `created_by_account_id` sur `recordings` et `recording_transcripts`, remplie à chaque création par le compte de
   l'appel. Anciennes lignes, règle prudente de la coordination (*choix réversible, à revoir*, à signaler au
   propriétaire) : créée avant le passage en équipe de ce poste → compte dont l'identifiant est celui du profil
-  (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration ;
+  (premier compte) ; créée en mode équipe → compte dont le nom est unique et identique au moment de la migration (sans
+  tenir compte de la casse ni des espaces de bord, homonymes compris, MC30-M-8) ;
   sinon « auteur inconnu » : partage impossible, arrêt et suppression par le responsable seulement, dit à l'écran.
 - **(g) Trace du choix (ADK9-13)** : la trace vit dans les lignes répliquées `recording_shares` et
   `recording_share_authorizations`/`grants` (qui, quand, quoi, état) et dans le journal des remises du point (K) ;
@@ -2251,6 +2296,18 @@ compte réel, R-26) :
 ### 2026-10-02T09:44Z — K-14, étape 0
 - **LIV-20261002-1000-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e2bc2b6`.
 
+### 2026-10-02T11:34Z — moment C MC30
+- **LIV-20261002-1135-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `270fede`.
+
+### 2026-10-02T13:28Z — moment C MC31
+- **LIV-20261002-1330-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `2d5ef56` (contient `32639d5`).
+
+### 2026-10-02T14:23Z — moment C MC32
+- **LIV-20261002-1430-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `db1c452` (version 0.8.0).
+
+### 2026-10-02T15:32Z — moment C MC33
+- **LIV-20261002-1530-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `1f3c2ca` (version 0.8.0).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -2635,3 +2692,289 @@ compte réel, R-26) :
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 425 tests réussis**, 34
   ignorés ; e2e **96 réussis**. `check-overlaps --chantier M` (10:02Z) : **0 bloquant** (verdict « incomplète » :
   branches sans base commune avec l'assemblage, hors M). Aucune question en attente.
+
+## Moment C MC30 (LIV-20261002-1135-M, 2026-10-02) — compte rendu des parties 1 et 2
+
+- **MC30-M-1** (réserve) : `excerpts` retiré de `TranscriptSummary` (résumés de `recordings.meeting` et
+  `recordings.list`) et rendu seulement par `recordings.transcript` (`TranscriptDetail`). Test : en mode équipe, un compte
+  qui a `recordings.meeting`, `recordings.list`, `meetings.get`, `projects.get` et `items.get` voit la réunion et son
+  enregistrement sans la citation ; `recordings.transcript` lui est refusé (`FORBIDDEN`) ; résumés sans citation pour
+  tous.
+- **MC30-M-2** (réserve, choix prudent de la coordination) : la conservation qui vide le texte d'une transcription
+  retire aussi les citations des propositions de ses extractions, dans la même transaction (même trace) ;
+  `recordings.transcript` ne rend aucune citation pour une transcription supprimée, et l'écran ne les montre pas. Tests :
+  conservation manuelle et automatique (à l'ouverture) → plus aucune ligne, recherche brute de la citation vide.
+- **MC30-M-3** : compte auteur d'une capture testé (arrêt et récupération, `recordings.test.ts`).
+- **MC30-M-4** : citations rendues par un composant (`TranscriptExcerpts.tsx`) et test de rendu sans navigateur
+  (`tests/unit-web/recordings-excerpts.test.ts`) : texte seul (balises échappées), rien pour une transcription supprimée
+  ni sans citation.
+- **MC30-M-5 à M-8** : informations ; mention : `UNSHARED_RECORDING_MENTION` du contrat (`recordingShares.ts`) remplace
+  mon doublon `RECORDING_EXCERPT_NOTICE` (fichier `src/core/recordings/excerpt.ts` retiré) ; la provenance de
+  l'assistant reste devant la mention (*choix réversible, à revoir*, à confirmer par la coordination) ; (f) précisé
+  (casse et espaces de bord ignorés).
+- **Partie 2, K14V-1** : migration `recordings.0005_old_excerpts` : copie dans `recording_excerpts` la citation
+  ancienne (« Assistant « … » (…) — « citation » ») des propositions des extractions d'une transcription, clé la
+  proposition (`INSERT OR IGNORE`), **sans aucune écriture dans `proposals`**. Test : citation copiée une fois
+  (`recording_id` compris), proposition sans citation ignorée, migration jouée deux fois sans effet, déclencheurs
+  temporaires qui interdisent toute écriture dans `proposals` pendant la migration, `proposals` identique octet pour
+  octet. Les tables du partage prendront donc `recordings.0006`.
+- Mutations (`recordings-excerpts.test.ts`, `recordings.test.ts`, `unit-web/recordings-excerpts.test.ts`) : citations
+  dans le résumé ; conservation sans retrait ; citations rendues pour une transcription supprimée ; capture sans compte
+  auteur ; écran qui montre les citations d'une transcription supprimée ; 0005 sans copie ; 0005 non rejouable ; 0005
+  qui écrit dans `proposals` : **8 sur 8 détectées**.
+- **Partie 3** (lot K-14 publié) : `docs/CONTRACTS.md` §9 lu en entier ; contrat cédé ajouté à mes fichiers (demande
+  M-12 pour le registre) ; tables du partage, déclaration et écrans : poussée suivante ; aucun gestionnaire
+  `recordingShares.*` avant le commit de contrat de K.
+
+- **Vérifié** : `npm run verify` (11:40Z → 11:49Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 492 tests réussis**, 34
+  ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (11:49Z) : **0 bloquant** ; un nouveau point à examiner
+  (responsabilité de la coordination sur `recordingShares.ts`, demande M-12) ; verdict « incomplète » (branches sans
+  base commune avec l'assemblage, hors M).
+
+## Moment C MC30 (LIV-20261002-1135-M) — compte rendu de la partie 3 (lot K-14, premières pièces)
+
+- **Migration `recordings.0006_shares`** (après la copie des citations anciennes ; 0001 à 0005 intactes) :
+  - répliquées, métadonnées seulement : `recording_shares` (colonnes imposées de `sharesTable` : `id`, `project_id`,
+    `kind`, `author_account_id`, `sha256`, `size`, `state` (états de `SHARED_CONTENT_STATES`), `state_at`,
+    `state_by_account_id`, `retention_due_at`, `retention_auto` ; colonnes de M : `recording_id`, `version`,
+    `meeting_date`, `recording_created_at`, `retention_days`, `retention_justification`, `created_at`),
+    `recording_share_authorizations` (une ligne par réglage, la plus récente en vigueur ; *choix réversible, à
+    revoir*), `recording_share_grants` ; aucune colonne `title|text|excerpt|transcript|summary`, aucune clé étrangère
+    vers une table propre au poste (`recording_id` n'en est pas une) ;
+  - propres au poste : `recording_share_contents` (colonnes imposées de `contentTable`, états de `SHARED_COPY_STATES`,
+    clé (`share_id`, `direction`, `account_id`)) et `recording_share_outbox` (colonnes imposées de `outboxTable`).
+- **Déclaration** (`src/backend/modules/recordings/index.ts`) : `replicatedTables`, `stationTables` complétées,
+  `uncapturedMethods : ['recordings.*', …RECORDING_SHARE_READ_METHODS]`, `sharedContent` (exactement le §9.4 point 4),
+  `stationEventKinds` = les cinq genres écrits par le module (`recording`, `recording_consent`, `recording_transcript`,
+  `recording_retention`, `recording_capture` ; relevé des appels `record` du service).
+- **Aucun gestionnaire `recordingShares.*`** (condition d'ordre K14L-14 : après le commit de contrat de K) ; vérifié
+  par test. Écrans du partage et conservation portée : après les gestionnaires (rien à montrer tant que les méthodes
+  répondent `UNSUPPORTED`).
+- **Tests** : `tests/unit/recordings-shares-declaration.test.ts` (3 tests : déclaration, colonnes imposées sans texte ni
+  clé vers une table propre au poste, états du contrat dans les contraintes, aucun gestionnaire) ; test K-12 de
+  `recordings.test.ts` mis à jour. Mutations : titre de réunion ajouté ; clé étrangère vers `recordings` ; colonne
+  imposée absente ; état de copie oublié ; file non déclarée propre au poste ; lectures captées ; `retire` hors de la
+  file ; genre d'historique oublié : **8 sur 8 détectées**.
+
+- **Vérifié** : `npm run verify` (11:53Z → 12:02Z, `HOME`, `TMPDIR`, `XDG_*` et `npm_config_cache` dans un dossier
+  temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** : aucun chevauchement ; **2 495 tests réussis**, 34
+  ignorés ; e2e **97 réussis**. `check-overlaps --chantier M` (12:02Z) : **0 bloquant** (à examiner : M-12 et UC
+  partagés ; verdict « incomplète » : branches sans base commune avec l'assemblage, hors M).
+
+## Moment C MC31 (LIV-20261002-1330-M, 2026-10-02) — compte rendu de la partie 1 et du résolveur
+
+Revue lue en entier : `revues/2026-10-02-moment-C-MC31-M.md`. Migrations `recordings.0005` et `recordings.0006_shares`
+corrigées **avant d'être figées** (jamais intégrées, donc modifiées en place).
+
+- **MC31-M-1** : `meetingDate` retiré de `publish` et `meeting_date` de `recording_shares` (la date est lue dans
+  l'enveloppe ou la réunion, §9.1 point 1 ; renvoi corrigé, MC32-M-5) ; `recordingCreatedAt` retiré des paramètres de `requestGrant` et `publish`, de
+  `RecordingShareGrant` et des lignes répliquées (`recording_shares`, `recording_share_grants`). À la place :
+  `coveringScope` (`RECORDING_SHARE_COVERING_SCOPES = ['future', 'past', 'grant']`), portée invoquée calculée à
+  l'origine par le poste auteur, colonne `covering_scope TEXT NOT NULL CHECK (…)`. *Choix réversible, à revoir* : une
+  indication à trois valeurs plutôt qu'un booléen, pour distinguer l'accord ponctuel. `tests/unit/contrat-k14.test.ts` :
+  seules les lignes portant ces champs adaptées (autorisation de la coordination) ; cas refusés `date`, `heure`,
+  `portée` inconnue.
+- **MC31-M-2** : 0005 ne copie pas les citations d'une transcription dont `deleted_at` est posé (jointure
+  `recording_transcripts … WHERE t.deleted_at IS NULL`, option (a)). Test : transcription vidée avant 0005, aucune ligne
+  copiée, recherche brute → la citation n'est que dans `proposals` (traitée par la coordination, §9.1 point 13).
+- **MC31-M-7** : `CHECK (kind IN ('transcript'))` retiré de 0006 (vérifié par test de déclaration).
+- **MC31-M-3** : test de la garde `deleted_at` de `transcript()` (ligne de `recording_excerpts` laissée en place,
+  transcription marquée supprimée → `excerpts: []`).
+- **MC31-M-6** : test d'une proposition d'assistant hors enregistrement (`providers.run` sur un texte saisi, citation de
+  même forme) : jamais copiée par 0005.
+- **Partie 2 (en partie)** : `resolveRecordingSharesAccessTarget` (`src/backend/modules/recordings/service.ts`), appelé en
+  tête du résolveur du module pour `recordingShares.*` : `shareId` → projet de la ligne répliquée ; `grantId` → projet
+  de la demande ; sinon `projectId` donné ; sinon projet de l'enregistrement ; sinon aucune cible propre. Test
+  MC31-K14C-9. En-tête de `recordingShares.ts` mis à jour (§9.5, `32639d5`). La vérification « l'enregistrement
+  appartient au projet donné » dans `publish` et `requestGrant` sera écrite **avec les gestionnaires**, toujours
+  bloqués par MC31-K14C-1 et -3 (K).
+- **Partie 3** : la ligne `UC42.partage-enregistrements-module` du registre porte déjà `recordingShares.ts` et
+  `tests/unit-web/recordings*.test.ts` (MC31-M-8, M-12) : rien à demander.
+- **Mutations** (`recordings-excerpts`, `recordings-shares-declaration`, `contrat-k14`, `access-recording-shares`) :
+  0005 sans filtre `deleted_at` ; garde de `transcript()` retirée ; 0005 copiant toute proposition ; `CHECK` sur `kind`
+  remis ; `meeting_date` remis ; date remise dans le contrat ; résolveur sans `shareId`, sans `grantId`, sans
+  `recordingId`, non branché : **11 sur 11 détectées**.
+- **Vérifié** : tests ciblés (5 fichiers, 110 réussis) ; `npm run verify` (13:33Z → 13:43Z, `HOME`, `TMPDIR`, `XDG_*`
+  et `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 538 tests
+  réussis**, 34 ignorés. `check-overlaps --chantier M` (13:43Z) : **0 bloquant** (5 points à examiner ; verdict
+  « incomplète » : branches sans base commune avec l'assemblage, hors M).
+- **Ouvert** : gestionnaires `recordingShares.*`, écrans du partage et conservation portée (§9.4 point 6) après la levée
+  de MC31-K14C-1 et -3.
+
+## Moment C MC32 (LIV-20261002-1430-M, 2026-10-02) — compte rendu de la partie 1 (0006 avant le gel) et des mineurs
+
+Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC32-M.md`. `recordings.0006_shares`, jamais
+intégrée, est changée en place par un **nouveau commit** (aucune réécriture d'historique) ; 0001 à 0005 intactes.
+
+- **MC32-M-4** : `CHECK (covering_scope IN (…))` retiré ; `covering_scope TEXT NOT NULL`, valeur validée par le contrat
+  (`z.enum(RECORDING_SHARE_COVERING_SCOPES)`). Test : `not.toMatch(/CHECK \(covering_scope/)`.
+- **MC32-M-2** : `requestGrant` porte `meetingId` (identifiant seul) ; colonne `meeting_id TEXT NOT NULL` dans
+  `recording_share_grants`. Forme rendue `RecordingShareGrant` : `meetingId`, et `meetingTitle` lu **localement** si le
+  compte choisi lit le projet, sinon `null` (mention neutre à l'écran). À l'origine, le gestionnaire vérifiera que
+  l'enregistrement appartient au projet et à la réunion donnés.
+- **MC32-M-1** : `publish` porte `authorizationRef`, colonne `authorization_ref TEXT NOT NULL` de `recording_shares` :
+  identifiant de la ligne d'autorisation du responsable en vigueur à l'origine pour `future` et `past`, de la demande
+  acceptée pour `grant` (*choix réversible, à revoir* : une seule colonne pour les deux sortes de référence). Règle du
+  gestionnaire écrite au contrat : refus au point d'un partage fait sous une autorisation retirée ou remplacée (référence
+  qui n'est plus celle en vigueur pour la portée invoquée, ou demande qui n'est plus acceptée) ; limite « portée
+  vérifiable à l'origine seulement » rappelée dans le contrat (renvoi au §9.1 point 1). Le test « autorisation à venir
+  retirée puis réactivée, origine en retard refusée au point » viendra **avec les gestionnaires**.
+- `tests/unit/contrat-k14.test.ts` : seules les lignes portant ces champs adaptées (autorisation de la coordination) :
+  fixture `publish` (`authorizationRef`), cas refusé `sansReference`, formes de `requestGrant` (avec `meetingId` ;
+  sans `meetingId` refusée). `check-overlaps` signale ce fichier « hors attribution » : demande **M-13**.
+- **MC32-M-5** : en-tête de `recordingShares.ts` (« ni titre ni date de réunion, ni date de l'enregistrement, R-46 D
+  confirmée » ; « le titre et la date voyagent dans le contenu ») ; renvoi de la fiche corrigé (§9.1 point 1).
+- **MC32-M-6** : test de déclaration : **liste fermée** des colonnes des trois tables répliquées (toute colonne
+  nouvelle, quel que soit son nom, échoue) ; garde-fou **par type** des paramètres captés (toute chaîne dont le motif
+  reconnaît une date ou une heure, quel que soit son nom) : seule `publish.retention.dueAt` est admise ; témoins
+  `recordedAt` et motif de date réécrit.
+- **Audit de recette Windows (§4.2)** : `tests/e2e/connectors-mail.spec.ts` et `tests/e2e/recordings-micro.spec.ts`
+  lisent la disponibilité **réelle** du coffre par l'application (`vaultAvailable` d'une connexion créée désactivée,
+  adresse locale jamais contactée) et attendent strictement : sans coffre, refus du secret, aucune commande vers les
+  serveurs simulés ; avec coffre, secret enregistré, test de la messagerie contre le seul serveur IMAP simulé local
+  (`EXAMINE "INBOX"`, aucun `FETCH`, rien vers SMTP) ; pour la transcription, connexion non activable sans test réussi
+  (raisons d'activation vérifiées), aucun envoi. **Limite** : la branche « avec coffre » n'est pas exécutée ici
+  (raison corrigée au moment C MC33, MC33-M-6 : sous Linux, le chargeur Electron de Playwright impose
+  `--password-store=basic` à toute application lancée par `_electron.launch` — `playwright-core`,
+  `lib/server/electron/loader.js` —, même avec un trousseau ; le relecteur l'a exécutée par une copie lancée avec
+  `launchAvecCoffre` (`tests/qualite/aides.ts`) sous un trousseau réel : réussie) ; elle le sera par la recette Windows.
+- **Mutations** (`recordings-excerpts`, `recordings-shares-declaration`, `contrat-k14`, `access-recording-shares`) :
+  `CHECK` de `covering_scope` remis ; `authorization_ref` retirée ; `meeting_id` retirée ; colonne `recorded_on`
+  ajoutée (M6 de la revue) ; paramètre `recordedAt` ajouté à `publish` (M7) ; `meetingId` retiré du contrat ;
+  `authorizationRef` retiré du contrat : **7 sur 7 détectées**.
+- **Vérifié** : tests ciblés (5 fichiers, 90 réussis, 1 ignoré) ; `npm run typecheck` sans erreur ; e2e ciblés
+  (`connectors-mail`, `recordings-micro`) : **2 réussis** ; `npm run verify` (14:28Z → 14:37Z, `HOME`, `TMPDIR`, `XDG_*`
+  et `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 542 tests
+  réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (14:37Z) : **1 bloquant nouveau**
+  `HORS_ATTRIBUTION` sur `tests/unit/contrat-k14.test.ts` (lignes autorisées ; M-13), 5 à examiner ; verdict
+  « incomplète » (branches sans base commune, hors M).
+- **Suite** : gestionnaires `recordingShares.*` (§9.4) en commits séparés, avec MC32-K-2 (compte attendu = compte choisi
+  si `tokenAccountId` est `null`), le test de MC32-M-1 et MC32-M-8 (branches `projectId` et `grantId` par le
+  dispatcher).
+
+## Moment C MC32 (LIV-20261002-1430-M) — compte rendu de la partie 3 (gestionnaires `recordingShares.*`)
+
+Commit séparé de celui des migrations (`5804da2`), comme demandé : la coordination peut intégrer les migrations seules.
+
+- **Gestionnaires** : `src/backend/modules/recordings/shares.ts` (`RecordingShareService`), enregistrés par le module
+  `recordings` (`index.ts`) pour les 16 méthodes du contrat (test de déclaration : exactement ces 16).
+  - **Mode individuel** : toute opération refusée (`FORBIDDEN`, `individual_mode`) ; l'aperçu le dit.
+  - **Origine** (appel non rejoué) : enregistrement de ce poste, du projet donné (MC31-K14C-8) et, pour `requestGrant`,
+    de la réunion donnée (MC32-M-2) ; auteur = compte choisi (`not_author`, `unknown_author`) ; accord d'enregistrement
+    en vigueur (`consent_withdrawn`) ; portée invoquée et référence de l'autorisation en vigueur recalculées
+    (`scope`, `no_authorization`) ; enveloppe recalculée (titre et date lus dans la réunion) : empreinte et taille
+    comparées aux paramètres (`CONFLICT` si la transcription a changé), borne `SHARED_CONTENT_MAX_BYTES` ; ligne
+    `published` écrite dans la transaction (§9.1 point 4), retirée à l'arrêt, à la purge et au retrait.
+  - **Rejeu** : aucune table propre au poste lue ni écrite ; portée nommée contrôlée dans les tables répliquées
+    (**MC32-M-1** : référence = autorisation en vigueur et portée active ; demande référencée acceptée pour cet
+    enregistrement et ce projet).
+  - **File seulement** (`flagConsentWithdrawn`, `retire`) : à l'origine, élément de file exigé (`outboxCallMatches`,
+    compte choisi = compte attendu), retiré dans la transaction ; sinon `queue_only`.
+  - **Échéance de `retire`** : `session.clockNow()` à l'origine et au point (source `point` ou non dite), jamais au
+    rejeu `received`.
+  - **`enqueueShareCall`** : ajout à la file dans la transaction de l'écriture locale ; compte attendu = titulaire du
+    jeton, ou **compte choisi** s'il est inconnu (**MC32-K-2**) ; jamais de refus faute de titulaire. Pas encore branché
+    sur le retrait d'accord ni sur la conservation : tranche suivante (écrans, conservation portée).
+  - **Lectures** : `authorization` ; `grants` (responsable : toutes ; sinon les siennes ; `meetingTitle` lu localement
+    si le compte lit le projet, sinon `null`) ; `list` (masquage MC24 par la décision de `projects.get`, lue dans
+    `access.myPermissions` sans trace de refus ; date de la réunion à l'origine seulement) ; `received` et `content`
+    (copies du compte choisi ; texte d'une copie `held` seulement, enveloppe lue strictement) ; `preview` (refus,
+    portée et référence, version, empreinte et taille de l'enveloppe, point, lecteurs, borne, limites dont les
+    sauvegardes du point).
+  - Historique : genres répliqués `recording_share`, `recording_share_authorization`, `recording_share_grant` ;
+    `events.data` : identifiants, version et portée seulement (vérifié par recherche brute).
+- **Contrat** (additif) : `RecordingSharePreview` porte `authorizationRef`, `version`, `contentSha256` (ce que l'écran
+  passe à `publish`).
+- **MC32-M-8** : branches `grantId` et `projectId` du résolveur **retirées** avec un commentaire (option de la revue) :
+  le dispatcher ne les atteint jamais (`decideGrant` : administration ; `publish`, `requestGrant` : règle `project()`).
+  Test MC31-K14C-9 adapté (ces paramètres ne donnent plus de cible).
+- *Choix réversibles, à revoir* :
+  - référence d'autorisation **stricte** : elle doit être la ligne en vigueur ; un réglage qui change l'autre portée
+    remplace aussi la référence (partage en préparation à refaire) ; un réglage identique n'écrit rien ;
+  - date d'effet d'une portée gardée tant qu'elle reste active, reposée à sa réactivation ;
+  - application automatique de la conservation d'un partage refusée (`VALIDATION`) tant que le réglage du
+    responsable n'existe pas ;
+  - élément de file devenu sans objet (partage déjà arrêté) : refus `not_active`, l'élément reste dans la file (point
+    ouvert du §9.6 : présenté par K).
+- **Tests** : `tests/integration/recordings-shares.test.ts` (9 tests) : mode individuel ; partage complet et
+  recherche brute ; auteur, auteur inconnu, accord retiré ; demande (réunion et projet vérifiés, décidée une fois,
+  demande en attente ou refusée sans effet au rejeu) ; **MC32-M-1** au rejeu (autorisation « à venir » retirée puis
+  réactivée : référence périmée refusée `scope`, référence en vigueur acceptée, portée retirée `no_authorization`) ;
+  file seulement et MC32-K-2 ; échéance de `retire` (origine, point, heure de l'opération ignorée, `received`) ;
+  copies reçues et masquage ; **bout à bout avec un vrai point** : partage capté (`sync_ops`), accepté au point, reçu par
+  B, sans texte ni titre hors de l'objet réunion du noyau (R-48) ; **origine en retard** : Lou (administratrice) retire
+  puis réactive « à venir » sur B, A partage avec l'ancienne référence → opération **refusée au point**
+  (`sync_ops.state = 'refused'`), aucune ligne au point.
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : référence non comparée ; demande acceptée non
+  exigée ; échéance contrôlée au rejeu reçu ; échéance jamais contrôlée ; échéance sur `now()` ; file seulement
+  ignorée ; élément non retiré ; auteur non vérifié ; accord non vérifié ; empreinte non vérifiée ; contenu publié
+  gardé à l'arrêt ; compte attendu toujours le compte choisi ; jamais masqué ; copies de tous les comptes ; réunion non
+  vérifiée ; réglage identique écrit ; portée d'origine ignorée ; mode individuel admis ; auteur déclaré non vérifié ;
+  date d'effet reposée à chaque réglage : **20 sur 20 détectées** (dont 3 après ajout de tests ; une mutation
+  équivalente remplacée).
+- **Vérifié** : tests ciblés (`recordings-shares`, `recordings-shares-declaration`, `recordings-excerpts` : 24 réussis) ;
+  `npm run typecheck` sans erreur ; `npm run verify` (14:53Z → 14:57Z, dossier temporaire court redirigé, retiré
+  ensuite) → **code 1** : **1 échec**, le test de la coordination « K-14 : méthodes non livrées sur l'application
+  réelle » (`tests/unit/contrat-k14.test.ts`), attendu puisque les gestionnaires existent désormais (demande **M-14**) ;
+  **2 550 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e lancés à part (construction puis
+  `run-e2e`, 14:57Z → 15:03Z, sur l'arbre du commit `419951e`) → **code 0** : e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (14:58Z) : 1 bloquant
+  `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, lignes autorisées, M-13), 5 à examiner.
+
+## Moment C MC33 (LIV-20261002-1530-M, 2026-10-02) — compte rendu : dernier changement de 0006 avant le gel
+
+Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC33-M.md`. Nouveau commit, sans réécriture.
+**Ordre des commits** : les gestionnaires (`419951e`, `81bbe0f`) ont été poussés **avant** cette relance, sur le commit
+des migrations relu (`5804da2`) ; ce commit-ci (0006) vient donc après eux sur la branche. Les gestionnaires ne
+dépendent d'aucune des contraintes retirées.
+
+- **MC33-M-3** : `CHECK (state IN (…))` retirés de `recording_shares` et de `recording_share_grants` ; plus aucune
+  contrainte `CHECK` à liste de valeurs dans les trois tables répliquées (`kind`, `covering_scope`, `state` validés par
+  le contrat ; règle du §9.1 point 1). La table propre au poste `recording_share_contents` garde sa liste d'états.
+  Test de déclaration adapté : aucune `CHECK (<colonne> IN ('…` dans une table répliquée (au lieu d'exiger les listes).
+- **MC33-M-2** : liste fermée des chemins de paramètres de chaque méthode captée (`CAPTURED_PATHS`, tout type compris ;
+  témoin `recordedAtMs` en nombre).
+- **MC33-M-6** : raison de la limite e2e corrigée dans le compte rendu MC32 (chargeur Electron de Playwright,
+  `--password-store=basic` ; essai du relecteur par `launchAvecCoffre`) ; assertion de `connectors-mail.spec.ts` qui ne
+  pouvait pas échouer remplacée par la présence de `LOGIN "<identifiant>" "***"` (le mot de passe du coffre a bien été
+  envoyé ; motif vérifié sur la ligne du journal citée par la revue). Branche « avec coffre » toujours non exécutable
+  ici (même raison).
+- **Mutations** (`recordings-shares-declaration`) : `CHECK` d'état remis sur les partages ; sur les demandes ; nombre
+  `recordedAtMs` ajouté à `publish` (M7 de la revue) : **3 sur 3 détectées**.
+- **Vérifié** : `npm run verify` (15:33Z → 15:37Z, dossier temporaire court redirigé, retiré ensuite) → **code 1** :
+  **1 échec**, toujours le test « méthodes non livrées » de la coordination (gestionnaires présents, demande **M-14**) ;
+  **2 561 tests réussis**, 34 ignorés ; `verify` s'arrête avant les e2e : e2e ciblés (`connectors-mail`,
+  `recordings-micro`, après construction) → **2 réussis** (15:37Z). `check-overlaps --chantier M` (15:37Z) : 1 bloquant
+  `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13, autorisé par la coordination), 5 à examiner.
+- **Suite** (commit séparé) : MC33-M-1 (échéance depuis le partage), MC33-M-4 (a) et (b), MC33-M-5 dans les
+  gestionnaires.
+
+## Moment C MC33 (LIV-20261002-1530-M) — compte rendu : suites des gestionnaires (commit séparé)
+
+Commit séparé de celui de 0006 (`b45f677`) ; aucune migration touchée.
+
+- **MC33-M-1** (option (a) de la coordination) : `publish` exige que `dueAt − durationDays` tombe à l'heure du partage
+  (`now()`, heure de l'opération, la même au rejeu), avec une marge pour la préparation (*choix réversible, à revoir* :
+  une heure avant, cinq minutes après), sinon `VALIDATION` (champ `retention.dueAt`). Contrat : base de l'échéance
+  écrite sur `recordingShareRetentionSchema`. Test : partage deux jours après l'enregistrement ; échéance comptée
+  depuis l'enregistrement refusée ; depuis le partage acceptée, `dueAt − durationDays` = `createdAt` du partage
+  exactement, différent de l'heure de l'enregistrement.
+- **MC33-M-4 (a)** : la référence n'est plus comparée par identité de ligne : pour la portée invoquée, la ligne
+  référencée doit l'avoir active **avec la même date d'effet** que l'autorisation en vigueur (un réglage de l'autre
+  portée ne périme plus la référence ; une portée retirée puis réactivée, si). Remplace le choix « référence stricte »
+  du compte rendu MC32. Test : « anciens » réglé après la préparation, partage `future` accepté au point.
+- **MC33-M-4 (b)** (*choix réversible, à revoir*) : un réglage dont l'heure ne dépasse pas celle du réglage en vigueur
+  (horloge en retard) est refusé (`CONFLICT`) à l'origine et au point, admis au rejeu reçu : l'ordre accepté au point
+  est strictement croissant. Test : origine, point, reçu.
+- **MC33-M-5** : `requestGrant` vérifie partout (origine et rejeu) que `meetingId` désigne une réunion non supprimée du
+  projet donné (`items`, type au trait `meeting`). Test au rejeu : objet « action », réunion d'un autre projet,
+  identifiant inconnu refusés ; réunion du projet acceptée.
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`) : échéance non vérifiée ; référence par identité
+  de ligne ; date d'effet non comparée ; ordre des réglages non vérifié ; ordre vérifié au rejeu reçu ; réunion du
+  projet non vérifiée ; réunion vérifiée à l'origine seulement ; trait « réunion » non vérifié : **8 sur 8 détectées**.
+- **Vérifié** : `recordings-shares` 10 réussis ; `npm run typecheck`, `lint:boundaries` conformes ; `npm run verify`
+  (15:41Z → 15:44Z, dossier temporaire court redirigé, retiré ensuite) → **code 1** : **1 échec**, le test « méthodes
+  non livrées » de la coordination (M-14) ; **2 562 tests réussis**, 34 ignorés ; e2e non relancés (`verify` s'arrête
+  avant ; aucun fichier e2e ni écran touché depuis les 2 e2e ciblés de 15:37Z). `check-overlaps --chantier M` (15:45Z) :
+  1 bloquant `HORS_ATTRIBUTION` (`contrat-k14.test.ts`, M-13), 5 à examiner.
+- **Suite** : file branchée sur le retrait d'accord et la conservation ; écrans du partage (§9.4 point 6).

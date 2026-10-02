@@ -60,6 +60,20 @@
 - Réponse en vigueur : LIV-20260930-2345-S (option a : `STATUS.md` décrit ces fonctions depuis `2b62bbc` ; états recopiés à `7ecc59a`, voir le journal du 2026-09-30T23:29Z)
 - Historique des réponses : aucune
 
+### S-3 — Notifications empilées sur les captures de `sync-move-leave.spec.ts` (MC33-S-5)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (fichier du chantier K)
+- Pris en charge par : aucune
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 1f3c2ca — 2026-10-02T15:40Z
+- Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
+- Question exacte : « Le chantier K peut-il, dans `tests/e2e/sync-move-leave.spec.ts`, attendre la disparition (ou fermer) les notifications « Compte courant : … » avant les `shot` `sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation` et `sync-leave-02-resultat` ? »
+- Contexte : MC33-S-5 ; trois notifications empilées masquent un coin du journal sur ces quatre captures. S ne modifie pas les tests (consigne du chantier : captures produites par les e2e existants, sans les modifier).
+- Options : (a) K corrige le test, S refait les captures au passage suivant ; (b) S garde les captures actuelles, sans effet sur le sens (choix réversible appliqué, à revoir).
+- Bloqué : rien.
+- Peut continuer : tout le guide.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
@@ -359,3 +373,22 @@
   `verifier-guide.mjs` OK (42 états identiques ; référence `7bf287d`) ; `check-overlaps --chantier S` (14:03Z) :
   0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
   finale avant la remise ; citations d'enregistrement après intégration des suites de M.
+- 2026-10-02T15:32Z : **LIV-20261002-1530-S reçu** (commit `6c9a652` intégré dans `1f3c2ca`, revue MC33 levée, lue en
+  entier, suites comprises). Assemblage `1f3c2ca` fusionné ; colonne « État » de `STATUS.md` inchangée (la correction
+  MC33-S-6 porte sur la colonne de détail d'UC-42 ; état recopié identique). **Fait** : MC33-S-1 — image
+  `sync-01-configuration` remise à la fin de la section « Point de synchronisation » ; MC33-S-3 — chapitre 1 :
+  morceaux `.part1` à `.partN` (nombre selon la taille de l'installateur), le script vérifie qu'aucun ne manque ;
+  MC33-S-2 — capture `hosting-01-jeton` refaite sur `1f3c2ca` (renvoi « Mise en place de l'équipe », étape 4 « Jetons
+  des comptes ») ; MC33-S-4 — `verifier-guide.mjs` compare chaque citation « `STATUS.md` : « … » » d'un chapitre à la
+  ligne de l'UC cité (tout `STATUS.md` sans UC ; « … » sépare des morceaux à retrouver dans l'ordre) : 6 citations
+  retrouvées ; le contrôle a trouvé une citation tronquée au chapitre 9 (UC-30, parenthèse coupée), recopiée en entier ;
+  mutation M3 (chap. 13, « sans écran ni » → « avec écran et ») détectée puis annulée ; MC33-S-7 — limite d'O ajoutée
+  au chapitre 13 (« Héberger le point sur ce poste ») d'après `POINT_SYNCHRONISATION.md` §6 : pas d'épinglage, point à
+  certificat autosigné non joint sans réglage, `NODE_EXTRA_CA_CERTS` non vérifié pour l'application ; MC33-S-5 —
+  demande **S-3** (fichier de test de K, que S ne modifie pas ; captures gardées, choix réversible, à revoir) ;
+  citations d'enregistrement (M) non décrites ; référence des états passée à `1f3c2ca`. **Vérifié (15:44Z)** :
+  `npm run verify` code 0 (2538 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré
+  ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,84 Mio) ; `verifier-guide.mjs` OK (42 états
+  identiques ; 6 citations ; référence `1f3c2ca`) ; `check-overlaps --chantier S` (15:44Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
+  citations d'enregistrement après intégration des suites de M ; limite TLS à reprendre quand K livrera l'épinglage.
