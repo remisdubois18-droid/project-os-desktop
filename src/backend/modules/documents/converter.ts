@@ -79,8 +79,11 @@ interface RunResult {
   timedOut: boolean;
 }
 
-/** Programme du système Windows par son chemin absolu (jamais le `PATH`). */
-function system32(name: string, systemRoot = process.env['SystemRoot']): string {
+/**
+ * Programme du système Windows par son chemin absolu (jamais le `PATH`) ; `systemRoot` toujours fourni (aucune valeur
+ * par défaut lue dans le processus, MC35-L-1).
+ */
+function system32(name: string, systemRoot: string | undefined): string {
   return win32.join(systemRoot ?? 'C:\\Windows', 'System32', name);
 }
 
@@ -123,7 +126,8 @@ export interface SpawnPlan {
 }
 
 /**
- * Plan de lancement. Cas général : le convertisseur lui-même, sans interpréteur (`detached` hors Windows, pour arrêter
+ * Plan de lancement, pour une plateforme et un environnement fournis explicitement (jamais lus ici dans le processus :
+ * l'essai tient quel que soit le poste, MC35-L-1). Cas général : le convertisseur lui-même, sans interpréteur (`detached` hors Windows, pour arrêter
  * tout le groupe de processus au délai).
  *
  * **Lanceur `.cmd` ou `.bat` sous Windows** (LIV-20261002-1400-L ; portée fixée par la coordination, MC33-L-3, R-42) :
@@ -136,12 +140,18 @@ export interface SpawnPlan {
  * chemins du poste atteignent `cmd.exe` (dossier temporaire, profil jetable, sortie, extension), jamais un nom de
  * document : l'entrée est copiée en `source<ext>`. Voir `docs/formats/CONVERTISSEUR.md`.
  */
-export function spawnPlan(exe: string, args: readonly string[], platform: NodeJS.Platform = process.platform, systemRoot = process.env['SystemRoot']): SpawnPlan {
+export function spawnPlan(exe: string, args: readonly string[], platform: NodeJS.Platform, env: NodeJS.ProcessEnv): SpawnPlan {
   if (platform === 'win32' && /\.(?:cmd|bat)$/i.test(exe)) {
-    return { file: system32('cmd.exe', systemRoot), args: ['/d', '/s', '/c', batchCommandLine(exe, args)], options: { windowsHide: true, detached: false, windowsVerbatimArguments: true } };
+    return { file: system32('cmd.exe', env['SystemRoot']), args: ['/d', '/s', '/c', batchCommandLine(exe, args)], options: { windowsHide: true, detached: false, windowsVerbatimArguments: true } };
   }
   return { file: exe, args: [...args], options: { windowsHide: true, detached: platform !== 'win32', windowsVerbatimArguments: false } };
 }
+
+/**
+ * Lancement du convertisseur : plateforme, environnement (pour `spawnPlan`) et fonction de lancement. Le produit ne les
+ * change jamais ; un essai les remplace pour vérifier ce que `run()` transmet réellement (MC35-L-2), puis les rétablit.
+ */
+export const converterProcess: { platform: NodeJS.Platform; env: NodeJS.ProcessEnv; spawn: typeof spawn } = { platform: process.platform, env: process.env, spawn };
 
 /** Lance le convertisseur ; arrête tout son groupe de processus au-delà du délai. */
 function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult> {
@@ -151,8 +161,8 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
     let timedOut = false;
     let child: ChildProcessByStdio<null, Readable, Readable>;
     try {
-      const plan = spawnPlan(exe, args);
-      child = spawn(plan.file, plan.args, { ...plan.options, stdio: ['ignore', 'pipe', 'pipe'] });
+      const plan = spawnPlan(exe, args, converterProcess.platform, converterProcess.env);
+      child = converterProcess.spawn(plan.file, plan.args, { ...plan.options, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       resolve({ code: null, stdout: '', stderr: e instanceof Error ? e.message : String(e), timedOut: false });
       return;
@@ -164,7 +174,7 @@ function run(exe: string, args: string[], timeoutMs: number): Promise<RunResult>
         if (process.platform === 'win32' && child.pid) {
           // Chemin absolu (jamais le `PATH`) ; un échec du lancement de `taskkill` n'est jamais une exception non
           // rattrapée (MC11-L-1) : repli sur l'arrêt du seul processus lancé.
-          spawn(system32('taskkill.exe'), ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
+          spawn(system32('taskkill.exe', converterProcess.env['SystemRoot']), ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
         }
         else if (child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
