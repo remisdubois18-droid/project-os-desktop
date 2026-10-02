@@ -139,7 +139,8 @@ export type RecordingShareCoveringScope = (typeof RECORDING_SHARE_COVERING_SCOPE
  * Règle de conservation **portée** par le partage (R-31, ADK9-7) : durée en jours (`null` : aucune règle, rien n'est
  * retiré), justification (obligatoire avec une durée ; seul texte libre d'une opération, **visible de toute l'équipe**,
  * à dire à la saisie), échéance (ISO 8601 UTC, obligatoire avec une durée, `null`
- * sinon), application automatique (seulement si le responsable l'a activée ; jamais sans durée).
+ * sinon ; comptée **depuis le partage**, jamais depuis l'enregistrement : `dueAt − durationDays` = heure du partage,
+ * `docs/CONTRACTS.md` §9.1 point 1, MC33-M-1), application automatique (seulement si le responsable l'a activée ; jamais sans durée).
  */
 export const recordingShareRetentionSchema = z
   .strictObject({

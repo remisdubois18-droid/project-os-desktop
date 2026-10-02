@@ -39,6 +39,7 @@ import {
 } from '../../../core/contracts/api/recordingShares';
 import { outboxCallMatches, type SharedContentState, type SharedCopyState } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import { findType } from '../../../core/domain/method-model';
 import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -135,6 +136,9 @@ export function shareRefusal(cause: RecordingShareRefusal, code: 'FORBIDDEN' | '
 }
 
 const STOPPABLE: readonly SharedContentState[] = ['active'];
+/** Marge admise entre l'origine de l'échéance (`dueAt − durationDays`) et l'heure du partage (MC33-M-1). */
+export const SHARE_DUE_MARGIN_BEFORE_MS = 3_600_000;
+export const SHARE_DUE_MARGIN_AFTER_MS = 300_000;
 const PURGEABLE: readonly SharedContentState[] = ['active', 'stopped', 'consent_withdrawn'];
 
 /** Limites montrées avant de partager (R-46 F et suivantes). */
@@ -231,9 +235,10 @@ export class RecordingShareService {
   }
 
   /**
-   * Portée nommée contrôlée dans les tables répliquées (origine et rejeu, MC32-M-1) : pour `future` et `past`, la
-   * référence doit être l'autorisation **en vigueur** et la portée y être active ; pour `grant`, la demande référencée
-   * doit être acceptée pour cet enregistrement et ce projet.
+   * Portée nommée contrôlée dans les tables répliquées (origine et rejeu, MC32-M-1) : pour `future` et `past`, la portée
+   * doit être active dans l'autorisation **en vigueur**, et la ligne référencée doit l'avoir active **avec la même date
+   * d'effet** (MC33-M-4 (a) : un réglage de l'autre portée ne périme pas la référence ; une portée retirée puis
+   * réactivée, si) ; pour `grant`, la demande référencée doit être acceptée pour cet enregistrement et ce projet.
    */
   private checkNamedScope(scope: RecordingShareCoveringScope, ref: string, recordingId: string, projectId: string): void {
     if (scope === 'grant') {
@@ -243,9 +248,25 @@ export class RecordingShareService {
       return;
     }
     const a = this.currentAuthorization();
-    const active = (row: AuthorizationRow | null) => !!row && (scope === 'future' ? row.future_active === 1 : row.past_active === 1);
+    const active = (row: AuthorizationRow | null | undefined) => !!row && (scope === 'future' ? row.future_active === 1 : row.past_active === 1);
+    const since = (row: AuthorizationRow) => (scope === 'future' ? row.future_since : row.past_since);
     if (!active(a)) throw shareRefusal('no_authorization');
-    if (a!.id !== ref) throw shareRefusal('scope');
+    const referenced = this.s.db.get<AuthorizationRow>('SELECT * FROM recording_share_authorizations WHERE id = ?', ref);
+    if (!referenced || !active(referenced) || since(referenced) !== since(a!)) throw shareRefusal('scope');
+  }
+
+  /** La réunion désigne-t-elle une réunion (type au trait `meeting`) non supprimée de ce projet ? (`items`, répliquée.) */
+  private meetingOfProject(meetingId: string, projectId: string): boolean {
+    const item = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', meetingId);
+    if (!item || item.project_id !== projectId || item.deleted_at) return false;
+    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    return !!findType(def, item.type_key)?.traits.includes('meeting');
+  }
+
+  /** Contrôles à l'origine et au point (pas au rejeu d'une opération reçue du point : le point fait foi). */
+  private get checkedHere(): boolean {
+    const info = this.s.callInfo();
+    return !(info.replayed && info.replaySource === 'received');
   }
 
   /** Contenu à partager (origine) : enveloppe de la version de transcription, titre et date lus dans la réunion. */
@@ -338,6 +359,12 @@ export class RecordingShareService {
     // Réglage identique : rien n'est écrit (une nouvelle ligne remplacerait la référence des partages en préparation).
     if (prev && (prev.future_active === 1) === p.future && (prev.past_active === 1) === p.past) return this.toAuthorization(prev);
     const at = this.s.now();
+    // Ordre des réglages (MC33-M-4 (b), choix réversible) : « la plus récente » est lue d'après `set_at` ; un réglage
+    // dont l'heure ne dépasse pas celle du réglage en vigueur (horloge du poste en retard) est refusé à l'origine et au
+    // point, jamais au rejeu reçu : l'ordre accepté au point est strictement croissant.
+    if (prev && at <= prev.set_at && this.checkedHere) {
+      throw new PosError('CONFLICT', `L’horloge de ce poste est en retard sur le dernier réglage de l’autorisation (${prev.set_at.slice(0, 16).replace('T', ' ')}) : vérifiez l’heure du poste, puis recommencez.`);
+    }
     // Date d'effet gardée tant que la portée reste active ; reposée à sa réactivation.
     const since = (active: boolean, was: boolean, before: string | null) => (active ? (was && before ? before : at) : null);
     const row: AuthorizationRow = {
@@ -367,6 +394,9 @@ export class RecordingShareService {
 
   async requestGrant(p: { recordingId: string; projectId: string; meetingId: string }): Promise<RecordingShareGrant> {
     await this.requireTeam();
+    // Partout (origine et rejeu, MC33-M-5) : la réunion est une réunion du projet donné (`items`, répliquée). Le lien
+    // enregistrement-réunion n'est vérifiable qu'à l'origine (limite du §9.1 point 1).
+    if (!this.meetingOfProject(p.meetingId, p.projectId)) throw new PosError('VALIDATION', 'La réunion indiquée n’est pas une réunion de ce projet.');
     if (!this.replayed) {
       const rec = this.localRecording(p.recordingId);
       if (rec.project_id !== p.projectId) throw new PosError('VALIDATION', 'Cet enregistrement n’appartient pas au projet indiqué.');
@@ -427,6 +457,16 @@ export class RecordingShareService {
     const t = await this.requireTeam();
     if ((p.kind as string) === 'audio') throw shareRefusal('audio_until_c5', 'VALIDATION');
     if (p.authorAccountId !== this.s.actor.id) throw shareRefusal('not_author');
+    // Échéance comptée **depuis le partage** (MC33-M-1, §9.1 point 1, option (a)) : `dueAt − durationDays` doit tomber à
+    // l'heure du partage (heure de l'opération, `now()`, la même au rejeu), à une marge près pour le temps de la
+    // préparation (choix réversible : une heure avant, cinq minutes après) ; jamais l'heure de l'enregistrement.
+    if (p.retention.durationDays !== null && p.retention.dueAt !== null) {
+      const from = Date.parse(p.retention.dueAt) - p.retention.durationDays * 86_400_000;
+      const at = Date.parse(this.s.now());
+      if (from < at - SHARE_DUE_MARGIN_BEFORE_MS || from > at + SHARE_DUE_MARGIN_AFTER_MS) {
+        throw new PosError('VALIDATION', 'L’échéance de conservation d’un partage court depuis le partage : préparez-le de nouveau.', { field: 'retention.dueAt' });
+      }
+    }
     // Application automatique : réglage du responsable pas encore disponible (choix réversible, à revoir).
     if (p.retention.automatic) throw new PosError('VALIDATION', 'L’application automatique de la conservation d’un partage n’est pas encore disponible.');
     let bytes: Uint8Array | null = null;
@@ -499,9 +539,8 @@ export class RecordingShareService {
     const r = this.share(shareId);
     if (opts.author && r.author_account_id !== this.s.actor.id) throw shareRefusal('not_author');
     if (opts.deadline) {
-      const info = this.s.callInfo();
       // Échéance : à l'origine (non rejoué) et au point (source `point` ou non dite) ; jamais au rejeu reçu du point.
-      if (!(info.replayed && info.replaySource === 'received')) {
+      if (this.checkedHere) {
         if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
       }
     }

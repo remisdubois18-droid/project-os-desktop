@@ -253,6 +253,13 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     expect(await replay(a, 'recordingShares.publish', { ...params, authorizationRef: pending.id }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
     await a.call('recordingShares.decideGrant', { grantId: pending.id, accepted: false });
     expect(await replay(a, 'recordingShares.publish', { ...params, authorizationRef: pending.id }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
+    // MC33-M-5 : au rejeu aussi, `meetingId` doit désigner une réunion du projet donné (`items`).
+    const action = await a.call('items.create', { projectId, typeKey: 'action', title: 'Action' });
+    const betaMeeting = (await a.call('meetings.schedule', { projectId: beta, title: 'Réunion Bêta', date: DATE })).meeting.id;
+    for (const bad of [action.id, betaMeeting, newId()]) {
+      expect(await replay(a, 'recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId: bad }, account, 'point', [newId()]), bad).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
+    }
+    expect(await replay(a, 'recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId: other }, account, 'point', [newId()])).toMatchObject({ ok: true });
   }, 60_000);
 
   it('MC32-M-1 (rejeu) : référence d’une autorisation retirée puis réactivée → refusée au point ; référence en vigueur → acceptée', async () => {
@@ -279,9 +286,36 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     expect(ok).toMatchObject({ ok: true });
     // Au rejeu, aucune table propre au poste écrite (aucune ligne `published`).
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_contents')!.n).toBe(0);
+    // MC33-M-4 (a) : un réglage de l'autre portée (« anciens ») ne périme pas la référence de « à venir ».
+    now = new Date(Date.now() + 4000);
+    await a.call('recordingShares.setAuthorization', { future: true, past: true });
+    expect(await replay(a, 'recordingShares.publish', { ...stale, authorizationRef: ref }, account, 'point', [newId()])).toMatchObject({ ok: true });
     // Portée retirée : refus `no_authorization`, même avec la référence en vigueur à l'époque.
+    now = new Date(Date.now() + 5000);
     await a.call('recordingShares.setAuthorization', { future: false, past: false });
     expect(await replay(a, 'recordingShares.publish', { ...stale, authorizationRef: ref }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
+    // MC33-M-4 (b) : réglage d'un poste dont l'horloge est en retard sur le réglage en vigueur : refusé à l'origine et au
+    // point ; admis au rejeu reçu du point (le point fait foi).
+    now = new Date(Date.now() + 4800);
+    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false }))).toBe('CONFLICT');
+    expect(await replay(a, 'recordingShares.setAuthorization', { future: true, past: false }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(await replay(a, 'recordingShares.setAuthorization', { future: true, past: false }, account, 'received', [newId()])).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it('MC33-M-1 : l’échéance de conservation d’un partage court depuis le partage (`dueAt − durationDays` = heure du partage), jamais depuis l’enregistrement', async () => {
+    const { a, recording } = await ready();
+    await a.call('recordingShares.setAuthorization', { future: true, past: true });
+    const { rec } = await recording();
+    // Partage deux jours après l'enregistrement, horloge fixée.
+    now = new Date(Date.parse(rec.createdAt) + 2 * 86_400_000);
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const days = 10;
+    const fromRecording = { durationDays: days, justification: 'Suivi du comité', dueAt: iso(Date.parse(rec.createdAt) + days * 86_400_000), automatic: false };
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: fromRecording })))).toBe('VALIDATION');
+    const fromShare = { ...fromRecording, dueAt: iso(now.getTime() + days * 86_400_000) };
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: fromShare }));
+    expect(Date.parse(share.retention!.dueAt!) - days * 86_400_000).toBe(Date.parse(share.createdAt));
+    expect(Date.parse(share.retention!.dueAt!) - days * 86_400_000).not.toBe(Date.parse(rec.createdAt));
   }, 60_000);
 
   it('file seulement : appel direct refusé (`queue_only`) ; élément du compte choisi exécuté et retiré ; compte attendu = compte choisi si le titulaire du jeton est inconnu (MC32-K-2)', async () => {
