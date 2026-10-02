@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261001-2355-K, -L, -M, -P, -Q, -R, -S — Moment C MC26 (journal réduit, R-42)
+- Revues : `revues/2026-10-01-moment-C-MC26-{K,M,Q,S,PRL,COORD-onglet,COORD-onglet-2,COORD-paquet,COORD-paquet-2}.md`. K, M, S, P, R, L levés ; Q levé sous réserves (MC26-Q-1, outil de test) ; tous intégrés. Travaux de la coordination relus et intégrés : MC20-K-2 côté onglet (`445c327`), MC25-L-1 inspection du paquet construit (`42c122b`, `8f684bf`), MC18-R-3 et MC26-COORD-6 à -8, -11, -13 (libellés d'historique, `e0495ff`, `b094591`, `caadcc9`, `47b2402`), MC26-COORD-1, -12 (barre latérale, `bd7a425`, `d693ff3`), MC18-COORD-4 (`9103970`), MC20-COORD-CSV-2 (`1e49d57`).
+- Intégration poussée : `149bafb` (`npm run verify` de 23:46Z à 23:55Z sur `419bb6c` : 2421 tests réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré ; sortie 0 ; `149bafb` n'ajoute que l'en-tête de `STATUS.md`).
+- Déclencheurs tirés de 23:56Z à 23:58Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les sept, puis supprimés. Aucun incident.
+- Demandes portées : M (MC26-M-1, test de la mutation MM16) ; Q (réserve MC26-Q-1 : arrêt du groupe du lanceur) ; S (guide à réaligner sur `STATUS.md` : UC-21, UC-36, UC-37, UC-39, UC-01) ; K (facultatif) ; L, P, R (aucune relance ; informations MC25-L-1 et MC18-R-3).
+
 ### LIV-20261001-2225-K, -L, -M, -P, -Q, -R, -S — Moment C MC25 (journal réduit, R-42)
 - Revues : `revues/2026-10-01-moment-C-MC25-{K,M,L,Q,S,P,R,COORD-CO}.md`. **K intégré** (`7edd150`, levée : masquage des dépendances sous sa forme définitive, tenu dans le portefeuille et trois onglets, sur la réponse et le fichier `.vsdx`) ; L, Q, S, P, R levés ; M levé sous réserves ; tous intégrés. Outil de contrôle des chevauchements : correctifs relus (levée sous réserves), test renforcé (`4bc08b9`). Textes : `scratchpad/gen/mc27/liv/<X>.txt` de la session de coordination.
 - Intégration poussée : `2ffbfbf` (`npm run verify` de 22:12Z à 22:21Z : 2393 tests réussis, 34 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0).
