@@ -1278,6 +1278,7 @@ export class RecordingService {
 
 /** Cible d'accès d'un appel `recordings.*` sur les tables du module (D2-2) : enregistrement, transcription, réunion. */
 export function resolveRecordingsAccessTarget(call: { method: string; params: unknown }, session: WorkspaceSession): { projectId: string | null; objectId?: string } | undefined {
+  if (call.method.startsWith('recordingShares.')) return resolveRecordingSharesAccessTarget(call.params, session);
   if (!call.method.startsWith('recordings.') || typeof call.params !== 'object' || call.params === null) return undefined;
   const p = call.params as Record<string, unknown>;
   const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
@@ -1308,4 +1309,34 @@ export function resolveRecordingsAccessTarget(call: { method: string; params: un
   }
   const projectId = str('projectId');
   return projectId ? { projectId } : undefined;
+}
+
+/**
+ * Cible d'accès des méthodes `recordingShares.*` (docs/CONTRACTS.md §9.4 point 5, MC31-K14C-9) : projet de la ligne
+ * répliquée pour `shareId` et `grantId` (présente sur tous les postes) ; projet donné pour `publish` et `requestGrant`
+ * (le gestionnaire vérifie à l'origine que l'enregistrement lui appartient, MC31-K14C-8) ; projet de l'enregistrement
+ * pour `preview` ; sinon (lectures sans paramètre, autorisation) : aucune cible propre, règle du catalogue.
+ */
+export function resolveRecordingSharesAccessTarget(params: unknown, session: WorkspaceSession): { projectId: string | null } | undefined {
+  if (typeof params !== 'object' || params === null) return undefined;
+  const p = params as Record<string, unknown>;
+  const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
+  const shareId = str('shareId');
+  if (shareId) {
+    const s = session.db.get<{ project_id: string }>('SELECT project_id FROM recording_shares WHERE id = ?', shareId);
+    return s ? { projectId: s.project_id } : undefined;
+  }
+  const grantId = str('grantId');
+  if (grantId) {
+    const g = session.db.get<{ project_id: string }>('SELECT project_id FROM recording_share_grants WHERE id = ?', grantId);
+    return g ? { projectId: g.project_id } : undefined;
+  }
+  const projectId = str('projectId');
+  if (projectId) return { projectId };
+  const recordingId = str('recordingId');
+  if (recordingId) {
+    const r = session.db.get<{ project_id: string }>('SELECT project_id FROM recordings WHERE id = ?', recordingId);
+    return r ? { projectId: r.project_id } : undefined;
+  }
+  return undefined;
 }

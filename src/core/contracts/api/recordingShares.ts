@@ -23,8 +23,9 @@
  * - **gestionnaires enregistrés par le module backend `recordings`** (M), qui déclare `sharedContent`
  *   (`src/backend/modules/types.ts`) et range les lectures dans `uncapturedMethods` (`RECORDING_SHARE_READ_METHODS`) ;
  *   aucun module backend `recordingShares`. Tant que M ne les a pas enregistrés, toute méthode répond `UNSUPPORTED`
- *   (« Opération inconnue ») avant tout contrôle, et le catalogue d'accès les range sous la règle par défaut (refus,
- *   K14-16) ; les précisions d'accès sont écrites par K (`src/core/access/catalog.ts`) d'après la liste de M ;
+ *   (« Opération inconnue ») avant tout contrôle ; le catalogue d'accès porte les précisions des 16 méthodes
+ *   (`docs/CONTRACTS.md` §9.5, commit de contrat de K `32639d5`, `src/core/access/catalog.ts`), que les gestionnaires
+ *   de M complètent par leurs propres contrôles (auteur, enregistrement du projet donné, MC31-K14C-8 et -9) ;
  * - **méthodes « file seulement »** (`RECORDING_SHARE_QUEUE_ONLY_METHODS`) : nées de la file du poste
  *   (`sharedContent.outboxTable`) ou du rejeu, jamais d'un geste direct : à l'origine, le gestionnaire exige l'élément de
  *   file correspondant — même méthode, mêmes paramètres **et compte choisi = compte attendu de l'élément**
@@ -122,6 +123,16 @@ const sha256Schema = z.string().regex(SHA256_HEX, 'Empreinte SHA-256 attendue (6
 const shareRef = z.strictObject({ shareId: idSchema });
 
 /**
+ * Portée invoquée par un partage (MC31-M-1, choix réversible R-42) : `future` (enregistrement créé après la date d'effet
+ * de la portée « à venir »), `past` (créé avant celle de la portée « anciens »), `grant` (enregistrement choisi, demande
+ * acceptée). **Calculée à l'origine** d'après la date de création de l'enregistrement, qui ne part pas (R-46 D : titre
+ * et date de la réunion réservés aux lecteurs du projet) ; au rejeu, seule la portée nommée est contrôlée (active dans
+ * la table répliquée des autorisations, ou demande acceptée).
+ */
+export const RECORDING_SHARE_COVERING_SCOPES = ['future', 'past', 'grant'] as const;
+export type RecordingShareCoveringScope = (typeof RECORDING_SHARE_COVERING_SCOPES)[number];
+
+/**
  * Règle de conservation **portée** par le partage (R-31, ADK9-7) : durée en jours (`null` : aucune règle, rien n'est
  * retiré), justification (obligatoire avec une durée ; seul texte libre d'une opération, **visible de toute l'équipe**,
  * à dire à la saisie), échéance (ISO 8601 UTC, obligatoire avec une durée, `null`
@@ -152,17 +163,21 @@ export const recordingSharesParams = {
    * avant), combinables ; une portée retirée arrête les **nouveaux** partages qu'elle couvrait. Administration de l'espace.
    */
   'recordingShares.setAuthorization': z.strictObject({ future: z.boolean(), past: z.boolean() }),
-  /** Demande d'autorisation pour un enregistrement choisi, par son auteur (sans titre de réunion, K14-12). */
-  'recordingShares.requestGrant': z.strictObject({ recordingId: idSchema, projectId: idSchema, recordingCreatedAt: isoTimestamp }),
+  /**
+   * Demande d'autorisation pour un enregistrement choisi, par son auteur : ni titre ni date de la réunion ni date de
+   * l'enregistrement (K14-12, R-46 D, MC31-M-1). À l'origine : l'enregistrement appartient au projet donné.
+   */
+  'recordingShares.requestGrant': z.strictObject({ recordingId: idSchema, projectId: idSchema }),
   /** Décision du responsable sur une demande. */
   'recordingShares.decideGrant': z.strictObject({ grantId: idSchema, accepted: z.boolean() }),
   /**
    * Partage d'une version de la transcription par son auteur. Identifiant du partage créé par le gestionnaire (K14-13).
    * `contentSha256` et `sizeBytes` : empreinte et taille des octets **déposés au point** (l'enveloppe
    * `RecordingShareEnvelope` complète, pas le texte seul), bornée par `SHARED_CONTENT_MAX_BYTES` (refus avant l'envoi
-   * et au rejeu). Aucun titre de réunion (K14-12). À l'origine : compte = auteur (`created_by_account_id`), une portée
-   * active couvre l'enregistrement, aucun accord retiré ; au rejeu : `authorAccountId` = compte de l'opération, portée
-   * lue dans la table répliquée.
+   * et au rejeu). Ni titre ni date de la réunion, ni date de l'enregistrement (K14-12, R-46 D, MC31-M-1) : la portée
+   * invoquée (`coveringScope`) est calculée à l'origine. À l'origine : l'enregistrement appartient au projet donné,
+   * compte = auteur (`created_by_account_id`), la portée invoquée couvre l'enregistrement, aucun accord retiré ; au
+   * rejeu : `authorAccountId` = compte de l'opération, portée nommée contrôlée dans la table répliquée.
    */
   'recordingShares.publish': z.strictObject({
     recordingId: idSchema,
@@ -171,8 +186,7 @@ export const recordingSharesParams = {
     version: z.number().int().min(1),
     sizeBytes: z.number().int().min(1).max(SHARED_CONTENT_MAX_BYTES),
     contentSha256: sha256Schema,
-    meetingDate: isoDate.nullable(),
-    recordingCreatedAt: isoTimestamp,
+    coveringScope: z.enum(RECORDING_SHARE_COVERING_SCOPES),
     authorAccountId: idSchema,
     retention: recordingShareRetentionSchema,
   }),
@@ -223,7 +237,6 @@ export interface RecordingShareGrant {
   id: string;
   recordingId: string;
   projectId: string;
-  recordingCreatedAt: string;
   requestedByAccountId: string;
   requestedAt: string;
   state: RecordingShareGrantState;
@@ -249,8 +262,9 @@ export interface RecordingShare {
   version: number | null;
   sizeBytes: number | null;
   contentSha256: string | null;
+  /** Date de la réunion : lue dans l'enveloppe reçue (lecteurs) ou dans la réunion (origine) ; jamais répliquée (R-46 D). */
   meetingDate: string | null;
-  recordingCreatedAt: string | null;
+  coveringScope: RecordingShareCoveringScope | null;
   retention: RecordingShareRetention | null;
   /** Actions permises au compte choisi (calculées, sans effet sur le contrôle d'accès). */
   actions: { stop: boolean; stopAsManager: boolean; purge: boolean; purgeAsManager: boolean };

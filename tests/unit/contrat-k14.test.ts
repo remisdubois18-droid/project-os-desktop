@@ -53,8 +53,7 @@ const publish = {
   version: 2,
   sizeBytes: 1200,
   contentSha256: SHA,
-  meetingDate: '2026-10-01',
-  recordingCreatedAt: '2026-10-01T09:30:00Z',
+  coveringScope: 'future',
   authorAccountId: 'acc-1',
   retention,
 };
@@ -185,7 +184,7 @@ describe('K-14 : schémas des opérations captées', () => {
 
   it('publish : forme acceptée ; titre, texte, identifiant, audio et champs inconnus refusés', () => {
     expect(parse('recordingShares.publish', publish)).toBe(true);
-    expect(parse('recordingShares.publish', { ...publish, meetingDate: null })).toBe(true);
+    expect(parse('recordingShares.publish', { ...publish, coveringScope: 'grant' })).toBe(true);
     expect(parse('recordingShares.publish', { ...publish, retention: { durationDays: null, justification: '', dueAt: null, automatic: false } })).toBe(true);
     for (const [label, bad] of Object.entries({
       shareId: { ...publish, shareId: 's1' },
@@ -195,8 +194,10 @@ describe('K-14 : schémas des opérations captées', () => {
       version0: { ...publish, version: 0 },
       majuscules: { ...publish, contentSha256: SHA.toUpperCase() },
       courte: { ...publish, contentSha256: SHA.slice(1) },
-      date: { ...publish, meetingDate: '01/10/2026' },
-      heure: { ...publish, recordingCreatedAt: '2026-10-01 09:30' },
+      // Date de la réunion et de l'enregistrement : jamais en paramètre (R-46 D, MC31-M-1).
+      date: { ...publish, meetingDate: '2026-10-01' },
+      heure: { ...publish, recordingCreatedAt: '2026-10-01T09:30:00Z' },
+      portee: { ...publish, coveringScope: 'toujours' },
       sansAuteur: { ...publish, authorAccountId: undefined },
     })) expect(parse('recordingShares.publish', bad), label).toBe(false);
   });
@@ -225,9 +226,9 @@ describe('K-14 : schémas des opérations captées', () => {
   it('autorisation, demande, décision, arrêt, purge, file : formes strictes', () => {
     expect(parse('recordingShares.setAuthorization', { future: true, past: false })).toBe(true);
     expect(parse('recordingShares.setAuthorization', { future: true })).toBe(false);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', recordingCreatedAt: '2026-10-01T09:30:00.123Z' })).toBe(true);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', recordingCreatedAt: '2026-10-01T09:30:00Z', meetingTitle: 'COPIL' })).toBe(false);
-    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', recordingCreatedAt: '2026-13-45T99:99:99Z' })).toBe(false);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p' })).toBe(true);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingTitle: 'COPIL' })).toBe(false);
+    expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', recordingCreatedAt: '2026-10-01T09:30:00Z' })).toBe(false);
     expect(parse('recordingShares.decideGrant', { grantId: 'g', accepted: false })).toBe(true);
     expect(parse('recordingShares.decideGrant', { grantId: 'g' })).toBe(false);
     for (const m of ['stop', 'stopAsManager', 'purge', 'purgeAsManager', 'flagConsentWithdrawn', 'retire', 'content']) {

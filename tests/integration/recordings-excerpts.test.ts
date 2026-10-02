@@ -15,6 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { recordingsMigrations } from '../../src/backend/modules/recordings/migrations';
+import { resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { UNSHARED_RECORDING_MENTION } from '../../src/core/contracts/api/recordingShares';
@@ -328,5 +329,67 @@ describe('migration recordings.0005_old_excerpts (K14V-1) : citations anciennes 
     migration.up(db);
     expect(db.all('SELECT proposal_id, excerpt, recording_id FROM recording_excerpts')).toEqual([{ proposal_id: old.id, excerpt: CITATION, recording_id: rec.id }]);
     expect(JSON.stringify(db.all('SELECT * FROM proposals ORDER BY id'))).toBe(proposalsBefore);
+  }, 60_000);
+});
+
+describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrement, cible d’accès du partage)', () => {
+  const migration = recordingsMigrations.find((m) => m.id === 'recordings.0005_old_excerpts')!;
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Solo' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const ctx = await transcript(a, projectId);
+    const r = await extract(a, ctx.t.id, ctx.config.id);
+    const old = r.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
+    const db = a.requireSession().db;
+    return { a, db, projectId, old, ...ctx };
+  }
+
+  it('MC31-M-2 : 0005 ne copie pas la citation d’une transcription vidée par la conservation', async () => {
+    const { a, db, old, t } = await ready();
+    db.run('DELETE FROM recording_excerpts');
+    db.run('UPDATE proposals SET source_excerpt = ? WHERE id = ?', `Assistant « Actions » (Simulé, modèle modele-simule-a) — « ${CITATION} »`, old.id);
+    db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = 'essai' WHERE id = ?", new Date().toISOString(), t.id);
+    migration.up(db);
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(0);
+    // Recherche brute : la citation ancienne n'est que dans la proposition (traitée par la coordination, §9.1 point 13).
+    expect(tablesWith(a, CITATION)).toEqual(['proposals']);
+  }, 60_000);
+
+  it('MC31-M-3 : transcript() ne rend aucune citation pour une transcription supprimée, même si une ligne subsiste', async () => {
+    const { a, db, t } = await ready();
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(1);
+    db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = 'essai' WHERE id = ?", new Date().toISOString(), t.id);
+    expect((await a.call('recordings.transcript', { id: t.id })).excerpts).toEqual([]);
+  }, 60_000);
+
+  it('MC31-M-6 : proposition d’assistant hors enregistrement, citation de même forme : jamais copiée par 0005', async () => {
+    const { a, db, projectId, config } = await ready();
+    const input = { configId: config.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Compte rendu saisi à la main : Alice enverra le compte rendu.' };
+    const pv = await a.call('providers.preview', input);
+    const run = await a.call('providers.run', { ...input, fingerprint: pv.fingerprint });
+    const outside = run.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
+    expect(outside.sourceExcerpt).toContain(`— « ${CITATION} »`);
+    db.run('DELETE FROM recording_excerpts');
+    migration.up(db);
+    expect(db.all<{ proposal_id: string }>('SELECT proposal_id FROM recording_excerpts').map((r) => r.proposal_id)).not.toContain(outside.id);
+  }, 60_000);
+
+  it('MC31-K14C-9 : cible d’accès des méthodes recordingShares.* (ligne répliquée, projet donné, enregistrement)', async () => {
+    const { a, db, projectId, rec } = await ready();
+    const s = a.requireSession();
+    const other = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+    const now = new Date().toISOString();
+    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, created_at) VALUES ('sh-1', ?, 'transcript', 'acc', ?, 10, 'active', ?, 'acc', 0, ?, 1, 'future', ?)", other, 'a'.repeat(64), now, rec.id, now);
+    db.run("INSERT INTO recording_share_grants (id, recording_id, project_id, requested_by_account_id, requested_at, state) VALUES ('gr-1', ?, ?, 'acc', ?, 'pending')", rec.id, other, now);
+    const target = (method: string, params: unknown) => resolveRecordingsAccessTarget({ method, params }, s);
+    expect(target('recordingShares.stop', { shareId: 'sh-1' })).toEqual({ projectId: other });
+    expect(target('recordingShares.decideGrant', { grantId: 'gr-1', accepted: true })).toEqual({ projectId: other });
+    expect(target('recordingShares.publish', { recordingId: rec.id, projectId: other })).toEqual({ projectId: other });
+    expect(target('recordingShares.preview', { recordingId: rec.id })).toEqual({ projectId });
+    expect(target('recordingShares.stop', { shareId: 'inconnu' })).toBeUndefined();
+    expect(target('recordingShares.authorization', undefined)).toBeUndefined();
   }, 60_000);
 });

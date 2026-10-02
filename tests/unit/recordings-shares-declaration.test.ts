@@ -56,11 +56,16 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     const station = new Set(BACKEND_MODULES.flatMap((m) => m.replication?.stationTables ?? []));
     for (const t of rep.replicatedTables ?? []) {
       expect(columns(t).map((c) => c.name).filter((c) => /title|text|excerpt|transcript|summary/.test(c)), t).toEqual([]);
+      // Ni date de la réunion ni date de l'enregistrement (R-46 D, MC31-M-1).
+      expect(columns(t).map((c) => c.name).filter((c) => /meeting|recording_created/.test(c)), t).toEqual([]);
       expect(fks(t).filter((x) => station.has(x)), t).toEqual([]);
     }
     // États admis par les contraintes = états du contrat.
     const sql = (t: string) => db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = ?", t)!.sql;
     for (const s of SHARED_CONTENT_STATES) expect(sql('recording_shares')).toContain(`'${s}'`);
+    // `kind` sans contrainte (MC31-M-7) : `audio` viendra après C5 sans reconstruire la table répliquée.
+    expect(sql('recording_shares')).not.toMatch(/CHECK \(kind/);
+    expect(columns('recording_shares').map((c) => c.name)).toContain('covering_scope');
     for (const s of SHARED_COPY_STATES) expect(sql('recording_share_contents')).toContain(`'${s}'`);
     db.close();
   });
