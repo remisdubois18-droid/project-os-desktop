@@ -5,9 +5,9 @@
  * « Membres et rôles » de K (renvoi, NOUVEAU-V7-01) ; aucun second test du parcours d'API de K (NOUVEAU-V7-02).
  *
  * Coffre du poste : l'état lu par l'application (`sync.status`, étape 5) choisit les attentes, strictes dans les deux cas.
- * Dans l'Electron du conteneur Linux, il est indisponible : seule la branche « coffre indisponible » y est exercée ; la
- * branche « coffre disponible » (Windows, DPAPI : champ actif, « Rejoindre » complet et poste inscrit) est à prouver à la
- * recette Windows.
+ * Avec `launch` (chargeur de Playwright, `--password-store=basic`), le coffre est indisponible sous Linux. La branche
+ * « coffre disponible » (Windows, DPAPI ; sous Linux : trousseau réel et `POS_P_COFFRE=1`, voir la fiche P) est exercée par
+ * la seconde instance : « Rejoindre » complet, compte choisi, poste inscrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { launch, sandbox, shot } from './app';
+import { launchAvecCoffre } from '../qualite/aides';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -24,6 +25,43 @@ const step = (page: Page, n: number) => page.getByRole('region', { name: new Reg
 const readClip = (app: ElectronApplication, which: 'clipboard' | 'selection') =>
   app.evaluate(async ({ clipboard }, w: 'clipboard' | 'selection') => ((w === 'selection' ? clipboard.selection : clipboard)?.readText() ?? null), which);
 const linux = process.platform === 'linux';
+
+/**
+ * Coffre réel sous Linux (MC33-P-1, P-2) : le chargeur Electron de Playwright impose `--password-store=basic`, donc le coffre
+ * est toujours indisponible avec `launch`. Avec `POS_P_COFFRE=1` (passage sous un trousseau réel, voir la fiche P), la
+ * seconde instance est lancée par `launchAvecCoffre` (chantier Q, lecture seule), qui ne passe pas par ce chargeur.
+ */
+const withVaultLauncher = process.env.POS_P_COFFRE === '1';
+
+/** État du nœud de ce poste lu par l'application (`sync.node`, toujours permise, même sans compte choisi). */
+const nodeState = (page: Page) =>
+  page.evaluate(async () => {
+    const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p?: unknown): Promise<{ ok: boolean; data?: { state: string } }> } }).projectOs.invoke('sync.node');
+    return r.ok ? (r.data?.state ?? null) : null;
+  });
+
+/** Enregistre toute notification « Rejoindre une équipe » apparue depuis l'appel, même retirée ensuite (MC33-P-3). */
+const watchJoinToasts = (page: Page) =>
+  page.evaluate(() => {
+    // Types du navigateur décrits ici : les tests sont compilés sans la bibliothèque DOM.
+    interface El { textContent: string | null }
+    type Elements = { forEach(f: (e: El) => void): void };
+    interface Doc { body: unknown; querySelectorAll(sel: string): Elements }
+    type Observer = new (cb: () => void) => { observe(target: unknown, opts: Record<string, boolean>): void };
+    const g = globalThis as unknown as { document: Doc; MutationObserver: Observer; __joinToasts: string[] };
+    const seen: string[] = [];
+    g.__joinToasts = seen;
+    // Notifications déjà affichées au départ (refus précédent) : ignorées, seules les nouvelles comptent.
+    const before = new Set<El>();
+    g.document.querySelectorAll('.toast').forEach((t) => before.add(t));
+    const scan = () =>
+      g.document.querySelectorAll('.toast').forEach((t) => {
+        const text = t.textContent ?? '';
+        if (!before.has(t) && text.includes('Rejoindre une équipe') && !seen.includes(text)) seen.push(text);
+      });
+    new g.MutationObserver(scan).observe(g.document.body, { childList: true, subtree: true, characterData: true });
+  });
+const joinToasts = (page: Page) => page.evaluate(() => (globalThis as unknown as { __joinToasts: string[] }).__joinToasts);
 
 const children: ChildProcess[] = [];
 test.afterAll(() => {
@@ -86,6 +124,14 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await page.getByLabel('Nouveau compte').fill('Bob');
   await page.getByRole('button', { name: 'Créer le compte' }).click();
   await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
+  // Rôle de Bob sur tout l'espace, attribué par l'écran de K comme le ferait l'administratrice : sans rôle, Bob ne
+  // verrait pas le point de synchronisation sur le poste qui rejoint (refus par défaut ; branche « coffre disponible »).
+  await page.getByRole('tab', { name: 'Attributions' }).click();
+  await page.getByLabel('Compte', { exact: true }).selectOption({ label: 'Bob' });
+  await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Administrateur' });
+  await page.getByLabel('Portée', { exact: true }).selectOption({ label: 'Tout l’espace' });
+  await page.getByRole('button', { name: 'Attribuer' }).click();
+  await expect(page.getByRole('table', { name: 'Attributions' })).toContainText('Bob');
 
   await nav(page, 'Mise en place de l’équipe');
   await expect(page.getByTestId('team-access-state')).toHaveText('Espace d’équipe. Compte sur ce poste : Camille Test. Comptes actifs : 2.');
@@ -274,7 +320,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
 
   // Accueil sans espace ouvert (MC11-P-2) : une nouvelle personne rejoint sans créer d'espace.
   const s2 = sandbox();
-  const second = await launch(s2);
+  const second = withVaultLauncher ? await launchAvecCoffre(s2) : await launch(s2).then(({ app: a, page: p }) => ({ page: p, close: () => a.close() }));
   const welcome = second.page.getByRole('region', { name: 'Rejoindre une équipe' });
   await expect(second.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
   await expect(welcome).not.toContainText('L’espace ouvert actuellement est fermé');
@@ -286,19 +332,34 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Jeton révoqué plus haut : le point refuse, l'accueil reste affiché.
   await expect(welcome.getByRole('alert')).toContainText('Le point refuse de fournir son état');
   await welcome.getByLabel('Jeton de votre compte').fill(bobToken2);
+  await watchJoinToasts(second.page);
   await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
   // État téléchargé, restauré et ouvert : l'espace d'équipe « Équipe » s'affiche, quel que soit le coffre.
-  await expect(second.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe', { timeout: 30_000 });
-  if (vaultAvailable) {
-    // Coffre disponible (Windows) : jeton enregistré et poste inscrit par `sync.join` ; aucune notification d'échec.
-    await second.page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
-    await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/, { timeout: 30_000 });
-    await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' })).toHaveCount(0);
+  const secondNav = second.page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await expect(secondNav).toContainText('Équipe', { timeout: 30_000 });
+  // État du coffre lu dans cette instance (MC33-P-4) : `sync.node` rend `unavailable` sans coffre, `registered` une fois
+  // la jonction finie avec coffre ; on attend l'un des deux (fin de la jonction).
+  await expect.poll(() => nodeState(second.page), { timeout: 30_000 }).toMatch(/^(registered|unavailable)$/);
+  const secondVault = (await nodeState(second.page)) === 'registered';
+  if (withVaultLauncher) expect(secondVault, 'lancement avec coffre : le coffre doit être lu disponible').toBe(true);
+  if (secondVault) {
+    // Coffre disponible : jeton enregistré et poste inscrit par `sync.join` ; aucune notification d'échec pendant toute
+    // l'attente (observée depuis le clic, MC33-P-3). La jonction ne choisit pas de compte à la place de la personne
+    // (choix de la coordination, MC33-P-1) : on choisit Bob comme elle le ferait, puis on lit « poste inscrit ».
+    expect(await joinToasts(second.page)).toEqual([]);
+    await secondNav.getByRole('button', { name: 'Choisir mon compte' }).click();
+    await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
+    await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+    await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
+    await secondNav.getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+    await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/);
+    expect(await joinToasts(second.page)).toEqual([]);
   } else {
-    // Coffre indisponible (conteneur Linux) : l'enregistrement du jeton échoue après l'ouverture ; le message reste lisible
-    // après le changement d'espace (notification) et dit que l'espace rejoint est ouvert mais non inscrit (P-9, MC12-P-2).
+    // Coffre indisponible : l'enregistrement du jeton échoue après l'ouverture ; le message reste lisible après le
+    // changement d'espace (notification) et dit que l'espace rejoint est ouvert mais non inscrit (P-9, MC12-P-2).
     await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText('mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »');
+    expect((await joinToasts(second.page)).some((t) => t.includes('mais ce poste n’est pas inscrit'))).toBe(true);
   }
   await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
-  await second.app.close();
+  await second.close();
 });
