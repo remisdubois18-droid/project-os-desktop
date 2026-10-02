@@ -1332,6 +1332,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261002-1000-M — K-14, étape 0 (relance, journal réduit, R-42)
+- Objet : revue de l'ADR-K8 révision 4 rendue (`revues/2026-10-02-revue-ADR-K8-r4.md`, « prête sous réserves ») ; K14-5 : le choix Q3 n'est pas appliqué dans le produit intégré (citation dans `proposals.source_excerpt`, répliquée).
+- Demande portée : citation dans `recording_excerpts` dans tous les modes (ADK9-6), `created_by_account_id` par la migration `recordings.0003_*` (ADK9-4), texte de la borne corrigé dans la fiche (K14-11) ; tests de recherche brute et de migration, mutations ; aucun code de partage avant le lot ; citations anciennes et historique : coordination.
+- Assemblage de référence : `e2bc2b6`. Déclencheur tiré à 09:43Z, un seul tir, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
 ### LIV-20261002-0940-K — Écrans C7 (d) et (e) attribués à K (relance, journal réduit, R-42)
 - Objet : changement de point (`sync.movePoint`) et sortie d'un poste (`sync.leave`) n'avaient pas d'écran ni de responsable (K les donnait à P ; la fiche de P les donne à K). Choix de la coordination : K, dans `src/renderer/features/sync/**` (décision « Lot parallèle 1 » de `REGISTRE_DECISIONS.md`).
 - Demande portée : section de changement de point réservée au droit de l'API, limite MC11-K-5 dite avant validation, refus exact affiché ; sortie confirmée avec ses conséquences, message `left` affiché ; parcours e2e sur un point réel, mutations ; K-14 et EC-56 annoncés comme livraisons séparées à venir.
