@@ -383,7 +383,16 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    réunion pour une capture du micro, suit la même règle : le contrôle des portées « à venir » et « anciens » repose sur
    une indication calculée à l'origine (choix réversible de la coordination, R-42 ; M la définit avant que
    `recordings.0006` soit figée ; si un contrôle exige la date elle-même, M le dit avec sa raison et la coordination
-   tranche). Le titre et la date voyagent dans le contenu, une enveloppe stricte
+   tranche). La portée invoquée (`coveringScope`) n'est vérifiable qu'à l'origine, seule à connaître la date de
+   l'enregistrement : un auteur qui modifie son poste peut partager un enregistrement ancien sous une autorisation « à
+   venir » (risque écrit et accepté par la coordination : il détient déjà le texte, MC32-M-1) ; pour un poste honnête
+   mais en retard, `publish` porte la référence de l'autorisation en vigueur à l'origine, et le gestionnaire refuse au
+   point un partage fait sous une autorisation retirée ou remplacée (choix réversible, R-42). La demande d'accord
+   (`requestGrant`) porte l'identifiant de la réunion (`meetingId`, identifiant seul) pour que le responsable sache de
+   quelle réunion il s'agit s'il lit le projet (MC32-M-2). **Limite générale** (MC32-M-7) : l'objet réunion lui-même
+   (titre, date) est un objet du noyau (`items`), copié comme tout objet de projet sur tous les postes de l'équipe et
+   masqué à l'écran aux comptes qui ne lisent pas le projet (contrôle local) ; la décision R-46 D est tenue pour les
+   données du partage, pas pour cette copie générale (question R-48 au propriétaire). Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
