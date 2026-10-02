@@ -23,12 +23,15 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { readerFor } from '../../src/backend/modules/documents/readers';
 import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
+import { sha256 } from '../../src/backend/util/hash';
 import { ZipReader } from '../../src/backend/util/zip';
 import { conversionArgs, CONVERTER_ENV, converterStatus, convertFile, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { RenderModel } from '../../src/core/documents/wordml';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR, NOTE_SLOTS } from '../fixtures/formats/corpus';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
+import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 // LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé).
@@ -183,6 +186,23 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     }
     const odg = lo(join(CORPUS_DIR, 'pieces/processus.vsdx'), 'odg').out;
     expect(readerFor(odg)!.paragraphs(odg)).toEqual(expect.arrayContaining(['Demande', 'Mise en service']));
+  }, 300_000);
+
+  it.each(LIBVISIO_SAMPLES)('$file ($version, fichier d’essai de libvisio, MPL 2.0, R-44) : importé comme pièce, texte lu par LibreOffice Draw puis le lecteur .odg (formats:vsdx:preview)', async (sample) => {
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(TIERS_DIR, sample.file), title: sample.file });
+    const preview = await app.call('documents.previewFile', { documentId: d.item.id });
+    expect(preview.fileName).toMatch(/\.vsd$/u);
+    expect(preview.paragraphs).toEqual(expect.arrayContaining([...sample.text]));
+    // Fichier d'origine intact (copie isolée pour la conversion).
+    expect(sha256(readFileSync(d.versions[0]!.absolutePath))).toBe(sha256(readFileSync(join(TIERS_DIR, sample.file))));
+  }, 300_000);
+
+  it('aperçu par conversion : dossiers temporaires créés dans le TMPDIR de l’essai, tous supprimés après la lecture (MC20-L-6, MC23-L-4)', async () => {
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(TIERS_DIR, LIBVISIO_SAMPLES[0].file), title: 'Temporaire' });
+    const { result, tmp, created } = await withPrivateTmp(dir, () => app.call('documents.previewFile', { documentId: d.item.id }));
+    expect(result.paragraphs.length).toBeGreaterThan(0);
+    expect(created.some((n) => n.startsWith('project-os-piece-'))).toBe(true);
+    expect(readdirSync(tmp)).toEqual([]);
   }, 300_000);
 
   it('graphe des dépendances écrit en .vsdx par Project OS (écrivain pur, L-13) : ouvert par LibreOffice Draw sous Linux, PDF et .odg, textes et liens retrouvés', () => {

@@ -2,12 +2,12 @@
 
 Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `6e3e7a9`) |
 |---|---|
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Export du graphe des dépendances en `.vsdx` (onglet « Dépendances » d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; **limite** (MC20-K-2) : l’onglet montre encore le statut du projet illisible et un bouton qui mène au refus ; Windows non vérifié |
+| Export du graphe des dépendances en `.vsdx` (onglet « Dépendances » d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément ou son projet, même par une permission sur tout l’espace, le met en clair) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué n’est transmis ni avec le statut de son projet ni comme « supprimé » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, ni projet, statut, type, état, dates ou « supprimé » ; Windows non vérifié |
 
 ## Indicateurs
 

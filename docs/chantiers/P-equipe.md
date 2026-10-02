@@ -165,7 +165,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    effacement automatique au délai rendu), effacement par `shell.clearCopiedSecret` à la fermeture de la fenêtre du
    jeton, seulement s'il s'y trouve encore ; `UNSUPPORTED` (hors Electron) : message « copiez au clavier » ;
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
-   réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1).
+   réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
+   `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -325,3 +326,56 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   (vitest 212 fichiers réussis, 1 ignoré ; 2 352 tests réussis, 30 ignorés) ; `npm run test:e2e` terminé à 17:00Z :
   95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:00Z : 0 bloquant.
   **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T18:50Z : **LIV-20261001-1835-P reçu** (déclencheur à 18:33:57Z) ; assemblage `5a1d5a5` fusionné (avance
+  rapide, 18:34Z). **Fait** : MC21-P-1 — déroulé copie / fermeture déplacé dans `TokenCopyFlow` (`copy-messages.ts`,
+  sans React, shell injecté) ; l'écran n'appelle plus que `copyFlow.copy` et `copyFlow.close` ; 4 tests avec un shell
+  simulé (copie réussie puis en échec → effacement appelé ; aucune copie réussie → pas d'appel ; remise à zéro ;
+  `UNSUPPORTED` et échec de l'effacement).
+  **Vérifié** (`HOME`, `XDG_*`, `npm_config_cache` redirigés) : les trois mutations de la revue transposées au déroulé
+  (effacement toujours demandé ; suivi remis à zéro sur un échec ; pas de remise à zéro à la fermeture) détectées
+  (2, 1 et 1 tests en échec), fichier restauré ; `npm run test:e2e` terminé à 18:45Z : 95 réussis, 1 ignoré (dont
+  `team-setup.spec.ts`) ; `npm run check` : un premier passage (18:39Z) a échoué sur
+  `tests/unit/formats-conversion.test.ts` (« entrée introuvable : aucun dossier temporaire laissé », attendu 1, reçu 0 ;
+  fichier hors de P, cause non établie, peut-être un autre test qui crée un dossier temporaire en même temps), réussi
+  seul ensuite ; second passage complet terminé à 18:49Z : vert (vitest 213 fichiers réussis, 1 ignoré ; 2 362 tests
+  réussis, 30 ignorés) ; `check-overlaps --chantier P` à 18:50Z : 0 bloquant.
+  **Pour la coordination** (information, hors de P) : échec intermittent observé une fois de
+  `formats-conversion.test.ts` sous `npm run check`, non reproduit. **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T20:26Z : **LIV-20261001-2015-P reçu** (déclencheur à 20:15:20Z) ; assemblage `7d2622cb` fusionné (avance
+  rapide, 20:15Z). **Fait** : MC23-P-1 — l'e2e fait échouer une seconde copie dans l'application réelle (écriture du
+  presse-papiers du processus principal refusée une fois par `app.evaluate` ; le module de la coordination garde la
+  référence à l'objet `clipboard` d'Electron et appelle `writeText` à chaque copie), vérifie « Copie impossible », le
+  premier jeton encore dans le presse-papiers, puis, après la fermeture, presse-papiers et sélection vides et la note
+  « effacé ». MC23-P-2 : transmis à L par la coordination.
+  **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) : mutation exacte de la revue (PC1 :
+  `const note = copy?.ok ? await copyFlow.close() : null;`) détectée par l'e2e (ligne 212, note « effacé » absente),
+  fichier restauré ; `npm run check` terminé à 20:20Z : vert (vitest 215 fichiers réussis, 1 ignoré ; 2 370 tests
+  réussis, 34 ignorés) ; `npm run test:e2e` terminé à 20:26Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à
+  20:26Z : 0 bloquant. **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T21:39Z : **LIV-20261001-2130-P reçu** (déclencheur à 21:30:11Z) ; assemblage `c194e8b1` fusionné (avance
+  rapide, 21:30Z). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache`
+  redirigés) : `npm run check` terminé à 21:34Z : vert (2 373 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à
+  21:39Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 21:39Z : 0 bloquant. Disponible.
+  **Reste** : recette Windows (coffre disponible : champ de l'étape 5, enregistrement du jeton, inscription).
+- 2026-10-01T22:32Z : **LIV-20261001-2225-P reçu** (déclencheur à 22:23:23Z) ; assemblage `2ffbfbfc` fusionné (avance
+  rapide, 22:23Z). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache`
+  redirigés) : `npm run check` terminé à 22:27Z : vert (2 393 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à
+  22:32Z : 95 réussis, 1 ignoré ; `check-overlaps --chantier P` à 22:32Z : 0 bloquant. Disponible.
+  **Reste** : recette Windows (coffre disponible).
+- 2026-10-01T23:57Z : **LIV-20261001-2355-P reçu** (lu à 23:57Z ; déclencheur à 23:57:04Z) ; assemblage `149bafb7` fusionné
+  (avance rapide). Aucune relance ; MC26-P-1 (chronologie) noté : l'heure de réception est désormais celle de la lecture.
+  Aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) : `npm run check`
+  terminé le 2026-10-02 à 00:01Z : vert (2 421 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 00:07Z :
+  96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 00:07Z : 0 bloquant. Disponible.
+  **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T01:21Z : **LIV-20261002-0119-P reçu** (lu à 01:21Z ; déclencheur à 01:21:19Z) ; assemblage `b4ddbcc8` fusionné
+  (avance rapide). Aucune relance ; MC27-P-1 noté (`verify` passé en deux commandes, `check` puis `test:e2e`, même
+  enchaînement que `package.json`). Aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés) : `npm run check` terminé à 01:25Z : vert (2 421 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 01:31Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 01:31Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T02:19Z : **LIV-20261002-0217-P reçu** (lu à 02:19Z ; déclencheur à 02:19:13Z) ; assemblage `6e3e7a9b` fusionné
+  (avance rapide). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés) : `npm run check` terminé à 02:23Z : vert (2 422 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 02:29Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 02:29Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows (coffre disponible).

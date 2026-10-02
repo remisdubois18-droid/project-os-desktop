@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `6e3e7a9`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -36,6 +36,8 @@ Ensuite :
   **Attribuer**.
 
 **Choisir mon compte** puis **Utiliser ce compte** change le compte courant, affiché dans le cadre de l’application.
+Depuis le moment C MC26 (`STATUS.md`, UC-36), la liste des projets de la barre latérale est relue au changement de
+compte ou de droits ; après **Quitter ce compte**, elle se vide.
 
 ## Refus et aperçu des permissions
 
@@ -83,7 +85,7 @@ Section **Mise en place de l’équipe** : un assistant en étapes.
 2. Ouvrir **Membres et rôles** pour passer en espace d’équipe et créer les comptes.
 3. Enregistrer l’**adresse du point** (HTTPS exigé hors de ce poste) ; un lien mène à **Point sur ce poste**.
 4. Émettre le **jeton de chaque compte** (affiché une seule fois ; bouton **Copier le jeton** : le jeton est effacé du
-   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
+   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore ; copié au clavier (Ctrl+C), il n’est pas effacé par l’application), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
    copié, le jeton passe par le presse-papiers du système : son historique peut le garder, et sa synchronisation entre
    appareils, si elle est activée, l’envoyer hors de ce poste.
 
@@ -109,6 +111,8 @@ opérations sont refusées tant que vous n’avez pas choisi votre compte dans *
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée seulement sur serveur simulé. Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
+point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
+méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
 
 ![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)
