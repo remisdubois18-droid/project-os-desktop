@@ -32,6 +32,7 @@ import type {
   SyncChoices,
 } from '../contracts/api/connectors';
 import { CONNECTOR_MAX_ROWS, type ConnectorValueChoice } from '../contracts/api/connectors';
+import { formatCount } from '../imports/csv';
 import type { ImportWarningCode } from '../contracts/api/imports';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
@@ -44,8 +45,8 @@ import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
 import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
-/** Nombre lisible dans un message (« 5 000 », « 99 999 ») : même écriture que la lecture commune (MC17-EC58-6, MC18-M-2). */
-export const countText = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+/** Nombre lisible dans un message (« 5 000 », « 99 999 ») : l'aide commune de la lecture (`formatCount`, MC17-EC58-6, MC18-M-2, MC19-M-10). */
+export const countText = formatCount;
 
 /** Dernier état synchronisé d'un objet relié à une ligne du fichier. */
 export interface SheetLink {
