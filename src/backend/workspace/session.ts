@@ -3,7 +3,8 @@
  * et notifications de changement. Tous les services d'écriture passent par `tx()` et `record()`
  * afin que chaque modification et son événement d'historique soient atomiques.
  *
- * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu ; les services
+ * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu (l'historique
+ * peut nommer un auteur distinct que le rejeu porte, EC-56 : les droits restent ceux du compte auteur) ; les services
  * qui créent une entité répliquée prennent son identifiant par `newEntityId()` (imposé au rejeu) ; chaque transaction
  * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction ; une écriture faite au
  * nom d'une opération de service passe par la décision d'accès (`authorizeServiceWrite`).
@@ -127,6 +128,15 @@ export class WorkspaceSession {
   /** Change le compte actif du poste (jamais l'auteur d'un rejeu en cours). */
   set actor(actor: Actor) {
     this.baseActor = actor;
+  }
+
+  /**
+   * Auteur inscrit à l'historique (`record()`) : pendant un rejeu, l'auteur distinct qu'il porte (EC-56,
+   * `ReplayRequest.actorId`) ou, à défaut, le compte auteur ; sinon `actor`. Les droits restent décidés pour `actor`.
+   */
+  private get historyActor(): Actor {
+    const op = currentCall()?.operation;
+    return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : this.baseActor;
   }
 
   /** Appel en cours, vu par les modules. */
@@ -278,17 +288,18 @@ export class WorkspaceSession {
     }
   }
 
-  /** Ajoute un événement d'historique (doit être appelé dans `tx`). */
+  /** Ajoute un événement d'historique (doit être appelé dans `tx`), au nom de `historyActor` (EC-56). */
   record(input: RecordInput): { id: string; seq: number } {
     if (!this.db.inTransaction) throw new Error('record() doit être appelé dans une transaction.');
     const id = newId();
+    const author = this.historyActor;
     const r = this.db.run(
       `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.recordedAs?.at ?? this.now(),
-      input.recordedAs ? input.recordedAs.actorId : this.actor.id,
-      input.recordedAs?.actorName ?? this.actor.name,
+      input.recordedAs ? input.recordedAs.actorId : author.id,
+      input.recordedAs?.actorName ?? author.name,
       input.projectId,
       input.entityKind,
       input.entityId,
