@@ -2,8 +2,8 @@
 # Certificat autosigné du point de synchronisation (chantier O, UC-42, lot C6) : aucun achat (R-24).
 # Usage : ./generer-certificat.sh <nom DNS ou adresse IP du point> [dossier de sortie]
 # Produit point.crt et point.key (clé non chiffrée, droits 600) et affiche l'empreinte SHA-256 du certificat.
-# L'épinglage de l'empreinte par les postes n'est pas encore livré (chantier K) : voir
-# docs/exploitation/POINT_SYNCHRONISATION.md, §6 (limite et contournement constatés). Exige OpenSSL >= 1.1.1.
+# L'épinglage de l'empreinte par les postes est livré par le chantier K (API) ; sa saisie dans l'application est à venir :
+# voir docs/exploitation/POINT_SYNCHRONISATION.md, §6. Exige OpenSSL >= 1.1.1.
 set -eu
 NOM="${1:?Indiquez le nom DNS ou l'adresse IP par lesquels les postes joindront le point.}"
 SORTIE="${2:-.}"
@@ -22,4 +22,4 @@ EMPREINTE=$(openssl x509 -in "$SORTIE/point.crt" -noout -fingerprint -sha256 | s
 echo "Certificat : $SORTIE/point.crt (valable 825 jours)"
 echo "Clé        : $SORTIE/point.key (à protéger)"
 echo "Empreinte SHA-256 : $EMPREINTE"
-echo "L'épinglage de cette empreinte par les postes n'est pas encore livré : voir docs/exploitation/POINT_SYNCHRONISATION.md, §6."
+echo "Empreinte à épingler sur chaque poste (épinglage disponible par l'API ; saisie dans l'application à venir) : voir docs/exploitation/POINT_SYNCHRONISATION.md, §6."
