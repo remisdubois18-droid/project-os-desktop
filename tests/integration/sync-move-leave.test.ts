@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { PosError } from '../../src/core/contracts/errors';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -158,5 +159,76 @@ describe('P-9 : rejoindre sans coffre', () => {
     });
     expect(b.currentSession?.info.directory).toBe(dir);
     expect((await b.call('sync.node')).state).not.toBe('registered');
+  });
+});
+
+/** Coffre en mémoire qui peut devenir illisible (trousseau changé : lecture `INTERNAL`). */
+class FlakySecrets extends MemorySecretStore {
+  unreadable = false;
+  override get(key: string): string | null {
+    if (this.unreadable) throw new PosError('INTERNAL', 'Secret illisible sur ce poste : saisissez-le de nouveau.');
+    return super.get(key);
+  }
+}
+
+describe('MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible', () => {
+  it('message exact : nœud non lu, non détaché au point ; le point le garde ; motif de l’opération gardée juste', async () => {
+    const s = await setup();
+    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    const vault = new FlakySecrets();
+    const b = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b.call('sync.join', { url: s.first.url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    const node = (await b.call('sync.node')).node!;
+    await b.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Écrite inscrite, non envoyée' });
+    // Poste rouvert avec un coffre devenu illisible (trousseau changé) : le nœud n'est pas lu.
+    b.dispose();
+    vault.unreadable = true;
+    const b2 = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b2.call('workspace.open', { directory: join(root, 'espaces', 'B') });
+    await b2.call('access.selectAccount', { accountId: s.camille.id });
+    expect((await b2.call('sync.node')).state).toBe('unreadable');
+    const out = await b2.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte/);
+    expect(out.message).not.toMatch(/aucun nœud à détacher|nœud détaché au point/);
+    expect(pointNodes().map((n) => n.node)).toContain(node);
+    const journal = await b2.call('sync.journal');
+    expect(journal.entries).toEqual([expect.objectContaining({ state: 'local', reason: 'not-registered', reasonLabel: 'poste non inscrit au point (à l’écriture, ou sorti de l’équipe avant l’envoi)' })]);
+  });
+});
+
+describe('MC30-K-4 : droits de l’écran et refus de l’API pour `sync.movePoint` et `sync.leave`', () => {
+  it('lecture seule, droits sur un projet seulement, capacité nommée, administrateur : décision de l’écran et code de l’API', async () => {
+    const s = await setup();
+    const other = await point('Autre-point', join(root, 'autre-point'), s.archive);
+    const account = async (name: string, permissions: { grant: object; scope: object }[]) => {
+      const acc = await s.a.call('access.createAccount', { name });
+      const role = await s.a.call('access.createRole', { name: `Rôle ${name}`, permissions: permissions as never });
+      await s.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
+      return acc;
+    };
+    const lou = await account('Lou', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }]);
+    const noe = await account('Noé', [{ grant: { kind: 'all' }, scope: { kind: 'project', projectId: s.alpha } }]);
+    const sam = await account('Sam', [{ grant: { kind: 'capability', method: 'sync.movePoint' }, scope: { kind: 'workspace' } }]);
+    const decisions = async (accountId: string) => {
+      await s.a.call('access.selectAccount', { accountId });
+      const caps = (await s.a.call('access.myPermissions', {})).capabilities;
+      return ['sync.movePoint', 'sync.leave'].map((m) => caps.find((c) => c.method === m)!.decision);
+    };
+    const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: PosError) => e.code);
+    expect(await decisions(lou.id)).toEqual(['denied', 'denied']);
+    expect(await code(s.a.call('sync.movePoint', { url: other.url }))).toBe('FORBIDDEN');
+    expect(await code(s.a.call('sync.leave', { confirm: true }))).toBe('FORBIDDEN');
+    expect(await decisions(noe.id)).toEqual(['partial', 'partial']);
+    await expect(s.a.call('sync.movePoint', { url: other.url })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Alpha/) });
+    expect(await code(s.a.call('sync.leave', { confirm: true }))).toBe('FORBIDDEN');
+    expect(await decisions(sam.id)).toEqual(['granted', 'denied']);
+    // La garde passe : refus suivant, celui de l'identité (autre point).
+    expect(await code(s.a.call('sync.movePoint', { url: other.url }))).toBe('VALIDATION');
+    expect(await code(s.a.call('sync.leave', { confirm: true }))).toBe('FORBIDDEN');
+    expect(await decisions(s.camille.id)).toEqual(['granted', 'granted']);
+    expect((await s.a.call('sync.status')).point!.url).toBe(s.first.url);
+    expect(await code(s.a.call('sync.movePoint', { url: other.url }))).toBe('VALIDATION');
+    expect(await code(s.a.call('sync.leave', { confirm: true }))).toBe('ok');
   });
 });

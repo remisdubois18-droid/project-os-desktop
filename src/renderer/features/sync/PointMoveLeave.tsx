@@ -4,7 +4,7 @@
  * n'est utilisable qu'avec le droit exigé par l'API (`sync.movePoint`, `sync.leave`, lus dans l'aperçu des permissions
  * du compte courant) ; sinon un refus explicite. L'API garde toujours la même règle.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { SyncHostingProfile, SyncStatus } from '../../../core/contracts/api/sync';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -30,12 +30,23 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [leaveError, setLeaveError] = useState<ApiError | null>(null);
   const [left, setLeft] = useState<{ message: string; status: SyncStatus } | null>(null);
+  const leftRef = useRef<HTMLDivElement>(null);
+  // Revue MC30-K-5 : après la sortie, le bouton d'ouverture disparaît ; le focus va au résultat.
+  useEffect(() => {
+    if (left) leftRef.current?.focus();
+  }, [left]);
 
   /** Droit du compte courant pour une méthode (aperçu des permissions, toujours permis). */
   const right = (method: 'sync.movePoint' | 'sync.leave') => {
     const c = rights.data?.capabilities.find((x) => x.method === method);
     return { allowed: c?.decision === 'always' || c?.decision === 'granted', label: c?.label ?? method };
   };
+  /** Aperçu des permissions en cours de lecture ou illisible : dit, jamais une section muette (MC30-K-5). */
+  const rightsState = rights.error ? (
+    <ErrorBanner error={rights.error} title="Permissions de ce compte illisibles : action indisponible" />
+  ) : (
+    <p className="small muted">Lecture des permissions de ce compte…</p>
+  );
   const refusal = (label: string) => (
     <p className="banner banner-info" role="note">
       Réservé aux comptes qui ont la permission « {label} » : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe.
@@ -81,7 +92,9 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
       {status.point && (
         <section className="card" aria-label="Point déménagé">
           <h2>Point déménagé à une nouvelle adresse</h2>
-          {!rights.data ? null : !moveRight.allowed ? (
+          {!rights.data ? (
+            rightsState
+          ) : !moveRight.allowed ? (
             refusal(moveRight.label)
           ) : (
             <>
@@ -109,12 +122,22 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
               <Button disabled={busy || !url.trim()} onClick={move}>
                 Suivre le point à cette adresse
               </Button>
+              <p className="small muted" role="status" data-testid="sync-move-progress">
+                {busy && !confirming ? 'Vérification de l’adresse… (lecture de l’identité du point, jusqu’à 10 s)' : ''}
+              </p>
               <ErrorBanner error={moveError} title="Déménagement refusé" />
-              {moved && (
-                <p className="banner banner-info" role="status" data-testid="sync-move-result">
-                  {moved}
+              {moveError && /identité différente/.test(moveError.message) && (
+                <p className="small" data-testid="sync-move-join-hint">
+                  Pour rejoindre ce point : assistant « Rejoindre une équipe » (section « Mise en place de l’équipe », ou accueil sans espace ouvert).
                 </p>
               )}
+              <div role="status">
+                {moved && (
+                  <p className="banner banner-info" data-testid="sync-move-result">
+                    {moved}
+                  </p>
+                )}
+              </div>
             </>
           )}
         </section>
@@ -122,15 +145,20 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
       {(status.point || left) && (
         <section className="card" aria-label="Sortie de ce poste">
           <h2>Sortie de ce poste de l’équipe</h2>
-          {left ? (
-            <div className="banner banner-info" role="status" data-testid="sync-leave-result">
-              <p>{left.message}</p>
+          <div role="status">
+            {left && (
+              <div className="banner banner-info" data-testid="sync-leave-result" tabIndex={-1} ref={leftRef}>
+                <p>{left.message}</p>
               <p className="small">
                 État de ce poste : {nodeLabel(left.status.node.state)} ; {left.status.point ? `adresse ${left.status.point.url}` : 'aucune adresse de point'}. Les
                 opérations non envoyées restent au journal ci-dessous. Retour au mode individuel possible dans « Membres et rôles ».
-              </p>
-            </div>
-          ) : !rights.data ? null : !leaveRight.allowed ? (
+                </p>
+              </div>
+            )}
+          </div>
+          {left ? null : !rights.data ? (
+            rightsState
+          ) : !leaveRight.allowed ? (
             refusal(leaveRight.label)
           ) : (
             <>
