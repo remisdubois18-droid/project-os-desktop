@@ -467,6 +467,18 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     expect(copies(b).find((x) => x.share_id === s1)).toMatchObject({ state: 'masked', notice: NOTICES.masked, content: expect.anything() });
   });
 
+  it('contenu servi altéré (empreinte ou taille différente) : jamais gardé, copie toujours en attente', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
+    db.prepare('UPDATE contents SET data = ? WHERE sha256 = ?').run(new TextEncoder().encode('Contenu partagé de tesT'), KEY);
+    db.close();
+    await b.call('sync.syncNow');
+    expect(await svcOf(b).receiveContents()).toMatchObject({ received: 0 });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'pending', content: null })]);
+  });
+
   it('sortie de l’équipe (chemin (3)) : copies reçues retirées, dit dans le message', async () => {
     const w = await world();
     const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
