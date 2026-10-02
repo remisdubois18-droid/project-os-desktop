@@ -207,6 +207,11 @@ export const pushResponseSchema = z.strictObject({
 export const pullResponseSchema = z.strictObject({
   ops: z.array(syncOperationSchema.extend({ seq: z.number().int(), refs: refsSchema })).max(1000),
   last: z.number().int(),
+  /**
+   * Compte du jeton employé (ajout, revue MC32-K-3) : le poste confirme le titulaire de son jeton sans nouveau nœud,
+   * seulement si ce compte est celui de l'inscription de son nœud.
+   */
+  accountId: id.optional(),
 });
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 

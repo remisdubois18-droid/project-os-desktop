@@ -3,7 +3,7 @@
  * poste n'a pas pu appliquer au rejeu reçu est consignée `failed` ; la ligne manque durablement ici. Jamais ignorée :
  * avertissement en tête du journal, avec chaque opération et son motif. Rien n'est corrigé ni renvoyé automatiquement.
  */
-import type { SyncReceivedFailure } from '../../../core/contracts/api/sync';
+import type { SyncNode, SyncReceivedFailure } from '../../../core/contracts/api/sync';
 
 export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }) {
   if (failed.length === 0) return null;
@@ -19,5 +19,20 @@ export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Titulaire du jeton non confirmé (revue MC32-K-3) : poste inscrit, nouveau jeton pas encore confirmé par le point. La
+ * file de ce poste n'est pas exécutée ; la synchronisation suivante confirme le titulaire s'il est le compte de
+ * l'inscription, sinon une réinscription est nécessaire.
+ */
+export function HolderNotice({ node }: { node: SyncNode }) {
+  if (node.state !== 'registered' || node.tokenAccountId) return null;
+  return (
+    <p className="small" role="note">
+      Titulaire du jeton non confirmé par le point : la file de ce poste n’est pas exécutée. Synchronisez : le point le confirme si le jeton est celui du
+      compte qui a inscrit ce poste ; sinon, réinscription nécessaire pour exécuter la file.
+    </p>
   );
 }
