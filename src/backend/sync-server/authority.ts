@@ -19,12 +19,13 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, isStationEvent, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
+import { contentReferenced, goneCode, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { restoreWithoutStationData } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -101,6 +102,9 @@ export class PointAuthority implements SyncAuthority {
       writeFileSync(idPath, JSON.stringify({ pointId: this.pointId }), { mode: 0o600 });
     }
     setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
+    // Balayage limité au démarrage (§9.1 point 3) : contenus d'un partage arrêté ou purgé que plus rien ne désigne
+    // (point arrêté entre le rejeu et le retrait, ou magasin repris d'une sauvegarde plus ancienne).
+    this.sweepContents();
   }
 
   /** Une opération à la fois (rejeu, état initial, émission de jeton) : ordre total du point. */
@@ -294,6 +298,11 @@ export class PointAuthority implements SyncAuthority {
             conflict ? JSON.stringify(conflict) : null,
           );
           row = this.logRow(op.id)!;
+        }
+        // Arrêt ou purge d'un partage appliqué (§9.1 point 3) : contenu retiré du point si plus rien ne le désigne.
+        if (row.status === 'applied') {
+          const key = shareKeyOfStopOrPurge(this.db, this.app.modules, op.method, params);
+          if (key) this.removeIfUnreferenced(key);
         }
         // Une transaction validée puis un refus à la fin (rejeu divergent) : l'objet existe au point, l'opération est
         // distribuée ; le refus reste lisible dans le journal du point.
@@ -597,16 +606,50 @@ export class PointAuthority implements SyncAuthority {
         if (ContentStore.digest(bytes) !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
         return { status: 200, json: { ...this.contents.put(sha256, projectId, account.accountId, bytes) } };
       }
-      const projects = projectId ? this.contents.projectsOf(sha256).filter((p) => p === projectId) : this.contents.projectsOf(sha256);
-      if (!projects.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
-      const readable = projects.find((p) => access.accountReadsProject(account.accountId, p));
-      // Aucun projet du contenu lisible : même réponse qu'un contenu inconnu, son existence n'est pas révélée (MC11-K-6).
-      if (!readable) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
-      const stored = this.contents.get(sha256, readable)!;
-      if (method === 'HEAD') return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': readable } };
-      this.contents.recordDelivery(sha256, readable, account.accountId);
-      return { status: 200, bytes: Buffer.from(stored.data), headers: { 'x-pos-project': readable } };
+      // Projets candidats : ceux du magasin et ceux des lignes de partage (un contenu retiré n'est plus au magasin).
+      const modules = this.app.modules;
+      const all = [...new Set([...this.contents.projectsOf(sha256), ...sharedProjectsOf(this.db, modules, sha256)])];
+      const candidates = projectId ? all.filter((p) => p === projectId) : all;
+      // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` (existence non révélée).
+      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));
+      if (!readable.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+      const served = readable.find((p) => this.contents.get(sha256, p) && !goneCode(this.db, modules, { sha256, projectId: p }));
+      if (!served) {
+        // Retrait d'après la ligne de partage, seulement si aucune ligne `active` ni aucun fichier géré ne désigne le couple.
+        for (const p of readable) {
+          const gone = goneCode(this.db, modules, { sha256, projectId: p });
+          if (gone) return reply(CONTENT_GONE_STATUS, gone, gone === 'share_stopped' ? 'Partage arrêté : contenu retiré du point.' : 'Partage purgé : contenu retiré du point.');
+        }
+        return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+      }
+      const stored = this.contents.get(sha256, served)!;
+      if (method === 'HEAD') {
+        // Nombre de remises (K-14) : pour le déposant ou un administrateur de l'espace seulement.
+        const sees = this.contents.depositor(sha256, served) === account.accountId || access.accountManagesWorkspace(account.accountId);
+        return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': served, ...(sees ? { [POS_DELIVERIES_HEADER]: String(this.contents.deliveries(sha256, served)) } : {}) } };
+      }
+      this.contents.recordDelivery(sha256, served, account.accountId);
+      return { status: 200, bytes: Buffer.from(stored.data), headers: { 'x-pos-project': served } };
     });
+  }
+
+  /**
+   * Retrait au point par compte des références (§9.1 point 3) : couple retiré du magasin si plus rien ne le désigne.
+   * Appelé après le rejeu appliqué d'une méthode `stop` ou `purge` déclarée, et par le balayage.
+   */
+  private removeIfUnreferenced(key: ContentKey): boolean {
+    if (contentReferenced(this.db, this.app.modules, key)) return false;
+    return this.contents.remove(key.sha256, key.projectId);
+  }
+
+  /**
+   * Balayage limité (§9.1 point 3) : seuls les couples désignés par une ligne de partage non active, et que plus rien ne
+   * référence, sont retirés ; un contenu que rien ne déclare n'est jamais touché. Rend le nombre de couples retirés.
+   */
+  sweepContents(): number {
+    let n = 0;
+    for (const key of sweepCandidates(this.db, this.app.modules)) if (this.contents.remove(key.sha256, key.projectId)) n += 1;
+    return n;
   }
 
   /**

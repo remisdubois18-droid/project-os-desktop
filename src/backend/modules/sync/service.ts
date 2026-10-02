@@ -35,6 +35,7 @@ import {
   CONTENT_ROUTE_PREFIX,
   CONTENT_GONE_STATUS,
   POS_DELIVERIES_HEADER,
+  POS_REASON_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
@@ -1495,9 +1496,15 @@ export class SyncService {
     const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
     if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
     // Refus du jeton (revue MC31-K14C-4) : jamais lu comme « absent » (un nouveau dépôt n'est fondé que sur `present`) ;
-    // un `HEAD` n'a pas de corps : message propre, précisé plus tard par `x-pos-error` / `x-pos-reason`.
+    // un `HEAD` n'a pas de corps : motif lu dans l'en-tête `x-pos-reason`.
     if (res.status === 401 || res.status === 403) {
-      throw new PosError('FORBIDDEN', 'Le point refuse le jeton de ce poste (jeton révoqué, compte désactivé ou jeton d’un autre point) : remises inconnues, rien n’est déposé de nouveau.');
+      const why =
+        res.headers.get(POS_REASON_HEADER) === 'account_disabled'
+          ? 'compte désactivé au point'
+          : res.headers.get(POS_REASON_HEADER) === 'token_refused'
+            ? 'jeton révoqué ou jeton d’un autre point'
+            : 'jeton révoqué, compte désactivé ou jeton d’un autre point';
+      throw new PosError('FORBIDDEN', `Le point refuse le jeton de ce poste (${why}) : remises inconnues, rien n’est déposé de nouveau.`);
     }
     if (res.status !== 200) throw this.pointError(res.status, res.body);
     const n = Number(res.headers.get(POS_DELIVERIES_HEADER));
