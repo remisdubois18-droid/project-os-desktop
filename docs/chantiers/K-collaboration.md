@@ -3402,3 +3402,5 @@ des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée d
 - Vérifications de la poussée (sur `f48f006`) : `check-overlaps --chantier K` (03:11:04Z) : sortie 2, 0 bloquant,
   « vérification incomplète » ; `npm run verify`, environnement redirigé (03:11:08Z → 03:19:53Z) : **exit 0** ; vitest
   222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T09:39Z — LIV-20261002-0940-K reçu (lu à 09:39Z ; écrans C7 (d) changement de point et C7 (e) sortie d’un poste attribués à K, choix R-42 de la coordination ; assemblage fusionné)
