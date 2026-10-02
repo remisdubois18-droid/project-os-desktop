@@ -384,3 +384,17 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `npm_config_cache` redirigés) : `npm run check` terminé à 03:15Z : vert (2 422 tests réussis, 34 ignorés) ;
   `npm run test:e2e` terminé à 03:21Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 03:21Z : 0 bloquant.
   Disponible. **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T13:52Z : **LIV-20261002-1400-P reçu** (lu à 13:52Z ; déclencheur à 13:51:38Z) ; assemblage `7bf287d` et plus
+  récent fusionné (version 0.8.0). **Fait** (§4.2 de l'audit de recette Windows) : `team-setup.spec.ts` lit l'état du
+  coffre rendu par l'application (étape 5, `sync.status`) et en fait dépendre ses attentes, strictes dans les deux cas :
+  coffre indisponible → texte exact de l'état (jeton et inscription impossibles), champ « Jeton du compte de ce poste »
+  désactivé, après « Rejoindre » depuis l'accueil la notification exacte « … mais ce poste n'est pas inscrit … » ; coffre
+  disponible → texte exact « aucun jeton sur ce poste / poste non inscrit au point », champ actif, après « Rejoindre »
+  l'écran « Point de synchronisation » affiche « poste inscrit » et aucune notification « Rejoindre une équipe ».
+  Aucune autre attente des parcours de P ne suppose un coffre absent. Libellés « Mise en place de l'équipe » et
+  « Rejoindre une équipe depuis ce poste » **inchangés** (parcours J et K de la recette).
+  **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) : e2e `team-setup.spec.ts` réussi (branche
+  « coffre indisponible ») ; `npm run check` terminé à 13:57Z : vert (2 525 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 14:03Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 14:03Z : 0 bloquant.
+  **Limite** : la branche « coffre disponible » n'est pas exercée dans le conteneur ; elle est à prouver à la recette
+  Windows. **Reste** : recette Windows.
