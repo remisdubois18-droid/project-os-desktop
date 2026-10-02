@@ -187,6 +187,33 @@ export const syncMigrations: Migration[] = [
       db.exec('ALTER TABLE sync_point ADD COLUMN certificate_sha256 TEXT');
     },
   },
+  {
+    id: 'sync.0010_shared_contents',
+    description: 'Contenus partagés côté poste (lot K-14) : état du dépôt des contenus publiés, première attente d’une copie, dernier essai et dernier refus d’un élément de file — tenus par K hors des tables des modules',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_content_deposits (
+          share_id TEXT PRIMARY KEY,
+          state TEXT NOT NULL,
+          error TEXT,
+          tried_at TEXT NOT NULL
+        );
+        CREATE TABLE sync_content_copies (
+          share_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          first_seen_at TEXT NOT NULL,
+          PRIMARY KEY (share_id, account_id)
+        );
+        CREATE TABLE sync_outbox_attempts (
+          element_id TEXT PRIMARY KEY,
+          method TEXT NOT NULL,
+          tried_at TEXT NOT NULL,
+          outcome TEXT NOT NULL,
+          error TEXT
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -213,7 +240,14 @@ const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string> {
   const serviceOf = (session: WorkspaceSession) =>
-    session.service('sync', (s) => new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules));
+    session.service(
+      'sync',
+      (s) =>
+        new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules, (method, params) =>
+          // Exécuteur de la file (K14-8) : appel de premier niveau, capté, hors de l'opération en cours.
+          s.outsideOperation(() => ctx.app.call(method as never, params as never)),
+        ),
+    );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
@@ -491,7 +525,19 @@ export const syncModule: BackendModule = {
    * poste, D3-2).
    */
   replication: {
-    stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_received_entities', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'],
+    stationTables: [
+      'sync_point',
+      'sync_ops',
+      'sync_received',
+      'sync_received_entities',
+      'sync_state',
+      'sync_authority_log',
+      'sync_divergences',
+      'sync_conflicts',
+      'sync_content_deposits',
+      'sync_content_copies',
+      'sync_outbox_attempts',
+    ],
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],
   },

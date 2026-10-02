@@ -22,6 +22,8 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { ContentStore, CONTENT_STORE_VERSION } from '../../src/backend/sync-server/contents';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import type { SyncService } from '../../src/backend/modules/sync/service';
+import { NOTICES } from '../../src/backend/modules/sync/contents';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -37,6 +39,9 @@ afterEach(async () => {
   for (const a of authorities.splice(0)) a.close();
   env.cleanup();
 });
+
+/** Contenus connus du module de test (empreinte → octets), pour la ligne `published` de l'origine. */
+export const CONTENTS = new Map<string, Uint8Array>();
 
 /** Module de test : partages (table répliquée aux colonnes imposées) et fichiers gérés ; aucune donnée de texte. */
 export const partagesModule: BackendModule = {
@@ -71,7 +76,7 @@ export const partagesModule: BackendModule = {
     return {
       'recordingShares.publish': (p: { projectId: string; contentSha256: string; sizeBytes: number }) => {
         const id = s().newEntityId();
-        s().tx(() =>
+        s().tx(() => {
           s().db.run(
             `INSERT INTO partages_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at) VALUES (?, ?, 'transcript', ?, ?, ?, 'active', ?)`,
             id,
@@ -80,8 +85,20 @@ export const partagesModule: BackendModule = {
             p.contentSha256,
             p.sizeBytes,
             s().now(),
-          ),
-        );
+          );
+          // Ligne `published` à l'origine seulement (comme M, §9.1 point 4), contenu connu du test.
+          if (!s().callInfo().replayed) {
+            s().db.run(
+              `INSERT INTO partages_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state, received_at, notice) VALUES (?, 'published', ?, ?, 'transcript', ?, ?, ?, 'held', NULL, NULL)`,
+              id,
+              s().actor.id,
+              p.projectId,
+              p.contentSha256,
+              p.sizeBytes,
+              CONTENTS.get(p.contentSha256) ?? null,
+            );
+          }
+        });
         return { id };
       },
       'recordingShares.stop': (p: { shareId: string }) => (setState(p.shareId, 'stopped'), null),
@@ -178,11 +195,12 @@ async function world() {
     await a.call(method as never, params as never);
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
   };
-  return { a, p, alpha, camille, lou, tokens, req, stored, publish, act, pointDir };
+  return { a, p, alpha, camille, lou, zoe, tokens, req, stored, publish, act, pointDir, url };
 }
 
 const TEXT = new TextEncoder().encode('Contenu partagé de test');
 const KEY = sha(TEXT);
+CONTENTS.set(KEY, TEXT);
 
 describe('K-14, point : 410 d’après la ligne de partage et retrait par compte des références', () => {
   it('servi tant qu’un partage est actif ; deux partages de la même empreinte : retiré au second arrêt seulement ; 410 et 404', async () => {
@@ -301,5 +319,199 @@ describe('K-14, point : en-têtes et version du magasin', () => {
     db.close();
     expect(() => new ContentStore(w.pointDir)).toThrow(/version plus récente/);
     expect(read()).toBe(CONTENT_STORE_VERSION + 1);
+  });
+});
+
+/* ------------------------------------------------------------------ Côté poste (tranche C) */
+
+const svcOf = (x: BackendApp) =>
+  x.requireSession().service<SyncService>('sync', () => {
+    throw new Error('service sync absent');
+  });
+
+/** Second poste rejoint sous un compte (jeton de ce compte). */
+async function joinAs(w: Awaited<ReturnType<typeof world>>, name: string, token: string, accountId: string): Promise<BackendApp> {
+  const b = app(name);
+  await b.call('sync.join', { url: w.url, profile: 'poste', token, directory: join(env.root, 'espaces', name) });
+  await b.call('access.selectAccount', { accountId });
+  return b;
+}
+
+const copies = (x: BackendApp) =>
+  x.requireSession().db.all<{ share_id: string; account_id: string; state: string; notice: string | null; content: Uint8Array | null }>(
+    "SELECT share_id, account_id, state, notice, content FROM partages_contents WHERE direction = 'received' ORDER BY share_id",
+  );
+
+describe('K-14, poste : dépôt des contenus publiés (partage actif seulement, avant l’envoi)', () => {
+  it('dépôt avant l’envoi de la publication ; partage arrêté : jamais redéposé, même si la ligne `published` reste (MC35-KR-5)', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    // Déposé par la synchronisation (aucun dépôt manuel) et publication acceptée.
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect(w.a.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.publish'")).toEqual({ state: 'applied' });
+    await w.act('recordingShares.stop', { shareId: s1 });
+    expect(w.stored()).toEqual([]);
+    // La ligne `published` est encore là (le module la retire hors rejeu, plus tard) : le cycle suivant ne redépose rien.
+    expect(w.a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM partages_contents WHERE direction = 'published'")).toEqual({ n: 1 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(w.stored()).toEqual([]);
+  });
+
+  it('contenu non déposable : la publication et les opérations suivantes attendent, puis partent ensemble après le dépôt', async () => {
+    const w = await world();
+    const other = new TextEncoder().encode('Contenu absent du poste');
+    const key = sha(other);
+    const { id } = (await w.a.call('recordingShares.publish', {
+      recordingId: 'enregistrement-essai',
+      projectId: w.alpha,
+      kind: 'transcript',
+      version: 1,
+      sizeBytes: other.length,
+      contentSha256: key,
+      coveringScope: 'future',
+      authorizationRef: 'autorisation-essai',
+      authorAccountId: w.camille.id,
+      retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
+    })) as unknown as { id: string };
+    await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Après la publication' });
+    const run = await w.a.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0 });
+    expect(run.message).toMatch(/2 en attente du dépôt du contenu partagé \(dépôt refusé : voir le journal\)/);
+    expect(w.p.requireSession().db.get('SELECT 1 AS x FROM partages_shares WHERE id = ?', id)).toBeUndefined();
+    // Contenu retrouvé sur le poste (écrit par le module) : déposé, puis les deux opérations partent dans l'ordre.
+    w.a.requireSession().db.run("UPDATE partages_contents SET content = ? WHERE share_id = ? AND direction = 'published'", other, id);
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2 });
+    expect(w.stored()).toContain(`${key.slice(0, 6)}:alpha`);
+  });
+
+  it('MC33-K-3 : envois triés par le titulaire du coffre, jamais par `token_account` (archive restaurée)', async () => {
+    const w = await world();
+    w.a.requireSession().db.run("UPDATE sync_state SET value = ? WHERE key = 'token_account'", JSON.stringify({ id: w.lou.id, name: 'Lou' }));
+    await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Écrite par Camille' });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
+  });
+});
+
+describe('K-14, poste : réception et état des copies (`receiveContents`)', () => {
+  it('lecteur : copie reçue, vérifiée ; non-lecteur : aucune ; arrêt : gardée et signalée ; purge : supprimée', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    const c = await joinAs(w, 'C', w.tokens.zoe, (await w.a.call('access.accounts')).find((x) => x.name === 'Zoé')!.id);
+    const s1 = await w.publish(KEY, TEXT.length);
+    for (const x of [b, c]) await x.call('sync.syncNow');
+    expect(await svcOf(b).receiveContents()).toMatchObject({ received: 1, tokenRefused: false });
+    expect(copies(b)).toEqual([{ share_id: s1, account_id: w.lou.id, state: 'held', notice: null, content: expect.anything() }]);
+    expect(Buffer.from(copies(b)[0]!.content!).toString()).toBe('Contenu partagé de test');
+    const denials = () => c.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
+    const before = denials();
+    expect(await svcOf(c).receiveContents()).toMatchObject({ received: 0 });
+    expect(copies(c)).toEqual([]);
+    // Lecture décidée sans refus tracé (projets listés d'abord).
+    expect(denials()).toBe(before);
+    // Arrêt : la ligne répliquée décide d'abord ; copie gardée (contenu compris) et signalée.
+    await w.act('recordingShares.stop', { shareId: s1 });
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'stopped', notice: NOTICES.stopped, content: expect.anything() })]);
+    // Purge : copie supprimée.
+    await w.act('recordingShares.purge', { shareId: s1 });
+    await b.call('sync.syncNow');
+    expect(await svcOf(b).receiveContents()).toMatchObject({ removed: 1 });
+    expect(copies(b)).toEqual([]);
+  });
+
+  it('contenu absent du point : copie détenue gardée et signalée ; copie en attente annoncée après le délai ; jeton refusé : copie masquée', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    const s1 = await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    // Point recréé sans le magasin (chemin (2)) : `404` alors que la ligne est active et que Lou lit le projet.
+    const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
+    db.prepare('DELETE FROM contents').run();
+    db.close();
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toEqual([expect.objectContaining({ share_id: s1, state: 'held', notice: NOTICES.absent, content: expect.anything() })]);
+    // L'origine contrôle sa ligne publiée et dépose de nouveau (chemin (4)) ; la copie redevient normale.
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+
+    // Copie jamais reçue : nouvel essai sans annonce, puis annoncée après le délai.
+    const other = new TextEncoder().encode('Jamais déposé');
+    const s2 = (await w.a.call('recordingShares.publish', {
+      recordingId: 'enregistrement-essai',
+      projectId: w.alpha,
+      kind: 'transcript',
+      version: 1,
+      sizeBytes: other.length,
+      contentSha256: sha(other),
+      coveringScope: 'future',
+      authorizationRef: 'autorisation-essai',
+      authorAccountId: w.camille.id,
+      retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
+    })) as unknown as { id: string };
+    // Publication envoyée sans son contenu (poste ancien, simulé : ligne publiée retirée avant l'envoi).
+    w.a.requireSession().db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", s2.id);
+    await w.a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b).find((x) => x.share_id === s2.id)).toMatchObject({ state: 'pending', notice: null });
+    b.requireSession().db.run('UPDATE sync_content_copies SET first_seen_at = ? WHERE share_id = ?', '2020-01-01T00:00:00.000Z', s2.id);
+    await svcOf(b).receiveContents();
+    expect(copies(b).find((x) => x.share_id === s2.id)).toMatchObject({ state: 'pending', notice: NOTICES.pending });
+
+    // Jeton de Lou révoqué : copie détenue masquée (contenu gardé), arrêt des contrôles du cycle.
+    await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
+    expect(await svcOf(b).receiveContents()).toMatchObject({ tokenRefused: true });
+    expect(copies(b).find((x) => x.share_id === s1)).toMatchObject({ state: 'masked', notice: NOTICES.masked, content: expect.anything() });
+  });
+
+  it('sortie de l’équipe (chemin (3)) : copies reçues retirées, dit dans le message', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toHaveLength(1);
+    // Sortie décidée par un compte qui en a le droit (administratrice choisie sur ce poste).
+    await b.call('access.selectAccount', { accountId: w.camille.id });
+    const r = await b.call('sync.leave', { confirm: true });
+    expect(r.message).toMatch(/1 copie\(s\) de contenus partagés reçue\(s\) retirée\(s\) de ce poste/);
+    expect(copies(b)).toEqual([]);
+    expect(JSON.stringify(b.requireSession().db.all('SELECT * FROM partages_contents'))).not.toContain('Contenu partagé');
+  });
+});
+
+describe('K-14, poste : exécuteur de la file des modules', () => {
+  it('élément du compte choisi et titulaire : exécuté en appel de premier niveau, capté et envoyé ; autre compte, méthode non admise : gardés', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    const db = w.a.requireSession().db;
+    const add = (id: string, method: string, accountId: string) =>
+      db.run('INSERT INTO partages_outbox (id, method, params, created_at, account_id, account_name) VALUES (?, ?, ?, ?, ?, ?)', id, method, JSON.stringify({ shareId: s1 }), new Date().toISOString(), accountId, 'x');
+    add('e1', 'recordingShares.stop', w.camille.id); // hors `outboxMethods`
+    add('e2', 'recordingShares.purge', w.lou.id); // autre compte
+    add('e3', 'recordingShares.purge', w.camille.id);
+    const run = await w.a.call('sync.syncNow');
+    expect(run.message).toMatch(/1 élément\(s\) de file exécuté\(s\)/);
+    const attempts = Object.fromEntries(db.all<{ element_id: string; outcome: string; error: string | null }>('SELECT element_id, outcome, error FROM sync_outbox_attempts').map((r) => [r.element_id, [r.outcome, r.error]]));
+    expect(attempts.e1).toEqual(['kept', expect.stringMatching(/non admise/)]);
+    expect(attempts.e2).toEqual(['kept', expect.stringMatching(/autre compte/)]);
+    expect(attempts.e3).toEqual(['done', null]);
+    // Appel capté (opération du poste) puis envoyé : le partage est purgé au point.
+    expect(db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.purge'")).toBeTruthy();
+    await w.a.call('sync.syncNow');
+    expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'purged' });
+  });
+
+  it('titulaire non confirmé (nouveau jeton d’un autre compte) : rien n’est exécuté, élément gardé', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    w.a.requireSession().db.run('INSERT INTO partages_outbox (id, method, params, created_at, account_id, account_name) VALUES (?, ?, ?, ?, ?, ?)', 'e1', 'recordingShares.purge', JSON.stringify({ shareId: s1 }), new Date().toISOString(), w.camille.id, 'Camille');
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await w.a.call('sync.syncNow');
+    expect(w.a.requireSession().db.get<{ outcome: string; error: string }>("SELECT outcome, error FROM sync_outbox_attempts WHERE element_id = 'e1'")).toEqual({ outcome: 'kept', error: expect.stringMatching(/non confirmé/) });
+    expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'active' });
   });
 });

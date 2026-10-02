@@ -222,7 +222,8 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
             <li>le nœud de ce poste est détaché au point (si le point répond ; sinon son administrateur peut révoquer le jeton) ;</li>
             <li>le jeton et l’adresse du point sont effacés sur ce poste ;</li>
             <li>les opérations non encore envoyées sont gardées ici et présentées au journal, jamais perdues ;</li>
-            <li>aucune donnée de l’espace n’est effacée ;</li>
+            <li>les copies de contenus partagés par l’équipe (transcriptions) reçues sur ce poste en sont retirées (décision R-46 C) ;</li>
+            <li>aucune autre donnée de l’espace n’est effacée ;</li>
             <li>le retour au mode individuel reste possible ensuite (« Membres et rôles »), ou une nouvelle inscription.</li>
           </ul>
         </Modal>
