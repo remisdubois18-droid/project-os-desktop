@@ -503,13 +503,13 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'sync',
     'Présente à la personne sur ce poste ses opérations refusées, interrompues ou non synchronisées, même après un retrait de droits (jamais perdues) ; méthode, compte, état et message seulement, aucune donnée d’un projet.',
   ),
-  // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
-  // l'objet visé à chaque écriture).
   'sync.operationState': always(
     'Lire l’état d’une opération de ce poste',
     'sync',
-    'État et dernier refus d’une opération locale de ce poste, par son identifiant (revue MC36-M-2) ; aucun contenu ni paramètre, aucune donnée d’un projet.',
+    'État et dernier refus d’une opération locale de ce poste, par son identifiant ou par l’identifiant qu’elle a créé (revues MC36-M-2, MC38-M-2) ; aucun contenu ni paramètre, aucune donnée d’un projet.',
   ),
+  // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
+  // l'objet visé à chaque écriture).
   'sync.conflicts': always(
     'Lire ses conflits de synchronisation',
     'sync',
