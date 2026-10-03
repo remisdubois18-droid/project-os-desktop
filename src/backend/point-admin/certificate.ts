@@ -1,6 +1,6 @@
 /**
- * Certificat du point (chantier O, UC-42, lot C6) : empreinte SHA-256 à épingler côté poste (l'épinglage est au
- * chantier K) et contrôle de la clé. Aucun achat (R-24) : certificat autosigné ou d'une autorité interne.
+ * Certificat du point (chantier O, UC-42, lot C6) : empreinte SHA-256 épinglée par les postes (épinglage livré par
+ * le chantier K) et contrôle de la clé. Aucun achat (R-24) : certificat autosigné ou d'une autorité interne.
  */
 import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
