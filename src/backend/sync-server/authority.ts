@@ -62,7 +62,7 @@ export interface SyncAuthority {
   register(account: AuthorityAccount, body?: unknown): Promise<RegisterResponse>;
   snapshot(): Promise<{ bytes: Buffer; seq: number }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
-  pull(after: number, account?: AuthorityAccount): Promise<PullResponse>;
+  pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -575,7 +575,7 @@ export class PointAuthority implements SyncAuthority {
    * Opérations appliquées après `after`, bornées en octets (revue LK3-1) : au plus `pullTargetBytes` (au moins une
    * opération, quelle que soit sa taille) et 500 opérations ; le poste redemande tant que son numéro avance vers `last`.
    */
-  pull(after: number, account?: AuthorityAccount): Promise<PullResponse> {
+  pull(after: number): Promise<PullResponse> {
     return Promise.resolve().then(() => {
       const ops: PullResponse['ops'] = [];
       let size = 0;
@@ -585,8 +585,7 @@ export class PointAuthority implements SyncAuthority {
         ops.push({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) });
         size += bytes;
       }
-      // Compte du jeton rendu (MC32-K-3) : confirmation du titulaire sur le poste, sans nouveau nœud.
-      return { ops, last: this.lastSeq(), ...(account ? { accountId: account.accountId } : {}) };
+      return { ops, last: this.lastSeq() };
     });
   }
 

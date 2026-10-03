@@ -207,12 +207,14 @@ export const pushResponseSchema = z.strictObject({
 export const pullResponseSchema = z.strictObject({
   ops: z.array(syncOperationSchema.extend({ seq: z.number().int(), refs: refsSchema })).max(1000),
   last: z.number().int(),
-  /**
-   * Compte du jeton employé (ajout, revue MC32-K-3) : le poste confirme le titulaire de son jeton sans nouveau nœud,
-   * seulement si ce compte est celui de l'inscription de son nœud.
-   */
-  accountId: id.optional(),
 });
+
+/**
+ * Compte du jeton employé, rendu par le point dans un **en-tête** de la réponse de `GET /v1/ops` (revue MC32-K-3 ;
+ * MC36-KS-1 : jamais dans le corps strict, qu'un poste 0.8.0 refuserait) : le poste confirme le titulaire de son jeton
+ * sans nouveau nœud, seulement si ce compte est celui de l'inscription de son nœud. Un poste qui ne le lit pas l'ignore.
+ */
+export const POS_ACCOUNT_HEADER = 'x-pos-account';
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 
 /**
