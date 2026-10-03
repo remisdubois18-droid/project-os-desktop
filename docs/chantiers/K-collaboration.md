@@ -5397,3 +5397,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-03T23:16Z — LIV-20261003-2320-K reçu (lu à 23:16Z ; MC42 : `edaa71d` intégré dans `8cab0fa`, revue levée ; relance MC42-S-3 (certificat non reconnu au déménagement), MC42-K-2 facultatif ; assemblage fusionné)
