@@ -62,7 +62,7 @@ export interface SyncAuthority {
   register(account: AuthorityAccount, body?: unknown): Promise<RegisterResponse>;
   snapshot(): Promise<{ bytes: Buffer; seq: number }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
-  pull(after: number, account?: AuthorityAccount): Promise<PullResponse>;
+  pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -103,8 +103,14 @@ export class PointAuthority implements SyncAuthority {
     }
     setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
     // Balayage limité au démarrage (§9.1 point 3) : contenus d'un partage arrêté ou purgé que plus rien ne désigne
-    // (point arrêté entre le rejeu et le retrait, ou magasin repris d'une sauvegarde plus ancienne).
-    this.sweepContents();
+    // (point arrêté entre le rejeu et le retrait, ou magasin repris d'une sauvegarde plus ancienne). Simple nettoyage :
+    // une erreur est consignée sans arrêter le point (revue MC36-KP-2) ; le `410` garantit déjà que rien n'est servi,
+    // nouvel essai au démarrage suivant.
+    try {
+      this.sweepContents();
+    } catch (e) {
+      console.error(`[point] Balayage des contenus impossible (${e instanceof Error ? e.message : String(e)}) : rien d’un partage arrêté n’est servi ; nouvel essai au prochain démarrage.`);
+    }
   }
 
   /** Une opération à la fois (rejeu, état initial, émission de jeton) : ordre total du point. */
@@ -575,7 +581,7 @@ export class PointAuthority implements SyncAuthority {
    * Opérations appliquées après `after`, bornées en octets (revue LK3-1) : au plus `pullTargetBytes` (au moins une
    * opération, quelle que soit sa taille) et 500 opérations ; le poste redemande tant que son numéro avance vers `last`.
    */
-  pull(after: number, account?: AuthorityAccount): Promise<PullResponse> {
+  pull(after: number): Promise<PullResponse> {
     return Promise.resolve().then(() => {
       const ops: PullResponse['ops'] = [];
       let size = 0;
@@ -585,8 +591,7 @@ export class PointAuthority implements SyncAuthority {
         ops.push({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) });
         size += bytes;
       }
-      // Compte du jeton rendu (MC32-K-3) : confirmation du titulaire sur le poste, sans nouveau nœud.
-      return { ops, last: this.lastSeq(), ...(account ? { accountId: account.accountId } : {}) };
+      return { ops, last: this.lastSeq() };
     });
   }
 
@@ -606,11 +611,18 @@ export class PointAuthority implements SyncAuthority {
         const bytes = body ?? new Uint8Array();
         if (bytes.length > SHARED_CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`);
         if (ContentStore.digest(bytes) !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
-        return { status: 200, json: { ...this.contents.put(sha256, projectId, account.accountId, bytes) } };
+        const stored = this.contents.put(sha256, projectId, account.accountId, bytes);
+        // Dépôt d'un couple qu'une ligne non active désigne et que plus rien ne référence (revue MC36-KP-7, choix R-42) :
+        // retiré aussitôt, comme au balayage ; jamais gardé au point (ni dans ses sauvegardes) le temps qu'il tourne.
+        if (goneCode(this.db, this.app.modules, { sha256, projectId })) this.contents.remove(sha256, projectId);
+        return { status: 200, json: { ...stored } };
       }
       // Projets candidats : ceux du magasin et ceux des lignes de partage (un contenu retiré n'est plus au magasin).
       const modules = this.app.modules;
-      const all = [...new Set([...this.contents.projectsOf(sha256), ...sharedProjectsOf(this.db, modules, sha256)])];
+      const shared = sharedProjectsOf(this.db, modules, sha256);
+      // Contenu partagé : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
+      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');
+      const all = [...new Set([...this.contents.projectsOf(sha256), ...shared])];
       const candidates = projectId ? all.filter((p) => p === projectId) : all;
       // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` (existence non révélée).
       const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));

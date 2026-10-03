@@ -74,6 +74,15 @@ export interface SyncTestResult {
   clockOffsetMs: number | null;
 }
 
+/** État d'une opération locale (`sync.operationState`, MC36-M-2). */
+export interface SyncOperationState {
+  id: string;
+  /** `refused` : refusée par le point (définitif) ; `applied` : acceptée ; autres : pas encore décidée au point. */
+  state: 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted' | 'unknown';
+  /** Dernier refus du point (code et message), ou `null`. */
+  refusal: { code: string; message: string } | null;
+}
+
 /** Nœud de ce poste et état d'inscription (A3L-3 ; lu par les autres modules par `ctx.app.call('sync.node')`). */
 export interface SyncNode {
   /**
@@ -95,6 +104,11 @@ export interface SyncNode {
    * autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
    */
   tokenAccountId?: string | null;
+  /**
+   * Nœud inscrit avant que le titulaire soit gardé avec lui (secret `{ node, since }`, MC33-K-2) : seule une
+   * réinscription confirme le titulaire, jamais la synchronisation (revue MC36-KS-4). Ajout facultatif.
+   */
+  legacyNode?: boolean;
 }
 
 /** États d'une opération du journal de ce poste (voir `src/core/sync/journal.ts`). */
@@ -146,6 +160,14 @@ export interface SyncJournal {
   received: { applied: number; failed: SyncReceivedFailure[] };
   divergences: SyncReferenceDivergence[];
   lastSeq: number | null;
+  /**
+   * Contenus partagés (lot K-14, revue MC37-KD-2) : dépôts de ce poste non faits (refusés, avec leur motif, ou à refaire)
+   * et éléments de file gardés (dernier essai, dernier refus). Ajout facultatif.
+   */
+  contents?: {
+    deposits: { shareId: string; state: 'refused' | 'retry'; error: string | null; triedAt: string }[];
+    outbox: { elementId: string; method: string; outcome: 'done' | 'kept'; error: string | null; triedAt: string; refusal: string | null }[];
+  };
 }
 
 /** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */
@@ -222,7 +244,7 @@ export const syncParams = {
      * pour une autre origine (validation habituelle). `null` : épinglage retiré, adresse, jeton et nœud gardés (revue
      * MC35-K-E8).
      */
-    certificateSha256: z.string().max(300).nullable().optional(),
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,
@@ -254,8 +276,11 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
-    /** Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). */
-    certificateSha256: z.string().max(300).optional(),
+    /**
+     * Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). `null`
+     * admis par le schéma pour un message exact (revue MC36-KE-4) : rien à retirer à la jonction, refus `VALIDATION`.
+     */
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
@@ -272,7 +297,7 @@ export const syncParams = {
      * Empreinte du certificat à la nouvelle adresse (O-3, ajout ; forme normalisée comme pour `sync.configure`) ;
      * absente : celle déjà épinglée, s'il y en a une ; `null` : aucune (épinglage retiré, revue MC35-K-E8).
      */
-    certificateSha256: z.string().max(300).nullable().optional(),
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /**
    * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;
@@ -301,6 +326,13 @@ export const syncParams = {
   /** Journal des opérations de ce poste (en attente, refusées, locales, interrompues) et opérations reçues en échec. */
   'sync.journal': z.strictObject({ limit: z.number().int().min(1).max(1000).optional() }).optional(),
   /**
+   * État d'une opération **locale** de ce poste par son identifiant (`session.callInfo().operationId` à l'origine),
+   * avec le **dernier refus** tenu par K hors de la file (revue MC36-M-2, `docs/CONTRACTS.md` §9.4 point 5 (c)) : un module
+   * cesse de tenir pour « en vigueur » une ligne dont l'opération locale a été refusée au point. `unknown` : identifiant
+   * absent du journal de ce poste (opération reçue du point, ou jamais captée ici). Lecture seule, jamais captée.
+   */
+  'sync.operationState': z.strictObject({ id: z.string().min(1).max(64) }),
+  /**
    * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
    * rendu une seule fois, à remettre au titulaire du compte.
    */
@@ -323,6 +355,7 @@ export interface SyncResults {
   'sync.join': { directory: string; workspaceId: string; seq: number; node: string };
   'sync.syncNow': SyncRunResult;
   'sync.journal': SyncJournal;
+  'sync.operationState': SyncOperationState;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
   'sync.movePoint': SyncStatus;

@@ -187,6 +187,38 @@ export const syncMigrations: Migration[] = [
       db.exec('ALTER TABLE sync_point ADD COLUMN certificate_sha256 TEXT');
     },
   },
+  {
+    id: 'sync.0010_shared_contents',
+    description: 'Contenus partagés côté poste (lot K-14) : état du dépôt des contenus publiés, première attente d’une copie, dernier essai et dernier refus d’un élément de file — tenus par K hors des tables des modules',
+    up(db) {
+      db.exec(`
+        -- Valeurs closes de K (tables propres au poste, jamais répliquées : la règle « aucun CHECK » du §9.1 vise les
+        -- tables répliquées ; MC37-KD-11).
+        CREATE TABLE sync_content_deposits (
+          share_id TEXT PRIMARY KEY,
+          state TEXT NOT NULL CHECK (state IN ('present', 'refused', 'retry')),
+          error TEXT,
+          tried_at TEXT NOT NULL
+        );
+        CREATE TABLE sync_content_copies (
+          share_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          first_seen_at TEXT NOT NULL,
+          PRIMARY KEY (share_id, account_id)
+        );
+        -- Dernier essai et, à part, dernier refus d'un élément de file (MC37-KF-8).
+        CREATE TABLE sync_outbox_attempts (
+          element_id TEXT PRIMARY KEY,
+          method TEXT NOT NULL,
+          tried_at TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('done', 'kept')),
+          error TEXT,
+          refused_at TEXT,
+          refusal TEXT
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -213,7 +245,16 @@ const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string> {
   const serviceOf = (session: WorkspaceSession) =>
-    session.service('sync', (s) => new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules));
+    session.service(
+      'sync',
+      (s) =>
+        new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules, (method, params) => {
+          // Exécuteur de la file (K14-8) : appel de premier niveau, capté, hors de l'opération en cours ; jamais sur un
+          // autre espace que celui de ce service (revue MC37-KF-6).
+          if (ctx.app.currentSession !== s) return Promise.reject(new PosError('CONFLICT', 'Espace changé pendant la synchronisation : élément gardé.'));
+          return s.outsideOperation(() => ctx.app.call(method as never, params as never));
+        }),
+    );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
@@ -241,11 +282,15 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
+    'sync.operationState': (p) => svc().operationState(p.id),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
     'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
     'sync.join': async (p) => {
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
+      if (p.certificateSha256 === null) {
+        throw new PosError('VALIDATION', 'Aucune empreinte à retirer à la jonction : omettez le champ, ou donnez l’empreinte du certificat du point.', [{ path: 'certificateSha256', message: 'empreinte ou champ absent attendu' }]);
+      }
       const pin = p.certificateSha256 === undefined ? null : pinOf(p.certificateSha256);
       if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
       const url = `${check.url}/v1/snapshot`;
@@ -491,7 +536,19 @@ export const syncModule: BackendModule = {
    * poste, D3-2).
    */
   replication: {
-    stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_received_entities', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'],
+    stationTables: [
+      'sync_point',
+      'sync_ops',
+      'sync_received',
+      'sync_received_entities',
+      'sync_state',
+      'sync_authority_log',
+      'sync_divergences',
+      'sync_conflicts',
+      'sync_content_deposits',
+      'sync_content_copies',
+      'sync_outbox_attempts',
+    ],
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],
   },
