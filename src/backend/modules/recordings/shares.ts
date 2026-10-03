@@ -50,6 +50,12 @@ type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<Ap
 export const RECORDING_SHARE_ENTITY = 'recording_share';
 export const RECORDING_SHARE_AUTHORIZATION_ENTITY = 'recording_share_authorization';
 export const RECORDING_SHARE_GRANT_ENTITY = 'recording_share_grant';
+/**
+ * Écart avec le point appliqué au rejeu reçu (MC36-M-1, M-4) : genre d'historique **propre au poste**
+ * (`stationEventKinds`), jamais compté dans la comparaison des historiques ; consigne qu'une décision ou un état du point
+ * a remplacé ici une valeur locale différente.
+ */
+export const RECORDING_SHARE_GAP_ENTITY = 'recording_share_gap';
 
 interface ShareRow {
   id: string;
@@ -144,7 +150,7 @@ const STATE_RANK: Record<SharedContentState, number> = { active: 0, stopped: 1, 
 
 /** Écart au rejeu reçu (MC35-M-1) : opération ignorée, rien n'est écrit ; signalée comme divergence par `index.ts`. */
 function backwardRefusal(what: string): PosError {
-  return new PosError('CONFLICT', `${what} : l’opération reçue ramènerait en arrière un état déjà atteint sur ce poste ; elle est ignorée.`, { cause: 'not_active', backward: true });
+  return new PosError('CONFLICT', `${what} : l’opération reçue ramènerait en arrière un état déjà atteint sur ce poste (ou quitterait un état final) ; elle est ignorée.`, { cause: 'not_active', backward: true });
 }
 /** Marge admise entre l'origine de l'échéance (`dueAt − durationDays`) et l'heure du partage (MC33-M-1). */
 export const SHARE_DUE_MARGIN_BEFORE_MS = 600_000;
@@ -324,6 +330,12 @@ export class RecordingShareService {
     return this.s.db.get<{ v: number | null }>('SELECT MAX(version) AS v FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL', recordingId)?.v ?? null;
   }
 
+  /** Écart appliqué au rejeu reçu : historique propre au poste (identifiants seulement, aucun texte du partage). */
+  private recordGap(projectId: string, entityId: string, summary: string): void {
+    // Action `updated` (« Modification », libellé existant) : libellé propre demandé à la coordination (M-17).
+    this.s.record({ projectId, entityKind: RECORDING_SHARE_GAP_ENTITY, entityId, action: 'updated', data: { ref: 'Partage', summary } });
+  }
+
   private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
     this.s.record({ projectId, entityKind, entityId, action, data: { ref: 'Partage', summary, ...data } });
   }
@@ -387,7 +399,7 @@ export class RecordingShareService {
 
   /* ------------------------------------------------------------------------------ Opérations captées */
 
-  async setAuthorization(p: { future: boolean; past: boolean; futureSince?: string | null | undefined; pastSince?: string | null | undefined }): Promise<RecordingShareAuthorization> {
+  async setAuthorization(p: { future: boolean; past: boolean; futureSince: string | null; pastSince: string | null }): Promise<RecordingShareAuthorization> {
     await this.requireTeam();
     const prev = this.currentAuthorization();
     // Réglage identique : rien n'est écrit (une nouvelle ligne remplacerait la référence des partages en préparation).
@@ -402,21 +414,16 @@ export class RecordingShareService {
     }
     // Dates d'effet portées par l'opération (MC35-M-2, §9.4 point 5) : vérifiées à l'origine et au point, reprises telles
     // quelles au rejeu reçu, jamais recalculées sur l'état local d'un poste.
-    const given = p.futureSince !== undefined && p.pastSince !== undefined;
     if (this.checkedHere) {
-      if (!given) throw new PosError('VALIDATION', 'Les dates d’effet du réglage (futureSince, pastSince) sont exigées : elles sont posées par le poste qui règle.');
-      this.checkSince('futureSince', p.future, p.futureSince ?? null, prev?.future_active === 1, prev?.future_since ?? null, at, prev?.set_at ?? null);
-      this.checkSince('pastSince', p.past, p.pastSince ?? null, prev?.past_active === 1, prev?.past_since ?? null, at, prev?.set_at ?? null);
+      this.checkSince('futureSince', p.future, p.futureSince, prev?.future_active === 1, prev?.future_since ?? null, at, prev?.set_at ?? null);
+      this.checkSince('pastSince', p.past, p.pastSince, prev?.past_active === 1, prev?.past_since ?? null, at, prev?.set_at ?? null);
     }
-    // Rejeu reçu d'une opération sans dates (forme ancienne, aucune en service) : calcul local, seule possibilité
-    // (choix réversible, à revoir).
-    const since = (active: boolean, was: boolean, before: string | null) => (active ? (was && before ? before : at) : null);
     const row: AuthorizationRow = {
       id: this.s.newEntityId(),
       future_active: p.future ? 1 : 0,
-      future_since: given ? (p.futureSince ?? null) : since(p.future, prev?.future_active === 1, prev?.future_since ?? null),
+      future_since: p.futureSince,
       past_active: p.past ? 1 : 0,
-      past_since: given ? (p.pastSince ?? null) : since(p.past, prev?.past_active === 1, prev?.past_since ?? null),
+      past_since: p.pastSince,
       set_at: at,
       set_by_account_id: this.s.actor.id,
     };
@@ -476,14 +483,16 @@ export class RecordingShareService {
   async decideGrant(p: { grantId: string; accepted: boolean }): Promise<RecordingShareGrant> {
     await this.requireTeam();
     const g = this.grant(p.grantId);
-    // Au rejeu reçu, une demande décidée est un état final, jamais quitté (MC35-M-1).
-    if (g.state !== 'pending' && !this.checkedHere) throw backwardRefusal('Demande déjà décidée sur ce poste');
-    if (g.state !== 'pending') throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
+    if (g.state !== 'pending' && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT', 'Cette demande a déjà été décidée.');
     const at = this.s.now();
     const state: RecordingShareGrantState = p.accepted ? 'accepted' : 'refused';
+    // Au rejeu reçu (MC36-M-1, §9.4 point 5) : le point n'accepte qu'une décision ; elle s'applique ici même sur une
+    // demande déjà décidée localement (décision locale refusée, ou à refuser, au point), et l'écart est consigné.
+    const gap = !this.checkedHere && g.state !== 'pending' && g.state !== state;
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_share_grants SET state = ?, decided_by_account_id = ?, decided_at = ? WHERE id = ?', state, this.s.actor.id, at, g.id);
       this.record(g.project_id, RECORDING_SHARE_GRANT_ENTITY, g.id, state, p.accepted ? 'Demande de partage acceptée' : 'Demande de partage refusée', { recordingId: g.recording_id });
+      if (gap) this.recordGap(g.project_id, g.id, `Écart avec le point : demande ${g.state === 'accepted' ? 'acceptée' : 'refusée'} sur ce poste, ${state === 'accepted' ? 'acceptée' : 'refusée'} au point ; la décision de l’équipe est appliquée ici.`);
     });
     return this.toGrant({ ...g, state, decided_by_account_id: this.s.actor.id, decided_at: at });
   }
@@ -599,8 +608,15 @@ export class RecordingShareService {
       if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
     }
     if (!opts.from.includes(r.state) && this.checkedHere) throw shareRefusal('not_active', 'CONFLICT');
-    // Au rejeu reçu : transitions vers l'avant seulement ; un état final n'est jamais quitté (MC35-M-1).
-    if (!this.checkedHere && STATE_RANK[to] <= STATE_RANK[r.state]) throw backwardRefusal(`Partage déjà « ${r.state} » sur ce poste`);
+    // Au rejeu reçu (MC35-M-1, MC36-M-4, §9.4 point 5) : vers l'avant, appliqué ; même état, ignoré sans écart ; état
+    // latéral de même rang (`stopped` ↔ `consent_withdrawn`), l'état du point s'applique et l'écart est consigné ; recul
+    // ou autre état final, ignoré et signalé (refus compté comme écart par K). Un état final n'est jamais quitté.
+    let lateral = false;
+    if (!this.checkedHere) {
+      if (r.state === to) return this.toShare(r, { masked: false, canManage: t.canManage });
+      lateral = STATE_RANK[to] === STATE_RANK[r.state] && STATE_RANK[to] === 1;
+      if (!lateral && STATE_RANK[to] <= STATE_RANK[r.state]) throw backwardRefusal(`Partage déjà « ${r.state} » sur ce poste`);
+    }
     const at = this.s.now();
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_shares SET state = ?, state_at = ?, state_by_account_id = ? WHERE id = ?', to, at, this.s.actor.id, r.id);
@@ -608,6 +624,7 @@ export class RecordingShareService {
       // Contenu publié par ce poste retiré à l'arrêt, à la purge et au retrait (§9.1 point 4) ; jamais au rejeu.
       if (!this.replayed) this.s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.id);
       this.record(r.project_id, RECORDING_SHARE_ENTITY, r.id, to, STATE_SUMMARIES[to], { from: r.state });
+      if (lateral) this.recordGap(r.project_id, r.id, `Écart avec le point : partage « ${r.state} » sur ce poste, « ${to} » au point ; l’état du point est appliqué ici.`);
     });
     return this.toShare({ ...r, state: to, state_at: at, state_by_account_id: this.s.actor.id }, { masked: false, canManage: t.canManage });
   }

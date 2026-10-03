@@ -125,7 +125,7 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     for (const m of [...shared.methods.publish, ...shared.methods.stop, ...shared.methods.purge, ...shared.outboxMethods]) expect(RECORDING_SHARE_CAPTURED_METHODS as readonly string[]).toContain(m);
     for (const m of RECORDING_SHARE_QUEUE_ONLY_METHODS) expect(shared.outboxMethods).toContain(m);
     expect(rep.uncapturedMethods).toEqual(['recordings.*', ...RECORDING_SHARE_READ_METHODS]);
-    expect(rep.stationEventKinds).toEqual(['recording', 'recording_consent', 'recording_transcript', 'recording_retention', 'recording_capture']);
+    expect(rep.stationEventKinds).toEqual(['recording', 'recording_consent', 'recording_transcript', 'recording_retention', 'recording_capture', 'recording_share_gap']);
     expect(RECORDINGS_STATION_EVENT_KINDS).toEqual(rep.stationEventKinds);
   });
 
