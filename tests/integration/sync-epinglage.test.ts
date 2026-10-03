@@ -160,7 +160,8 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     await w.a.call('sync.forget');
     await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local' });
     expect((await w.a.call('sync.status')).point!.certificateSha256).toBeNull();
-    await expect(w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/Point injoignable/) });
+    // MC38-P-4 : certificat non reconnu dit comme tel, jamais « injoignable ».
+    await expect(w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/Certificat du point non reconnu \(DEPTH_ZERO_SELF_SIGNED_CERT\).*Empreinte du certificat du point/) });
     expect(point.seen.requests).toBe(0);
 
     // Bonne empreinte (majuscules acceptées) : jeton émis, poste inscrit, essai de connexion réussi.
@@ -265,6 +266,10 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     const before = first.seen.requests;
     await expect(b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: c2.sha })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(first.seen.requests).toBe(before);
+    // MC38-P-4 : jonction sans empreinte vers ce point autosigné : certificat non reconnu, rien d'envoyé.
+    const plainBefore = first.seen.requests;
+    await expect(b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B1') })).rejects.toMatchObject({ message: expect.stringMatching(/Certificat du point non reconnu/) });
+    expect(first.seen.requests).toBe(plainBefore);
     await b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B2'), certificateSha256: c1.sha });
     await b.call('access.selectAccount', { accountId: w.camille.id });
     expect((await b.call('sync.status')).point).toMatchObject({ url: first.url, certificateSha256: c1.sha });

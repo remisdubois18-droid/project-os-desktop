@@ -330,8 +330,11 @@ export const syncParams = {
    * avec le **dernier refus** tenu par K hors de la file (revue MC36-M-2, `docs/CONTRACTS.md` §9.4 point 5 (c)) : un module
    * cesse de tenir pour « en vigueur » une ligne dont l'opération locale a été refusée au point. `unknown` : identifiant
    * absent du journal de ce poste (opération reçue du point, ou jamais captée ici). Lecture seule, jamais captée.
+   * `{ createdId }` (revue MC38-M-2, choix R-42) : l'opération locale **qui a créé** l'entité donnée (identifiant imposé
+   * par `createdIds`), la plus récente s'il y en a plusieurs ; `id` rendu est celui de l'opération (`unknown` : `id`
+   * égal à `createdId`, aucune opération locale ne l'a créée).
    */
-  'sync.operationState': z.strictObject({ id: z.string().min(1).max(64) }),
+  'sync.operationState': z.union([z.strictObject({ id: z.string().min(1).max(64) }), z.strictObject({ createdId: z.string().min(1).max(64) })]),
   /**
    * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
    * rendu une seule fois, à remettre au titulaire du compte.
