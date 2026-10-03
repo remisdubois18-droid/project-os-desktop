@@ -186,11 +186,10 @@ export const recordingSharesParams = {
      * Dates d'effet posées **à l'origine** et portées par l'opération (MC35-M-2, §9.4 point 5) : `null` pour une portée
      * inactive ; celle en vigueur pour une portée qui reste active ; l'heure du réglage pour une portée (ré)activée
      * (`authorizationSinces`). Vérifiées à l'origine et au point (ordre, cohérence), reprises telles quelles au rejeu
-     * reçu. Facultatives dans le schéma (forme ancienne `{ future, past }` gardée par le test de contrat de la
-     * coordination, demande M-16) ; **exigées par le gestionnaire** hors rejeu reçu.
+     * reçu. **Obligatoires** (réponse M-16 (a)) : la forme ancienne `{ future, past }` est refusée.
      */
-    futureSince: isoTimestamp.nullable().optional(),
-    pastSince: isoTimestamp.nullable().optional(),
+    futureSince: isoTimestamp.nullable(),
+    pastSince: isoTimestamp.nullable(),
   }),
   /**
    * Demande d'autorisation pour un enregistrement choisi, par son auteur : ni titre ni date de la réunion ni date de

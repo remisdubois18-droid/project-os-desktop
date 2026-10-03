@@ -10,7 +10,7 @@ import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/record
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
-import { RecordingShareService, sweepInactivePublished, watchInactivePublished } from './shares';
+import { RECORDING_SHARE_GAP_ENTITY, RecordingShareService, sweepInactivePublished, watchInactivePublished } from './shares';
 import { PosError } from '../../../core/contracts/errors';
 import {
   RECORDING_CAPTURE_ENTITY,
@@ -63,7 +63,14 @@ export const RECORDINGS_REPLICATED_TABLES = ['recording_shares', 'recording_shar
  * Genres d'historique propres au poste (ADK9-5, `stationEventKinds`) : tous les genres que le module écrit dans
  * `events.entity_kind` (relevé exact des appels `record` du service).
  */
-export const RECORDINGS_STATION_EVENT_KINDS = [RECORDING_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_TRANSCRIPT_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_CAPTURE_ENTITY] as const;
+export const RECORDINGS_STATION_EVENT_KINDS = [
+  RECORDING_ENTITY,
+  RECORDING_CONSENT_ENTITY,
+  RECORDING_TRANSCRIPT_ENTITY,
+  RECORDING_RETENTION_ENTITY,
+  RECORDING_CAPTURE_ENTITY,
+  RECORDING_SHARE_GAP_ENTITY,
+] as const;
 
 /** Contenu partagé (ADR-K8 r4, docs/CONTRACTS.md §9.4 points 4 et 5) ; gestionnaires dans `./shares.ts`. */
 export const RECORDINGS_SHARED_CONTENT: SharedContentDeclaration = {
