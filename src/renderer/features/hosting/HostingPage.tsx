@@ -152,7 +152,7 @@ export function HostingPage() {
               </FormField>
               {network === 'lan' && (
                 <>
-                  <FormField label="Certificat (PEM)" htmlFor={`${id}-cert`} hint="Autosigné ou d’une autorité interne ; aucun achat nécessaire. Son empreinte sera affichée, à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation » ; voir la documentation d’exploitation, §6).">
+                  <FormField label="Certificat (PEM)" htmlFor={`${id}-cert`} hint="Autosigné ou d’une autorité interne ; aucun achat nécessaire. Son empreinte sera affichée, à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation » ou, pour un poste qui rejoint, de l’assistant « Rejoindre une équipe » ; voir la documentation d’exploitation, §6).">
                     <input id={`${id}-cert`} value={certificatePath} onChange={(e) => setCertificatePath(e.target.value)} />
                   </FormField>
                   <FormField label="Clé du certificat (PEM)" htmlFor={`${id}-key`}>
