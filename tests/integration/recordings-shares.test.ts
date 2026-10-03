@@ -163,7 +163,7 @@ describe('recordingShares.* : mode individuel', () => {
     // Les 10 opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
     const shareRef = { shareId: newId() };
     const calls: [string, unknown][] = [
-      ['recordingShares.setAuthorization', { future: true, past: true }],
+      ['recordingShares.setAuthorization', { future: true, past: true, futureSince: new Date().toISOString(), pastSince: new Date().toISOString() }],
       ['recordingShares.requestGrant', { recordingId: rec.id, projectId: rec.projectId, meetingId: rec.meetingId }],
       ['recordingShares.decideGrant', { grantId: newId(), accepted: true }],
       ['recordingShares.publish', { recordingId: rec.id, projectId: rec.projectId, kind: 'transcript', version: 1, sizeBytes: 10, contentSha256: 'a'.repeat(64), coveringScope: 'future', authorizationRef: newId(), authorAccountId: newId(), retention }],
@@ -319,10 +319,12 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     expect(await replay(a, 'recordingShares.publish', { ...stale, authorizationRef: ref }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { details: { cause: 'no_authorization' } } });
     // MC33-M-4 (b) : réglage d'un poste dont l'horloge est en retard sur le réglage en vigueur : refusé à l'origine et au
     // point ; admis au rejeu reçu du point (le point fait foi).
-    now = new Date(Date.now() + 4800);
-    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false }))).toBe('CONFLICT');
-    expect(await replay(a, 'recordingShares.setAuthorization', { future: true, past: false }, account, 'point', [newId()])).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
-    expect(await replay(a, 'recordingShares.setAuthorization', { future: true, past: false }, account, 'received', [newId()])).toMatchObject({ ok: true });
+    // Horloge fixée d'après le réglage en vigueur, jamais d'après `Date.now()` (MC36-M-6).
+    now = new Date(Date.parse((await a.call('recordingShares.authorization'))!.updatedAt) - 200);
+    const behind = await authParams(a, true, false);
+    expect(await cause(a.call('recordingShares.setAuthorization', behind))).toBe('CONFLICT');
+    expect(await replay(a, 'recordingShares.setAuthorization', behind, account, 'point', [newId()])).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(await replay(a, 'recordingShares.setAuthorization', behind, account, 'received', [newId()])).toMatchObject({ ok: true });
   }, 60_000);
 
   it('MC33-M-1 : l’échéance de conservation d’un partage court depuis le partage (`dueAt − durationDays` = heure du partage), jamais depuis l’enregistrement', async () => {
@@ -521,37 +523,82 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect((div as { error: { message: string } }).error.message).toMatch(/^Divergence/);
   }, 60_000);
 
-  it('MC35-M-1 : au rejeu reçu, transitions vers l’avant seulement : purge locale puis arrêt reçu (opérations croisées) → reste `purged`, écart signalé ; demande décidée jamais quittée', async () => {
+  it('MC35-M-1, MC36-M-1, MC36-M-4 : au rejeu reçu, partages vers l’avant seulement (même état ignoré sans écart, latéral appliqué avec écart, recul et autre état final ignorés et signalés) ; décision du point appliquée sur une demande décidée ici', async () => {
     const { a, db, account, projectId, meetingId, recording } = await ready();
     const { rec } = await recording();
-    const crossed = await a.call('recordingShares.publish', await prepared(a, rec.id));
-    const forward = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const publish = async () => a.call('recordingShares.publish', await prepared(a, rec.id));
     const state = (id: string) => db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', id)!.state;
-    // B : purge locale ; puis l'arrêt fait sur A (antérieur au point) est reçu.
+    const gaps = () => db.all<{ entity_id: string; action: string }>("SELECT entity_id, action FROM events WHERE entity_kind = 'recording_share_gap' ORDER BY seq");
+    const got = (r: unknown) => r as { ok: boolean; error?: { details?: Record<string, unknown> } };
+    // Croisés : purge locale ici, puis l'arrêt fait ailleurs (antérieur au point) est reçu → reste `purged`, écart signalé.
+    const crossed = await publish();
     await a.call('recordingShares.purgeAsManager', { shareId: crossed.id });
-    const back = await replay(a, 'recordingShares.stopAsManager', { shareId: crossed.id }, account, 'received');
-    expect(back).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { backward: true, divergence: true } } });
+    expect(await replay(a, 'recordingShares.stopAsManager', { shareId: crossed.id }, account, 'received')).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { backward: true, divergence: true } } });
     expect(state(crossed.id)).toBe('purged');
-    // Même rang (arrêté → accord retiré) : ignoré aussi ; vers l'avant (arrêté → purgé) : appliqué.
-    await a.call('recordingShares.stop', { shareId: forward.id });
-    expect(await replay(a, 'recordingShares.stopAsManager', { shareId: forward.id }, account, 'received')).toMatchObject({ ok: false, error: { details: { backward: true } } });
-    expect(await replay(a, 'recordingShares.purgeAsManager', { shareId: forward.id }, account, 'received')).toMatchObject({ ok: true });
-    expect(state(forward.id)).toBe('purged');
-    // Demande décidée ici : une décision reçue contraire est ignorée et signalée.
+    // Même état reçu (deux responsables qui purgent) : ignoré, **sans** écart (MC36-M-4).
+    expect(await replay(a, 'recordingShares.purgeAsManager', { shareId: crossed.id }, account, 'received')).toMatchObject({ ok: true });
+    expect(state(crossed.id)).toBe('purged');
+    // Autre état final : `retired` + purge reçue → reste `retired`, écart signalé ; `stopped` + retrait reçu → `retired`.
+    const retiredHere = await publish();
+    db.run("UPDATE recording_shares SET state = 'retired' WHERE id = ?", retiredHere.id);
+    expect(got(await replay(a, 'recordingShares.purgeAsManager', { shareId: retiredHere.id }, account, 'received')).error?.details).toMatchObject({ backward: true, divergence: true });
+    expect(state(retiredHere.id)).toBe('retired');
+    const toRetire = await publish();
+    await a.call('recordingShares.stop', { shareId: toRetire.id });
+    expect(await replay(a, 'recordingShares.retire', { shareId: toRetire.id }, account, 'received')).toMatchObject({ ok: true });
+    expect(state(toRetire.id)).toBe('retired');
+    // Latéral (arrêté ici, accord retiré au point) : l'état du point s'applique, écart consigné (historique propre au poste).
+    const lateral = await publish();
+    await a.call('recordingShares.stop', { shareId: lateral.id });
+    expect(gaps()).toEqual([]);
+    expect(await replay(a, 'recordingShares.flagConsentWithdrawn', { shareId: lateral.id }, account, 'received')).toMatchObject({ ok: true });
+    expect(state(lateral.id)).toBe('consent_withdrawn');
+    expect(gaps()).toEqual([{ entity_id: lateral.id, action: 'updated' }]);
+    // Vers l'avant (arrêté → purgé) : appliqué, sans écart.
+    expect(await replay(a, 'recordingShares.purgeAsManager', { shareId: lateral.id }, account, 'received')).toMatchObject({ ok: true });
+    expect(state(lateral.id)).toBe('purged');
+    expect(gaps()).toHaveLength(1);
+    // Demande décidée ici (acceptée), refusée au point : la décision du point s'applique, écart consigné (MC36-M-1).
     const g = await a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId });
     await a.call('recordingShares.decideGrant', { grantId: g.id, accepted: true });
-    expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: false }, account, 'received')).toMatchObject({ ok: false, error: { details: { backward: true, divergence: true } } });
-    expect(db.get<{ state: string }>('SELECT state FROM recording_share_grants WHERE id = ?', g.id)!.state).toBe('accepted');
-    // Demande encore en attente ici : la décision reçue s'applique.
-    const pending = await a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId });
-    expect(await replay(a, 'recordingShares.decideGrant', { grantId: pending.id, accepted: false }, account, 'received')).toMatchObject({ ok: true });
+    expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: false }, account, 'received')).toMatchObject({ ok: true });
+    expect(db.get<{ state: string }>('SELECT state FROM recording_share_grants WHERE id = ?', g.id)!.state).toBe('refused');
+    expect(gaps().map((x) => x.entity_id)).toEqual([lateral.id, g.id]);
+    // Même décision reçue : rien de nouveau à consigner.
+    expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: false }, account, 'received')).toMatchObject({ ok: true });
+    expect(gaps()).toHaveLength(2);
+    // Au point, une demande déjà décidée reste refusée (le point n'accepte qu'une décision).
+    expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: true }, account, 'point')).toMatchObject({ ok: false, error: { details: { cause: 'not_active' } } });
+  }, 60_000);
+
+  it('MC36-M-3 : gardes des dates d’effet isolées (marge seule, ordre seul)', async () => {
+    const { a } = await ready();
+    // Réglage en vigueur : « à venir » et « anciens » actives ; on retire tout pour pouvoir activer de nouveau.
+    now = new Date(Date.now() + 60_000);
+    await authorize(a, false, false);
+    const setAt = Date.parse((await a.call('recordingShares.authorization'))!.updatedAt);
+    // Marge seule : réglage 30 minutes après le précédent ; date d'effet 11 minutes avant l'heure du réglage (donc après
+    // le réglage en vigueur : l'ordre est respecté).
+    now = new Date(setAt + 30 * 60_000);
+    const margin = new Date(now.getTime() - 11 * 60_000).toISOString();
+    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: margin, pastSince: null }))).toBe('VALIDATION');
+    // Ordre seul : réglage 1 minute après le précédent ; date d'effet 2 minutes avant l'heure du réglage (dans la marge),
+    // mais antérieure au réglage en vigueur.
+    now = new Date(setAt + 60_000);
+    const order = new Date(now.getTime() - 2 * 60_000).toISOString();
+    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: order, pastSince: null }))).toBe('VALIDATION');
+    // Témoin : dans la marge et après le réglage en vigueur → accepté.
+    const fine = new Date(setAt + 30_000).toISOString();
+    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: fine, pastSince: null }))).toBe('OK');
   }, 60_000);
 
   it('MC35-M-2 : dates d’effet portées par l’opération, vérifiées à l’origine et au point, reprises telles quelles au rejeu reçu (réglage local refusé au point : la portée ne s’élargit pas)', async () => {
     const { a, account } = await ready();
     // Ready : « à venir » et « anciens » actives. Origine : dates exigées et cohérentes.
     now = new Date(Date.now() + 60_000);
-    expect(await cause(a.call('recordingShares.setAuthorization', { future: false, past: true }))).toBe('VALIDATION');
+    // Forme ancienne et dates partielles : refusées par le schéma (M-16 (a)).
+    expect(await cause((a.call as (m: string, p: unknown) => Promise<unknown>)('recordingShares.setAuthorization', { future: false, past: true }))).toBe('VALIDATION');
+    expect(await cause((a.call as (m: string, p: unknown) => Promise<unknown>)('recordingShares.setAuthorization', { future: false, past: true, futureSince: null }))).toBe('VALIDATION');
     const current = (await a.call('recordingShares.authorization'))!;
     const at = now.toISOString();
     expect(await cause(a.call('recordingShares.setAuthorization', { future: false, past: true, futureSince: at, pastSince: current.past.since }))).toBe('VALIDATION');
@@ -603,7 +650,7 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     env = testEnv();
     root = env.root;
     const a = app('Camille');
-    const { projectId, owner, recording } = await space(a);
+    const { projectId, owner, meetingId, recording } = await space(a);
     await authorize(a, true, false);
     // Lou : administratrice (elle règlera l'autorisation depuis son poste).
     const lou = await a.call('access.createAccount', { name: 'Lou' });
@@ -689,5 +736,21 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     expect((await since(b)).since).toBe(onPoint);
     expect((await since(a)).since).toBe(onPoint);
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.setAuthorization' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('refused');
+
+    // 5. MC36-M-1 (E2), décisions croisées sur une demande : Lou accepte sur B (pas encore envoyé) ; Camille refuse sur A,
+    // envoyé d'abord. Le point refuse la décision de B ; la décision du point, reçue, s'applique sur B (écart consigné).
+    const grant = await a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId });
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    now = new Date(Date.now() + 20_000);
+    await b.call('recordingShares.decideGrant', { grantId: grant.id, accepted: true });
+    await a.call('recordingShares.decideGrant', { grantId: grant.id, accepted: false });
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    const grantOn = (x: BackendApp) => x.requireSession().db.get<{ state: string }>('SELECT state FROM recording_share_grants WHERE id = ?', grant.id)!.state;
+    for (const [who, x] of [['point', p], ['A', a], ['B', b]] as const) expect(grantOn(x), who).toBe('refused');
+    expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.decideGrant' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('refused');
+    expect(b.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap' AND entity_id = ?", grant.id)!.n).toBe(1);
+    expect(p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap'")!.n).toBe(0);
   }, 120_000);
 });
