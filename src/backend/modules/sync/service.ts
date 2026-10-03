@@ -35,6 +35,7 @@ import {
   CONTENT_GONE_STATUS,
   CERTIFICATE_SHA256_INVALID_MESSAGE,
   normalizeCertificateSha256,
+  POS_ACCOUNT_HEADER,
   POS_DELIVERIES_HEADER,
   POS_REASON_HEADER,
   MAX_PUSH_OPS,
@@ -1108,8 +1109,8 @@ export class SyncService {
       try {
         const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
         if (probe.status === 200) {
-          const r = readPointResponse(pullResponseSchema, probe.body, 'à la réception');
-          if (r.accountId) this.confirmHolder(r.accountId, token);
+          const holder = probe.headers.get(POS_ACCOUNT_HEADER);
+          if (holder) this.confirmHolder(holder, token);
         }
       } catch {
         /* point injoignable : l'envoi échouera de même, message ci-dessous */
@@ -1281,8 +1282,9 @@ export class SyncService {
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
-        // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu par le point.
-        if (pull.accountId) this.confirmHolder(pull.accountId, token);
+        // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu en en-tête (MC36-KS-1).
+        const holder = res.headers.get(POS_ACCOUNT_HEADER);
+        if (holder) this.confirmHolder(holder, token);
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
