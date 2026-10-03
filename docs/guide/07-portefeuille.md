@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0789d89`) |
+| Fonction | État (source : `STATUS.md`, commit `73be456`) |
 |---|---|
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
