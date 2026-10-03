@@ -10,7 +10,7 @@ import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/record
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
-import { RECORDING_SHARE_GAP_ENTITY, RecordingShareService, sweepInactivePublished, watchInactivePublished } from './shares';
+import { RECORDING_SHARE_GAP_ENTITY, RecordingShareService, sweepInactivePublished, sweepRefusedPublished, watchInactivePublished, watchRefusedPublished } from './shares';
 import { PosError } from '../../../core/contracts/errors';
 import {
   RECORDING_CAPTURE_ENTITY,
@@ -25,7 +25,16 @@ import {
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
 const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('recordings', (x) => new RecordingService(x, call, media));
-const sharesService = (s: WorkspaceSession, call: Call) => s.service('recordings.shares', (x) => new RecordingShareService(x, call));
+/**
+ * Service du partage d'une session, créé au premier appel `recordingShares.*` : installe alors, avec l'appel par le
+ * dispatcher de la même application, le retrait des lignes `published` des publications refusées au point (MC41-M-1).
+ */
+const sharesService = (s: WorkspaceSession, call: Call) =>
+  s.service('recordings.shares', (x) => {
+    watchRefusedPublished(x, call);
+    void sweepRefusedPublished(x, call).catch(() => undefined);
+    return new RecordingShareService(x, call);
+  });
 /**
  * Accès au micro reçu par `createHandlers` (une application par processus) : à l'ouverture d'un espace, l'armement d'une
  * capture restée ouverte par la session précédente est retiré aussitôt (M3-M-3), sans attendre son expiration.
