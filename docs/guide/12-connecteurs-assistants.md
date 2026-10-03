@@ -21,7 +21,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
    la **Feuille synchronisée**.
 3. Choisissez le **Type d’objet synchronisé** (par exemple les actions), les champs à synchroniser et, pour chacun,
-   **qui fait foi** (« Maître de … ») : le projet ou le fichier.
+   **qui fait foi** (colonne **Système maître**) : le projet ou le fichier.
 
 ![Nouvelle connexion](images/j01-connexion.webp)
 
@@ -124,7 +124,7 @@ Si un assistant est activé, le projet affiche un onglet **Assistants**. Collez 
    pas validé ;
 3. **Valider** ou **Rejeter** chaque proposition.
 
-Une **Réunion source (facultatif)** peut être choisie : le compte rendu de la réunion est proposé comme texte envoyé, et
+Une **Réunion source (facultatif)** peut être choisie : ses notes générales remplissent le texte à envoyer s’il est vide, et
 les propositions validées apparaissent ensuite dans l’onglet **Propositions** de cette réunion (« Éléments produits par
 cette réunion »).
 

@@ -14,7 +14,7 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
 | Retrouver les éléments validés dans le projet — UC-35 | Vérifié sous Linux |
 
-Tout ce chapitre fonctionne **sans IA et sans réseau**.
+Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA et sans réseau**.
 
 ## Préparer une réunion
 
@@ -22,9 +22,9 @@ Tout ce chapitre fonctionne **sans IA et sans réseau**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
    **Planifier** : la réunion reçoit une référence (R-1).
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
-   instruire, suites de la réunion précédente. Cliquez **Ajouter A-1 à l’ordre du jour** pour en reprendre un.
+   instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
-   **Monter le point …**.
+   **↑** et **↓**.
 
 ![Ordre du jour préparé](images/c01-preparation.webp)
 
@@ -104,8 +104,9 @@ L’enregistrement n’est jamais fait par défaut. Il exige, pour chaque réuni
 
 Section **Enregistrements** du menu latéral :
 
-- **Conservation** : « Aucune durée de conservation n’est réglée par défaut » (rien n’est supprimé). Le responsable de
-  l’espace peut fixer une **Durée (jours)** séparément pour l’audio et pour la transcription, avec une **Justification
+- **Conservation** : l’en-tête de la page l’indique, aucune durée de conservation n’est réglée par défaut (rien n’est
+  supprimé). Le responsable de
+  l’espace peut fixer une **Durée (jours) — vide : aucune règle** séparément pour l’audio et pour la transcription, avec une **Justification
   (finalité)** obligatoire. **Aperçu de ce qui serait supprimé** montre l’effet avant tout.
 - **Notice aux participants** : rédigée par vous (**Finalité**, **Responsable**, **Destinataires**, **À qui
   s’adresser**), puis **Enregistrer la notice**. L’application ne fournit aucun texte juridique.

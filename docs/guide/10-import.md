@@ -17,7 +17,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
 1. Menu **Import** : « Importer un projet déjà commencé ».
 2. Choisissez **Nouveau projet** (nom et méthode) ou un **Projet** existant.
-3. **Parcourir…** (fichier CSV ou XLSX), **Type d’objet à importer** (action, décision…), **Analyser le fichier**.
+3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet, voir le tableau), **Type d’objet à importer** (action, décision…), **Analyser le fichier**.
 4. **Correspondances** : l’encodage et le séparateur détectés sont affichés. Chaque colonne a une destination
    proposée, modifiable. Une valeur inconnue de la méthode (par exemple un statut « Suspendue ») doit être associée à
    une valeur existante. Pour un classeur, choisissez la **Feuille du classeur**.
@@ -56,7 +56,8 @@ les créations et mises à jour du lot.
 
 ## Importer des documents existants
 
-Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Les fichiers temporaires (par exemple
+Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Ce bouton n’apparaît que si la méthode du
+projet a un type de document (les méthodes fournies n’en ont pas : voir le [chapitre 8](08-documents-modeles.md)). Les fichiers temporaires (par exemple
 `~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)

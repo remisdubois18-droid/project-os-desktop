@@ -522,3 +522,26 @@
   0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : message du
   déménagement après la relance de K ; relecture finale avant la remise ; citations d'enregistrement après les suites
   de M.
+- 2026-10-03T23:43Z : reprise sans nouvelle livraison (assemblage `54f961c`, documentation seulement, fusionné) :
+  **relecture finale du guide** sur la dernière intégration. Contrôles mécaniques : libellés en gras confrontés au code
+  (écarts restants : mises en relief ou libellés composés dans le code) ; tous les fichiers cités existent. Relecture de
+  fond par trois relecteurs en lecture seule (chap. 1-5, 6-10, 11-14 avec `README.md` et `etats.md`), chaque écart
+  vérifié dans le code avant correction. **Corrigé** : chap. 4 (bouton **▾**, « Créer un autre type d'élément » n'est
+  que son nom accessible) ; chap. 5 (bandeau des phases, colonne **Date prévue**, **Utiliser cette date**, Validé avec
+  réserves et dérogation selon les prérequis `PhasesTab.tsx:350`, Approuver exige un impact et un commentaire,
+  **Archiver** / **Sortir des archives**, limite MC11-R-1 de UC-19 citée) ; chap. 6 (**Clore** de la méthode
+  d'exemple, champ **Sélection** « Tous les états (y compris terminés et annulés) », charge par semaine ou mois) ;
+  chap. 8 (panneau **Modèles fournis (exemples modifiables)**, bouton **Consulter**, recette Windows sections 2 et 10) ;
+  chap. 9 (hors transcription externe, **Ajouter à l'ordre du jour**, **↑**/**↓**, conservation et champ exact) ;
+  chap. 10 (formats `.vcf`, `.mpx`, XML de projet ; **Importer des documents…** seulement avec un type de document) ;
+  chap. 11 (**Détails**, portée selon la permission, permission **Panneaux**, avertissement réseau conditionnel) ;
+  chap. 12 (colonne **Système maître**, notes générales de la réunion source) ; chap. 13 (essai sur point réel hors
+  `verify`, ne vaut pas vérification) ; `etats.md` (contradiction 3 annotée ; point 9 rétabli à `09cba6d`, remplacé à
+  tort à chaque relance depuis MC28 : le contrôle MC28-S-2 ne garde plus cette mention historique). **Informations
+  pour la coordination** (hors fichiers de S) : `STATUS.md` UC-16 dit encore « jamais remplacé » pour l'export de vue,
+  alors que UC-23 et le code (`ExportViewAction.tsx:36`) suivent R-41 ; `STATUS.md` UC-06 dit « à faire » pour l'import
+  `.vcf` et `.mpx`, alors que `docs/formats/MATRICE.md` les dit couverts. **Vérifié** : `npm run verify` de 23:44Z à
+  23:56Z, code 0 (2676 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` OK après les
+  corrections (42 états ; 31 citations ; référence `8cab0fa`), relancé à 23:57Z ; `check-overlaps --chantier S`
+  (23:57Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
+  message du déménagement après la relance de K ; citations d'enregistrement après les suites de M.

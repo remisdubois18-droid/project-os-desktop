@@ -141,7 +141,8 @@ celle du coffre indisponible, puis « Compte courant : Bob ».
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée sur serveur simulé ; un essai sur un point réel de ce poste existe, hors
+`npm run verify`, et ne vaut pas vérification (UC-42, ligne de détail de l’état).
 
 Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
