@@ -76,6 +76,25 @@ export const ACTION_LABELS: Record<string, string> = {
   open_failed: 'Traitement à l’ouverture non fait',
   failed: 'Échec',
   actions_extracted: 'Actions extraites',
+  // Partage des transcriptions : écart avec le point appliqué au rejeu reçu (demande M-17, MC38-M-1).
+  gap: 'Écart avec le point',
+};
+
+/**
+ * Libellés propres à un genre d'élément, prioritaires sur `ACTION_LABELS` : les actions du partage des transcriptions
+ * (`accepted`, `refused`, `set`, `stopped`…) ont ailleurs un autre sens (demande M-17). Clé : genre d'élément.
+ */
+export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
+  recording_share_authorization: { set: 'Autorisation de partage réglée' },
+  recording_share_grant: { requested: 'Demande de partage', accepted: 'Demande de partage acceptée', refused: 'Demande refusée' },
+  recording_share: {
+    published: 'Transcription partagée',
+    stopped: 'Partage arrêté',
+    purged: 'Partage supprimé partout',
+    consent_withdrawn: 'Partage arrêté (accord retiré)',
+    retired: 'Copie échue retirée',
+  },
+  recording_share_gap: { gap: 'Écart avec le point', updated: 'Écart avec le point' },
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
@@ -96,7 +115,10 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   recordings: 'Enregistrements',
 };
 
-/** Libellé d'une action au Journal : actions connues, sinon nom du module (`meetings.agenda_added` → « Réunion »). */
-export function journalActionText(action: string): string {
-  return ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+/**
+ * Libellé d'une action au Journal : libellé propre au genre d'élément s'il existe, puis actions connues, sinon nom du
+ * module (`meetings.agenda_added` → « Réunion »).
+ */
+export function journalActionText(action: string, entityKind?: string): string {
+  return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
 }
