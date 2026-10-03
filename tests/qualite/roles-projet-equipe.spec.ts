@@ -37,7 +37,10 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;
