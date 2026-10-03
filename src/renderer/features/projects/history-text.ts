@@ -2,7 +2,7 @@
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord } from '../../../core/contracts/entities';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
-import { ACTION_LABELS as JOURNAL_ACTION_LABELS } from './action-labels';
+import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS } from './action-labels';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -70,9 +70,16 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_consent: 'Accord d’enregistrement',
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
+  recording_share: 'Partage de transcription',
+  recording_share_grant: 'Demande de partage',
+  recording_share_authorization: 'Autorisation de partage',
+  recording_share_gap: 'Écart avec le point',
   element_pack: 'Pack d’éléments',
 };
 export function actionLabel(ev: HistoryEvent): string {
+  // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).
+  const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
+  if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
   const journal = JOURNAL_ACTION_LABELS[ev.action];
   if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
