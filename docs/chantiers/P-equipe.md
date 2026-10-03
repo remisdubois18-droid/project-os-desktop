@@ -477,3 +477,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   d'API, fichier restauré ; parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ;
   `npm run check` terminé à 19:40Z : vert (2 661 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 19:45Z :
   97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 19:45Z : 0 bloquant. **Reste** : recette Windows.
+- 2026-10-03T20:19Z : **LIV-20261003-2012-P reçu** (lu à 20:10Z ; déclencheur à 20:10:14Z) ; assemblage `15ed6492` fusionné
+  (avance rapide). Aucune relance ; MC39-P-1 et MC39-P-2 notés. Aucun changement de code. **Vérifié** (`HOME`, `XDG_*`,
+  `TMPDIR`, `npm_config_cache` redirigés) : `npm run check` terminé à 20:13Z : vert (2 662 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 20:19Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 20:19Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows.
