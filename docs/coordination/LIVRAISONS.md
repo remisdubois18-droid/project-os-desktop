@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261003-2320-K, -M, -S, -O — Moment C MC42 (journal réduit, R-42)
+- Revues : `revues/2026-10-03-moment-C-MC42-{K,P,M,S,O}.md` : K (`edaa71d`), P (`64b1934`), S (`0fefc1a`), O (`890e57f`) : levée ; M (`cd9365b`) : levée sous réserves (MC42-M-1, performance avant les écrans) ; Q (`f5f7bb4`) : fiche. Tous intégrés (fusion identique à l'essai `da99535`). Parcours `team-setup` vert avec l'attente resserrée de P (fin de la transition K×P).
+- Intégration poussée : `8cab0fa` (`npm run verify` de 23:06Z à 23:15Z sur `a0fbde0` : 2676 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `8cab0fa` n'ajoute que la documentation).
+- Déclencheurs tirés de 23:16:13Z à 23:16:15Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. P et Q : rien à faire, aucune livraison. Aucun incident.
+- Demandes portées : K (MC42-S-3 : message de certificat non reconnu aussi au déménagement) ; M (MC42-M-1 relectures limitées, MC42-M-2, MC42-M-4) ; S (MC42-S-1 capture `team-setup-05`, MC42-S-2) ; O (MC42-O-2 ; O-3 après K). Choix réversibles : MC42-S-3, MC42-M-1.
+
 ### LIV-20261003-2220-K, -P, -M, -S, -O, -Q — Moment C MC41 (journal réduit, R-42)
 - Revues : `revues/2026-10-03-moment-C-MC41-{K,P,M,S}.md` : K (`4f8264a`, dont la série `d85ed88` revue au MC40), P (`6802e02`), M (`46b6682`), S (`8c22544`) : levée ; O (`1aa63e2`), Q (`9b6ccb7`), L (`f47c62a`) : fiches ou accusés. Tous intégrés (fusion identique à l'essai `347503d`). **Intégration commune K×P faite** (MC40-S-3) : parcours `team-setup` vert avec le message de K, chez la coordination et chez trois relecteurs.
 - Intégration poussée : `73be456` (`npm run verify` de 22:04Z à 22:14Z sur `770871c` : 2674 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `73be456` n'ajoute que la documentation).
