@@ -14,6 +14,7 @@ const FIELD_NAMES: Record<string, string> = {
   bootstrapToken: 'Jeton d’amorçage du point',
   directory: 'Dossier où placer l’espace rejoint',
   accountId: 'Compte',
+  certificateSha256: 'Empreinte du certificat du point',
 };
 
 const fr = (n: number | bigint) => Number(n).toLocaleString('fr-FR');
