@@ -547,3 +547,19 @@
     34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
     contrôlée seule ensuite : `c61860ac` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
     nouveau `verify`.
+- 2026-10-03T22:15Z : **LIV-20261003-2220-Q reçu** (K `6835ace` intégré ; MC40-Q-2 due). Assemblage `73be4568` fusionné.
+- 2026-10-03T22:26Z : passage 29 (compte rendu écrit à cette heure) : **MC40-Q-2** : `sync.operationState` relue à la main sous sa
+  forme `{ createdId }` sur `73be4568` : contrat (`contracts/api/sync.ts`, union stricte `{ id } | { createdId }`),
+  catalogue (`catalog.ts:506-510`, « toujours permise », lecture : « aucun contenu ni paramètre, aucune donnée d'un
+  projet »). Ce qu'un autre compte du même poste peut lire (MC40-K-4) : l'identifiant de l'opération locale qui a créé
+  l'entité, son état et son dernier refus, pour un identifiant d'entité qu'il connaît déjà ; aucun contenu. Sonde réelle
+  (spec temporaire, retirée ; poste sans point configuré) : Bob, sans droit, reçoit pour l'objet de Camille
+  `{ id, state: "unknown", refusal: null }`, la même forme que pour un identifiant inexistant, et `items.get` du même
+  objet lui est refusé (`FORBIDDEN`). Limite : sans point configuré, aucune opération n'est captée (état `unknown`) ; le cas
+  « en attente » ou « refusée » sur un poste d'équipe n'est pas sondé par Q (relevé par le relecteur de K, Y8). Aucune
+  anomalie retenue : choix antérieur « toujours permise » de K, le journal du poste montrant déjà ces opérations.
+  Avant poussée (22:16Z à 22:25Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `73be4568` + travaux de Q
+  (fiche seule), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 674 tests unitaires et d'intégration réussis,
+  34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
+  contrôlée seule ensuite : `19a0a170` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
+  nouveau `verify`.
