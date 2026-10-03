@@ -1393,8 +1393,7 @@ export class SyncService {
         const reached = Number(this.stateGet('last_seq') ?? '0');
         if (reached <= after || reached >= pull.last) break;
       }
-      // 3. Contenus reçus et état des copies (titulaire confirmé du jeton) : `receiveContents`, branché dans le cycle
-      //    quand le test de bout en bout de M l'admet (demande K-20 ; choix réversible R-42) ; puis file des modules.
+      // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis file des modules.
       if (flows && CONTENT_RECEPTION_IN_CYCLE) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
       executed = await this.runOutbox();
     } catch (e) {
