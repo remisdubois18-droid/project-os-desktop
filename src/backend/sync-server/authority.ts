@@ -25,7 +25,7 @@ import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
-import { contentReferenced, goneCode, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
+import { contentReferenced, designatedByShare, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -305,6 +305,13 @@ export class PointAuthority implements SyncAuthority {
             conflict ? JSON.stringify(conflict) : null,
           );
           row = this.logRow(op.id)!;
+        }
+        // Publication refusée (revue MC38-K37-1, choix R-42) : son contenu, déposé avant l'envoi, est retiré s'il n'est
+        // désigné par aucune ligne de partage ni aucun fichier géré.
+        if (row.status === 'refused') {
+          for (const key of publishKeys(this.app.modules, op.method, op.params)) {
+            if (!designatedByShare(this.db, this.app.modules, key) && !contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);
+          }
         }
         // Arrêt ou purge d'un partage appliqué (§9.1 point 3) : contenu retiré du point si plus rien ne le désigne.
         if (row.status === 'applied') {
@@ -620,13 +627,14 @@ export class PointAuthority implements SyncAuthority {
       // Projets candidats : ceux du magasin et ceux des lignes de partage (un contenu retiré n'est plus au magasin).
       const modules = this.app.modules;
       const shared = sharedProjectsOf(this.db, modules, sha256);
-      // Contenu partagé : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
-      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');
       const all = [...new Set([...this.contents.projectsOf(sha256), ...shared])];
       const candidates = projectId ? all.filter((p) => p === projectId) : all;
-      // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` (existence non révélée).
+      // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` ni `400` (existence non
+      // révélée, MC11-K-6, revue MC38-K36-1).
       const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));
       if (!readable.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+      // Contenu partagé lisible : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
+      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');
       const served = readable.find((p) => this.contents.get(sha256, p) && !goneCode(this.db, modules, { sha256, projectId: p }));
       if (!served) {
         // Retrait d'après la ligne de partage, seulement si aucune ligne `active` ni aucun fichier géré ne désigne le couple.
