@@ -323,3 +323,11 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     expect(resolveTarget(RULES.get('documents.inspectFile')!.target, { sourcePath: '/ailleurs/a.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
   });
 });
+
+describe('MC36-P-6 : libellé d’une nature, élision', () => {
+  it('« de lecture », « d’écriture », « d’administration »', async () => {
+    const { selectorText } = await import('../../src/core/access/decision');
+    const t = (nature: 'read' | 'write' | 'admin') => selectorText({ kind: 'nature', nature }, (m) => m);
+    expect([t('read'), t('write'), t('admin')]).toEqual(['toutes les capacités de lecture', 'toutes les capacités d’écriture', 'toutes les capacités d’administration']);
+  });
+});
