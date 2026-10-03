@@ -93,13 +93,18 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('sync.setToken', { token });
     await a.call('sync.register', { confirm: true });
     expect((await a.call('sync.node')).tokenAccountId).toBe(camille.id);
+    // Libellé de l'état : conflits (C4) livrés, seuls les fichiers (C5) restent annoncés comme non synchronisés.
+    const label = (await a.call('sync.status')).statusLabel;
+    expect(label).toMatch(/conflits \(C3, C4\) ; fichiers non synchronisés \(C5\)$/);
+    expect(label).not.toContain('(C4, C5)');
 
     // Contenu déposé au point pour Alpha : présent ; jamais déposé, ou autre projet : absent.
     const bytes = Buffer.from('{"format":"essai"}', 'utf8');
     const sha = createHash('sha256').update(bytes).digest('hex');
     const put = await fetch(`${url}/v1/contents/${sha}?projectId=${alpha}`, { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes });
     expect(put.status).toBe(200);
-    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: null });
+    // Déposant : nombre de remises dit par le point (`x-pos-deliveries`, code générique K-14), aucune remise encore.
+    expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).toEqual({ present: true, deliveries: 0 });
     expect(await a.call('sync.contentDeliveries', { sha256: sha, projectId: beta })).toEqual({ present: false, deliveries: null });
     expect(await a.call('sync.contentDeliveries', { sha256: 'f'.repeat(64), projectId: alpha })).toEqual({ present: false, deliveries: null });
     // MC31-K14C-4 : jeton refusé par le point → refus `FORBIDDEN` avec un message propre, jamais « absent ».
@@ -107,7 +112,7 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await expect(a.call('sync.contentDeliveries', { sha256: sha, projectId: alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Le point refuse le jeton de ce poste/) });
   });
 
-  it('MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier', async () => {
+  it('MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; confirmé par l’inscription ou, sans nouveau nœud, par la synchronisation (MC32-K-3) ; restauration dans le même dossier', async () => {
     env = testEnv();
     const a = app('Camille');
     const dir = join(env.root, 'espaces', 'A');
@@ -131,12 +136,29 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     // Y1 : jeton effacé juste après une inscription confirmée → `null`.
     await a.call('sync.clearToken');
     expect(await holder()).toBeNull();
-    // Y3 : nouveau jeton (le même, ressaisi) ; ni `syncNow` ni `test` ne confirment le titulaire.
+    // Y3 : nouveau jeton (le même, ressaisi) : `test` ne confirme pas ; `syncNow` confirme **sans nouveau nœud** quand le
+    // point rend le compte de l'inscription (MC32-K-3).
     await a.call('sync.setToken', { token: camilleToken });
     expect(await holder()).toBeNull();
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     expect((await a.call('sync.test')).ok).toBe(true);
     expect(await holder()).toBeNull();
+    const nodeBefore = (await a.call('sync.node')).node;
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
+    // Jeton d'un autre compte sur ce nœud : jamais confirmé par une synchronisation (réinscription nécessaire).
+    await a.call('sync.setToken', { token: louToken });
+    await a.call('sync.syncNow');
+    expect(await holder()).toBeNull();
+    await a.call('sync.setToken', { token: camilleToken });
+    await a.call('sync.syncNow');
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
+    // Rotation réelle (nouveau jeton du même compte, l'ancien révoqué) : confirmé sur le même nœud, empreinte du nouveau
+    // jeton gardée (le titulaire reste confirmé après la synchronisation).
+    const rotated = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token;
+    await a.call('sync.setToken', { token: rotated });
+    expect(await holder()).toBeNull();
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
     await a.call('sync.register', { confirm: true });
     expect(await holder()).toBe(camille.id);
     const archive = join(env.root, 'sauvegarde-camille.zip');

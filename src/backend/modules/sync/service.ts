@@ -26,7 +26,6 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import {
   baseRevsOf,
   finalState,
-  isStationEvent,
   formatHlc,
   initialHlc,
   JOURNAL_REASON_LABELS,
@@ -34,7 +33,10 @@ import {
   parseHlc,
   CONTENT_ROUTE_PREFIX,
   CONTENT_GONE_STATUS,
+  CERTIFICATE_SHA256_INVALID_MESSAGE,
+  normalizeCertificateSha256,
   POS_DELIVERIES_HEADER,
+  POS_REASON_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
@@ -56,6 +58,7 @@ import {
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
 import type { SecretStore } from '../../app/secrets';
+import { isStationHistory, stationDataOf } from './station';
 import type { WorkspaceSession } from '../../workspace/session';
 
 
@@ -165,6 +168,16 @@ export const PIN_MISMATCH_MESSAGE =
   'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
 
 /** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
+/**
+ * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
+ * illisible : refus `VALIDATION` au message exact, jamais « Paramètres invalides ».
+ */
+export function pinOf(input: string): string {
+  const pin = normalizeCertificateSha256(input);
+  if (!pin) throw new PosError('VALIDATION', CERTIFICATE_SHA256_INVALID_MESSAGE, [{ path: 'certificateSha256', message: CERTIFICATE_SHA256_INVALID_MESSAGE }]);
+  return pin;
+}
+
 export function isPinMismatch(e: unknown): boolean {
   return e instanceof TransportError && e.code === PIN_MISMATCH_CODE;
 }
@@ -400,7 +413,7 @@ export class SyncService {
       clockOffsetMs: this.clockOffset(),
       pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
-      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau et droits de l’équipe (C3) ; conflits, créations concurrentes et fichiers non synchronisés (C4, C5)`,
+      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
     };
   }
 
@@ -423,7 +436,7 @@ export class SyncService {
           : null
         : certificateSha256 === null
           ? null
-          : certificateSha256.toLowerCase();
+          : pinOf(certificateSha256);
     if (pin && !check.url.startsWith('https:')) {
       throw new PosError('VALIDATION', 'Empreinte de certificat donnée pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.', [{ path: 'certificateSha256', message: 'adresse https attendue' }]);
     }
@@ -501,6 +514,36 @@ export class SyncService {
     this.nodeCache = null;
   }
 
+  /**
+   * Confirmation du titulaire du jeton **sans nouveau nœud** (revue MC32-K-3, choix réversible) : le point a rendu le
+   * compte du jeton employé (`GET /v1/ops`) ; la suspension n'est levée que si ce compte est **celui de l'inscription**
+   * du nœud (rotation du jeton d'un même compte) et si le jeton employé est encore le jeton actuel du coffre. Le
+   * titulaire est alors réécrit dans le secret du nœud existant (`{ accountId, tokenSha }`, coffre du poste seulement).
+   * Autre compte, ancien secret de nœud sans titulaire, coffre illisible : rien n'est levé (réinscription nécessaire).
+   */
+  private confirmHolder(accountId: string, token: string): void {
+    if (this.stateGet('token_holder_unconfirmed') === null) return;
+    const p = this.point();
+    const origin = p ? originOf(p.url) : null;
+    if (!origin) return;
+    const node = this.readSecret(this.nodeKey);
+    const current = this.readSecret(this.secretKey);
+    if (node === UNREADABLE || current === UNREADABLE) return;
+    const boundNode = readBoundSecret(node, origin);
+    const boundToken = readBoundSecret(current, origin);
+    if (boundNode.state !== 'ok' || boundToken.state !== 'ok' || boundToken.secret !== token) return;
+    let v: { node?: unknown; accountId?: unknown };
+    try {
+      v = JSON.parse(boundNode.secret) as { node?: unknown; accountId?: unknown };
+    } catch {
+      return;
+    }
+    if (typeof v.node !== 'string' || v.accountId !== accountId) return;
+    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ ...v, accountId, tokenSha: tokenDigest(token) }), origin));
+    this.s.tx(() => this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`));
+    this.nodeCache = null;
+  }
+
   /** Essai de connexion : protocole et heure du point, rien d'autre. Le jeton n'apparaît jamais dans un message. */
   async test(): Promise<SyncTestResult> {
     this.requireTeam();
@@ -532,6 +575,8 @@ export class SyncService {
       const offset = typeof body.time === 'number' ? Math.round(body.time - (sentAt + Date.now()) / 2) : null;
       return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
     } catch (e) {
+      // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
+      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
     }
@@ -893,8 +938,9 @@ export class SyncService {
       throw new PosError('VALIDATION', `Cet espace ne correspond pas à l’état initial du point (contenu différent : ${tables} ; dernier événement du point introuvable ici) : inscription refusée.`, { differingTables: differing });
     }
     const after = this.s.db
-      .all<{ action: string; entity_id: string }>('SELECT action, entity_id FROM events WHERE seq > ? ORDER BY seq', ref.seq)
-      .filter((e) => !isStationEvent(e.action));
+      .all<{ action: string; entity_id: string; entity_kind: string }>('SELECT action, entity_id, entity_kind FROM events WHERE seq > ? ORDER BY seq', ref.seq)
+      // Historique propre au poste : actions du poste et genres `stationEventKinds` (K14L-16), jamais comptés.
+      .filter((e) => !isStationHistory(e, new Set(stationDataOf(this.modules).eventKinds)));
     const shown = after.slice(0, 5).map((e) => e.action).join(', ');
     throw new PosError(
       'VALIDATION',
@@ -1081,6 +1127,8 @@ export class SyncService {
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
+        // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu par le point.
+        if (pull.accountId) this.confirmHolder(pull.accountId, token);
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
@@ -1421,6 +1469,9 @@ export class SyncService {
    * objet reçu avant la version qui tient ce journal n'a pas d'auteur connu (« prendre acte » reste offert).
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
+    // Réalignement d'un objet du noyau seulement (revue MC35-KR-3) : la source `received` ne couvre jamais une autre
+    // méthode choisie par ce poste.
+    if (!method.startsWith('items.')) return { ok: false, error: { code: 'FORBIDDEN', message: 'Réalignement réservé aux objets du noyau.' } } as ApiResponse;
     const author = this.s.db.get<{ account_id: string }>(
       'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',
       entityId,
@@ -1453,16 +1504,25 @@ export class SyncService {
    * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
    * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
    */
-  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string): Promise<SyncStatus> {
+  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string | null): Promise<SyncStatus> {
     this.requireTeam();
     const current = this.point();
     if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url, current.certificate_sha256));
-    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu).
-    const pin = certificateSha256?.toLowerCase() ?? current.certificate_sha256;
-    if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
+    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu) ; `null` :
+    // aucune (MC35-K-E8).
+    const pin = certificateSha256 === null ? null : certificateSha256 !== undefined ? pinOf(certificateSha256) : current.certificate_sha256;
+    if (pin && !check.url.startsWith('https:')) {
+      throw new PosError(
+        'VALIDATION',
+        certificateSha256 === undefined
+          ? 'Une empreinte de certificat est épinglée pour l’adresse actuelle ; elle ne vaut que pour une adresse https. Pour suivre le point à une adresse sans HTTPS, retirez l’empreinte (champ vidé, « aucune empreinte »).'
+          : 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.',
+        [{ path: 'certificateSha256', message: 'adresse https attendue' }],
+      );
+    }
     if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
     const found = await this.identityAt(check.url, pin);
     if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
@@ -1495,9 +1555,15 @@ export class SyncService {
     const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
     if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
     // Refus du jeton (revue MC31-K14C-4) : jamais lu comme « absent » (un nouveau dépôt n'est fondé que sur `present`) ;
-    // un `HEAD` n'a pas de corps : message propre, précisé plus tard par `x-pos-error` / `x-pos-reason`.
+    // un `HEAD` n'a pas de corps : motif lu dans l'en-tête `x-pos-reason`.
     if (res.status === 401 || res.status === 403) {
-      throw new PosError('FORBIDDEN', 'Le point refuse le jeton de ce poste (jeton révoqué, compte désactivé ou jeton d’un autre point) : remises inconnues, rien n’est déposé de nouveau.');
+      const why =
+        res.headers.get(POS_REASON_HEADER) === 'account_disabled'
+          ? 'compte désactivé au point'
+          : res.headers.get(POS_REASON_HEADER) === 'token_refused'
+            ? 'jeton révoqué ou jeton d’un autre point'
+            : 'jeton révoqué, compte désactivé ou jeton d’un autre point';
+      throw new PosError('FORBIDDEN', `Le point refuse le jeton de ce poste (${why}) : remises inconnues, rien n’est déposé de nouveau.`);
     }
     if (res.status !== 200) throw this.pointError(res.status, res.body);
     const n = Number(res.headers.get(POS_DELIVERIES_HEADER));

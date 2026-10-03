@@ -4469,3 +4469,161 @@ Playwright 97 réussis.
 **Reste** : règle 2 (dépôt seulement pour une ligne `published` dont le partage est `active`) et le code générique
 K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
 point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
+
+### 2026-10-02T17:00Z — Compte rendu : code générique K-14, tranche A (côté point ; §9.3 point 2)
+
+**Fait** (commit `7748f6b`) :
+- `src/backend/sync-server/shared-contents.ts` (nouveau, dossier de K) : lecture générique de `sharedContent` et
+  `managedFiles` de tous les modules ; couple (empreinte, projet) **référencé** par une ligne `active` d'un partage ou
+  une ligne de fichier géré (sans `projectColumn` : tout projet) ; code du `410` d'après la ligne non active dont le
+  changement d'état est le plus récent (choix réversible, à revoir ; état inconnu lu comme une purge) ; noms SQL des
+  déclarations contrôlés avant toute requête.
+- `authority.ts` : lecture `GET`/`HEAD` — décision de lecture d'abord (non-lecteur : `404`), puis `410`
+  `share_stopped` / `share_purged` si aucune ligne active ni fichier géré ne désigne le couple (même un contenu encore au
+  magasin n'est plus servi) ; retrait au rejeu **appliqué** d'une méthode `stop` ou `purge` déclarée, par compte des
+  références ; balayage limité au démarrage du point (seuls les couples d'un partage non actif que plus rien ne
+  désigne ; un contenu non déclaré n'est jamais touché) ; `x-pos-deliveries` sur `HEAD` pour le déposant ou un
+  administrateur de l'espace seulement.
+- `contents.ts` : `PRAGMA user_version` (= 1) posé ; magasin d'une version plus récente refusé sans rien modifier ;
+  remises comptées par projet.
+- `server.ts` : `x-pos-error` sur toute erreur des routes de contenus (`HEAD` compris, 401, 403, 405, 413, 429, 500) ;
+  `reason` et `x-pos-reason` (`token_refused`, `account_disabled`) sur un jeton refusé, code `forbidden` inchangé.
+- `access/service.ts` : `accountManagesWorkspace` ; `sync/service.ts` : `sync.contentDeliveries` dit le motif lu dans
+  `x-pos-reason`.
+- Route `GET /v1/contents/<sha256>/deliveries` **non codée** : le contrat dit « en-tête sur `HEAD` **ou** route » ; le
+  poste lit l'en-tête (choix réversible, à revoir).
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` (nouveau ; module de test `partages` qui déclare `sharedContent` et
+  `managedFiles`, gestionnaires de test sous les noms du contrat `recordingShares.*`, ceux de M retirés de l'application
+  d'essai) : deux partages de la même empreinte, retrait au second arrêt seulement ; `410` (lecteur, avec et sans
+  projet) et `404` (non-lecteur) ; purge ensuite → `share_purged` ; nouveau partage du même texte → servi de nouveau ;
+  fichier géré de même empreinte : jamais retiré à l'arrêt, retiré au balayage quand le fichier part ; contenu non
+  déclaré jamais balayé ; contenu d'un partage arrêté redéposé : jamais servi, balayé ; remises (déposant oui, lecteur
+  non, `sync.contentDeliveries`) ; `x-pos-error` ; motifs `token_refused` et `account_disabled` ; version du magasin.
+- `tests/integration/sync-k14-contrat.test.ts` : remises du déposant désormais `0` au lieu de `null` (en-tête codé).
+- Mutations (`mut-point.py`, worktree jetable de `7748f6b`, 16:48:35Z → 16:50:11Z) : **15/15 détectées** (A1 à A15 :
+  ligne active non comptée, fichiers gérés ignorés, code d'état, `410` avant la lecture, contenu retiré servi, pas de
+  retrait au rejeu, retrait sans compte des références, pas de balayage, balayage de tout le magasin, remises à tout
+  lecteur, magasin plus récent ouvert, version jamais posée, `x-pos-error` absent, deux motifs absents).
+- `check-overlaps --chantier K` (16:50:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (16:50:22Z → 17:00:15Z) : **exit 0** ; vitest 242 fichiers réussis, 1
+  ignoré ; 2581 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : le test essaie le point avec un module de test, pas encore la déclaration réelle de M (assemblage) ; les
+lignes de fichier géré sont écrites directement dans l'espace du point (aucune méthode de contrat pour un fichier géré
+avant C5). **Reste** (tranches suivantes) : poste (dépôt des lignes `published` d'un partage `active` seulement —
+règle 2 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3), `stationEventKinds`, `CONTENTS_DIR`, magasin
+C5 et `FilesPort`, cinq chemins de K14-10, annonces, MC32-K-3, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:17Z — Compte rendu : code générique K-14, tranche B (données propres au poste ; §9.1 points 3, 8, 9)
+
+**Fait** (commits `46eafe6`, `16127c7`) :
+- `src/backend/modules/sync/station.ts` : à la préparation d'une **copie** (état initial du point : contexte
+  `initial-state` ; espace rejoint après `sync.join` : contexte `join`), lignes d'`events` des genres
+  `stationEventKinds` de tous les modules retirées ; déclencheur `events_no_delete` levé puis recréé à l'identique
+  dans la même transaction ; nombre et plages (suites de lignes retirées qu'aucune ligne gardée n'interrompt) écrits
+  sans contenu dans `sync_station_event_ranges` (cumulative : le relevé du point part avec l'espace rejoint) ;
+  historique du poste d'origine jamais modifié. `CONTENTS_DIR` refusé dans `stationFileDirs` (`isReservedFilesEntry` :
+  sans la casse, alias de Windows) — le retrait n'a pas lieu, état initial non chargé. Magasin des contenus de la
+  copie : seuls les fichiers nommés par une empreinte désignée par une ligne `managedFiles` restent ; tout autre
+  élément est retiré de la copie (K14L-13). Organisation du magasin choisie par K (contenu à
+  `files/.contents/<sha256>`, à plat ; choix réversible, à revoir avec le magasin C5).
+- `isStationHistory` (actions propres au poste **et** genres déclarés), employé dans `sync/service.ts` (écritures
+  après l'état du point, à l'inscription) et `sync-server/authority.ts` (dernier événement de contenu du point) (K14L-16).
+- Effet sur l'assemblage : la déclaration réelle de M (`RECORDINGS_STATION_EVENT_KINDS`) est désormais appliquée à
+  l'état initial et à la jonction.
+
+**Vérifié** :
+- `tests/integration/sync-historique-poste.test.ts` (nouveau, module de test `temoin`) : deux plages séparées par une
+  ligne de contenu ; déclencheur recréé (suppression refusée `IMMUTABLE`) ; origine intacte ; inscription concordante
+  avec une ligne de ce genre écrite après l'archive ; jonction : ligne du point retirée de la copie, relevé cumulé
+  (`initial-state` puis `join`) ; inscription refusée : lignes de ce genre ni comptées ni prises pour le dernier
+  événement du point ; aucune plage sans ligne ; `CONTENTS_DIR` sous quatre graphies refusé, aucun espace créé ;
+  magasin de la copie nettoyé, origine intacte.
+- Mutations (`mut-station.py`, worktree jetable de `16127c7`, 17:05:42Z → 17:06:48Z) : **10/10 détectées** (B9, non
+  détectée au premier passage sur `46eafe6` à 17:05:04Z, a demandé le test de l'inscription refusée).
+- `check-overlaps --chantier K` (17:06:54Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:06:58Z → 17:16:46Z) : **exit 0** ; vitest 243 fichiers réussis, 1
+  ignoré ; 2586 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : l'appel par `src/backend/modules/backup/audit.ts` (coordination) de `retiredStationEventRanges` n'est pas
+de K ; non vérifié ici. **Reste** : tranche C (poste : dépôt `published`+`active` seulement — règle 2 —, réception,
+`HEAD` par copie, exécuteur de file avec MC33-K-3 et MC32-K-3), magasin C5 et `FilesPort`, cinq chemins de K14-10,
+annonces, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:43Z — Compte rendu : MC32-K-3, MC32-M-7, libellé de l'état
+
+**Fait** (commits `a25a86d` test MC32-M-7, `1806ae1` libellé, `8cbb36b` et `d5f6549` MC32-K-3, `e567b63` e2e) :
+- **MC32-K-3** (confirmation sans nouveau nœud) : la réponse de `GET /v1/ops` porte le compte du jeton employé
+  (`accountId`, ajout facultatif à `pullResponseSchema`, aucun autre schéma changé) ; le poste lève la suspension
+  **seulement** si ce compte est celui de l'inscription du nœud (secret du nœud) et si le jeton employé est encore le
+  jeton actuel du coffre ; le titulaire et l'empreinte du jeton sont alors réécrits dans le secret du nœud existant
+  (coffre du poste seulement). Autre compte, ancien secret sans titulaire : rien n'est levé. Écran du jeton : « Titulaire
+  du jeton non confirmé par le point : la file de ce poste n'est pas exécutée. Synchronisez … ; sinon, réinscription
+  nécessaire pour exécuter la file. » (`HolderNotice`).
+- **MC32-M-7** : l'historique d'un enregistrement (`recording` / `imported`, consentement) est retiré de la copie de
+  l'état initial par la tranche B, avec la déclaration réelle de M ; test ajouté.
+- Libellé de l'état : « … entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) »
+  (« (C4, C5) » retiré).
+
+**Vérifié** :
+- `tests/integration/sync-k14-contrat.test.ts` : Y3 réécrit (règle MC32-K-3) — `sync.test` ne confirme pas ;
+  `syncNow` confirme sur le **même nœud** ; jeton d'un autre compte jamais confirmé ; rotation réelle (nouveau jeton du
+  même compte, l'ancien révoqué) confirmée sur le même nœud ; libellé. `tests/unit-web/sync-titulaire.test.ts`
+  (nouveau). `tests/integration/sync-historique-poste.test.ts` : MC32-M-7 sur l'application réelle.
+  `tests/e2e/sync.spec.ts` : libellé aligné (le premier `verify` de 17:23:06Z → 17:33:10Z avait échoué sur ce seul
+  test e2e, ancien libellé : exit 1, 2588 tests vitest réussis, Playwright 96 réussis, 1 en échec).
+- Mutations (`mut-titulaire.py`, worktree jetable de `d5f6549`, 17:22:19Z → 17:22:57Z) : **7/7 détectées** (H4,
+  empreinte non réécrite, non détectée au premier passage sur `8cbb36b` à 17:21:24Z, a demandé le test de rotation
+  réelle).
+- `check-overlaps --chantier K` (lancé juste avant le premier `verify`, vers 17:23Z ; heure exacte non consignée par la commande) : 0 bloquant ; relancé à 17:43:49Z : **0 bloquant**.
+- `npm run verify` sur `e567b63`, environnement redirigé (17:33:36Z → 17:43:28Z) : **exit 0** ; vitest 244 fichiers
+  réussis, 1 ignoré ; 2588 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : MC33-K-3 (tri des envois par le titulaire du coffre) et tranche C (dépôt `published` + `active` — règle 2
+—, réception, `HEAD` par copie, exécuteur de file), magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-02T17:44Z — LIV-20261002-1800-K reçu (lu à 17:44Z ; MC35 : travail jusqu'à `8cc77d0` intégré, `sync.0009` figée, deux revues levées sous réserves ; relance MC35-K-E1, écran de l'empreinte et normalisation partagée, mineurs E2, E3, E4, E8, KR-1, KR-6, puis code générique K-14 avec KR-5 ; assemblage af86ecd fusionné). MC35-KR-6 : titres de 17:01Z et 17:44Z (postérieurs à leurs commits de 17:00:33Z et 17:43:56Z) ramenés à 17:00Z et 17:43Z ; règle tenue désormais (heure du titre lue avant l'écriture, jamais après le commit).
+
+### 2026-10-02T18:02Z — Compte rendu : suites MC35 (LIV-20261002-1800-K, points 1 à 3)
+
+**Fait** (commit `bdeed1b`) :
+- **MC35-K-E1** (réserve) : `sync.test` rend le message de l'épinglage (« … n'a pas l'empreinte épinglée sur ce
+  poste : certificat du point changé, ou point usurpé. Rien n'a été envoyé … »), jamais « Serveur injoignable ».
+- **Écran de l'empreinte** (MC35-K-E6) : champ facultatif « Empreinte du certificat du point » dans « Adresse du point »
+  (`SyncPage`) et « Point déménagé » (`PointMoveLeave`), composant `CertificateField.tsx` (nouveau) ; message exact sous
+  le champ si la saisie est illisible, bouton désactivé ; empreinte épinglée affichée (groupée par deux-points) avec
+  « Retirer l'empreinte » ; au déménagement, case « Aucune empreinte à la nouvelle adresse ».
+- **Normalisation partagée** (MC35-K-E5) : `normalizeCertificateSha256`, `CERTIFICATE_SHA256_INVALID_MESSAGE`,
+  `CERTIFICATE_SHA256_PATTERN` dans `src/core/sync/fingerprint.ts` (exportés par `src/core/sync`, sans dépendance :
+  importables par P dans `JoinWizard` depuis `src/core/sync/fingerprint`) ; 64 hexadécimaux, majuscules, deux-points,
+  espaces et fins de ligne, sortie d'OpenSSL (`sha256 Fingerprint=…`) admis ; contrat : chaîne bornée (300), le service
+  normalise (`pinOf`) et refuse `VALIDATION` avec le message exact, jamais « Paramètres invalides ».
+- **MC35-K-E8** (choix réversible, à revoir) : `null` admis dans `sync.configure` et `sync.movePoint` : épinglage
+  retiré, adresse, jeton et nœud gardés ; changement d'empreinte = configuration de la même adresse avec la nouvelle
+  empreinte (sans oublier l'adresse) ; message propre au cas de l'empreinte héritée vers une adresse sans HTTPS.
+- **MC35-K-E3** : commentaire orphelin retiré (`sync/index.ts`) ; limite de `sync.movePoint` récrite au contrat (avec
+  une empreinte, identité lue sur la connexion épinglée) et à l'écran.
+- **MC35-K-E4** : contrat (`sync.configure`) : « ni autorité, ni nom d'hôte, ni dates de validité contrôlés » ;
+  renouvellement du certificat = nouvelle empreinte à saisir sur chaque poste. Même phrase dans l'aide du champ.
+- **MC35-K-E2** : tests « dernier octet seulement » et chaîne réelle racine → intermédiaire → feuille (`openssl`) :
+  empreintes de l'intermédiaire et de la racine refusées sans aucune requête, celle de la feuille acceptée.
+- **MC35-KR-1** : page entière rendue (`tests/unit-web/sync-page-empreinte.test.ts`, API simulée) : « Écart avec le
+  point » affiché par `SyncPage`. **MC35-KR-3** (option prudente) : `realignAsPoint` réservé à `items.*`.
+  **MC35-KR-6** : voir l'accusé (titres corrigés). MC35-KR-2 : information, sans changement.
+
+**Vérifié** :
+- Tests : `sync-epinglage.test.ts` (E1, E2, E5, E8 ; quatre tests sur point HTTPS réel), `tests/unit/sync-empreinte.test.ts`
+  (nouveau), `tests/unit-web/sync-page-empreinte.test.ts` (nouveau), `sync-source-rejeu.test.ts` (KR-3).
+- Mutations (`mut-mc35.py`, worktree jetable de `bdeed1b`, 17:50:04Z → 17:51:12Z) : **12/12 détectées**, dont R1
+  (8 premiers octets) et R3 (empreinte de l'émetteur) du relecteur, E1, E5 (trois), E8 (deux), E6 (deux), KR-1, KR-3.
+- `check-overlaps --chantier K` (17:51:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:51:22Z → 18:01:46Z) : **exit 0** ; vitest 246 fichiers réussis, 1
+  ignoré ; 2603 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : écrans vérifiés par rendu statique (API simulée) ; aucun parcours e2e ne saisit encore l'empreinte (le
+point des e2e est en http local). Ligne `UC42.epinglage-point` : utilisable depuis les écrans de K ; l'assistant de P
+reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tranche C : dépôt `published` d'un partage
+`active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
+magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.

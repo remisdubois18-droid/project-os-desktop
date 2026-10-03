@@ -7,6 +7,7 @@ export * from './hlc';
 export * from './operations';
 export * from './journal';
 export * from './protocol';
+export * from './fingerprint';
 
 /** Identifiant du protocole du point de synchronisation : déclaration unique, partagée par le point et le client (M2-K-6). */
 export const SYNC_PROTOCOL = 'project-os-sync/1';

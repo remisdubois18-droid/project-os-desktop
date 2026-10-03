@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, POS_ERROR_HEADER, POS_REASON_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
 
@@ -74,9 +74,9 @@ export function checkServerOptions(opts: SyncServerOptions): void {
   }
 }
 
-function send(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+function send(res: ServerResponse, status: number, body: Record<string, unknown>, headers: Record<string, string> = {}): void {
   const text = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text), ...headers });
   res.end(text);
 }
 
@@ -103,6 +103,11 @@ export function listenHost(host: string, tls: boolean): string {
   // les interfaces) restent tels quels et sont refusés par `checkServerOptions`.
   const inner = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : null;
   return inner !== null && isIP(inner) === 6 ? inner : host;
+}
+
+/** En-tête du code d'erreur pour une route de contenus (K14-2) ; vide pour les autres routes. */
+function contentError(req: IncomingMessage, code: string): Record<string, string> {
+  return (req.url ?? '/').startsWith(CONTENT_ROUTE_PREFIX) ? { [POS_ERROR_HEADER]: code } : {};
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
@@ -150,7 +155,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       failures.set(who, recent);
     };
     if (recent.length >= maxFailed) {
-      send(res, 429, { error: 'too_many_attempts', message: 'Trop d’essais d’authentification refusés : réessayez plus tard.' });
+      send(res, 429, { error: 'too_many_attempts', message: 'Trop d’essais d’authentification refusés : réessayez plus tard.' }, contentError(req, 'too_many_attempts'));
       return;
     }
     // Identité du point, sans jeton (C7 (d), ADR-K10) : protocole et identité seulement, aucune donnée ; jamais comptée
@@ -164,7 +169,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     const m = /^Bearer (.+)$/.exec(auth);
     if (!m) {
       fail();
-      send(res, 401, { error: 'unauthenticated', message: 'Jeton du point exigé.' });
+      send(res, 401, { error: 'unauthenticated', message: 'Jeton du point exigé.' }, contentError(req, 'unauthenticated'));
       return;
     }
     // Jeton d'amorçage (premier administrateur) ou jeton d'un compte émis par le point (mission 3).
@@ -172,13 +177,14 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     const account: AuthorityAccount | null = bootstrap ? null : (opts.authority?.accountOfToken(m[1]!) ?? null);
     if (!bootstrap && !account) {
       fail();
-      send(res, 403, { error: 'forbidden', message: 'Jeton refusé.' });
+      // Motif du refus (lot K-14) : champ `reason` et en-tête, code `forbidden` inchangé.
+      send(res, 403, { error: 'forbidden', message: 'Jeton refusé.', reason: 'token_refused' }, { [POS_REASON_HEADER]: 'token_refused', ...contentError(req, 'forbidden') });
       return;
     }
     // Compte désactivé : toutes les routes de compte refusées, lecture comprise (revue M3-K-3). Jamais compté comme un
     // essai d'authentification (le jeton est valable) ; la réactivation du compte lui rend l'accès.
     if (account && !account.active) {
-      send(res, 403, { error: 'forbidden', message: 'Compte désactivé : accès au point refusé.' });
+      send(res, 403, { error: 'forbidden', message: 'Compte désactivé : accès au point refusé.', reason: 'account_disabled' }, { [POS_REASON_HEADER]: 'account_disabled', ...contentError(req, 'forbidden') });
       return;
     }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
@@ -190,7 +196,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       size += chunk.length;
       if (size > limit && !tooLarge) {
         tooLarge = true;
-        send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${limit} octets).` });
+        send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${limit} octets).` }, contentError(req, 'too_large'));
         req.destroy();
       }
       if (!tooLarge) chunks.push(chunk);
@@ -205,9 +211,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       const a = opts.authority;
       // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; corps en octets bruts.
       if (a && path.startsWith(CONTENT_ROUTE_PREFIX)) {
-        if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' });
+        if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' }, { [POS_ERROR_HEADER]: 'forbidden' });
         const m = req.method ?? 'GET';
-        if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+        if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' }, { [POS_ERROR_HEADER]: 'method' });
         const projectId = new URLSearchParams(query ?? '').get('projectId');
         return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, m === 'PUT' ? Buffer.concat(chunks) : null).then(
           (r) => {
@@ -219,9 +225,10 @@ export function createSyncServer(opts: SyncServerOptions): Server {
               res.writeHead(r.status, { 'cache-control': 'no-store', ...(r.headers ?? {}) });
               return void res.end();
             }
-            send(res, r.status, r.json);
+            // Toute erreur des routes de contenus porte son code en en-tête, `HEAD` compris (sans corps, K14-2).
+            send(res, r.status, r.json, { ...(r.headers ?? {}), ...(typeof r.json.error === 'string' ? { [POS_ERROR_HEADER]: r.json.error } : {}) });
           },
-          () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }),
+          () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }),
         );
       }
       const route = a ? routeOf(req.method ?? 'GET', path) : null;
@@ -258,7 +265,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         case 'pull': {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
-          return void reply(a.pull(after));
+          return void reply(a.pull(after, account!));
         }
         case 'snapshot':
           return void a.snapshot().then(

@@ -8,6 +8,9 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { SqliteDb } from '../db/sqlite';
 
+/** Version du schéma du magasin (`PRAGMA user_version`) ; augmentée à chaque changement de schéma. */
+export const CONTENT_STORE_VERSION = 1;
+
 export interface StoredContent {
   sha256: string;
   size: number;
@@ -19,6 +22,13 @@ export class ContentStore {
 
   constructor(dataDir: string) {
     this.db = new SqliteDb(join(dataDir, 'contenus-du-point.sqlite'));
+    // Version du schéma du magasin (§9.1 point 3) : posée avant tout changement ; un magasin d'une version plus récente
+    // du point n'est jamais ouvert (rien n'est modifié).
+    const version = this.db.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+    if (version > CONTENT_STORE_VERSION) {
+      this.db.close();
+      throw new Error(`Magasin des contenus du point d’une version plus récente (${version}, attendue ${CONTENT_STORE_VERSION} au plus) : point arrêté, rien n’est modifié.`);
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS contents (
         sha256 TEXT NOT NULL,
@@ -37,6 +47,7 @@ export class ContentStore {
         delivered_at TEXT NOT NULL
       );
     `);
+    if (version < CONTENT_STORE_VERSION) this.db.exec(`PRAGMA user_version = ${CONTENT_STORE_VERSION}`);
   }
 
   static digest(bytes: Uint8Array): string {
@@ -70,8 +81,20 @@ export class ContentStore {
     this.db.run('INSERT INTO deliveries (sha256, project_id, account_id, delivered_at) VALUES (?, ?, ?, ?)', sha256, projectId, accountId, new Date().toISOString());
   }
 
-  deliveries(sha256: string): number {
-    return this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ?', sha256)?.n ?? 0;
+  deliveries(sha256: string, projectId?: string): number {
+    return projectId === undefined
+      ? (this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ?', sha256)?.n ?? 0)
+      : (this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM deliveries WHERE sha256 = ? AND project_id = ?', sha256, projectId)?.n ?? 0);
+  }
+
+  /** Compte qui a déposé le contenu dans ce projet, ou `null`. */
+  depositor(sha256: string, projectId: string): string | null {
+    return this.db.get<{ account_id: string }>('SELECT account_id FROM contents WHERE sha256 = ? AND project_id = ?', sha256, projectId)?.account_id ?? null;
+  }
+
+  /** Couples (empreinte, projet) présents dans le magasin. */
+  keys(): { sha256: string; projectId: string }[] {
+    return this.db.all<{ sha256: string; project_id: string }>('SELECT sha256, project_id FROM contents').map((r) => ({ sha256: r.sha256, projectId: r.project_id }));
   }
 
   /** Retrait d'un contenu (arrêt ou purge d'un partage, fichier supprimé) ; sans effet s'il est refait. */
