@@ -4,7 +4,7 @@
  * temporaire ne reste ne compte ainsi que les siens (jamais le dossier partagé), et prouve que le dossier a bien été créé
  * (non-vacuité).
  */
-import { mkdtempSync, watch } from 'node:fs';
+import { mkdtempSync, watch, type FSWatcher } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,15 +32,21 @@ export function redirectTmp(dir: string): () => void {
   return restore;
 }
 
-export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Promise<T>): Promise<{ result: T; tmp: string; created: string[] }> {
+/**
+ * Exécute `fn` avec le dossier temporaire privé. `watchDir` : `fs.watch`, remplaçable par un essai seulement (MC39-L-1 :
+ * un observateur qui ne peut pas être créé ne laisse jamais les variables redirigées).
+ */
+export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Promise<T>, watchDir: typeof watch = watch): Promise<{ result: T; tmp: string; created: string[] }> {
   const tmp = mkdtempSync(join(parent, 'tmp-prive-'));
   const created = new Set<string>();
-  // Garde d'abord (MC38-L-3) : si la redirection échoue, aucun observateur n'est laissé ouvert.
+  // Garde d'abord (MC38-L-3) : si la redirection échoue, aucun observateur n'est créé ; l'observateur est créé dans le
+  // `try` (MC39-L-1) : s'il lève, les variables sont rétablies.
   const restore = redirectTmp(tmp);
-  const watcher = watch(tmp, (_event, name) => {
-    if (name) created.add(String(name));
-  });
+  let watcher: FSWatcher | undefined;
   try {
+    watcher = watchDir(tmp, (_event, name) => {
+      if (name) created.add(String(name));
+    });
     const result = await fn(tmp);
     // Attend les évènements du système de fichiers avec une échéance (2 s) plutôt qu'un délai fixe : sous macOS, FSEvents
     // peut les regrouper ou les retarder (MC24-L-4) ; sous Linux (inotify), ils sont déjà en file.
@@ -52,7 +58,7 @@ export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Pro
     }
     return { result, tmp, created: [...created] };
   } finally {
-    watcher.close();
+    watcher?.close();
     restore();
   }
 }
