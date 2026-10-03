@@ -108,6 +108,19 @@ export const RECORDING_SHARE_READ_METHODS = [
 /** Méthodes « file seulement » : jamais d'un geste direct de l'interface (K14-8). */
 export const RECORDING_SHARE_QUEUE_ONLY_METHODS = ['recordingShares.flagConsentWithdrawn', 'recordingShares.retire'] as const;
 
+/**
+ * Dates d'effet d'un nouveau réglage (MC35-M-2), calculées à l'origine par l'écran : portée inactive → `null` ; portée
+ * qui reste active → sa date d'effet en vigueur ; portée (ré)activée → `at` (heure du réglage).
+ */
+export function authorizationSinces(
+  current: { future: { active: boolean; since: string | null }; past: { active: boolean; since: string | null } } | null,
+  next: { future: boolean; past: boolean },
+  at: string,
+): { futureSince: string | null; pastSince: string | null } {
+  const one = (active: boolean, was: { active: boolean; since: string | null } | undefined) => (active ? (was?.active && was.since ? was.since : at) : null);
+  return { futureSince: one(next.future, current?.future), pastSince: one(next.past, current?.past) };
+}
+
 /** Durée maximale saisissable d'une règle de conservation portée (jours) : une borne de saisie, pas une règle. */
 export const RECORDING_SHARE_RETENTION_MAX_DAYS = 36_500;
 
@@ -166,7 +179,19 @@ export const recordingSharesParams = {
    * Autorisation du responsable (Q1) : portées `future` (enregistrements créés après la date d'effet) et `past` (créés
    * avant), combinables ; une portée retirée arrête les **nouveaux** partages qu'elle couvrait. Administration de l'espace.
    */
-  'recordingShares.setAuthorization': z.strictObject({ future: z.boolean(), past: z.boolean() }),
+  'recordingShares.setAuthorization': z.strictObject({
+    future: z.boolean(),
+    past: z.boolean(),
+    /**
+     * Dates d'effet posées **à l'origine** et portées par l'opération (MC35-M-2, §9.4 point 5) : `null` pour une portée
+     * inactive ; celle en vigueur pour une portée qui reste active ; l'heure du réglage pour une portée (ré)activée
+     * (`authorizationSinces`). Vérifiées à l'origine et au point (ordre, cohérence), reprises telles quelles au rejeu
+     * reçu. Facultatives dans le schéma (forme ancienne `{ future, past }` gardée par le test de contrat de la
+     * coordination, demande M-16) ; **exigées par le gestionnaire** hors rejeu reçu.
+     */
+    futureSince: isoTimestamp.nullable().optional(),
+    pastSince: isoTimestamp.nullable().optional(),
+  }),
   /**
    * Demande d'autorisation pour un enregistrement choisi, par son auteur : ni titre ni date de la réunion ni date de
    * l'enregistrement (K14-12, R-46 D, MC31-M-1) ; identifiant de la réunion seul (`meetingId`, MC32-M-2) : le
