@@ -750,10 +750,17 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     await b.call('sync.syncNow');
     await a.call('sync.syncNow');
     for (const [who, x] of [['point', p], ['A', a], ['B', b]] as const) expect(stateOn(x, first.id), who).toBe('purged');
-    // Après la purge : plus aucun texte sur B (copie supprimée partout), ni sur A hors de la transcription d'origine.
+    // Après la purge : plus aucun texte sur B (copie supprimée partout), au point ni sur C (MC41-M-2) ; sur A, seulement
+    // dans la transcription d'origine : la ligne `published` du partage `late`, refusé au point à l'étape 2, est retirée
+    // hors rejeu (MC36-M-2, MC41-M-1).
     await b.call('sync.syncNow');
-    expect(tablesWith(b, TEXT), 'B après la purge (texte)').toEqual([]);
-    expect(tablesWith(b, TITLE).filter((t) => t !== 'items' && t !== 'events'), 'B après la purge (titre, MC40-M-2)').toEqual([]);
+    await c.call('sync.syncNow');
+    await settled();
+    for (const [who, x] of [['point', p], ['B', b], ['C', c]] as const) {
+      expect(tablesWith(x, TEXT), `${who} après la purge (texte)`).toEqual([]);
+      expect(tablesWith(x, TITLE).filter((t) => t !== 'items' && t !== 'events'), `${who} après la purge (titre, MC40-M-2)`).toEqual([]);
+    }
+    expect(tablesWith(a, TEXT), 'A après la purge (texte)').toEqual(['recording_transcripts']);
     expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
     // 4. MC35-M-2, réglage local refusé au point : la portée reçue ne s'élargit pas sur B.
@@ -789,5 +796,30 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.decideGrant' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('refused');
     expect(b.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap' AND entity_id = ?", grant.id)!.n).toBe(1);
     expect(p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap'")!.n).toBe(0);
+
+    // 6. MC36-M-2 (E3) : Camille retire tout sur A (t1), envoyé ; Lou, hors ligne sur B, règle plus tard (t2 > t1) en gardant
+    // « à venir » et en activant « anciens » : refusé au point. Sa ligne, plus récente, n'est plus « en vigueur » sur B.
+    await b.call('sync.syncNow');
+    now = new Date(Date.now() + 30_000);
+    await authorize(a, false, false);
+    await a.call('sync.syncNow');
+    now = new Date(Date.now() + 31_000);
+    expect((await since(b)).active).toBe(true);
+    await authorize(b, true, true);
+    const local = b.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
+    await b.call('sync.syncNow');
+    expect((await b.call('sync.operationState', { createdId: local })).state).toBe('refused');
+    // La ligne de B reste dans la table (la plus récente), mais l'autorisation en vigueur est celle du point.
+    expect(b.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id).toBe(local);
+    const onB = (await b.call('recordingShares.authorization'))!;
+    const atPoint = (await p.call('recordingShares.authorization'))!;
+    expect([onB.future, onB.past, onB.updatedAt]).toEqual([atPoint.future, atPoint.past, atPoint.updatedAt]);
+    expect([onB.future.active, onB.past.active]).toEqual([false, false]);
+    // Un nouveau réglage de B, calculé sur la ligne en vigueur, est accepté au point.
+    now = new Date(Date.now() + 32_000);
+    await authorize(b, true, false);
+    await b.call('sync.syncNow');
+    expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.setAuthorization' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('applied');
+    expect((await since(p)).active).toBe(true);
   }, 120_000);
 });
