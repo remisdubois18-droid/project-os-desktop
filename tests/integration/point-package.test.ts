@@ -122,8 +122,16 @@ describe('entrée empaquetée du point', () => {
     const r = spawnSync('sh', ['deploy/point/generer-certificat.sh', 'point.exemple', out], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
     const printed = /Empreinte SHA-256 : ([0-9a-f]{64})/.exec(r.stdout)![1];
-    // Message entier (MC36-O-2) : un texte qui dirait le contraire de l'épinglage fait échouer le test.
-    expect(r.stdout).toContain("Empreinte à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation ») : voir docs/exploitation/POINT_SYNCHRONISATION.md, §6.\n");
+    // Sortie entière, ligne à ligne (MC36-O-2, MC38-O-2), et sortie d'erreur vide (MC39-O-1) : une ligne ajoutée, un
+    // préfixe ou un texte qui dirait le contraire de l'épinglage font échouer le test.
+    expect(r.stderr).toBe('');
+    expect(r.stdout.split('\n')).toEqual([
+      `Certificat : ${out}/point.crt (valable 825 jours)`,
+      `Clé        : ${out}/point.key (à protéger)`,
+      `Empreinte SHA-256 : ${printed}`,
+      "Empreinte à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation » ou, pour un poste qui rejoint, de l'assistant « Rejoindre une équipe ») : voir docs/exploitation/POINT_SYNCHRONISATION.md, §6.",
+      '',
+    ]);
     expect(admin('empreinte', join(out, 'point.crt')).stdout.trim()).toBe(printed);
     const text = execFileSync('openssl', ['x509', '-in', join(out, 'point.crt'), '-noout', '-text'], { encoding: 'utf8' });
     expect(text).toContain('DNS:point.exemple');

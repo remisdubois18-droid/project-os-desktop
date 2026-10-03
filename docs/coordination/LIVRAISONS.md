@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261003-2012-O, -P, -L, -M — Moment C MC39 (journal réduit, R-42)
+- Revues : `revues/2026-10-03-moment-C-MC39-{O,P,L}.md` : O (`dba61d6`), P (`0bdea38`), L (`922a77b`) : levée ; tous intégrés (fusion identique à l'essai `6837227`, plus les libellés de la coordination). Coordination : libellés d'historique du partage des transcriptions (`4873e84`, réponse M-17 (a)) ; note de recette Windows (`89c8cc8`).
+- Intégration poussée : `15ed649` (`npm run verify` de 20:00Z à 20:09Z sur `89c8cc8` : 2662 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `15ed649` n'ajoute que la documentation).
+- Déclencheurs tirés de 20:10:14Z à 20:10:16Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : O (information MC39-O-1) ; P (informations) ; L (MC39-L-1 mineur) ; M (libellés M-17 intégrés : passer l'écart à l'action `gap`). S : chap. 13 déjà demandé (MC38-S-1).
+
 ### LIV-20261003-1935-K, -M, -L, -O, -P, -Q, -S — Moment C MC38 (journal réduit, R-42)
 - Revues : `revues/2026-10-03-moment-C-MC38-{K37,K36,M,L,O,P,Q,S}.md`. K (`506f914` : suites MC36 et MC37, tranche C du code générique K-14 côté poste, bloquants MC37-KD-1 et KF-1 levés, réception dans le cycle), M (`d54ef89`), L (`4583659`), O (`1faf3b5`) : levée sous réserves ; P (`9302753`, champ d'empreinte de « Rejoindre une équipe »), Q (`18fc7e7`), S (`6058186`) : levée ; tous intégrés (fusion identique à l'essai `43b7ffe`). Coordination (`e180f0b`) : migration `sync.0010_shared_contents` figée ; `eol=lf` du corpus des formats (MC38-L-1) ; recette Windows à jour.
 - Intégration poussée : `aacc224` (`npm run verify` de 19:24Z à 19:33Z sur `e180f0b` : 2661 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `aacc224` n'ajoute que la documentation).

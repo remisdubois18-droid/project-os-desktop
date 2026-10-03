@@ -151,8 +151,10 @@ message exact :
 - `formats-matrix.test.ts` : quatre fichiers du corpus (`.rtf`, `.xml`) seraient extraits en CRLF par Git pour
   Windows ; attribut `eol=lf` ajouté au `.gitattributes` au moment C MC38 (MC38-L-1) : si l'essai échoue encore sur ces
   fichiers, relève `git ls-files --eol tests/fixtures/formats` ;
-- `formats-libreoffice.test.ts`, seulement si LibreOffice est installé sur le poste : adresse `file://C:\…` invalide
-  sous Windows (MC38-L-2, relance de L) ;
+- `formats-libreoffice.test.ts` : essais réels limités à Linux depuis le moment C MC39 (L `922a77b`) ; sous Windows,
+  **25 essais ignorés avec leur raison sont attendus** (ce n'est pas un échec) ; depuis L `72aa305` (moment C MC40,
+  MC39-L-2 levé), aucun `soffice.exe` n'est lancé au chargement du fichier, et le dernier essai vérifie hors Linux que
+  rien n'a été lancé ;
 - liens symboliques ou modes POSIX sans garde de plateforme (non analysés) : `check-package.test.ts`,
   `save-dialog-export-target.test.ts`, `hosting-archive.test.ts`, `point-package.test.ts`.
 
