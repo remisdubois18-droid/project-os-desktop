@@ -503,3 +503,22 @@
   après l'alignement des textes ; `check-overlaps --chantier S` (22:28Z) : 0 bloquant, « vérification incomplète »
   (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ; citations
   d'enregistrement après les suites de M.
+- 2026-10-03T23:16Z : **LIV-20261003-2320-S reçu** (commit `0fefc1a` intégré dans `8cab0fa`, K `b154b8f` intégré dans
+  la même vague, revue MC42 levée, lue en entier). Assemblage `8cab0fa` fusionné ; aucun état UC changé. **Fait** :
+  MC42-S-1 — capture `team-setup-05` refaite sur `8cab0fa` et relue (nouvelle fin du message de mauvaise empreinte :
+  « … saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une équipe » ») ; citation par
+  le début commun gardée. MC42-S-2 — encadré du chapitre 13 : l'étape 3 de **Mise en place de l'équipe** n'a pas de
+  champ d'empreinte (vérifié : aucun `certificateSha256` dans `PromoteWizard.tsx`), saisir l'empreinte dans **Point de
+  synchronisation** ; l'adresse s'y enregistre, les échanges (jetons de l'étape 4) sont refusés ; au déménagement,
+  adresse non changée, message non cité (K le change, choix MC42-S-3). MC42-S-4 (facultatif) — `verifier-guide.mjs`
+  retrouve six messages du produit cités au chapitre 13 dans le chapitre et dans leur fichier source ; mutation S42-M1
+  (message de K altéré) détectée puis annulée. Référence des états passée à `8cab0fa`. **Vérification** : un premier
+  `npm run verify` (23:17Z-23:22Z) a échoué sur un seul test de M, `tests/unit/xlsx-lignes-bornees.test.ts`
+  (« expected 1901.59 to be less than 1500 », borne de temps du test MC19-M-1) ; ce test seul a réussi 3 fois sur 3 ;
+  information pour la coordination (borne de temps sensible à la charge), aucun fichier de S en cause. **Vérifié
+  (23:34Z)** : second `npm run verify` code 0 (2676 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court
+  `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (108, 2,89 Mio) ; `verifier-guide.mjs`
+  OK (42 états ; 30 citations ; 6 messages du produit ; référence `8cab0fa`) ; `check-overlaps --chantier S` (23:34Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : message du
+  déménagement après la relance de K ; relecture finale avant la remise ; citations d'enregistrement après les suites
+  de M.
