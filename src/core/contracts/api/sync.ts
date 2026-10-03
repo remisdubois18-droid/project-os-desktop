@@ -104,6 +104,11 @@ export interface SyncNode {
    * autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
    */
   tokenAccountId?: string | null;
+  /**
+   * Nœud inscrit avant que le titulaire soit gardé avec lui (secret `{ node, since }`, MC33-K-2) : seule une
+   * réinscription confirme le titulaire, jamais la synchronisation (revue MC36-KS-4). Ajout facultatif.
+   */
+  legacyNode?: boolean;
 }
 
 /** États d'une opération du journal de ce poste (voir `src/core/sync/journal.ts`). */
@@ -231,7 +236,7 @@ export const syncParams = {
      * pour une autre origine (validation habituelle). `null` : épinglage retiré, adresse, jeton et nœud gardés (revue
      * MC35-K-E8).
      */
-    certificateSha256: z.string().max(300).nullable().optional(),
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,
@@ -263,8 +268,11 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
-    /** Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). */
-    certificateSha256: z.string().max(300).optional(),
+    /**
+     * Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). `null`
+     * admis par le schéma pour un message exact (revue MC36-KE-4) : rien à retirer à la jonction, refus `VALIDATION`.
+     */
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
@@ -281,7 +289,7 @@ export const syncParams = {
      * Empreinte du certificat à la nouvelle adresse (O-3, ajout ; forme normalisée comme pour `sync.configure`) ;
      * absente : celle déjà épinglée, s'il y en a une ; `null` : aucune (épinglage retiré, revue MC35-K-E8).
      */
-    certificateSha256: z.string().max(300).nullable().optional(),
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /**
    * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;

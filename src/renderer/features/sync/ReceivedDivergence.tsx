@@ -29,6 +29,15 @@ export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }
  */
 export function HolderNotice({ node }: { node: SyncNode }) {
   if (node.state !== 'registered' || node.tokenAccountId) return null;
+  // Nœud à l'ancien format (revue MC36-KS-4) : seule une réinscription confirme le titulaire.
+  if (node.legacyNode) {
+    return (
+      <p className="small" role="note">
+        Titulaire du jeton non confirmé : ce poste a été inscrit avant que le titulaire soit gardé avec son nœud. La file de ce poste n’est pas exécutée ;
+        réinscription nécessaire pour exécuter la file.
+      </p>
+    );
+  }
   return (
     <p className="small" role="note">
       Titulaire du jeton non confirmé par le point : la file de ce poste n’est pas exécutée. Synchronisez : le point le confirme si le jeton est celui du

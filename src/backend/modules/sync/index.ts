@@ -281,6 +281,9 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.join': async (p) => {
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
+      if (p.certificateSha256 === null) {
+        throw new PosError('VALIDATION', 'Aucune empreinte à retirer à la jonction : omettez le champ, ou donnez l’empreinte du certificat du point.', [{ path: 'certificateSha256', message: 'empreinte ou champ absent attendu' }]);
+      }
       const pin = p.certificateSha256 === undefined ? null : pinOf(p.certificateSha256);
       if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
       const url = `${check.url}/v1/snapshot`;

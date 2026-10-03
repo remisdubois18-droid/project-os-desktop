@@ -159,6 +159,17 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     expect(await holder()).toBeNull();
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(await a.call('sync.node')).toMatchObject({ node: nodeBefore, tokenAccountId: camille.id });
+    // MC36-KS-3 : jeton du coffre changé pendant la réception (le compte rendu par le point vaut pour l'ancien jeton) :
+    // la suspension posée par le nouveau jeton est gardée, aucune confirmation avec l'empreinte de l'ancien.
+    const svc = a.requireSession().service<{ confirmHolder(accountId: string, token: string): void }>('sync', () => {
+      throw new Error('service sync absent');
+    });
+    await a.call('sync.setToken', { token: louToken });
+    svc.confirmHolder(camille.id, rotated);
+    expect(await holder()).toBeNull();
+    await a.call('sync.setToken', { token: rotated });
+    svc.confirmHolder(camille.id, rotated);
+    expect(await holder()).toBe(camille.id);
     await a.call('sync.register', { confirm: true });
     expect(await holder()).toBe(camille.id);
     const archive = join(env.root, 'sauvegarde-camille.zip');
@@ -212,7 +223,7 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('workspace.close');
     await a.call('workspace.open', { directory: dir });
     await a.call('access.selectAccount', { accountId: camille.id });
-    expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: null });
+    expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: null, legacyNode: true });
     await a.call('items.create', { projectId: (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id, typeKey: 'action', title: 'Après la mise à jour' });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
   });

@@ -102,6 +102,10 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     expect(() => p.requireSession().db.run('DELETE FROM events WHERE seq = (SELECT MIN(seq) FROM events)')).toThrow(/IMMUTABLE/);
     // Origine jamais modifiée.
     expect(kinds(o.a)).toEqual(before);
+    // MC36-KS-2 : déclencheurs d'`events` de la copie identiques à ceux de l'origine (SQL comparé).
+    const triggers = (x: BackendApp) => x.requireSession().db.all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events' ORDER BY name");
+    expect(triggers(p)).toEqual(triggers(o.a));
+    expect(triggers(p).map((t) => t.name)).toEqual(expect.arrayContaining(['events_no_delete', 'events_no_update']));
 
     // Inscription de l'origine : concordante, même avec une ligne de ce genre écrite après l'archive.
     const authority = new PointAuthority(p, join(env.root, 'point'));
@@ -156,6 +160,31 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     expect(err?.message).not.toMatch(/introuvable/);
     expect(err?.details?.writesAfterPointState).toBe(content);
     expect(err?.message).not.toContain(`${KIND}.essai`);
+  });
+
+  it('MC36-KS-2 : erreur entre la levée et la recréation du déclencheur : tout est annulé, la copie reste protégée', async () => {
+    const o = await origin();
+    event(o.a, KIND);
+    event(o.a, KIND);
+    const archive = join(env.root, 'etat-initial.zip');
+    await o.a.call('backup.create', { destination: archive });
+    const copy = join(env.root, 'copie');
+    await o.a.call('backup.restore', { path: archive, directory: copy });
+    const file = join(copy, 'workspace.sqlite');
+    const { DatabaseSync } = await import('node:sqlite');
+    const { removeStationData } = await import('../../src/backend/modules/sync/station');
+    const trap = new DatabaseSync(file);
+    trap.exec(`CREATE TRIGGER piege BEFORE DELETE ON events WHEN OLD.entity_kind = '${KIND}' BEGIN SELECT RAISE(ABORT, 'piège du test'); END`);
+    trap.close();
+    expect(() => removeStationData(copy, [...BACKEND_MODULES, temoin()])).toThrow(/piège du test/);
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      expect((db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'events_no_delete'").all() as unknown[]).length).toBe(1);
+      expect((db.prepare('SELECT COUNT(*) AS n FROM events WHERE entity_kind = ?').get(KIND) as { n: number }).n).toBe(2);
+      expect((db.prepare('SELECT COUNT(*) AS n FROM sync_station_event_ranges').get() as { n: number }).n).toBe(0);
+    } finally {
+      db.close();
+    }
   });
 
   it('aucune ligne de ces genres : aucune plage écrite', async () => {

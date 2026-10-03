@@ -217,6 +217,30 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     expect((await w.a.call('sync.node')).node).toBe(node);
   });
 
+  it('MC36-KE-1, KE-4 : déménagement avec `null` (épinglage retiré, même nœud) ; messages exacts par l’API', async () => {
+    const w = await world();
+    const c1 = certificate('un');
+    const secure = await httpsPoint(w.authority, c1);
+    await w.a.call('sync.configure', { url: secure.url, profile: 'serveur-local', certificateSha256: c1.sha });
+    const token = (await w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).token;
+    await w.a.call('sync.setToken', { token });
+    await w.a.call('sync.register');
+    const node = (await w.a.call('sync.node')).node;
+    // Même point servi aussi en http local : déménagement avec `null`, empreinte retirée, nœud gardé.
+    const plain = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: w.authority });
+    servers.push(plain);
+    await new Promise<void>((r) => plain.listen(0, '127.0.0.1', () => r()));
+    const plainUrl = `http://127.0.0.1:${(plain.address() as AddressInfo).port}`;
+    await w.a.call('sync.movePoint', { url: plainUrl, certificateSha256: null });
+    expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
+    expect(await w.a.call('sync.node')).toMatchObject({ state: 'registered', node });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    // KE-4 : saisie démesurée et `null` à la jonction : message exact, jamais « Paramètres invalides ».
+    await expect(w.a.call('sync.configure', { url: secure.url, profile: 'serveur-local', certificateSha256: c1.sha + ' '.repeat(400) + 'x' })).rejects.toMatchObject({ code: 'VALIDATION', message: CERTIFICATE_SHA256_INVALID_MESSAGE });
+    const b = app('Second-poste');
+    await expect(b.call('sync.join', { url: secure.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: null })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Aucune empreinte à retirer à la jonction/) });
+  });
+
   it('déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée', async () => {
     const w = await world();
     const c1 = certificate('un');

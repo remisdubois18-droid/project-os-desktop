@@ -11,7 +11,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { CertificateField, certificateParam, displayPin } from './CertificateField';
+import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
 import { HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
@@ -122,7 +122,7 @@ export function SyncPage() {
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() => run(() => call('sync.configure', { url: s.point!.url, profile: s.point!.profile, certificateSha256: null }))}
+                      onClick={() => run(() => call('sync.configure', removePinParams(s.point!)))}
                     >
                       Retirer l’empreinte
                     </Button>
