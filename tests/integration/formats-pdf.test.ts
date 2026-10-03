@@ -24,7 +24,7 @@ let log: string;
 let temp: string;
 const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'], log: process.env['FAKE_CONVERTER_LOG'] };
 /** Rétablit TMPDIR, TEMP et TMP (dossier temporaire de l'essai sur toute plateforme, MC36-L-2). */
-let restoreTmp: () => void;
+let restoreTmp: () => void = () => {};
 
 beforeEach(async () => {
   env = testEnv();
@@ -33,6 +33,7 @@ beforeEach(async () => {
   temp = mkdtempSync(join(env.root, 'tmp-'));
   process.env[CONVERTER_ENV] = fake;
   process.env['FAKE_CONVERTER_LOG'] = log;
+  restoreTmp = () => {};
   restoreTmp = redirectTmp(temp);
   delete process.env['FAKE_CONVERTER_MODE'];
   resetConverterCache();

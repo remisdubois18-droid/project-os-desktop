@@ -2,7 +2,8 @@
  * LIV-20261002-1400-L : faux convertisseur lancé sous Windows par un lanceur `.cmd` (parcours `documents-pdf.spec.ts`
  * sur l'application installée). Essais sous Linux : la ligne de `cmd.exe` est relue par un **modèle** des deux passes
  * de `cmd.exe` (échappement `^`, reprise de `%*` dans le lanceur) et du découpage des arguments de Windows
- * (`CommandLineToArgvW`) ; le vrai `cmd.exe` n'est pas lancé ici (recette Windows, section F du prompt).
+ * (`CommandLineToArgvW`). Le vrai `cmd.exe` n'est lancé que sous Windows, par la partie « vrai lancement » sur la
+ * plateforme du poste (MC36-L-1, MC38-L-4) ; sous Linux, cette partie lance le script `sh` du faux convertisseur.
  */
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
