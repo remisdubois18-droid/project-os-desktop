@@ -163,6 +163,13 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await expect(roleDialog).not.toContainText('administration');
   await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
   await expect(roleDialog).toBeHidden();
+  // Étroitesse prouvée par l'API (MC38-P-2) : exactement une permission, toutes les lectures sur tout l'espace (aucune
+  // écriture, même accordée capacité par capacité).
+  const observerPermissions = await page.evaluate(async () => {
+    const r = await (globalThis as unknown as { projectOs: { invoke(m: string): Promise<{ ok: boolean; data?: { name: string; permissions: { grant: unknown; scope: unknown }[] }[] }> } }).projectOs.invoke('access.roles');
+    return r.data?.find((role) => role.name === 'Observateur')?.permissions.map(({ grant, scope }) => ({ grant, scope })) ?? null;
+  });
+  expect(observerPermissions).toEqual([{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }]);
   await page.getByRole('tab', { name: 'Attributions' }).click();
   await page.getByLabel('Compte', { exact: true }).selectOption({ label: 'Bob' });
   await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Observateur' });
@@ -390,30 +397,34 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     if (withVaultLauncher || vaultAvailable) expect(secondVault, 'coffre attendu disponible dans la seconde instance').toBe(true);
     if (secondVault) {
       // Coffre disponible : jeton enregistré et poste inscrit par `sync.join` ; aucune notification d'échec pendant toute
-      // l'attente (observée depuis le clic, MC33-P-3). La jonction ne choisit pas de compte à la place de la personne
-      // (choix de la coordination, MC33-P-1) : on choisit Bob comme elle le ferait, puis on lit « poste inscrit ».
-      expect(await joinToasts(second.page)).toEqual([]);
-      await secondNav.getByRole('button', { name: 'Choisir mon compte' }).click();
-      await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
-      await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-      await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
-      // Rôle étroit (MC36-P-2) : une écriture est refusée à Bob (lecture seule), avec le refus du contrôle d'accès.
-      const write = await second.page.evaluate(async () => {
-        const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean; error?: { code: string } }> } }).projectOs.invoke('projects.create', {
-          name: 'Écriture refusée',
-          methodKey: 'builtin.simple',
-        });
-        return r.ok ? 'ok' : (r.error?.code ?? '');
-      });
-      expect(write).toBe('FORBIDDEN');
-      await secondNav.getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
-      await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/);
+      // l'attente (observée depuis le clic, MC33-P-3).
       expect(await joinToasts(second.page)).toEqual([]);
     } else {
       // Coffre indisponible : l'enregistrement du jeton échoue après l'ouverture ; le message reste lisible après le
       // changement d'espace (notification) et dit que l'espace rejoint est ouvert mais non inscrit (P-9, MC12-P-2).
       await expect(second.page.locator('.toast', { hasText: 'Rejoindre une équipe' }).last()).toContainText('mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation »');
       expect((await joinToasts(second.page)).some((t) => t.includes('mais ce poste n’est pas inscrit'))).toBe(true);
+    }
+    // Dans les deux branches : la jonction ne choisit pas de compte à la place de la personne (choix de la coordination,
+    // MC33-P-1) ; Bob choisit son compte (sans coffre requis), puis une écriture lui est refusée par son rôle (MC38-P-2 :
+    // code et message du contrôle d'accès, pas « aucun compte choisi »).
+    await secondNav.getByRole('button', { name: 'Choisir mon compte' }).click();
+    await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
+    await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+    await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
+    const write = await second.page.evaluate(async () => {
+      const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean; error?: { code: string; message: string } }> } }).projectOs.invoke('projects.create', {
+        name: 'Écriture refusée',
+        methodKey: 'builtin.simple',
+      });
+      return r.ok ? { code: 'ok', message: '' } : { code: r.error?.code ?? '', message: r.error?.message ?? '' };
+    });
+    expect(write.code).toBe('FORBIDDEN');
+    expect(write.message).toContain('le compte « Bob » n’a pas la permission');
+    if (secondVault) {
+      await secondNav.getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
+      await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/);
+      expect(await joinToasts(second.page)).toEqual([]);
     }
     await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
   } finally {
@@ -445,7 +456,17 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     );
     await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill('');
     await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
-    await expect(pinJoin.getByRole('alert').first()).toBeVisible();
+    // Sans empreinte : refus du transport (certificat autosigné non reconnu), pas un refus de format (MC38-P-3).
+    await expect(pinJoin.getByRole('alert', { name: 'Paramètres refusés' })).toHaveCount(0);
+    await expect(pinJoin.getByRole('alert')).toContainText('Point injoignable');
+    await expect(third.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
+    // Empreinte bien formée mais différente (dernier caractère changé) : refus de l'épinglage, rien n'est envoyé (MC38-P-1).
+    const wrong = fingerprint.slice(0, -1) + (fingerprint.endsWith('0') ? '1' : '0');
+    await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill(wrong);
+    await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+    await expect(pinJoin.getByRole('alert', { name: 'Paramètres refusés' })).toHaveCount(0);
+    await expect(pinJoin.getByRole('alert')).toContainText('n’a pas l’empreinte épinglée sur ce poste');
+    await expect(pinJoin.getByRole('alert')).toContainText('Rien n’a été envoyé (ni jeton ni donnée).');
     await expect(third.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
     await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill(fingerprint);
     await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
