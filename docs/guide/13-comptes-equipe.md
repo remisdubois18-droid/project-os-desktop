@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `aacc224`) |
+| Fonction | État (source : `STATUS.md`, commit `0789d89`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -113,9 +113,12 @@ est **Rejoindre l’équipe**.
 ![Rejoindre : refus d’un dossier non vide](images/team-setup-03-rejoindre.webp)
 
 Dans le parcours e2e (`team-setup.spec.ts`, point local en HTTPS à certificat autosigné), une empreinte illisible est
-refusée, la jonction sans empreinte échoue, et avec l’empreinte l’espace d’équipe est téléchargé et ouvert. Le poste
-n’est pas inscrit ensuite (coffre indisponible en test) et une notification « Point injoignable » apparaît aussi : la
-synchronisation après la jonction **n’est pas prouvée**. Windows non vérifié.
+refusée, la jonction sans empreinte puis avec une mauvaise empreinte échoue, et avec la bonne empreinte l’espace
+d’équipe est téléchargé et ouvert. Sur la
+capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Point
+injoignable » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
+poste… ») et celle du coffre du poste, indisponible. Le poste n’est pas inscrit : la synchronisation après la
+jonction **n’est pas prouvée**. Windows non vérifié.
 
 ![Rejoint par HTTPS avec l’empreinte : espace ouvert, poste non inscrit faute de coffre](images/team-setup-05-rejoint-https-epingle.webp)
 
