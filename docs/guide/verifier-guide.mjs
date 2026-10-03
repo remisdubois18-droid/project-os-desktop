@@ -220,11 +220,11 @@ const formes = [
   [/^README\.md$/, /`docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
   [/^etats\.md$/, /Source : `docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
 ];
-// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur.
+// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur. Le point 9
+// des contradictions S-1 cite un commit historique (`09cba6d`), qui n'est pas la référence : il n'est pas contrôlé ici.
 const secondaires = [
   /États recopiés au commit `([0-9a-f]{7,40})`/g,
   /recopiés depuis `STATUS\.md` \(aujourd’hui à `([0-9a-f]{7,40})`\)/g,
-  /antérieur à l’état vérifié au commit `([0-9a-f]{7,40})`/g,
 ];
 const references = new Map();
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
