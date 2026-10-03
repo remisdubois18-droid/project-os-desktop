@@ -2368,6 +2368,9 @@ compte réel, R-26) :
 ### 2026-10-03T21:22Z — moment C MC40
 - **LIV-20261003-2120-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0789d89` (`72460da` et `48d9b5f` intégrés, revue levée).
 
+### 2026-10-03T22:15Z — moment C MC41
+- **LIV-20261003-2220-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `19a0a17` (contient `73be456` ; `46b6682` et K `6835ace` intégrés ; `sync.operationState({ createdId })` disponible).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3211,3 +3214,33 @@ Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC40-M.md` (
 - **Vérifié** : bout à bout réussi ; `npm run verify` (21:23Z → 21:31Z, dossier temporaire court redirigé, retiré
   ensuite) → **code 0** ; **2 664 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier
   M` (21:31Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC41 (LIV-20261003-2220-M, 2026-10-03) — compte rendu
+
+Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC41-M.md` (levée). Aucune migration.
+
+- **MC36-M-2** (précision (c) du §9.4 point 5, choix MC38-M-2) : la ligne d'autorisation en vigueur est choisie parmi les
+  lignes dont l'opération locale n'a pas été refusée par le point (`refusedAuthorizations` : lecture
+  `sync.operationState({ createdId })` de K, de la plus récente à la première non refusée), dans `setAuthorization`
+  (dates d'effet vérifiées contre elle), `publish` (portées et référence), `authorization`, `preview`. La lecture se
+  fait **hors de l'opération en cours** (`outsideOperation` : une méthode `sync.*` imbriquée rendrait l'opération non
+  captée) et avant toute transaction ; au point, elle n'est pas faite. **La limite écrite au compte rendu MC36 est
+  levée.**
+- **MC41-M-1** : un partage dont la publication locale a été refusée au point perd sa ligne `published`, hors rejeu
+  (`sweepRefusedPublished`) : à la création du service du partage de la session, après chaque changement de l'espace
+  (tâche différée hors opération, `watchRefusedPublished`) et au début de `recordingShares.list` (lecture de premier
+  niveau non captée). *Choix réversible* : la ligne répliquée du partage refusé reste `active` sur l'origine (rien ne
+  l'annule localement) ; un champ « refusé au point » pour l'écran est à ajouter avec les écrans.
+- **Essai E3 bout à bout** (vrai point, deux postes) : Camille retire tout sur A (t1), envoyé ; Lou règle hors ligne sur
+  B (t2 > t1, « à venir » gardée, « anciens » activée) → refusé au point (`sync.operationState` : `refused`) ; la ligne
+  de B reste la plus récente de la table mais l'autorisation en vigueur sur B est celle du point (rien d'autorisé) ; un
+  nouveau réglage de B, calculé sur elle, est accepté au point.
+- **MC41-M-1, MC41-M-2** (test) : après la purge, texte absent du point, de B et de C, titre absent hors `items` et
+  `events` ; sur A, texte seulement dans `recording_transcripts` (commentaire juste). MC41-M-3 : information.
+- **Mutations** : ligne refusée gardée en vigueur ; publication refusée gardée ; lecture du refus imbriquée dans
+  l'opération (sans `outsideOperation`) : **3 sur 3 détectées**.
+- **Vérifié** : `recordings-shares` 19 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (22:19Z → 22:29Z,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 674 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (22:29Z) : **0 bloquant**, 5 à examiner (UC partagés).
+- **Suite** : MC34-M-5 (R-46 B : file branchée sur le retrait d'accord et la conservation) et M-10 avec l'exécuteur de
+  file de K ; écrans du partage (§9.4 point 6).
