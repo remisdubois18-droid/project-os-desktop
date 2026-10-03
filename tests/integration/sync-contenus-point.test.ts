@@ -22,6 +22,7 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { ContentStore, CONTENT_STORE_VERSION } from '../../src/backend/sync-server/contents';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { PosError } from '../../src/core/contracts/errors';
 import type { SyncService } from '../../src/backend/modules/sync/service';
 import { NOTICES } from '../../src/backend/modules/sync/contents';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -74,7 +75,9 @@ export const partagesModule: BackendModule = {
     // Noms des méthodes du contrat (`recordingShares.*`), gestionnaires de test : le dispatcher n'admet que des méthodes
     // du contrat ; ceux de M sont retirés de cette application d'essai (`MODULES`).
     return {
-      'recordingShares.publish': (p: { projectId: string; contentSha256: string; sizeBytes: number }) => {
+      'recordingShares.publish': (p: { projectId: string; contentSha256: string; sizeBytes: number; version: number }) => {
+        // Refus témoin au point (version 99) : publication refusée au rejeu du point, après le dépôt (essai X5b).
+        if (p.version === 99 && s().callInfo().replaySource === 'point') throw new PosError('FORBIDDEN', 'Publication refusée au point (témoin).');
         const id = s().newEntityId();
         s().tx(() => {
           s().db.run(
@@ -253,6 +256,14 @@ describe('K-14, point : 410 d’après la ligne de partage et retrait par compte
     expect([noProject.status, noProject.headers.get('x-pos-error')]).toEqual([400, 'project_required']);
     const zoe = await w.req(w.tokens.zoe, 'GET', KEY);
     expect([zoe.status, zoe.headers.get('x-pos-error')]).toEqual([404, 'unknown_content']);
+    // MC38-K36-1 : non-lectrice sans projet : même réponse qu'une empreinte jamais vue (statut, en-têtes, corps).
+    const unknown = 'e'.repeat(64);
+    for (const method of ['GET', 'HEAD']) {
+      const a1 = await w.req(w.tokens.zoe, method, KEY, null);
+      const a2 = await w.req(w.tokens.zoe, method, unknown, null);
+      const view = async (r: Response) => [r.status, r.headers.get('x-pos-error'), r.headers.get('content-type'), r.headers.get('content-length'), await r.text()];
+      expect(await view(a1), method).toEqual(await view(a2));
+    }
 
     // Purge ensuite : code d'après le changement d'état le plus récent.
     await w.act('recordingShares.purge', { shareId: s1 });
@@ -699,6 +710,19 @@ describe('MC37 : dépôt', () => {
     expect(w.stored()).toEqual([]);
   });
 
+  it('MC38-K37-1 (X5b) : publication refusée au point après le dépôt : contenu retiré, jamais servi, jamais redéposé', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    const run = await w.a.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, refused: 1 });
+    expect(w.p.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM partages_shares')).toEqual({ n: 0 });
+    expect(w.stored()).toEqual([]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(404);
+    const before = w.log.filter((l) => l.includes('/v1/contents/')).length;
+    await w.a.call('sync.syncNow');
+    expect(w.log.filter((l) => l.includes('/v1/contents/')).length).toBe(before);
+  });
+
   it('KD-3 : ligne publiée d’un autre compte que le titulaire confirmé : jamais déposée', async () => {
     const w = await world();
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
@@ -734,8 +758,10 @@ describe('MC37 : dépôt', () => {
     const journal = await c.call('sync.journal');
     expect(journal.contents!.deposits).toEqual([expect.objectContaining({ state: 'refused', error: expect.stringMatching(/n’écrit pas dans ce projet/) })]);
     expect(w.stored()).toEqual([]);
-    // Cycle suivant : rien n'attend, plus de dépôt tenté (partage jamais accepté).
+    // Cycle suivant : rien n'attend, plus aucun dépôt tenté (publication refusée par le point, MC38-K37-3).
+    const before = puts(w);
     expect(await c.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
+    expect(puts(w)).toBe(before);
   });
 
   it('KD-6 : point injoignable au dépôt (5xx) : publication et suites gardées, puis envoyées ; jeton refusé au `HEAD` du dépôt : aucun `PUT`', async () => {

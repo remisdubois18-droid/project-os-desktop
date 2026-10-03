@@ -1213,13 +1213,17 @@ export class SyncService {
       // Contenus publiés déposés **avant** l'envoi (§9.1 point 9, K-14), sous le titulaire du coffre seulement (MC37-KD-3) :
       // une publication dont le contenu n'est pas au point attend, avec les opérations suivantes (ordre gardé) ; un refus
       // définitif ne retient rien (la publication part, le point décide, MC37-KD-2).
-      const unsent = new Set(
-        this.s.db
-          .all<{ created_ids: string; method: string }>(`SELECT created_ids, method FROM sync_ops WHERE state <> 'applied'`)
-          .filter((r) => publishMethods.has(r.method))
-          .flatMap((r) => JSON.parse(r.created_ids) as string[]),
-      );
-      if (flows) await flows.deposit(cycle, { holder: sender, unsent });
+      // Publications en attente d'envoi (seules « non acceptées », revue MC38-K37-1) ; publications refusées par le point :
+      // plus aucun dépôt (MC38-K37-3).
+      const publications = (state: 'pending' | 'refused') =>
+        new Set(
+          this.s.db
+            .all<{ created_ids: string; method: string }>(`SELECT created_ids, method FROM sync_ops WHERE state = ?`, state)
+            .filter((r) => publishMethods.has(r.method))
+            .flatMap((r) => JSON.parse(r.created_ids) as string[]),
+        );
+      const unsent = publications('pending');
+      if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -1274,7 +1278,9 @@ export class SyncService {
               this.s.db.run(`UPDATE sync_ops SET error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: r.code, message: r.message }), now, r.id);
             } else if (r.status === 'applied' || (r.status === 'duplicate' && r.original === 'applied')) {
               sent += 1;
-              if (publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
+              // Contrôle immédiat seulement pour une publication acceptée par cet envoi, jamais pour un doublon (accusé
+              // perdu : le partage peut déjà être retiré ailleurs, revue MC38-K37-2).
+              if (r.status === 'applied' && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               if (r.seq !== null) {
                 this.s.db.run(
@@ -1405,7 +1411,7 @@ export class SyncService {
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
     if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
     if (awaitingContent) parts.push(`${awaitingContent} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
-    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal, publication envoyée au point qui décide`);
+    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
     if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
     if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
