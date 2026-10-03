@@ -4454,7 +4454,7 @@ Playwright 97 réussis.
 
 ### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
 
-### 2026-10-02T16:43Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
+### 2026-10-02T16:42Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
 
 **Fait** (commit `2dc20dd`) :
 - `src/backend/sync-server/authority.ts` : rejeu au point de source `'point'` (contrôles de l'origine refaits au point).

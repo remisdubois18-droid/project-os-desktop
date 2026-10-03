@@ -61,3 +61,14 @@ describe('écran du point rendu en entier', () => {
     expect(html).toContain('Titulaire du jeton non confirmé par le point');
   });
 });
+
+describe('MC36-KE-1 : paramètres des actions de l’empreinte', () => {
+  it('« Retirer l’empreinte » garde l’adresse et le profil ; déménagement : saisie, case cochée → `null`, champ vide → absent', async () => {
+    const { moveCertificateParam, removePinParams } = await import('../../src/renderer/features/sync/CertificateField');
+    expect(removePinParams({ url: 'https://point.exemple', profile: 'serveur-local' })).toEqual({ url: 'https://point.exemple', profile: 'serveur-local', certificateSha256: null });
+    expect(moveCertificateParam('', false)).toEqual({});
+    expect(moveCertificateParam('  ', true)).toEqual({ certificateSha256: null });
+    expect(moveCertificateParam(PIN.toUpperCase().match(/.{2}/g)!.join(':'), true)).toEqual({ certificateSha256: PIN });
+    expect(moveCertificateParam('illisible', false)).toBe(false);
+  });
+});

@@ -169,7 +169,6 @@ export const PIN_MISMATCH_CODE = 'POS_CERT_PIN_MISMATCH';
 export const PIN_MISMATCH_MESSAGE =
   'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
 
-/** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
 /**
  * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
  * illisible : refus `VALIDATION` au message exact, jamais « Paramètres invalides ».
@@ -180,6 +179,7 @@ export function pinOf(input: string): string {
   return pin;
 }
 
+/** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
 export function isPinMismatch(e: unknown): boolean {
   return e instanceof TransportError && e.code === PIN_MISMATCH_CODE;
 }
@@ -188,7 +188,7 @@ export function isPinMismatch(e: unknown): boolean {
  * Transport épinglé (O-3, UC42.epinglage-point, choix de la coordination R-42) : la connexion TLS est ouverte **avant**
  * toute requête ; le certificat feuille présenté est accepté **si et seulement si** son empreinte SHA-256 égale
  * l'empreinte épinglée (comparaison à temps constant) ; la requête HTTP (en-têtes, jeton, corps) n'est écrite qu'après.
- * Avec une empreinte, ni l'autorité ni le nom d'hôte ne sont exigés (certificat autosigné, adresse IP) : l'empreinte
+ * Avec une empreinte, ni l'autorité, ni le nom d'hôte, ni les dates de validité ne sont exigés (certificat autosigné, adresse IP) : l'empreinte
  * seule fait foi. Même forme que `fetch`, pour `boundedFetch` (délai, taille, aucune redirection suivie).
  */
 export function pinnedFetch(fingerprint: string): FetchFn {
@@ -739,7 +739,13 @@ export class SyncService {
             const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown; accountId?: unknown; tokenSha?: unknown };
             result =
               typeof v.node === 'string'
-                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.holderOf(v) }
+                ? {
+                    state: 'registered',
+                    node: v.node,
+                    since: typeof v.since === 'string' ? v.since : null,
+                    tokenAccountId: this.holderOf(v),
+                    ...(typeof v.accountId === 'string' ? {} : { legacyNode: true }),
+                  }
                 : none('unreadable');
           } catch {
             result = none('unreadable');

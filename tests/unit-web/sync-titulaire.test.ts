@@ -16,4 +16,11 @@ describe('MC32-K-3 : titulaire du jeton non confirmé', () => {
     expect(renderToStaticMarkup(createElement(HolderNotice, { node: { state: 'registered', node: 'N1', since: null, tokenAccountId: 'c1' } }))).toBe('');
     expect(renderToStaticMarkup(createElement(HolderNotice, { node: { state: 'not-registered', node: null, since: null, tokenAccountId: null } }))).toBe('');
   });
+
+  it('MC36-KS-4 : nœud à l’ancien format : réinscription nécessaire, jamais « Synchronisez »', () => {
+    const html = renderToStaticMarkup(createElement(HolderNotice, { node: { state: 'registered', node: 'N1', since: null, tokenAccountId: null, legacyNode: true } }));
+    expect(html).toContain('inscrit avant que le titulaire soit gardé avec son nœud');
+    expect(html).toContain('réinscription nécessaire pour exécuter la file');
+    expect(html).not.toContain('Synchronisez');
+  });
 });
