@@ -122,7 +122,8 @@ describe('entrée empaquetée du point', () => {
     const r = spawnSync('sh', ['deploy/point/generer-certificat.sh', 'point.exemple', out], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
     const printed = /Empreinte SHA-256 : ([0-9a-f]{64})/.exec(r.stdout)![1];
-    expect(r.stdout).toMatch(/saisie dans l'application à venir\) : voir docs\/exploitation\/POINT_SYNCHRONISATION\.md, §6/);
+    // Message entier (MC36-O-2) : un texte qui dirait le contraire de l'épinglage fait échouer le test.
+    expect(r.stdout).toContain("Empreinte à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation ») : voir docs/exploitation/POINT_SYNCHRONISATION.md, §6.\n");
     expect(admin('empreinte', join(out, 'point.crt')).stdout.trim()).toBe(printed);
     const text = execFileSync('openssl', ['x509', '-in', join(out, 'point.crt'), '-noout', '-text'], { encoding: 'utf8' });
     expect(text).toContain('DNS:point.exemple');
