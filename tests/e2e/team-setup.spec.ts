@@ -458,7 +458,9 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
     // Sans empreinte : refus du transport (certificat autosigné non reconnu), pas un refus de format (MC38-P-3).
     await expect(pinJoin.getByRole('alert', { name: 'Paramètres refusés' })).toHaveCount(0);
-    await expect(pinJoin.getByRole('alert')).toContainText('Point injoignable');
+    // Transition K×P (MC40-S-3), resserrée sur le message de K après l'intégration commune : ancien message de transport,
+    // ou message de K pour un certificat non reconnu (MC38-P-4).
+    await expect(pinJoin.getByRole('alert')).toContainText(/Point injoignable|Certificat du point non reconnu \(/);
     await expect(third.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
     // Empreinte bien formée mais différente (dernier caractère changé) : refus de l'épinglage, rien n'est envoyé (MC38-P-1).
     const wrong = fingerprint.slice(0, -1) + (fingerprint.endsWith('0') ? '1' : '0');
