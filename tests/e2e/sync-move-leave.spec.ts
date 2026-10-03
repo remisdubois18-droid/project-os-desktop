@@ -107,7 +107,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByRole('note', { name: 'Limites de la synchronisation' })).not.toContainText('que par l’API');
   await expect(page.getByTestId('sync-move-progress')).toHaveText('');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue(first.url);
-  await shot(page, 'sync-move-01-refus');
+  await shot(page, 'sync-move-01-refus', { hideNotifications: true });
   // Même point à une autre adresse : adresse changée, file conservée.
   await move.getByLabel('Nouvelle adresse du point').fill(moved.url);
   await move.getByRole('button', { name: 'Suivre le point à cette adresse' }).click();
@@ -115,7 +115,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByTestId('sync-move-result')).toContainText('file d’envoi conservée');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue(moved.url);
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('items.update');
-  await shot(page, 'sync-move-02-accepte');
+  await shot(page, 'sync-move-02-accepte', { hideNotifications: true });
 
   // Sortie : confirmation qui dit les conséquences, puis message rendu et état qui suit.
   await leaveSection(page).getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' }).click();
@@ -127,7 +127,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(consequences).toContainText('copies de contenus partagés par l’équipe (transcriptions) reçues sur ce poste en sont retirées');
   await expect(consequences).toContainText('aucune autre donnée de l’espace n’est effacée');
   await expect(consequences).toContainText('retour au mode individuel reste possible');
-  await shot(page, 'sync-leave-01-confirmation');
+  await shot(page, 'sync-leave-01-confirmation', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
@@ -144,7 +144,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('1 écrite(s) localement');
   // MC30-K-3 : motif juste pour une opération écrite pendant l'inscription puis gardée à la sortie.
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('sorti de l’équipe avant l’envoi');
-  await shot(page, 'sync-leave-02-resultat');
+  await shot(page, 'sync-leave-02-resultat', { hideNotifications: true });
 
   await app.close();
   for (const x of [first, moved, other]) await stop(x.server);
