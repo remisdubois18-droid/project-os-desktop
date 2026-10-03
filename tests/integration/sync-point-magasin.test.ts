@@ -110,6 +110,16 @@ describe('MC36-KP-2 : magasin des contenus au démarrage du point', () => {
       holder.close();
     }
     new ContentStore(data).close();
+    // Lisible mais verrouillé en écriture (version 0 lue, tables à créer) : même message, à l'ouverture en écriture.
+    writeFileSync(file, '');
+    const writer = new DatabaseSync(file);
+    writer.exec('CREATE TABLE autre (a); BEGIN IMMEDIATE; INSERT INTO autre VALUES (1)');
+    try {
+      expect(() => new ContentStore(data)).toThrow(/Magasin des contenus du point verrouillé ou illisible \(.*locked.*\)/);
+    } finally {
+      writer.exec('ROLLBACK');
+      writer.close();
+    }
   }, 30_000);
 
   it('erreur du balayage : consignée, le point démarre', async () => {

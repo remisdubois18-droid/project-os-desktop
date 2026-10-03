@@ -25,7 +25,7 @@ import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
-import { contentReferenced, designatedByShare, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
+import { contentReferenced, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -306,11 +306,12 @@ export class PointAuthority implements SyncAuthority {
           );
           row = this.logRow(op.id)!;
         }
-        // Publication refusée (revue MC38-K37-1, choix R-42) : son contenu, déposé avant l'envoi, est retiré s'il n'est
-        // désigné par aucune ligne de partage ni aucun fichier géré.
+        // Publication refusée (revue MC38-K37-1, choix R-42) : son contenu, déposé avant l'envoi, est retiré si aucune
+        // ligne `active` ni aucun fichier géré ne le référence (compte des références, §9.1 point 3) ; une ligne arrêtée du
+        // même couple ne le garde pas.
         if (row.status === 'refused') {
           for (const key of publishKeys(this.app.modules, op.method, op.params)) {
-            if (!designatedByShare(this.db, this.app.modules, key) && !contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);
+            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);
           }
         }
         // Arrêt ou purge d'un partage appliqué (§9.1 point 3) : contenu retiré du point si plus rien ne le désigne.
