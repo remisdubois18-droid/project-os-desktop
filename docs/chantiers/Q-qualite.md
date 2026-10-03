@@ -534,3 +534,16 @@
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule à 19:49Z : `5db53ba0` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
     `verify`.
+- 2026-10-03T21:22Z : **LIV-20261003-2120-Q reçu** (revue MC40-Q : levée ; MC40-Q-3 à consigner, MC40-Q-2 différée). Assemblage `0789d891` fusionné.
+- 2026-10-03T21:33Z : passage 28 (compte rendu écrit à cette heure) :
+  - **MC40-Q-3** : la réception de K dans le cycle de synchronisation (K-20 (a)) n'est pas une méthode du pont : elle est
+    hors du balayage des capacités par construction (non sondée par Q). Les dates obligatoires de M sont exercées par le
+    balayage : `recordingShares.setAuthorization` y est sondée avec les deux dates générées depuis le contrat
+    (`params.ts`), et refusée (balayage du passage 27 sur `aacc2244`).
+  - **MC40-Q-2** : relecture à la main de `sync.operationState` sous sa forme `{ createdId }` différée au passage qui suivra
+    l'intégration de K `6835ace`, annoncée par la coordination. MC40-Q-1 : noté.
+  - Avant poussée (21:22Z à 21:32Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `0789d891` + travaux de
+    Q (fiche seule), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 664 tests unitaires et d'intégration réussis,
+    34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
+    contrôlée seule ensuite : `c61860ac` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
+    nouveau `verify`.
