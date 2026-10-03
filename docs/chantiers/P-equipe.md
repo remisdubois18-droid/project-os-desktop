@@ -493,3 +493,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   celui affiché) ; `npm run check` terminé à 21:27Z : vert (2 664 tests réussis, 34 ignorés) ; `npm run test:e2e`
   terminé à 21:32Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 21:32Z : 0 bloquant. **Reste** : resserrer
   l'attente sur le message de K après l'intégration commune (relance annoncée) ; recette Windows.
+- 2026-10-03T22:26Z : **LIV-20261003-2220-P reçu** (lu à 22:16Z ; déclencheur à 22:15:16Z) ; assemblage `19a0a170` (K
+  `6835ace` compris) fusionné. **Fait** : MC41-P-1 — fin de la transition MC40-S-3 : l'étape « sans empreinte » attend le
+  seul message de K, `toContainText('Certificat du point non reconnu (')` ; branche « Point injoignable » et commentaire
+  de transition retirés. MC41-P-2, P-3 : notés.
+  **Vérifié** : `team-setup.spec.ts` sur l'assemblage + P : 1 réussi (22:17Z) ; `npm run check` terminé à 22:20Z : vert
+  (2 674 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 22:26Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 22:26Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
+  **Reste** : recette Windows.
