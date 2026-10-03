@@ -5255,3 +5255,5 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 **Correction** : le commit `5f86162` de ce compte rendu avait tronqué cette fiche (script d'ajout fautif : fichier ouvert en écriture avant sa lecture) ; contenu antérieur rétabli à l'identique par le commit suivant, sans réécriture d'historique (`git diff 5f86162~1` : ajouts seuls).
+
+### 2026-10-03T22:15Z — LIV-20261003-2220-K reçu (lu à 22:15Z ; MC41 : `4f8264a` intégré dans `73be456`, revue levée ; relance MC40-K-7 et MC41-K-2, MC41-K-1 facultatif ; extraits gardés à l’identique ; assemblage fusionné)
