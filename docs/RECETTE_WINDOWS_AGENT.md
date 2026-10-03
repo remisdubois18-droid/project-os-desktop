@@ -140,13 +140,19 @@ message exact :
   Linux ; sous Windows, le coffre existe ;
 - `team-setup.spec.ts` attend « … ce poste n’est pas inscrit … » après « Rejoindre » ; sous Windows, l'inscription
   peut réussir ;
-- `documents-pdf.spec.ts` emploie un faux convertisseur écrit en script `sh` ;
+- `documents-pdf.spec.ts` emploie sous Windows un faux convertisseur `soffice.cmd` (depuis MC33), lancé par le vrai
+  `cmd.exe` : jamais essayé sous Windows ;
 - `hosting.spec.ts` attend que le verrou `point-admin.lock` soit retiré en 10 s ;
-- essais du chantier L (formats) jamais lancés sous Windows (revue du moment C MC36, MC36-L-1, L-2) :
-  `formats-converter-windows.test.ts` (partie « vrai lancement » d'un faux convertisseur `sh`) ;
-  `formats-conversion.test.ts`, `formats-pieces.test.ts`, `formats-pdf.test.ts` (dossier temporaire redirigé par
-  `TMPDIR`, que Windows ignore au profit de `TEMP`) ; `formats-conversion.test.ts` (fichier non exécutable, modes
-  POSIX 0700/0600, liens symboliques) — relance de L en cours ;
+- essais du chantier L (formats) : rendus tenables sous Windows au moment C MC38 (L `4583659`, revue
+  `…-MC38-L.md`, simulé sous Linux, jamais lancé sous Windows) — vrai lancement sur la plateforme du poste
+  (`formats-converter-windows.test.ts`), dossier temporaire redirigé aussi par `TEMP` et `TMP`
+  (`formats-conversion`, `formats-pieces`, `formats-pdf`), modes POSIX et liens symboliques sous garde de plateforme ;
+  à confirmer ;
+- `formats-matrix.test.ts` : quatre fichiers du corpus (`.rtf`, `.xml`) seraient extraits en CRLF par Git pour
+  Windows ; attribut `eol=lf` ajouté au `.gitattributes` au moment C MC38 (MC38-L-1) : si l'essai échoue encore sur ces
+  fichiers, relève `git ls-files --eol tests/fixtures/formats` ;
+- `formats-libreoffice.test.ts`, seulement si LibreOffice est installé sur le poste : adresse `file://C:\…` invalide
+  sous Windows (MC38-L-2, relance de L) ;
 - liens symboliques ou modes POSIX sans garde de plateforme (non analysés) : `check-package.test.ts`,
   `save-dialog-export-target.test.ts`, `hosting-archive.test.ts`, `point-package.test.ts`.
 
