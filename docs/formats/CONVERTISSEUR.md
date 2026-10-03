@@ -18,10 +18,13 @@ réellement faire (« disponible », « incomplet » ou « aucun »).
 ## Lancement
 
 - Cas général : le convertisseur est lancé directement, sans interpréteur de commandes ; hors Windows, dans un groupe
-  de processus détaché pour l'arrêter en entier au délai ; sous Windows, arrêt par `taskkill /T /F`.
+  de processus détaché pour l'arrêter en entier au délai ; sous Windows, arrêt de l'arbre par
+  `%SystemRoot%\System32\taskkill.exe /pid <n> /T /F` (chemin absolu, jamais le `PATH` ; sans `SystemRoot` :
+  `C:\Windows\System32\taskkill.exe`).
 - **Lanceur `.cmd` ou `.bat` sous Windows** (LIV-20261002-1400-L ; portée fixée par la coordination, MC33-L-3, R-42) :
   Node refuse de lancer un tel fichier sans interpréteur (correctif CVE-2024-27980). Il est donc lancé par
-  `%SystemRoot%\System32\cmd.exe /d /s /c "<ligne>"` (chemin absolu, jamais le `PATH`), ligne passée telle quelle
+  `%SystemRoot%\System32\cmd.exe /d /s /c "<ligne>"` (chemin absolu, jamais le `PATH` ; sans `SystemRoot` :
+  `C:\Windows\System32\cmd.exe`), ligne passée telle quelle
   (`windowsVerbatimArguments`), chaque argument entre guillemets selon les règles de Windows puis ses métacaractères
   échappés deux fois (`cmd.exe /c`, puis reprise de `%*` par le lanceur). Méthode de `cross-spawn` (MIT), réécrite sans
   dépendance (`batchCommandLine`, `spawnPlan`).
@@ -36,7 +39,9 @@ réellement faire (« disponible », « incomplet » ou « aucun »).
   - **Lanceur attendu** : il reprend ses arguments par `%*`. Un lanceur qui lirait `%1` directement recevrait des `^`
     littéraux : la conversion échouerait, sans rien interpréter.
   - **Preuves** : `tests/unit/formats-converter-windows.test.ts` (plan de lancement par plateforme, extension et environnement
-    fournis explicitement ; options réellement transmises par `run()`, lancement intercepté ; ligne relue par un **modèle** de `cmd.exe` et du découpage des arguments de Windows ; contenu du lanceur). **Non vérifié
+    fournis explicitement, sentinelle `SystemRoot` dans le processus ; en production, `process.env` lui-même ; options
+    réellement transmises par `run()`, lancement intercepté, puis vrai lancement sur la plateforme du poste ; arrêt au
+    délai sous Windows simulé (`taskkill`) ; ligne relue par un **modèle** de `cmd.exe` et du découpage des arguments de Windows ; contenu du lanceur). **Non vérifié
     sous Windows** : le vrai `cmd.exe`, l'expansion retardée activée par le registre, la page de code pour les
     caractères non ASCII et l'arrêt par `taskkill` restent à observer à la recette Windows (section F du prompt,
     étapes F15 à F19).

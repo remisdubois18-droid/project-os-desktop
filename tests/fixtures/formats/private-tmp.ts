@@ -1,10 +1,36 @@
 /**
- * Dossier temporaire privé d'un essai (MC23-P-2, MC23-L-4) : `TMPDIR` dirigé vers un dossier propre à l'essai, noms
- * créés dedans observés (`fs.watch`), puis `TMPDIR` rétabli. Un essai qui vérifie qu'aucun dossier temporaire ne reste
- * ne compte ainsi que les siens (jamais le `/tmp` partagé), et prouve que le dossier a bien été créé (non-vacuité).
+ * Dossier temporaire privé d'un essai (MC23-P-2, MC23-L-4) : dossier temporaire du processus dirigé vers un dossier propre
+ * à l'essai, noms créés dedans observés (`fs.watch`), puis variables rétablies. Un essai qui vérifie qu'aucun dossier
+ * temporaire ne reste ne compte ainsi que les siens (jamais le dossier partagé), et prouve que le dossier a bien été créé
+ * (non-vacuité).
  */
 import { mkdtempSync, watch } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** Variables lues par `os.tmpdir()` : `TMPDIR` hors Windows ; `TEMP` puis `TMP` sous Windows (MC36-L-2). */
+const TMP_VARS = ['TMPDIR', 'TEMP', 'TMP'] as const;
+
+/**
+ * Dirige le dossier temporaire du processus vers `dir`, sur toute plateforme ; rend la fonction qui rétablit les
+ * variables. Vérifie que `os.tmpdir()` (lu par le produit) rend bien `dir` : sans quoi un essai « rien n'est resté »
+ * réussirait sans rien prouver (MC36-L-2 e).
+ */
+export function redirectTmp(dir: string): () => void {
+  const saved = TMP_VARS.map((k) => [k, process.env[k]] as const);
+  const restore = () => {
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  };
+  for (const k of TMP_VARS) process.env[k] = dir;
+  if (tmpdir() !== dir) {
+    restore();
+    throw new Error(`Dossier temporaire non redirigé : os.tmpdir() rend « ${tmpdir()} », attendu « ${dir} ».`);
+  }
+  return restore;
+}
 
 export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Promise<T>): Promise<{ result: T; tmp: string; created: string[] }> {
   const tmp = mkdtempSync(join(parent, 'tmp-prive-'));
@@ -12,8 +38,7 @@ export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Pro
   const watcher = watch(tmp, (_event, name) => {
     if (name) created.add(String(name));
   });
-  const saved = process.env['TMPDIR'];
-  process.env['TMPDIR'] = tmp;
+  const restore = redirectTmp(tmp);
   try {
     const result = await fn(tmp);
     // Attend les évènements du système de fichiers avec une échéance (2 s) plutôt qu'un délai fixe : sous macOS, FSEvents
@@ -27,7 +52,6 @@ export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Pro
     return { result, tmp, created: [...created] };
   } finally {
     watcher.close();
-    if (saved === undefined) delete process.env['TMPDIR'];
-    else process.env['TMPDIR'] = saved;
+    restore();
   }
 }
