@@ -701,11 +701,12 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     const replicated = new Set(BACKEND_MODULES.flatMap((m) => m.replication?.replicatedTables ?? []));
     for (const [who, x] of [['point', p], ['poste B', b], ['poste C', c]] as const) {
       expect(x.requireSession().db.get<{ id: string; state: string }>('SELECT id, state FROM recording_shares'), who).toEqual({ id: first.id, state: 'active' });
-      for (const needle of [TEXT, TITLE]) {
-        const found = tablesWith(x, needle).filter((t) => t !== 'items' && t !== 'events');
-        expect(found, `${who} ${needle}`).toEqual(x === b ? ['recording_share_contents'] : []);
-        expect(found.filter((t) => replicated.has(t)), `${who} ${needle} (répliquées)`).toEqual([]);
-      }
+      // Texte : cherché sans aucune exclusion (MC40-M-1).
+      expect(tablesWith(x, TEXT), `${who} texte`).toEqual(x === b ? ['recording_share_contents'] : []);
+      // Titre : hors de l'objet réunion du noyau (`items`, `events` : limite écrite, MC32-M-7, R-48).
+      const titled = tablesWith(x, TITLE).filter((t) => t !== 'items' && t !== 'events');
+      expect(titled, `${who} titre`).toEqual(x === b ? ['recording_share_contents'] : []);
+      expect([...tablesWith(x, TEXT), ...titled].filter((t) => replicated.has(t)), `${who} (répliquées)`).toEqual([]);
       expect(JSON.stringify(x.requireSession().db.all('SELECT data FROM events')), who).not.toContain(TEXT);
       expect(JSON.stringify(x.requireSession().db.all("SELECT data FROM events WHERE entity_kind LIKE 'recording_share%'")), who).not.toContain(TITLE);
       expect(JSON.stringify(x.requireSession().db.all('SELECT params FROM sync_ops')), who).not.toContain(TEXT);
@@ -751,7 +752,8 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     for (const [who, x] of [['point', p], ['A', a], ['B', b]] as const) expect(stateOn(x, first.id), who).toBe('purged');
     // Après la purge : plus aucun texte sur B (copie supprimée partout), ni sur A hors de la transcription d'origine.
     await b.call('sync.syncNow');
-    expect(tablesWith(b, TEXT).filter((t) => t !== 'items' && t !== 'events'), 'B après la purge').toEqual([]);
+    expect(tablesWith(b, TEXT), 'B après la purge (texte)').toEqual([]);
+    expect(tablesWith(b, TITLE).filter((t) => t !== 'items' && t !== 'events'), 'B après la purge (titre, MC40-M-2)').toEqual([]);
     expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
     // 4. MC35-M-2, réglage local refusé au point : la portée reçue ne s'élargit pas sur B.
