@@ -170,6 +170,14 @@ export const PIN_MISMATCH_MESSAGE =
   'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
 
 /**
+ * Même refus à la jonction (« Rejoindre une équipe », revue MC40-K-7) : rien n'est encore configuré sur ce poste, la
+ * fin dit de saisir l'empreinte vérifiée dans le formulaire. Extraits communs gardés à l'identique (attendus par
+ * `team-setup.spec.ts` et cités par le guide).
+ */
+export const PIN_MISMATCH_JOIN_MESSAGE =
+  'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une équipe ».';
+
+/**
  * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
  * illisible : refus `VALIDATION` au message exact, jamais « Paramètres invalides ».
  */

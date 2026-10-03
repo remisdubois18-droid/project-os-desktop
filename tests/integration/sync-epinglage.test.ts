@@ -269,7 +269,12 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     // Jonction d'un second poste : mauvaise empreinte → refus, aucune requête ; bonne → espace rejoint, empreinte gardée.
     const b = app('Second-poste');
     const before = first.seen.requests;
-    await expect(b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: c2.sha })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // MC40-K-7 : fin adaptée à la jonction ; extraits communs gardés à l'identique (team-setup de P, guide de S).
+    const joinRefusal = b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: c2.sha });
+    await expect(joinRefusal).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('n’a pas l’empreinte épinglée sur ce poste') });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.stringContaining('Rien n’a été envoyé (ni jeton ni donnée).') });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.stringMatching(/« Empreinte du certificat du point » du formulaire « Rejoindre une équipe »\.$/) });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.not.stringContaining('configurez de nouveau l’adresse') });
     expect(first.seen.requests).toBe(before);
     // MC38-P-4 : jonction sans empreinte vers ce point autosigné : certificat non reconnu, rien d'envoyé.
     const plainBefore = first.seen.requests;
