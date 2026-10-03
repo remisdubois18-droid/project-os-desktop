@@ -71,8 +71,8 @@
 - Options : (a) K corrige le test, S refait les captures au passage suivant ; (b) S garde les captures actuelles, sans effet sur le sens (choix réversible appliqué, à revoir).
 - Bloqué : rien.
 - Peut continuer : tout le guide.
-- Réponse en vigueur : LIV-20261002-1700-S (option b acceptée à titre provisoire : captures gardées ; la coordination traitera les notifications dans `shot()` de `tests/e2e/app.ts` et dira quand refaire les captures, dont `c05-compte-rendu-publie`)
-- Travaux : coordination — écarter les notifications dans `shot()` (`tests/e2e/app.ts`) ; S — refaire ensuite les captures concernées (`sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation`, `sync-leave-02-resultat`, `c05-compte-rendu-publie`).
+- Réponse en vigueur : LIV-20261003-1739-S (option livrée, `c05` à refaire, quatre captures confiées à K) ; précédente : LIV-20261002-1700-S (option b acceptée à titre provisoire : captures gardées ; la coordination traitera les notifications dans `shot()` de `tests/e2e/app.ts` et dira quand refaire les captures, dont `c05-compte-rendu-publie`)
+- Travaux : coordination — option `shot(page, nom, { hideNotifications: true })` livrée (`tests/e2e/app.ts`, `69c3959`), employée pour `c05-compte-rendu-publie` (capture refaite par S le 2026-10-03) ; K — appliquer l'option aux quatre captures de `sync-move-leave.spec.ts` ; S — les refaire après le passage de K ; `team-setup-04-rejoint-depuis-accueil` garde ses notifications (seule preuve du refus, MC36-S-5).
 - Historique des réponses : aucune
 
 ## Journal
@@ -429,3 +429,25 @@
   28 citations ; référence `64b33c0`) ; `check-overlaps --chantier S` (17:35Z) : 0 bloquant, « vérification
   incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
   captures après le traitement de `shot()` ; citations d'enregistrement après intégration des suites de M.
+- 2026-10-03T17:40Z : **LIV-20261003-1739-S reçu** (commit `36ff404` intégré dans `0cc98c4`, revue MC36 levée, lue en
+  entier, suites comprises). Assemblage `0cc98c4` fusionné ; aucun état UC changé (le contrôle échouait à juste titre
+  sur la citation UC-42 « API seulement : … »). **Fait** : MC36-S-3 — chapitre 13 : champ « Empreinte du certificat du
+  point (facultatif) » décrit dans la configuration (empreinte épinglée affichée, **Retirer l'empreinte**) et dans le
+  déménagement (case « Aucune empreinte à la nouvelle adresse »), avec son effet (ni autorité, ni nom, ni dates
+  contrôlés) ; limite réécrite d'après `STATUS.md` (« écrans de saisie intégrés au moment C MC36 (configuration et
+  déménagement ; « Rejoindre une équipe » sans champ ; Windows non vérifié) ») : l'assistant **Rejoindre une équipe**
+  n'a pas ce champ, un nouveau poste ne joint toujours pas un point autosigné sans réglage ; rappel de l'écran du
+  déménagement mis à jour (« sans empreinte épinglée … Avec une empreinte … ») ; capture `sync-01-configuration`
+  refaite (champ vide visible), les deux captures `sync-move-*` attendent K (S-3). MC36-S-1 — **Rejoindre l'équipe**
+  (bouton) au chap. 13 et dans `etats.md`. MC36-S-2 — UC-13 : citation « relance 5 intégrée le 2026-09-30 (levée) » et
+  limite « aucune e2e n'installe une vraie extension qui apporte un pack (MC11-G-3) ». S-3 — `c05-compte-rendu-publie`
+  refaite sans notifications (option `hideNotifications`) ; champ « Travaux » aligné (quatre captures de
+  `sync-move-leave.spec.ts` à K, puis S) ; `team-setup-04` garde ses notifications. MC36-S-4 — une citation courte dans
+  un bloc sans UC est désormais refusée (« nommez l'UC ») ; mutation S2-M4 (chap. 10 « vérifié (Linux) ») détectée
+  puis annulée ; limite (b) gardée : une citation de trois mots ou plus peut venir d'une mention ancienne de la ligne.
+  Référence des états passée à `0cc98c4`, copie datée du 2026-10-03. **Vérifié (17:54Z)** : `npm run verify` code 0
+  (2621 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ; 29 citations ; référence
+  `0cc98c4`), relancé à 17:55Z après une précision de légende au chapitre 13 ; `check-overlaps --chantier S` (17:55Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
+  finale avant la remise ; quatre captures après le passage de K ; citations d'enregistrement après les suites de M.

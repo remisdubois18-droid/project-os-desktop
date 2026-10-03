@@ -11,7 +11,8 @@
 //   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2) ;
 // - dans un chapitre, chaque citation « … » d'un bloc (ligne de tableau ou paragraphe) qui nomme `STATUS.md` se
 //   retrouve dans la ligne de STATUS.md du dernier UC cité avant elle dans le bloc (le premier du bloc sinon ; tout
-//   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC ;
+//   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC, et
+//   refusée si le bloc ne cite aucun UC ;
 //   « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et non fermée est
 //   signalée (MC33-S-4, MC34-S-1, MC35-S-1).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -138,6 +139,13 @@ for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
       // Citation courte (deux mots au plus) : cherchée dans la seule cellule « État » de l'UC, car un mot isolé se
       // retrouve presque toujours dans une longue ligne (MC35-S-1 : « intégré » → « vérifié » doit être vu).
       const courte = norme(texte).split(' ').length <= 2;
+      // Bloc sans UC : une citation courte ne désigne aucun état précis (« vérifié (Linux) » figure dans beaucoup de
+      // cellules) ; elle est refusée, l'UC doit être nommé (MC36-S-4).
+      if (!ligneUc && courte) {
+        erreurs.push(`${nom} : citation courte de STATUS.md sans UC dans le bloc : « ${norme(texte)} » (nommez l'UC)`);
+        nbCitations++;
+        continue;
+      }
       const source = ligneUc ? (courte ? norme(statut.get(avant) ?? '') : lignesUc.get(avant)) : norme(texteStatut);
       nbCitations++;
       let depuis = 0;
