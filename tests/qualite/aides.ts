@@ -82,30 +82,48 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const ws = await new Promise<string>((res, rej) => {
-    let err = '';
-    const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
-    proc.stderr!.on('data', (b: Buffer) => {
-      err += b.toString();
-      const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
-      if (m) {
+  const arreter = async () => {
+    if (proc.exitCode !== null || proc.signalCode !== null) return;
+    const fin = new Promise((r) => proc.once('exit', r));
+    proc.kill();
+    await fin;
+  };
+  // Démarrage manqué (délai, arrêt, échec de `connectOverCDP` ou de la page) : Electron est arrêté et attendu avant de
+  // propager l'erreur (MC36-P-5), sinon le processus lancé ici survivrait au test.
+  let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
+  let page: Page;
+  try {
+    const ws = await new Promise<string>((res, rej) => {
+      let err = '';
+      const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
+      proc.stderr!.on('data', (b: Buffer) => {
+        err += b.toString();
+        const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+        if (m) {
+          clearTimeout(t);
+          res(m[1]!);
+        }
+      });
+      proc.on('exit', (code) => {
         clearTimeout(t);
-        res(m[1]!);
-      }
+        rej(new Error(`application arrêtée (${code}) : ${err}`));
+      });
     });
-    proc.on('exit', (code) => rej(new Error(`application arrêtée (${code}) : ${err}`)));
-  });
-  const browser = await chromium.connectOverCDP(ws);
-  const context = browser.contexts()[0]!;
-  const page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
-  page.on('pageerror', (e) => console.error('[renderer error]', e));
-  await page.waitForLoadState('domcontentloaded');
+    browser = await chromium.connectOverCDP(ws);
+    const context = browser.contexts()[0]!;
+    page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
+    page.on('pageerror', (e) => console.error('[renderer error]', e));
+    await page.waitForLoadState('domcontentloaded');
+  } catch (e) {
+    await browser?.close().catch(() => undefined);
+    await arreter();
+    throw e;
+  }
   return {
     page,
     close: async () => {
-      await browser.close().catch(() => undefined);
-      proc.kill();
-      await new Promise((r) => proc.once('exit', r)).catch(() => undefined);
+      await browser!.close().catch(() => undefined);
+      await arreter();
     },
   };
 }
@@ -177,7 +195,11 @@ export async function equipeDeuxPostes(
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  // Second démarrage manqué : le premier poste est fermé avant de propager l'erreur (MC36-P-5).
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;
