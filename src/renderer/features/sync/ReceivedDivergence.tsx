@@ -54,7 +54,8 @@ export function ContentProblems({ contents }: { contents: SyncJournal['contents'
  */
 export function HolderNotice({ node }: { node: SyncNode }) {
   if (node.state !== 'registered' || node.tokenAccountId) return null;
-  // Nœud à l'ancien format (revue MC36-KS-4) : seule une réinscription confirme le titulaire.
+  // Nœud à l'ancien format (revues MC36-KS-4, MC37-KF-1) : la synchronisation le confirme si le compte rendu par le point
+  // est celui de l'inscription ; sinon, réinscription (revue MC38-K36-3).
   if (node.legacyNode) {
     return (
       <p className="small" role="note">

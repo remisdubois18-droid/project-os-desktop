@@ -165,5 +165,11 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     expect(await w.b.call('sync.operationState', { id: opB })).toEqual({ id: opB, state: 'refused', refusal: { code: refusal.code, message: refusal.message } });
     // Opération reçue du point (jamais locale ici) : inconnue.
     expect(await w.b.call('sync.operationState', { id: opA })).toEqual({ id: opA, state: 'unknown', refusal: null });
+    // MC38-M-2 : lecture par identifiant créé (l'opération locale qui a créé l'entité).
+    const created = await w.b.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Créée sur B' });
+    const opCreate = w.b.requireSession().db.get<{ id: string }>("SELECT id FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")!.id;
+    expect(await w.b.call('sync.operationState', { createdId: created.id })).toEqual({ id: opCreate, state: 'pending', refusal: null });
+    expect(await w.a.call('sync.operationState', { createdId: created.id })).toEqual({ id: created.id, state: 'unknown', refusal: null });
+    expect(await w.a.call('sync.operationState', { createdId: item.id })).toMatchObject({ state: 'applied' });
   });
 });

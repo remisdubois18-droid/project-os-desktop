@@ -105,3 +105,17 @@ export function sweepCandidates(db: Db, modules: readonly BackendModule[]): Cont
   }
   return out;
 }
+
+/**
+ * Couples désignés par les paramètres d'une méthode `publish` déclarée (revue MC38-K37-1, choix R-42) : `projectId` et
+ * chaque valeur de premier niveau qui a la forme d'une empreinte. Vide pour toute autre méthode.
+ */
+export function publishKeys(modules: readonly BackendModule[], method: string, params: unknown): ContentKey[] {
+  if (!sharedDeclarations(modules).some((d) => d.methods.publish.includes(method))) return [];
+  if (!params || typeof params !== 'object') return [];
+  const p = params as Record<string, unknown>;
+  if (typeof p.projectId !== 'string') return [];
+  return Object.values(p)
+    .filter((v): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v))
+    .map((sha256) => ({ sha256, projectId: p.projectId as string }));
+}

@@ -54,7 +54,12 @@ export interface ContentResponse {
 export type ContentRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string, body?: Uint8Array) => Promise<ContentResponse>;
 
 export interface ContentCycle {
-  /** Partages dont le contenu publié n'est pas (encore) au point : la publication attend (jamais acceptée sans lui). */
+  /**
+   * Partages dont le contenu publié n'est pas (encore) au point pour une raison passagère : la publication attend.
+   * Limite écrite (revue MC38-K37-4) : après un refus **définitif** du dépôt (contenu local absent ou altéré, `413`,
+   * `400` codé, `403 no_*`), la publication part sans son contenu ; le point la refuse si le droit d'écriture manque,
+   * sinon le partage est accepté sans contenu (copies en attente, annoncées après le délai).
+   */
   notDeposited: Set<string>;
   /** Dépôt à refaire après l'envoi des opérations qui précèdent (projet encore inconnu du point). */
   retryAfterPush: boolean;
@@ -97,7 +102,7 @@ export class ContentFlows {
    * transport : nouvel essai (MC37-KD-9). Présence d'un partage déjà accepté contrôlée au plus une fois par heure
    * (MC37-KF-10).
    */
-  async deposit(cycle: ContentCycle, opts: { holder: string | null; unsent: ReadonlySet<string>; only?: ReadonlySet<string> }): Promise<void> {
+  async deposit(cycle: ContentCycle, opts: { holder: string | null; unsent: ReadonlySet<string>; refused?: ReadonlySet<string>; only?: ReadonlySet<string> }): Promise<void> {
     if (!opts.holder) return;
     const live = new Set<string>();
     for (const d of declarations(this.modules)) {
@@ -110,6 +115,8 @@ export class ContentFlows {
       for (const r of rows) {
         live.add(r.share_id);
         if (opts.only && !opts.only.has(r.share_id)) continue;
+        // Publication refusée par le point : plus aucun dépôt (le texte ne retransite pas, revue MC38-K37-3).
+        if (opts.refused?.has(r.share_id)) continue;
         const pending = opts.unsent.has(r.share_id);
         const hold = () => pending && cycle.notDeposited.add(r.share_id);
         if (cycle.tokenRefused) {
@@ -299,6 +306,17 @@ export class ContentFlows {
         } else if (c.state === 'masked' || c.notice) this.setCopy(d, c.share_id, holder, { state: 'held', notice: null });
       }
     }
+  }
+
+  /** Jeton refusé (revue MC38-K37-5) : copies détenues masquées, contenu gardé, jamais montré. Rend leur nombre. */
+  maskHeld(): number {
+    let n = 0;
+    this.s.tx(() => {
+      for (const d of declarations(this.modules)) {
+        n += this.s.db.run(`UPDATE ${q(d.contentTable)} SET state = 'masked', notice = ? WHERE direction = 'received' AND state = 'held'`, NOTICES.masked).changes;
+      }
+    });
+    return n;
   }
 
   /** Sortie de l'équipe (chemin (3) de K14-10) : toutes les copies reçues retirées du poste. Rend leur nombre. */
