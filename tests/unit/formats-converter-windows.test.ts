@@ -8,7 +8,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { batchCommandLine, spawnPlan } from '../../src/backend/modules/documents/converter';
+import { batchCommandLine, converterProcess, convertFile, spawnPlan } from '../../src/backend/modules/documents/converter';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { windowsLauncher, writeFakeConverter } from '../fixtures/formats/fake-converter';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-converter-windows-'));
@@ -113,20 +114,64 @@ describe('lanceur .cmd sous Windows (LIV-20261002-1400-L)', () => {
   it('plan de lancement (MC33-L-1) : .cmd/.bat sous win32 par cmd.exe absolu, /d /s /c, ligne passée telle quelle ; tout autre cas inchangé', () => {
     const args = ['--convert-to', 'pdf', 'C:\\Temp\\a&b\\source.docx'];
     for (const exe of ['C:\\Essai\\soffice.cmd', 'C:\\Essai\\SOFFICE.CMD', 'C:\\Essai\\soffice.bat', 'C:\\Essai\\soffice.Bat']) {
-      expect(spawnPlan(exe, args, 'win32', 'D:\\Win')).toEqual({
+      expect(spawnPlan(exe, args, 'win32', { SystemRoot: 'D:\\Win' })).toEqual({
         file: 'D:\\Win\\System32\\cmd.exe',
         args: ['/d', '/s', '/c', batchCommandLine(exe, args)],
         options: { windowsHide: true, detached: false, windowsVerbatimArguments: true },
       });
     }
-    // Sans `SystemRoot` : C:\Windows, jamais le `PATH`.
-    expect(spawnPlan('C:\\Essai\\soffice.cmd', args, 'win32', undefined).file).toBe('C:\\Windows\\System32\\cmd.exe');
+    // Sans `SystemRoot` dans l'environnement fourni : C:\Windows, jamais le `PATH` ; la variable du processus n'est pas
+    // lue (MC35-L-1 : l'essai tient aussi sous Windows, où elle vaut souvent `C:\WINDOWS`).
+    expect(spawnPlan('C:\\Essai\\soffice.cmd', args, 'win32', {}).file).toBe('C:\\Windows\\System32\\cmd.exe');
     for (const exe of ['C:\\Program Files\\LibreOffice\\program\\soffice.exe', 'C:\\Program Files\\LibreOffice\\program\\soffice.com', 'C:\\Essai\\soffice.cmd.exe']) {
-      expect(spawnPlan(exe, args, 'win32', 'D:\\Win')).toEqual({ file: exe, args, options: { windowsHide: true, detached: false, windowsVerbatimArguments: false } });
+      expect(spawnPlan(exe, args, 'win32', { SystemRoot: 'D:\\Win' })).toEqual({ file: exe, args, options: { windowsHide: true, detached: false, windowsVerbatimArguments: false } });
     }
     // Hors Windows, même un `.cmd` est lancé directement, en groupe de processus détaché (arrêt du groupe au délai).
     for (const exe of ['/usr/bin/soffice', '/tmp/soffice.cmd']) {
-      expect(spawnPlan(exe, args, 'linux')).toEqual({ file: exe, args, options: { windowsHide: true, detached: true, windowsVerbatimArguments: false } });
+      expect(spawnPlan(exe, args, 'linux', {})).toEqual({ file: exe, args, options: { windowsHide: true, detached: true, windowsVerbatimArguments: false } });
+    }
+  });
+
+  it('run() transmet le plan tel quel (MC35-L-2) : cmd.exe, /d /s /c, windowsVerbatimArguments, sans interpréteur `shell` ; Linux : lancement direct détaché', async () => {
+    const saved = { ...converterProcess };
+    const calls: { file: string; args: readonly string[]; options: Record<string, unknown> }[] = [];
+    const record = (file: string, args: readonly string[], options: object) => calls.push({ file, args, options: { ...options } });
+    const source = join(CORPUS_DIR, 'texte', 'note.docx');
+    try {
+      // Windows simulé : le lancement est intercepté (aucun processus), la conversion échoue faute de fichier produit.
+      converterProcess.platform = 'win32';
+      converterProcess.env = { SystemRoot: 'D:\\Win' };
+      converterProcess.spawn = ((file: string, args: readonly string[], options: object) => {
+        record(file, args, options);
+        throw new Error('lancement intercepté par l’essai');
+      }) as unknown as typeof converterProcess.spawn;
+      const launcher = 'C:\\Essai\\soffice.cmd';
+      await expect(convertFile(launcher, source, 'pdf', 'Essai')).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(calls).toHaveLength(1);
+      const [win] = calls;
+      expect(win!.file).toBe('D:\\Win\\System32\\cmd.exe');
+      expect(win!.args.slice(0, 3)).toEqual(['/d', '/s', '/c']);
+      expect(win!.args).toHaveLength(4);
+      expect(win!.args[3]!.startsWith(`"C:\\Essai\\soffice.cmd ^^^"-env:UserInstallation=`)).toBe(true);
+      expect(win!.options).toEqual({ windowsHide: true, detached: false, windowsVerbatimArguments: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      expect(win!.options['shell']).toBeUndefined();
+
+      // Linux : le vrai lancement du faux convertisseur, options relevées au passage.
+      converterProcess.platform = 'linux';
+      converterProcess.env = {};
+      converterProcess.spawn = ((file: string, args: readonly string[], options: object) => {
+        record(file, args, options);
+        return saved.spawn(file, args as string[], options);
+      }) as unknown as typeof converterProcess.spawn;
+      const fake = writeFakeConverter(mkdtempSync(join(dir, 'run-')), 'linux');
+      const pdf = await convertFile(fake, source, 'pdf', 'Essai');
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      const linux = calls[1]!;
+      expect(linux.file).toBe(fake);
+      expect(linux.args).toContain('--convert-to');
+      expect(linux.options).toEqual({ windowsHide: true, detached: true, windowsVerbatimArguments: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    } finally {
+      Object.assign(converterProcess, saved);
     }
   });
 });
