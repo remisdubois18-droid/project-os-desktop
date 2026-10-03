@@ -555,7 +555,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(gaps()).toEqual([]);
     expect(await replay(a, 'recordingShares.flagConsentWithdrawn', { shareId: lateral.id }, account, 'received')).toMatchObject({ ok: true });
     expect(state(lateral.id)).toBe('consent_withdrawn');
-    expect(gaps()).toEqual([{ entity_id: lateral.id, action: 'updated' }]);
+    expect(gaps()).toEqual([{ entity_id: lateral.id, action: 'gap' }]);
     // Vers l'avant (arrêté → purgé) : appliqué, sans écart.
     expect(await replay(a, 'recordingShares.purgeAsManager', { shareId: lateral.id }, account, 'received')).toMatchObject({ ok: true });
     expect(state(lateral.id)).toBe('purged');
