@@ -359,6 +359,9 @@ Format du protocole `docs/coordination/README.md`.
   « jeton/inscription (refus) : Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … » ; le journal de
   l'essai n'a pas été gardé : à l'avenir, commande et journal seront cités ici). MC42-O-3 : en attente de l'annonce de
   la coordination (message de K au déménagement).
+  Vérifié à 23:26Z (`date -u`) sur `8cab0fa` + O (`7898993`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 676 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
