@@ -86,8 +86,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // méthode toujours permise a son motif (vérifié ci-dessus). Relevé à 33 (vague 7, C4) : `sync.conflicts` et
     // `sync.resolveConflict` (conflits de ses propres écritures, présentés même après un retrait de droits). 34 à
     // l'intégration de R (`shell.chooseSaveTarget`, R-6, même motif que `shell.chooseSaveFile`). 36 (P-8, coordination) :
-    // `shell.copySecret` et `shell.clearCopiedSecret` (presse-papiers du poste, nature écriture).
-    expect(always.length).toBeLessThanOrEqual(36);
+    // `shell.copySecret` et `shell.clearCopiedSecret` (presse-papiers du poste, nature écriture). 37 (MC36-M-2) :
+    // `sync.operationState` (état d'une opération locale lu par un module, comme `sync.node`).
+    expect(always.length).toBeLessThanOrEqual(37);
     for (const m of ['shell.copySecret', 'shell.clearCopiedSecret']) {
       const r = RULES.get(m)!;
       expect(r, m).toBeDefined();
@@ -320,5 +321,13 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     }
     // Examen d'un fichier hors de l'espace (import de modèle) : cible de l'espace.
     expect(resolveTarget(RULES.get('documents.inspectFile')!.target, { sourcePath: '/ailleurs/a.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
+  });
+});
+
+describe('MC36-P-6 : libellé d’une nature, élision', () => {
+  it('« de lecture », « d’écriture », « d’administration »', async () => {
+    const { selectorText } = await import('../../src/core/access/decision');
+    const t = (nature: 'read' | 'write' | 'admin') => selectorText({ kind: 'nature', nature }, (m) => m);
+    expect([t('read'), t('write'), t('admin')]).toEqual(['toutes les capacités de lecture', 'toutes les capacités d’écriture', 'toutes les capacités d’administration']);
   });
 });

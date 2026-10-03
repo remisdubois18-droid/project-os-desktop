@@ -422,6 +422,25 @@ des responsables, en lecture seule.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
 - Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
 
+### K-20 — Test de bout en bout de M : copie reçue d'un contenu partagé sur un poste lecteur (tranche C de K-14)
+
+- Statut : **répondue** (LIV-20261003-1825-K : option (a), choix réversible R-42 de la coordination ; réception branchée dans le cycle par K le 2026-10-03, M remplacera son assertion après l'intégration). **Correction de vérité (MC37-KD-7)** : l'essai cité ci-dessous était inexact — avec la réception branchée, le test de M **réussissait** (aucun compte choisi sur B à son étape 1) et seul le test « lecteur » de K échouait ; l'assertion de M échoue seulement si Lou est choisie sur B avant la synchronisation.
+- Répondant attendu : chantier M (`tests/integration/recordings-shares.test.ts`), arbitrage coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1800-K (point 4) — 2026-10-02
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Le test « partage accepté au point et reçu par B sans texte » cherche le texte dans **toutes** les
+  tables de B hors `items` et `events`, `recording_share_contents` compris. Avec la réception de K (§9.1 point 6), un
+  poste dont le compte lit le projet reçoit, comme prévu, une copie `received` (`held`, texte dans `content`). Pouvez-vous
+  exclure de cette recherche la ligne `direction = 'received'` de `recording_share_contents` (ou vérifier qu'elle n'existe
+  que pour un compte lecteur), en gardant la recherche sur les tables répliquées, les paramètres captés et `events.data` ? »
+- Contexte : essai fait (réception branchée dans le cycle) : seul ce test échoue (« poste B TEXTE-PRIVE… : expected
+  [ 'recording_share_contents' ] to deeply equal [] »).
+- Options : (a) M adapte l'assertion ; (b) K ne reçoit qu'à la demande (`sync.receiveContents`, méthode à ajouter au
+  contrat). Choix réversible de K en attendant (R-42) : réception livrée (`SyncService.receiveContents`), essayée par les
+  tests de K, **non branchée dans le cycle** (`CONTENT_RECEPTION_IN_CYCLE = false`).
+- Bloqué : le branchement de la réception dans la synchronisation.
+
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
 - Statut : **répondue** (LIV-20261002-1530-K : option (a) retenue, `tests/unit-web/sync*.test.ts` attribué à K). Historique : le contrôle des chevauchements (14:26:57Z) signalait le fichier
@@ -4435,7 +4454,7 @@ Playwright 97 réussis.
 
 ### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
 
-### 2026-10-02T16:43Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
+### 2026-10-02T16:42Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
 
 **Fait** (commit `2dc20dd`) :
 - `src/backend/sync-server/authority.ts` : rejeu au point de source `'point'` (contrôles de l'origine refaits au point).
@@ -4627,3 +4646,238 @@ point des e2e est en http local). Ligne `UC42.epinglage-point` : utilisable depu
 reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tranche C : dépôt `published` d'un partage
 `active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
 magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-03T17:41Z — Compte rendu : code générique K-14, tranche C (côté poste ; LIV-20261002-1800-K point 4, MC35-KR-5, MC33-K-3)
+
+**Fait** (commits `d02f4ff`, `5fcd35c`, `278a9c3`) :
+- `src/backend/modules/sync/contents.ts` (nouveau) : **dépôt** des lignes `published` dont le partage est `active`
+  (jointure lue en une requête : la condition et la ligne dans le même état de la base, MC35-KR-5 ; un partage arrêté
+  ou purgé n'est jamais redéposé, même si sa ligne `published` reste) ; présence contrôlée par `HEAD`, `PUT` si absent
+  (chemin (4) de K14-10 : l'origine redépose d'elle-même) ; état du dépôt dans `sync_content_deposits`. **Réception**
+  pour le titulaire confirmé = compte choisi : copie `pending`, contenu reçu vérifié (empreinte et taille ; altéré :
+  jamais gardé) ; lecture du projet décidée par le dispatcher (aperçu des permissions, `projects.list`, puis
+  `projects.get` : aucun refus tracé). **État des copies** : ligne répliquée d'abord (arrêt, accord retiré : gardée et
+  signalée ; purge, retrait : supprimée) ; `HEAD` par copie ; `404` pour un lecteur : « contenu absent du point »,
+  copie gardée ; `404` pour un non-lecteur : retirée ; `pending` annoncée après 24 h (choix réversible, à revoir) ;
+  jeton refusé : copies masquées, contrôles du cycle arrêtés ; `410` : rien (la ligne décidera). **Sortie** : copies
+  reçues retirées (chemin (3)), dit avant la confirmation (écran C7 (e)) et dans le message.
+- `sync/service.ts` : dépôt **avant** l'envoi ; une publication dont le contenu n'est pas au point attend, avec les
+  opérations suivantes (ordre gardé) ; **MC33-K-3** : envois triés par le titulaire du coffre (compte de l'inscription,
+  empreinte du jeton actuel), jamais `token_account` ; nouveau jeton non confirmé : le point est interrogé d'abord
+  (confirmation MC32-K-3) ; **exécuteur de file** : appel de premier niveau (`session.outsideOperation`), seulement si
+  compte attendu = compte choisi = titulaire confirmé, méthode dans `outboxMethods` ; dernier essai et dernier refus
+  dans `sync_outbox_attempts`. Migration nouvelle **`sync.0010_shared_contents`** (trois tables propres au poste).
+- Réception **non branchée dans le cycle** (K-20, choix réversible) : `SyncService.receiveContents`.
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` : 14 tests (5 du point, 9 du poste : dépôt et règle 2 ; publication
+  et suites gardées puis envoyées ; MC33-K-3 ; lecteur / non-lecteur sans refus tracé ; arrêt ; purge ; contenu absent
+  du point puis redéposé ; attente annoncée ; jeton révoqué → masquée ; contenu altéré ; sortie ; file : exécuté,
+  autre compte, méthode non admise, titulaire non confirmé). Module de test : ligne `published` écrite comme M.
+- Essai : réception branchée → seul `recordings-shares.test.ts` (M) échoue (K-20) ; sans branchement, vert.
+- Mutations (`mut-poste.py`, worktree jetable de `5fcd35c`, 18:14:28Z → 18:17:07Z) : 15/16 ; C6 (contenu reçu non
+  vérifié) non détectée → test du contenu altéré (`278a9c3`) ; rejouée sur `278a9c3` (18:17:37Z → 18:17:47Z) :
+  détectée. **16/16**.
+- `check-overlaps --chantier K` (18:17:53Z) : **0 bloquant**.
+- `npm run verify` sur `278a9c3`, environnement redirigé (18:17:56Z → 18:28:12Z) : **exit 0** ; vitest 246 fichiers
+  réussis, 1 ignoré ; 2612 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : dépôt refusé pour droit d'écriture perdu non essayé (seul un compte qui écrit publie) ; écran de
+présentation des dépôts refusés et des éléments de file gardés : à faire (données tenues, `depositProblems`) ; magasin C5
+et `FilesPort` : à faire.
+
+### 2026-10-03T17:41Z — LIV-20261003-1739-K reçu (lu à 17:41Z ; MC36 : travail jusqu'à `441a0d4` intégré dans `0cc98c4`, trois revues ; relance KS-1 en premier, KP-1/2/6/7/8, lecture d'un refus pour M, captures, mineurs, puis tranche C — déjà poussée ci-dessus, verify de la veille)
+
+### 2026-10-03T18:07Z — Compte rendu : suites MC36 (LIV-20261003-1739-K, points 1 à 5 ; point 6 déjà poussé)
+
+**Fait** (commits `0afe4e4`, `f420c93`, `cf61309`, `4e7e8ca`, `3c5c655`, `85c37ec`) :
+- **MC36-KS-1** (réserve) : le compte du jeton sort du corps de `GET /v1/ops` ; le point le rend dans l'en-tête
+  `x-pos-account` (`POS_ACCOUNT_HEADER`) ; le poste le lit pour confirmer le titulaire (MC32-K-3). Corps identique à
+  0.8.0.
+- **MC36-KP-2, KP-3** : magasin plus récent → `PosError` au message exact (version lue par une connexion en lecture
+  seule avant toute ouverture en écriture : fichier inchangé) ; erreur du balayage consignée, le point démarre.
+  **KP-6** : `projectId` exigé en `GET`/`HEAD` d'un contenu partagé (désigné par une ligne de partage ; un contenu non
+  déclaré garde l'ancienne lecture). **KP-7** : après un `PUT`, couple retiré aussitôt si une ligne non active le
+  désigne et que plus rien ne le référence. **KP-5** : route `/deliveries` dite non codée. **KP-8** (limite) : le
+  « déposant » est le compte du **premier** dépôt du couple ; un auteur non administrateur dont le même contenu a
+  d'abord été déposé par un autre écrivain ne voit pas le nombre de remises. KP-9 : gardé.
+- **MC36-M-2** (pour M) : `sync.operationState { id } → { id, state, refusal }` (contrat `api/sync.ts`, catalogue :
+  toujours permise, motif écrit ; plafond des méthodes toujours permises relevé à 37 dans `tests/unit/access.test.ts`) :
+  état d'une opération locale et dernier refus du point ; `unknown` pour une opération reçue.
+- **MC36-C-7** : `shot(…, { hideNotifications: true })` sur les quatre captures de `sync-move-leave.spec.ts`.
+- Mineurs : **KS-2** (SQL des déclencheurs comparé ; erreur injectée entre la levée et la recréation : tout annulé,
+  `events_no_delete` présent, relevé vide) ; **KS-3** (jeton du coffre changé : suspension gardée) ; **KS-4**
+  (`SyncNode.legacyNode`, message « réinscription nécessaire » pour un nœud à l'ancien format) ; **KE-1** (`movePoint`
+  avec `null` sur le même point en http local : empreinte retirée, même nœud ; paramètres de « Retirer l'empreinte » et
+  du déménagement extraits en fonctions employées par les boutons, testées) ; **KE-4** (borne du schéma portée à 4000,
+  message exact au-delà de 300 ; `join` avec `null` : message exact) ; **KE-7** (commentaires) ; **KP-10** (une
+  assertion par motif) ; **MC36-P-6** (« d'écriture », « d'administration ») ; titres : 16:43Z → 16:42Z (KE-2),
+  tranche C → heure réelle de rédaction (2026-10-03T17:41Z).
+
+**Vérifié** :
+- Tests nouveaux ou étendus : `sync-compat-080.test.ts` (schéma strict de `af86ecd` figé, réponse réelle du point
+  acceptée, en-tête présent), `sync-point-magasin.test.ts` (processus réel du point : sortie 2, message exact, fichier
+  inchangé ; balayage en erreur : point démarré), `sync-contenus-point.test.ts` (KP-1 : couple arrêté + actif, deux
+  projets, état inconnu, nom SQL piégé, administrateur non déposant ; KP-6, KP-7, KP-10), `sync-source-rejeu.test.ts`
+  (M-2), `sync-epinglage.test.ts` (KE-1, KE-4), `sync-historique-poste.test.ts` (KS-2), `sync-k14-contrat.test.ts`
+  (KS-3, KS-4), `tests/unit-web/sync-page-empreinte.test.ts` et `sync-titulaire.test.ts` (KE-1, KS-4),
+  `tests/unit/access.test.ts` (P-6).
+- Mutations (`mut-mc36.py`, worktree jetable de `3c5c655`, 17:53:13Z → 17:55:43Z) : 19/21 ; M2 (refus sans message)
+  et KS3 (jeton actuel non comparé) survivantes → assertions resserrées (`85c37ec`) ; rejouées sur `85c37ec`
+  (17:56:11Z → 17:56:25Z) : détectées. **21/21**, dont les cinq survivantes du relecteur (KP-M2 à KP-M6), M2b et M3
+  (KS-2), M8 (KS-3), M6 et M7 (KE-1).
+- `check-overlaps --chantier K` (17:56:31Z) : **0 bloquant**.
+- `npm run verify` sur `85c37ec`, environnement redirigé (17:56:49Z → 18:07:17Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2643 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : boutons « Retirer l'empreinte » et case du déménagement vérifiés par leurs fonctions de paramètres (aucune
+bibliothèque de DOM dans le dépôt : en ajouter une demande une revue de licence) ; migration nouvelle `sync.0010`
+(tranche C) à figer à l'intégration ; réception non branchée dans le cycle (K-20). **Reste** : magasin C5 et
+`FilesPort`, écran des dépôts refusés et des éléments de file gardés, annonces du point.
+
+### 2026-10-03T18:18Z — LIV-20261003-1825-K reçu (lu à 18:17Z ; MC37 : tranche C non intégrée, bloquants KD-1 et KF-1 ; K-20 répondue, option (a) ; assemblage a6ecf1d fusionné ; suites MC36 déjà poussées en `1f1d7a7`)
+
+### 2026-10-03T18:47Z — Compte rendu : suites MC37 (LIV-20261003-1825-K)
+
+**Fait** (commits `da26eb0`, `acc33f9`, `9b01664`) :
+- **MC37-KD-1** (bloquant) : un `HEAD` en `410` ne mène à un dépôt que pour un partage dont la publication n'est **pas
+  encore acceptée** par le point (opération de publication non `applied` dont `created_ids` contient le partage) ;
+  sinon aucun `PUT`, aucun état écrit (le retrait vient d'ailleurs). Publications acceptées pendant le cycle : présence
+  contrôlée aussitôt et dépôt refait (le point retire un dépôt fait avant l'acceptation d'un texte déjà retiré,
+  MC36-KP-7).
+- **MC37-KF-1** (bloquant pour la coordination) : nœud à l'ancien format : le point est interrogé, le titulaire écrit
+  avec le nœud (`{ accountId, tokenSha }`) si le compte rendu est celui de l'inscription (`token_account`) ; test
+  MC33-K-2 : `sent: 2`, titulaire confirmé, plus d'ancien format. Message de l'écran adapté.
+- **MC37-KD-3 = KF-3** : seules les lignes `published` du titulaire du coffre (`sendingHolder()`) sont déposées ; rien
+  si inconnu.
+- **MC37-KD-2 = KF-2** : refus définitif du dépôt (`403 no_*`, `413`, `400` codé, contenu local absent ou altéré) :
+  présenté (journal : `contents.deposits`, bandeau « Contenus partagés et file »), la publication part et le point
+  décide ; `404 unknown_project` (projet créé hors ligne) : dépôt refait après l'envoi des opérations qui précèdent
+  (deuxième passe du même cycle) ; `429`, `5xx`, transport : nouvel essai, la publication attend (KD-9).
+- **MC37-KD-4, KD-5, KD-8** : état d'après la ligne répliquée pour **toutes** les copies reçues, même sans titulaire
+  confirmé ; réception et contrôles au point seulement si compte choisi = titulaire ; copie sans contenu d'un partage
+  devenu non actif retirée.
+- **K-20 (a)** : réception **branchée dans le cycle** (`CONTENT_RECEPTION_IN_CYCLE = true`), test « lecteur » adapté.
+- Exécuteur : comptes relus avant chaque appel, espace vérifié (KF-6) ; élément exécuté encore présent jamais refait,
+  présenté (KF-7 ; le module de test retire l'élément dans la transaction de l'appel) ; dernier refus gardé à part,
+  suivi retiré avec l'élément (KF-8). Contrôle de présence d'un partage accepté : au plus une fois par heure (KF-10).
+- `sync.0010` (pas encore figée) : `CHECK` sur les valeurs closes (tables propres au poste : la règle « aucun CHECK »
+  vise les tables répliquées), colonnes `refused_at`, `refusal` ; lignes sans objet retirées ; jointure complétée
+  (KD-11) ; empreinte contrôlée avant toute requête (KD-12) ; double compte du message retiré (KD-10, KF-5) ; commentaire
+  de `unconfirmHolder` corrigé (KF-5).
+
+**Vérité (MC37-KD-7, KF-9)** : (1) l'essai cité à l'appui de K-20 était inexact (voir K-20) ; (2) le compte rendu de
+la tranche C, d'abord titré à la veille, l'est à l'heure réelle d'écriture depuis `1f1d7a7` ; (3) la limite « seul un
+compte qui écrit publie » était fausse hors ligne (publication hors ligne puis droit retiré : essai E3 du relecteur,
+désormais un test) ; (4) script des mutations livré ci-dessous.
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` : 31 tests (E1, E1b avec l'ordre « dépôt avant l'envoi », E2, ligne
+  d'un autre compte, E3 droit d'écriture perdu, 5xx puis reprise, une seule requête après un `HEAD` refusé, E4, E10,
+  copie jamais reçue d'un partage arrêté, masquage sans requête, file : comptes, titulaire inconnu, rotation, refus
+  gardé, exécuté jamais refait, dernier refus gardé, suivi retiré). `sync-k14-contrat.test.ts` (KF-1),
+  `tests/unit-web/sync-titulaire.test.ts`.
+- Mutations (`mut-mc37.py`, worktree jetable de `acc33f9`, 18:29:41Z → 18:34:13Z) : 16/21 ; D2, D3, D4, KD-M2, KF-8
+  non détectées → tests resserrés (`9b01664`) ; rejouées sur `9b01664` (18:35:05Z → 18:36:16Z) : 4/5, **D3
+  équivalente** (sans titulaire, la requête ne lit aucune ligne). Bilan **20/21 détectées, 1 équivalente**, dont les
+  mutations survivantes des relecteurs (KD-M2, KD-M4, KD-M5, KF M1, M2, M4, M5, M7 sous la forme D5, M8).
+- `check-overlaps --chantier K` (18:36:24Z) : **0 bloquant**.
+- `npm run verify` sur `9b01664`, environnement redirigé (18:36:28Z → 18:46:18Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2656 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : la file des modules n'est remplie que par le module de test (dans le produit, `enqueueShareCall` de M n'a
+pas d'appelant, information de MC37-KF-7 pour M) ; écrans vérifiés par rendu statique. **Reste** : magasin C5 et
+`FilesPort`, annonces du point, gel de `sync.0010` à l'intégration.
+
+Script des mutations (MC37-KF-9) — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC37 (dépôt, file, état des copies, réception dans le cycle). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+P = 'tests/integration/sync-epinglage.test.ts'
+ML = 'tests/integration/sync-move-leave.test.ts'
+UW2 = 'tests/unit-web/sync-point-move-leave-erreur.test.ts'
+MUTS = [
+  ('D1 410 → dépôt (KD-1)', 'src/backend/modules/sync/contents.ts', '          if (head.status === CONTENT_GONE_STATUS && !pending) continue;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D2 410 jamais déposé (E1b)', 'src/backend/modules/sync/contents.ts', '          if (head.status === CONTENT_GONE_STATUS && !pending) continue;', '          if (head.status === CONTENT_GONE_STATUS) continue;', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D3 dépôt sans titulaire (KD-3)', 'src/backend/modules/sync/contents.ts', '    if (!opts.holder) return;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D4 lignes de tout compte (KD-3)', 'src/backend/modules/sync/contents.ts', "          WHERE c.direction = 'published' AND c.account_id = ? AND s.state = 'active' ORDER BY c.share_id`,", "          WHERE c.direction = 'published' AND (c.account_id = ? OR 1) AND s.state = 'active' ORDER BY c.share_id`,", ['tests/integration/sync-contenus-point.test.ts']),
+  ('D5 refus définitif qui retient (KD-2)', 'src/backend/modules/sync/contents.ts', "            this.noteDeposit(r.share_id, 'refused', messageOf(put) ?? `Dépôt refusé par le point (HTTP ${put.status}).`);\n            cycle.depositRefused.add(r.share_id);", "            this.noteDeposit(r.share_id, 'refused', messageOf(put) ?? `Dépôt refusé par le point (HTTP ${put.status}).`);\n            cycle.depositRefused.add(r.share_id);\n            hold();", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M2 HEAD refusé du dépôt ignoré', 'src/backend/modules/sync/contents.ts', '          if (refused(head.status)) {\n            cycle.tokenRefused = true;\n            hold();\n            continue;\n          }', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D6 projet inconnu non refait', 'src/backend/modules/sync/contents.ts', '            cycle.retryAfterPush = true;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D7 contrôle immédiat des acceptées retiré', 'src/backend/modules/sync/service.ts', '      if (flows && accepted.size) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: accepted });', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M4 réception pour un autre compte', 'src/backend/modules/sync/contents.ts', '      if (!holder || holder !== chosen) continue;', '      if (!holder) continue;', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-5 état des copies du seul titulaire', 'src/backend/modules/sync/contents.ts', "          WHERE c.direction = 'received'`,", "          WHERE c.direction = 'received' AND c.account_id = '-'`,", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-8 copie sans contenu gardée', 'src/backend/modules/sync/contents.ts', "        if (effect.copies === 'deleted' || !c.held) {", "        if (effect.copies === 'deleted') {", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M5 HEAD poursuivis après un refus', 'src/backend/modules/sync/contents.ts', "        if (cycle.tokenRefused) {\n          if (c.state === 'held') this.setCopy(d, c.share_id, holder, { state: 'masked', notice: NOTICES.masked });\n          continue;\n        }\n        // Empreinte", '        // Empreinte', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-10 double compte', 'src/backend/modules/sync/service.ts', '    if (pendingOther - waiting - awaitingContent > 0)', '    if (pendingOther - waiting > 0)', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M1/M2 comptes non vérifiés', 'src/backend/modules/sync/service.ts', '        else if (r.account_id !== holder || r.account_id !== chosen) error =', '        else if (false) error =', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M4 tout envoyer si titulaire inconnu', 'src/backend/modules/sync/service.ts', '      const mine = rows.filter((r) => sender !== null && r.account_id === sender);', '      const mine = rows.filter((r) => sender === null || r.account_id === sender);', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M5 point non interrogé avant l’envoi', 'src/backend/modules/sync/service.ts', "    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || node.legacyNode)) {", '    if (false) {', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-1 ancien nœud non confirmé', 'src/backend/modules/sync/service.ts', '    if (v.accountId === undefined) {\n      const registered', '    if (v.accountId === undefined) {\n      return;\n      const registered', ['tests/integration/sync-k14-contrat.test.ts']),
+  ('KF-M8 refus noté fait', 'src/backend/modules/sync/service.ts', "            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';\n            refusal = error;", "            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';\n            refusal = error;\n            outcome = 'done';", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-7 élément exécuté refait', 'src/backend/modules/sync/service.ts', "        if (prior?.outcome === 'done') {", '        if (false) {', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-8 dernier refus écrasé', 'src/backend/modules/sync/service.ts', '               refused_at = COALESCE(excluded.refused_at, sync_outbox_attempts.refused_at), refusal = COALESCE(excluded.refusal, sync_outbox_attempts.refusal)`,', '               refused_at = excluded.refused_at, refusal = excluded.refusal`,', ['tests/integration/sync-contenus-point.test.ts']),
+  ('K20 réception hors du cycle', 'src/backend/modules/sync/contents.ts', 'export const CONTENT_RECEPTION_IN_CYCLE = true;', 'export const CONTENT_RECEPTION_IN_CYCLE = false;', ['tests/integration/sync-contenus-point.test.ts']),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```

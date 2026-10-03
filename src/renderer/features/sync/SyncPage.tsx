@@ -11,10 +11,10 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { CertificateField, certificateParam, displayPin } from './CertificateField';
+import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
-import { HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
+import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -122,7 +122,7 @@ export function SyncPage() {
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() => run(() => call('sync.configure', { url: s.point!.url, profile: s.point!.profile, certificateSha256: null }))}
+                      onClick={() => run(() => call('sync.configure', removePinParams(s.point!)))}
                     >
                       Retirer l’empreinte
                     </Button>
@@ -263,6 +263,7 @@ export function SyncPage() {
                 {journal.data && (
                   <>
                     <ReceivedDivergence failed={journal.data.received.failed} />
+                    <ContentProblems contents={journal.data.contents} />
                     <p className="small muted">
                       {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
                       {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
