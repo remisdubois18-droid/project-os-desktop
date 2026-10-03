@@ -6,6 +6,8 @@
  */
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { PosError } from '../../core/contracts/errors';
 import { SqliteDb } from '../db/sqlite';
 
 /** Version du schéma du magasin (`PRAGMA user_version`) ; augmentée à chaque changement de schéma. */
@@ -21,14 +23,23 @@ export class ContentStore {
   private readonly db: SqliteDb;
 
   constructor(dataDir: string) {
-    this.db = new SqliteDb(join(dataDir, 'contenus-du-point.sqlite'));
-    // Version du schéma du magasin (§9.1 point 3) : posée avant tout changement ; un magasin d'une version plus récente
-    // du point n'est jamais ouvert (rien n'est modifié).
-    const version = this.db.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
-    if (version > CONTENT_STORE_VERSION) {
-      this.db.close();
-      throw new Error(`Magasin des contenus du point d’une version plus récente (${version}, attendue ${CONTENT_STORE_VERSION} au plus) : point arrêté, rien n’est modifié.`);
+    const file = join(dataDir, 'contenus-du-point.sqlite');
+    // Version du schéma du magasin (§9.1 point 3) lue **en lecture seule** avant toute ouverture en écriture (revue
+    // MC36-KP-3 : l'ouverture en écriture change le mode du journal) ; un magasin plus récent n'est jamais ouvert.
+    let version = 0;
+    if (existsSync(file)) {
+      const ro = new SqliteDb(file, { readOnly: true });
+      try {
+        version = ro.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+      } finally {
+        ro.close();
+      }
     }
+    if (version > CONTENT_STORE_VERSION) {
+      // Message exact au démarrage du point (revue MC36-KP-2), jamais « espace illisible ».
+      throw new PosError('VALIDATION', `Magasin des contenus du point d’une version plus récente (${version}, attendue ${CONTENT_STORE_VERSION} au plus) : point arrêté, rien n’est modifié. Démarrez la version du point qui l’a écrit.`);
+    }
+    this.db = new SqliteDb(file);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS contents (
         sha256 TEXT NOT NULL,

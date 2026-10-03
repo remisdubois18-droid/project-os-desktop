@@ -5,6 +5,7 @@
  * caractères hexadécimaux, avec ou sans deux-points ni espaces ; sinon message exact sous le champ, rien n'est envoyé.
  */
 import { CERTIFICATE_SHA256_INVALID_MESSAGE, normalizeCertificateSha256 } from '../../../core/sync/fingerprint';
+import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
 import { FormField } from '../../components/ui';
 
 /** Paramètre à envoyer : `undefined` si le champ est vide, l'empreinte normalisée sinon ; `ok: false` si illisible. */
@@ -12,6 +13,22 @@ export function certificateParam(input: string): { ok: true; value: string | und
   if (!input.trim()) return { ok: true, value: undefined };
   const pin = normalizeCertificateSha256(input);
   return pin ? { ok: true, value: pin } : { ok: false };
+}
+
+/**
+ * Paramètre d'empreinte du déménagement (revue MC36-KE-1) : saisie normalisée ; sinon `null` si la case « aucune
+ * empreinte » est cochée (épinglage retiré) ; sinon paramètre absent (l'empreinte épinglée reste attendue). `false` :
+ * saisie illisible, rien n'est envoyé.
+ */
+export function moveCertificateParam(input: string, dropPin: boolean): { certificateSha256?: string | null } | false {
+  const p = certificateParam(input);
+  if (!p.ok) return false;
+  return p.value !== undefined ? { certificateSha256: p.value } : dropPin ? { certificateSha256: null } : {};
+}
+
+/** Paramètres de « Retirer l'empreinte » (MC35-K-E8, MC36-KE-1) : même adresse et même profil, épinglage retiré. */
+export function removePinParams(point: { url: string; profile: SyncHostingProfile }): { url: string; profile: SyncHostingProfile; certificateSha256: null } {
+  return { url: point.url, profile: point.profile, certificateSha256: null };
 }
 
 /** Empreinte groupée par deux caractères pour la lecture (forme gardée inchangée). */

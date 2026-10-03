@@ -3,7 +3,7 @@
  * poste n'a pas pu appliquer au rejeu reçu est consignée `failed` ; la ligne manque durablement ici. Jamais ignorée :
  * avertissement en tête du journal, avec chaque opération et son motif. Rien n'est corrigé ni renvoyé automatiquement.
  */
-import type { SyncNode, SyncReceivedFailure } from '../../../core/contracts/api/sync';
+import type { SyncJournal, SyncNode, SyncReceivedFailure } from '../../../core/contracts/api/sync';
 
 export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }) {
   if (failed.length === 0) return null;
@@ -23,12 +23,46 @@ export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }
 }
 
 /**
+ * Contenus partagés non déposés et éléments de file gardés (revue MC37-KD-2) : présentés avec leur motif, jamais tus.
+ */
+export function ContentProblems({ contents }: { contents: SyncJournal['contents'] }) {
+  if (!contents || (contents.deposits.length === 0 && contents.outbox.length === 0)) return null;
+  return (
+    <div className="banner banner-warning" role="note" aria-label="Contenus partagés et file">
+      <strong>Contenus partagés et file de ce poste</strong>
+      <ul className="small">
+        {contents.deposits.map((d) => (
+          <li key={d.shareId}>
+            Partage {d.shareId} : {d.state === 'refused' ? 'dépôt du contenu refusé' : 'dépôt à refaire'} — {d.error ?? 'motif inconnu'}
+          </li>
+        ))}
+        {contents.outbox.map((o) => (
+          <li key={o.elementId}>
+            {o.method} ({o.outcome === 'done' ? 'exécuté' : 'gardé'}) : {o.error}
+            {o.refusal && o.refusal !== o.error ? ` — dernier refus : ${o.refusal}` : ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
  * Titulaire du jeton non confirmé (revue MC32-K-3) : poste inscrit, nouveau jeton pas encore confirmé par le point. La
  * file de ce poste n'est pas exécutée ; la synchronisation suivante confirme le titulaire s'il est le compte de
  * l'inscription, sinon une réinscription est nécessaire.
  */
 export function HolderNotice({ node }: { node: SyncNode }) {
   if (node.state !== 'registered' || node.tokenAccountId) return null;
+  // Nœud à l'ancien format (revue MC36-KS-4) : seule une réinscription confirme le titulaire.
+  if (node.legacyNode) {
+    return (
+      <p className="small" role="note">
+        Titulaire du jeton non confirmé : ce poste a été inscrit avant que le titulaire soit gardé avec son nœud. La file de ce poste n’est pas exécutée.
+        Synchronisez : le point le confirme si le jeton est celui du compte qui a inscrit ce poste ; sinon, réinscription nécessaire pour exécuter la file.
+      </p>
+    );
+  }
   return (
     <p className="small" role="note">
       Titulaire du jeton non confirmé par le point : la file de ce poste n’est pas exécutée. Synchronisez : le point le confirme si le jeton est celui du

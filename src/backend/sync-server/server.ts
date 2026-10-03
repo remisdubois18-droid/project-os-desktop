@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, POS_ERROR_HEADER, POS_REASON_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_REASON_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
 
@@ -246,9 +246,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return send(res, 400, { error: 'invalid', message: 'Corps illisible (JSON attendu).' });
         }
       }
-      const reply = (p: Promise<unknown>) =>
+      const reply = (p: Promise<unknown>, headers: Record<string, string> = {}) =>
         p.then(
-          (data) => send(res, 200, data as Record<string, unknown>),
+          (data) => send(res, 200, data as Record<string, unknown>, headers),
           (e: unknown) => {
             // Jamais de pile ni de détail interne : code et message seulement.
             if (PosError.is(e)) return send(res, e.code === 'FORBIDDEN' ? 403 : e.code === 'NOT_FOUND' ? 404 : e.code === 'INTERNAL' ? 500 : 400, { error: e.code, message: e.message });
@@ -265,7 +265,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         case 'pull': {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
-          return void reply(a.pull(after, account!));
+          // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau nœud.
+          return void reply(a.pull(after), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
         case 'snapshot':
           return void a.snapshot().then(
