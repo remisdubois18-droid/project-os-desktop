@@ -71,9 +71,9 @@
 - Options : (a) K corrige le test, S refait les captures au passage suivant ; (b) S garde les captures actuelles, sans effet sur le sens (choix réversible appliqué, à revoir).
 - Bloqué : rien.
 - Peut continuer : tout le guide.
-- Réponse en vigueur : LIV-20261003-1739-S (option livrée, `c05` à refaire, quatre captures confiées à K) ; précédente : LIV-20261002-1700-S (option b acceptée à titre provisoire : captures gardées ; la coordination traitera les notifications dans `shot()` de `tests/e2e/app.ts` et dira quand refaire les captures, dont `c05-compte-rendu-publie`)
-- Travaux : coordination — option `shot(page, nom, { hideNotifications: true })` livrée (`tests/e2e/app.ts`, `69c3959`), employée pour `c05-compte-rendu-publie` (capture refaite par S le 2026-10-03) ; K — appliquer l'option aux quatre captures de `sync-move-leave.spec.ts` ; S — les refaire après le passage de K ; `team-setup-04-rejoint-depuis-accueil` garde ses notifications (seule preuve du refus, MC36-S-5).
-- Historique des réponses : aucune
+- Réponse en vigueur : LIV-20261003-1935-S (K a appliqué `hideNotifications` aux quatre captures de `sync-move-leave.spec.ts`, `4e7e8ca` ; S les refait)
+- Travaux : coordination — option `shot(page, nom, { hideNotifications: true })` livrée (`tests/e2e/app.ts`, `69c3959`), employée pour `c05-compte-rendu-publie` (refaite par S le 2026-10-03) ; K — option appliquée aux quatre captures de `sync-move-leave.spec.ts` (`4e7e8ca`) ; S — refaire ces quatre captures (fait au passage MC38, voir le journal) ; `team-setup-04-rejoint-depuis-accueil` garde ses notifications (seule preuve du refus, MC36-S-5).
+- Historique des réponses : LIV-20261002-1700-S (option b acceptée à titre provisoire) ; LIV-20261003-1739-S (option livrée, `c05` à refaire, quatre captures confiées à K) ; LIV-20261003-1935-S (en vigueur)
 
 ## Journal
 
@@ -438,7 +438,7 @@
   déménagement ; « Rejoindre une équipe » sans champ ; Windows non vérifié) ») : l'assistant **Rejoindre une équipe**
   n'a pas ce champ, un nouveau poste ne joint toujours pas un point autosigné sans réglage ; rappel de l'écran du
   déménagement mis à jour (« sans empreinte épinglée … Avec une empreinte … ») ; capture `sync-01-configuration`
-  refaite (champ vide visible), les deux captures `sync-move-*` attendent K (S-3). MC36-S-1 — **Rejoindre l'équipe**
+  refaite (champ vide visible), les quatre captures de `sync-move-leave.spec.ts` attendent K (S-3 ; « deux » corrigé en « quatre », MC38-S-5). MC36-S-1 — **Rejoindre l'équipe**
   (bouton) au chap. 13 et dans `etats.md`. MC36-S-2 — UC-13 : citation « relance 5 intégrée le 2026-09-30 (levée) » et
   limite « aucune e2e n'installe une vraie extension qui apporte un pack (MC11-G-3) ». S-3 — `c05-compte-rendu-publie`
   refaite sans notifications (option `hideNotifications`) ; champ « Travaux » aligné (quatre captures de
@@ -451,3 +451,23 @@
   `0cc98c4`), relancé à 17:55Z après une précision de légende au chapitre 13 ; `check-overlaps --chantier S` (17:55Z) :
   0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
   finale avant la remise ; quatre captures après le passage de K ; citations d'enregistrement après les suites de M.
+- 2026-10-03T19:35Z : **LIV-20261003-1935-S reçu** (commit `6058186` intégré dans `aacc224`, revue MC38 levée, lue en
+  entier, suites comprises). Assemblage `aacc224` fusionné ; état UC-42 recopié de `STATUS.md` (partage : dépôt,
+  réception et exécuteur de file de K intégrés au MC38, file jamais remplie par M) dans `etats.md` et au chapitre 13.
+  **Fait** : MC38-S-1 — empreinte du certificat dans « Rejoindre une équipe » (P `9302753`) : encadré du chapitre 13
+  réécrit (trois écrans, citation UC-42 à jour ; « deux écrans seulement » et « ne joint pas … sans réglage » retirés ;
+  le paragraphe non contrôlé repris : sans empreinte, un point autosigné reste injoignable) ; description de l'assistant
+  complétée (champ, bouton **Rejoindre l'équipe**) ; capture `team-setup-03` refaite (champ visible) ; capture
+  `team-setup-05-rejoint-https-epingle` ajoutée et décrite telle qu'elle est (espace ouvert ; poste non inscrit faute
+  de coffre ; notification « Point injoignable » : synchronisation après la jonction non prouvée). MC38-S-2 —
+  conséquence de la sortie (copies de transcriptions reçues retirées, aucune **autre** donnée effacée) ; les quatre
+  captures de `sync-move-leave.spec.ts` refaites sans notifications (K `4e7e8ca`). MC38-S-3 — `etats.md` :
+  **Rejoindre l'équipe**. MC38-S-4 — UC-13 : « dernière relance levée » et seconde limite MC11-G-2 citée. MC38-S-5 —
+  S-3 : historique des réponses complet, « Travaux » à jour ; « deux » corrigé en « quatre » dans l'entrée de 17:40Z.
+  MC38-S-6 — renouvellement du certificat (nouvelle empreinte sur chaque poste ; certificat expiré à la bonne empreinte
+  accepté). Référence des états passée à `aacc224`. **Vérifié (19:48Z)** : `npm run verify` code 0 (2661 tests, 34
+  ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ;
+  images refaites (108, 2,87 Mio) ; `verifier-guide.mjs` OK (42 états ; 30 citations ; référence `aacc224`), relancé à
+  19:49Z après la reprise du texte de `team-setup-05` ; `check-overlaps --chantier S` (19:48Z) : 0 bloquant,
+  « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la
+  remise ; citations d'enregistrement après les suites de M.
