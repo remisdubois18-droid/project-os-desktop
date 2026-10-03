@@ -35,8 +35,8 @@ réellement faire (« disponible », « incomplet » ou « aucun »).
     sortie, extension, chemin du lanceur) ; jamais un nom de document, puisque l'entrée est copiée en `source<ext>`.
   - **Lanceur attendu** : il reprend ses arguments par `%*`. Un lanceur qui lirait `%1` directement recevrait des `^`
     littéraux : la conversion échouerait, sans rien interpréter.
-  - **Preuves** : `tests/unit/formats-converter-windows.test.ts` (plan de lancement par plateforme et extension ; ligne
-    relue par un **modèle** de `cmd.exe` et du découpage des arguments de Windows ; contenu du lanceur). **Non vérifié
+  - **Preuves** : `tests/unit/formats-converter-windows.test.ts` (plan de lancement par plateforme, extension et environnement
+    fournis explicitement ; options réellement transmises par `run()`, lancement intercepté ; ligne relue par un **modèle** de `cmd.exe` et du découpage des arguments de Windows ; contenu du lanceur). **Non vérifié
     sous Windows** : le vrai `cmd.exe`, l'expansion retardée activée par le registre, la page de code pour les
     caractères non ASCII et l'arrêt par `taskkill` restent à observer à la recette Windows (section F du prompt,
     étapes F15 à F19).
