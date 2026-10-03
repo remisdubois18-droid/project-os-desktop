@@ -91,7 +91,8 @@ que la coordination corrige.
 2. **UC-31** : l’état dit « intégré (Linux), moteur externe testé sur serveur simulé » ; la preuve dit aussi « rien
    d’implémenté ». Guide : « simulé seulement ».
 3. **UC-42** : « lots C1 à C7, non commencés » dans la même ligne que « réplication C3 intégrée le 2026-09-29 ». Guide :
-   « conçu, non disponible » pour l’utilisateur (aucun écran pour rejoindre un espace).
+   « conçu, non disponible » pour l’utilisateur (aucun écran pour rejoindre un espace) — mention de l’époque, remplacée
+   depuis (l’assistant **Rejoindre une équipe** et son bouton **Rejoindre l’équipe** existent ; voir le tableau ci-dessus).
 4. **Parcours 3** (« Réunion assistée ») : « transcription (A6) et assistance IA à venir », alors que UC-31 et UC-41
    sont à « intégré (Linux) » (sur serveur simulé).
 5. **Parcours 5** (« Extension ») : « Non commencé », alors que UC-38, UC-39, UC-40 sont intégrés ou vérifiés.
@@ -101,7 +102,7 @@ que la coordination corrige.
    chantier E est intégré (UC-18).
 8. **Tranche T2** : « hors jalons, faute de type jalon fourni », alors que la méthode fournie « par phases » et UC-15
    citent le prochain jalon issu des phases.
-9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `8cab0fa` (voir la fiche S,
+9. **Tranche T1** : compte de tests (722 tests, 48 e2e) antérieur à l’état vérifié au commit `09cba6d` (voir la fiche S,
    journal).
 10. **UC-06** : `STATUS.md` cite l’import CSV en UTF-16 comme couvert ; la matrice des formats (`docs/formats/MATRICE.md`)
     le dit refusé (correction prévue au §7 du moment A de la vague 7). Guide (rectificatif LIV-20260930-2150-S, vérifié dans `src/core/imports/encoding.ts`) : UTF-16 avec BOM lu (LE ou BE), sans BOM lu si le motif est net, motif ambigu refusé ; preuves hors e2e ; limite de l’écran « Formats pris en charge » corrigée (QA-03, `f8de8b3`).

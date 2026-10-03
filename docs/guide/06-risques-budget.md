@@ -26,7 +26,8 @@ Onglet **Risques** du projet :
 
 ![Registre et matrice](images/e01-risques-matrice.webp)
 
-Un risque clos (transition **Clore**, commentaire obligatoire) sort de la sélection par défaut ; la sélection « tous »
+Un risque clos (dans la méthode d’exemple : transition **Clore**, commentaire obligatoire) sort de la sélection par
+défaut (« Risques ouverts ») ; le champ **Sélection** « Tous les états (y compris terminés et annulés) »
 le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou sur les cartes d’un Kanban.
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
@@ -42,7 +43,7 @@ et c’est écrit.
 
 ## Charge et capacité
 
-Onglet **Charge** : charge par ressource et par semaine, à partir des éléments (responsable, dates, charge). Saisissez
+Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
 une **capacité** par ressource ; une surcharge est signalée avec son calcul. L’onglet indique toujours **quelle
 capacité est appliquée** : celle du projet ici ; la capacité partagée du portefeuille est rappelée sans être
 appliquée. Une capacité saisie dans une autre unité est signalée, jamais convertie.

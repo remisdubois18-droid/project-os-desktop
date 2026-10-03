@@ -15,8 +15,7 @@ La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.
-L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par **Créer un autre
-type d’élément**.
+L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **▾** placé à côté (« Créer un autre type d’élément »).
 
 ![Liste des actions](images/03-liste.webp)
 
