@@ -269,12 +269,30 @@ export class AuditService {
     const highest = Math.max(Number(stats?.hi ?? 0), Number(seqRow?.seq ?? 0));
     // Lignes propres au poste d'origine retirées de cette copie (état initial du point, espace rejoint ; `docs/CONTRACTS.md`
     // §9.1 point 8, R-35, Q3) : relevé sans contenu tenu par K ; ces numéros ne sont pas une lacune. Seuls les numéros
-    // d'une plage relevée qui manquent vraiment sont expliqués : une ligne encore présente dans une plage ne compte pas.
-    const ranges = retiredStationEventRanges(this.db);
+    // réellement absents d'une plage relevée sont expliqués : plages bornées à [1, plus haut numéro], chacune plafonnée à
+    // son nombre relevé, puis regroupées quand elles se chevauchent et chaque groupe plafonné à ses numéros absents (une
+    // plage dupliquée ou enjambée n'explique jamais deux fois le même numéro ; revue MC36-C-1, C-2).
+    const absentIn = (first: number, last: number) =>
+      last - first + 1 - Number(this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE seq BETWEEN ? AND ?', first, last)?.n ?? 0);
+    const groups: { first: number; last: number; terms: number }[] = [];
+    for (const r of retiredStationEventRanges(this.db)
+      .map((x) => ({ first: Math.max(1, x.first), last: Math.min(highest, x.last), count: x.count }))
+      .filter((x) => x.first <= x.last)
+      .sort((a, b) => a.first - b.first || a.last - b.last)) {
+      const term = Math.max(0, Math.min(r.count, absentIn(r.first, r.last)));
+      const g = groups.at(-1);
+      if (g && r.first <= g.last) {
+        g.last = Math.max(g.last, r.last);
+        g.terms += term;
+      } else groups.push({ first: r.first, last: r.last, terms: term });
+    }
     let retired = 0;
-    for (const r of ranges) {
-      const present = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE seq BETWEEN ? AND ?', r.first, r.last);
-      retired += Math.max(0, Math.min(r.count, r.last - r.first + 1 - Number(present?.n ?? 0)));
+    const explainedSpans: string[] = [];
+    for (const g of groups) {
+      const explained = Math.min(g.terms, absentIn(g.first, g.last));
+      if (explained <= 0) continue;
+      retired += explained;
+      explainedSpans.push(g.first === g.last ? `n° ${g.first}` : `n° ${g.first} à ${g.last}`);
     }
     const missing = Math.max(0, highest - n - retired);
     const protections = { noUpdate: triggers.has('events_no_update'), noDelete: triggers.has('events_no_delete') };
@@ -285,7 +303,9 @@ export class AuditService {
         : 'Attention : les protections du journal sont absentes ou incomplètes.',
     );
     if (retired > 0) {
-      const spans = ranges.map((r) => (r.first === r.last ? `n° ${r.first}` : `n° ${r.first} à ${r.last}`)).join(', ');
+      // Trois plages au plus dans le message (revue MC36-C-4 : région annoncée en entier par un lecteur d'écran).
+      const shown = explainedSpans.slice(0, 3).join(', ');
+      const spans = explainedSpans.length > 3 ? `${shown} et ${explainedSpans.length - 3} autre(s) plage(s)` : shown;
       messages.push(`Lignes propres au poste d’origine retirées de cette copie (R-35, Q3) : ${retired} numéro(s) (${spans}), gardés sans contenu ; ce n’est pas une lacune.`);
     }
     messages.push(
