@@ -2362,6 +2362,9 @@ compte réel, R-26) :
 ### 2026-10-03T19:35Z — moment C MC38
 - **LIV-20261003-1935-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `5db53ba` (avance rapide, contient `aacc224` ; `d54ef89` intégré ; M-17 répondue (a)).
 
+### 2026-10-03T20:10Z — libellés du partage intégrés
+- **LIV-20261003-2012-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `dc88053` (contient `15ed649`, libellés de M-17).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3181,3 +3184,13 @@ tests et fiche seulement.
   examiner (UC partagés) ; verdict « incomplète » (branches sans base commune, hors M).
 - **Suite** : MC34-M-5 (R-46 B) et M-10 avec l'exécuteur de file de K (intégré) ; MC36-M-2 et E3 dès la lecture de K par
   identifiant créé ; action `gap` après les libellés ; écrans du partage (§9.4 point 6).
+
+## Libellés du partage intégrés (LIV-20261003-2012-M, 2026-10-03) — compte rendu
+
+- **MC38-M-1** : l'écart appliqué au rejeu reçu est inscrit avec l'action `gap` (« Écart avec le point », libellé de la
+  coordination ; genre `recording_share_gap`), au lieu de `updated`. Le garde-fou `history-libelles` la lit et la trouve.
+- Le reste de LIV-20261003-1935-M reste dû (MC36-M-2 et E3 après la lecture de K par identifiant créé ; MC34-M-5 et
+  M-10 avec l'exécuteur de file ; écrans).
+- **Vérifié** : `npm run verify` (20:11Z → 20:20Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 662 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré (`history-libelles` et `recordings-shares`
+  compris). `check-overlaps --chantier M` (20:20Z) : **0 bloquant**, 5 à examiner (UC partagés).
