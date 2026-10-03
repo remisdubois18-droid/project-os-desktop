@@ -160,6 +160,14 @@ export interface SyncJournal {
   received: { applied: number; failed: SyncReceivedFailure[] };
   divergences: SyncReferenceDivergence[];
   lastSeq: number | null;
+  /**
+   * Contenus partagés (lot K-14, revue MC37-KD-2) : dépôts de ce poste non faits (refusés, avec leur motif, ou à refaire)
+   * et éléments de file gardés (dernier essai, dernier refus). Ajout facultatif.
+   */
+  contents?: {
+    deposits: { shareId: string; state: 'refused' | 'retry'; error: string | null; triedAt: string }[];
+    outbox: { elementId: string; method: string; outcome: 'done' | 'kept'; error: string | null; triedAt: string; refusal: string | null }[];
+  };
 }
 
 /** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */

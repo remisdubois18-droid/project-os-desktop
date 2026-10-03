@@ -192,9 +192,11 @@ export const syncMigrations: Migration[] = [
     description: 'Contenus partagés côté poste (lot K-14) : état du dépôt des contenus publiés, première attente d’une copie, dernier essai et dernier refus d’un élément de file — tenus par K hors des tables des modules',
     up(db) {
       db.exec(`
+        -- Valeurs closes de K (tables propres au poste, jamais répliquées : la règle « aucun CHECK » du §9.1 vise les
+        -- tables répliquées ; MC37-KD-11).
         CREATE TABLE sync_content_deposits (
           share_id TEXT PRIMARY KEY,
-          state TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('present', 'refused', 'retry')),
           error TEXT,
           tried_at TEXT NOT NULL
         );
@@ -204,12 +206,15 @@ export const syncMigrations: Migration[] = [
           first_seen_at TEXT NOT NULL,
           PRIMARY KEY (share_id, account_id)
         );
+        -- Dernier essai et, à part, dernier refus d'un élément de file (MC37-KF-8).
         CREATE TABLE sync_outbox_attempts (
           element_id TEXT PRIMARY KEY,
           method TEXT NOT NULL,
           tried_at TEXT NOT NULL,
-          outcome TEXT NOT NULL,
-          error TEXT
+          outcome TEXT NOT NULL CHECK (outcome IN ('done', 'kept')),
+          error TEXT,
+          refused_at TEXT,
+          refusal TEXT
         );
       `);
     },
@@ -243,10 +248,12 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     session.service(
       'sync',
       (s) =>
-        new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules, (method, params) =>
-          // Exécuteur de la file (K14-8) : appel de premier niveau, capté, hors de l'opération en cours.
-          s.outsideOperation(() => ctx.app.call(method as never, params as never)),
-        ),
+        new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules, (method, params) => {
+          // Exécuteur de la file (K14-8) : appel de premier niveau, capté, hors de l'opération en cours ; jamais sur un
+          // autre espace que celui de ce service (revue MC37-KF-6).
+          if (ctx.app.currentSession !== s) return Promise.reject(new PosError('CONFLICT', 'Espace changé pendant la synchronisation : élément gardé.'));
+          return s.outsideOperation(() => ctx.app.call(method as never, params as never));
+        }),
     );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
