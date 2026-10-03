@@ -419,7 +419,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : LIV-20261002-1800-M
 
 ### M-16 — `setAuthorization` : dates d'effet facultatives dans le schéma, exigées par le gestionnaire
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-02 (LIV-20261002-1800-M, MC35-M-2)
@@ -427,6 +427,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « MC35-M-2 fait porter les dates d'effet par l'opération (`futureSince`, `pastSince`). Les rendre **obligatoires** dans le schéma ferait échouer la ligne de `tests/unit/contrat-k14.test.ts` qui accepte `{ future: true, past: false }` (hors exception CH-47). J'ai donc pris le choix réversible le plus sûr : facultatives dans le schéma, **exigées par le gestionnaire** à l'origine et au point (`VALIDATION`), reprises telles quelles au rejeu reçu (absentes : calcul local, forme ancienne). Pouvez-vous adapter cette ligne (dates présentes) pour que je les rende obligatoires dans le schéma, ou garder ce choix ? »
 - Contexte : `src/core/contracts/api/recordingShares.ts` (`setAuthorization`, `authorizationSinces`) ; `shares.ts` (`checkSince`).
 - Options : (a) ligne du test de contrat adaptée par la coordination, puis dates obligatoires dans le schéma (recommandé) ; (b) choix actuel gardé.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : LIV-20261003-1739-M (option (a) : ligne du test de contrat à la forme complète ; dates obligatoires ; refus de la forme ancienne ; CH-47 étendue à cette ligne)
+- Historique des réponses : LIV-20261003-1739-M
+
+### M-17 — Libellés d'historique du partage (`src/renderer/features/projects/action-labels.ts`, `history-text.ts`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-03 (LIV-20261003-1739-M, MC36-M-1)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Le garde-fou `tests/unit-web/history-libelles.test.ts` exige un libellé pour toute action inscrite. L'écart appliqué au rejeu reçu (genre propre au poste `recording_share_gap`) est inscrit avec l'action existante `updated` (« Modification ») et un résumé « Écart avec le point : … » (choix réversible). Pouvez-vous ajouter un libellé propre (proposition : action `gap`, « Écart avec le point ») ? Par ailleurs, les actions des genres du partage, passées en 4ᵉ argument de l'aide d'écriture (donc non lues par le garde-fou), n'ont pas de libellé : `set`, `requested`, `refused`, `stopped`, `purged`, `consent_withdrawn`, `retired` (`accepted` et `published` en ont un, d'un autre sens). Proposition : « Autorisation de partage réglée », « Demande de partage », « Demande refusée », « Partage arrêté », « Partage supprimé partout », « Partage arrêté (accord retiré) », « Copie échue retirée ». »
+- Contexte : `src/backend/modules/recordings/shares.ts` (`record`, `recordGap`) ; fichiers de libellés de la coordination (CH-46).
+- Options : (a) libellés ajoutés par la coordination, puis M passe l'écart à `gap` (recommandé) ; (b) libellés génériques gardés.
 - Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
@@ -2342,6 +2356,9 @@ compte réel, R-26) :
 ### 2026-10-02T17:23Z — moment C MC35
 - **LIV-20261002-1800-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `64b33c0` (avance rapide ; `791b5c0` intégré ; M-15 répondue).
 
+### 2026-10-03T17:41Z — moment C MC36
+- **LIV-20261003-1739-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `255e0d9` (avance rapide, contient `0cc98c4` ; `28c5cef` intégré ; M-16 répondue).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3086,3 +3103,51 @@ Revue lue en entier, suites comprises : `revues/2026-10-02-moment-C-MC35-M.md`. 
   temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 587 tests réussis**, 34 ignorés ; e2e **97
   réussis**, 1 ignoré. `check-overlaps --chantier M` (17:37Z) : **0 bloquant**, 5 à examiner (UC partagés) ; verdict
   « incomplète » (branches sans base commune, hors M).
+
+## Moment C MC36 (LIV-20261003-1739-M, 2026-10-03) — compte rendu
+
+Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC36-M.md`. `28c5cef` intégré. Aucune migration.
+
+**Correction d'une annonce** (MC36-M-3) : le compte rendu MC35 annonçait « 8 sur 8 » mutations détectées ; le
+relecteur n'en a reproduit que 5 sur 8 : la marge (X7) et l'ordre (X6) de la date d'effet n'étaient pas isolés par un
+test (mon cas de test violait les deux gardes à la fois), le rang de `retired` (X3) n'était exercé par aucun test, et le
+refus « dates exigées » (X8) était masqué par `checkSince`. Mes mutations du MC35 étaient d'autres variantes, d'où
+l'annonce inexacte. Les cas qui les isolent sont ajoutés ci-dessous.
+
+1. **MC36-M-1** (§9.4 point 5, « Précisions du moment C MC36 » (a)) : pour une **demande**, au rejeu reçu, la décision du
+   point s'applique même sur une demande déjà décidée ici ; l'écart est consigné par un événement **propre au poste**
+   `recording_share_gap` (genre ajouté à `stationEventKinds`, jamais compté dans la comparaison des historiques ;
+   *choix réversible, à revoir* : un écart appliqué ne peut pas être signalé par un refus, qui annulerait
+   l'écriture). « Vers l'avant seulement » reste la règle des partages. Au point, une demande décidée reste refusée.
+   Test **E2 bout à bout** (vrai point, deux postes) : Lou accepte sur B, Camille refuse sur A, envoyé d'abord → `refused`
+   au point, sur A et sur B ; décision de B `refused` au point ; un écart consigné sur B, aucun au point.
+2. **MC36-M-2** (précision (c)) : **limite écrite, non codée** : la lecture du refus d'une opération locale n'est pas
+   encore exposée par K ; d'ici là, une ligne d'autorisation dont l'opération locale a été refusée au point peut rester
+   « en vigueur » sur le poste (aperçu et contrôles d'origine) si elle est plus récente que le dernier réglage reçu.
+   **Aucune fuite** : le point refuse tout partage fait sous cette référence (`no_authorization`). Test E3 et choix de la
+   ligne en vigueur parmi les lignes reçues et les lignes locales non refusées : dès que K expose la lecture.
+3. **M-16 (a)** : `futureSince` et `pastSince` **obligatoires** dans le schéma ; ligne de refus de la forme ancienne
+   `{ future, past }` ajoutée à `tests/unit/contrat-k14.test.ts` (seule ligne, exception CH-47 étendue) ; branche de
+   calcul local au rejeu reçu **retirée** (MC36-M-5) ; refus « dates exigées » du gestionnaire retiré (le schéma le
+   tient). Tests : forme ancienne et dates partielles refusées.
+4. **MC36-M-4** (précision (b)) : au rejeu reçu, même état → ignoré **sans** écart ; état latéral de même rang
+   (`stopped` ↔ `consent_withdrawn`) → l'état du point s'applique, écart consigné ; recul ou autre état final →
+   ignoré et signalé (refus compté par K) ; libellé du refus précisé (« ou quitterait un état final ») ; test réécrit,
+   commentaires justes. **MC36-M-3** : cas isolés : marge seule, ordre seul, `stopped` + `retire` reçu → `retired`,
+   `retired` + `purge` reçue → reste `retired` (écart signalé), dates partielles. **MC36-M-6** : horloge du test fixée
+   d'après `updatedAt` du réglage en vigueur.
+- **Mutations** (`recordings-shares`, `recordings-shares-declaration`, `contrat-k14`), dont les quatre que la revue a
+  trouvées non détectées : décision du point non appliquée sur une demande décidée ; écart de demande non consigné ;
+  même état signalé comme écart ; latéral ignoré ; écart latéral non consigné ; `retired` au rang 1 (X3) ; marge de la
+  date d'effet absente (X7) ; ordre de la date d'effet absent (X6) ; état final quitté (rang 2 traité comme latéral) :
+  **9 sur 9 détectées**. X8 (refus « dates exigées ») : sans objet, le refus est retiré (schéma).
+- **Hors de mes fichiers** : l'écart est inscrit avec l'action existante `updated` (« Modification »), son résumé dit
+  « Écart avec le point : … » ; libellé propre et libellés des actions du partage demandés (**M-17**).
+- **Vérifié** : `recordings-shares` 19 réussis, déclaration et `contrat-k14` 26 réussis, `history-libelles` réussi ;
+  `npm run typecheck` sans erreur. Un premier `verify` (17:46Z → 17:50Z) a échoué sur `history-libelles` (action `gap`
+  sans libellé) : corrigé par l'action `updated` (M-17). `npm run verify` (17:51Z → 18:00Z, `HOME`, `TMPDIR`, `XDG_*` et
+  `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 622 tests
+  réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (18:00Z) : **0 bloquant**, 5 à
+  examiner (UC partagés) ; verdict « incomplète » (branches sans base commune, hors M).
+- **Suite** : MC36-M-2 (E3) dès que K expose la lecture du refus ; MC34-M-5 et M-10 avec l'exécuteur de file de K ;
+  écrans du partage (§9.4 point 6).
