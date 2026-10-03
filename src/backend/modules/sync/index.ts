@@ -16,7 +16,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData } from './station';
-import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_MESSAGE, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
+import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -246,7 +246,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.join': async (p) => {
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
-      const pin = p.certificateSha256?.toLowerCase() ?? null;
+      const pin = p.certificateSha256 === undefined ? null : pinOf(p.certificateSha256);
       if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
       const url = `${check.url}/v1/snapshot`;
       let res: Awaited<ReturnType<typeof boundedFetch>>;
@@ -286,7 +286,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         if (ctx.app.currentSession) await ctx.app.call('workspace.close');
         // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module ; retrait
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
-        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
+        await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules, 'join');
       } catch (e) {
         await reopen(e, '');
       } finally {
@@ -475,8 +475,6 @@ async function realignOnPoint(ctx: ModuleContext, s: SyncService, c: SyncConflic
   if (Object.keys(out).length) params.fields = out;
   if (Object.keys(params).length > 2) await localWrite('items.update', params);
 }
-
-/** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
 
 export const syncModule: BackendModule = {
   id: 'sync',
