@@ -14,7 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 import { SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type SharedContentState } from '../../../core/contracts/capture';
-import { CONTENT_GONE_STATUS, CONTENT_ROUTE_PREFIX, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
+import { CONTENT_GONE_STATUS, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, SharedContentDeclaration } from '../types';
 
@@ -24,6 +24,9 @@ import type { BackendModule, SharedContentDeclaration } from '../types';
  * (demande K-20) ; la réception est livrée et essayée par `SyncService.receiveContents`.
  */
 export const CONTENT_RECEPTION_IN_CYCLE = false;
+
+/** Intervalle du contrôle de présence d'un partage déjà accepté (revue MC37-KF-10 ; choix réversible de K). */
+export const PRESENCE_CHECK_MS = 60 * 60 * 1000;
 
 /** Délai après lequel une copie jamais reçue (`pending`) est annoncée (chemin (4) de K14-10 ; choix réversible de K). */
 export const PENDING_NOTICE_MS = 24 * 60 * 60 * 1000;
@@ -54,8 +57,11 @@ export type ContentRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, pr
 export interface ContentCycle {
   /** Partages dont le contenu publié n'est pas (encore) au point : la publication attend (jamais acceptée sans lui). */
   notDeposited: Set<string>;
+  /** Dépôt à refaire après l'envoi des opérations qui précèdent (projet encore inconnu du point). */
+  retryAfterPush: boolean;
   deposited: number;
-  depositRefused: number;
+  /** Partages dont le dépôt a été refusé définitivement pendant ce cycle (comptés une fois). */
+  depositRefused: Set<string>;
   received: number;
   removed: number;
   /** Jeton refusé pendant le cycle : `HEAD` arrêtés, copies masquées. */
@@ -81,20 +87,40 @@ export class ContentFlows {
   ) {}
 
   /**
-   * Dépôt des contenus publiés par ce poste (avant l'envoi des opérations). Seules les lignes `published` d'un partage
-   * `active` sont lues — jointure dans une seule requête, donc dans le même état de la base ; présence au point
-   * contrôlée par `HEAD`, dépôt si `404`. Un dépôt refusé (droit d'écriture perdu, empreinte) est gardé et présenté ;
-   * une erreur de transport laisse le partage « non déposé » (nouvel essai au cycle suivant).
+   * Dépôt des contenus publiés par ce poste (avant l'envoi des opérations), sous le **titulaire du coffre** seulement
+   * (`holder`, revue MC37-KD-3 : rien si inconnu). Seules les lignes `published` de ce titulaire, d'un partage `active`
+   * de même empreinte et de même projet, sont lues (jointure complète, une seule requête, MC35-KR-5, MC37-KD-11).
+   * Présence au point contrôlée par `HEAD` ; dépôt si `404`. Un `410` ne mène à un dépôt que pour un partage dont la
+   * publication n'est **pas encore acceptée** par le point (`unsent` : nouveau partage d'un texte déjà retiré) ; sinon
+   * l'arrêt ou la purge viennent d'ailleurs et ne sont jamais défaits (revue MC37-KD-1). Refus définitif (`no_*`,
+   * `413`, empreinte, contenu local absent ou altéré) : présenté, la publication n'attend pas (MC37-KD-2) ; `404
+   * unknown_project` : refait après l'envoi des opérations qui précèdent (projet créé hors ligne) ; `429`, `5xx`,
+   * transport : nouvel essai (MC37-KD-9). Présence d'un partage déjà accepté contrôlée au plus une fois par heure
+   * (MC37-KF-10).
    */
-  async deposit(cycle: ContentCycle): Promise<void> {
+  async deposit(cycle: ContentCycle, opts: { holder: string | null; unsent: ReadonlySet<string>; only?: ReadonlySet<string> }): Promise<void> {
+    if (!opts.holder) return;
+    const live = new Set<string>();
     for (const d of declarations(this.modules)) {
       const rows = this.s.db.all<{ share_id: string; project_id: string; sha256: string; content: Uint8Array | null }>(
-        `SELECT c.share_id, c.project_id, c.sha256, c.content FROM ${q(d.contentTable)} c JOIN ${q(d.sharesTable)} s ON s.id = c.share_id
-          WHERE c.direction = 'published' AND s.state = 'active' ORDER BY c.share_id`,
+        `SELECT c.share_id, c.project_id, c.sha256, c.content FROM ${q(d.contentTable)} c
+           JOIN ${q(d.sharesTable)} s ON s.id = c.share_id AND s.sha256 = c.sha256 AND s.project_id = c.project_id
+          WHERE c.direction = 'published' AND c.account_id = ? AND s.state = 'active' ORDER BY c.share_id`,
+        opts.holder,
       );
       for (const r of rows) {
+        live.add(r.share_id);
+        if (opts.only && !opts.only.has(r.share_id)) continue;
+        const pending = opts.unsent.has(r.share_id);
+        const hold = () => pending && cycle.notDeposited.add(r.share_id);
         if (cycle.tokenRefused) {
-          cycle.notDeposited.add(r.share_id);
+          hold();
+          continue;
+        }
+        if (!pending && this.recentlyPresent(r.share_id)) continue;
+        if (!contentKeySchema.safeParse(r.sha256).success) {
+          this.noteDeposit(r.share_id, 'refused', 'Empreinte du contenu publié illisible sur ce poste : dépôt impossible.');
+          cycle.depositRefused.add(r.share_id);
           continue;
         }
         try {
@@ -105,42 +131,59 @@ export class ContentFlows {
           }
           if (refused(head.status)) {
             cycle.tokenRefused = true;
-            cycle.notDeposited.add(r.share_id);
+            hold();
             continue;
           }
+          // `410` d'un partage déjà accepté : retiré ailleurs (arrêt, purge, retrait) ; jamais redéposé (MC37-KD-1).
+          if (head.status === CONTENT_GONE_STATUS && !pending) continue;
           if (head.status !== 404 && head.status !== CONTENT_GONE_STATUS) {
-            cycle.notDeposited.add(r.share_id);
+            this.noteDeposit(r.share_id, 'retry', `Point indisponible (HTTP ${head.status}) : nouvel essai.`);
+            hold();
             continue;
           }
           if (!r.content || r.content.length > SHARED_CONTENT_MAX_BYTES || sha(r.content) !== r.sha256) {
             this.noteDeposit(r.share_id, 'refused', 'Contenu publié absent ou altéré sur ce poste : dépôt impossible.');
-            cycle.notDeposited.add(r.share_id);
-            cycle.depositRefused += 1;
+            cycle.depositRefused.add(r.share_id);
             continue;
           }
           const put = await this.request('PUT', r.sha256, r.project_id, r.content);
+          const code = put.headers.get(POS_ERROR_HEADER) ?? '';
           if (put.status === 200) {
             this.noteDeposit(r.share_id, 'present', null);
             cycle.deposited += 1;
-          } else {
-            if (refused(put.status) && !put.headers.get(POS_ERROR_HEADER)?.startsWith('no_')) cycle.tokenRefused = true;
+          } else if (put.status === 404 && code === 'unknown_project') {
+            this.noteDeposit(r.share_id, 'retry', 'Projet pas encore connu du point : dépôt refait après l’envoi des opérations qui précèdent.');
+            hold();
+            cycle.retryAfterPush = true;
+          } else if ((put.status === 403 && code.startsWith('no_')) || put.status === 413 || (put.status === 400 && code !== '')) {
             this.noteDeposit(r.share_id, 'refused', messageOf(put) ?? `Dépôt refusé par le point (HTTP ${put.status}).`);
-            cycle.notDeposited.add(r.share_id);
-            cycle.depositRefused += 1;
+            cycle.depositRefused.add(r.share_id);
+          } else if (refused(put.status)) {
+            cycle.tokenRefused = true;
+            hold();
+          } else {
+            this.noteDeposit(r.share_id, 'retry', messageOf(put) ?? `Point indisponible (HTTP ${put.status}) : nouvel essai.`);
+            hold();
           }
         } catch (e) {
           this.noteDeposit(r.share_id, 'retry', e instanceof Error ? e.message : 'Point injoignable.');
-          cycle.notDeposited.add(r.share_id);
+          hold();
         }
       }
     }
+    // Lignes devenues sans objet (partage arrêté, ligne publiée retirée) : retirées (MC37-KD-11).
+    if (opts.only) return;
+    this.s.tx(() => {
+      for (const r of this.s.db.all<{ share_id: string }>('SELECT share_id FROM sync_content_deposits')) {
+        if (!live.has(r.share_id)) this.s.db.run('DELETE FROM sync_content_deposits WHERE share_id = ?', r.share_id);
+      }
+    });
   }
 
-  /** Partages publiés par ce poste dont le dépôt a échoué (présentés à l'auteur). */
-  depositProblems(): { shareId: string; state: string; error: string | null; triedAt: string }[] {
-    return this.s.db
-      .all<{ share_id: string; state: string; error: string | null; tried_at: string }>(`SELECT share_id, state, error, tried_at FROM sync_content_deposits WHERE state <> 'present' ORDER BY tried_at`)
-      .map((r) => ({ shareId: r.share_id, state: r.state, error: r.error, triedAt: r.tried_at }));
+  /** Présence au point vérifiée il y a moins d'une heure (contrôle espacé d'un partage déjà accepté, MC37-KF-10). */
+  private recentlyPresent(shareId: string): boolean {
+    const r = this.s.db.get<{ state: string; tried_at: string }>('SELECT state, tried_at FROM sync_content_deposits WHERE share_id = ?', shareId);
+    return !!r && r.state === 'present' && this.clock() - Date.parse(r.tried_at) < PRESENCE_CHECK_MS;
   }
 
   private noteDeposit(shareId: string, state: 'present' | 'refused' | 'retry', error: string | null): void {
@@ -157,27 +200,33 @@ export class ContentFlows {
   }
 
   /**
-   * Réception et état des copies pour le titulaire confirmé du jeton (`holder`). Sans titulaire confirmé : rien (aucune
-   * copie n'est écrite pour un compte incertain).
+   * Réception et état des copies. L'état d'après la ligne répliquée vaut pour **toutes** les copies reçues, quel que
+   * soit leur compte, même sans titulaire confirmé (décision locale ; revue MC37-KD-5). La réception et les contrôles au
+   * point ne se font que si le compte choisi est le titulaire confirmé du jeton (`holder === chosen`) : jamais une
+   * décision prise sur les droits d'un autre compte (MC37-KD-4).
    */
-  async receive(holder: string | null, cycle: ContentCycle): Promise<void> {
-    if (!holder) return;
+  async receive(holder: string | null, chosen: string | null, cycle: ContentCycle): Promise<void> {
     for (const d of declarations(this.modules)) {
       // 1. Ligne répliquée d'abord (K14-1) : copies d'un partage qui n'est plus actif.
-      for (const c of this.s.db.all<{ share_id: string; state: string; line: string | null }>(
-        `SELECT c.share_id, c.state, s.state AS line FROM ${q(d.contentTable)} c LEFT JOIN ${q(d.sharesTable)} s ON s.id = c.share_id
-          WHERE c.direction = 'received' AND c.account_id = ?`,
-        holder,
+      for (const c of this.s.db.all<{ share_id: string; account_id: string; state: string; line: string | null; held: number }>(
+        `SELECT c.share_id, c.account_id, c.state, s.state AS line, c.content IS NOT NULL AS held FROM ${q(d.contentTable)} c
+           LEFT JOIN ${q(d.sharesTable)} s ON s.id = c.share_id
+          WHERE c.direction = 'received'`,
       )) {
         if (c.line === null || c.line === 'active') continue;
         const effect = SHARED_CONTENT_STATE_EFFECTS[(SHARED_CONTENT_STATES as readonly string[]).includes(c.line) ? (c.line as SharedContentState) : 'purged'];
-        if (effect.copies === 'deleted') {
-          this.s.tx(() => this.s.db.run(`DELETE FROM ${q(d.contentTable)} WHERE share_id = ? AND direction = 'received' AND account_id = ?`, c.share_id, holder));
+        // Copie jamais reçue (sans contenu) d'un partage qui n'est plus actif : rien à garder (MC37-KD-8).
+        if (effect.copies === 'deleted' || !c.held) {
+          this.s.tx(() => {
+            this.s.db.run(`DELETE FROM ${q(d.contentTable)} WHERE share_id = ? AND direction = 'received' AND account_id = ?`, c.share_id, c.account_id);
+            this.s.db.run('DELETE FROM sync_content_copies WHERE share_id = ? AND account_id = ?', c.share_id, c.account_id);
+          });
           cycle.removed += 1;
         } else if (effect.copyState && c.state !== effect.copyState) {
-          this.setCopy(d, c.share_id, holder, { state: effect.copyState, notice: NOTICES[effect.copyState as 'stopped' | 'consent_withdrawn'] ?? null });
+          this.setCopy(d, c.share_id, c.account_id, { state: effect.copyState, notice: NOTICES[effect.copyState as 'stopped' | 'consent_withdrawn'] ?? null });
         }
       }
+      if (!holder || holder !== chosen) continue;
       // 2. Copies attendues : partages actifs d'un projet lu par le titulaire, publiés ailleurs.
       for (const s of this.s.db.all<{ id: string; project_id: string; kind: string; sha256: string; size: number }>(
         `SELECT s.id, s.project_id, s.kind, s.sha256, s.size FROM ${q(d.sharesTable)} s
@@ -233,7 +282,10 @@ export class ContentFlows {
           }
           // Copie détenue : retirée seulement si le compte ne lit plus le projet ; sinon « contenu absent du point ».
           if (!(await this.reads(holder, c.project_id))) {
-            this.s.tx(() => this.s.db.run(`DELETE FROM ${q(d.contentTable)} WHERE share_id = ? AND direction = 'received' AND account_id = ?`, c.share_id, holder));
+            this.s.tx(() => {
+              this.s.db.run(`DELETE FROM ${q(d.contentTable)} WHERE share_id = ? AND direction = 'received' AND account_id = ?`, c.share_id, holder);
+              this.s.db.run('DELETE FROM sync_content_copies WHERE share_id = ? AND account_id = ?', c.share_id, holder);
+            });
             cycle.removed += 1;
           } else if (c.notice !== NOTICES.absent) this.setCopy(d, c.share_id, holder, { state: c.state === 'masked' ? 'held' : c.state, notice: NOTICES.absent });
           continue;
