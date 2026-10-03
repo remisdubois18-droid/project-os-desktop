@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `73be456`) |
+| Fonction | État (source : `STATUS.md`, commit `8cab0fa`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -82,8 +82,11 @@ démarrage de l’application.
 >
 > Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : le message dit « Certificat du point
 > non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom.
-> Rien n’a été envoyé. … ». Dans **Rejoindre une équipe**, rien n’est fait ; dans **Point de synchronisation**,
-> l’adresse s’enregistre, mais les échanges avec le point sont refusés de la même façon.
+> Rien n’a été envoyé. … ». Dans **Rejoindre une équipe**, rien n’est fait. Dans le formulaire d’adresse de **Point de
+> synchronisation**, et à l’étape 3 de **Mise en place de l’équipe** (qui n’a pas de champ d’empreinte : saisissez alors
+> l’empreinte dans **Point de synchronisation**), l’adresse s’enregistre, mais les échanges avec le point sont refusés de
+> la même façon (par exemple l’émission des jetons à l’étape 4). Au déménagement (**Point déménagé**), sans empreinte,
+> l’adresse n’est pas changée ; le message de cet écran va changer (chantier K) et n’est pas cité ici.
 
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
