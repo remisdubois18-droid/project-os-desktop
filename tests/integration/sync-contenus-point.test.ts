@@ -9,10 +9,12 @@
  * - en-têtes `x-pos-error` (toute erreur des contenus, `HEAD` compris), `x-pos-reason` et `reason` (refus d'un jeton),
  *   `x-pos-deliveries` (déposant ou administrateur seulement).
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -25,6 +27,8 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { PosError } from '../../src/core/contracts/errors';
 import type { SyncService } from '../../src/backend/modules/sync/service';
 import { NOTICES } from '../../src/backend/modules/sync/contents';
+import { certificateSha256 } from '../../src/backend/point-admin/certificate';
+import { PIN_MISMATCH_MESSAGE } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -748,6 +752,17 @@ describe('MC37 : dépôt', () => {
     expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(404);
   });
 
+  it('MC41-K-1 (Z2b) : partage actif du même couple, réponse du refus perdue puis renvoi : contenu gardé et servi', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', error = NULL WHERE method = 'recordingShares.publish' AND state = 'refused'");
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
   it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
     const w = await world();
     await w.publish(KEY, TEXT.length);
@@ -933,6 +948,50 @@ describe('MC38-K37-5 : jeton refusé dans le cycle réel', () => {
     await b.call('sync.setToken', { token: fresh });
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+  });
+});
+
+const hasOpenssl = (() => {
+  if (process.platform === 'win32') return false;
+  try {
+    execFileSync('openssl', ['version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe('MC41-K-2 : empreinte différente dans le cycle réel', () => {
+  it.skipIf(!hasOpenssl)('certificat du point changé (empreinte épinglée différente) : cycle refusé, copies jamais masquées', async () => {
+    const w = await world();
+    const cert = (name: string) => {
+      const dir = join(env.root, `certificat-${name}`);
+      execFileSync('sh', [resolve('deploy/point/generer-certificat.sh'), '127.0.0.1', dir], { stdio: 'ignore' });
+      const c = readFileSync(join(dir, 'point.crt'), 'utf8');
+      return { cert: c, key: readFileSync(join(dir, 'point.key'), 'utf8'), sha: certificateSha256(c) };
+    };
+    const c1 = cert('un');
+    const c2 = cert('deux');
+    // Second accès HTTPS au même point (même autorité), épinglé par le poste B.
+    const secure = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: authorities[0]!, tls: { cert: c1.cert, key: c1.key } }) as unknown as import('node:https').Server;
+    await new Promise<void>((r) => secure.listen(0, '127.0.0.1', () => r()));
+    try {
+      const url = `https://127.0.0.1:${(secure.address() as AddressInfo).port}`;
+      const b = app('B');
+      await b.call('sync.join', { url, profile: 'serveur-local', token: w.tokens.lou, directory: join(env.root, 'espaces', 'B'), certificateSha256: c1.sha });
+      await b.call('access.selectAccount', { accountId: w.lou.id });
+      await w.publish(KEY, TEXT.length);
+      expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+      expect(copies(b)).toEqual([expect.objectContaining({ state: 'held' })]);
+      // Certificat remplacé au point (autre empreinte) : refus `FORBIDDEN` du cycle, copies gardées lisibles.
+      secure.setSecureContext({ cert: c2.cert, key: c2.key });
+      secure.closeAllConnections?.();
+      expect(await b.call('sync.syncNow')).toMatchObject({ ok: false, message: PIN_MISMATCH_MESSAGE });
+      expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+    } finally {
+      secure.closeAllConnections?.();
+      await new Promise<void>((r) => secure.close(() => r()));
+    }
   });
 });
 
