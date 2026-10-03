@@ -232,5 +232,50 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: camille.id });
     expect((await a.call('sync.node')).legacyNode).toBeUndefined();
   });
-});
 
+  it('MC38-K37-6 : nœud ancien sans `token_account` : rien envoyé, un seul sondage du point par ouverture', async () => {
+    env = testEnv();
+    const vault = new MemorySecretStore();
+    const a = env.makeApp({ settingsDir: join(env.root, 'reglages-A'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille', secrets: vault });
+    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+    const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const archive = join(env.root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = app('Point');
+    await openPointWorkspace(p, join(env.root, 'point'), archive);
+    const authority = new PointAuthority(p, join(env.root, 'point'));
+    let probes = 0;
+    const pull = authority.pull.bind(authority);
+    authority.pull = (after: number) => {
+      if (after === Number.MAX_SAFE_INTEGER) probes += 1;
+      return pull(after);
+    };
+    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    await a.call('sync.register');
+    // Secret du nœud récrit à l'ancien format et `token_account` absent (essai X6c de la revue) : confirmation impossible.
+    const key = vault.keys('sync/node-')[0]!;
+    const old = readBoundSecret(vault.get(key), originOf(url));
+    const parsed = JSON.parse(old.secret!) as { node: string; since: string };
+    vault.set(key, bindSecret(JSON.stringify({ node: parsed.node, since: parsed.since }), originOf(url)!));
+    a.requireSession().db.run(`DELETE FROM sync_state WHERE key = 'token_account'`);
+    const dir = a.currentSession!.info.directory;
+    const reopen = async () => {
+      await a.call('workspace.close');
+      await a.call('workspace.open', { directory: dir });
+      await a.call('access.selectAccount', { accountId: camille.id });
+    };
+    await reopen();
+    await a.call('items.create', { projectId: (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id, typeKey: 'action', title: 'Après la mise à jour' });
+    const before = probes;
+    for (let i = 0; i < 3; i++) expect(await a.call('sync.syncNow')).toMatchObject({ sent: 0 });
+    expect(probes - before).toBe(1);
+    expect((await a.call('sync.node')).legacyNode).toBe(true);
+    await reopen();
+    await a.call('sync.syncNow');
+    expect(probes - before).toBe(2);
+  });
+});
