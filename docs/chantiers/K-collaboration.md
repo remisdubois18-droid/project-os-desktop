@@ -5112,3 +5112,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-03T21:22Z — LIV-20261003-2120-K reçu (lu à 21:22Z ; MC40 : relance MC38 levée, tête `d85ed88` retenue pour intégration commune K×P (`team-setup.spec.ts` de P, MC40-S-3 : échec connu sur cette branche, non corrigé par K) ; extraits de message gelés ; relance MC40-K-1 à K-3 ; assemblage `0789d89` fusionné)
