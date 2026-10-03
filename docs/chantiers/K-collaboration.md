@@ -422,6 +422,25 @@ des responsables, en lecture seule.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
 - Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
 
+### K-20 — Test de bout en bout de M : copie reçue d'un contenu partagé sur un poste lecteur (tranche C de K-14)
+
+- Statut : **ouverte**
+- Répondant attendu : chantier M (`tests/integration/recordings-shares.test.ts`), arbitrage coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1800-K (point 4) — 2026-10-02
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Le test « partage accepté au point et reçu par B sans texte » cherche le texte dans **toutes** les
+  tables de B hors `items` et `events`, `recording_share_contents` compris. Avec la réception de K (§9.1 point 6), un
+  poste dont le compte lit le projet reçoit, comme prévu, une copie `received` (`held`, texte dans `content`). Pouvez-vous
+  exclure de cette recherche la ligne `direction = 'received'` de `recording_share_contents` (ou vérifier qu'elle n'existe
+  que pour un compte lecteur), en gardant la recherche sur les tables répliquées, les paramètres captés et `events.data` ? »
+- Contexte : essai fait (réception branchée dans le cycle) : seul ce test échoue (« poste B TEXTE-PRIVE… : expected
+  [ 'recording_share_contents' ] to deeply equal [] »).
+- Options : (a) M adapte l'assertion ; (b) K ne reçoit qu'à la demande (`sync.receiveContents`, méthode à ajouter au
+  contrat). Choix réversible de K en attendant (R-42) : réception livrée (`SyncService.receiveContents`), essayée par les
+  tests de K, **non branchée dans le cycle** (`CONTENT_RECEPTION_IN_CYCLE = false`).
+- Bloqué : le branchement de la réception dans la synchronisation.
+
 ### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
 
 - Statut : **répondue** (LIV-20261002-1530-K : option (a) retenue, `tests/unit-web/sync*.test.ts` attribué à K). Historique : le contrôle des chevauchements (14:26:57Z) signalait le fichier
@@ -4627,3 +4646,44 @@ point des e2e est en http local). Ligne `UC42.epinglage-point` : utilisable depu
 reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tranche C : dépôt `published` d'un partage
 `active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
 magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-02T18:28Z — Compte rendu : code générique K-14, tranche C (côté poste ; LIV-20261002-1800-K point 4, MC35-KR-5, MC33-K-3)
+
+**Fait** (commits `d02f4ff`, `5fcd35c`, `278a9c3`) :
+- `src/backend/modules/sync/contents.ts` (nouveau) : **dépôt** des lignes `published` dont le partage est `active`
+  (jointure lue en une requête : la condition et la ligne dans le même état de la base, MC35-KR-5 ; un partage arrêté
+  ou purgé n'est jamais redéposé, même si sa ligne `published` reste) ; présence contrôlée par `HEAD`, `PUT` si absent
+  (chemin (4) de K14-10 : l'origine redépose d'elle-même) ; état du dépôt dans `sync_content_deposits`. **Réception**
+  pour le titulaire confirmé = compte choisi : copie `pending`, contenu reçu vérifié (empreinte et taille ; altéré :
+  jamais gardé) ; lecture du projet décidée par le dispatcher (aperçu des permissions, `projects.list`, puis
+  `projects.get` : aucun refus tracé). **État des copies** : ligne répliquée d'abord (arrêt, accord retiré : gardée et
+  signalée ; purge, retrait : supprimée) ; `HEAD` par copie ; `404` pour un lecteur : « contenu absent du point »,
+  copie gardée ; `404` pour un non-lecteur : retirée ; `pending` annoncée après 24 h (choix réversible, à revoir) ;
+  jeton refusé : copies masquées, contrôles du cycle arrêtés ; `410` : rien (la ligne décidera). **Sortie** : copies
+  reçues retirées (chemin (3)), dit avant la confirmation (écran C7 (e)) et dans le message.
+- `sync/service.ts` : dépôt **avant** l'envoi ; une publication dont le contenu n'est pas au point attend, avec les
+  opérations suivantes (ordre gardé) ; **MC33-K-3** : envois triés par le titulaire du coffre (compte de l'inscription,
+  empreinte du jeton actuel), jamais `token_account` ; nouveau jeton non confirmé : le point est interrogé d'abord
+  (confirmation MC32-K-3) ; **exécuteur de file** : appel de premier niveau (`session.outsideOperation`), seulement si
+  compte attendu = compte choisi = titulaire confirmé, méthode dans `outboxMethods` ; dernier essai et dernier refus
+  dans `sync_outbox_attempts`. Migration nouvelle **`sync.0010_shared_contents`** (trois tables propres au poste).
+- Réception **non branchée dans le cycle** (K-20, choix réversible) : `SyncService.receiveContents`.
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` : 14 tests (5 du point, 9 du poste : dépôt et règle 2 ; publication
+  et suites gardées puis envoyées ; MC33-K-3 ; lecteur / non-lecteur sans refus tracé ; arrêt ; purge ; contenu absent
+  du point puis redéposé ; attente annoncée ; jeton révoqué → masquée ; contenu altéré ; sortie ; file : exécuté,
+  autre compte, méthode non admise, titulaire non confirmé). Module de test : ligne `published` écrite comme M.
+- Essai : réception branchée → seul `recordings-shares.test.ts` (M) échoue (K-20) ; sans branchement, vert.
+- Mutations (`mut-poste.py`, worktree jetable de `5fcd35c`, 18:14:28Z → 18:17:07Z) : 15/16 ; C6 (contenu reçu non
+  vérifié) non détectée → test du contenu altéré (`278a9c3`) ; rejouée sur `278a9c3` (18:17:37Z → 18:17:47Z) :
+  détectée. **16/16**.
+- `check-overlaps --chantier K` (18:17:53Z) : **0 bloquant**.
+- `npm run verify` sur `278a9c3`, environnement redirigé (18:17:56Z → 18:28:12Z) : **exit 0** ; vitest 246 fichiers
+  réussis, 1 ignoré ; 2612 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : dépôt refusé pour droit d'écriture perdu non essayé (seul un compte qui écrit publie) ; écran de
+présentation des dépôts refusés et des éléments de file gardés : à faire (données tenues, `depositProblems`) ; magasin C5
+et `FilesPort` : à faire.
+
+### 2026-10-03T17:41Z — LIV-20261003-1739-K reçu (lu à 17:41Z ; MC36 : travail jusqu'à `441a0d4` intégré dans `0cc98c4`, trois revues ; relance KS-1 en premier, KP-1/2/6/7/8, lecture d'un refus pour M, captures, mineurs, puis tranche C — déjà poussée ci-dessus, verify de la veille)
