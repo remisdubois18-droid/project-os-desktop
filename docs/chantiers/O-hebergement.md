@@ -314,6 +314,9 @@ Format du protocole `docs/coordination/README.md`.
   commentaire de `hosting.ts`), MC36-O-4 (`sync.join` cité), MC36-O-2 (le test exige le message entier du script).
   MC36-O-3 : information (aide du champ non lue par un test). Libellés des boutons inchangés. Essai par l'API rejoué
   (Linux, Node 22) : empreinte avec deux-points et sortie complète d'OpenSSL → adresse enregistrée, poste inscrit.
+  Vérifié à 17:53Z (`date -u`) sur `0cc98c4` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (249 fichiers, 2 621 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
