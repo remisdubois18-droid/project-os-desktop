@@ -344,6 +344,12 @@ export class AccessService {
     return !!account && this.decideFor('items.create', { projectId }, account).allowed;
   }
 
+  /** Le compte (actif) administre-t-il l'espace (gestion des membres et rôles) ? Nombre de remises d'un contenu (K-14). */
+  accountManagesWorkspace(accountId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return !!account && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, account).allowed;
+  }
+
   private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
     const rule = ACCESS_RULES.get(method)!;
     return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
