@@ -433,7 +433,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : LIV-20261003-1739-M
 
 ### M-17 — Libellés d'historique du partage (`src/renderer/features/projects/action-labels.ts`, `history-text.ts`)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-03 (LIV-20261003-1739-M, MC36-M-1)
@@ -443,8 +443,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) libellés ajoutés par la coordination, puis M passe l'écart à `gap` (recommandé) ; (b) libellés génériques gardés.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : LIV-20261003-1935-M (option (a) : libellés ajoutés par la coordination à son prochain passage ; M passe l'écart à `gap` après leur intégration)
+- Historique des réponses : LIV-20261003-1935-M
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -2359,6 +2359,9 @@ compte réel, R-26) :
 ### 2026-10-03T17:41Z — moment C MC36
 - **LIV-20261003-1739-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `255e0d9` (avance rapide, contient `0cc98c4` ; `28c5cef` intégré ; M-16 répondue).
 
+### 2026-10-03T19:35Z — moment C MC38
+- **LIV-20261003-1935-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `5db53ba` (avance rapide, contient `aacc224` ; `d54ef89` intégré ; M-17 répondue (a)).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3151,3 +3154,30 @@ l'annonce inexacte. Les cas qui les isolent sont ajoutés ci-dessous.
   examiner (UC partagés) ; verdict « incomplète » (branches sans base commune, hors M).
 - **Suite** : MC36-M-2 (E3) dès que K expose la lecture du refus ; MC34-M-5 et M-10 avec l'exécuteur de file de K ;
   écrans du partage (§9.4 point 6).
+
+## Moment C MC38 (LIV-20261003-1935-M, 2026-10-03) — compte rendu
+
+Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC38-M.md` (et, pour la variante V2, la section
+K-20 de `revues/2026-10-03-moment-C-MC37-K-depot.md`). `d54ef89` intégré. Aucun code de production changé dans ce passage :
+tests et fiche seulement.
+
+1. **MC38-M-4** : le test bout à bout passe à la variante V2 : Lou **choisie** sur B après la jonction ; assertion de la
+   revue MC37-K (aucun texte ni titre dans une table répliquée, `events.data` ou les paramètres captés de `sync_ops`, au
+   point, sur B et sur C ; sur B, seule ligne qui porte le texte : la copie `received`, `held`, de Lou ; Lou lit le
+   projet ; `recordingShares.content` rend le texte) ; **poste C** d'un compte qui ne lit qu'un autre projet (Max) :
+   aucune ligne `received`, aucun texte ; **après la purge** : plus aucun texte sur B hors `items` et `events`.
+2. **MC38-M-2** : la lecture de K par identifiant créé n'est pas encore dans l'assemblage (`sync.operationState` ne
+   prend que l'identifiant de l'opération) ; **limite gardée** (MC36-M-2, compte rendu MC36) ; MC36-M-2 et le test E3
+   dès qu'elle existe, sans migration de M.
+3. **MC38-M-1 / M-17 (a)** : l'écart appliqué reste dans l'historique du projet ; l'action reste `updated` jusqu'à
+   l'intégration des libellés de la coordination (aucun libellé `gap` dans `action-labels.ts` à `5db53ba`), puis `gap`.
+4. **MC38-M-3** : cas « marge haute seule » (date d'effet 6 minutes après l'heure du réglage, ordre respecté) ajouté.
+- **Mutations** : marge haute de la date d'effet absente (M7 de la revue) : détectée ; texte d'une copie rendu à un
+  autre compte (`content` sans filtre du compte) : non détectée au premier passage, assertion ajoutée (la copie de Max
+  n'est pas rendue au responsable, `NOT_FOUND`), puis détectée : **2 sur 2 détectées après correction**.
+- **Vérifié** : `recordings-shares` 19 réussis ; `npm run verify` (19:38Z → 19:47Z, `HOME`, `TMPDIR`, `XDG_*` et
+  `npm_config_cache` dans un dossier temporaire court `/tmp/mXXXX`, retiré ensuite) → **code 0** ; **2 661 tests
+  réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (19:47Z) : **0 bloquant**, 5 à
+  examiner (UC partagés) ; verdict « incomplète » (branches sans base commune, hors M).
+- **Suite** : MC34-M-5 (R-46 B) et M-10 avec l'exécuteur de file de K (intégré) ; MC36-M-2 et E3 dès la lecture de K par
+  identifiant créé ; action `gap` après les libellés ; écrans du partage (§9.4 point 6).

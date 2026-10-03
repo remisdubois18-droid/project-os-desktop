@@ -405,6 +405,8 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     // Copie reçue par Max (écrite par K dans `contentTable`, direction `received`).
     db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state, received_at, notice) VALUES (?, 'received', ?, ?, 'transcript', ?, ?, ?, 'held', ?, NULL)", share.id, max.id, projectId, share.contentSha256, share.sizeBytes, bytes, new Date().toISOString());
     expect(await a.call('recordingShares.received')).toEqual([]);
+    // La copie de Max n'est jamais rendue à un autre compte, même lecteur du projet.
+    expect(await cause(a.call('recordingShares.content', { shareId: share.id }))).toBe('NOT_FOUND');
     const owner = (await a.call('access.status')).currentAccount!;
     await a.call('access.selectAccount', { accountId: max.id });
     // Max ne lit pas le projet : une seule définition du lecteur (MC34-M-8) : partage masqué, date de la copie masquée,
@@ -571,7 +573,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(await replay(a, 'recordingShares.decideGrant', { grantId: g.id, accepted: true }, account, 'point')).toMatchObject({ ok: false, error: { details: { cause: 'not_active' } } });
   }, 60_000);
 
-  it('MC36-M-3 : gardes des dates d’effet isolées (marge seule, ordre seul)', async () => {
+  it('MC36-M-3, MC38-M-3 : gardes des dates d’effet isolées (marge basse seule, marge haute seule, ordre seul)', async () => {
     const { a } = await ready();
     // Réglage en vigueur : « à venir » et « anciens » actives ; on retire tout pour pouvoir activer de nouveau.
     now = new Date(Date.now() + 60_000);
@@ -587,6 +589,9 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     now = new Date(setAt + 60_000);
     const order = new Date(now.getTime() - 2 * 60_000).toISOString();
     expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: order, pastSince: null }))).toBe('VALIDATION');
+    // Marge haute seule (MC38-M-3) : date d'effet 6 minutes après l'heure du réglage (ordre respecté).
+    const ahead = new Date(now.getTime() + 6 * 60_000).toISOString();
+    expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: ahead, pastSince: null }))).toBe('VALIDATION');
     // Témoin : dans la marge et après le réglage en vigueur → accepté.
     const fine = new Date(setAt + 30_000).toISOString();
     expect(await cause(a.call('recordingShares.setAuthorization', { future: true, past: false, futureSince: fine, pastSince: null }))).toBe('OK');
@@ -646,7 +651,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
 });
 
 describe('recordingShares.* : bout à bout avec un vrai point (capture, réplication, origine en retard)', () => {
-  it('partage accepté au point et reçu par B sans texte ; autorisation retirée puis réactivée sur B : partage de l’origine en retard refusé au point', async () => {
+  it('partage accepté au point, copie reçue par la lectrice choisie sur B seulement (texte absent des tables répliquées, de l’historique et des opérations), aucune copie chez un non-lecteur, rien après la purge ; origine en retard refusée au point', async () => {
     env = testEnv();
     root = env.root;
     const a = app('Camille');
@@ -656,6 +661,11 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     const lou = await a.call('access.createAccount', { name: 'Lou' });
     const role = await a.call('access.createRole', { name: 'Administration', permissions: (['read', 'write', 'admin'] as const).map((nature) => ({ grant: { kind: 'nature' as const, nature }, scope: { kind: 'workspace' as const } })) });
     await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    // Max : ne lit qu'un autre projet (Bêta) ; son poste ne doit recevoir aucune copie.
+    const beta = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+    const max = await a.call('access.createAccount', { name: 'Max' });
+    const betaReader = await a.call('access.createRole', { name: 'Lecture Bêta', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: beta } }] });
+    await a.call('access.assign', { accountId: max.id, roleId: betaReader.id, scope: { kind: 'project', projectId: beta } });
     const archive = join(root, 'etat-initial.zip');
     await a.call('backup.create', { destination: archive });
     const p = app('Point');
@@ -670,6 +680,11 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     await a.call('sync.register');
     const b = app('Poste-de-Lou');
     await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
+    // Après la jonction : Lou choisie sur son poste (cas réel, MC38-M-4) ; Max sur le poste C.
+    await b.call('access.selectAccount', { accountId: lou.id });
+    const c = app('Poste-de-Max');
+    await c.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: max.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'C') });
+    await c.call('access.selectAccount', { accountId: max.id });
 
     // 1. Partage capté sur A, accepté au point, reçu par B : métadonnées seulement.
     now = new Date(Date.now() + 1000);
@@ -679,12 +694,28 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     expect(ops.map((o) => o.method)).toEqual(['recordingShares.publish']);
     await a.call('sync.syncNow');
     await b.call('sync.syncNow');
+    await c.call('sync.syncNow');
     expect(a.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.publish'")!.state).toBe('applied');
-    for (const [who, x] of [['point', p], ['poste B', b]] as const) {
+    // Assertion de la revue MC37-K (variante V2) : aucun texte ni titre dans une table répliquée, `events.data` ou les
+    // paramètres captés ; seule ligne qui porte le texte sur B : la copie reçue, détenue, de la lectrice choisie.
+    const replicated = new Set(BACKEND_MODULES.flatMap((m) => m.replication?.replicatedTables ?? []));
+    for (const [who, x] of [['point', p], ['poste B', b], ['poste C', c]] as const) {
       expect(x.requireSession().db.get<{ id: string; state: string }>('SELECT id, state FROM recording_shares'), who).toEqual({ id: first.id, state: 'active' });
-      for (const needle of [TEXT, TITLE]) expect(tablesWith(x, needle).filter((t) => t !== 'items' && t !== 'events'), `${who} ${needle}`).toEqual([]);
-      expect(JSON.stringify(x.requireSession().db.all("SELECT data FROM events WHERE entity_kind LIKE 'recording_share%'")), who).not.toContain(TEXT);
+      for (const needle of [TEXT, TITLE]) {
+        const found = tablesWith(x, needle).filter((t) => t !== 'items' && t !== 'events');
+        expect(found, `${who} ${needle}`).toEqual(x === b ? ['recording_share_contents'] : []);
+        expect(found.filter((t) => replicated.has(t)), `${who} ${needle} (répliquées)`).toEqual([]);
+      }
+      expect(JSON.stringify(x.requireSession().db.all('SELECT data FROM events')), who).not.toContain(TEXT);
+      expect(JSON.stringify(x.requireSession().db.all("SELECT data FROM events WHERE entity_kind LIKE 'recording_share%'")), who).not.toContain(TITLE);
+      expect(JSON.stringify(x.requireSession().db.all('SELECT params FROM sync_ops')), who).not.toContain(TEXT);
     }
+    const copies = (x: BackendApp) => x.requireSession().db.all<{ direction: string; account_id: string; state: string; content: Uint8Array | null }>('SELECT direction, account_id, state, content FROM recording_share_contents');
+    expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT)).map((r) => [r.direction, r.account_id, r.state])).toEqual([['received', lou.id, 'held']]);
+    expect((await b.call('access.myPermissions', {})).capabilities.find((x) => x.method === 'projects.get')?.decision).not.toBe('denied');
+    expect((await b.call('recordingShares.content', { shareId: first.id })).text).toBe(TEXT);
+    // Poste d'un compte qui ne lit pas le projet : aucune copie reçue.
+    expect(copies(c).filter((r) => r.direction === 'received')).toEqual([]);
     expect(JSON.stringify(ops)).not.toContain(TEXT);
     expect(JSON.stringify(ops)).not.toContain(TITLE);
 
@@ -718,6 +749,10 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     await b.call('sync.syncNow');
     await a.call('sync.syncNow');
     for (const [who, x] of [['point', p], ['A', a], ['B', b]] as const) expect(stateOn(x, first.id), who).toBe('purged');
+    // Après la purge : plus aucun texte sur B (copie supprimée partout), ni sur A hors de la transcription d'origine.
+    await b.call('sync.syncNow');
+    expect(tablesWith(b, TEXT).filter((t) => t !== 'items' && t !== 'events'), 'B après la purge').toEqual([]);
+    expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
     // 4. MC35-M-2, réglage local refusé au point : la portée reçue ne s'élargit pas sur B.
     const since = async (x: BackendApp) => (await x.call('recordingShares.authorization'))!.future;
