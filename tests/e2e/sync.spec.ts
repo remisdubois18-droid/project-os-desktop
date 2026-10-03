@@ -2,7 +2,7 @@
  * Chantier K, mission 2 — écran « Point de synchronisation de l'équipe » (UC-42, R-22) dans l'application assemblée :
  * rien pour un espace individuel ; en équipe, adresse contrôlée (HTTPS hors du poste), profil décrit par ses faits,
  * état testé sur serveur simulé, section du jeton de ce poste, inscription et journal (mission 3) ; relance : adresse
- * conservée.
+ * conservée ; « Retirer l'empreinte » garde l'adresse (revue MC38-K36-2).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -51,5 +51,23 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
   ({ app, page } = await launch(s));
   await nav(page, 'Point de synchronisation');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('http://127.0.0.1:9');
+
+  // Revue MC38-K36-2 : « Retirer l'empreinte » garde l'adresse et le profil, retire seulement l'épinglage (jamais
+  // « Oublier l'adresse »).
+  await page.getByLabel('Profil d’hébergement', { exact: true }).selectOption('cloud');
+  await page.getByLabel('Adresse', { exact: true }).fill('https://serveur.exemple');
+  const addressCard = page.locator('section', { has: page.getByRole('heading', { name: 'Adresse du point', exact: true }) });
+  await addressCard.getByLabel('Empreinte du certificat du point (facultatif)').fill('ab'.repeat(32));
+  await page.getByRole('button', { name: 'Enregistrer l’adresse' }).click();
+  await expect(page.getByLabel('Empreinte épinglée')).toContainText('AB:AB:AB');
+  await page.getByRole('button', { name: 'Retirer l’empreinte' }).click();
+  await expect(page.getByLabel('Empreinte épinglée')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Oublier l’adresse' })).toBeVisible();
+  await app.close();
+  ({ app, page } = await launch(s));
+  await nav(page, 'Point de synchronisation');
+  await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('https://serveur.exemple');
+  await expect(page.getByLabel('Profil d’hébergement', { exact: true })).toHaveValue('cloud');
+  await expect(page.getByLabel('Empreinte épinglée')).toHaveCount(0);
   await app.close();
 });

@@ -105,8 +105,9 @@ export interface SyncNode {
    */
   tokenAccountId?: string | null;
   /**
-   * Nœud inscrit avant que le titulaire soit gardé avec lui (secret `{ node, since }`, MC33-K-2) : seule une
-   * réinscription confirme le titulaire, jamais la synchronisation (revue MC36-KS-4). Ajout facultatif.
+   * Nœud inscrit avant que le titulaire soit gardé avec lui (secret `{ node, since }`, MC33-K-2) : la synchronisation
+   * interroge le point et écrit le titulaire avec le nœud s'il est le compte de l'inscription (`token_account`, revue
+   * MC37-KF-1) ; sinon, seule une réinscription le confirme (revue MC38-K36-3). Ajout facultatif.
    */
   legacyNode?: boolean;
 }

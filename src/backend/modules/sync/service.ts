@@ -301,6 +301,8 @@ export class SyncService {
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
+  /** Sondage d'un nœud ancien sans `token_account` déjà fait depuis l'ouverture (revue MC38-K37-6). */
+  private legacyProbed = false;
 
   private get nodeKey(): string {
     return `sync/node-${this.s.info.id}-${this.copyId()}`;
@@ -665,7 +667,9 @@ export class SyncService {
    * compte du jeton employé (`GET /v1/ops`) ; la suspension n'est levée que si ce compte est **celui de l'inscription**
    * du nœud (rotation du jeton d'un même compte) et si le jeton employé est encore le jeton actuel du coffre. Le
    * titulaire est alors réécrit dans le secret du nœud existant (`{ accountId, tokenSha }`, coffre du poste seulement).
-   * Autre compte, ancien secret de nœud sans titulaire, coffre illisible : rien n'est levé (réinscription nécessaire).
+   * Ancien secret de nœud sans titulaire (`{ node, since }`, revue MC37-KF-1) : titulaire écrit si le compte rendu est
+   * celui de l'inscription lu dans `token_account` (revue MC38-K37-6). Autre compte, `token_account` absent, coffre
+   * illisible : rien n'est levé (réinscription nécessaire).
    */
   private confirmHolder(accountId: string, token: string): void {
     const p = this.point();
@@ -1140,7 +1144,10 @@ export class SyncService {
     let sender = this.sendingHolder();
     // Nœud à l'ancien format (`{ node, since }`, revue MC37-KF-1) : le point est aussi interrogé, et le titulaire écrit
     // avec le nœud s'il est le compte de l'inscription.
-    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || node.legacyNode)) {
+    // Sans `token_account`, un nœud ancien ne peut pas être confirmé : un seul sondage par ouverture (revue MC38-K37-6).
+    const legacyProbe = node.legacyNode && (this.stateGet('token_account') !== null || !this.legacyProbed);
+    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || legacyProbe)) {
+      if (node.legacyNode) this.legacyProbed = true;
       try {
         const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
         if (probe.status === 200) {
