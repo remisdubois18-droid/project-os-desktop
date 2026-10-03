@@ -14,7 +14,7 @@ import { useToast } from '../../components/toast';
 import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
-import { HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
+import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -263,6 +263,7 @@ export function SyncPage() {
                 {journal.data && (
                   <>
                     <ReceivedDivergence failed={journal.data.received.failed} />
+                    <ContentProblems contents={journal.data.contents} />
                     <p className="small muted">
                       {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
                       {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)

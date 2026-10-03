@@ -103,7 +103,14 @@ export const partagesModule: BackendModule = {
       },
       'recordingShares.stop': (p: { shareId: string }) => (setState(p.shareId, 'stopped'), null),
       'recordingShares.flagConsentWithdrawn': (p: { shareId: string }) => (setState(p.shareId, 'consent_withdrawn'), null),
-      'recordingShares.purge': (p: { shareId: string }) => (setState(p.shareId, 'purged'), null),
+      'recordingShares.purge': (p: { shareId: string }) => {
+        // Élément de file correspondant retiré dans la transaction de l'appel (contrat, comme M ; MC37-KF-7).
+        s().tx(() => {
+          setState(p.shareId, 'purged');
+          if (!s().callInfo().replayed) s().db.run("DELETE FROM partages_outbox WHERE method = 'recordingShares.purge' AND params = ? AND account_id = ?", JSON.stringify({ shareId: p.shareId }), s().actor.id);
+        });
+        return null;
+      },
     };
   },
   replication: {
@@ -158,6 +165,24 @@ async function world() {
   const authority = new PointAuthority(p, pointDir);
   authorities.push(authority);
   server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  // Journal des requêtes reçues et pannes simulées (réponse donnée à la place du point pour une requête choisie).
+  const log: string[] = [];
+  const faults: ((method: string, path: string) => number | null)[] = [];
+  const original = server.listeners('request')[0] as (req: unknown, res: unknown) => void;
+  server.removeAllListeners('request');
+  server.on('request', (req, res) => {
+    const line = `${req.method} ${(req.url ?? '').split('?')[0]}`;
+    log.push(line);
+    for (const f of faults) {
+      const status = f(req.method ?? '', (req.url ?? '').split('?')[0]!);
+      if (status) {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'panne', message: 'Panne simulée.' }));
+        return;
+      }
+    }
+    original(req, res);
+  });
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
   const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
   await a.call('sync.configure', { url, profile: 'poste' });
@@ -195,7 +220,7 @@ async function world() {
     await a.call(method as never, params as never);
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
   };
-  return { a, p, alpha, camille, lou, zoe, tokens, req, stored, publish, act, pointDir, url };
+  return { a, p, alpha, camille, lou, zoe, tokens, req, stored, publish, act, pointDir, url, log, faults };
 }
 
 const TEXT = new TextEncoder().encode('Contenu partagé de test');
@@ -434,31 +459,38 @@ describe('K-14, poste : dépôt des contenus publiés (partage actif seulement, 
     expect(w.stored()).toEqual([]);
   });
 
-  it('contenu non déposable : la publication et les opérations suivantes attendent, puis partent ensemble après le dépôt', async () => {
+  it('MC37-KD-2 : contenu local absent (refus définitif) : présenté, la publication et les suivantes partent ; projet créé hors ligne : déposé après l’envoi de sa création', async () => {
     const w = await world();
     const other = new TextEncoder().encode('Contenu absent du poste');
-    const key = sha(other);
-    const { id } = (await w.a.call('recordingShares.publish', {
+    const params = (projectId: string, key: string, size: number) => ({
       recordingId: 'enregistrement-essai',
-      projectId: w.alpha,
-      kind: 'transcript',
+      projectId,
+      kind: 'transcript' as const,
       version: 1,
-      sizeBytes: other.length,
+      sizeBytes: size,
       contentSha256: key,
-      coveringScope: 'future',
+      coveringScope: 'future' as const,
       authorizationRef: 'autorisation-essai',
       authorAccountId: w.camille.id,
       retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
-    })) as unknown as { id: string };
+    });
+    await w.a.call('recordingShares.publish', params(w.alpha, sha(other), other.length));
     await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Après la publication' });
     const run = await w.a.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: true, sent: 0 });
-    expect(run.message).toMatch(/2 en attente du dépôt du contenu partagé \(dépôt refusé : voir le journal\)/);
-    expect(w.p.requireSession().db.get('SELECT 1 AS x FROM partages_shares WHERE id = ?', id)).toBeUndefined();
-    // Contenu retrouvé sur le poste (écrit par le module) : déposé, puis les deux opérations partent dans l'ordre.
-    w.a.requireSession().db.run("UPDATE partages_contents SET content = ? WHERE share_id = ? AND direction = 'published'", other, id);
-    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2 });
-    expect(w.stored()).toContain(`${key.slice(0, 6)}:alpha`);
+    expect(run).toMatchObject({ ok: true, sent: 2 });
+    expect(run.message).toMatch(/1 dépôt\(s\) de contenu partagé refusé\(s\) : motif au journal/);
+    expect(w.a.requireSession().db.get<{ state: string; error: string }>('SELECT state, error FROM sync_content_deposits')).toEqual({ state: 'refused', error: expect.stringMatching(/absent ou altéré/) });
+
+    // Projet créé hors ligne puis publication dans ce projet : un seul cycle, création envoyée puis dépôt et publication.
+    const gamma = (await w.a.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' })).id;
+    CONTENTS.set(sha(other), other);
+    await w.a.call('recordingShares.publish', params(gamma, sha(other), other.length));
+    const second = await w.a.call('sync.syncNow');
+    expect(second).toMatchObject({ ok: true, refused: 0 });
+    expect(second.message).not.toMatch(/en attente du dépôt/);
+    expect(w.stored()).toContain(`${sha(other).slice(0, 6)}:${gamma}`);
+    expect(w.a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'")).toEqual({ n: 0 });
+    CONTENTS.delete(sha(other));
   });
 
   it('MC33-K-3 : envois triés par le titulaire du coffre, jamais par `token_account` (archive restaurée)', async () => {
@@ -509,7 +541,11 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     db.close();
     await svcOf(b).receiveContents();
     expect(copies(b)).toEqual([expect.objectContaining({ share_id: s1, state: 'held', notice: NOTICES.absent, content: expect.anything() })]);
-    // L'origine contrôle sa ligne publiée et dépose de nouveau (chemin (4)) ; la copie redevient normale.
+    // L'origine contrôle sa ligne publiée au plus une fois par heure (MC37-KF-10) : pas encore ici.
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(w.stored()).toEqual([]);
+    // Contrôle échu : l'origine dépose de nouveau (chemin (4)) ; la copie redevient normale.
+    w.a.requireSession().db.run("UPDATE sync_content_deposits SET tried_at = '2020-01-01T00:00:00.000Z'");
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
     await svcOf(b).receiveContents();
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);

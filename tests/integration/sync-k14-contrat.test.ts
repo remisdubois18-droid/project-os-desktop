@@ -227,7 +227,10 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('access.selectAccount', { accountId: camille.id });
     expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: null, legacyNode: true });
     await a.call('items.create', { projectId: (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id, typeKey: 'action', title: 'Après la mise à jour' });
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    // MC37-KF-1 : le point est interrogé, le titulaire écrit avec le nœud ; les deux opérations partent (comme en 0.8.0).
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, sent: 2 });
+    expect(await a.call('sync.node')).toMatchObject({ state: 'registered', node, tokenAccountId: camille.id });
+    expect((await a.call('sync.node')).legacyNode).toBeUndefined();
   });
 });
 
