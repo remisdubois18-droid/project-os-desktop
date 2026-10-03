@@ -710,6 +710,17 @@ describe('MC37 : dépôt', () => {
     expect(w.stored()).toEqual([]);
   });
 
+  it('MC38 (D3) : titulaire non confirmé : suivi des dépôts gardé (rien n’est décidé sans titulaire)', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    await w.a.call('sync.syncNow');
+    const tracked = w.a.requireSession().db.all('SELECT share_id, state FROM sync_content_deposits');
+    expect(tracked).toEqual([expect.objectContaining({ state: 'present' })]);
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await w.a.call('sync.syncNow');
+    expect(w.a.requireSession().db.all('SELECT share_id, state FROM sync_content_deposits')).toEqual(tracked);
+  });
+
   it('MC38-K37-1 (X5b) : publication refusée au point après le dépôt : contenu retiré, jamais servi, jamais redéposé', async () => {
     const w = await world();
     await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
