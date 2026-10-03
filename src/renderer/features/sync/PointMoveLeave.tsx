@@ -9,7 +9,7 @@ import type { SyncHostingProfile, SyncStatus } from '../../../core/contracts/api
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { CertificateField, certificateParam } from './CertificateField';
+import { CertificateField, certificateParam, moveCertificateParam } from './CertificateField';
 
 /** Attente pendant la lecture de l'identité du point (revue MC30-K-5) ; zone `role="status"` toujours montée. */
 export function MoveProgress({ busy }: { busy: boolean }) {
@@ -74,10 +74,9 @@ export function PointMoveLeave({ status, nodeLabel, onChanged }: Props) {
     setMoveError(null);
     setMoved(null);
     try {
-      const p = certificateParam(pin);
-      if (!p.ok) return;
       // Empreinte : celle saisie ; sinon retirée sur demande (MC35-K-E8) ; sinon celle déjà épinglée (champ absent).
-      const certificate = p.value !== undefined ? { certificateSha256: p.value } : dropPin ? { certificateSha256: null } : {};
+      const certificate = moveCertificateParam(pin, dropPin);
+      if (certificate === false) return;
       const r = await call('sync.movePoint', { url: url.trim(), ...(profile ? { profile } : {}), ...certificate });
       setMoved(`Adresse changée : ${r.point?.url ?? url.trim()}. Même point (identité vérifiée sans jeton) : file d’envoi conservée ; jeton et nœud de ce poste, s’il en a, reliés à la nouvelle adresse, sans réinscription.`);
       setUrl('');
