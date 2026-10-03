@@ -324,6 +324,10 @@ Format du protocole `docs/coordination/README.md`.
   citent l'assistant « Rejoindre une équipe » pour un poste qui rejoint), MC38-O-2 (le test compare toute la sortie du
   script, ligne à ligne, et le nombre de lignes ; mutations rejouées : ligne contraire ajoutée avant, préfixe contraire,
   ligne ajoutée après → **détectées**, 1 failed chacune). MC38-O-3 : information. Libellés des boutons inchangés.
+  Vérifié à 19:47Z (`date -u`) sur `5db53ba` + O (`23b3d86`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 661 réussis,
+  34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` (branches des chantiers actifs récupérées) : 0 bloquant
+  (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
