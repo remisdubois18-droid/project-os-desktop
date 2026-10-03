@@ -2365,6 +2365,9 @@ compte réel, R-26) :
 ### 2026-10-03T20:10Z — libellés du partage intégrés
 - **LIV-20261003-2012-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `dc88053` (contient `15ed649`, libellés de M-17).
 
+### 2026-10-03T21:22Z — moment C MC40
+- **LIV-20261003-2120-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0789d89` (`72460da` et `48d9b5f` intégrés, revue levée).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3194,3 +3197,17 @@ tests et fiche seulement.
 - **Vérifié** : `npm run verify` (20:11Z → 20:20Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
   **2 662 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré (`history-libelles` et `recordings-shares`
   compris). `check-overlaps --chantier M` (20:20Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC40 (LIV-20261003-2120-M, 2026-10-03) — compte rendu
+
+Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC40-M.md` (levée). Tests seulement.
+
+- **MC40-M-1** : dans le bout à bout, le texte est cherché **sans exclusion** au point, sur B et sur C (attendu : `[]`,
+  sauf `['recording_share_contents']` sur B) ; l'exclusion de `items` et `events` ne reste que pour le titre (objet
+  réunion du noyau, limite MC32-M-7, R-48).
+- **MC40-M-2** : après la purge, le titre est aussi cherché sur B (hors `items` et `events`) : absent ; le texte, sans
+  exclusion : absent.
+- **MC36-M-2 et E3** : en attente de l'intégration de K `6835ace`, annoncée par la coordination.
+- **Vérifié** : bout à bout réussi ; `npm run verify` (21:23Z → 21:31Z, dossier temporaire court redirigé, retiré
+  ensuite) → **code 0** ; **2 664 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier
+  M` (21:31Z) : **0 bloquant**, 5 à examiner (UC partagés).
