@@ -679,7 +679,12 @@ describe('MC37 : dépôt', () => {
     await w.act('recordingShares.stop', { shareId: s1 });
     expect(w.stored()).toEqual([]);
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    const from = w.log.length;
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, sent: 1 });
+    // Dépôt **avant** l'envoi de la publication (le contenu est au point avant que l'opération y soit acceptée).
+    const cycleLog = w.log.slice(from);
+    expect(cycleLog.indexOf('PUT /v1/contents/' + KEY)).toBeGreaterThan(-1);
+    expect(cycleLog.indexOf('PUT /v1/contents/' + KEY)).toBeLessThan(cycleLog.indexOf('POST /v1/ops'));
     expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
     expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
   });
@@ -688,6 +693,20 @@ describe('MC37 : dépôt', () => {
     const w = await world();
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
     await w.a.call('sync.setToken', { token: w.tokens.lou });
+    const before = puts(w);
+    await w.a.call('sync.syncNow');
+    expect(puts(w)).toBe(before);
+    expect(w.stored()).toEqual([]);
+  });
+
+  it('KD-3 : ligne publiée d’un autre compte que le titulaire confirmé : jamais déposée', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    // Le poste est réinscrit sous Lou (titulaire confirmé : Lou) ; la ligne publiée de Camille reste.
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await w.a.call('access.selectAccount', { accountId: w.lou.id });
+    await w.a.call('sync.register', { confirm: true });
+    expect((await w.a.call('sync.node')).tokenAccountId).toBe(w.lou.id);
     const before = puts(w);
     await w.a.call('sync.syncNow');
     expect(puts(w)).toBe(before);
@@ -737,11 +756,18 @@ describe('MC37 : dépôt', () => {
     const other = new TextEncoder().encode('Second texte');
     CONTENTS.set(sha(other), other);
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, sha(other), other.length));
+    const third = new TextEncoder().encode('Troisième texte');
+    CONTENTS.set(sha(third), third);
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, sha(third), third.length));
     await w.a.call('sync.revokeAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT });
     const before = puts(w);
+    const requests = w.log.filter((l) => l.includes('/v1/contents/')).length;
     await w.a.call('sync.syncNow');
     expect(puts(w)).toBe(before);
+    // Premier `HEAD` refusé : aucune autre requête de contenu dans le cycle.
+    expect(w.log.filter((l) => l.includes('/v1/contents/')).length - requests).toBe(1);
     CONTENTS.delete(sha(other));
+    CONTENTS.delete(sha(third));
   });
 });
 
@@ -859,6 +885,12 @@ describe('MC37 : file et envois', () => {
     expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'active' });
     const journal = await w.a.call('sync.journal');
     expect(journal.contents!.outbox.map((o) => o.elementId).sort()).toEqual(['e1', 'e2']);
+    // Essai suivant sous un autre compte choisi : motif changé, dernier refus gardé à part (KF-8).
+    const firstRefusal = db.get<{ refusal: string }>("SELECT refusal FROM sync_outbox_attempts WHERE element_id = 'e1'")!.refusal;
+    await w.a.call('access.selectAccount', { accountId: w.lou.id });
+    await w.a.call('sync.syncNow');
+    expect(db.get("SELECT error, refusal FROM sync_outbox_attempts WHERE element_id = 'e1'")).toEqual({ error: expect.stringMatching(/autre compte/), refusal: firstRefusal });
+    await w.a.call('access.selectAccount', { accountId: w.camille.id });
     // Élément retiré par le module : suivi retiré aussi.
     db.run("DELETE FROM partages_outbox WHERE id = 'e1'");
     await w.a.call('sync.syncNow');
