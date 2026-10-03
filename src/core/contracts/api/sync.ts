@@ -74,6 +74,15 @@ export interface SyncTestResult {
   clockOffsetMs: number | null;
 }
 
+/** État d'une opération locale (`sync.operationState`, MC36-M-2). */
+export interface SyncOperationState {
+  id: string;
+  /** `refused` : refusée par le point (définitif) ; `applied` : acceptée ; autres : pas encore décidée au point. */
+  state: 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted' | 'unknown';
+  /** Dernier refus du point (code et message), ou `null`. */
+  refusal: { code: string; message: string } | null;
+}
+
 /** Nœud de ce poste et état d'inscription (A3L-3 ; lu par les autres modules par `ctx.app.call('sync.node')`). */
 export interface SyncNode {
   /**
@@ -301,6 +310,13 @@ export const syncParams = {
   /** Journal des opérations de ce poste (en attente, refusées, locales, interrompues) et opérations reçues en échec. */
   'sync.journal': z.strictObject({ limit: z.number().int().min(1).max(1000).optional() }).optional(),
   /**
+   * État d'une opération **locale** de ce poste par son identifiant (`session.callInfo().operationId` à l'origine),
+   * avec le **dernier refus** tenu par K hors de la file (revue MC36-M-2, `docs/CONTRACTS.md` §9.4 point 5 (c)) : un module
+   * cesse de tenir pour « en vigueur » une ligne dont l'opération locale a été refusée au point. `unknown` : identifiant
+   * absent du journal de ce poste (opération reçue du point, ou jamais captée ici). Lecture seule, jamais captée.
+   */
+  'sync.operationState': z.strictObject({ id: z.string().min(1).max(64) }),
+  /**
    * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
    * rendu une seule fois, à remettre au titulaire du compte.
    */
@@ -323,6 +339,7 @@ export interface SyncResults {
   'sync.join': { directory: string; workspaceId: string; seq: number; node: string };
   'sync.syncNow': SyncRunResult;
   'sync.journal': SyncJournal;
+  'sync.operationState': SyncOperationState;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
   'sync.movePoint': SyncStatus;

@@ -145,4 +145,22 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     expect(await svc.realignAsPoint('recordingShares.stop', { shareId: 'x' }, 'x')).toMatchObject({ ok: false, error: { code: 'FORBIDDEN', message: 'Réalignement réservé aux objets du noyau.' } });
     expect(seen.length).toBe(before);
   });
+
+  it('MC36-M-2 : `sync.operationState` rend l’état d’une opération locale et le dernier refus du point', async () => {
+    const w = await world();
+    const item = await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Base' });
+    await w.a.call('sync.syncNow');
+    await w.b.call('sync.syncNow');
+    await w.a.call('items.update', { id: item.id, rev: (await w.a.call('items.get', { id: item.id })).rev, title: 'Titre de A' });
+    await w.b.call('items.update', { id: item.id, rev: (await w.b.call('items.get', { id: item.id })).rev, title: 'Titre de B' });
+    const opOf = (x: BackendApp) => x.requireSession().db.get<{ id: string }>("SELECT id FROM sync_ops WHERE method = 'items.update' ORDER BY local_seq DESC LIMIT 1")!.id;
+    const [opA, opB] = [opOf(w.a), opOf(w.b)];
+    expect(await w.b.call('sync.operationState', { id: opB })).toEqual({ id: opB, state: 'pending', refusal: null });
+    await w.a.call('sync.syncNow');
+    await w.b.call('sync.syncNow');
+    expect(await w.a.call('sync.operationState', { id: opA })).toEqual({ id: opA, state: 'applied', refusal: null });
+    expect(await w.b.call('sync.operationState', { id: opB })).toEqual({ id: opB, state: 'refused', refusal: { code: 'CONFLICT', message: expect.any(String) } });
+    // Opération reçue du point (jamais locale ici) : inconnue.
+    expect(await w.b.call('sync.operationState', { id: opA })).toEqual({ id: opA, state: 'unknown', refusal: null });
+  });
 });
