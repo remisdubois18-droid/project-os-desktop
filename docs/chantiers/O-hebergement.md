@@ -341,6 +341,14 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 21:32Z (`date -u`) sur `0789d89` + O (`78bab54`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 664 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 22:16Z : **LIV-20261003-2220-O reçu** (MC41 : K `6835ace` intégré dans `73be456`). Fusion de `73be456`.
+  Traité (relance annoncée au MC40, MC40-S-2) : §6, message d'un certificat autosigné joint sans empreinte mis au texte
+  de K (« Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … ») au lieu de « Point injoignable » ;
+  assemblage cité `73be456`. Essai par l'API rejoué sur `73be456` (Linux, point construit par `build-point.mjs`,
+  certificat de `generer-certificat.sh`) : `sync.issueAccountToken` sans empreinte rend exactement ce message.
+  Vérifié à 22:26Z (`date -u`) sur `73be456` + O (`739bd5b`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 674 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
