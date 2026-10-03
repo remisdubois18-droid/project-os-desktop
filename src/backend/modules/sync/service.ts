@@ -9,7 +9,7 @@ import { request as httpRequest } from 'node:http';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
@@ -2029,6 +2029,22 @@ export class SyncService {
       .all<{ op_id: string; entity_id: string; local_ref: string | null; point_ref: string; detected_at: string }>('SELECT op_id, entity_id, local_ref, point_ref, detected_at FROM sync_divergences ORDER BY id')
       .map((d) => ({ opId: d.op_id, entityId: d.entity_id, localRef: d.local_ref, pointRef: d.point_ref, detectedAt: d.detected_at }));
     return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last) };
+  }
+
+  /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
+  operationState(id: string): SyncOperationState {
+    const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
+    if (!r) return { id, state: 'unknown', refusal: null };
+    let refusal: SyncOperationState['refusal'] = null;
+    if (r.state === 'refused' && r.error) {
+      try {
+        const e = JSON.parse(r.error) as { code?: unknown; message?: unknown };
+        refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
+      } catch {
+        refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+      }
+    } else if (r.state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+    return { id, state: r.state, refusal };
   }
 
   /** Jeton d'un compte émis par le point (jeton d'amorçage du premier administrateur, jamais conservé). */
