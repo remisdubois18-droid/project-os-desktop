@@ -486,3 +486,20 @@
   30 citations ; référence `0789d89`), relancé à 21:35Z après la reprise du texte ; `check-overlaps --chantier S`
   (21:35Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
   MC40-S-2 après K ; relecture finale avant la remise ; citations d'enregistrement après les suites de M.
+- 2026-10-03T22:15Z : **LIV-20261003-2220-S reçu** (commit `8c22544` intégré, K `6835ace` intégré dans `73be456`, revue
+  MC41 levée, lue en entier, suites comprises). Assemblage `73be456` fusionné ; aucun état UC changé. **Fait** :
+  MC40-S-2 — chapitre 13, encadré « Point à certificat autosigné » : message de K cité (« Certificat du point non
+  reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n'a été envoyé. … ») ; « l'adresse s'enregistre » réservé à **Point de
+  synchronisation**, rien n'est fait dans **Rejoindre une équipe** ; texte de `team-setup-05` aligné sur la capture
+  refaite (message de K pour l'essai sans empreinte). MC41-S-1 — texte et légende de `team-setup-04` alignés sur la
+  capture refaite (Bob a choisi son compte dans **Membres et rôles** ; notifications : jeton révoqué refusé juste avant,
+  HTTP 403, puis coffre, puis « Compte courant : Bob »). Captures `team-setup-04` et `-05` refaites sur l'assemblage et
+  relues. MC41-S-3 (facultatif) — ancres : liens, emphase et `#` fermants retirés du titre avant le calcul, tabulation
+  retirée, ancre mal encodée signalée sans arrêter le contrôle (essai `%E0` détecté puis annulé) ; doublons qui heurtent
+  un titre déjà suffixé et entités HTML non traités (limite gardée, aucun cas dans le guide). Référence des états
+  passée à `73be456`. **Vérifié (22:28Z)** : `npm run verify` code 0 (2674 tests, 34 ignorés ; 97 e2e ; `HOME`,
+  `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (108,
+  2,90 Mio, sous 3 Mio) ; `verifier-guide.mjs` OK (42 états ; 30 citations ; référence `73be456`), relancé à 22:28Z
+  après l'alignement des textes ; `check-overlaps --chantier S` (22:28Z) : 0 bloquant, « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ; citations
+  d'enregistrement après les suites de M.
