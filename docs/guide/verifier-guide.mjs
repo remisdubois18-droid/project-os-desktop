@@ -37,7 +37,12 @@ function ancres(fichier) {
     if (ligne.startsWith('```')) code = !code;
     const t = !code && /^#{1,6}\s+(.*)$/.exec(ligne);
     if (!t) continue;
-    const base = t[1].trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
+    // Texte du titre tel que GitHub le rend : sans « # » fermants, liens réduits à leur texte, sans emphase (MC41-S-3).
+    const rendu = t[1]
+      .replace(/\s+#+\s*$/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__|\*|_|`)(.+?)\1/g, '$2');
+    const base = rendu.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
     const n = vus.get(base) ?? 0;
     vus.set(base, n + 1);
     ids.add(n ? `${base}-${n}` : base);
@@ -51,8 +56,14 @@ for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
     const [cible, ancre] = m[1].split('#');
     if (/^[a-z]+:/i.test(m[1])) continue;
     const chemin = cible ? resolve(guide, cible) : join(guide, nom);
-    if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md') && !ancres(chemin).has(decodeURIComponent(ancre))) {
-      erreurs.push(`${nom} : ancre introuvable « ${m[1]} »`);
+    if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md')) {
+      let lue = null;
+      try {
+        lue = decodeURIComponent(ancre);
+      } catch {
+        erreurs.push(`${nom} : ancre mal encodée « ${m[1]} »`);
+      }
+      if (lue !== null && !ancres(chemin).has(lue)) erreurs.push(`${nom} : ancre introuvable « ${m[1]} »`);
     }
     if (!cible) continue;
     if (!existsSync(chemin)) erreurs.push(`${nom} : lien introuvable « ${m[1]} »`);

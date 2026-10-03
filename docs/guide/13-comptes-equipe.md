@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0789d89`) |
+| Fonction | État (source : `STATUS.md`, commit `73be456`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -80,8 +80,10 @@ démarrage de l’application.
 > non vérifié ») : [Rejoindre une équipe](#mettre-en-place-léquipe), [Point de synchronisation](#point-de-synchronisation)
 > et [Point déménagé](#point-déménagé-à-une-nouvelle-adresse--windows-non-vérifié).
 >
-> Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : l’adresse s’enregistre, mais tout
-> échange échoue (« Point injoignable »).
+> Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : le message dit « Certificat du point
+> non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom.
+> Rien n’a été envoyé. … ». Dans **Rejoindre une équipe**, rien n’est fait ; dans **Point de synchronisation**,
+> l’adresse s’enregistre, mais les échanges avec le point sont refusés de la même façon.
 
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
@@ -115,8 +117,8 @@ est **Rejoindre l’équipe**.
 Dans le parcours e2e (`team-setup.spec.ts`, point local en HTTPS à certificat autosigné), une empreinte illisible est
 refusée, la jonction sans empreinte puis avec une mauvaise empreinte échoue, et avec la bonne empreinte l’espace
 d’équipe est téléchargé et ouvert. Sur la
-capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Point
-injoignable » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
+capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Certificat
+du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n’a été envoyé. … » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
 poste… ») et celle du coffre du poste, indisponible. Le poste n’est pas inscrit : la synchronisation après la
 jonction **n’est pas prouvée**. Windows non vérifié.
 
@@ -124,10 +126,12 @@ jonction **n’est pas prouvée**. Windows non vérifié.
 
 Avec un jeton valide, l’espace d’équipe est téléchargé depuis le point, restauré et ouvert. Dans l’environnement de
 test, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
-l’application le dit (notifications « Rejoindre une équipe »). Aucun compte n’étant choisi sur ce poste, les
-opérations sont refusées tant que vous n’avez pas choisi votre compte dans **Membres et rôles**.
+l’application le dit. Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
+compte dans **Membres et rôles**. Sur la capture, Bob a choisi son compte dans **Membres et rôles** ; les
+notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse de fournir son état (HTTP 403) »),
+celle du coffre indisponible, puis « Compte courant : Bob ».
 
-![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre](images/team-setup-04-rejoint-depuis-accueil.webp)
+![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre, compte Bob choisi](images/team-setup-04-rejoint-depuis-accueil.webp)
 
 ### Point de synchronisation
 
