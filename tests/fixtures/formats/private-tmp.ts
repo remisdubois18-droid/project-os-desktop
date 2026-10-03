@@ -35,10 +35,11 @@ export function redirectTmp(dir: string): () => void {
 export async function withPrivateTmp<T>(parent: string, fn: (tmp: string) => Promise<T>): Promise<{ result: T; tmp: string; created: string[] }> {
   const tmp = mkdtempSync(join(parent, 'tmp-prive-'));
   const created = new Set<string>();
+  // Garde d'abord (MC38-L-3) : si la redirection échoue, aucun observateur n'est laissé ouvert.
+  const restore = redirectTmp(tmp);
   const watcher = watch(tmp, (_event, name) => {
     if (name) created.add(String(name));
   });
-  const restore = redirectTmp(tmp);
   try {
     const result = await fn(tmp);
     // Attend les évènements du système de fichiers avec une échéance (2 s) plutôt qu'un délai fixe : sous macOS, FSEvents

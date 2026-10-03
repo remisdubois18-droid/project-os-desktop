@@ -53,6 +53,22 @@ describe('libellés d’historique (MC18-R-3)', () => {
     expect(actionLabel(event('meetings.agenda_added'))).toBe('réunion');
   });
 
+  it('partage des transcriptions : libellés propres au genre d’élément, sans changer le sens des mêmes actions ailleurs (M-17)', () => {
+    const ev = (entityKind: string, action: string) => ({ entityKind, action }) as HistoryEvent;
+    expect(journalActionText('accepted', 'recording_share_grant')).toBe('Demande de partage acceptée');
+    expect(actionLabel(ev('recording_share_grant', 'accepted'))).toBe('demande de partage acceptée');
+    expect(journalActionText('accepted', 'proposal')).toBe('Proposition acceptée');
+    expect(actionLabel(ev('proposal', 'accepted'))).toBe('proposition acceptée');
+    expect(journalActionText('set', 'recording_share_authorization')).toBe('Autorisation de partage réglée');
+    expect(journalActionText('refused', 'recording_share_grant')).toBe('Demande refusée');
+    expect(journalActionText('purged', 'recording_share')).toBe('Partage supprimé partout');
+    expect(journalActionText('consent_withdrawn', 'recording_share')).toBe('Partage arrêté (accord retiré)');
+    expect(journalActionText('retired', 'recording_share')).toBe('Copie échue retirée');
+    expect(journalActionText('gap')).toBe('Écart avec le point');
+    expect(actionLabel(ev('recording_share_gap', 'updated'))).toBe('écart avec le point');
+    expect(actionLabel(ev('item', 'updated'))).toBe('modification');
+  });
+
   it('aides d’écriture : celles qui transmettent l’action telle quelle sont lues, celles qui la préfixent non', () => {
     const helpers = Object.entries(sources).filter(([, t]) => RAW_HELPER.test(t)).map(([f]) => f.replace(/^.*src\/backend\//, ''));
     expect(helpers).toEqual(expect.arrayContaining(['modules/connectors/mail-service.ts', 'modules/providers/service.ts']));
