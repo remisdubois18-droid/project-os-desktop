@@ -734,6 +734,39 @@ describe('MC37 : dépôt', () => {
     expect(w.log.filter((l) => l.includes('/v1/contents/')).length).toBe(before);
   });
 
+  it('MC38-K37-1 : publication refusée d’un texte dont un partage arrêté désigne le couple : contenu déposé retiré quand même (compte des références)', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    await w.act('recordingShares.stop', { shareId: s1 });
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    const from = w.log.length;
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    // Déposé avant l'envoi (publication pas encore acceptée, E1b), puis retiré au refus : la ligne arrêtée ne le garde pas.
+    expect(w.log.slice(from)).toContain('PUT /v1/contents/' + KEY);
+    expect(w.stored()).toEqual([]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(410);
+  });
+
+  it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
+  it('MC38-K37-2 : publication renvoyée (accusé perdu, doublon) : aucun contrôle immédiat de plus', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    // Accusé perdu : l'opération redevient « à envoyer » ; le point répond par un doublon de l'opération appliquée.
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', point_seq = NULL WHERE method = 'recordingShares.publish'");
+    const from = w.log.length;
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    // Un seul `HEAD` (contrôle d'une publication en attente, avant l'envoi) ; le doublon n'en déclenche pas un second.
+    expect(w.log.slice(from).filter((l) => l === 'HEAD /v1/contents/' + KEY)).toHaveLength(1);
+  });
+
   it('KD-3 : ligne publiée d’un autre compte que le titulaire confirmé : jamais déposée', async () => {
     const w = await world();
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));

@@ -119,8 +119,3 @@ export function publishKeys(modules: readonly BackendModule[], method: string, p
     .filter((v): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v))
     .map((sha256) => ({ sha256, projectId: p.projectId as string }));
 }
-
-/** Vrai si une ligne de partage (tout état) désigne le couple. */
-export function designatedByShare(db: Db, modules: readonly BackendModule[], key: ContentKey): boolean {
-  return sharedProjectsOf(db, modules, key.sha256).includes(key.projectId);
-}

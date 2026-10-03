@@ -185,6 +185,11 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     expect((await w.a.call('sync.status')).point!.certificateSha256).toBe(c1.sha);
     // Une empreinte sur une adresse sans HTTPS est refusée.
     await expect(w.a.call('sync.configure', { url: 'http://127.0.0.1:9', profile: 'poste', certificateSha256: c1.sha })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Empreinte retirée, jeton présent : l'essai de connexion dit « certificat non reconnu », sans requête (MC38-P-4).
+    await w.a.call('sync.configure', { url: point.url, profile: 'serveur-local', certificateSha256: null });
+    const seen = point.seen.requests;
+    expect(await w.a.call('sync.test')).toMatchObject({ ok: false, message: expect.stringMatching(/Certificat du point non reconnu \(DEPTH_ZERO_SELF_SIGNED_CERT\).*Empreinte du certificat du point/) });
+    expect(point.seen.requests).toBe(seen);
   });
 
   it('saisie normalisée (sortie d’OpenSSL), refus au message exact ; retrait sans oublier l’adresse ; empreinte héritée vers http (MC35-K-E5, E8)', async () => {
