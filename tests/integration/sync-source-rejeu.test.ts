@@ -159,7 +159,10 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     await w.a.call('sync.syncNow');
     await w.b.call('sync.syncNow');
     expect(await w.a.call('sync.operationState', { id: opA })).toEqual({ id: opA, state: 'applied', refusal: null });
-    expect(await w.b.call('sync.operationState', { id: opB })).toEqual({ id: opB, state: 'refused', refusal: { code: 'CONFLICT', message: expect.any(String) } });
+    // Dernier refus : celui que le point a rendu, tel que le journal de ce poste le présente.
+    const refusal = (await w.b.call('sync.journal')).entries.find((e) => e.id === opB)!.error!;
+    expect(refusal.message).not.toBe('Refusée par le point.');
+    expect(await w.b.call('sync.operationState', { id: opB })).toEqual({ id: opB, state: 'refused', refusal: { code: refusal.code, message: refusal.message } });
     // Opération reçue du point (jamais locale ici) : inconnue.
     expect(await w.b.call('sync.operationState', { id: opA })).toEqual({ id: opA, state: 'unknown', refusal: null });
   });
