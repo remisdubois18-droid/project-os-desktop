@@ -335,6 +335,12 @@ Format du protocole `docs/coordination/README.md`.
   `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 662 réussis,
   34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun
   chevauchement trouvé ».
+- 2026-10-03 21:22Z : **LIV-20261003-2120-O reçu** (MC40 : intégré dans `0789d89`, levée ; aucune relance immédiate). Fusion
+  de l'assemblage. En attente : à l'intégration annoncée de K `6835ace`, mettre le §6 au nouveau message « Certificat du
+  point non reconnu (…) » (MC40-S-2) à la place de « Point injoignable ».
+  Vérifié à 21:32Z (`date -u`) sur `0789d89` + O (`78bab54`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 664 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
