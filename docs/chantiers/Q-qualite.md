@@ -509,3 +509,28 @@
     Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 621 tests unitaires et d'intégration réussis, 34 ignorés ;
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule à 17:56Z : `255e0d99`, déjà fusionnée.
+- 2026-10-03T19:35Z : **LIV-20261003-1935-Q reçu** (revue MC38-Q : levée ; MC38-Q-1 à Q-4 informations ; balayage à rejouer). Assemblage `aacc2244` fusionné.
+- 2026-10-03T19:49Z : passage 27 (compte rendu écrit à cette heure) :
+  - **MC38-Q-1, limite reprise et retirée** : la limite écrite au passage 26 (« la mutation donne aussi 0 processus »)
+    était fausse et venait de ma méthode de relevé (processus repérés par `PROJECT_OS_USER_DATA` dans leur environnement :
+    le relevé a même donné 0 processus au moment de l'échec dans un essai, donc rien à suivre). Relevés désormais par
+    numéro, comme descendants du processus de test : l'essai discrimine.
+  - **MC38-Q-2** : garde versionnée `tests/qualite/demarrage-manque.spec.ts` (hors `verify`, sans trousseau) :
+    `connectOverCDP` remplacé à l'exécution par un échec (sans modifier `aides.ts`), descendants relevés par numéro au
+    moment de l'échec, puis : erreur propagée, processus principal arrêté avant le retour, tous sortis en 5 s au plus.
+    Sur `aacc2244` : 3 passages, « 1 passed » chacun (4, 5, 4 processus relevés). Mutation (`await arreter()` retiré du
+    chemin d'échec, remis ensuite) : 2 passages, « 1 failed » chacun, 3 processus survivants ; aucun Electron, démon ni
+    `/tmp/pos-q-*` restant après les essais.
+  - **MC38-Q-4** : `arreter()` envoie SIGKILL de secours si le processus n'est pas sorti 10 s après SIGTERM.
+  - **MC38-Q-3 et balayage** : rejoué sur `aacc2244` (suite Q complète, 19:37Z à 19:39Z) : compte sans attribution 276
+    refusées, 11 non sondées, aucun suspect, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées,
+    47 exécutées, 31 autres, 11 non sondées, aucune fuite ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) » ;
+    aucune `UNSUPPORTED`. `sync.operationState` est « toujours permise » : écartée du balayage par conception, examinée à
+    la lecture de son texte de catalogue (aucun contenu ni paramètre).
+  - Suite Q complète avec trousseau : « 32 passed (2.2m) » (nouvelle garde comprise), dont 1 échec attendu (QA-04),
+    sortie 0.
+  - Avant poussée (19:39Z à 19:49Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `aacc2244` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 661 tests unitaires et d'intégration réussis, 34 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 19:49Z : `5db53ba0` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
