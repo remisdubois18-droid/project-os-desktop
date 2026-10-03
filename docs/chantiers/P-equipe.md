@@ -167,6 +167,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
    réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
    `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
+11. **Épinglage** (O-3, MC36-P-1) : champ facultatif « Empreinte du certificat du point » dans « Rejoindre une équipe »,
+   normalisé par `normalizeCertificateSha256` et refusé avec `CERTIFICATE_SHA256_INVALID_MESSAGE` (`src/core/sync/fingerprint.ts`,
+   K, importés) ; transmis à `sync.join` (`certificateSha256`). Champ propre à P (le `CertificateField` de K est dans
+   `features/sync`, non importable par les frontières) : réemploi possible si K et la coordination le déplacent vers un
+   emplacement partagé (choix réversible, à revoir).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -445,3 +450,18 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `npm run check` terminé à 17:29Z : vert (2 585 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:35Z :
   97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:35Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`,
   `npm_config_cache` redirigés). **Reste** : épinglage (après la fonction de K) ; recette Windows.
+- 2026-10-03T17:40Z : **LIV-20261003-1739-P reçu** (lu à 17:40Z ; déclencheur à 17:40:33Z) ; assemblage `0cc98c45` fusionné.
+  **Fait** : MC36-P-1 — champ « Empreinte du certificat du point (facultatif) » dans « Rejoindre une équipe » (accueil et
+  section), fonction et message de K importés (ADR-P1 point 11) ; parcours e2e : point HTTPS à certificat autosigné
+  (produit par `deploy/point/generer-certificat.sh`, même état initial), jeton de Bob émis par ce point ; empreinte
+  illisible → message exact du contrat, aucun appel ; sans empreinte → refus (certificat autosigné), accueil gardé ;
+  bonne empreinte sous la forme d'OpenSSL (« AB:CD:… », majuscules) → espace « Équipe » ouvert, jonction finie
+  (`sync.node` : `registered` ou `unavailable` selon le coffre). MC36-P-2 — fenêtre du rôle sans « écriture » ni
+  « administration », et, dans la branche « coffre disponible », une écriture (`projects.create`) refusée à Bob
+  (`FORBIDDEN`). MC36-P-3 — tête de K lue après `git fetch --all --prune` : `b182f61f` (17:53Z) ; la référence
+  `f8b627da` de l'entrée du 2026-10-02 était une référence locale périmée (fetch non fait), la conclusion d'alors
+  restait vraie.
+  **Vérifié** : mutation « empreinte non transmise à `sync.join` » détectée (jonction HTTPS en échec), fichier restauré ;
+  parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ; `npm run check` terminé à
+  17:48Z : vert (2 621 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:53Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 17:53Z : 0 bloquant. **Reste** : recette Windows.
