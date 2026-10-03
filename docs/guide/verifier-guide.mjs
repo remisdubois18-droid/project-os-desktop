@@ -1,6 +1,7 @@
 // Contrôle du guide utilisateur (chantier S) : liens relatifs et images.
 // Usage : node docs/guide/verifier-guide.mjs
-// - chaque lien ou image relatif d'un fichier .md de docs/guide existe ;
+// - chaque lien ou image relatif d'un fichier .md de docs/guide existe, et son ancre (#…) désigne un titre du fichier
+//   visé (MC40-S-4) ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
 // - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
@@ -26,12 +27,34 @@ const ecrans = join(racine, 'test-results', 'screens');
 const erreurs = [];
 const citees = new Set();
 
+// Identifiants des titres d'un fichier .md, selon la règle de GitHub (minuscules ; ni ponctuation ni symboles ; espaces en
+// tirets ; « -1 », « -2 » pour les doublons) : sert au contrôle des ancres des liens internes (MC40-S-4).
+function ancres(fichier) {
+  const vus = new Map();
+  const ids = new Set();
+  let code = false;
+  for (const ligne of readFileSync(fichier, 'utf8').split('\n')) {
+    if (ligne.startsWith('```')) code = !code;
+    const t = !code && /^#{1,6}\s+(.*)$/.exec(ligne);
+    if (!t) continue;
+    const base = t[1].trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
+    const n = vus.get(base) ?? 0;
+    vus.set(base, n + 1);
+    ids.add(n ? `${base}-${n}` : base);
+  }
+  return ids;
+}
+
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
   const texte = readFileSync(join(guide, nom), 'utf8');
   for (const m of texte.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
-    const cible = m[1].split('#')[0];
-    if (!cible || /^[a-z]+:/i.test(cible)) continue;
-    const chemin = resolve(guide, cible);
+    const [cible, ancre] = m[1].split('#');
+    if (/^[a-z]+:/i.test(m[1])) continue;
+    const chemin = cible ? resolve(guide, cible) : join(guide, nom);
+    if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md') && !ancres(chemin).has(decodeURIComponent(ancre))) {
+      erreurs.push(`${nom} : ancre introuvable « ${m[1]} »`);
+    }
+    if (!cible) continue;
     if (!existsSync(chemin)) erreurs.push(`${nom} : lien introuvable « ${m[1]} »`);
     if (cible.startsWith('images/') && !cible.endsWith('/')) {
       citees.add(cible.slice('images/'.length));
