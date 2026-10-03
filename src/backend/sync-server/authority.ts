@@ -216,6 +216,12 @@ export class PointAuthority implements SyncAuthority {
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
         const seen = this.logRow(op.id);
         if (seen) {
+          // Réponse d'un refus perdue puis renvoi (revue MC40-K-1) : contenu redéposé avant le renvoi, retiré de même,
+          // d'après l'opération gardée au journal du point (jamais d'après les paramètres renvoyés).
+          if (seen.status === 'refused') {
+            const original = this.loggedOp(op.id);
+            if (original) this.removeRefusedPublication(original.method, original.params);
+          }
           results.push({
             id: op.id,
             status: 'duplicate',
@@ -306,14 +312,7 @@ export class PointAuthority implements SyncAuthority {
           );
           row = this.logRow(op.id)!;
         }
-        // Publication refusée (revue MC38-K37-1, choix R-42) : son contenu, déposé avant l'envoi, est retiré si aucune
-        // ligne `active` ni aucun fichier géré ne le référence (compte des références, §9.1 point 3) ; une ligne arrêtée du
-        // même couple ne le garde pas.
-        if (row.status === 'refused') {
-          for (const key of publishKeys(this.app.modules, op.method, op.params)) {
-            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);
-          }
-        }
+        if (row.status === 'refused') this.removeRefusedPublication(op.method, op.params);
         // Arrêt ou purge d'un partage appliqué (§9.1 point 3) : contenu retiré du point si plus rien ne le désigne.
         if (row.status === 'applied') {
           const key = shareKeyOfStopOrPurge(this.db, this.app.modules, op.method, params);
@@ -529,6 +528,27 @@ export class PointAuthority implements SyncAuthority {
       }
     }
     return { refused: { code, message: `Refusée : l’opération « ${first.method} » de ce poste dont elle dépend a été refusée au point (${cause}).` }, conflict: null };
+  }
+
+  /**
+   * Publication refusée (revue MC38-K37-1, choix R-42) : son contenu, déposé avant l'envoi, est retiré si aucune ligne
+   * `active` ni aucun fichier géré ne le référence (compte des références, §9.1 point 3). Sans effet pour une autre méthode.
+   */
+  private removeRefusedPublication(method: string, params: unknown): void {
+    for (const key of publishKeys(this.app.modules, method, params)) {
+      if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);
+    }
+  }
+
+  /** Méthode et paramètres d'une opération gardée au journal du point (`null` si illisible). */
+  private loggedOp(id: string): { method: string; params: unknown } | null {
+    const r = this.db.get<{ op: string | null }>('SELECT op FROM sync_authority_log WHERE id = ?', id);
+    try {
+      const v = JSON.parse(r?.op ?? 'null') as { method?: unknown; params?: unknown } | null;
+      return v && typeof v.method === 'string' ? { method: v.method, params: v.params } : null;
+    } catch {
+      return null;
+    }
   }
 
   private logRow(id: string) {
