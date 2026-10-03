@@ -317,6 +317,13 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 17:53Z (`date -u`) sur `0cc98c4` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
   `npm_config_cache` redirigés : `npm run verify` **vert** (249 fichiers, 2 621 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-03 19:37Z : **LIV-20261003-1935-O reçu** (MC38 : intégré dans `aacc224`, levée sous réserves). Fusion de
+  `5db53ba` (assemblage `aacc224` et livraisons). Traités : MC38-O-1 (tableau d'état, §6 et en-tête de
+  `generer-certificat.sh` à l'état de P `9302753` : champ « Empreinte du certificat du point » aussi dans « Rejoindre
+  une équipe » ; assemblage cité `aacc224` ; facultatif fait : message du script et aide du champ « Certificat (PEM) »
+  citent l'assistant « Rejoindre une équipe » pour un poste qui rejoint), MC38-O-2 (le test compare toute la sortie du
+  script, ligne à ligne, et le nombre de lignes ; mutations rejouées : ligne contraire ajoutée avant, préfixe contraire,
+  ligne ajoutée après → **détectées**, 1 failed chacune). MC38-O-3 : information. Libellés des boutons inchangés.
 
 ## Compte rendu (mission de la vague 7)
 
