@@ -465,3 +465,15 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ; `npm run check` terminé à
   17:48Z : vert (2 621 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:53Z : 97 réussis, 1 ignoré ;
   `check-overlaps --chantier P` à 17:53Z : 0 bloquant. **Reste** : recette Windows.
+- 2026-10-03T19:46Z : **LIV-20261003-1935-P reçu** (lu à 19:35Z ; déclencheur à 19:35:12Z) ; assemblage `aacc2244` fusionné.
+  **Fait** : MC38-P-1 — parcours HTTPS : empreinte bien formée mais différente (dernier caractère changé) → bandeau du
+  refus d'épinglage (« … n'a pas l'empreinte épinglée sur ce poste … Rien n'a été envoyé (ni jeton ni donnée). »), sans
+  refus de format, accueil gardé ; MC38-P-3 — étape « sans empreinte » : aucune alerte « Paramètres refusés », bandeau
+  « Point injoignable » (refus du transport), accueil gardé ; MC38-P-2 — (a) permissions du rôle « Observateur » lues par
+  `access.roles` : exactement `[{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }]` ; (b, c) dans
+  les deux branches (avec ou sans coffre), Bob choisit son compte puis `projects.create` est refusé avec `FORBIDDEN` et le
+  message « le compte « Bob » n'a pas la permission » (pas « aucun compte choisi »). MC38-P-4 : à K.
+  **Vérifié** : mutation de la revue MP4 (`preset:valideur` sous le nom « Observateur ») détectée par la vérification
+  d'API, fichier restauré ; parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ;
+  `npm run check` terminé à 19:40Z : vert (2 661 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 19:45Z :
+  97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 19:45Z : 0 bloquant. **Reste** : recette Windows.
