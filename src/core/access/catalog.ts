@@ -505,6 +505,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   ),
   // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
   // l'objet visé à chaque écriture).
+  'sync.operationState': always(
+    'Lire l’état d’une opération de ce poste',
+    'sync',
+    'État et dernier refus d’une opération locale de ce poste, par son identifiant (revue MC36-M-2) ; aucun contenu ni paramètre, aucune donnée d’un projet.',
+  ),
   'sync.conflicts': always(
     'Lire ses conflits de synchronisation',
     'sync',
