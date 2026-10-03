@@ -82,11 +82,14 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // Arrêt du processus lancé ici, par son numéro : SIGTERM, puis SIGKILL de secours après 10 s (MC38-Q-4).
   const arreter = async () => {
     if (proc.exitCode !== null || proc.signalCode !== null) return;
     const fin = new Promise((r) => proc.once('exit', r));
     proc.kill();
+    const secours = setTimeout(() => proc.kill('SIGKILL'), 10_000);
     await fin;
+    clearTimeout(secours);
   };
   // Démarrage manqué (délai, arrêt, échec de `connectOverCDP` ou de la page) : Electron est arrêté et attendu avant de
   // propager l'erreur (MC36-P-5), sinon le processus lancé ici survivrait au test.
