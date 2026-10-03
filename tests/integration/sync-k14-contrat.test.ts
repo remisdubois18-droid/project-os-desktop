@@ -167,6 +167,8 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     await a.call('sync.setToken', { token: louToken });
     svc.confirmHolder(camille.id, rotated);
     expect(await holder()).toBeNull();
+    // Suspension gardée et secret du nœud inchangé (aucune empreinte de l'ancien jeton écrite).
+    expect(a.requireSession().db.get("SELECT 1 AS x FROM sync_state WHERE key = 'token_holder_unconfirmed'")).toBeTruthy();
     await a.call('sync.setToken', { token: rotated });
     svc.confirmHolder(camille.id, rotated);
     expect(await holder()).toBe(camille.id);
