@@ -301,6 +301,8 @@ export class SyncService {
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
+  /** Sondage d'un nœud ancien sans `token_account` déjà fait depuis l'ouverture (revue MC38-K37-6). */
+  private legacyProbed = false;
 
   private get nodeKey(): string {
     return `sync/node-${this.s.info.id}-${this.copyId()}`;
@@ -665,7 +667,9 @@ export class SyncService {
    * compte du jeton employé (`GET /v1/ops`) ; la suspension n'est levée que si ce compte est **celui de l'inscription**
    * du nœud (rotation du jeton d'un même compte) et si le jeton employé est encore le jeton actuel du coffre. Le
    * titulaire est alors réécrit dans le secret du nœud existant (`{ accountId, tokenSha }`, coffre du poste seulement).
-   * Autre compte, ancien secret de nœud sans titulaire, coffre illisible : rien n'est levé (réinscription nécessaire).
+   * Ancien secret de nœud sans titulaire (`{ node, since }`, revue MC37-KF-1) : titulaire écrit si le compte rendu est
+   * celui de l'inscription lu dans `token_account` (revue MC38-K37-6). Autre compte, `token_account` absent, coffre
+   * illisible : rien n'est levé (réinscription nécessaire).
    */
   private confirmHolder(accountId: string, token: string): void {
     const p = this.point();
@@ -729,6 +733,7 @@ export class SyncService {
     } catch (e) {
       // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
       if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) return { ok: false, message: untrustedCertificateMessage(e.code), protocol: null, clockOffsetMs: null };
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
     }
@@ -1139,7 +1144,10 @@ export class SyncService {
     let sender = this.sendingHolder();
     // Nœud à l'ancien format (`{ node, since }`, revue MC37-KF-1) : le point est aussi interrogé, et le titulaire écrit
     // avec le nœud s'il est le compte de l'inscription.
-    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || node.legacyNode)) {
+    // Sans `token_account`, un nœud ancien ne peut pas être confirmé : un seul sondage par ouverture (revue MC38-K37-6).
+    const legacyProbe = node.legacyNode && (this.stateGet('token_account') !== null || !this.legacyProbed);
+    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || legacyProbe)) {
+      if (node.legacyNode) this.legacyProbed = true;
       try {
         const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
         if (probe.status === 200) {
@@ -1213,13 +1221,17 @@ export class SyncService {
       // Contenus publiés déposés **avant** l'envoi (§9.1 point 9, K-14), sous le titulaire du coffre seulement (MC37-KD-3) :
       // une publication dont le contenu n'est pas au point attend, avec les opérations suivantes (ordre gardé) ; un refus
       // définitif ne retient rien (la publication part, le point décide, MC37-KD-2).
-      const unsent = new Set(
-        this.s.db
-          .all<{ created_ids: string; method: string }>(`SELECT created_ids, method FROM sync_ops WHERE state <> 'applied'`)
-          .filter((r) => publishMethods.has(r.method))
-          .flatMap((r) => JSON.parse(r.created_ids) as string[]),
-      );
-      if (flows) await flows.deposit(cycle, { holder: sender, unsent });
+      // Publications en attente d'envoi (seules « non acceptées », revue MC38-K37-1) ; publications refusées par le point :
+      // plus aucun dépôt (MC38-K37-3).
+      const publications = (state: 'pending' | 'refused') =>
+        new Set(
+          this.s.db
+            .all<{ created_ids: string; method: string }>(`SELECT created_ids, method FROM sync_ops WHERE state = ?`, state)
+            .filter((r) => publishMethods.has(r.method))
+            .flatMap((r) => JSON.parse(r.created_ids) as string[]),
+        );
+      const unsent = publications('pending');
+      if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -1274,7 +1286,9 @@ export class SyncService {
               this.s.db.run(`UPDATE sync_ops SET error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: r.code, message: r.message }), now, r.id);
             } else if (r.status === 'applied' || (r.status === 'duplicate' && r.original === 'applied')) {
               sent += 1;
-              if (publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
+              // Contrôle immédiat seulement pour une publication acceptée par cet envoi, jamais pour un doublon (accusé
+              // perdu : le partage peut déjà être retiré ailleurs, revue MC38-K37-2).
+              if (r.status === 'applied' && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               if (r.seq !== null) {
                 this.s.db.run(
@@ -1398,6 +1412,12 @@ export class SyncService {
       executed = await this.runOutbox();
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
+      // Jeton refusé par le point (revue MC38-K37-5) : copies reçues masquées sur ce poste (décision locale, sans réseau),
+      // jusqu'à une synchronisation sous un jeton valable.
+      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
+        const masked = this.contentFlows(token)?.maskHeld() ?? 0;
+        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+      }
       return { ok: false, message, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
     }
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
@@ -1405,7 +1425,7 @@ export class SyncService {
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
     if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
     if (awaitingContent) parts.push(`${awaitingContent} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
-    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal, publication envoyée au point qui décide`);
+    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
     if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
     if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
@@ -2095,6 +2115,15 @@ export class SyncService {
     return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last), contents: { deposits, outbox } };
   }
 
+  /** Opération locale qui a créé une entité (`sync.operationState { createdId }`, revue MC38-M-2). */
+  operationStateByCreated(createdId: string): SyncOperationState {
+    const r = this.s.db.get<{ id: string }>(
+      'SELECT id FROM sync_ops WHERE EXISTS (SELECT 1 FROM json_each(sync_ops.created_ids) WHERE value = ?) ORDER BY local_seq DESC LIMIT 1',
+      createdId,
+    );
+    return r ? this.operationState(r.id) : { id: createdId, state: 'unknown', refusal: null };
+  }
+
   /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
   operationState(id: string): SyncOperationState {
     const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
@@ -2203,9 +2232,18 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 }
 
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
+/** Causes TLS d'un certificat refusé par la validation habituelle (revue MC38-P-4, MC36-KE-6). */
+const UNTRUSTED_CERT_CODES = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID']);
+
+/** Message d'un certificat du point non reconnu (aucun envoi : la connexion a été refusée avant toute requête). */
+export function untrustedCertificateMessage(code: string): string {
+  return `Certificat du point non reconnu (${code}) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé. Si l’administrateur du point vous a donné l’empreinte de son certificat, saisissez-la dans « Empreinte du certificat du point ».`;
+}
+
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
   if (!(e instanceof TransportError)) return 'Point injoignable : erreur de connexion.';
   if (isPinMismatch(e)) return PIN_MISMATCH_MESSAGE;
+  if (e.code && UNTRUSTED_CERT_CODES.has(e.code)) return untrustedCertificateMessage(e.code);
   const detail = scrubSecrets(e.message, secrets);
   if (e.kind === 'timeout') return `Le point n’a pas répondu à temps : ${detail}`;
   if (e.kind === 'too_large') return `Réponse du point trop volumineuse pour ce poste : ${detail}`;

@@ -4881,3 +4881,377 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-03T19:35Z — LIV-20261003-1935-K reçu (lu à 19:35Z ; MC38 : travail jusqu'à `506f914` intégré dans `aacc224`, `sync.0010` figée, deux revues levées sous réserves ; relance K36-1, K37-1, K37-5, `sync.operationState` par identifiant créé, P-4, mineurs, puis C5 ; assemblage fusionné)
+
+### 2026-10-03T20:05Z — Compte rendu MC38 (LIV-20261003-1935-K) : K36-1, K37-1, K37-5, `sync.operationState` par identifiant créé, P-4, mineurs ; mutations 16/16
+
+**UC** : UC-42 (point, partage des transcriptions, épinglage). **Branche** : `claude/chantier-k-collaboration`.
+Assemblage `5db53ba` fusionné (`d947bc1`, livraisons seulement).
+
+**Fait** (décisions de la livraison appliquées ; choix réversibles R-42 signalés) :
+- **MC38-K36-1** : au point, `GET`/`HEAD` d'un contenu : projets candidats, puis décision de lecture (aucun projet
+  lisible → `404 unknown_content`), **puis** seulement `400 project_required` ; un non-lecteur reçoit la même réponse
+  que pour une empreinte inconnue. Test « Zoé sans projet ».
+- **MC38-K37-1** (choix R-42 de la coordination) : quand le point refuse une publication (`publishKeys` : `projectId` et
+  chaque empreinte de premier niveau des paramètres d'une méthode `publish` déclarée), il retire le contenu déposé
+  avant l'envoi si **aucune ligne `active` ni aucun fichier géré** ne le référence (compte des références, §9.1
+  point 3). Correction après les mutations : la première version gardait aussi le contenu désigné par une ligne
+  **arrêtée** du même couple (garde `designatedByShare`, retirée) ; un texte redéposé (E1b) puis refusé serait resté au
+  magasin jusqu'au balayage suivant. Tests : X5b (aucun `GET` 200, jamais redéposé), ligne arrêtée du même couple
+  (retiré, `410`), ligne active (gardé, servi).
+- **MC38-K37-5** : jeton refusé par le point (`FORBIDDEN` hors empreinte différente) dans le cycle réel `sync.syncNow` :
+  copies reçues `held` masquées sur ce poste (décision locale, sans réseau), message complété (« N copie(s) de
+  contenus partagés masquée(s) jusqu’à un jeton valable. ») ; lisibles de nouveau à la synchronisation suivante sous
+  un jeton valable. Test sur le chemin réel du cycle.
+- **MC38-M-2** : `sync.operationState { createdId }` (contrat : union stricte `{ id } | { createdId }`) : dernière
+  opération locale dont `created_ids` contient l'identifiant (`json_each`), sinon `unknown`. Test.
+- **MC38-P-4** : certificat non reconnu (`DEPTH_ZERO_SELF_SIGNED_CERT`, `SELF_SIGNED_CERT_IN_CHAIN`,
+  `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`, `CERT_HAS_EXPIRED`,
+  `ERR_TLS_CERT_ALTNAME_INVALID`) : « Certificat du point non reconnu (code) : … saisissez-la dans « Empreinte du
+  certificat du point » », dans les envois, l'émission de jeton, la jonction et l'essai de connexion ; jamais
+  « injoignable ». Tests : jonction sans empreinte vers un point autosigné (aucune requête), émission de jeton, essai
+  de connexion.
+- Mineurs :
+  - **K37-2** : contrôle immédiat après l'envoi pour une publication **appliquée par cet envoi** seulement, jamais
+    pour un doublon (test « accusé perdu » : un seul `HEAD`).
+  - **K37-3** : publication refusée par le point : plus aucun dépôt (ensemble `publications('refused')`) ; message
+    « N dépôt(s) de contenu partagé refusé(s) : motif au journal », compté une fois ; commentaire du test E3 corrigé.
+  - **K37-4** : limite écrite au commentaire de `notDeposited`.
+  - **K37-6** : commentaire de `confirmHolder` à jour (nœud ancien confirmé par `token_account`) ; nœud ancien sans
+    `token_account` : **un seul sondage du point par ouverture** (champ `legacyProbed`), test.
+  - **K37-7** : test de rendu de `ContentProblems` (dépôt refusé ou à refaire, élément gardé ou exécuté, dernier refus
+    dit une fois). Libellé : identifiant du partage seulement (titre réservé aux lecteurs, R-46 D ; libellé de M plus
+    tard).
+  - **K36-2** : e2e (`tests/e2e/sync.spec.ts`) : adresse https et empreinte saisies à l'écran, « Retirer
+    l’empreinte » : empreinte retirée, adresse et profil gardés (vérifiés après relance). Tue la mutation M7
+    (`sync.forget` au lieu de `sync.configure`).
+  - **K36-3** : commentaires de `SyncNode.legacyNode`, de `HolderNotice` et du catalogue (commentaire C4 remis avant
+    `sync.conflicts` ; description de `sync.operationState` complétée).
+  - **K36-4** (proposition reprise) : magasin du point verrouillé ou illisible à l'ouverture (lecture de la version ou
+    ouverture en écriture) : `PosError` au message exact (« Magasin des contenus du point verrouillé ou illisible
+    (chemin : cause) : point arrêté, rien n’est modifié. Arrêtez tout autre processus… ; s’il reste illisible,
+    restaurez le dossier du point d’une sauvegarde. »), jamais « Espace du point illisible ». Tests : fichier illisible
+    (inchangé), verrou exclusif, verrou d'écriture.
+  - **K36-8** : essai KP-3 en mode WAL : magasin plus récent en WAL refusé, fichier et mode du journal inchangés.
+  - **K36-5** (information, limite écrite ici) : le poste fait confiance à `x-pos-account` comme au reste de la réponse
+    du point ; un point usurpé ou une adresse `http` interceptée peut lever la suspension du titulaire (MC32-K-3) et
+    faire refuser une opération légitime (le point ne l'applique jamais sous un autre compte). Avec HTTPS validé ou une
+    empreinte épinglée, la réponse ne peut pas être forgée ; même modèle de confiance que toute la synchronisation.
+
+**Vérité du compte rendu MC37** :
+- « **D3 équivalente** » était inexact : sans la garde `if (!opts.holder) return;`, la requête ne lit aucune ligne,
+  mais le nettoyage (KD-11) retire alors **tout** le suivi des dépôts (refus présentés compris) quand le titulaire n'est
+  pas confirmé. Mutation non équivalente : test ajouté (« titulaire non confirmé : suivi des dépôts gardé »), D3
+  détectée. Bilan MC37 corrigé : 20/21 détectées, 1 **non détectée** (D3), aujourd'hui couverte.
+- Script MC37 : sa docstring nommait `mut-pin.py` et il portait des constantes inutilisées (`ACC`, `SYN`, `EXP`,
+  `PAS`, `CAT`, `PRO`, `ACS`, `U`, `IDX`, `UI`, `P`, `ML`, `UW2`, `I`) reprises d'un script antérieur, sans effet sur les
+  verdicts ; le script MC38 ci-dessous porte son nom et ses seules constantes.
+
+**Vérifié** :
+- Mutations (`mut-mc38.py`, worktree jetable de `55c6f18`, TMPDIR privé, 19:47:25Z → 19:50:28Z) : **12/16** ; non
+  détectées : garde `designatedByShare` (comportement corrigé, voir K37-1), K37-2 (doublon), P-4 dans l'essai de
+  connexion, K36-4 à l'ouverture en écriture → tests ajoutés et garde retirée (`976d20e`) ; rejouées sur `976d20e`
+  (19:51:33Z → 19:54:56Z) : **16/16 détectées** (mutation de la garde remplacée par « contenu retiré malgré une ligne
+  active »). E2e compris (K36-2, dossier temporaire par défaut du système pour Electron).
+- `check-overlaps --chantier K` (19:55:01Z) : **0 bloquant** ; 3 points « à examiner » (UC-36, UC-37, UC-42 partagés,
+  déjà connus) ; « vérification incomplète » : branches A à F, H, CTRL sans base commune avec l'assemblage.
+- `npm run verify` sur `976d20e`, environnement redirigé (19:55:20Z → 20:05:27Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2671 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : écrans vérifiés par rendu statique et e2e d'un poste ; la file des modules reste remplie par le module de
+test (M). **Reste** : magasin C5 et `FilesPort` (suite de cette livraison), annonces du point.
+
+**Fichiers** : `src/backend/sync-server/{authority,shared-contents,contents}.ts`,
+`src/backend/modules/sync/{service,contents,index}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`,
+`src/renderer/features/sync/ReceivedDivergence.tsx`, `tests/integration/sync-{contenus-point,source-rejeu,epinglage,k14-contrat,point-magasin}.test.ts`,
+`tests/unit-web/sync-titulaire.test.ts`, `tests/e2e/sync.spec.ts`, cette fiche.
+
+Script des mutations MC38 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC38 (point, dépôt, jeton refusé, état par identifiant créé, certificat, nœud ancien, magasin,
+écran). Usage : TMPDIR=<dossier privé> python3 mut-mc38.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+STO = 'src/backend/sync-server/contents.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+CON = 'src/backend/modules/sync/contents.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+DIV = 'src/renderer/features/sync/ReceivedDivergence.tsx'
+PAGE = 'src/renderer/features/sync/SyncPage.tsx'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+T_K14 = 'tests/integration/sync-k14-contrat.test.ts'
+T_MAG = 'tests/integration/sync-point-magasin.test.ts'
+T_TIT = 'tests/unit-web/sync-titulaire.test.ts'
+E2E = 'tests/e2e/sync.spec.ts'
+MUTS = [
+  ('K36-1 project_required avant la décision de lecture', AUT,
+   "      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));",
+   "      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet exigé.');\n      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));", [T_CP]),
+  ('K37-1 contenu d’une publication refusée gardé', AUT,
+   "            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);",
+   '', [T_CP]),
+  ('K37-1 contenu retiré malgré une ligne active', AUT,
+   "            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);",
+   "            this.contents.remove(key.sha256, key.projectId);", [T_CP]),
+  ('K37-2 acceptées : tout statut', SVC,
+   "              if (r.status === 'applied' && publishMethods.has(op.method))",
+   "              if (publishMethods.has(op.method))", [T_CP]),
+  ('K37-3 publication refusée redéposée', CON,
+   "        if (opts.refused?.has(r.share_id)) continue;", '', [T_CP]),
+  ('K37-5 copies non masquées sur jeton refusé', SVC,
+   "        const masked = this.contentFlows(token)?.maskHeld() ?? 0;", "        const masked = 0;", [T_CP]),
+  ('M-2 état par identifiant créé ignoré', IDX,
+   "('createdId' in p ? svc().operationStateByCreated(p.createdId) : svc().operationState(p.id))",
+   "('createdId' in p ? svc().operationState(p.createdId) : svc().operationState(p.id))", [T_SR]),
+  ('P-4 message « certificat non reconnu » retiré (synchronisation)', SVC,
+   "  if (e.code && UNTRUSTED_CERT_CODES.has(e.code)) return untrustedCertificateMessage(e.code);", '', [T_EP]),
+  ('P-4 message « certificat non reconnu » retiré (essai)', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) return { ok: false, message: untrustedCertificateMessage(e.code), protocol: null, clockOffsetMs: null };",
+   '', [T_EP]),
+  ('K37-6 nœud ancien sondé à chaque cycle', SVC,
+   "    const legacyProbe = node.legacyNode && (this.stateGet('token_account') !== null || !this.legacyProbed);",
+   "    const legacyProbe = node.legacyNode;", [T_K14]),
+  ('K37-7 dernier refus répété', DIV,
+   "{o.refusal && o.refusal !== o.error ?", "{o.refusal ?", [T_TIT]),
+  ('K36-4 magasin illisible : erreur brute', STO,
+   "      db?.close();\n      throw unreadableStore(file, e);", "      db?.close();\n      throw e;", [T_MAG]),
+  ('K36-4 magasin illisible en lecture : erreur brute', STO,
+   "      } catch (e) {\n        throw unreadableStore(file, e);", "      } catch (e) {\n        throw e;", [T_MAG]),
+  ('K36-8 version lue après une ouverture en écriture (KP-3)', STO,
+   "        const ro = new SqliteDb(file, { readOnly: true });", "        const ro = new SqliteDb(file);", [T_MAG]),
+  ('D3 dépôt sans titulaire', CON, '    if (!opts.holder) return;', '', [T_CP]),
+  ('K36-2 « Retirer l’empreinte » oublie l’adresse (M7)', PAGE,
+   "onClick={() => run(() => call('sync.configure', removePinParams(s.point!)))}",
+   "onClick={() => run(() => call('sync.forget'))}", ['e2e', E2E]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-03T21:22Z — LIV-20261003-2120-K reçu (lu à 21:22Z ; MC40 : relance MC38 levée, tête `d85ed88` retenue pour intégration commune K×P (`team-setup.spec.ts` de P, MC40-S-3 : échec connu sur cette branche, non corrigé par K) ; extraits de message gelés ; relance MC40-K-1 à K-3 ; assemblage `0789d89` fusionné)
+
+### 2026-10-03T21:36Z — Compte rendu MC40 (LIV-20261003-2120-K) : MC40-K-1 à K-3 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `0789d89` fusionné (`41f4df2`). Extraits gelés (« Certificat du point non reconnu », « n’a pas
+l’empreinte épinglée sur ce poste », « Rien n’a été envoyé (ni jeton ni donnée). ») : non touchés.
+
+**Fait** :
+- **MC40-K-1** : au point, un renvoi d'une opération déjà **refusée** (réponse perdue, branche `duplicate`) retire
+  aussi le contenu redéposé avant le renvoi, d'après l'opération gardée au journal du point (`loggedOp`, jamais
+  d'après les paramètres renvoyés), même règle que le refus traité maintenant (`removeRefusedPublication` :
+  `publishKeys` + `contentReferenced`). Test Y3 : refus, opération remise « à envoyer », redépôt (`PUT`) puis doublon
+  refusé → magasin `[]`, `GET` de Lou `404`.
+- **MC40-K-2** : test du K37-5 complété : un cycle en échec `503` sur `/v1/ops` (pas un refus du jeton) laisse la copie
+  `held`, sans avis ; tue la mutation M5 (`if (true)`).
+- **MC40-K-3** (vérité) : la phrase du compte rendu MC38 « un texte redéposé (E1b) puis refusé serait resté au magasin
+  jusqu'au balayage suivant » est **inexacte** : au dépôt, KP-7 retire aussitôt un couple qui n'a qu'une ligne non
+  active (`goneCode`, `authority.ts`), avant que la publication n'atteigne le point ; la garde `designatedByShare`
+  retirée par `976d20e` était donc équivalente en pratique (sans effet sur le comportement, `976d20e` reste conforme au
+  §9.1 point 3). Le test « ligne arrêtée … retiré quand même », redondant avec KP-7, est **retiré**.
+- MC40-K-4 à K-6 : informations lues, sans suite. MC40-K-7 : après l'intégration commune K×P seulement (non fait).
+
+**Vérifié** :
+- `sync-contenus-point.test.ts` : 37 tests réussis (21:23Z).
+- Mutations (`mut-mc40.py`, worktree jetable de `4150ab7`, TMPDIR privé, 21:24:28Z → 21:25:13Z) : **3/3 détectées**
+  (retrait au doublon refusé, retrait au refus traité maintenant, garde du masquage M5).
+- `check-overlaps --chantier K` (21:26:05Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune,
+  comme à MC38).
+- `npm run verify` sur `4150ab7`, environnement redirigé (21:26:09Z → 21:36:15Z) : **sortie 1, échec connu seul** ;
+  vitest 251 fichiers réussis, 1 ignoré ; 2674 tests réussis, 34 ignorés ; Playwright 96 réussis, 1 ignoré, **1 en échec** :
+  `tests/e2e/team-setup.spec.ts:461` (P) attend « Point injoignable » et reçoit « Certificat du point non reconnu
+  (DEPTH_ZERO_SELF_SIGNED_CERT) … » (MC40-S-3, consigné, non corrigé par K : alignement par P, intégration commune).
+
+**Limites** : sur cette branche, `tests/e2e/team-setup.spec.ts` (P) échoue tant que P n'est pas intégré (MC40-S-3 :
+attente « Point injoignable » ; connu, non corrigé par K). **Reste** : MC40-K-7 après l'intégration commune ; magasin
+C5 et `FilesPort` (brouillon prêt, hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/sync-server/authority.ts`, `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC40 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC40 (retrait au doublon refusé, garde du masquage). Usage : TMPDIR=<dossier privé>
+python3 mut-mc40.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC40-K-1 doublon refusé : contenu gardé', AUT,
+   "            if (original) this.removeRefusedPublication(original.method, original.params);", '', [T_CP]),
+  ('MC40-K-1 refus traité maintenant : contenu gardé', AUT,
+   "        if (row.status === 'refused') this.removeRefusedPublication(op.method, op.params);", '', [T_CP]),
+  ('MC40-K-2 (M5) masquage sur tout échec du cycle', SVC,
+   "      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {", '      if (true) {', [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Correction** : le commit `5f86162` de ce compte rendu avait tronqué cette fiche (script d'ajout fautif : fichier ouvert en écriture avant sa lecture) ; contenu antérieur rétabli à l'identique par le commit suivant, sans réécriture d'historique (`git diff 5f86162~1` : ajouts seuls).
