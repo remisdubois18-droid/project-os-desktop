@@ -43,6 +43,11 @@ const KIND_LABELS: Record<string, string> = {
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
   recording_capture: 'Capture du micro',
+  // Partage des transcriptions entre postes (demande M-17).
+  recording_share: 'Partage de transcription',
+  recording_share_grant: 'Demande de partage',
+  recording_share_authorization: 'Autorisation de partage',
+  recording_share_gap: 'Écart avec le point',
   // Packs d'éléments (mission 2 du chantier G, demande 4).
   element_pack: 'Pack d’éléments',
 };
@@ -238,7 +243,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{journalActionText(ev.action)}</td>
+                    <td>{journalActionText(ev.action, ev.entityKind)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}
