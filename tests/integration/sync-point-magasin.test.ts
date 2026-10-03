@@ -2,10 +2,12 @@
  * Revue MC36-KP-2, KP-3 : démarrage du point face à son magasin des contenus.
  * - processus réel (`main.ts`) : magasin d'une version plus récente → sortie 2 avec le message exact (jamais « Espace du
  *   point illisible ») ; fichier inchangé ;
+ * - magasin plus récent en mode WAL (revue MC38-K36-8) : refusé sans ouverture en écriture, mode du journal inchangé ;
+ * - magasin verrouillé ou illisible (revue MC38-K36-4) : message exact, jamais « Espace du point illisible » ;
  * - erreur du balayage au démarrage (déclaration dont la table manque) : consignée, le point démarre et sert.
  */
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +15,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { CONTENT_STORE_VERSION } from '../../src/backend/sync-server/contents';
+import { CONTENT_STORE_VERSION, ContentStore } from '../../src/backend/sync-server/contents';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -69,6 +71,46 @@ describe('MC36-KP-2 : magasin des contenus au démarrage du point', () => {
     expect(second.out).not.toMatch(/Espace du point illisible/);
     expect(readFileSync(file).equals(before)).toBe(true);
   }, 60_000);
+
+  it('MC38-K36-8 : magasin plus récent en mode WAL : refusé, mode du journal et fichier inchangés', () => {
+    env = testEnv();
+    const data = join(env.root, 'point');
+    mkdirSync(data, { recursive: true });
+    const file = join(data, 'contenus-du-point.sqlite');
+    const db = new DatabaseSync(file);
+    db.exec(`PRAGMA journal_mode = WAL; CREATE TABLE contents (x); PRAGMA user_version = ${CONTENT_STORE_VERSION + 1}`);
+    db.close();
+    const before = readFileSync(file);
+    // Octets 18 et 19 de l'en-tête : 2 = WAL (1 = journal ordinaire).
+    expect([before[18], before[19]]).toEqual([2, 2]);
+    expect(() => new ContentStore(data)).toThrow(/Magasin des contenus du point d’une version plus récente \(2, attendue 1 au plus\)/);
+    expect(readFileSync(file).equals(before)).toBe(true);
+    const check = new DatabaseSync(file, { readOnly: true });
+    expect((check.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode).toBe('wal');
+    check.close();
+  });
+
+  it('MC38-K36-4 : magasin illisible ou verrouillé par une autre connexion : message exact, fichier inchangé', () => {
+    env = testEnv();
+    const data = join(env.root, 'point');
+    mkdirSync(data, { recursive: true });
+    const file = join(data, 'contenus-du-point.sqlite');
+    writeFileSync(file, 'ceci n’est pas un magasin '.repeat(40));
+    const garbage = readFileSync(file);
+    expect(() => new ContentStore(data)).toThrow(/Magasin des contenus du point verrouillé ou illisible \(.*contenus-du-point\.sqlite : .*\) : point arrêté, rien n’est modifié/);
+    expect(readFileSync(file).equals(garbage)).toBe(true);
+    writeFileSync(file, '');
+    new ContentStore(data).close();
+    const holder = new DatabaseSync(file);
+    holder.exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
+    try {
+      expect(() => new ContentStore(data)).toThrow(/Magasin des contenus du point verrouillé ou illisible \(.*locked.*\)/);
+    } finally {
+      holder.exec('ROLLBACK');
+      holder.close();
+    }
+    new ContentStore(data).close();
+  }, 30_000);
 
   it('erreur du balayage : consignée, le point démarre', async () => {
     const broken: BackendModule = {
