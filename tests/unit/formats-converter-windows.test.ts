@@ -4,11 +4,14 @@
  * de `cmd.exe` (échappement `^`, reprise de `%*` dans le lanceur) et du découpage des arguments de Windows
  * (`CommandLineToArgvW`) ; le vrai `cmd.exe` n'est pas lancé ici (recette Windows, section F du prompt).
  */
+import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { batchCommandLine, converterProcess, convertFile, spawnPlan } from '../../src/backend/modules/documents/converter';
+import { batchCommandLine, converterLimits, converterProcess, convertFile, spawnPlan } from '../../src/backend/modules/documents/converter';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { windowsLauncher, writeFakeConverter } from '../fixtures/formats/fake-converter';
 
@@ -121,8 +124,16 @@ describe('lanceur .cmd sous Windows (LIV-20261002-1400-L)', () => {
       });
     }
     // Sans `SystemRoot` dans l'environnement fourni : C:\Windows, jamais le `PATH` ; la variable du processus n'est pas
-    // lue (MC35-L-1 : l'essai tient aussi sous Windows, où elle vaut souvent `C:\WINDOWS`).
-    expect(spawnPlan('C:\\Essai\\soffice.cmd', args, 'win32', {}).file).toBe('C:\\Windows\\System32\\cmd.exe');
+    // lue (MC35-L-1). Sentinelle posée dans le processus pendant ce cas (MC36-L-3) : une lecture implicite la ferait voir
+    // sur tout poste, Linux compris.
+    const savedRoot = process.env['SystemRoot'];
+    process.env['SystemRoot'] = 'Z:\\Sentinelle';
+    try {
+      expect(spawnPlan('C:\\Essai\\soffice.cmd', args, 'win32', {}).file).toBe('C:\\Windows\\System32\\cmd.exe');
+    } finally {
+      if (savedRoot === undefined) delete process.env['SystemRoot'];
+      else process.env['SystemRoot'] = savedRoot;
+    }
     for (const exe of ['C:\\Program Files\\LibreOffice\\program\\soffice.exe', 'C:\\Program Files\\LibreOffice\\program\\soffice.com', 'C:\\Essai\\soffice.cmd.exe']) {
       expect(spawnPlan(exe, args, 'win32', { SystemRoot: 'D:\\Win' })).toEqual({ file: exe, args, options: { windowsHide: true, detached: false, windowsVerbatimArguments: false } });
     }
@@ -132,7 +143,7 @@ describe('lanceur .cmd sous Windows (LIV-20261002-1400-L)', () => {
     }
   });
 
-  it('run() transmet le plan tel quel (MC35-L-2) : cmd.exe, /d /s /c, windowsVerbatimArguments, sans interpréteur `shell` ; Linux : lancement direct détaché', async () => {
+  it('run() transmet le plan tel quel (MC35-L-2) : cmd.exe, /d /s /c, windowsVerbatimArguments, sans interpréteur `shell` ; puis vrai lancement sur la plateforme du poste (MC36-L-1)', async () => {
     const saved = { ...converterProcess };
     const calls: { file: string; args: readonly string[]; options: Record<string, unknown> }[] = [];
     const record = (file: string, args: readonly string[], options: object) => calls.push({ file, args, options: { ...options } });
@@ -156,21 +167,59 @@ describe('lanceur .cmd sous Windows (LIV-20261002-1400-L)', () => {
       expect(win!.options).toEqual({ windowsHide: true, detached: false, windowsVerbatimArguments: true, stdio: ['ignore', 'pipe', 'pipe'] });
       expect(win!.options['shell']).toBeUndefined();
 
-      // Linux : le vrai lancement du faux convertisseur, options relevées au passage.
-      converterProcess.platform = 'linux';
-      converterProcess.env = {};
+      // Vrai lancement sur la plateforme du poste (MC36-L-1) : faux convertisseur de cette plateforme (`soffice.cmd` par
+      // le vrai `cmd.exe` sous Windows, script `sh` ailleurs), environnement du processus ; options attendues : celles du
+      // plan pour ce poste.
+      const plat = process.platform;
+      converterProcess.platform = plat;
+      converterProcess.env = process.env;
       converterProcess.spawn = ((file: string, args: readonly string[], options: object) => {
         record(file, args, options);
         return saved.spawn(file, args as string[], options);
       }) as unknown as typeof converterProcess.spawn;
-      const fake = writeFakeConverter(mkdtempSync(join(dir, 'run-')), 'linux');
+      const fake = writeFakeConverter(mkdtempSync(join(dir, 'run-')), plat);
       const pdf = await convertFile(fake, source, 'pdf', 'Essai');
       expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-      const linux = calls[1]!;
-      expect(linux.file).toBe(fake);
-      expect(linux.args).toContain('--convert-to');
-      expect(linux.options).toEqual({ windowsHide: true, detached: true, windowsVerbatimArguments: false, stdio: ['ignore', 'pipe', 'pipe'] });
+      const real = calls[1]!;
+      const expected = spawnPlan(fake, [], plat, process.env);
+      expect(real.file).toBe(expected.file);
+      if (plat === 'win32') expect(real.args.slice(0, 3)).toEqual(['/d', '/s', '/c']);
+      else expect(real.args).toContain('--convert-to');
+      expect(real.options).toEqual({ ...expected.options, stdio: ['ignore', 'pipe', 'pipe'] });
     } finally {
+      Object.assign(converterProcess, saved);
+    }
+  });
+
+  it('production : plateforme, environnement (process.env lui-même) et lancement du processus (MC36-L-3)', () => {
+    expect(converterProcess.platform).toBe(process.platform);
+    expect(converterProcess.env).toBe(process.env);
+    expect(converterProcess.spawn).toBe(spawn);
+  });
+
+  it('arrêt au délai sous Windows simulé (MC36-L-5) : taskkill par son chemin absolu, /pid /T /F, sans interpréteur', async () => {
+    const saved = { ...converterProcess };
+    const calls: { file: string; args: readonly string[]; options: Record<string, unknown> }[] = [];
+    // Convertisseur simulé qui ne se termine pas ; il se ferme quand `taskkill` est lancé.
+    const child = Object.assign(new EventEmitter(), { pid: 4242, stdout: new PassThrough(), stderr: new PassThrough(), kill: () => true });
+    try {
+      converterProcess.platform = 'win32';
+      converterProcess.env = { SystemRoot: 'D:\\Win' };
+      converterProcess.spawn = ((file: string, args: readonly string[], options: object) => {
+        calls.push({ file, args, options: { ...options } });
+        if (calls.length === 1) return child;
+        setImmediate(() => child.emit('close', null));
+        return new EventEmitter();
+      }) as unknown as typeof converterProcess.spawn;
+      converterLimits.timeoutMs = 50;
+      await expect(convertFile('C:\\Program Files\\LibreOffice\\program\\soffice.exe', join(CORPUS_DIR, 'texte', 'note.docx'), 'pdf', 'Essai')).rejects.toMatchObject({
+        code: 'INTERNAL',
+        message: expect.stringContaining('elle a été arrêtée'),
+      });
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toEqual({ file: 'D:\\Win\\System32\\taskkill.exe', args: ['/pid', '4242', '/T', '/F'], options: { windowsHide: true, stdio: 'ignore' } });
+    } finally {
+      converterLimits.timeoutMs = 120_000;
       Object.assign(converterProcess, saved);
     }
   });
