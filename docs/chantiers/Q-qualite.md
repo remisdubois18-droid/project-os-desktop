@@ -480,7 +480,7 @@
     34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` à 16:36Z : 0 bloquant, 42 « à examiner ».
     La fusion de `13bfa7fa` (seul `docs/coordination/LIVRAISONS.md`) a ensuite été poussée sans nouveau `verify`.
   - Correction de méthode : le contrôle de la tête est désormais fait seul, avant l'écriture, et son échec arrête tout.
-- 2026-10-02T17:34Z : avant poussée : balayage rejoué sur `64b33c0a` (17:24Z) : « 2 passed (14.2s) », mêmes classes
+- 2026-10-02T17:33Z : avant poussée : balayage rejoué sur `64b33c0a` (17:24Z) : « 2 passed (14.2s) », mêmes classes
   (compte sans attribution : 276 refusées, 11 non sondées, les 16 `recordingShares.*` refusées ; responsable d'Alpha :
   198 refusées, 47 exécutées, 31 autres, 11 non sondées ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) »).
   `npm run typecheck` sans erreur ; `npm run verify` vert de 17:24Z à 17:33Z sur `64b33c0a` + travaux de Q, HOME, XDG_*,
@@ -488,3 +488,24 @@
   1 ignoré) ; `check-overlaps --chantier Q` à 17:33Z : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule
   ensuite : `af86ecda` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
 - 2026-10-02T17:34Z : correction : l'entrée précédente, datée « 17:34Z », a été écrite à 17:33Z (commit `5a9e5896` à 17:33:58Z) ; heure à lire 17:33Z.
+- 2026-10-03T17:41Z : **LIV-20261003-1739-Q reçu** (revue MC36-Q : levée ; relance MC36-P-5, MC36-Q-1 ; balayage à rejouer). Assemblage `255e0d99` fusionné.
+- 2026-10-03T17:56Z : passage 26 (compte rendu écrit à cette heure) :
+  - **MC36-P-5** : `launchAvecCoffre` (`tests/qualite/aides.ts`) arrête et attend Electron quand son propre démarrage
+    échoue (délai de 30 s, arrêt de l'application, échec de `connectOverCDP` ou de la page) avant de propager l'erreur ;
+    `close` réutilise le même arrêt (sans attente si le processus est déjà sorti). Les quatre appelants à deux postes
+    (`equipeDeuxPostes`, `equipe-deux-instances`, `point-sur-ce-poste`, `roles-projet-equipe`) ferment le premier poste
+    si le second ne démarre pas. Essai temporaire (spec retirée ensuite) : `connectOverCDP` remplacé par un échec simulé :
+    rejet propagé, aucun processus du bac à sable vivant 2 s après (« 1 passed »). **Limite** : la même mutation sans
+    l'arrêt ajouté donne aussi 0 processus après 2 s (Electron, encore vivant aussitôt après le rejet, sort de lui-même sur
+    ce chemin, cause non établie) : l'essai ne discrimine pas ; le chemin du délai de 30 s n'est pas reproduit.
+  - **MC36-Q-1** : l'heure de l'entrée « avant poussée » du 2026-10-02 est corrigée dans son titre même (17:33Z) ; la
+    ligne de correction est gardée en trace.
+  - Balayage des droits rejoué sur `255e0d99` (dans la suite Q complète, 17:43Z à 17:46Z) : compte sans attribution 276
+    refusées, 11 non sondées, aucun suspect, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées,
+    47 exécutées, 31 autres, 11 non sondées, aucune fuite ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) » ;
+    aucune `UNSUPPORTED`. Classes inchangées malgré le code ajouté par K et M.
+  - Suite Q complète avec trousseau : « 31 passed (2.3m) », dont 1 échec attendu (QA-04), sortie 0, aucun `/tmp/pos-q-*`.
+  - Avant poussée (17:46Z à 17:56Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `255e0d99` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 621 tests unitaires et d'intégration réussis, 34 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 17:56Z : `255e0d99`, déjà fusionnée.
