@@ -471,3 +471,18 @@
   19:49Z après la reprise du texte de `team-setup-05` ; `check-overlaps --chantier S` (19:48Z) : 0 bloquant,
   « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la
   remise ; citations d'enregistrement après les suites de M.
+- 2026-10-03T21:22Z : **LIV-20261003-2120-S reçu** (commit `3337377` intégré dans `0789d89`, revue MC40 « levée sous
+  réserves », lue en entier, suites comprises). Assemblage `0789d89` fusionné ; aucun état UC changé. **Fait** :
+  MC40-S-1 (réserve) — chapitre 13, texte de `team-setup-05` repris d'après la capture refaite sur `0789d89` : les
+  notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Point injoignable » ; mauvaise
+  empreinte : « Le certificat présenté par le point n'a pas l'empreinte épinglée… ») et celle du coffre ; poste non
+  inscrit, synchronisation après la jonction non prouvée ; ordre des essais de l'e2e décrit (illisible, sans, mauvaise,
+  bonne empreinte). MC40-S-4 — `verifier-guide.mjs` contrôle les ancres des liens internes (identifiants des titres
+  selon la règle de GitHub) ; mutation S4-M2 (titre « Mettre en place l'équipe » renommé) détectée puis annulée.
+  MC40-S-2 et nouvelle capture `team-setup-05` : en attente de l'intégration de K `6835ace` (annoncée par la
+  coordination). Référence des états passée à `0789d89`. **Vérifié (21:34Z)** : `npm run verify` code 0 (2664 tests,
+  34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ;
+  images refaites (108, 2,89 Mio : marge de 0,11 Mio sous la limite de 3 Mio) ; `verifier-guide.mjs` OK (42 états ;
+  30 citations ; référence `0789d89`), relancé à 21:35Z après la reprise du texte ; `check-overlaps --chantier S`
+  (21:35Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
+  MC40-S-2 après K ; relecture finale avant la remise ; citations d'enregistrement après les suites de M.
