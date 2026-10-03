@@ -734,17 +734,18 @@ describe('MC37 : dépôt', () => {
     expect(w.log.filter((l) => l.includes('/v1/contents/')).length).toBe(before);
   });
 
-  it('MC38-K37-1 : publication refusée d’un texte dont un partage arrêté désigne le couple : contenu déposé retiré quand même (compte des références)', async () => {
+  it('MC40-K-1 (Y3) : réponse du refus perdue, publication renvoyée : contenu redéposé puis retiré au doublon refusé', async () => {
     const w = await world();
-    const s1 = await w.publish(KEY, TEXT.length);
-    await w.act('recordingShares.stop', { shareId: s1 });
     await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([]);
+    // Réponse perdue (simulée) : l'opération redevient « à envoyer » sur l'origine.
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', error = NULL WHERE method = 'recordingShares.publish'");
     const from = w.log.length;
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
-    // Déposé avant l'envoi (publication pas encore acceptée, E1b), puis retiré au refus : la ligne arrêtée ne le garde pas.
     expect(w.log.slice(from)).toContain('PUT /v1/contents/' + KEY);
     expect(w.stored()).toEqual([]);
-    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(410);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(404);
   });
 
   it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
@@ -918,6 +919,12 @@ describe('MC38-K37-5 : jeton refusé dans le cycle réel', () => {
     await w.publish(KEY, TEXT.length);
     await b.call('sync.syncNow');
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'held' })]);
+    // Échec du cycle qui n'est pas un refus du jeton (point indisponible, `503`) : copies jamais masquées (MC40-K-2).
+    const outage = (method: string, path: string) => (method === 'GET' && path === '/v1/ops' ? 503 : null);
+    w.faults.push(outage);
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: false });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+    w.faults.splice(w.faults.indexOf(outage), 1);
     await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
     const run = await b.call('sync.syncNow');
     expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/1 copie\(s\) de contenus partagés masquée\(s\)/) });
