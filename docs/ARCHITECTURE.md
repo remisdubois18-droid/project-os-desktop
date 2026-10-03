@@ -49,7 +49,11 @@ Correspondance avec les frontières des garde-fous (`ARCHITECTURE_GUARDRAILS.md`
 | `src/renderer` | `core`, `renderer` | `react`, `react-dom` |
 
 Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
-`renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre.
+`renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre. Exceptions nominatives,
+chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis par `import { … }` (jamais une
+réexportation) : `backup/audit.ts` → `sync/station.ts` (`retiredStationEventRanges`, `RetiredStationEventRange` ;
+`docs/CONTRACTS.md` §9.1 point 8, moment C MC36), liste tenue dans `scripts/check-boundaries.mjs` et vérifiée par
+`tests/unit/check-boundaries.test.ts`.
 **Vérification automatique** : `npm run lint:boundaries` (échoue au moindre écart, y compris l'usage de `process`,
 `window`, `document` ou `Buffer` dans le noyau pur).
 

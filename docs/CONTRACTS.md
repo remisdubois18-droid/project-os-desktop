@@ -363,6 +363,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 point 1 (coordination ; moments C MC32 et MC33) | MC32 : portée invoquée vérifiable à l'origine seulement, référence de l'autorisation dans `publish`, `meetingId` dans `requestGrant`, titulaire inconnu → compte choisi (point 5, §9.3). MC33 : lien enregistrement-réunion vérifiable à l'origine seulement, contrôle de `meetingId` dans `items` au rejeu (MC33-M-5) ; échéance de conservation d'un partage comptée depuis le partage (MC33-M-1) ; aucune contrainte `CHECK` à liste de valeurs dans une table répliquée (MC33-M-3) | Précisions avant les gestionnaires de M ; `recordings.0006` à changer une dernière fois avant le gel (retrait des `CHECK` d'état) |
 | 2026-10-02 | `docs/CONTRACTS.md` §9.1 points 1, 4, 11 et §9.4 point 5 (coordination ; moment C MC34) ; `tests/unit/contrat-k14.test.ts` (test « méthodes livrées ») | Gestionnaires de M intégrés : refus `individual_mode` en mode individuel (M-14) ; identifiants UUID v7 datés : limite rattachée à R-48 (MC34-M-1) ; marge de l'échéance 10 min / 5 min (MC34-M-6) ; liste complète du « vérifiable à l'origine seulement » (MC34-M-12) ; retrait de la ligne `published` d'un partage devenu non actif, dépôt seulement d'un partage actif (MC34-M-4) ; rejeu reçu du point : « le point fait foi », source du rejeu posée par K (MC34-M-3) | Précisions sans changement de schéma ; `recordings.0005` et `recordings.0006_shares` figées |
 | 2026-10-02 | `src/core/contracts/api/sync.ts` (chantier K, moment C MC35) ; `docs/CONTRACTS.md` §9.1 point 11, §9.4 point 5 (coordination) | K : `certificateSha256` facultatif ajouté à `sync.movePoint` ; épinglage de l'empreinte du certificat feuille du point (`configure`, `join`, `movePoint`), migration `sync.0009_point_certificate` (figée) ; source du rejeu `point` / `received` posée. Coordination : nom `received` (MC35-KR-4), transitions vers l'avant seulement au rejeu reçu (MC35-M-1), dates d'effet d'un réglage portées par l'opération (MC35-M-2), exemption de Q retirée (MC35-Q-2) | Additif ; aucun écran de saisie de l'empreinte encore (MC35-K-E6) |
+| 2026-10-03 | `src/core/contracts/api/sync.ts`, `src/core/sync/fingerprint.ts`, `src/core/sync/protocol.ts` (chantier K, moment C MC36) ; `src/core/contracts/api/backup.ts`, `docs/CONTRACTS.md` §9.1 point 8, §9.4 point 5, `tests/unit/contrat-k14.test.ts` (coordination) | K : normalisation partagée de l'empreinte (`src/core/sync/fingerprint.ts`, formes avec ou sans deux-points, sortie d'OpenSSL ; à employer par P), schéma de `certificateSha256` élargi à une chaîne normalisée par le module ; `accountId` facultatif ajouté à `pullResponseSchema` (MC32-K-3). Coordination : `AuditIntegrity.retiredStationEvents` ; précisions MC36-M-1, M-2, M-4 et réponse M-16 (a) au §9.4 point 5 ; ligne du test de contrat à la forme complète de `setAuthorization` | Additif, sauf **MC36-KS-1** : `accountId` dans le corps strict de `GET /v1/ops` est refusé par un poste 0.8.0 (`unrecognized_keys`) ; choix réversible de la coordination (R-42) : le compte passe dans un en-tête de réponse (`x-pos-account`), corps inchangé, test de compatibilité avec le schéma de `af86ecd` ; à corriger par K avant toute nouvelle version remise au propriétaire (aucun poste 0.8.0 en équipe réelle, R-46 E) |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -478,7 +479,11 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    Q3) » au lieu d'une lacune). **Un seul responsable, K** (K14L-2) : une table de K **reproduite** (déclarée dans
    `reproducedTables`, comme `events`), cumulative, ni répliquée (`workspace_meta` l'est : la concordance du poste
    d'origine différerait) ni propre au poste (`removeStationData` la viderait à chaque `sync.join`) ; lue par une
-   fonction exportée par K, que `src/backend/modules/backup/audit.ts` (coordination) appelle. K traite ces genres comme
+   fonction exportée par K, que `src/backend/modules/backup/audit.ts` (coordination) appelle (fait au moment C MC36 :
+   plages bornées aux numéros attribués, regroupées, chaque groupe plafonné à ses numéros réellement absents ; champ
+   `retiredStationEvents` d'`AuditIntegrity` ; exception de frontière nominative `audit.ts` → `sync/station.ts`, noms
+   `retiredStationEventRanges` et `RetiredStationEventRange` seulement). Limite (MC36-C-3) : contrôle de cohérence, pas
+   une preuve contre qui modifie le fichier de l'espace (lever les déclencheurs permet déjà de renuméroter). K traite ces genres comme
    des événements propres au poste partout où l'historique est comparé (K14L-16).
 9. **Fichiers par empreinte** (C5) : une méthode qui porte un `FileRef` de premier niveau (`FILE_REF_PARAM` :
    `fileRef`, `fileRefs`, `…FileRef`, `…FileRefs`) reste capturable (ni chemin local ni octets ; vérifié sur le
@@ -646,6 +651,17 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
    quitté, une opération qui ramènerait en arrière est ignorée et signalée comme écart. **Dates d'effet d'un réglage
    d'autorisation** (MC35-M-2, choix réversible) : posées à l'origine et portées par l'opération, vérifiées par le point
    (ordre, cohérence), reprises telles quelles au rejeu reçu, jamais recalculées sur l'état local d'un poste.
+   **Précisions du moment C MC36** (choix réversibles de la coordination, R-42) : (a) « vers l'avant seulement » vaut pour
+   les **partages et copies** (états finaux `purged`, `retired`) ; pour une **demande**, le point n'accepte qu'une
+   décision : au rejeu reçu, la décision du point s'applique même sur une demande déjà décidée localement, l'écart est
+   signalé (comme les propositions chez K) — MC36-M-1 ; (b) un même état reçu n'est pas un écart (ignoré sans
+   signalement) ; un état latéral de même rang (`stopped` ↔ `consent_withdrawn`) : l'état du point s'applique, écart
+   signalé — MC36-M-4 ; (c) une ligne d'autorisation dont l'opération locale a été **refusée par le point** n'est plus
+   « en vigueur » sur le poste : M choisit la ligne en vigueur parmi les lignes reçues du point et les lignes locales
+   pas encore refusées ; K expose dans son contrat la lecture du refus d'une opération locale par son identifiant (le
+   dernier refus est tenu par K hors de la file, §9.1 point 5) ; en attendant, limite écrite par M, sans fuite (le point
+   refuse) — MC36-M-2 ; (d) dates d'effet **obligatoires** dans le schéma de `setAuthorization` (réponse M-16 (a)) ; la
+   forme ancienne `{ future, past }` est refusée, la branche de calcul local au rejeu reçu est retirée.
 6. **Conservation portée, retrait d'accord, écrans** (`src/renderer/features/recordings/**`) : masquage MC24 ; avant de
    partager : notice, profil et adresse du point, lecteurs (`access.projectReaderCount`), taille et borne, conservation
    (justification « visible de toute l'équipe »), limites (dont les sauvegardes du point) ; remises

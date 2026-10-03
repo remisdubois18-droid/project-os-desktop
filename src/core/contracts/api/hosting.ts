@@ -89,7 +89,7 @@ export interface HostingLocalPoint {
   /** Adresse à configurer dans `sync.configure` sur ce poste et les autres (`null` tant que le port est inconnu). */
   url: string | null;
   tls: boolean;
-  /** Empreinte SHA-256 du certificat (hexadécimal, 64 caractères), à épingler côté poste (K) ; `null` sans TLS. */
+  /** Empreinte SHA-256 du certificat (hexadécimal, 64 caractères), épinglée par les postes (`certificateSha256` de `sync.configure`, K ; saisie dans l'application à venir) ; `null` sans TLS. */
   certificateSha256: string | null;
   createdAt: string;
   createdBy: string;

@@ -64,7 +64,7 @@ function datedPaths(schema: unknown, path = '', out: string[] = [], depth = 0): 
  * en nombre, `recordedAtMs`…), fait échouer le test et passe par une revue (les paramètres partent dans `sync_ops`).
  */
 const CAPTURED_PATHS: Record<string, string[]> = {
-  'recordingShares.setAuthorization': ['future', 'past'],
+  'recordingShares.setAuthorization': ['future', 'past', 'futureSince', 'pastSince'],
   'recordingShares.requestGrant': ['recordingId', 'projectId', 'meetingId'],
   'recordingShares.decideGrant': ['grantId', 'accepted'],
   'recordingShares.publish': [
@@ -185,9 +185,10 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     expect(allPaths(z.strictObject({ recordedAtMs: z.number().int().optional(), shareId: z.string() }))).toEqual(['recordedAtMs', 'shareId']);
   });
 
-  it('paramètres captés : aucune date ni heure hors de l’échéance de conservation, quel que soit le nom (MC32-M-6)', () => {
+  it('paramètres captés : aucune date ni heure hors de l’échéance de conservation et des dates d’effet d’un réglage, quel que soit le nom (MC32-M-6, MC35-M-2)', () => {
     const dated = RECORDING_SHARE_CAPTURED_METHODS.flatMap((m) => datedPaths(recordingSharesParams[m]).map((p) => `${m}:${p}`));
-    expect(dated).toEqual(['recordingShares.publish:retention.dueAt']);
+    // Dates admises : l'échéance de conservation et les dates d'effet d'un réglage (dates d'état, MC35-M-2).
+    expect(dated).toEqual(['recordingShares.setAuthorization:futureSince', 'recordingShares.setAuthorization:pastSince', 'recordingShares.publish:retention.dueAt']);
     // Témoin : une heure sous un autre nom, une date écrite avec un autre motif.
     expect(datedPaths(z.strictObject({ recordedAt: z.string().regex(RECORDING_SHARE_TIMESTAMP_PATTERN).optional(), jour: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/), id: z.string().max(64) }))).toEqual(['recordedAt', 'jour']);
   });

@@ -154,8 +154,13 @@ export interface AuditIntegrity {
   events: number;
   firstSeq: number | null;
   lastSeq: number | null;
-  /** Numéros manquants dans la séquence (suppression hors application). */
+  /** Numéros manquants dans la séquence (suppression hors application), hors des lignes propres au poste retirées. */
   missing: number;
+  /**
+   * Numéros des lignes propres au poste d'origine retirées de cette copie (état initial du point, espace rejoint ;
+   * `docs/CONTRACTS.md` §9.1 point 8), gardés sans contenu par K : ni lacune ni anomalie. `0` hors équipe.
+   */
+  retiredStationEvents: number;
   protections: { noUpdate: boolean; noDelete: boolean };
   messages: string[];
 }

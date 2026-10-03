@@ -227,7 +227,9 @@ describe('K-14 : schémas des opérations captées', () => {
   });
 
   it('autorisation, demande, décision, arrêt, purge, file : formes strictes', () => {
-    expect(parse('recordingShares.setAuthorization', { future: true, past: false })).toBe(true);
+    // Dates d'effet portées par l'opération (MC35-M-2) ; réponse M-16 (a) : forme complète ici, M rend les dates
+    // obligatoires dans le schéma et ajoute la ligne de refus de la forme ancienne `{ future, past }` (exception CH-47).
+    expect(parse('recordingShares.setAuthorization', { future: true, past: false, futureSince: '2026-10-02T09:00:00.000Z', pastSince: null })).toBe(true);
     expect(parse('recordingShares.setAuthorization', { future: true })).toBe(false);
     expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p', meetingId: 'm' })).toBe(true);
     expect(parse('recordingShares.requestGrant', { recordingId: 'r', projectId: 'p' })).toBe(false);
