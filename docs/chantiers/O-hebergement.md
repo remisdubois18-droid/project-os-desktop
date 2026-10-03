@@ -296,6 +296,16 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 15:43Z (`date -u`) sur `1f3c2ca` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
   `npm_config_cache` redirigés : `npm run verify` **vert** (235 fichiers, 2 538 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 17:23Z : **LIV-20261002-1800-O reçu** (épinglage O-3 livré par K, intégré dans `64b33c0`). Fusion de
+  `64b33c0`. Essai par l'API (Linux, Node 22, point produit par `generer-certificat.sh`, sans ajouter le certificat aux
+  autorités de confiance) : bonne empreinte → jeton émis, poste inscrit ; mauvaise empreinte → refus, rien envoyé ;
+  forme avec deux-points → « Paramètres invalides ». Mis à jour : §6 et tableau d'état de `POINT_SYNCHRONISATION.md`
+  (épinglage livré et testé par l'API, saisie dans l'application à venir, dates de validité non contrôlées MC35-K-E4,
+  renouvellement = nouvelle empreinte sur chaque poste, `NODE_EXTRA_CA_CERTS` en information), message de
+  `generer-certificat.sh` et test, aide du champ « Certificat (PEM) », commentaires « à épingler » (MC34-O-2). Libellés
+  des boutons inchangés. Vérifié à 17:35Z (`date -u`) sur `64b33c0` + O, depuis un clone placé sous `/tmp`, `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (242 fichiers, 2 585 réussis, 34 ignorés ;
+  e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
