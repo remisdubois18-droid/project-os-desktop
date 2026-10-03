@@ -14,6 +14,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -85,18 +86,15 @@ describe.each(CASES)('$name (convertisseur simulé)', (k) => {
 
 describe('FMT-5 : dossiers temporaires de la conversion (MC10-L-5)', () => {
   it('import réussi ou refusé : aucun dossier de conversion ni fichier converti laissé dans le dossier temporaire', async () => {
-    const temp = mkdtempSync(join(env.root, 'tmp-'));
-    const previous = process.env['TMPDIR'];
-    process.env['TMPDIR'] = temp;
-    try {
+    // Dossier temporaire privé (TMPDIR, TEMP, TMP : toute plateforme, MC36-L-2) ; création observée : non vide pendant l'import.
+    const { tmp, created } = await withPrivateTmp(env.root, async () => {
       await app.call('documents.importTemplate', { sourcePath: legacyFile('texte/note.docx', 'note.doc'), name: 'Ancien' });
       await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: legacyFile('tableur/note.xlsx', 'note.xls'), title: 'Classeur' });
       await expect(app.call('documents.importTemplate', { sourcePath: legacyFile('texte/note.odt', 'faux.ppt'), name: 'Faux' })).rejects.toMatchObject({ code: 'VALIDATION' });
-      expect(readdirSync(temp)).toEqual([]);
-    } finally {
-      if (previous === undefined) delete process.env['TMPDIR'];
-      else process.env['TMPDIR'] = previous;
-    }
+    });
+    expect(created.some((n) => n.startsWith('project-os-conversion-'))).toBe(true);
+    expect(created.some((n) => n.startsWith('project-os-converti-'))).toBe(true);
+    expect(readdirSync(tmp)).toEqual([]);
   });
 });
 

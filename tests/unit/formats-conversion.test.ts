@@ -5,7 +5,7 @@
  */
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { PreviewStore } from '../../src/backend/modules/documents/conversions';
 import { conversionArgs, convertFile, CONVERTER_ENV, converterFamilyOf, converterLimits, converterStatus, locateConverter, resetConverterCache } from '../../src/backend/modules/documents/converter';
@@ -35,7 +35,7 @@ async function errorOf(p: Promise<unknown>): Promise<(Error & { code?: string })
 }
 
 describe('détection du convertisseur', () => {
-  it('variable : chemin exécutable retenu ; `none` : aucun ; fichier non exécutable : introuvable', () => {
+  it('variable : chemin exécutable retenu ; `none` : aucun ; fichier non exécutable : introuvable (hors Windows) ; sous Windows, existence seule (F_OK)', () => {
     const fake = writeFakeConverter(mkdtempSync(join(dir, 'a-')));
     process.env[CONVERTER_ENV] = fake;
     expect(locateConverter()).toEqual({ path: fake, disabled: false, configured: true });
@@ -45,6 +45,14 @@ describe('détection du convertisseur', () => {
     writeFileSync(plain, '#!/bin/sh\n');
     chmodSync(plain, 0o644);
     process.env[CONVERTER_ENV] = plain;
+    // Windows n'a pas de bit d'exécution : un fichier existant est retenu (`F_OK`, comme `soffice.exe`), puis la
+    // conversion témoin dit ce qu'il sait faire (MC36-L-2 c) ; ailleurs, il faut le droit d'exécution (`X_OK`).
+    expect(locateConverter()).toEqual({ path: process.platform === 'win32' ? plain : null, disabled: false, configured: true });
+    // Chemin absent : introuvable sur toute plateforme.
+    process.env[CONVERTER_ENV] = join(dir, 'absent', 'soffice.exe');
+    expect(locateConverter()).toEqual({ path: null, disabled: false, configured: true });
+    // Dossier : introuvable sur toute plateforme.
+    process.env[CONVERTER_ENV] = dir;
     expect(locateConverter()).toEqual({ path: null, disabled: false, configured: true });
   });
 
@@ -55,7 +63,9 @@ describe('détection du convertisseur', () => {
     expect(converterFamilyOf('a.pps')).toBe('presentation');
     expect(converterFamilyOf('a.pdf')).toBeNull();
     const args = conversionArgs('/tmp/profil', 'pdf', '/tmp/sortie', ['/tmp/entree/source.docx']);
-    expect(args[0]).toBe('-env:UserInstallation=file:///tmp/profil');
+    // Adresse du profil : `file:///tmp/profil` ; sous Windows, `/tmp/profil` est relatif au lecteur courant (MC36-L-2).
+    if (process.platform === 'win32') expect(args[0]).toMatch(/^-env:UserInstallation=file:\/\/\/[A-Za-z]:\/tmp\/profil$/u);
+    else expect(args[0]).toBe('-env:UserInstallation=file:///tmp/profil');
     expect(args).toEqual(expect.arrayContaining(['--headless', '--norestore', '--nolockcheck', '--nodefault', '--convert-to', 'pdf', '--outdir', '/tmp/sortie']));
     expect(args.at(-1)).toBe('/tmp/entree/source.docx');
   });
@@ -123,7 +133,29 @@ describe('aperçus fidèles : dossier privé de la session (MC10-L-1)', () => {
     }
   });
 
-  it('dossier 0700 et fichiers 0600 ; lien préparé sous le nom d’un aperçu retiré, jamais suivi ; dossier remplacé par un lien ou ouvert : refus ; purge', () => {
+  it('toute plateforme : aperçu écrit, remplacé (même nom), purge du dossier privé', () => {
+    const store = new PreviewStore();
+    const first = store.write('e-v1.pdf', Buffer.from('%PDF-1'));
+    const privateDir = store.directory!;
+    expect(dirname(first)).toBe(privateDir);
+    expect(readFileSync(first, 'utf8')).toBe('%PDF-1');
+    // Un fichier présent sous ce nom est retiré puis réécrit (jamais complété).
+    expect(store.write('e-v1.pdf', Buffer.from('%PDF-2'))).toBe(first);
+    expect(readFileSync(first, 'utf8')).toBe('%PDF-2');
+    // Dossier remplacé par un fichier : refus, rien d'écrit.
+    rmSync(privateDir, { recursive: true });
+    writeFileSync(privateDir, 'pas un dossier');
+    expect(() => store.write('e-v2.pdf', Buffer.from('%PDF-3'))).toThrow(/dossier privé des aperçus a été remplacé ou ouvert/);
+    expect(readFileSync(privateDir, 'utf8')).toBe('pas un dossier');
+    rmSync(privateDir);
+    store.dispose();
+    expect(store.directory).toBeNull();
+  });
+
+  // Droits POSIX (0700, 0600, dossier ouvert) et liens symboliques (droit ou mode développeur requis sous Windows) :
+  // essai propre aux systèmes POSIX, inchangé ; sous Windows, le produit ne contrôle pas les bits de mode (sans objet)
+  // et l'essai précédent couvre l'écriture, le remplacement et la purge (MC36-L-2 d).
+  it.skipIf(process.platform === 'win32')('dossier 0700 et fichiers 0600 ; lien préparé sous le nom d’un aperçu retiré, jamais suivi ; dossier remplacé par un lien ou ouvert : refus ; purge', () => {
     const store = new PreviewStore();
     const first = store.write('d-v1.pdf', Buffer.from('%PDF-1'));
     const privateDir = store.directory!;
