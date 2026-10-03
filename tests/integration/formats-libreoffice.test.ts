@@ -39,15 +39,16 @@ import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-// LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé).
+// LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé) ; cherché seulement sous Linux :
+// ailleurs, rien n'est lancé au chargement du fichier (MC39-L-2).
+const onLinux = process.platform === 'linux';
 const saved = process.env[CONVERTER_ENV];
 delete process.env[CONVERTER_ENV];
-const status = await converterStatus(true);
+const status = onLinux ? await converterStatus(true) : null;
 if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
 resetConverterCache();
-const onLinux = process.platform === 'linux';
-const available = status.state === 'available' && onLinux;
-const soffice = status.path ?? 'soffice';
+const available = status?.state === 'available';
+const soffice = status?.path ?? 'soffice';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-libreoffice-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -263,7 +264,8 @@ describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le prof
 describe('LibreOffice : état de l’essai', () => {
   it('essai réel fait sous Linux si LibreOffice (Writer, Calc, Impress) est installé ; sinon ignoré avec la raison', () => {
     if (!onLinux) console.info(`Vérification LibreOffice ignorée : essais vus seulement sous Linux (poste : ${process.platform}) ; sous Windows, recette F15 à F19.`);
-    else if (!available) console.info(`Vérification LibreOffice ignorée : ${status.detail}`);
-    expect(['available', 'incomplete', 'absent']).toContain(status.state);
+    else if (!available) console.info(`Vérification LibreOffice ignorée : ${status!.detail}`);
+    if (onLinux) expect(['available', 'incomplete', 'absent']).toContain(status!.state);
+    else expect(status).toBeNull();
   });
 });
