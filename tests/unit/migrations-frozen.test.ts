@@ -174,6 +174,8 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
   // Moment C MC35 (2026-10-02, K) : empreinte épinglée du certificat du point, gardée avec son adresse (O-3).
   'sync.0009_point_certificate': 'c20c3a56999ef4d8da9dfd8abb8d0973ee789241bc8a1258702fa89076b40e87',
+  // Moment C MC38 (2026-10-03, K) : contenus partagés côté poste (dépôts, premières attentes des copies, derniers essais de la file).
+  'sync.0010_shared_contents': '289a5ecaafad9b107b20bd4e62f9c0eee9564b4488f17d52ca81fc5e4dd69fc0',
 };
 
 /**
