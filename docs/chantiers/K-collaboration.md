@@ -4647,7 +4647,7 @@ reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tran
 `active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
 magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
 
-### 2026-10-02T18:28Z — Compte rendu : code générique K-14, tranche C (côté poste ; LIV-20261002-1800-K point 4, MC35-KR-5, MC33-K-3)
+### 2026-10-03T17:41Z — Compte rendu : code générique K-14, tranche C (côté poste ; LIV-20261002-1800-K point 4, MC35-KR-5, MC33-K-3)
 
 **Fait** (commits `d02f4ff`, `5fcd35c`, `278a9c3`) :
 - `src/backend/modules/sync/contents.ts` (nouveau) : **dépôt** des lignes `published` dont le partage est `active`
@@ -4687,3 +4687,50 @@ présentation des dépôts refusés et des éléments de file gardés : à faire
 et `FilesPort` : à faire.
 
 ### 2026-10-03T17:41Z — LIV-20261003-1739-K reçu (lu à 17:41Z ; MC36 : travail jusqu'à `441a0d4` intégré dans `0cc98c4`, trois revues ; relance KS-1 en premier, KP-1/2/6/7/8, lecture d'un refus pour M, captures, mineurs, puis tranche C — déjà poussée ci-dessus, verify de la veille)
+
+### 2026-10-03T18:07Z — Compte rendu : suites MC36 (LIV-20261003-1739-K, points 1 à 5 ; point 6 déjà poussé)
+
+**Fait** (commits `0afe4e4`, `f420c93`, `cf61309`, `4e7e8ca`, `3c5c655`, `85c37ec`) :
+- **MC36-KS-1** (réserve) : le compte du jeton sort du corps de `GET /v1/ops` ; le point le rend dans l'en-tête
+  `x-pos-account` (`POS_ACCOUNT_HEADER`) ; le poste le lit pour confirmer le titulaire (MC32-K-3). Corps identique à
+  0.8.0.
+- **MC36-KP-2, KP-3** : magasin plus récent → `PosError` au message exact (version lue par une connexion en lecture
+  seule avant toute ouverture en écriture : fichier inchangé) ; erreur du balayage consignée, le point démarre.
+  **KP-6** : `projectId` exigé en `GET`/`HEAD` d'un contenu partagé (désigné par une ligne de partage ; un contenu non
+  déclaré garde l'ancienne lecture). **KP-7** : après un `PUT`, couple retiré aussitôt si une ligne non active le
+  désigne et que plus rien ne le référence. **KP-5** : route `/deliveries` dite non codée. **KP-8** (limite) : le
+  « déposant » est le compte du **premier** dépôt du couple ; un auteur non administrateur dont le même contenu a
+  d'abord été déposé par un autre écrivain ne voit pas le nombre de remises. KP-9 : gardé.
+- **MC36-M-2** (pour M) : `sync.operationState { id } → { id, state, refusal }` (contrat `api/sync.ts`, catalogue :
+  toujours permise, motif écrit ; plafond des méthodes toujours permises relevé à 37 dans `tests/unit/access.test.ts`) :
+  état d'une opération locale et dernier refus du point ; `unknown` pour une opération reçue.
+- **MC36-C-7** : `shot(…, { hideNotifications: true })` sur les quatre captures de `sync-move-leave.spec.ts`.
+- Mineurs : **KS-2** (SQL des déclencheurs comparé ; erreur injectée entre la levée et la recréation : tout annulé,
+  `events_no_delete` présent, relevé vide) ; **KS-3** (jeton du coffre changé : suspension gardée) ; **KS-4**
+  (`SyncNode.legacyNode`, message « réinscription nécessaire » pour un nœud à l'ancien format) ; **KE-1** (`movePoint`
+  avec `null` sur le même point en http local : empreinte retirée, même nœud ; paramètres de « Retirer l'empreinte » et
+  du déménagement extraits en fonctions employées par les boutons, testées) ; **KE-4** (borne du schéma portée à 4000,
+  message exact au-delà de 300 ; `join` avec `null` : message exact) ; **KE-7** (commentaires) ; **KP-10** (une
+  assertion par motif) ; **MC36-P-6** (« d'écriture », « d'administration ») ; titres : 16:43Z → 16:42Z (KE-2),
+  tranche C → heure réelle de rédaction (2026-10-03T17:41Z).
+
+**Vérifié** :
+- Tests nouveaux ou étendus : `sync-compat-080.test.ts` (schéma strict de `af86ecd` figé, réponse réelle du point
+  acceptée, en-tête présent), `sync-point-magasin.test.ts` (processus réel du point : sortie 2, message exact, fichier
+  inchangé ; balayage en erreur : point démarré), `sync-contenus-point.test.ts` (KP-1 : couple arrêté + actif, deux
+  projets, état inconnu, nom SQL piégé, administrateur non déposant ; KP-6, KP-7, KP-10), `sync-source-rejeu.test.ts`
+  (M-2), `sync-epinglage.test.ts` (KE-1, KE-4), `sync-historique-poste.test.ts` (KS-2), `sync-k14-contrat.test.ts`
+  (KS-3, KS-4), `tests/unit-web/sync-page-empreinte.test.ts` et `sync-titulaire.test.ts` (KE-1, KS-4),
+  `tests/unit/access.test.ts` (P-6).
+- Mutations (`mut-mc36.py`, worktree jetable de `3c5c655`, 17:53:13Z → 17:55:43Z) : 19/21 ; M2 (refus sans message)
+  et KS3 (jeton actuel non comparé) survivantes → assertions resserrées (`85c37ec`) ; rejouées sur `85c37ec`
+  (17:56:11Z → 17:56:25Z) : détectées. **21/21**, dont les cinq survivantes du relecteur (KP-M2 à KP-M6), M2b et M3
+  (KS-2), M8 (KS-3), M6 et M7 (KE-1).
+- `check-overlaps --chantier K` (17:56:31Z) : **0 bloquant**.
+- `npm run verify` sur `85c37ec`, environnement redirigé (17:56:49Z → 18:07:17Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2643 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : boutons « Retirer l'empreinte » et case du déménagement vérifiés par leurs fonctions de paramètres (aucune
+bibliothèque de DOM dans le dépôt : en ajouter une demande une revue de licence) ; migration nouvelle `sync.0010`
+(tranche C) à figer à l'intégration ; réception non branchée dans le cycle (K-20). **Reste** : magasin C5 et
+`FilesPort`, écran des dépôts refusés et des éléments de file gardés, annonces du point.
