@@ -332,8 +332,8 @@ export class RecordingShareService {
 
   /** Écart appliqué au rejeu reçu : historique propre au poste (identifiants seulement, aucun texte du partage). */
   private recordGap(projectId: string, entityId: string, summary: string): void {
-    // Action `updated` (« Modification », libellé existant) : libellé propre demandé à la coordination (M-17).
-    this.s.record({ projectId, entityKind: RECORDING_SHARE_GAP_ENTITY, entityId, action: 'updated', data: { ref: 'Partage', summary } });
+    // Action `gap` (« Écart avec le point », libellé de la coordination, M-17 (a), MC38-M-1).
+    this.s.record({ projectId, entityKind: RECORDING_SHARE_GAP_ENTITY, entityId, action: 'gap', data: { ref: 'Partage', summary } });
   }
 
   private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
