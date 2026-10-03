@@ -17,8 +17,9 @@
  *   existence n'est pas révélée, revue MC11-K-6) ; retrait **410** `share_stopped` / `share_purged` (lot K-14, §9.1
  *   point 6), d'après `sharesTable`, après la décision de lecture (non-lecteur : 404), seulement si aucune ligne `active`
  *   ne désigne le couple (empreinte, projet). Toute erreur de ces routes porte l'en-tête `x-pos-error` (code), `HEAD`
- *   compris (K14-2) ; remises : en-tête `x-pos-deliveries` sur `HEAD` pour le déposant ou un administrateur, ou
- *   `GET /v1/contents/<sha256>/deliveries?projectId=` ;
+ *   compris (K14-2) ; remises : en-tête `x-pos-deliveries` sur `HEAD` pour le déposant ou un administrateur (la route
+ *   `GET /v1/contents/<sha256>/deliveries?projectId=` est décrite mais **non codée** : choix réversible de K, en-tête
+ *   seul, revue MC36-KP-5) ; `projectId` exigé pour un contenu partagé (MC36-KP-6) ;
  * - refus d'un jeton : code `forbidden` inchangé, avec `reason` (`token_refused` | `account_disabled`) dans le corps et
  *   l'en-tête `x-pos-reason` (ajouts, lot K-14) ;
  * - `429` (trop d'essais) : inchangé, essai plus tard ;
@@ -88,7 +89,7 @@ export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 export const POS_REASON_HEADER = 'x-pos-reason';
 /** Nombre de remises d'un contenu (en-tête de `HEAD`, pour le déposant ou un administrateur). */
 export const POS_DELIVERIES_HEADER = 'x-pos-deliveries';
-/** Suffixe de la route des remises : `GET /v1/contents/<sha256>/deliveries?projectId=`. */
+/** Suffixe de la route des remises : `GET /v1/contents/<sha256>/deliveries?projectId=` (**non codée** au point, MC36-KP-5). */
 export const CONTENT_DELIVERIES_SUFFIX = '/deliveries';
 export const contentDeliveriesResponseSchema = z.strictObject({ sha256: contentKeySchema, projectId: z.string().min(1).max(64), deliveries: z.number().int().min(0) });
 

@@ -223,8 +223,9 @@ describe('K-14, point : 410 d’après la ligne de partage et retrait par compte
     expect(await gone.json()).toMatchObject({ error: 'share_stopped' });
     const head = await w.req(w.tokens.lou, 'HEAD', KEY);
     expect([head.status, head.headers.get('x-pos-error')]).toEqual([410, 'share_stopped']);
-    // Sans projet dit : même décision sur les projets lisibles.
-    expect((await w.req(w.tokens.lou, 'GET', KEY, null)).status).toBe(410);
+    // Sans projet dit : refus, la clé d'un contenu partagé est le couple (MC36-KP-6).
+    const noProject = await w.req(w.tokens.lou, 'GET', KEY, null);
+    expect([noProject.status, noProject.headers.get('x-pos-error')]).toEqual([400, 'project_required']);
     const zoe = await w.req(w.tokens.zoe, 'GET', KEY);
     expect([zoe.status, zoe.headers.get('x-pos-error')]).toEqual([404, 'unknown_content']);
 
@@ -263,13 +264,73 @@ describe('K-14, point : 410 d’après la ligne de partage et retrait par compte
     await w.req(w.tokens.camille, 'PUT', sha(other), w.alpha, other);
     const s1 = await w.publish(KEY, TEXT.length);
     await w.act('recordingShares.stop', { shareId: s1 });
-    // Dépôt d'un contenu arrêté (poste ancien) : gardé au magasin mais jamais servi (410), retiré au balayage suivant.
+    // Dépôt d'un contenu arrêté (poste ancien) : accepté puis retiré aussitôt (MC36-KP-7), jamais servi (410).
     expect((await w.req(w.tokens.camille, 'PUT', KEY, w.alpha, TEXT)).status).toBe(200);
+    expect(w.stored()).toEqual([`${sha(other).slice(0, 6)}:alpha`]);
     expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(410);
-    expect(w.stored()).toHaveLength(2);
+    // Reste d'un magasin plus ancien (ligne écrite directement) : balayé au démarrage ; le contenu non déclaré reste.
+    const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
+    db.prepare('INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at, data) VALUES (?, ?, ?, ?, ?, ?)').run(KEY, w.alpha, TEXT.length, w.camille.id, new Date().toISOString(), TEXT);
+    db.close();
     authorities.push(new PointAuthority(w.p, w.pointDir));
     expect(w.stored()).toEqual([`${sha(other).slice(0, 6)}:alpha`]);
     expect((await w.req(w.tokens.lou, 'GET', sha(other))).status).toBe(200);
+  });
+
+  it('MC36-KP-1 : couple avec une ligne arrêtée et une ligne active : gardé au balayage et servi', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    await w.publish(KEY, TEXT.length);
+    await w.act('recordingShares.stop', { shareId: s1 });
+    authorities.push(new PointAuthority(w.p, w.pointDir));
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
+  it('MC36-KP-1 : même empreinte dans deux projets : l’arrêt dans l’un ne garde ni ne sert le contenu par l’autre', async () => {
+    const w = await world();
+    const beta = (await w.a.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' })).id;
+    const readerBeta = await w.a.call('access.createRole', { name: 'Lecture Beta', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await w.a.call('access.assign', { accountId: w.lou.id, roleId: readerBeta.id, scope: { kind: 'project', projectId: beta } });
+    await w.a.call('sync.syncNow');
+    const sAlpha = await w.publish(KEY, TEXT.length);
+    const { id: sBeta } = (await w.a.call('recordingShares.publish', {
+      recordingId: 'enregistrement-essai',
+      projectId: beta,
+      kind: 'transcript',
+      version: 1,
+      sizeBytes: TEXT.length,
+      contentSha256: KEY,
+      coveringScope: 'future',
+      authorizationRef: 'autorisation-essai',
+      authorAccountId: w.camille.id,
+      retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
+    })) as unknown as { id: string };
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    expect(w.stored().sort()).toEqual([`${KEY.slice(0, 6)}:${beta}`, `${KEY.slice(0, 6)}:alpha`].sort());
+    await w.act('recordingShares.stop', { shareId: sAlpha });
+    // Alpha retiré (sa seule ligne est arrêtée) malgré la ligne active de Beta ; Beta toujours servi.
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:${beta}`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY, w.alpha)).headers.get('x-pos-error')).toBe('share_stopped');
+    expect((await w.req(w.tokens.lou, 'GET', KEY, beta)).status).toBe(200);
+    expect(sBeta).toBeTruthy();
+  });
+
+  it('MC36-KP-1 : ligne d’un état inconnu (ajout futur) : lue comme une purge, jamais servie', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    w.p.requireSession().db.run("UPDATE partages_shares SET state = 'etat_futur', state_at = ? WHERE id = ?", new Date().toISOString(), s1);
+    const r = await w.req(w.tokens.lou, 'GET', KEY);
+    expect([r.status, r.headers.get('x-pos-error')]).toEqual([410, 'share_purged']);
+  });
+
+  it('MC36-KP-1 : noms SQL d’une déclaration contrôlés (nom piégé refusé avant toute requête)', async () => {
+    const { contentReferenced } = await import('../../src/backend/sync-server/shared-contents');
+    const piege = { ...partagesModule, replication: { ...partagesModule.replication, sharedContent: { ...partagesModule.replication!.sharedContent!, sharesTable: 'partages_shares; DROP TABLE x' } } };
+    const calls: string[] = [];
+    const db = { get: (sql: string) => (calls.push(sql), undefined), all: () => [] } as never;
+    expect(() => contentReferenced(db, [piege], { sha256: KEY, projectId: 'p' })).toThrow(/Nom SQL de déclaration refusé/);
+    expect(calls).toEqual([]);
   });
 });
 
@@ -285,6 +346,17 @@ describe('K-14, point : en-têtes et version du magasin', () => {
     expect([louHead.status, louHead.headers.get('x-pos-deliveries')]).toEqual([200, null]);
     // Le poste lit le nombre de remises par `sync.contentDeliveries`.
     expect(await w.a.call('sync.contentDeliveries', { sha256: KEY, projectId: w.alpha })).toEqual({ deliveries: 2, present: true });
+    // Administrateur non déposant (MC36-KP-1) : contenu déposé par Ana (écriture seule), nombre vu par Camille.
+    const ana = await w.a.call('access.createAccount', { name: 'Ana' });
+    const writerRole = await w.a.call('access.createRole', { name: 'Écriture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } }] });
+    await w.a.call('access.assign', { accountId: ana.id, roleId: writerRole.id, scope: { kind: 'project', projectId: w.alpha } });
+    await w.a.call('sync.syncNow');
+    const anaToken = (await w.a.call('sync.issueAccountToken', { accountId: ana.id, bootstrapToken: BOOT })).token;
+    const other = new TextEncoder().encode('Déposé par Ana');
+    expect((await w.req(anaToken, 'PUT', sha(other), w.alpha, other)).status).toBe(200);
+    expect((await w.req(w.tokens.camille, 'HEAD', sha(other))).headers.get('x-pos-deliveries')).toBe('0');
+    expect((await w.req(anaToken, 'HEAD', sha(other))).headers.get('x-pos-deliveries')).toBe('0');
+    expect((await w.req(w.tokens.lou, 'HEAD', sha(other))).headers.get('x-pos-deliveries')).toBeNull();
 
     const bad = await w.req('jeton-inconnu-0123456789', 'HEAD', KEY);
     expect([bad.status, bad.headers.get('x-pos-error'), bad.headers.get('x-pos-reason')]).toEqual([403, 'forbidden', 'token_refused']);
@@ -299,6 +371,11 @@ describe('K-14, point : en-têtes et version du magasin', () => {
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
     const disabled = await w.req(w.tokens.lou, 'HEAD', KEY);
     expect([disabled.status, disabled.headers.get('x-pos-reason'), disabled.headers.get('x-pos-error')]).toEqual([403, 'account_disabled', 'forbidden']);
+    // Motifs lus par le poste (MC36-KP-10) : un message par motif.
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await expect(w.a.call('sync.contentDeliveries', { sha256: KEY, projectId: w.alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/\(compte désactivé au point\)/) });
+    await w.a.call('sync.setToken', { token: 'jeton-inconnu-du-point-0123456789' });
+    await expect(w.a.call('sync.contentDeliveries', { sha256: KEY, projectId: w.alpha })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/\(jeton révoqué ou jeton d’un autre point\)/) });
   });
 
   it('`PRAGMA user_version` posé ; magasin d’une version plus récente refusé sans rien modifier', async () => {
