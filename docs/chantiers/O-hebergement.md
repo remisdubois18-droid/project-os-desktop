@@ -346,6 +346,9 @@ Format du protocole `docs/coordination/README.md`.
   de K (« Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … ») au lieu de « Point injoignable » ;
   assemblage cité `73be456`. Essai par l'API rejoué sur `73be456` (Linux, point construit par `build-point.mjs`,
   certificat de `generer-certificat.sh`) : `sync.issueAccountToken` sans empreinte rend exactement ce message.
+  Vérifié à 22:26Z (`date -u`) sur `73be456` + O (`739bd5b`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 674 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
