@@ -5257,3 +5257,143 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 **Correction** : le commit `5f86162` de ce compte rendu avait tronqué cette fiche (script d'ajout fautif : fichier ouvert en écriture avant sa lecture) ; contenu antérieur rétabli à l'identique par le commit suivant, sans réécriture d'historique (`git diff 5f86162~1` : ajouts seuls).
 
 ### 2026-10-03T22:15Z — LIV-20261003-2220-K reçu (lu à 22:15Z ; MC41 : `4f8264a` intégré dans `73be456`, revue levée ; relance MC40-K-7 et MC41-K-2, MC41-K-1 facultatif ; extraits gardés à l’identique ; assemblage fusionné)
+
+### 2026-10-03T22:29Z — Compte rendu MC41 (LIV-20261003-2220-K) : MC40-K-7, MC41-K-2, MC41-K-1 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `73be456` fusionné.
+
+**Fait** :
+- **MC40-K-7** : refus d'empreinte différente à la **jonction** (`sync.join`, formulaire « Rejoindre une équipe ») :
+  message propre `PIN_MISMATCH_JOIN_MESSAGE`, dont la fin dit « Vérifiez l’empreinte auprès de la personne qui
+  administre le point, puis saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une
+  équipe ». » ; les extraits « n’a pas l’empreinte épinglée sur ce poste » et « Rien n’a été envoyé (ni jeton ni
+  donnée). » sont **identiques** (début du message inchangé). Sur un poste déjà configuré (synchronisation, essai,
+  dépôt, déménagement), `PIN_MISMATCH_MESSAGE` est inchangé. Test (`sync-epinglage`) : extraits, fin propre à la
+  jonction, plus de « configurez de nouveau l’adresse ».
+- **MC41-K-2** : test sur un point HTTPS réel (même autorité, second accès TLS épinglé par le poste B) : copie reçue
+  `held`, puis certificat remplacé au point (`setSecureContext`) → cycle refusé avec `PIN_MISMATCH_MESSAGE`, copie
+  toujours `held`, sans avis. Sauté si `sh`/OpenSSL manquent (comme les essais d'épinglage).
+- **MC41-K-1** (facultatif, fait) : essai Z2b en test : partage actif du même couple, refus puis réponse perdue et
+  renvoi : contenu gardé, `GET` de Lou `200`.
+- MC41-K-3 : information lue. (a) Les accusés sont commités dès la lecture de la livraison ; l'écart avec le commit de
+  la livraison dans l'assemblage n'est pas de mon fait (heure de lecture exacte).
+
+**Vérifié** :
+- `tests/e2e/team-setup.spec.ts` (P) joué avant la poussée (22:17:41Z → 22:17:59Z) : **1 réussi**.
+- `sync-contenus-point` et `sync-epinglage` : 44 tests réussis (22:17Z).
+- Mutations (`mut-mc41.py`, worktree jetable de `b154b8f`, TMPDIR privé, 22:18:10Z → 22:18:52Z) : **3/3 détectées**
+  (message de configuration à la jonction, masquage sur empreinte différente, retrait sans compte des références au
+  doublon refusé — K41-M3 de la revue).
+- `check-overlaps --chantier K` (22:18:59Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `b154b8f`, environnement redirigé (22:19:03Z → 22:29:02Z) : **exit 0** ; vitest 251 fichiers
+  réussis, 1 ignoré ; 2676 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré (`team-setup` compris).
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/{service,index}.ts`,
+`tests/integration/sync-{contenus-point,epinglage}.test.ts`, cette fiche.
+
+Script des mutations MC41 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC41 (message de jonction, garde du masquage sur empreinte différente, compte des références au
+doublon refusé). Usage : TMPDIR=<dossier privé> python3 mut-mc41.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+MUTS = [
+  ('MC40-K-7 message de configuration à la jonction', IDX,
+   "        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_JOIN_MESSAGE);", "        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);", [T_EP]),
+  ('MC41-K-2 masquage sur empreinte différente', SVC,
+   "      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {", "      if (PosError.is(e) && e.code === 'FORBIDDEN') {", [T_CP]),
+  ('MC41-K-1 doublon refusé : retrait sans compte des références', AUT,
+   "            if (original) this.removeRefusedPublication(original.method, original.params);",
+   "            if (original) for (const key of publishKeys(this.app.modules, original.method, original.params)) this.contents.remove(key.sha256, key.projectId);", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
