@@ -306,6 +306,17 @@ Format du protocole `docs/coordination/README.md`.
   des boutons inchangés. Vérifié à 17:35Z (`date -u`) sur `64b33c0` + O, depuis un clone placé sous `/tmp`, `HOME`,
   `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (242 fichiers, 2 585 réussis, 34 ignorés ;
   e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-03 17:40Z : **LIV-20261003-1739-O reçu** (MC36 : intégré dans `0cc98c4`, levée). Fusion de `0cc98c4`.
+  Traités : MC36-O-1 (tableau d'état et §6 à l'état de K `bdeed1b` : champ « Empreinte du certificat du point » dans
+  la configuration et le déménagement, retrait, diagnostic d'« Essayer la connexion », formes avec deux-points et
+  sortie d'OpenSSL ; « Rejoindre une équipe » sans champ tant que P ne l'a pas livré ; expiration non contrôlée,
+  MC35-K-E4 ; aucune date ; message et commentaire de `generer-certificat.sh`, aide du champ « Certificat (PEM) »,
+  commentaire de `hosting.ts`), MC36-O-4 (`sync.join` cité), MC36-O-2 (le test exige le message entier du script).
+  MC36-O-3 : information (aide du champ non lue par un test). Libellés des boutons inchangés. Essai par l'API rejoué
+  (Linux, Node 22) : empreinte avec deux-points et sortie complète d'OpenSSL → adresse enregistrée, poste inscrit.
+  Vérifié à 17:53Z (`date -u`) sur `0cc98c4` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (249 fichiers, 2 621 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
 
 ## Compte rendu (mission de la vague 7)
 
