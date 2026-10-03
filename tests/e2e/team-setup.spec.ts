@@ -10,8 +10,10 @@
  * la seconde instance : « Rejoindre » complet, compte choisi, poste inscrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { request } from 'node:https';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { launch, sandbox, shot } from './app';
@@ -69,13 +71,19 @@ test.afterAll(() => {
 });
 
 /** Lance le point (processus séparé, boucle locale) sur l'archive donnée ; rend son port. */
-function startPoint(root: string, archive: string): Promise<number> {
+function startPoint(root: string, archive: string, tls?: { cert: string; key: string }, name = 'point'): Promise<number> {
   const script = join(root, 'sync-server.cjs');
   buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
-  const data = join(root, 'point');
+  const data = join(root, name);
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [script], {
-      env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: BOOTSTRAP, POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: archive },
+      env: {
+        PATH: process.env.PATH ?? '',
+        POS_SYNC_TOKEN: BOOTSTRAP,
+        POS_SYNC_DATA: data,
+        POS_SYNC_ARCHIVE: archive,
+        ...(tls ? { POS_SYNC_TLS_CERT: tls.cert, POS_SYNC_TLS_KEY: tls.key } : {}),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     children.push(child);
@@ -88,6 +96,22 @@ function startPoint(root: string, archive: string): Promise<number> {
     child.stdout!.on('data', onData);
     child.stderr!.on('data', onData);
     child.on('exit', (code) => fail(new Error(`point arrêté (${code}) : ${output}`)));
+  });
+}
+
+/** Jeton d'un compte émis par un point HTTPS autosigné (jeton d'amorçage ; certificat du point comme seule autorité). */
+function issueTokenHttps(port: number, ca: string, accountId: string): Promise<string> {
+  return new Promise((done, fail) => {
+    const req = request(
+      { host: '127.0.0.1', port, path: '/v1/tokens', method: 'POST', ca, headers: { authorization: `Bearer ${BOOTSTRAP}`, 'content-type': 'application/json' } },
+      (res) => {
+        let body = '';
+        res.on('data', (d: Buffer) => (body += String(d)));
+        res.on('end', () => (res.statusCode === 200 ? done((JSON.parse(body) as { token: string }).token) : fail(new Error(`HTTP ${res.statusCode} : ${body}`))));
+      },
+    );
+    req.on('error', fail);
+    req.end(JSON.stringify({ accountId }));
   });
 }
 
@@ -134,6 +158,9 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
   const roleDialog = page.getByRole('dialog', { name: 'Rôle « Observateur »' });
   await expect(roleDialog).toContainText('toutes les capacités de lecture');
+  // Rôle étroit (MC36-P-2) : aucune écriture ni administration dans ses permissions.
+  await expect(roleDialog).not.toContainText('écriture');
+  await expect(roleDialog).not.toContainText('administration');
   await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
   await expect(roleDialog).toBeHidden();
   await page.getByRole('tab', { name: 'Attributions' }).click();
@@ -326,6 +353,12 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await expect(join_.getByRole('alert')).toContainText('existe déjà et n’est pas vide');
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe');
   await shot(page, 'team-setup-03-rejoindre');
+  // Identifiant du compte de Bob, pour lui émettre un jeton sur le point HTTPS plus bas.
+  const bobId = await page.evaluate(async () => {
+    const r = await (globalThis as unknown as { projectOs: { invoke(m: string): Promise<{ ok: boolean; data?: { id: string; name: string }[] }> } }).projectOs.invoke('access.accounts');
+    return r.data?.find((a) => a.name === 'Bob')?.id ?? '';
+  });
+  expect(bobId).not.toBe('');
   await app.close();
 
   // Accueil sans espace ouvert (MC11-P-2) : une nouvelle personne rejoint sans créer d'espace.
@@ -364,6 +397,15 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
       await second.page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
       await second.page.getByRole('button', { name: 'Utiliser ce compte' }).click();
       await expect(second.page.getByTestId('access-current-account')).toHaveText('Bob');
+      // Rôle étroit (MC36-P-2) : une écriture est refusée à Bob (lecture seule), avec le refus du contrôle d'accès.
+      const write = await second.page.evaluate(async () => {
+        const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean; error?: { code: string } }> } }).projectOs.invoke('projects.create', {
+          name: 'Écriture refusée',
+          methodKey: 'builtin.simple',
+        });
+        return r.ok ? 'ok' : (r.error?.code ?? '');
+      });
+      expect(write).toBe('FORBIDDEN');
       await secondNav.getByRole('button', { name: 'Point de synchronisation', exact: true }).click();
       await expect(second.page.getByTestId('sync-node-state')).toHaveText(/^poste inscrit( depuis le .+)?$/);
       expect(await joinToasts(second.page)).toEqual([]);
@@ -376,5 +418,41 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await shot(second.page, 'team-setup-04-rejoint-depuis-accueil');
   } finally {
     await second.close();
+  }
+
+  // Épinglage (MC36-P-1, O-3) : point HTTPS à certificat autosigné (script d'exploitation du point), même état initial.
+  // Empreinte illisible : message exact du contrat, aucun appel ; sans empreinte : certificat refusé ; bonne empreinte
+  // (forme d'OpenSSL à deux-points, majuscules, normalisée par la fonction partagée `normalizeCertificateSha256`) : jonction.
+  const certDir = join(s.root, 'certificat');
+  execFileSync('sh', [resolve('deploy/point/generer-certificat.sh'), '127.0.0.1', certDir], { stdio: 'ignore' });
+  const tls = { cert: join(certDir, 'point.crt'), key: join(certDir, 'point.key') };
+  const certPem = readFileSync(tls.cert, 'utf8');
+  const fingerprint = new X509Certificate(certPem).fingerprint256; // « AB:CD:… »
+  const httpsPort = await startPoint(s.root, archive, tls, 'point-https');
+  const bobHttpsToken = await issueTokenHttps(httpsPort, certPem, bobId);
+  const s3 = sandbox();
+  const third = await launch(s3);
+  try {
+    const pinJoin = third.page.getByRole('region', { name: 'Rejoindre une équipe' });
+    await pinJoin.getByLabel('Adresse du point à rejoindre').fill(`https://127.0.0.1:${httpsPort}`);
+    await pinJoin.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
+    await pinJoin.getByLabel('Jeton de votre compte').fill(bobHttpsToken);
+    await pinJoin.getByLabel('Dossier où placer l’espace rejoint').fill(join(s3.workspaces, 'Rejoint-https'));
+    await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill('AB:CD:pas-une-empreinte');
+    await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+    await expect(pinJoin.getByRole('alert', { name: 'Paramètres refusés' })).toHaveText(
+      'Empreinte du certificat du point illisible : 64 caractères hexadécimaux attendus (empreinte SHA-256 du certificat), avec ou sans deux-points ni espaces — par exemple la sortie de « openssl x509 -noout -fingerprint -sha256 » ou celle du script de certificat du point.',
+    );
+    await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill('');
+    await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+    await expect(pinJoin.getByRole('alert').first()).toBeVisible();
+    await expect(third.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
+    await pinJoin.getByLabel('Empreinte du certificat du point (facultatif)').fill(fingerprint);
+    await pinJoin.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+    await expect(third.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe', { timeout: 30_000 });
+    await expect.poll(() => nodeState(third.page), { timeout: 30_000 }).toMatch(/^(registered|unavailable)$/);
+    await shot(third.page, 'team-setup-05-rejoint-https-epingle');
+  } finally {
+    await third.app.close();
   }
 });
