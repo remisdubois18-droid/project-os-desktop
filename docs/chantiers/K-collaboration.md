@@ -4735,4 +4735,4 @@ bibliothèque de DOM dans le dépôt : en ajouter une demande une revue de licen
 (tranche C) à figer à l'intégration ; réception non branchée dans le cycle (K-20). **Reste** : magasin C5 et
 `FilesPort`, écran des dépôts refusés et des éléments de file gardés, annonces du point.
 
-### 2026-10-03T18:19Z — LIV-20261003-1825-K reçu (lu à 18:17Z ; MC37 : tranche C non intégrée, bloquants KD-1 et KF-1 ; K-20 répondue, option (a) ; assemblage a6ecf1d fusionné ; suites MC36 déjà poussées en `1f1d7a7`)
+### 2026-10-03T18:18Z — LIV-20261003-1825-K reçu (lu à 18:17Z ; MC37 : tranche C non intégrée, bloquants KD-1 et KF-1 ; K-20 répondue, option (a) ; assemblage a6ecf1d fusionné ; suites MC36 déjà poussées en `1f1d7a7`)
