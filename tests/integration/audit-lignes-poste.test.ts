@@ -104,6 +104,57 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(res).toMatchObject({ ok: true, missing: 0 });
   });
 
+  it('relevé plafonné : une plage élargie à une vraie lacune ne la masque pas (MC36-C-1)', async () => {
+    const o = await origin();
+    const p = await point(o.a);
+    const db = p.requireSession().db;
+    const r = retiredStationEventRanges(db)[0]!;
+    const before = r.first - 1;
+    expect(db.get('SELECT 1 AS x FROM events WHERE seq = ?', before)).toBeTruthy();
+    // Suppression hors application de la ligne gardée juste avant la plage, puis plage étendue à elle (nombre inchangé).
+    db.exec('DROP TRIGGER events_no_delete');
+    db.run('DELETE FROM events WHERE seq = ?', before);
+    db.run('UPDATE sync_station_event_ranges SET first_seq = ? WHERE first_seq = ?', before, r.first);
+    expect(new AuditService(p.requireSession()).integrity()).toMatchObject({ ok: false, missing: 1 });
+  });
+
+  it('relevé faussé : plage dupliquée ni plage hors des numéros attribués n’expliquent rien de plus (MC36-C-2)', async () => {
+    const o = await origin();
+    const p = await point(o.a);
+    const db = p.requireSession().db;
+    const honest = new AuditService(p.requireSession()).integrity();
+    const r = retiredStationEventRanges(db)[0]!;
+    const at = new Date().toISOString();
+    db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, ?, ?, ?)', r.first, r.last, r.count, 'join', at);
+    db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, ?, ?, ?)', -1000, 0, 1000, 'join', at);
+    db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, ?, ?, ?)', 1_000_000, 1_000_999, 1000, 'join', at);
+    const res = new AuditService(p.requireSession()).integrity();
+    expect(res.retiredStationEvents).toBe(honest.retiredStationEvents);
+    expect(res).toMatchObject({ ok: true, missing: 0 });
+    // Une vraie lacune hors de toute plage reste signalée malgré les plages forgées.
+    const kept = db.get<{ seq: number }>('SELECT MIN(seq) AS seq FROM events')!.seq;
+    db.exec('DROP TRIGGER events_no_delete');
+    db.run('DELETE FROM events WHERE seq = ?', kept);
+    expect(new AuditService(p.requireSession()).integrity()).toMatchObject({ ok: false, missing: 1 });
+  });
+
+  it('message : trois plages au plus, puis le nombre des autres (MC36-C-4)', async () => {
+    const o = await origin();
+    const p = await point(o.a);
+    const db = p.requireSession().db;
+    // Cinq plages d'une ligne chacune, retirées hors application et relevées comme le ferait K (copie de test).
+    const seqs = db.all<{ seq: number }>('SELECT seq FROM events ORDER BY seq').map((x) => x.seq).filter((x, i) => i % 2 === 1).slice(0, 5);
+    db.exec('DROP TRIGGER events_no_delete');
+    const at = new Date().toISOString();
+    for (const seq of seqs) {
+      db.run('DELETE FROM events WHERE seq = ?', seq);
+      db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, 1, ?, ?)', seq, seq, 'join', at);
+    }
+    const line = new AuditService(p.requireSession()).integrity().messages.find((m) => m.startsWith('Lignes propres'))!;
+    expect(line).toMatch(/et \d+ autre\(s\) plage\(s\)/);
+    expect(line.match(/n° \d+/g)).toHaveLength(3);
+  });
+
   it('espace rejoint par un second poste (`sync.join`) : relevé reproduit, contrôle d’intégrité vert', async () => {
     const o = await origin();
     const p = await point(o.a);
