@@ -729,6 +729,7 @@ export class SyncService {
     } catch (e) {
       // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
       if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) return { ok: false, message: untrustedCertificateMessage(e.code), protocol: null, clockOffsetMs: null };
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
     }
@@ -1404,6 +1405,12 @@ export class SyncService {
       executed = await this.runOutbox();
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
+      // Jeton refusé par le point (revue MC38-K37-5) : copies reçues masquées sur ce poste (décision locale, sans réseau),
+      // jusqu'à une synchronisation sous un jeton valable.
+      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
+        const masked = this.contentFlows(token)?.maskHeld() ?? 0;
+        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+      }
       return { ok: false, message, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
     }
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
@@ -2101,6 +2108,15 @@ export class SyncService {
     return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last), contents: { deposits, outbox } };
   }
 
+  /** Opération locale qui a créé une entité (`sync.operationState { createdId }`, revue MC38-M-2). */
+  operationStateByCreated(createdId: string): SyncOperationState {
+    const r = this.s.db.get<{ id: string }>(
+      'SELECT id FROM sync_ops WHERE EXISTS (SELECT 1 FROM json_each(sync_ops.created_ids) WHERE value = ?) ORDER BY local_seq DESC LIMIT 1',
+      createdId,
+    );
+    return r ? this.operationState(r.id) : { id: createdId, state: 'unknown', refusal: null };
+  }
+
   /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
   operationState(id: string): SyncOperationState {
     const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
@@ -2209,9 +2225,18 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 }
 
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
+/** Causes TLS d'un certificat refusé par la validation habituelle (revue MC38-P-4, MC36-KE-6). */
+const UNTRUSTED_CERT_CODES = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID']);
+
+/** Message d'un certificat du point non reconnu (aucun envoi : la connexion a été refusée avant toute requête). */
+export function untrustedCertificateMessage(code: string): string {
+  return `Certificat du point non reconnu (${code}) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé. Si l’administrateur du point vous a donné l’empreinte de son certificat, saisissez-la dans « Empreinte du certificat du point ».`;
+}
+
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
   if (!(e instanceof TransportError)) return 'Point injoignable : erreur de connexion.';
   if (isPinMismatch(e)) return PIN_MISMATCH_MESSAGE;
+  if (e.code && UNTRUSTED_CERT_CODES.has(e.code)) return untrustedCertificateMessage(e.code);
   const detail = scrubSecrets(e.message, secrets);
   if (e.kind === 'timeout') return `Le point n’a pas répondu à temps : ${detail}`;
   if (e.kind === 'too_large') return `Réponse du point trop volumineuse pour ce poste : ${detail}`;

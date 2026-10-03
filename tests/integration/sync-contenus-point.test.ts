@@ -867,6 +867,24 @@ describe('MC37 : état des copies', () => {
   });
 });
 
+describe('MC38-K37-5 : jeton refusé dans le cycle réel', () => {
+  it('`sync.syncNow` sous un jeton révoqué : copies masquées (contenu gardé) ; jeton valable : copies de nouveau lisibles', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held' })]);
+    await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
+    const run = await b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/1 copie\(s\) de contenus partagés masquée\(s\)/) });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'masked', notice: NOTICES.masked, content: expect.anything() })]);
+    const fresh = (await w.a.call('sync.issueAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT })).token;
+    await b.call('sync.setToken', { token: fresh });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+  });
+});
+
 describe('MC37 : file et envois', () => {
   it('KF-4 : compte choisi ≠ titulaire : éléments de chacun gardés', async () => {
     const w = await world();

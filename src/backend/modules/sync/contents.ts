@@ -308,6 +308,17 @@ export class ContentFlows {
     }
   }
 
+  /** Jeton refusé (revue MC38-K37-5) : copies détenues masquées, contenu gardé, jamais montré. Rend leur nombre. */
+  maskHeld(): number {
+    let n = 0;
+    this.s.tx(() => {
+      for (const d of declarations(this.modules)) {
+        n += this.s.db.run(`UPDATE ${q(d.contentTable)} SET state = 'masked', notice = ? WHERE direction = 'received' AND state = 'held'`, NOTICES.masked).changes;
+      }
+    });
+    return n;
+  }
+
   /** Sortie de l'équipe (chemin (3) de K14-10) : toutes les copies reçues retirées du poste. Rend leur nombre. */
   removeReceived(): number {
     let n = 0;
