@@ -19,11 +19,10 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, SharedContentDeclaration } from '../types';
 
 /**
- * Réception branchée dans le cycle de synchronisation. `false` (choix réversible, R-42) tant que le test de bout en bout
- * de M (`tests/integration/recordings-shares.test.ts`) interdit tout texte sur un poste lecteur, copie reçue comprise
- * (demande K-20) ; la réception est livrée et essayée par `SyncService.receiveContents`.
+ * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
+ * coordination) ; un lecteur du projet, compte choisi et titulaire confirmé du jeton, reçoit sa copie.
  */
-export const CONTENT_RECEPTION_IN_CYCLE = false;
+export const CONTENT_RECEPTION_IN_CYCLE = true;
 
 /** Intervalle du contrôle de présence d'un partage déjà accepté (revue MC37-KF-10 ; choix réversible de K). */
 export const PRESENCE_CHECK_MS = 60 * 60 * 1000;
@@ -260,6 +259,8 @@ export class ContentFlows {
           if (c.state === 'held') this.setCopy(d, c.share_id, holder, { state: 'masked', notice: NOTICES.masked });
           continue;
         }
+        // Empreinte de la ligne répliquée contrôlée avant d'entrer dans l'adresse (revue MC37-KD-12).
+        if (!contentKeySchema.safeParse(c.sha256).success) continue;
         let res: ContentResponse;
         try {
           res = await this.request(c.state === 'pending' ? 'GET' : 'HEAD', c.sha256, c.project_id);

@@ -507,8 +507,10 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
     const c = await joinAs(w, 'C', w.tokens.zoe, (await w.a.call('access.accounts')).find((x) => x.name === 'Zoé')!.id);
     const s1 = await w.publish(KEY, TEXT.length);
-    for (const x of [b, c]) await x.call('sync.syncNow');
-    expect(await svcOf(b).receiveContents()).toMatchObject({ received: 1, tokenRefused: false });
+    // Réception dans le cycle (K-20, option (a)) : la copie du lecteur arrive avec la synchronisation.
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 contenu\(s\) partagé\(s\) reçu\(s\)/);
+    await c.call('sync.syncNow');
+    expect(await svcOf(b).receiveContents()).toMatchObject({ received: 0, tokenRefused: false });
     expect(copies(b)).toEqual([{ share_id: s1, account_id: w.lou.id, state: 'held', notice: null, content: expect.anything() }]);
     expect(Buffer.from(copies(b)[0]!.content!).toString()).toBe('Contenu partagé de test');
     const denials = () => c.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
@@ -520,12 +522,10 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     // Arrêt : la ligne répliquée décide d'abord ; copie gardée (contenu compris) et signalée.
     await w.act('recordingShares.stop', { shareId: s1 });
     await b.call('sync.syncNow');
-    await svcOf(b).receiveContents();
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'stopped', notice: NOTICES.stopped, content: expect.anything() })]);
-    // Purge : copie supprimée.
+    // Purge : copie supprimée dans le cycle.
     await w.act('recordingShares.purge', { shareId: s1 });
-    await b.call('sync.syncNow');
-    expect(await svcOf(b).receiveContents()).toMatchObject({ removed: 1 });
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie\(s\) retirée\(s\)/);
     expect(copies(b)).toEqual([]);
   });
 
@@ -638,5 +638,230 @@ describe('K-14, poste : exécuteur de la file des modules', () => {
     await w.a.call('sync.syncNow');
     expect(w.a.requireSession().db.get<{ outcome: string; error: string }>("SELECT outcome, error FROM sync_outbox_attempts WHERE element_id = 'e1'")).toEqual({ outcome: 'kept', error: expect.stringMatching(/non confirmé/) });
     expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'active' });
+  });
+});
+
+/* ------------------------------------------------------------------ Suites MC37 (dépôt, file, état des copies) */
+
+const shareParams = (w: Awaited<ReturnType<typeof world>>, projectId: string, key: string, size: number, author = w.camille.id) => ({
+  recordingId: 'enregistrement-essai',
+  projectId,
+  kind: 'transcript' as const,
+  version: 1,
+  sizeBytes: size,
+  contentSha256: key,
+  coveringScope: 'future' as const,
+  authorizationRef: 'autorisation-essai',
+  authorAccountId: author,
+  retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
+});
+const puts = (w: Awaited<ReturnType<typeof world>>) => w.log.filter((l) => l.startsWith('PUT /v1/contents/')).length;
+
+describe('MC37 : dépôt', () => {
+  it('KD-1 (E1) : contenu purgé sur un autre poste : jamais redéposé par l’origine', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    const b = await joinAs(w, 'B', w.tokens.camille, w.camille.id);
+    await b.call('recordingShares.purge', { shareId: s1 });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    expect(w.stored()).toEqual([]);
+    // L'origine a encore la ligne `active` (purge pas encore reçue) ; contrôle échu : `HEAD` 410, aucun `PUT`.
+    w.a.requireSession().db.run("UPDATE sync_content_deposits SET tried_at = '2020-01-01T00:00:00.000Z'");
+    const before = puts(w);
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(puts(w)).toBe(before);
+    expect(w.stored()).toEqual([]);
+  });
+
+  it('KD-1 (E1b) : nouveau partage d’un texte déjà retiré : déposé (publication pas encore acceptée), puis servi', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    await w.act('recordingShares.stop', { shareId: s1 });
+    expect(w.stored()).toEqual([]);
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, sent: 1 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
+  it('KD-3 (E2) : jeton d’un autre compte (titulaire non confirmé) : aucun dépôt', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    const before = puts(w);
+    await w.a.call('sync.syncNow');
+    expect(puts(w)).toBe(before);
+    expect(w.stored()).toEqual([]);
+  });
+
+  it('KD-2 (E3) : dépôt refusé (droit d’écriture perdu) : refus présenté, la publication part et le point la refuse ; les écritures suivantes partent', async () => {
+    const w = await world();
+    const beta = (await w.a.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' })).id;
+    const ana = await w.a.call('access.createAccount', { name: 'Ana' });
+    const writer = await w.a.call('access.createRole', { name: 'Écriture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } }] });
+    const onAlpha = await w.a.call('access.assign', { accountId: ana.id, roleId: writer.id, scope: { kind: 'project', projectId: w.alpha } });
+    await w.a.call('access.assign', { accountId: ana.id, roleId: writer.id, scope: { kind: 'project', projectId: beta } });
+    await w.a.call('sync.syncNow');
+    const anaToken = (await w.a.call('sync.issueAccountToken', { accountId: ana.id, bootstrapToken: BOOT })).token;
+    const c = await joinAs(w, 'C', anaToken, ana.id);
+    // Hors ligne : Ana publie dans Alpha et écrit dans Beta ; entre-temps son droit d'écriture sur Alpha est retiré.
+    await c.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length, ana.id));
+    await c.call('items.create', { projectId: beta, typeKey: 'action', title: 'Écrite par Ana dans Beta' });
+    await w.a.call('access.unassign', { id: onAlpha.id });
+    await w.a.call('sync.syncNow');
+    const run = await c.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 1, refused: 1 });
+    expect(run.message).toMatch(/1 dépôt\(s\) de contenu partagé refusé\(s\)/);
+    const journal = await c.call('sync.journal');
+    expect(journal.contents!.deposits).toEqual([expect.objectContaining({ state: 'refused', error: expect.stringMatching(/n’écrit pas dans ce projet/) })]);
+    expect(w.stored()).toEqual([]);
+    // Cycle suivant : rien n'attend, plus de dépôt tenté (partage jamais accepté).
+    expect(await c.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
+  });
+
+  it('KD-6 : point injoignable au dépôt (5xx) : publication et suites gardées, puis envoyées ; jeton refusé au `HEAD` du dépôt : aucun `PUT`', async () => {
+    const w = await world();
+    w.faults.push((method, path) => (path.startsWith('/v1/contents/') ? 503 : null));
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Après la publication' });
+    const run = await w.a.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0 });
+    expect(run.message).toMatch(/2 en attente du dépôt du contenu partagé/);
+    expect(run.message).not.toMatch(/autre compte ou ancien nœud/);
+    expect(w.a.requireSession().db.get<{ state: string }>('SELECT state FROM sync_content_deposits')).toEqual({ state: 'retry' });
+    w.faults.length = 0;
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+
+    // Jeton révoqué : `HEAD` refusé, aucun `PUT` ensuite.
+    const other = new TextEncoder().encode('Second texte');
+    CONTENTS.set(sha(other), other);
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, sha(other), other.length));
+    await w.a.call('sync.revokeAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT });
+    const before = puts(w);
+    await w.a.call('sync.syncNow');
+    expect(puts(w)).toBe(before);
+    CONTENTS.delete(sha(other));
+  });
+});
+
+describe('MC37 : état des copies', () => {
+  it('KD-4 (E4) : compte choisi ≠ titulaire : aucune copie créée, copie détenue jamais retirée', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    // Camille choisie sur le poste de Lou : rien n'est reçu.
+    await b.call('access.selectAccount', { accountId: w.camille.id });
+    await b.call('sync.syncNow');
+    expect(await svcOf(b).receiveContents()).toMatchObject({ received: 0 });
+    expect(copies(b)).toEqual([]);
+    // Lou choisie : copie reçue ; puis Camille choisie et magasin vidé : copie gardée.
+    await b.call('access.selectAccount', { accountId: w.lou.id });
+    await b.call('sync.syncNow');
+    expect(copies(b)).toHaveLength(1);
+    await b.call('access.selectAccount', { accountId: w.camille.id });
+    const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
+    db.prepare('DELETE FROM contents').run();
+    db.close();
+    expect(await svcOf(b).receiveContents()).toMatchObject({ removed: 0 });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', content: expect.anything() })]);
+  });
+
+  it('KD-5 (E10) : purge reçue : copie supprimée même sans titulaire confirmé', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    const s1 = await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toHaveLength(1);
+    await b.call('sync.setToken', { token: w.tokens.zoe });
+    await w.act('recordingShares.purge', { shareId: s1 });
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie\(s\) retirée\(s\)/);
+    expect(await b.call('sync.node')).toMatchObject({ tokenAccountId: null });
+    expect(copies(b)).toEqual([]);
+  });
+
+  it('KD-8 : copie jamais reçue d’un partage arrêté : retirée (aucun avis sans contenu)', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    w.faults.push((method, path) => (method === 'GET' && path.startsWith('/v1/contents/') ? 503 : null));
+    const s1 = await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'pending' })]);
+    await w.act('recordingShares.stop', { shareId: s1 });
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b)).toEqual([]);
+  });
+
+  it('KD-6 : jeton refusé : une seule requête de contenu, les autres copies masquées sans requête', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    const other = new TextEncoder().encode('Second partage');
+    CONTENTS.set(sha(other), other);
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, sha(other), other.length));
+    await w.a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    await svcOf(b).receiveContents();
+    expect(copies(b).map((c) => c.state)).toEqual(['held', 'held']);
+    await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
+    const before = w.log.filter((l) => l.includes('/v1/contents/')).length;
+    expect(await svcOf(b).receiveContents()).toMatchObject({ tokenRefused: true });
+    expect(w.log.filter((l) => l.includes('/v1/contents/')).length - before).toBe(1);
+    expect(copies(b).map((c) => c.state)).toEqual(['masked', 'masked']);
+    CONTENTS.delete(sha(other));
+  });
+});
+
+describe('MC37 : file et envois', () => {
+  it('KF-4 : compte choisi ≠ titulaire : éléments de chacun gardés', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    const db = w.a.requireSession().db;
+    for (const [id, account] of [['e1', w.camille.id], ['e2', w.lou.id]] as const) {
+      db.run('INSERT INTO partages_outbox (id, method, params, created_at, account_id, account_name) VALUES (?, ?, ?, ?, ?, ?)', id, 'recordingShares.purge', JSON.stringify({ shareId: s1 }), new Date().toISOString(), account, 'x');
+    }
+    await w.a.call('access.selectAccount', { accountId: w.lou.id });
+    await w.a.call('sync.syncNow');
+    const kept = db.all<{ element_id: string; outcome: string; error: string }>('SELECT element_id, outcome, error FROM sync_outbox_attempts ORDER BY element_id');
+    expect(kept).toEqual([
+      { element_id: 'e1', outcome: 'kept', error: expect.stringMatching(/autre compte/) },
+      { element_id: 'e2', outcome: 'kept', error: expect.stringMatching(/autre compte/) },
+    ]);
+    expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'active' });
+  });
+
+  it('KF-4 : titulaire inconnu : rien n’est envoyé ; rotation : envoyée dans le même cycle', async () => {
+    const w = await world();
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Écrite par Camille' });
+    const posts = () => w.log.filter((l) => l === 'POST /v1/ops').length;
+    const before = posts();
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, refused: 0 });
+    expect(posts()).toBe(before);
+    const rotated = (await w.a.call('sync.issueAccountToken', { accountId: w.camille.id, bootstrapToken: BOOT })).token;
+    await w.a.call('sync.setToken', { token: rotated });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
+  });
+
+  it('KF-4, KF-7, KF-8 : refus noté « gardé » avec le dernier refus ; élément exécuté encore présent : jamais refait', async () => {
+    const w = await world();
+    const s1 = await w.publish(KEY, TEXT.length);
+    const db = w.a.requireSession().db;
+    db.run('INSERT INTO partages_outbox (id, method, params, created_at, account_id, account_name) VALUES (?, ?, ?, ?, ?, ?)', 'e1', 'recordingShares.purge', JSON.stringify({ shareId: 'partage-inconnu' }), new Date().toISOString(), w.camille.id, 'x');
+    db.run('INSERT INTO partages_outbox (id, method, params, created_at, account_id, account_name) VALUES (?, ?, ?, ?, ?, ?)', 'e2', 'recordingShares.purge', JSON.stringify({ shareId: s1 }), new Date().toISOString(), w.camille.id, 'x');
+    db.run("INSERT INTO sync_outbox_attempts (element_id, method, tried_at, outcome, error) VALUES ('e2', 'recordingShares.purge', ?, 'done', NULL)", new Date().toISOString());
+    await w.a.call('sync.syncNow');
+    expect(db.get('SELECT outcome, error, refusal FROM sync_outbox_attempts WHERE element_id = ?', 'e1')).toEqual({ outcome: 'kept', error: expect.any(String), refusal: expect.any(String) });
+    expect(db.get<{ error: string }>('SELECT error FROM sync_outbox_attempts WHERE element_id = ?', 'e2')!.error).toMatch(/toujours dans la file/);
+    expect(w.p.requireSession().db.get<{ state: string }>('SELECT state FROM partages_shares WHERE id = ?', s1)).toEqual({ state: 'active' });
+    const journal = await w.a.call('sync.journal');
+    expect(journal.contents!.outbox.map((o) => o.elementId).sort()).toEqual(['e1', 'e2']);
+    // Élément retiré par le module : suivi retiré aussi.
+    db.run("DELETE FROM partages_outbox WHERE id = 'e1'");
+    await w.a.call('sync.syncNow');
+    expect(db.get("SELECT 1 AS x FROM sync_outbox_attempts WHERE element_id = 'e1'")).toBeUndefined();
   });
 });
