@@ -122,8 +122,9 @@ describe('entrée empaquetée du point', () => {
     const r = spawnSync('sh', ['deploy/point/generer-certificat.sh', 'point.exemple', out], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
     const printed = /Empreinte SHA-256 : ([0-9a-f]{64})/.exec(r.stdout)![1];
-    // Sortie entière, ligne à ligne (MC36-O-2, MC38-O-2) : une ligne ajoutée, un préfixe ou un texte qui dirait le
-    // contraire de l'épinglage font échouer le test.
+    // Sortie entière, ligne à ligne (MC36-O-2, MC38-O-2), et sortie d'erreur vide (MC39-O-1) : une ligne ajoutée, un
+    // préfixe ou un texte qui dirait le contraire de l'épinglage font échouer le test.
+    expect(r.stderr).toBe('');
     expect(r.stdout.split('\n')).toEqual([
       `Certificat : ${out}/point.crt (valable 825 jours)`,
       `Clé        : ${out}/point.key (à protéger)`,

@@ -328,6 +328,13 @@ Format du protocole `docs/coordination/README.md`.
   `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 661 réussis,
   34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` (branches des chantiers actifs récupérées) : 0 bloquant
   (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 20:10Z : **LIV-20261003-2012-O reçu** (MC39 : intégré dans `15ed649`, levée). Fusion de `15ed649`.
+  Facultatif MC39-O-1 fait : le test du script exige aussi une sortie d'erreur vide (mutation « ligne contraire sur la
+  sortie d'erreur » → **détectée**, 1 failed). Chap. 13 du guide : confié à S, rien à faire ici.
+  Vérifié à 20:21Z (`date -u`) sur `15ed649` + O (`087da3a`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 662 réussis,
+  34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun
+  chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
