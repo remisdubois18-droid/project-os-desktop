@@ -2,11 +2,11 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `64b33c0`) |
+| Fonction | État (source : `STATUS.md`, commit `0cc98c4`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran ni exécuteur de file de K : rien n'est encore échangé entre postes ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre** réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran ni exécuteur de file de K : rien n'est encore échangé entre postes ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
 | Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
 | Point déménagé à une nouvelle adresse, sortie de ce poste de l’équipe (UC-42, C7 (d) et (e), chantier K) | `STATUS.md` : « écrans intégrés au moment C MC30 », parcours e2e sur point réel (e2e `sync-move-leave.spec.ts`, poste sans coffre) ; UC-42 reste « en développement » ; **Windows non vérifié** |
@@ -74,11 +74,13 @@ jeton**. Par défaut, le point écoute seulement sur ce poste (« Joignable depu
 **Sauvegarder** (archive du dossier du point) sont disponibles. Le point n’est pas relancé automatiquement au
 démarrage de l’application.
 
-> **Limite** (`docs/exploitation/POINT_SYNCHRONISATION.md`, §6) : l’épinglage de l’empreinte du certificat du point
-> existe depuis le moment C MC35 dans le programme (`STATUS.md`, UC-42 : « API seulement : aucun écran de saisie
-> encore ; Windows non vérifié ») ; il **n’est pas utilisable depuis l’application**.
+> **Limite** (`docs/exploitation/POINT_SYNCHRONISATION.md`, §6) : l’empreinte du certificat du point peut être
+> épinglée depuis l’application dans deux écrans seulement (`STATUS.md`, UC-42 : « écrans de saisie intégrés au moment
+> C MC36 (configuration et déménagement ; « Rejoindre une équipe » sans champ ; Windows non vérifié) ») : voir
+> [Point de synchronisation](#point-de-synchronisation) et [Point déménagé](#point-déménagé-à-une-nouvelle-adresse--windows-non-vérifié).
 >
-> Un poste **ne joint pas** un point à certificat autosigné sans réglage : l’adresse
+> L’assistant **Rejoindre une équipe** n’a pas ce champ : un nouveau poste **ne joint pas** un point à certificat
+> autosigné sans réglage ; l’adresse
 > s’enregistre, mais tout échange échoue (« Point injoignable »). Un réglage du processus (variable
 > `NODE_EXTRA_CA_CERTS` désignant le certificat du point) a fonctionné avec Node seul sous Linux ; il n’est **pas
 > vérifié** pour l’application, ni sous Windows.
@@ -127,6 +129,16 @@ Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
 méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
 
+#### Empreinte du certificat du point — Windows non vérifié
+
+Dans la configuration du point, le champ **Empreinte du certificat du point (facultatif)** sert à un point dont le
+certificat est autosigné ou vient d’une autorité interne. Saisissez l’empreinte SHA-256 donnée par l’administrateur du
+point (64 caractères hexadécimaux, deux-points et espaces admis) ; une saisie illisible est signalée sous le champ et
+rien n’est envoyé. Le jeton n’est alors envoyé qu’à un point qui présente ce certificat ; **ni l’autorité, ni le nom,
+ni les dates du certificat ne sont contrôlés**. Champ vide : validation habituelle du certificat (ou empreinte déjà
+épinglée gardée). Une empreinte épinglée est affichée (« Empreinte épinglée pour cette adresse ») avec le bouton
+**Retirer l’empreinte**. La capture ci-dessous montre le champ vide ; aucune ne montre encore une empreinte saisie.
+
 ![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)
 
 ### Point déménagé à une nouvelle adresse — Windows non vérifié
@@ -137,7 +149,9 @@ permission « Suivre le point déménagé à une nouvelle adresse » ; sinon l�
 la permission … : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe. »).
 
 1. Saisissez la **Nouvelle adresse du point** (adresse `https`, `http` seulement vers ce poste lui-même) et, si
-   besoin, le **Profil d’hébergement à la nouvelle adresse** (« inchangé » par défaut).
+   besoin, le **Profil d’hébergement à la nouvelle adresse** (« inchangé » par défaut) et l’**Empreinte du certificat
+   du point (facultatif)**. Champ vide : l’empreinte déjà épinglée est attendue à la nouvelle adresse, sauf si vous
+   cochez **Aucune empreinte à la nouvelle adresse** (épinglage retiré ; validation habituelle du certificat).
 2. **Suivre le point à cette adresse** : avant tout envoi du jeton, l’application lit l’identité du point à la
    nouvelle adresse (jusqu’à 10 s).
    - Si c’est **un autre point**, rien n’est changé et aucun jeton n’y est envoyé ; pour rejoindre ce point, l’écran
@@ -149,8 +163,9 @@ la permission … : le compte utilisé ici ne l’a pas. Demandez-la à un admin
 
 ![Même point : adresse changée](images/sync-move-02-accepte.webp)
 
-> L’écran le rappelle : l’identité du point est publique. Elle protège d’une erreur d’adresse, pas d’un serveur hostile
-> qui la recopierait ; vérifiez l’adresse avant de valider.
+> L’écran le rappelle : sans empreinte épinglée, l’identité du point est publique. Elle protège d’une erreur
+> d’adresse, pas d’un serveur hostile qui la recopierait ; vérifiez l’adresse avant de valider. Avec une empreinte,
+> l’identité est lue sur la connexion épinglée : un serveur sans le certificat du point est refusé.
 
 ### Sortie de ce poste de l’équipe — Windows non vérifié
 
