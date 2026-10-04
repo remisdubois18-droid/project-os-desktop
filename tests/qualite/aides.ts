@@ -5,7 +5,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, type Sandbox } from '../e2e/app';
 
@@ -51,6 +51,15 @@ export async function createWorkspace(page: Page, s: Sandbox, name: string, user
 
 export function nav(page: Page) {
   return page.getByRole('navigation', { name: 'Navigation de l’espace' });
+}
+
+/**
+ * Attend, après un redémarrage sur un espace déjà ouvert, que l'interface affiche l'espace rouvert (navigation de
+ * l'espace, rendue seulement quand `workspace.current` est ouvert) avant tout appel à l'API (RW-Q-2 : sous Windows,
+ * appel trop tôt, `WORKSPACE_NOT_OPEN`). Signal de l'interface, jamais un délai fixe.
+ */
+export async function espaceRouvert(page: Page): Promise<void> {
+  await expect(nav(page)).toBeVisible({ timeout: 30_000 });
 }
 
 /**
@@ -193,7 +202,7 @@ export async function equipeDeuxPostes(
 ): Promise<void> {
   const sA = sandbox();
   const sB = sandbox();
-  const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
+  const pointDir = join(sA.root, '..', `${basename(sA.root)}-point`);
   const { mkdirSync } = await import('node:fs');
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
