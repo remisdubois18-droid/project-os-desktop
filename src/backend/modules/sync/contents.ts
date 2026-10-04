@@ -233,13 +233,20 @@ export class ContentFlows {
         }
       }
       if (!holder || holder !== chosen) continue;
-      // 2. Copies attendues : partages actifs d'un projet lu par le titulaire, publiés ailleurs.
+      // 2. Copies attendues : partages actifs d'un projet lu par le titulaire, publiés ailleurs. Jamais un partage créé
+      // par une publication locale refusée au point (revue MC44-M-4 (a), choix R-42) : ce poste ne reçoit pas de copie
+      // de sa propre publication refusée, même après le retrait de sa ligne `published`.
       for (const s of this.s.db.all<{ id: string; project_id: string; kind: string; sha256: string; size: number }>(
         `SELECT s.id, s.project_id, s.kind, s.sha256, s.size FROM ${q(d.sharesTable)} s
           WHERE s.state = 'active'
             AND NOT EXISTS (SELECT 1 FROM ${q(d.contentTable)} c WHERE c.share_id = s.id AND c.direction = 'published')
-            AND NOT EXISTS (SELECT 1 FROM ${q(d.contentTable)} c WHERE c.share_id = s.id AND c.direction = 'received' AND c.account_id = ?)`,
+            AND NOT EXISTS (SELECT 1 FROM ${q(d.contentTable)} c WHERE c.share_id = s.id AND c.direction = 'received' AND c.account_id = ?)
+            AND NOT EXISTS (
+              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j
+               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))
+            )`,
         holder,
+        JSON.stringify(d.methods.publish),
       )) {
         if (!(await this.reads(holder, s.project_id))) continue;
         this.s.tx(() =>
