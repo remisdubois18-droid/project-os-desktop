@@ -397,8 +397,9 @@ export class WorkspaceContentStore implements FilesPort {
   private located(r: FileRef, purpose: Purpose): string | null {
     const path = this.contentPath(r.sha256);
     try {
-      this.requireRoot(false);
+      // Chemin résolu et contrôlé d'abord (une boucle de liens est refusée avant tout `lstat` du magasin).
       requireTrustedAncestry(this.root, purpose);
+      this.requireRoot(false);
       return this.present(path, r.size) ? path : null;
     } catch (e) {
       throw fsError(e, 'Lecture du magasin des contenus');
