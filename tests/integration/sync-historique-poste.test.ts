@@ -187,6 +187,24 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     }
   });
 
+  it('MC49-C-1, C-5 : dossiers propres au poste retirés de la copie sous leurs alias ; nom court refusé à la déclaration', async () => {
+    const o = await origin();
+    const archive = join(env.root, 'etat-initial.zip');
+    await o.a.call('backup.create', { destination: archive });
+    const copy = join(env.root, 'copie');
+    await o.a.call('backup.restore', { path: archive, directory: copy });
+    const { mkdirSync, readdirSync, writeFileSync } = await import('node:fs');
+    const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
+    for (const alias of ['Recordings', 'recordingſ', 'ｒｅｃｏｒｄｉｎｇｓ', 'recordıngs', 'recordings\ufe0f', 'recordings.', 'gardé']) {
+      mkdirSync(join(copy, 'files', alias), { recursive: true });
+      writeFileSync(join(copy, 'files', alias, 'x.txt'), 'x');
+    }
+    const removed = removeStationData(copy, [...BACKEND_MODULES, temoin(['recordings'])]);
+    expect(removed.fileDirs.length).toBe(6);
+    expect(readdirSync(join(copy, 'files')).filter((n) => n !== '.contents')).toEqual(['gardé']);
+    expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom court de Windows \(forme 8\.3, `~N`\) refusé au premier niveau de files\//);
+  });
+
   it('aucune ligne de ces genres : aucune plage écrite', async () => {
     const o = await origin();
     const p = await point(o.a);
