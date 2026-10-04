@@ -213,10 +213,14 @@ const citationsCode = [
   ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, 'Bibliothèque générique de l’espace'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans rattachement', null, 'Sans rattachement'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
+  // Destination « Bibliothèque générique de l’espace » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’espace", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’espace »'],
+  // Bouton du pied de l'aperçu d'un modèle fourni.
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
@@ -227,7 +231,8 @@ function portee(texte, repere) {
   return fin < 0 ? texte.slice(i) : texte.slice(i, i + fin + 1);
 }
 // Cinquième élément facultatif : texte cherché dans le chapitre quand l'extrait du code est plus précis (balise d'une
-// option, d'un champ : MC45-S-3), pour ne pas valider un libellé présent ailleurs dans le même fichier.
+// option, d'un champ : MC45-S-3), pour ne pas valider un libellé présent ailleurs dans le même fichier ; il porte aussi
+// le contexte de la phrase du guide quand deux phrases citent le même libellé (MC47-S-1).
 for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
   const dans = (fichier, rep, cherche) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(cherche));
   if (!dans(join(guide, chapitre), null, texteGuide ?? extrait)) erreurs.push(`${chapitre} : citation du produit absente : « ${texteGuide ?? extrait} »`);
