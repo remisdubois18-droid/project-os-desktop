@@ -49,7 +49,7 @@ rapport.
 
 ### 0.3 Recette de nuit (à faire en dernier, après la publication du rapport du §8)
 
-Le propriétaire a autorisé le 2026-10-04 : le remplacement répété de l'installation de Project OS chaque nuit, et la
+Le propriétaire a autorisé le 2026-10-04 (R-49) : le remplacement répété de l'installation de Project OS chaque nuit, et la
 publication automatique des rapports sur la branche `claude/recette-windows`.
 
 1. **Contrôle de confidentialité d'abord.** Le rapport de nuit publie tel quel `verification-windows.txt`. Cherche
