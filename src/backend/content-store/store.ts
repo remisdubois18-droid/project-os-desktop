@@ -21,7 +21,11 @@
  *   réel), et chaque dossier traversé ou créé par `materialize` — doit appartenir à l'utilisateur ou à l'administrateur
  *   et ne pas être inscriptible par tous sans bit collant ; un lien dans les parents n'est **jamais** refusé en soi
  *   (macOS `/var`, `/tmp`, Fedora Atomic `/home`). L'écriture par le **groupe** est admise (umask 002, groupe privé,
- *   dossier `2775`).
+ *   dossier `2775`). Le chemin est résolu **pas à pas** : chaque lien rencontré pendant la résolution (chemin donné,
+ *   cible absolue ou relative, chaîne) doit appartenir à l'utilisateur ou à root (revue MC52-K-1) ; un refus de lecture
+ *   dit « accès refusé » (MC52-K-5) ; un lien sans cible rend « absent », jamais un `ENOENT` brut (MC52-K-3).
+ * - **Limite écrite (revue MC52-K-4, M7)** : `O_NOCTTY` à l'ouverture de la source n'est couvert par aucun test (aucun
+ *   terminal de contrôle dans l'essai).
  * - **Limite écrite, telle que constatée (revues MC48-K-3, MC49-K-2, MC50-K-2)** : Node n'offre ni `openat` ni
  *   `renameat`. Un acteur qui agit sous le **même compte**, ou un **membre du groupe** d'un dossier inscriptible par le
  *   groupe, et remplace un dossier par un lien entre deux contrôles peut faire écrire hors de `files/`, y compris pour
@@ -39,8 +43,8 @@
  * - aucune dépendance au réseau : la présence au point et avant le rejeu relève de `sync` (§9.1 point 9).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, lstatSync, openSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, withoutInvisibleChars, type FileRef } from '../../core/contracts/capture';
 import { portableFileName } from '../../core/domain/archive-paths';
@@ -181,55 +185,69 @@ function requireOurPlaced(target: string, written: WrittenTemp): void {
   throw new PosError('VALIDATION', 'Fichier remplacé au moment du renommage : refusé.');
 }
 
+/** Objet d'un contrôle : un refus de lecture dit « accès refusé », jamais « écriture refusée » (revue MC52-K-5). */
+type Purpose = 'write' | 'read';
+const REFUSED: Record<Purpose, string> = {
+  write: 'écriture refusée (un autre compte pourrait la détourner)',
+  read: 'accès refusé (un autre compte pourrait substituer le contenu)',
+};
+/** Liens suivis au plus pendant la résolution d'un chemin (comme `MAXSYMLINKS` de Linux). */
+const MAX_LINKS = 40;
+
 /**
  * POSIX (revues MC49-K-2, MC50-K-1, MC50-K-2 ; choix R-42 révisé de la coordination) : un dossier par lequel le magasin
- * écrit est **sûr** s'il appartient à l'utilisateur ou à l'administrateur (`uid` 0) et n'est pas inscriptible par tous
- * sans bit collant. L'écriture par le **groupe** est admise (umask 002, groupe privé, dossier de groupe `2775`) : limite
- * écrite (un membre du groupe peut détourner une écriture). Sous Windows : limite écrite seulement.
+ * écrit ou lit est **sûr** s'il appartient à l'utilisateur ou à l'administrateur (`uid` 0) et n'est pas inscriptible par
+ * tous sans bit collant. L'écriture par le **groupe** est admise (umask 002, groupe privé, dossier de groupe `2775`) :
+ * limite écrite (un membre du groupe peut détourner une écriture). Sous Windows : limite écrite seulement.
  */
-function requireTrustedDir(path: string): void {
+function requireTrustedDir(path: string, purpose: Purpose): void {
   if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
   const st = statSync(path);
-  if (st.uid !== process.getuid() && st.uid !== 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} d’un autre compte : écriture refusée (un autre compte pourrait la détourner).`);
-  if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} inscriptible par tous les comptes : écriture refusée (un autre compte pourrait la détourner).`);
+  if (st.uid !== process.getuid() && st.uid !== 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} d’un autre compte : ${REFUSED[purpose]}.`);
+  if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} inscriptible par tous les comptes : ${REFUSED[purpose]}.`);
 }
 
 /**
- * Le dossier `dir` et tous ses parents, **par le chemin donné** et **par le chemin réel** (`realpath`) : jamais de refus
- * parce qu'un parent est un lien (macOS `/var`, `/tmp`, Fedora Atomic `/home`, revue MC50-K-2) ; mais un **lien** du
- * chemin donné doit appartenir à l'utilisateur ou à l'administrateur (revue MC51-K-1, choix R-42 de la coordination) :
- * un lien posé par un autre compte dans un dossier collant (`/tmp`) pourrait être rebasculé à tout moment. Les liens
- * système de macOS et de Fedora Atomic appartiennent à l'administrateur. `dir` peut ne pas exister encore : seul son plus
- * proche parent existant est alors contrôlé.
+ * Le chemin `dir` résolu **pas à pas** comme le fait le système (revue MC52-K-1, choix R-42 de la coordination) : chaque
+ * **lien rencontré pendant la résolution** — du chemin donné, de la cible d'un lien (absolue ou relative), d'une chaîne
+ * de liens — doit appartenir à l'utilisateur ou à l'administrateur (un lien posé par un autre compte, même caché derrière
+ * un lien de l'utilisateur ou de root, pourrait être rebasculé à tout moment), et chaque **vrai dossier** traversé doit
+ * être sûr (`requireTrustedDir`) : ainsi le chemin donné **et** le chemin réel sont contrôlés (revue MC50-K-2). Un lien
+ * n'est **jamais** refusé en soi (macOS `/var`, `/tmp`, Fedora Atomic `/home` : liens de root). La résolution s'arrête
+ * au premier élément absent (lien sans cible compris, revue MC52-K-3) : seul ce qui existe est contrôlé ; au-delà de
+ * `MAX_LINKS` liens : refus.
  */
-function requireTrustedAncestry(dir: string): void {
+function requireTrustedAncestry(dir: string, purpose: Purpose = 'write'): void {
   if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
   const uid = process.getuid();
-  let existing = resolve(dir);
-  while (!lstatOrNull(existing)) {
-    const up = dirname(existing);
-    if (up === existing) return;
-    existing = up;
+  const full = resolve(dir);
+  const pending = full.split(sep).filter((p) => p.length > 0).reverse();
+  let real = parse(full).root;
+  requireTrustedDir(real, purpose);
+  let links = 0;
+  while (pending.length > 0) {
+    const part = pending.pop()!;
+    if (part === '.') continue;
+    if (part === '..') {
+      real = dirname(real);
+      continue;
+    }
+    const next = join(real, part);
+    const l = lstatOrNull(next);
+    if (!l) return;
+    if (l.isSymbolicLink()) {
+      if (l.uid !== uid && l.uid !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’espace : ${REFUSED[purpose]}.`);
+      links += 1;
+      if (links > MAX_LINKS) throw new PosError('VALIDATION', `Chemin de l’espace : plus de ${MAX_LINKS} liens enchaînés, refusé.`);
+      const target = readlinkSync(next);
+      if (isAbsolute(target)) real = parse(target).root;
+      pending.push(...target.split(sep).filter((p) => p.length > 0).reverse());
+      continue;
+    }
+    if (!l.isDirectory()) return;
+    real = next;
+    requireTrustedDir(real, purpose);
   }
-  const lexical: string[] = [];
-  for (let cur = existing; ; ) {
-    lexical.push(cur);
-    const up = dirname(cur);
-    if (up === cur) break;
-    cur = up;
-  }
-  for (const p of lexical) {
-    const l = lstatSync(p);
-    if (l.isSymbolicLink() && l.uid !== uid && l.uid !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(p)} d’un autre compte dans le chemin de l’espace : écriture refusée (un autre compte pourrait la détourner).`);
-  }
-  const chains = new Set<string>(lexical);
-  for (let cur = realpathSync(existing); ; ) {
-    chains.add(cur);
-    const up = dirname(cur);
-    if (up === cur) break;
-    cur = up;
-  }
-  for (const d of chains) requireTrustedDir(d);
 }
 
 function removeQuietly(path: string): void {
@@ -292,8 +310,14 @@ export class WorkspaceContentStore implements FilesPort {
     requireRealDir(this.files, '« files/ »');
     requireRealDir(this.root, `« files/${CONTENTS_DIR_NAME} »`);
     if (!create) return;
-    if (!lstatOrNull(this.files)) mkdirSync(this.files, { mode: 0o755 });
-    if (!lstatOrNull(this.root)) mkdirSync(this.root, { mode: 0o700 });
+    try {
+      if (!lstatOrNull(this.files)) fs.mkdirSync(this.files, { mode: 0o755 });
+      if (!lstatOrNull(this.root)) fs.mkdirSync(this.root, { mode: 0o700 });
+    } catch (e) {
+      // Dossier de l'espace absent, lien sans cible compris (revue MC52-K-3) : jamais un `ENOENT` brut.
+      if ((e as { code?: string }).code === 'ENOENT') throw new PosError('NOT_FOUND', 'Dossier de l’espace introuvable (lien sans cible ?) : rien n’est écrit.');
+      throw e;
+    }
     requireRealDir(this.files, '« files/ »');
     requireRealDir(this.root, `« files/${CONTENTS_DIR_NAME} »`);
   }
@@ -366,21 +390,29 @@ export class WorkspaceContentStore implements FilesPort {
     return !!st && st.isFile() && st.size === size;
   }
 
-  has(ref: FileRef): boolean {
-    const r = validRef(ref);
+  /**
+   * Chemin du contenu rangé, présent par empreinte et taille ; magasin et dossiers sûrs contrôlés (revue MC51-K-2), lectures
+   * comprises ; jamais une erreur Node brute (lien sans cible : absent, revue MC52-K-3).
+   */
+  private located(r: FileRef, purpose: Purpose): string | null {
     const path = this.contentPath(r.sha256);
-    this.requireRoot(false);
-    // Lectures soumises au même contrôle des dossiers sûrs que les écritures (revue MC51-K-2).
-    requireTrustedAncestry(this.root);
-    return this.present(path, r.size);
+    try {
+      this.requireRoot(false);
+      requireTrustedAncestry(this.root, purpose);
+      return this.present(path, r.size) ? path : null;
+    } catch (e) {
+      throw fsError(e, 'Lecture du magasin des contenus');
+    }
+  }
+
+  has(ref: FileRef): boolean {
+    return this.located(validRef(ref), 'read') !== null;
   }
 
   pathOf(ref: FileRef): string {
     const r = validRef(ref);
-    const path = this.contentPath(r.sha256);
-    this.requireRoot(false);
-    requireTrustedAncestry(this.root);
-    if (!this.present(path, r.size)) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
+    const path = this.located(r, 'read');
+    if (path === null) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
     return path;
   }
 
@@ -422,12 +454,14 @@ export class WorkspaceContentStore implements FilesPort {
   async materialize(ref: FileRef, relativePath: string, opts: { readOnly?: boolean } = {}): Promise<void> {
     const r = validRef(ref);
     const segs = this.segmentsOf(relativePath);
-    const source = this.pathOf(r);
     const dirs = segs.slice(0, -1);
     const target = join(this.files, ...segs);
     let tmp: string | null = null;
     let src: number | null = null;
     try {
+      // Contenu cherché **dans** le bloc protégé (revue MC52-K-3) et contrôlé comme une écriture.
+      const source = this.located(r, 'write');
+      if (source === null) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
       // Magasin et `files/` : dossiers sûrs, eux et leurs parents (revue MC50-K-1), contrôlés avant toute création
       // (revue MC51-K-4) puis de nouveau.
       requireTrustedAncestry(this.root);
@@ -440,9 +474,9 @@ export class WorkspaceContentStore implements FilesPort {
       for (const d of dirs) {
         cur = join(cur, d);
         const st = lstatOrNull(cur);
-        if (!st) mkdirSync(cur, { mode: 0o755 });
+        if (!st) fs.mkdirSync(cur, { mode: 0o755 });
         requireRealDir(cur, `Le dossier ${shown(d)}`);
-        requireTrustedDir(cur);
+        requireTrustedDir(cur, 'write');
       }
       // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées ; source ouverte sans
       // suivre de lien et décrite par son descripteur.
