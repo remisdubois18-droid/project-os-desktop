@@ -678,3 +678,10 @@
   sur `5a8826d7` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 744 tests unitaires et
   d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à
   examiner » (CH-41). Tête contrôlée seule à 18:31Z : `5a8826d7`, déjà fusionnée.
+- 2026-10-04T19:10Z : **LIV-20261004-1910-Q reçu** (revue MC60-Q : levée, aucune relance ; MC60-Q-1 laissée en l'état, choix R-42 : le délai de 15 s suffit à rendre l'échec rapide). Assemblage `f8bdd1e3` fusionné.
+- 2026-10-04T19:21Z : avant poussée (19:11Z à 19:20Z, fiche seule) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `f8bdd1e3` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 750 tests unitaires et d'intégration
+  réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
+  (CH-41). Tête contrôlée seule ensuite : `74d4de5d` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après
+  ce commit, sans nouveau `verify`. Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E) et l'absence de
+  « Dossier temporaire du passage non retiré ».
