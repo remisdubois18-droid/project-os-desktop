@@ -592,3 +592,27 @@
     Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 733 tests unitaires et d'intégration réussis, 35 ignorés ;
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule à 13:45Z : `1ad93e86`, déjà fusionnée.
+- 2026-10-04T14:23Z : **LIV-20261004-1425-Q reçu** (revue MC55-Q : levée sous réserves ; MC55-Q-1, Q-2, Q-5). Assemblage `8008ee9b` fusionné.
+- 2026-10-04T14:37Z : passage 31 (compte rendu écrit à cette heure) :
+  - **MC55-Q-2** : la suite Q du passage 30 (13:33Z à 13:35Z, « 32 passed ») portait bien sur **`1ad93e86` + travaux de
+    Q** (modifications RW-Q-1 et RW-Q-2 présentes dans l'arbre, application reconstruite par `node scripts/build.mjs`
+    avant le passage), non commitées à ce moment, puis commitées sans changement en `6cedd2d`.
+  - **MC55-Q-5** (choix R-42, réversible) : nouvelle aide `arreterProcessus(proc)` dans `tests/qualite/aides.ts`
+    (SIGTERM par numéro, SIGKILL de secours après 10 s, attente de `exit`), partagée par `launchAvecCoffre` et par le point
+    (`startPoint` rend `stop()`) ; les `finally` de `equipeDeuxPostes`, `equipe-deux-instances` et `roles-projet-equipe`
+    attendent `await point?.stop()` au lieu de `point?.proc.kill()`.
+  - **MC55-Q-1, les 16 essais à deux postes, exécution vérifiable** : tête `8008ee9b` + travaux de Q (correction RW-Q-1
+    comprise, plus MC55-Q-5), application reconstruite ; environnement : Linux, trousseau réel (`gnome-keyring-daemon`,
+    `secret-tool`, `dbus-run-session` présents, `/usr/bin`), lanceur de Q ; commande exacte (14:24Z à 14:25Z) :
+    `sh tests/qualite/avec-trousseau.sh equipe-deux-instances roles-projet-equipe propositions-deux-postes` ; sortie 0,
+    « 16 passed (56.1s) », 16 « ✓ », aucun ignoré, aucun « ✘ » : `equipe-deux-instances` (1), `propositions-deux-postes`
+    (13 : parcours principal, QA-07, QA-08 ×4, QA-09, QA-10 ×3, QA-11, QA-12a, QA-12b), `roles-projet-equipe` (2 : dont
+    QA-06). Le chemin du dossier du point passe par `basename` dans ces trois fichiers. Vérification sous Windows : à la
+    prochaine recette du propriétaire.
+  - Suite Q complète avec trousseau (14:25Z à 14:27Z) : « 32 passed (2.1m) », dont 1 échec attendu (QA-04), sortie 0 ;
+    aucun `/tmp/pos-q-*` restant. MC55-Q-3, MC55-Q-4 : notés.
+  - Avant poussée (14:27Z à 14:36Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `8008ee9b` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 738 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `c69f5338` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
