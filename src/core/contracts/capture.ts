@@ -133,13 +133,27 @@ export const SHA256_HEX = /^[0-9a-f]{64}$/;
 const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200b-\u200f\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/;
 
 /**
+ * Points de code ignorables (Unicode `Default_Ignorable_Code_Point` : U+00AD, U+034F, U+180E, U+2060 à U+206F…), refusés
+ * dans un nom affiché parce qu'invisibles (revue MC48-K-4) ; les sélecteurs de variante (U+FE00 à U+FE0F, U+E0100 à
+ * U+E01EF), qui suivent un symbole visible, restent admis.
+ */
+const IGNORABLE_IN_NAME = /\p{Default_Ignorable_Code_Point}/u;
+const VARIATION_SELECTORS = /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/gu;
+
+/**
  * Vrai si `name` est un nom affiché acceptable pour une référence venue d'un autre poste : sans espace de bord, sans
- * caractère de `UNSAFE_FILE_NAME`, et portable sous Windows, macOS et Linux (`isPortableSegment` de
- * `src/core/domain/archive-paths.ts` : ni `.`, ni `..`, ni point ou espace final, ni nom réservé de Windows comme `CON`
- * ou `nul.txt`). Même ainsi, `fileName` n'est **jamais** un segment de chemin (`FilesPort.materialize`).
+ * caractère de `UNSAFE_FILE_NAME` ni point de code ignorable hors sélecteurs de variante, et portable sous Windows, macOS
+ * et Linux (`isPortableSegment` de `src/core/domain/archive-paths.ts` : ni `.`, ni `..`, ni point ou espace final, ni nom
+ * réservé de Windows comme `CON` ou `nul.txt`). Même ainsi, `fileName` n'est **jamais** un segment de chemin
+ * (`FilesPort.materialize`).
  */
 export function isSafeFileRefName(name: string): boolean {
-  return name.trim() === name && !UNSAFE_FILE_NAME.test(name) && isPortableSegment(name);
+  return (
+    name.trim() === name &&
+    !UNSAFE_FILE_NAME.test(name) &&
+    !IGNORABLE_IN_NAME.test(name.replace(VARIATION_SELECTORS, '')) &&
+    isPortableSegment(name)
+  );
 }
 
 /**
