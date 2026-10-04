@@ -626,3 +626,11 @@
   remise) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits
   du produit retrouvés ; référence 79cee3d ») ; `check-overlaps --chantier S` (04:35Z) : 0 bloquant, « vérification
   incomplète ». **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T05:28Z (heure du commit) : **LIV-20261004-0520-S**, reçu à 05:16Z (`3b60ace` intégré dans `e4eb614`, revue MC48 levée ;
+  aucune relance). Assemblage `e4eb614` fusionné (`STATUS.md` : en-tête seul ; code ajouté sans écran,
+  `content-store/store.ts`) ; aucun état UC changé ; référence des états passée à `e4eb614` ; images non refaites (aucun
+  écran changé), `README.md` le dit (captures de `79cee3d`). **Vérifié (05:28Z)** : `npm run verify` de 05:16Z à 05:28Z,
+  code 0 (2692 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` (sortie : « 42 états
+  identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits du produit retrouvés ; référence e4eb614 ») ;
+  `check-overlaps --chantier S` (05:28Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations
+  d'enregistrement après les suites de M.
