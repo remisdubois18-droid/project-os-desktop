@@ -385,6 +385,9 @@ Format du protocole `docs/coordination/README.md`.
   adresse inchangée) ; MC44-O-3 (facultatif) — en-tête du §6 à l'assemblage `217ed52`, comme la puce. Commande et
   journal : `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (01:19:58Z,
   environnement redirigé) → « ✓ … message cité au §6, rien de changé 1139ms », 1 passed.
+  Vérifié à 01:30Z (`date -u`) sur `9db59ce` + O (`a5e1042`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 679 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
