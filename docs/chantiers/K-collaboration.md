@@ -6684,3 +6684,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T07:26Z — LIV-20261004-0730-K reçu (lu à 07:26Z ; MC50 : relance MC49 levée sous réserves, non intégrée (MC50-C-1) ; relance MC50-C-1, K-1, K-2, BR-1, K-3 à K-6, C-2, C-3, CO-3 ; assemblage fusionné)
