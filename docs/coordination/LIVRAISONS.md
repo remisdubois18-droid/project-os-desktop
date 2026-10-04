@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1425-K, -O, -R, -Q — Moment C MC55 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC55-{K,O,R,Q}.md`, aucun bloquant : K (`f2b94f2`) et O (`87cacae`) **levés** ; R (`9b95d8b`) et Q (`6cedd2d`) **levés sous réserves** ; intégrés ensemble. MC54-L-1 et L-2 levés : plus aucune réserve avant le premier consommateur de `ctx.files`. R-11 répondue (a).
+- Intégration poussée : `8008ee9` (`npm run verify` de 14:12Z à 14:22Z sur `af0d077` : 2738 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `8008ee9` n'ajoute que la documentation).
+- Déclencheurs créés de 14:23:26Z à 14:23:28Z (textes stockés sans perte), tirés une fois de 14:23:32Z à 14:23:34Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : K (MC55-K-1, K-2 ; RW-K-1 et RW-K-2 toujours dus), O (MC55-O-1, O-3), R (MC55-R-1, R-3 ; réponse R-11), Q (MC55-Q-1 réserve, Q-2, Q-5). N : RW-N-1 toujours attendu.
+
 ### LIV-20261004-1335-K, -O, -Q, -N, -R — Recette Windows du propriétaire du 2026-10-04 (journal réduit, R-42)
 - Origine : rapport de recette transmis par le propriétaire (agent sur son PC, Windows 10 Famille, `54f961c`, 0.8.0), consigné dans `docs/qualite/recette-windows-2026-10-04-54f961c.md` (nom du compte masqué) et trié dans `docs/qualite/recette-windows-2026-10-04-suites.md` (`83e6c36`). Rien n'a été rejoué sous Windows par la coordination.
 - Demandes portées : K (RW-K-1 attente du coffre dans `sync-move-leave` et vérification du résultat « aucun nœud à détacher », RW-K-2 ressource non fermée dans `sync-relance-lk3`) ; O (RW-O-1 arrêt du point sans signal POSIX, RW-O-2 essai dépendant, RW-O-3 `..` après un lien refusé partout) ; Q (RW-Q-1 `basename` dans `tests/qualite`, RW-Q-2 attente de la réouverture) ; N (RW-N-1 délais des essais de charge) ; R (RW-R-1 attribut lecture seule sous Windows, RW-R-2 mesure du portefeuille hors cache).
