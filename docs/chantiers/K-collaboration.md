@@ -8290,3 +8290,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T17:38Z — LIV-20261004-1745-K reçu (lu à 17:38Z ; MC58 : MC57 intégré dans `1dead8e`, revue levée, aucune relance obligatoire ; facultatifs MC58-K-1, K-2 traités ; assemblage fusionné)
