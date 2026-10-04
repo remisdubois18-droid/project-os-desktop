@@ -423,6 +423,9 @@ Format du protocole `docs/coordination/README.md`.
   Commande et journal : `npx vitest run --no-cache --reporter=verbose tests/integration/point-package.test.ts` (13:33:07Z,
   environnement redirigé) → 6 réussis (« lancé seul … 5178ms », « battement … 22219ms », « build-point.mjs … 6658ms »).
   **Reste à vérifier sous Windows** : point 11 de « À regarder en recette Windows ».
+  Vérifié à 13:45Z (`date -u`) sur `83e6c36` + O (`c3bfa50`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 733 réussis, 35 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
