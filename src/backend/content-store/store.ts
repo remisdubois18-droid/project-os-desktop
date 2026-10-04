@@ -358,6 +358,8 @@ function workspaceOffError(workspace: string): PosError | null {
   } catch (e) {
     const code = (e as { code?: string }).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return workspaceError(null);
+    // Boucle de liens à la place de l'espace (revue MC57-K-3) : refus dit, jamais `INTERNAL (ELOOP)`.
+    if (code === 'ELOOP') return new PosError('VALIDATION', `Chemin de l’espace : boucle de liens, refusé.`);
     throw e;
   }
 }
