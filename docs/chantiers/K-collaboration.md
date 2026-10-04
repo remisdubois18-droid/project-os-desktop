@@ -8143,3 +8143,150 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T16:15Z — LIV-20261004-1615-K reçu (lu à 16:15Z ; MC57 : MC56 intégré dans `a020ce1`, revue levée, aucune relance obligatoire ; facultatifs MC57-K-2, K-3 traités, K-1 laissé (information) ; assemblage fusionné)
+
+### 2026-10-04T16:27Z — Compte rendu MC57 (LIV-20261004-1615-K) : facultatifs MC57-K-2, K-3 ; mutations 2/2
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `a020ce1` fusionné. MC56 intégré, revue
+levée, aucune relance obligatoire.
+
+**Fait** (informations facultatives de la revue) :
+- **MC57-K-2** (`src/backend/modules/sync/service.ts`, `leave`) : secret du nœud **malformé** (valeur qui n'a pas la
+  forme d'un secret lié à une adresse) : « nœud de ce poste illisible ici : non détaché au point s’il était inscrit »,
+  jamais « lié à une autre adresse ». Test (`sync-move-leave.test.ts`) : coffre dont le secret du nœud devient malformé
+  à la réouverture : message exact, nœud toujours au point.
+- **MC57-K-3** (`src/backend/content-store/store.ts`, marche éteinte) : boucle de liens à la place de l'espace :
+  `VALIDATION` « Chemin de l’espace : boucle de liens, refusé. » (`pathOf`, `stage`), jamais `INTERNAL (ELOOP)` ;
+  test dans l'essai de la marche éteinte (`process.getuid` retiré). La marche éteinte reste exercée **seulement** par
+  cet essai simulé sous Linux (Windows non essayé).
+- **MC57-K-1** (nœud absent du coffre et adresse changée vers un autre point : « non détaché au point » ne dit pas
+  lequel) : **laissé** (information) ; le message de RW-K-1, déjà vérifié par la coordination et par l'e2e, n'est pas
+  réécrit.
+
+**Vérifié** :
+- `sync-magasin-espace`, `sync-move-leave`, `sync-relance-lk3` : **86 réussis, 1 sauté** (16:15:42Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- Mutations (`mut-mc57.py`, worktree jetable de `e5b0688`, TMPDIR privé, 16:16:18Z → 16:16:36Z) : **2/2 détectées**.
+- `check-overlaps --chantier K` (16:16:36Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (16:16:45Z → 16:27:10Z, sur `e5b0688`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2744 tests réussis, 36 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `sync-move-leave` et `sync-relance-lk3`.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `src/backend/content-store/store.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC57 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC57 (secret du nœud malformé, boucle de liens sans marche). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc57.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC57-K-2 secret malformé dit « lié à une autre adresse »', SVC,
+   "    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);", "    const malformed = false;", [T_ML]),
+  ('MC57-K-3 boucle de liens (marche éteinte) : erreur brute', STO,
+   "    if (code === 'ELOOP') return", "    if (false) return", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```

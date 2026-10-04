@@ -1310,7 +1310,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
 
   // MC55-K-3, K-4 : marche éteinte (comme sous Windows) : `process.getuid` retiré le temps de l'essai. Espace absent ou
   // fichier à sa place : dit tel quel ; usage ordinaire inchangé (identités relevées par `lstat`).
-  it.skipIf(process.platform === 'win32')('MC55-K-3, K-4, MC56-K-4 : marche éteinte : espace absent, fichier ou lien vers un fichier à sa place, usage ordinaire', async () => {
+  it.skipIf(process.platform === 'win32')('MC55-K-3, K-4, MC56-K-4, MC57-K-3 : marche éteinte : espace absent, fichier, lien vers un fichier ou boucle à sa place, usage ordinaire', async () => {
     const { ws, src, store } = setup();
     const file = join(src, 'a.txt');
     writeFileSync(file, 'a');
@@ -1340,6 +1340,12 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       await expect(lf.materialize(ref0, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(lf.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(gone.stage(file)).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
+      // MC57-K-3 : boucle de liens à la place de l'espace : refus dit, jamais `INTERNAL (ELOOP)`.
+      const loop = join(env.root, 'boucle-eteinte');
+      symlinkSync('boucle-eteinte', loop, 'dir');
+      const looped = new WorkspaceContentStore(loop);
+      expect(() => looped.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
+      await expect(looped.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' });
       // Espace atteint par un lien vers un dossier : admis (la nature est lue en suivant le lien).
       const linkToWs = join(env.root, 'lien-vers-espace');
       symlinkSync(ws, linkToWs, 'dir');
