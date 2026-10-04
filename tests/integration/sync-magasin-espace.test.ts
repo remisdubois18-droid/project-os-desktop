@@ -1124,6 +1124,18 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(() => requireTrustedAncestry(viaProc, 'read', me + 1)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/\/root" d’un autre compte dans le chemin de l’espace : accès refusé/) }));
   });
 
+  // MC54-L-3 (root) : le paramètre `uid` de la marche désigne bien le compte dont les liens sont admis.
+  it.skipIf(!asRoot)('MC54-L-3 (root) : lien de l’uid 4321 admis par une marche pour 4321, refusé par défaut', () => {
+    const { ws } = setup();
+    mkdirSync(join(ws, 'files', '.contents'), { recursive: true });
+    const link = join(env.root, 'lien-4321');
+    symlinkSync(ws, link, 'dir');
+    lchownSync(link, 4321, 4321);
+    const path = join(link, 'files', '.contents');
+    expect(requireTrustedAncestry(path, 'read', 4321)?.stoppedAt).toBe(null);
+    expect(() => requireTrustedAncestry(path, 'read')).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-4321" d’un autre compte/) }));
+  });
+
   it('MC53-K-4 : composant de plus de 255 octets : `PosError`, jamais une erreur Node brute', async () => {
     const { src } = setup();
     const file = join(src, 'a.txt');
