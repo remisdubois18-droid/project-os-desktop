@@ -133,25 +133,55 @@ export const SHA256_HEX = /^[0-9a-f]{64}$/;
 const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200b-\u200f\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/;
 
 /**
- * Points de code ignorables (Unicode `Default_Ignorable_Code_Point` : U+00AD, U+034F, U+180E, U+2060 à U+206F…), refusés
- * dans un nom affiché parce qu'invisibles (revue MC48-K-4) ; les sélecteurs de variante (U+FE00 à U+FE0F, U+E0100 à
- * U+E01EF), qui suivent un symbole visible, restent admis.
+ * Caractères invisibles d'un nom affiché : contrôle et sens d'écriture (`UNSAFE_FILE_NAME`, sauf les caractères visibles
+ * `<>:"/\\|?*`), et points de code ignorables (Unicode `Default_Ignorable_Code_Point` : U+00AD, U+034F, U+180E, U+200C,
+ * U+200D, U+2060 à U+206F, étiquettes U+E0000 à U+E0FFF…), invisibles et ignorés par certains systèmes de fichiers (revue
+ * MC48-K-4). Les jointures U+200C et U+200D restent refusées, emoji composés compris (choix réversible de la
+ * coordination, revue MC49-C-11).
  */
-const IGNORABLE_IN_NAME = /\p{Default_Ignorable_Code_Point}/u;
-const VARIATION_SELECTORS = /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/gu;
+const INVISIBLE_IN_NAME = /[\u0000-\u001f\u007f\u061c\u2028\u2029\u202a-\u202e]|\p{Default_Ignorable_Code_Point}/u;
+/** Sélecteur de variante (propriété Unicode `Variation_Selector` : U+180B à U+180D, U+180F, U+FE00 à U+FE0F, U+E0100 à U+E01EF). */
+const VARIATION_SELECTOR = /^\p{Variation_Selector}$/u;
+/** Caractère qu'un sélecteur de variante peut suivre : pictogramme (emoji), idéogramme ou lettre mongole (revue MC49-C-3). */
+const VARIATION_BASE = /^(?:\p{Extended_Pictographic}|\p{Ideographic}|(?=\p{L})\p{Script=Mongolian})$/u;
+
+/**
+ * `name` sans ses caractères invisibles (`INVISIBLE_IN_NAME`) : un sélecteur de variante n'est gardé que juste après un
+ * pictogramme, un idéogramme ou une lettre mongole, et un seul à la fois (`❤\uFE0F` garde le sien ; `facture\uFE0F` et
+ * `\uFE0Ffacture` le perdent ; revue MC49-C-3). Seule source de cette règle (revue MC49-C-2) : `isSafeFileRefName`
+ * l'applique, et le magasin des contenus de K l'emploie pour rendre un nom affiché conforme avant `portableFileName`.
+ * Les caractères visibles interdits sous Windows (`<>:"/\\|?*`) ne sont pas retirés ici.
+ */
+export function withoutInvisibleChars(name: string): string {
+  let out = '';
+  let previous: string | undefined;
+  for (const c of name) {
+    if (VARIATION_SELECTOR.test(c)) {
+      if (previous !== undefined && VARIATION_BASE.test(previous)) out += c;
+      previous = undefined;
+      continue;
+    }
+    if (INVISIBLE_IN_NAME.test(c)) continue;
+    out += c;
+    previous = c;
+  }
+  return out;
+}
 
 /**
  * Vrai si `name` est un nom affiché acceptable pour une référence venue d'un autre poste : sans espace de bord, sans
- * caractère de `UNSAFE_FILE_NAME` ni point de code ignorable hors sélecteurs de variante, et portable sous Windows, macOS
- * et Linux (`isPortableSegment` de `src/core/domain/archive-paths.ts` : ni `.`, ni `..`, ni point ou espace final, ni nom
- * réservé de Windows comme `CON` ou `nul.txt`). Même ainsi, `fileName` n'est **jamais** un segment de chemin
- * (`FilesPort.materialize`).
+ * caractère de `UNSAFE_FILE_NAME`, sans caractère invisible (`withoutInvisibleChars` le rend inchangé : aucun point de
+ * code ignorable, sélecteur de variante seulement juste après un pictogramme, un idéogramme ou une lettre mongole), et
+ * portable sous Windows, macOS et Linux (`isPortableSegment` de `src/core/domain/archive-paths.ts` : ni `.`, ni `..`,
+ * ni point ou espace final, ni nom réservé de Windows comme `CON` ou `nul.txt`). Même ainsi, `fileName` n'est
+ * **jamais** un segment de chemin (`FilesPort.materialize`). Règle figée avant le branchement de `ModuleContext.files`
+ * (revue MC49-C-7) : ne plus la resserrer sans version du contrat ou tolérance au rejeu.
  */
 export function isSafeFileRefName(name: string): boolean {
   return (
     name.trim() === name &&
     !UNSAFE_FILE_NAME.test(name) &&
-    !IGNORABLE_IN_NAME.test(name.replace(VARIATION_SELECTORS, '')) &&
+    withoutInvisibleChars(name) === name &&
     isPortableSegment(name)
   );
 }
