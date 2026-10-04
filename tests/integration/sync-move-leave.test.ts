@@ -248,6 +248,36 @@ describe('RW-K-1 (recette Windows) : sortie d’un poste dont le coffre est lisi
   });
 });
 
+/** Coffre en mémoire dont le secret du nœud peut devenir malformé (valeur qui n'a plus la forme d'un secret lié). */
+class MalformedNodeSecrets extends MemorySecretStore {
+  malformed = false;
+  override get(key: string): string | null {
+    const v = super.get(key);
+    return this.malformed && key.startsWith('sync/node-') && v !== null ? 'pas un secret lié' : v;
+  }
+}
+
+describe('MC57-K-2 : secret du nœud malformé', () => {
+  it('sortie : dit « illisible », jamais « lié à une autre adresse » ; le nœud reste au point', async () => {
+    const s = await setup();
+    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    const vault = new MalformedNodeSecrets();
+    const b = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b.call('sync.join', { url: s.first.url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    const node = (await b.call('sync.node')).node!;
+    b.dispose();
+    vault.malformed = true;
+    const b2 = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b2.call('workspace.open', { directory: join(root, 'espaces', 'B') });
+    await b2.call('access.selectAccount', { accountId: s.camille.id });
+    const out = await b2.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/nœud de ce poste illisible ici : non détaché au point s’il était inscrit/);
+    expect(out.message).not.toMatch(/autre adresse|absent du coffre|aucun nœud à détacher/);
+    expect(pointNodes().map((n) => n.node)).toContain(node);
+  });
+});
+
 describe('MC30-K-4 : droits de l’écran et refus de l’API pour `sync.movePoint` et `sync.leave`', () => {
   it('lecture seule, droits sur un projet seulement, capacité nommée, administrateur : décision de l’écran et code de l’API', async () => {
     const s = await setup();
