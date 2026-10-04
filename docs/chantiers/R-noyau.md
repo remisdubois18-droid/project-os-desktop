@@ -128,8 +128,8 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
    corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
 6. **Droits au remplacement, Windows et POSIX (MC55-R-3, MC58-R-3, limites)** : sous Windows, seul l'attribut lecture
-   seule est garanti (fichier protégé jamais remplacé ; sous POSIX, la garde vérifie le bit d'écriture du propriétaire,
-   `0o200`, MC60-R-2) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
+   seule est garanti (fichier protégé jamais remplacé ; sous POSIX, la garde vérifie seulement le bit d'écriture du
+   propriétaire, `0o200`, et non le droit d'écriture du processus, MC60-R-2, MC61-R-1) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
    caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows. Limites voisines (MC56-R-2) :
    sous Windows, un fichier protégé seulement par une ACL (sans l'attribut lecture seule) n'est pas vu comme protégé
    par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon le droit de suppression (« Supprimer » sur le fichier, ou « Supprimer les sous-dossiers et les fichiers » sur le dossier, MC57-R-1, MC58-R-1), sans message dédié ; fichier gardé ouvert par un autre programme (comme Excel) : hypothèse, le remplacement échoue avec un message générique (MC58-R-4, MC60-R-1 ; message réel à relever en recette, étape F12) ; sous POSIX, seul
@@ -875,3 +875,6 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-04T19:11Z — **LIV-20261004-1910-R reçu** (moment C MC60 : intégré, levée) ; assemblage `74d4de5` (avance rapide). Facultatifs faits (note d'usage point 6) : MC60-R-1 (fichier gardé ouvert : hypothèse), MC60-R-2 (garde POSIX sur le bit `0o200`).
 - 2026-10-04T19:22Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
 - 2026-10-04T19:22Z — **check-overlaps après poussée** sur la tête distante `3d0c985a` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T20:05Z — **LIV-20261004-2005-R reçu** (moment C MC61 : intégré, levée) ; assemblage `587bf80` fusionné. Facultatif fait : MC61-R-1 (garde POSIX : bit `0o200` du propriétaire seulement, pas le droit d'écriture du processus ; note d'usage point 6).
+- 2026-10-04T20:14Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.6m) ; chevauchements statiques : aucun).
+- 2026-10-04T20:15Z — **check-overlaps après poussée** sur la tête distante `71f4bf02` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
