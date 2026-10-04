@@ -40,7 +40,10 @@
  *   la marche et l'usage peut faire écrire hors de `files/` **ou faire lire un contenu substitué** (mesuré : 2 à 4 sur
  *   2 000), y compris pour un appel accepté ; le retrait d'après renommage se fait **par chemin** : un nouveau remplacement entre la relecture
  *   (`dev`/`ino`) et le retrait peut faire retirer un homonyme dehors, y compris par **réemploi du numéro d'inode** de
- *   notre fichier retiré (observé sous Linux). Sous Windows : contrôles de propriété absents,
+ *   notre fichier retiré (observé sous Linux) ; de même, un parent vide retiré puis recréé par un tel acteur peut
+ *   recevoir le même numéro d'inode, que la garde par identité ne distingue pas (revue MC55-K-5). Sens inverse, faux refus
+ *   théorique : un numéro d'inode qui change entre deux `lstat` (FAT sous Linux, overlayfs `xino=off` sur deux systèmes de
+ *   fichiers, CIFS `noserverino`) fait refuser l'opération, sans rien écrire à tort. Sous Windows : contrôles de propriété absents,
  *   limite écrite seulement. Les sauvegardes et l'état initial refusent les liens : rien de tel n'arrive d'un autre
  *   poste.
  * - **Faux positifs écrits (revue MC51-K-7)** : un espace sur un disque NTFS monté sous Linux sans gestion des droits
@@ -219,10 +222,12 @@ const MAX_LINKS = 40;
  * tous sans bit collant. L'écriture par le **groupe** est admise (umask 002, groupe privé, dossier de groupe `2775`) :
  * limite écrite (un membre du groupe peut détourner une écriture). Sous Windows : limite écrite seulement.
  */
-function requireTrustedDir(path: string, purpose: Purpose, st: Stats = statSync(path)): void {
+function requireTrustedDir(path: string, purpose: Purpose, st: Stats | BigIntStats = statSync(path)): void {
   if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
-  if (st.uid !== process.getuid() && st.uid !== 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} d’un autre compte : ${REFUSED[purpose]}.`);
-  if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} inscriptible par tous les comptes : ${REFUSED[purpose]}.`);
+  const uid = Number(st.uid);
+  const mode = Number(st.mode);
+  if (uid !== process.getuid() && uid !== 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} d’un autre compte : ${REFUSED[purpose]}.`);
+  if ((mode & 0o002) !== 0 && (mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} inscriptible par tous les comptes : ${REFUSED[purpose]}.`);
 }
 
 /** Identité d'un élément du chemin, **sans suivre** de lien (revue MC54-L-1) : `dev`, `ino`, et s'il est un dossier. */
@@ -234,7 +239,11 @@ interface Ident {
 
 function identOf(path: string): Ident | null {
   const st = lstatBig(path);
-  return st ? { dev: st.dev, ino: st.ino, dir: st.isDirectory() } : null;
+  return st ? identOfStat(st) : null;
+}
+
+function identOfStat(st: BigIntStats): Ident {
+  return { dev: st.dev, ino: st.ino, dir: st.isDirectory() };
 }
 
 /**
@@ -266,6 +275,11 @@ export interface Walk {
   notDir: boolean;
   /** Nombre d'éléments du chemin donné. */
   given: number;
+  /**
+   * Identité de chaque élément du chemin donné, relevée par le **même** `lstat` que son contrôle (revue MC55-K-1) ;
+   * `null` pour un élément non atteint.
+   */
+  idents: (Ident | null)[];
 }
 
 /**
@@ -289,6 +303,8 @@ export function requireTrustedAncestry(dir: string, purpose: Purpose = 'write', 
   const pending = given.map((part, at) => ({ part, at, inLink: false })).reverse();
   let real = parse(full).root;
   requireTrustedDir(real, purpose);
+  const idents: (Ident | null)[] = given.map(() => null);
+  const stop = (at: number, inLink: boolean, notDir: boolean): Walk => ({ real, stoppedAt: at, inLink, notDir, given: given.length, idents });
   let links = 0;
   while (pending.length > 0) {
     const { part, at, inLink } = pending.pop()!;
@@ -298,10 +314,11 @@ export function requireTrustedAncestry(dir: string, purpose: Purpose = 'write', 
       continue;
     }
     const next = join(real, part);
-    const l = lstatOrNull(next);
-    if (!l) return { real, stoppedAt: at, inLink, notDir: false, given: given.length };
+    const l = lstatBig(next);
+    if (!l) return stop(at, inLink, false);
+    if (!inLink) idents[at] = identOfStat(l);
     if (l.isSymbolicLink()) {
-      if (l.uid !== uid && l.uid !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’espace : ${REFUSED[purpose]}.`);
+      if (Number(l.uid) !== uid && Number(l.uid) !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’espace : ${REFUSED[purpose]}.`);
       links += 1;
       if (links > MAX_LINKS) throw new PosError('VALIDATION', `Chemin de l’espace : plus de ${MAX_LINKS} liens enchaînés, refusé.`);
       const raw = readlinkSync(next, { encoding: 'buffer' });
@@ -311,11 +328,11 @@ export function requireTrustedAncestry(dir: string, purpose: Purpose = 'write', 
       pending.push(...target.split(sep).filter((p) => p.length > 0).map((p) => ({ part: p, at, inLink: true })).reverse());
       continue;
     }
-    if (!l.isDirectory()) return { real, stoppedAt: at, inLink, notDir: true, given: given.length };
+    if (!l.isDirectory()) return stop(at, inLink, true);
     real = next;
     requireTrustedDir(real, purpose, l);
   }
-  return { real, stoppedAt: null, inLink: false, notDir: false, given: given.length };
+  return { real, stoppedAt: null, inLink: false, notDir: false, given: given.length, idents };
 }
 
 /** La marche s'est arrêtée **au-dessus** de `files/` : c'est le dossier de l'espace (ou un parent) qui manque. */
@@ -327,7 +344,7 @@ const WORKSPACE_MISSING = 'Dossier de l’espace introuvable (déplacé, retiré
 const WORKSPACE_NOT_DIR = 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
 
 /** Erreur d'un espace introuvable : absent (`NOT_FOUND`) ou fichier à sa place (`VALIDATION`, revue MC54-L-5). */
-function workspaceError(w: Walk | null): PosError {
+function workspaceError(w: { notDir: boolean } | null): PosError {
   return w?.notDir ? new PosError('VALIDATION', WORKSPACE_NOT_DIR) : new PosError('NOT_FOUND', WORKSPACE_MISSING);
 }
 
@@ -452,8 +469,9 @@ export class WorkspaceContentStore implements FilesPort {
       this.requireRoot(true, before);
       const after = requireTrustedAncestry(this.root);
       if (after && after.stoppedAt !== null) throw new PosError('NOT_FOUND', 'Magasin des contenus disparu pendant le dépôt : rien n’est écrit.');
-      // Identités relevées une fois le magasin en place (revue MC54-L-1) : espace, `files/`, magasin.
-      const storeIds = this.identsOf(this.storeChain());
+      // Identités de l'espace, de `files/` et du magasin relevées par la marche, sur le `lstat` même de leur contrôle
+      // (revues MC54-L-1, MC55-K-1) ; sous Windows (marche éteinte), relevées ici.
+      const storeIds = after ? this.walkIdents(after, 3) : this.identsOf(this.storeChain());
       tmp = this.tempPath();
       const got = await copyHashing(src, tmp, limit, STORED_MODE);
       const target = this.contentPath(got.sha256);
@@ -469,8 +487,10 @@ export class WorkspaceContentStore implements FilesPort {
       fs.renameSync(tmp, target);
       tmp = null;
       if (!sameIdents(this.storeChain(), storeIds)) {
-        if (isOurs(lstatBig(target), got)) unlinkSync(target);
-        throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.');
+        // « Retiré » seulement si notre fichier a été retiré (revue MC55-K-2) ; sinon il est resté dans le magasin déplacé.
+        const removed = isOurs(lstatBig(target), got);
+        if (removed) unlinkSync(target);
+        throw new PosError('VALIDATION', removed ? 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.' : 'Magasin des contenus remplacé ou déplacé pendant le dépôt : contenu laissé dans le magasin déplacé, refusé.');
       }
       requireOurPlaced(target, got);
       return { sha256: got.sha256, size: got.size, fileName: displayName(name) };
@@ -493,18 +513,22 @@ export class WorkspaceContentStore implements FilesPort {
    * comprises ; jamais une erreur Node brute (revues MC52-K-3, MC53-K-4). Une marche **incomplète** n'admet jamais une
    * lecture par le chemin donné (revue MC53-L-1) : contenu absent, ou dossier de l'espace introuvable.
    */
-  private located(r: FileRef, purpose: Purpose): { path: string | null; workspace: PosError | null } {
+  private located(r: FileRef, purpose: Purpose): { path: string | null; workspace: PosError | null; walk: Walk | null } {
     const path = this.contentPath(r.sha256);
     try {
       const walk = requireTrustedAncestry(this.root, purpose);
-      if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk) };
-      // Sous Windows (marche éteinte), l'espace absent est dit tel (revue MC54-L-5).
-      if (!walk && !lstatOrNull(dirname(this.files))) return { path: null, workspace: workspaceError(null) };
+      if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk), walk };
+      // Sous Windows (marche éteinte), l'espace absent, ou un fichier à sa place, est dit tel (revues MC54-L-5, MC55-K-4).
+      if (!walk) {
+        const ws = lstatOrNull(dirname(this.files));
+        if (!ws) return { path: null, workspace: workspaceError(null), walk };
+        if (!ws.isDirectory() && !ws.isSymbolicLink()) return { path: null, workspace: workspaceError({ notDir: true }), walk };
+      }
       // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien, par deux `lstat` sans suivi) ;
       // marche incomplète : absent, sans aucune lecture de contenu (revues MC53-L-1, MC54-K-4).
       this.requireRoot(false);
-      if (walk && walk.stoppedAt !== null) return { path: null, workspace: null };
-      return { path: this.present(path, r.size) ? path : null, workspace: null };
+      if (walk && walk.stoppedAt !== null) return { path: null, workspace: null, walk };
+      return { path: this.present(path, r.size) ? path : null, workspace: null, walk };
     } catch (e) {
       throw fsError(e, purpose === 'read' ? 'Lecture du magasin des contenus' : 'Écriture du fichier');
     }
@@ -547,6 +571,13 @@ export class WorkspaceContentStore implements FilesPort {
     return [dirname(this.files), this.files, this.root];
   }
 
+  /** Identités des `n` derniers éléments du chemin donné, relevées par une marche complète (revue MC55-K-1). */
+  private walkIdents(walk: Walk, n: number): Ident[] {
+    const ids = walk.idents.slice(-n);
+    if (walk.stoppedAt !== null || ids.some((id) => id === null) || ids.slice(1).some((id) => !id!.dir)) throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant l’opération : refusé.');
+    return ids as Ident[];
+  }
+
   /** Identités relevées (sans suivre) ; `files/` et le magasin doivent être de vrais dossiers. */
   private identsOf(paths: readonly string[]): Ident[] {
     const ids = paths.map((p) => identOf(p));
@@ -568,20 +599,29 @@ export class WorkspaceContentStore implements FilesPort {
       const found = this.located(r, 'write');
       if (found.path === null) throw WorkspaceContentStore.absent(found, r);
       const source = found.path;
-      // Chaîne gardée (revue MC54-L-1) : espace, `files/`, puis chaque parent de la cible, par identité (`dev`, `ino`).
+      // Chaîne gardée (revue MC54-L-1) : espace, `files/`, puis chaque parent de la cible, par identité (`dev`, `ino`),
+      // relevée par le **même** `lstat` que le contrôle (revue MC55-K-1 : jamais un relevé distinct qu'un échange
+      // pourrait devancer) ; espace et `files/` par la marche de `located`.
       const chain = [dirname(this.files), this.files];
-      const ids = this.identsOf(chain);
+      const ids = found.walk ? this.walkIdents(found.walk, 3).slice(0, 2) : this.identsOf(chain);
       // Parents contrôlés un à un **avant** toute création (revue MC48-K-2) : vrai dossier, **sûr** (MC50-K-1), existant
-      // ou créé au plus en 755 (l'umask s'applique, revue MC54-L-8), puis relu et son identité relevée.
+      // ou créé au plus en 755 (l'umask s'applique, revue MC54-L-8), puis relu ; un seul `lstat` sert au contrôle et au
+      // relevé.
       let cur = this.files;
       for (const d of dirs) {
         cur = join(cur, d);
-        const st = lstatOrNull(cur);
-        if (!st) fs.mkdirSync(cur, { mode: 0o755 });
-        requireRealDir(cur, `Le dossier ${shown(d)}`);
-        requireTrustedDir(cur, 'write');
+        const label = `Le dossier ${shown(d)}`;
+        let st = lstatBig(cur);
+        if (!st) {
+          fs.mkdirSync(cur, { mode: 0o755 });
+          st = lstatBig(cur);
+          if (!st) throw new PosError('NOT_FOUND', `${label} a disparu pendant l’écriture : rien n’est écrit.`);
+        }
+        if (st.isSymbolicLink()) throw new PosError('VALIDATION', `${label} est un lien : refusé (jamais d’écriture hors de l’espace).`);
+        if (!st.isDirectory()) throw new PosError('VALIDATION', `${label} : un fichier occupe ce chemin.`);
+        requireTrustedDir(cur, 'write', st);
         chain.push(cur);
-        ids.push(...this.identsOf([this.files, cur]).slice(1));
+        ids.push(identOfStat(st));
       }
       // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées ; source ouverte sans
       // suivre de lien et décrite par son descripteur.
@@ -592,7 +632,7 @@ export class WorkspaceContentStore implements FilesPort {
       const got = await copyHashing(src, tmp, r.size, opts.readOnly ? OUTPUT_READONLY_MODE : OUTPUT_MODE);
       if (got.sha256 !== r.sha256 || got.size !== r.size) throw new PosError('VALIDATION', `Contenu altéré dans le magasin de l’espace (${shown(r.fileName)}) : rien n’est écrit.`);
       // Juste avant le renommage : parent toujours sous `files/` sans lien, cible toujours ordinaire (revue MC48-K-3).
-      if (!sameIdents(chain, ids)) throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien : refusé.');
+      if (!sameIdents(chain, ids)) throw new PosError('VALIDATION', 'Dossier de destination remplacé ou déplacé : refusé.');
       const now = lstatOrNull(target);
       if (now && (now.isSymbolicLink() || !now.isFile())) throw new PosError('VALIDATION', 'Un lien ou un dossier occupe déjà ce chemin : refusé.');
       // Aucun `chmod` de la cible (revue MC48-K-1) ; sous Windows seulement, cible ordinaire à lien unique.
@@ -600,10 +640,12 @@ export class WorkspaceContentStore implements FilesPort {
       requireOurTemp(tmp, got);
       fs.renameSync(tmp, target);
       tmp = null;
-      // Après le renommage : si le parent est sorti de `files/` entre-temps, le fichier écrit (le nôtre) est retiré.
+      // Après le renommage : si le parent est sorti de `files/` entre-temps, le fichier écrit (le nôtre) est retiré s'il est
+      // atteint par le chemin ; le message dit ce qui a été fait (revue MC55-K-2).
       if (!sameIdents(chain, ids)) {
-        if (isOurs(lstatBig(target), got)) unlinkSync(target);
-        throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien pendant l’écriture : fichier retiré, refusé.');
+        const removed = isOurs(lstatBig(target), got);
+        if (removed) unlinkSync(target);
+        throw new PosError('VALIDATION', removed ? 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier retiré, refusé.' : 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier laissé dans le dossier déplacé, refusé.');
       }
       requireOurPlaced(target, got);
     } catch (e) {
