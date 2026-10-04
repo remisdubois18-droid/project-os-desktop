@@ -8,7 +8,8 @@
  * Coffre de l'application (recette Windows RW-K-1) : l'inscription de B est faite par le test dans un coffre en mémoire ;
  * l'application ouvre l'espace avec **son** coffre. Indisponible (Linux sans trousseau) : nœud illisible ici ; lisible
  * (Windows : DPAPI ; Linux avec trousseau) : nœud absent de ce coffre alors que l'espace a été inscrit. Dans les deux cas,
- * « non détaché au point », jamais « aucun nœud à détacher » ; l'attente suit l'état réel lu par l'application. Le
+ * « non détaché au point », jamais « aucun nœud à détacher » ; l'attente suit l'état réel lu par l'application, lui-même
+ * comparé à la disponibilité du chiffrement d'Electron (`safeStorage`, oracle indépendant, revue MC56-K-5). Le
  * détachement au point (MC11-K-4) est prouvé par `tests/integration/sync-move-leave.test.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -137,6 +138,14 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
     return r.ok ? r.data?.node?.state : undefined;
   });
   expect(['unavailable', 'not-registered']).toContain(nodeState);
+  // Oracle indépendant (revue MC56-K-5) : disponibilité du chiffrement d'Electron lue dans le processus principal (sous
+  // Linux, un stockage `basic_text` ou inconnu n'est pas un chiffrement) ; l'état rapporté par le produit doit y répondre.
+  const encryption = await app.evaluate(({ safeStorage }) => ({
+    available: safeStorage.isEncryptionAvailable(),
+    backend: process.platform === 'linux' ? (safeStorage as { getSelectedStorageBackend?: () => string }).getSelectedStorageBackend?.() ?? 'unknown' : null,
+  }));
+  const vaultUsable = encryption.available && (encryption.backend === null || (encryption.backend !== 'basic_text' && encryption.backend !== 'unknown'));
+  expect(nodeState).toBe(vaultUsable ? 'not-registered' : 'unavailable');
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
