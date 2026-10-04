@@ -12,10 +12,10 @@
  * - temporaires d'un arrêt brutal retirés par `cleanTemporaries()` seulement, jamais un contenu.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { fsError, WorkspaceContentStore } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -224,9 +224,39 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const pending = store.materialize(bigRef, 'files/d/autostart.desktop');
     renameSync(join(ws, 'files', 'd'), join(ws, 'files', 'd-ancien'));
     symlinkSync(outside, join(ws, 'files', 'd'), 'dir');
-    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé par un lien : refusé.' });
     expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
     expect(readdirSync(join(ws, 'files', 'd-ancien'))).toEqual([]);
+    // Même course vers un voisin dont le nom prolonge `files` (`files-x`) : comparaison exacte des chemins réels.
+    mkdirSync(join(ws, 'files', 'e'));
+    const pendingNeighbour = store.materialize(bigRef, 'files/e/a.bin');
+    renameSync(join(ws, 'files', 'e'), join(ws, 'files', 'e-ancien'));
+    symlinkSync(neighbour, join(ws, 'files', 'e'), 'dir');
+    await expect(pendingNeighbour).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readdirSync(neighbour)).toEqual([]);
+    // K-1 : cible ordinaire liée physiquement à un fichier privé (deux liens) : remplacée par le renommage, jamais
+    // `chmod` : le fichier privé garde son mode et son contenu.
+    const privateFile = join(env.root, 'prive-lien');
+    writeFileSync(privateFile, 'privé', { mode: 0o600 });
+    linkSync(privateFile, join(ws, 'files', 'lien-physique.txt'));
+    await store.materialize(ref, 'files/lien-physique.txt');
+    expect(statSync(privateFile).mode & 0o777).toBe(0o600);
+    expect(readFileSync(privateFile, 'utf8')).toBe('privé');
+    expect(readFileSync(join(ws, 'files', 'lien-physique.txt'), 'utf8')).toBe('a');
+    // K-7 : pendant la copie, aucun temporaire sous `files/…` (il est dans le magasin).
+    mkdirSync(join(ws, 'files', 'f'));
+    let seenUnderFiles = false;
+    let done = false;
+    const copying = store.materialize(bigRef, 'files/f/a.bin').finally(() => {
+      done = true;
+    });
+    while (!done) {
+      if (readdirSync(join(ws, 'files', 'f')).some((n) => n.startsWith('.pos-tmp-'))) seenUnderFiles = true;
+      await new Promise((r) => setImmediate(r));
+    }
+    await copying;
+    expect(seenUnderFiles).toBe(false);
+    expect(readdirSync(join(ws, 'files', 'f'))).toEqual(['a.bin']);
     // Aucun temporaire laissé, ni dans le magasin ni sous `files/…` (MC48-K-7).
     expect(readdirSync(join(ws, 'files', '.contents')).filter((n) => n.startsWith('.pos-tmp-'))).toEqual([]);
     // K-14 : magasin qui est un lien : refusé.
@@ -235,5 +265,13 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     symlinkSync(outside, join(ws2, 'files', '.contents'), 'dir');
     await expect(new WorkspaceContentStore(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
     expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
+  });
+
+  it('MC48-K-8 : erreurs du système de fichiers rendues au contrat, jamais brutes', () => {
+    env = testEnv();
+    const err = (code: string) => Object.assign(new Error(`${code}: brut /chemin/absolu`), { code });
+    for (const c of ['EEXIST', 'ENOTDIR', 'EISDIR']) expect(fsError(err(c), 'Écriture')).toMatchObject({ code: 'VALIDATION', message: 'Écriture : un fichier ou un dossier occupe déjà ce chemin.' });
+    expect(fsError(err('ENOENT'), 'Écriture')).toMatchObject({ code: 'NOT_FOUND' });
+    expect(fsError(err('EIO'), 'Écriture')).toMatchObject({ code: 'INTERNAL', message: 'Écriture : erreur du système de fichiers (EIO).' });
   });
 });
