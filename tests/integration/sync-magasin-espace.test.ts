@@ -1340,6 +1340,12 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       await expect(lf.materialize(ref0, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(lf.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
       await expect(gone.stage(file)).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
+      // Espace atteint par un lien vers un dossier : admis (la nature est lue en suivant le lien).
+      const linkToWs = join(env.root, 'lien-vers-espace');
+      symlinkSync(ws, linkToWs, 'dir');
+      const viaLink = new WorkspaceContentStore(linkToWs);
+      expect(viaLink.has(ref)).toBe(true);
+      expect((await viaLink.stage(file)).sha256).toBe(ref.sha256);
       expect(readFileSync(asFile, 'utf8')).toBe('pas un dossier');
     } finally {
       Object.defineProperty(process, 'getuid', getuid);
