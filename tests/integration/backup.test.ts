@@ -3,7 +3,7 @@
  * Backend réel sur SQLite temporaire ; la « nouvelle installation » est une application avec un autre
  * dossier de réglages (autre profil local).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -221,6 +221,29 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     // Nom vide refusé par le contrat ; échec de copie : rien ne subsiste.
     await expect(app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c3'), copy: { name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(r, 'copies', 'c3'))).toBe(false);
+  });
+
+  it.skipIf(process.platform === 'win32')('restaure le magasin des contenus avec ses modes : dossier 700, contenus 400 (revue MC51-K-10)', async () => {
+    const r = root();
+    const app = makeApp(r, 'poste');
+    const source = join(r, 'espaces', 'source');
+    await app.call('workspace.create', { directory: source, name: 'Magasin' });
+    const store = join(source, 'files', '.contents');
+    mkdirSync(store, { recursive: true, mode: 0o700 });
+    const sha = 'b'.repeat(64);
+    writeFileSync(join(store, sha), 'contenu rangé', { mode: 0o400 });
+    writeFileSync(join(source, 'files', 'note.txt'), 'note');
+    const archive = join(r, 'sorties', 'magasin.posbackup');
+    mkdirSync(join(r, 'sorties'), { recursive: true });
+    await app.call('backup.create', { destination: archive });
+    await app.call('workspace.close', {});
+    const target = join(r, 'restauration', 'magasin');
+    await app.call('backup.restore', { path: archive, directory: target });
+    expect(statSync(join(target, 'files', '.contents')).mode & 0o777).toBe(0o700);
+    expect(statSync(join(target, 'files', '.contents', sha)).mode & 0o777).toBe(0o400);
+    expect(readFileSync(join(target, 'files', '.contents', sha), 'utf8')).toBe('contenu rangé');
+    // Les autres fichiers suivent l'umask du poste : jamais en lecture seule.
+    expect(statSync(join(target, 'files', 'note.txt')).mode & 0o200).toBe(0o200);
   });
 
   it('restaure dans un dossier vide existant ; refuse un dossier non vide, un fichier ou l’espace ouvert', async () => {
