@@ -7234,3 +7234,207 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T11:22Z — LIV-20261004-1125-K reçu (lu à 11:22Z ; MC53 : relance MC52 intégrée dans `ee81618`, revues levées (sous réserves pour la marche) ; relance MC53-L-1, L-2 (réserves), K-1 à K-5, L-3, L-4, L-8, facultatifs K-6, L-7 ; assemblage fusionné)
+
+### 2026-10-04T11:45Z — Compte rendu MC53 (LIV-20261004-1125-K) : MC53-L-1, L-2 (réserves), K-1 à K-6, L-3, L-4, L-7, L-8 ; mutations 13/13 en root et hors root
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `ee81618` fusionné (simple avance) : relance MC52 intégrée, revues
+levées (`…-MC53-K.md`) et levée sous réserves (`…-MC53-K-liens.md`) ; `files/` restauré en 0o755 (MC52-CO-1,
+coordination). Aucun module n'appelle encore `ctx.files`.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC53-L-1** (réserve) : la marche **rend** son résultat (chemin réel atteint ; élément du chemin donné où elle s'est
+  arrêtée ; arrêt dans la cible d'un lien ou non). Marche **incomplète** : aucune lecture par le chemin donné — `has`
+  faux, `pathOf` et `materialize` `NOT_FOUND` ; `stage` rend `NOT_FOUND` si l'élément absent est le dossier de l'espace
+  ou un parent, sinon crée `files/` (755) et `files/.contents` (700) **par le chemin réel** rendu par la marche, puis
+  remarche (complète exigée). Le nettoyage rend 0 sur une marche incomplète. Tests : course (root) — le dossier d'un
+  autre compte (uid 4321, contenu substitué) bascule par renommages dans un dossier collant à la place de l'espace
+  absent, 1 000 `pathOf` + 1 000 `has` par le chemin direct et autant par un lien de l'utilisateur : **0 admis**
+  (refus et absences tous deux observés) ; espace absent : rien lu ni créé ; espace atteint par un lien sans `files/` :
+  `mkdirSync` appelé exactement sur `realpath(espace)/files` et `…/files/.contents` (crochet).
+- **MC53-L-2** (réserve) : cible lue en octets (`readlinkSync(…, { encoding: 'buffer' })`) ; si le décodage UTF-8 ne
+  rend pas les mêmes octets : `VALIDATION` « Lien … : nom de lien illisible (cible hors UTF-8), accès refusé » (ou
+  « écriture refusée »). Test : lien vers `caf\xe9` → `has`, `pathOf`, `stage`, `materialize` refusés, rien écrit.
+- **MC53-K-2** : hors Windows, `stage` prend le chemin réel du magasin **rendu par la marche**, `materialize` celui de
+  `files/` (parent du magasin dans la marche), et les gardes (`rootIsExpected`, `parentIsExpected`) comparent
+  `realpathSync.native` ; Windows inchangé (`realpathSync`). Test : `remonte` → `detour/../espace` (`detour` → la
+  source ; leurre vide `mes/espace` au chemin logique) : `realpathSync.native` = l'espace, `has` vrai, dépôt et écriture
+  admis dans le vrai espace, leurre intact, garde M5 toujours effective par ce chemin.
+- **MC53-L-3, K-1** : test hors root (`getuid` simulé pour le **premier** appel, celui de la marche ; les dossiers
+  restent comparés au vrai compte) : `/proc/self/root<espace>` admis, puis `/proc/self` (lien de root) admis et
+  `/proc/<pid>/root` (lien du compte courant) refusé « d’un autre compte … accès refusé » ; chaîne de 40 liens
+  admise, 41 refusée ; `..` physique (test K-2, partout) ; cas `remonte → detour/../espace` à travers le lien d'un
+  autre compte ajouté au test root (refus des quatre opérations ; rendu à root : admis).
+- **MC53-K-3** : message de `pathOf` refusé vérifié (« accès refusé », jamais « écriture »).
+- **MC53-K-4** : composant de 300 octets : `PosError` pour `has`, `pathOf`, `materialize`, `stage`, nettoyage.
+- **MC53-K-5** : « autre compte » retiré des titres des deux tests non sautés.
+- **MC53-L-4** : `EACCES`/`EPERM` → `VALIDATION` « accès refusé par le système (droits d’un dossier du chemin) »,
+  `ENAMETOOLONG` → « nom ou chemin trop long pour le système » (tests de `fsError`) ; libellé de `located` selon l'usage
+  (« Écriture du fichier » pour `materialize`) ; « Dossier de l’espace introuvable (déplacé, retiré, ou lien sans
+  cible) : rien n’est lu ni écrit. » quand l'espace entier manque (`pathOf`, `materialize`, `stage`).
+- **MC53-L-8** : limites écrites complétées (en-tête du magasin) : CIFS `dir_mode=0777`, NFSv4 `nobody`, sous-dossier
+  de groupe créé par un collègue, lien posé par un compte de service, [hypothèse] FAT/exFAT sous macOS ; lectures
+  comprises.
+- Facultatifs faits : **MC53-K-6** (nettoyage : marche avant `requireRoot`, boucle → `VALIDATION`, test), **MC53-L-7**
+  (le `lstat` de la marche est passé à `requireTrustedDir` : un appel système de moins par dossier).
+- Informations lues : MC53-K-7, K-8, L-5, L-6, L-9, L-10.
+
+**Vérifié** :
+- Root : `sync-magasin-espace` (33 tests : 32 réussis, 1 sauté — le test hors root), `sync-historique-poste` (8),
+  `contrat-c5` : 57 réussis, 1 sauté (11:29:39Z) ; après l'ajout du test du crochet (`264767b`), fichier seul : 32
+  réussis, 1 sauté (11:30Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- **Hors root** (uid 4321 sans privilège : `setpriv` dans un espace de montage privé, tmpfs `/mnt`, vitest
+  `--no-cache --configLoader runner`, 11:29:12Z) : 37 réussis, **4 sautés** (les quatre tests « (root) »), 41.
+- Mutations (`mut-mc53.py`, worktree jetable de `264767b`, TMPDIR privé) : root 11:31:22Z → 11:32:59Z **13/13
+  détectées** ; **hors root** (`MUT_UID=4321`, même script, 11:33:06Z → 11:34:21Z) **13/13 détectées**, dont L-M2
+  (`..` ignoré) et L-M3 (premier lien seulement), qui survivaient hors root, et L-M5 (refus dès 40 liens).
+- `check-overlaps --chantier K` (11:34:26Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (11:34:34Z → 11:45:02Z, sur `264767b`, `TMPDIR` laissé à `scripts/run-e2e.mjs`, qui crée son
+  dossier privé) : réussi — vitest 253 fichiers réussis, 1 sauté ; 2 733 tests réussis, 35 sautés (le test hors root
+  compte parmi les sautés en root) ; Playwright 97 réussis, 1 sauté.
+
+**Limites** : Linux seulement (Windows et macOS non essayés) ; la course L-1 est essayée en root (bascule par un
+processus root d'un dossier qui appartient à l'uid 4321 : le dossier d'essai, privé, n'est pas accessible à un autre
+compte) ; le test hors root du propriétaire des liens s'appuie sur `/proc/self/root` (Linux) ; `O_NOCTTY` sans test ;
+limites de course du même compte et du groupe inchangées.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC53 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
+tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC53 (marche incomplète, cible hors UTF-8, `..` physique, propriétaire de chaque lien, borne
+des liens, chemin réel du noyau, messages). Usage : TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc53.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC53-L-1 marche incomplète : lecture par le chemin donné', STO,
+   "      if (workspaceMissing(walk)) return { path: null, workspaceMissing: true, walk };\n      // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien) ; marche incomplète : absent.\n      this.requireRoot(false);\n      if (walk && walk.stoppedAt !== null) return { path: null, workspaceMissing: false, walk };\n",
+   "      this.requireRoot(false);\n", [T_MS]),
+  ('MC53-L-1 files/ et magasin créés par le chemin donné', STO,
+   "      this.requireRoot(true, before);", "      this.requireRoot(true);", [T_MS]),
+  ('MC53-L-4 espace absent au dépôt : message du magasin disparu', STO,
+   "      if (workspaceMissing(before)) throw", "      if (false) throw", [T_MS]),
+  ('MC53-L-2 cible hors UTF-8 admise (décodage avec perte)', STO,
+   "      if (!Buffer.from(target, 'utf8').equals(raw)) throw", "      if (false) throw", [T_MS]),
+  ('MC53-L-3 (L-M2) `..` ignoré', STO,
+   "    if (part === '..') {\n      real = dirname(real);\n      continue;\n    }", "    if (part === '..') continue;", [T_MS]),
+  ('MC53-L-3 (L-M3) propriétaire du premier lien seulement', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (links === 0 && l.uid !== uid && l.uid !== 0) throw", [T_MS]),
+  ('MC53-L-3 (L-M5) refus dès 40 liens', STO,
+   "      if (links > MAX_LINKS) throw", "      if (links >= MAX_LINKS) throw", [T_MS]),
+  ('MC53-K-2 realpathSync en version JS (`..` logique)', STO,
+   "realpathSync(path) : realpathSync.native(path);", "realpathSync(path) : realpathSync(path);", [T_MS]),
+  ('MC53-K-2 chemin réel du dépôt non pris de la marche', STO,
+   "      const rootReal = after ? after.real : realPathOf(this.root);", "      const rootReal = realpathSync(this.root);", [T_MS]),
+  ('MC53-K-3 (MH) pathOf contrôlé comme une écriture', STO,
+   "    const found = this.located(r, 'read');", "    const found = this.located(r, 'write');", [T_MS]),
+  ('MC53-K-4 (MG) lectures : erreur Node brute', STO,
+   "      throw fsError(e, purpose === 'read' ? 'Lecture du magasin des contenus' : 'Écriture du fichier');", "      throw e;", [T_MS]),
+  ('MC53-K-6 nettoyage : magasin relu avant la marche', STO,
+   "      const walk = requireTrustedAncestry(this.root);\n      if (workspaceMissing(walk)) return 0;\n      this.requireRoot(false);",
+   "      this.requireRoot(false);\n      const walk = requireTrustedAncestry(this.root);\n      if (workspaceMissing(walk)) return 0;", [T_MS]),
+  ('MC53-L-4 EACCES brut', STO,
+   "  if (code === 'EACCES' || code === 'EPERM') return", "  if (false) return", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
