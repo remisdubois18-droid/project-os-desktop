@@ -563,3 +563,32 @@
   34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
   contrôlée seule ensuite : `19a0a170` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
   nouveau `verify`.
+- 2026-10-04T13:31Z : **LIV-20261004-1335-Q reçu** (recette Windows : RW-Q-1, RW-Q-2). Assemblage `1ad93e86` fusionné.
+- 2026-10-04T13:46Z : passage 30 (compte rendu écrit à cette heure ; recette Windows du propriétaire, corrections d'après le constat,
+  **non rejouées sous Windows**) :
+  - **RW-Q-1** : `sA.root.split('/').pop()` remplacé par `basename(sA.root)` (`node:path`) dans `tests/qualite/aides.ts`
+    (`equipeDeuxPostes`), `equipe-deux-instances.spec.ts` et `roles-projet-equipe.spec.ts`. Preuve de la cause sous Linux
+    avec `path.win32` : pour `C:\Users\x\AppData\Local\Temp\pos-e2e-abc`, l'ancienne expression rend tout le chemin,
+    `win32.basename` rend `pos-e2e-abc`, et `win32.join(racine, '..', nom + '-point')` rend
+    `C:\Users\x\AppData\Local\Temp\pos-e2e-abc-point`. Recherche des autres suppositions POSIX dans `tests/qualite` :
+    plus aucun `split('/')` ; restent `demarrage-manque.spec.ts` (`/proc`, ignoré hors Linux par `test.skip`, choix
+    explicite et non un affaiblissement : le relevé des processus n'existe que là) et `avec-trousseau.sh` (lanceur
+    Linux du trousseau, `sh`, hors Windows par nature) ; `playwright.config.ts` redirige HOME et XDG_* sous `tmpdir()`,
+    sans effet nuisible sous Windows.
+  - **RW-Q-2** : après un redémarrage sur l'espace déjà ouvert, `import-utf16` (QA « LE avec BOM ») et
+    `parcours5-extension` attendent l'aide `espaceRouvert(page)` avant le premier appel à l'API : navigation de l'espace
+    visible (30 s au plus). Signal fiable : `App.tsx` ne rend `WorkspaceLayout`, qui porte cette navigation, que lorsque
+    `workspace.current` (ou l'événement `workspace.changed`) donne un espace ouvert, et garde l'écran de chargement tant
+    que la réouverture du démarrage n'est pas finie (`startup.reopening`). Aucun délai fixe. Les autres relances de la
+    suite partent d'un bac à sable neuf (`sauvegarde-equipe` : `s2`) et ne rouvrent pas d'espace.
+  - Vérifié sous Linux sur `1ad93e86` : suite Q complète avec trousseau (13:33Z à 13:35Z) : « 32 passed (2.4m) », dont 1
+    échec attendu (QA-04), sortie 0. Balayage des droits dans la même suite : compte sans attribution 276 refusées,
+    11 non sondées, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées, 47 exécutées, 31 autres,
+    11 non sondées ; aucune `UNSUPPORTED`.
+  - **Reste à vérifier sous Windows** (propriétaire) : relance de `equipe-deux-instances`, `propositions-deux-postes` et
+    `roles-projet-equipe` (16 essais : plus de chemin `C:\…\C:\…`), puis de `import-utf16` et `parcours5-extension`
+    (plus de `WORKSPACE_NOT_OPEN` après redémarrage) ; QA-04 reste attendu en échec ; `demarrage-manque` y sera ignoré.
+  - Avant poussée (13:35Z à 13:45Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `1ad93e86` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 733 tests unitaires et d'intégration réussis, 35 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 13:45Z : `1ad93e86`, déjà fusionnée.
