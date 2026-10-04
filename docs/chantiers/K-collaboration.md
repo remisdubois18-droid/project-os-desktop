@@ -7804,3 +7804,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T14:23Z — LIV-20261004-1425-K reçu (lu à 14:23Z ; MC55 : MC54 intégré dans `8008ee9`, revue levée, plus aucune réserve sur `ctx.files` ; relance MC55-K-1, K-2 (mineurs), K-5 (limite) ; RW-K-1, RW-K-2 déjà poussés (`c4ce86b`) ; assemblage fusionné)
