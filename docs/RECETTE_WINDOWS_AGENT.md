@@ -180,15 +180,17 @@ installée (§4 du fichier d'outils).
    - Sous Linux, plusieurs de ces essais sont ignorés faute de coffre. Sous Windows, ils doivent s'exécuter :
      `equipe-deux-instances`, `roles-projet-equipe`, `point-sur-ce-poste`, `propositions-deux-postes`. Dis lesquels
      sont encore ignorés, et pourquoi.
-2. **Mesure du portefeuille sur de gros espaces** (écart EC-19) :
+2. **Mesure du portefeuille sur de gros espaces** (écarts EC-19 et RW-R-2) :
    ```powershell
    $env:PORTFOLIO_BENCH = "1"; $env:PORTFOLIO_BENCH_SIZES = "5x100,12x250,30x400,60x500"
-   npx vitest run tests/integration/portfolio-perf.test.ts
+   npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false
    Remove-Item Env:PORTFOLIO_BENCH, Env:PORTFOLIO_BENCH_SIZES
    ```
-   Recopie les tableaux de temps (médiane de `portfolio.overview` par taille). Pour comparer :
-   - seuil de référence : 200 ms ;
-   - sous Linux : 229 ms pour 30 × 400 et 537 ms pour 60 × 500.
+   - Sans `--disableConsoleIntercept --silent=false`, Vitest 5 n'affiche pas les tableaux.
+   - Recopie les deux tableaux par taille : « après modification » (premier calcul après une vraie écriture) et « répété ».
+     Le seuil de référence est de 200 ms : dis quels appels le dépassent, et à partir de quelle taille.
+   - N'emploie plus `portfolio-perf.test.ts` comme référence : ses médianes viennent du cache rempli par l'échauffement
+     (recette du 2026-10-04, RW-R-2). Les anciennes valeurs Linux (229 ms et 537 ms) ne sont pas comparables.
 3. **Contenu installé** : relève la taille totale de `%LOCALAPPDATA%\Programs\Project OS\`, la présence de
    `resources\app.asar`, et l'absence de tout dossier `tests`.
 4. **Nombre de mises à jour de structure attendu** (sert aux étapes H1 à H7) : dans `TRAVAIL\depot`, compte les
