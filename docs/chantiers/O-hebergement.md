@@ -439,6 +439,9 @@ Format du protocole `docs/coordination/README.md`.
   sans `openssl`). MC55-O-5 — §9 : arrêt et redémarrage depuis l'écran constatés par la recette Windows, arrêt propre
   non distingué. MC55-O-2 : information. Commande et journal : `npx vitest run --no-cache --reporter=verbose
   tests/integration/point-package.test.ts` (14:24:04Z, environnement redirigé) → 6 réussis (« lancé seul … 5291ms »).
+  Vérifié à 14:35Z (`date -u`) sur `8008ee9` + O (`0587ac1`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 738 réussis, 36 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
