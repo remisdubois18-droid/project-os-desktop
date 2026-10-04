@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0225-K, -M, -S, -O — Moment C MC45 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC45-{K,M,S,O}.md` : S (`a53516b`), O (`a5e1042`, `acae496`) : levée ; K (`e5333de`, `377c668`) : levée sous réserves (MC45-K-1, coût de l'exclusion ajoutée à la réception) ; M (`c3fdc0b`) : levée sous réserves (MC45-M-1, emploi de la lecture groupée, attendu). Tous intégrés (fusion identique à l'essai `9f0392c`). `sync.operationStates` annoncé à M. Puce ajoutée au §3 de `RECETTE_WINDOWS_AGENT.md` (6 essais du certificat sautés sous Windows).
+- Intégration poussée : `58c52f0` (`npm run verify` de 02:11Z à 02:20Z sur `9e0f724` : 2681 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `58c52f0` n'ajoute que la documentation).
+- Déclencheurs tirés de 02:21:54Z à 02:21:56Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : K (MC45-K-1 exclusion non corrélée, K-2) ; M (MC45-M-1 emploi de `sync.operationStates`, M-3, M-4, M-6 ; confirmation M-2) ; S (aucune relance ; informations facultatives MC45-S-1 à S-3) ; O (MC45-O-1). Choix réversible : MC45-M-4.
+
 ### LIV-20261004-0120-K, -M, -S, -O — Moment C MC44 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC44-{K,M,S,O}.md` : K (`c4bafa1`), O (`2477aa1`, `8b8821c`) : levée ; M (`b4d0c88`) : levée sous réserve encore réduite (MC44-M-1) ; S (`14fb993`, `dec1bf5`) : levée sous réserves (MC44-S-1, chap. 8). Tous intégrés (fusion identique à l'essai `05d317b`). Ligne UC-19 de `STATUS.md` corrigée (MC11-R-1 levée au MC13) ; `verifier-guide` signale le chap. 5 jusqu'à la correction de S (MC44-S-2).
 - Intégration poussée : `9db59ce` (`npm run verify` de 01:08Z à 01:17Z sur `6a71df7` : 2679 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `9db59ce` n'ajoute que la documentation).
