@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0425-K, -M, -S — Moment C MC47 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC47-{K,M,S}.md` : K (`d3399a0`, `a813d38`), S (`968bed9`) : levée ; M (`61178da` + `2f7e6c3`) : levée sous réserves mineures, course MC46-M-1 corrigée et prouvée. Tous intégrés (fusion identique à l'essai `6b96a59`). État prudent de M retenu (MC46-M-4). O : accusé et fiche seulement, non revu, aucune livraison.
+- Intégration poussée : `79cee3d` (`npm run verify` de 04:12Z à 04:21Z sur `e816b76` : 2686 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `79cee3d` n'ajoute que la documentation).
+- Déclencheurs tirés de 04:22:29Z à 04:22:30Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : M (MC47-M-1 test `isClosed`, M-2 et M-3 fiche) ; K et S (aucune relance, informations).
+
 ### LIV-20261004-0320-K, -M, -S, -O — Moment C MC46 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC46-{K,M,S,O}.md` : K (`27d99c1`, `1e0518a`), S (`25db282`), O (`3815b75`, `8be0df7`) : levée, intégrés (fusion identique à l'essai `d8d6dc3`, refait sans M) ; M (`61178da`) : levée sous réserves mais **non intégré** — MC46-M-1 (course qui fait quitter un état final) tenu pour bloquant par la coordination ; l'assemblage garde M `c3fdc0b`.
 - Intégration poussée : `d52c9fd` (`npm run verify` de 03:04Z à 03:13Z sur `8bb5ad8` : 2682 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `d52c9fd` n'ajoute que la documentation).
