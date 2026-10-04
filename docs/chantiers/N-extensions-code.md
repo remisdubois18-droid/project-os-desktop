@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-04T17:50Z — LIV-20261004-1745-N reçu (`1dead8e` fusionnée ; MC58 levée ; MC58-N-1 : commande sur une ligne)
+- Vérifié : `npm run verify` fini à 17:49:06Z, sortie 0 (2744 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (17:49:51Z) ; `check-overlaps --chantier N` (17:50:01Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
 ### 2026-10-04T16:24Z — LIV-20261004-1615-N reçu (`a020ce1` fusionnée ; MC57 levée ; MC57-N-1)
 
 ### 2026-10-04T15:41Z — LIV-20261004-1530-N reçu (`c1390ca` fusionnée ; MC56 levée ; MC56-N-1 à N-4)
@@ -2259,9 +2262,12 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   1. **Suite complète, verbeuse** (c'est là que le dépassement s'est produit, à 4 processus) :
      `npx vitest run --reporter=verbose` (ou `npm test -- --reporter=verbose`), sans `--maxWorkers` ; les deux essais
      réussissent sous 120 s ; **consigner leurs deux durées dans la suite complète**.
-  2. Facultatif, les deux fichiers seuls : `npx vitest run tests/integration/extensions-code.test.ts
-     tests/integration/extensions-writes.test.ts --reporter=verbose` (un processus par fichier, donc **2 au plus** :
-     contention plus faible que la suite complète).
+  2. Facultatif, les deux fichiers seuls (un processus par fichier, donc **2 au plus** : contention plus faible que la
+     suite complète) ; commande sur une seule ligne (MC58-N-1) :
+
+     ```
+     npx vitest run tests/integration/extensions-code.test.ts tests/integration/extensions-writes.test.ts --reporter=verbose
+     ```
   Lire les durées sur les lignes du rapporteur verbeux (`✓` ou `×` suivi de la durée) ou chercher le préfixe ASCII
   **`RW-N-1`** (`Select-String RW-N-1` ; la ligne écrite par l'essai porte une apostrophe typographique, MC57-N-2), sans
   assertion de durée. La ligne `RW-N-1` manque si une assertion échoue ; en cas de dépassement, lire la ligne `×`
