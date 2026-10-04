@@ -566,3 +566,18 @@
   00:30Z après le retour de `studio-04` ; `check-overlaps --chantier S` (00:29Z) : 0 bloquant, « vérification
   incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : citations d'enregistrement après les
   suites de M.
+- 2026-10-04T01:32Z (heure du commit) : **LIV-20261004-0120-S**, reçu à 01:19Z (`14fb993` et `dec1bf5` intégrés dans `9db59ce`, revue
+  MC44 « levée sous réserves », lue en entier). Assemblage `9db59ce` fusionné ; aucun état UC changé. **Fait** :
+  MC44-S-1 (réserve) — chapitre 8 : **Ajouter à mes modèles** met la copie dans vos modèles (portée privée, badge
+  d'origine « Bibliothèque générique », sans association), qu'on peut ensuite associer, dissocier, archiver ;
+  **Copier…** vers « Bibliothèque générique de l'espace » retire les métadonnées identifiantes (sans rendre le modèle
+  anonyme) et ne s'associe pas à une méthode (`TemplateView.tsx:545-552`, `documents/service.ts` selon la revue, essai
+  E7) ; trois extraits du chapitre 8 ajoutés au contrôle (11 extraits). Ma correction de la relecture finale
+  (« vos copies rejoignent la bibliothèque générique ») était fausse : je l'avais tirée du rapport d'un relecteur sans
+  vérifier la portée de la copie dans le code. MC44-S-2 — chapitre 5 : limite MC11-R-1 retirée (levée, `STATUS.md`
+  corrigé). MC44-S-3 — `README.md` : `studio-04-simulation` dite gardée de `0fefc1a` (la capture de ce passage montre
+  encore « Validation en cours… »). Référence des états passée à `9db59ce`. **Vérifié (01:31Z)** : `npm run verify`
+  de 01:20Z à 01:31Z, code 0 (2679 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images refaites (108,
+  2,90 Mio ; `studio-04` remise à l'identique) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ;
+  30 citations retrouvées ; 11 extraits du produit retrouvés ; référence 9db59ce ») ; `check-overlaps --chantier S`
+  (01:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les suites de M.

@@ -211,6 +211,9 @@ const citationsCode = [
   ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'sans empreinte épinglée, l’identité du point est publique'],
   ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'Aucune empreinte à la nouvelle adresse'],
   ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', 'Bibliothèque générique de l’espace'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
