@@ -909,34 +909,77 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
 /**
  * Surveille les changements de l'espace (toute réception peut s'accompagner du refus d'une publication locale) et retire
  * ensuite, hors de l'opération, les lignes `published` des publications refusées (MC41-M-1). Installée avec le service
- * du partage de la session (appel par le dispatcher de la même application).
+ * du partage de la session (appel par le dispatcher de la même application). **Regroupée** (MC42-M-1 (b), choix
+ * réversible) : un seul balayage en cours ; des changements survenus pendant ce balayage en demandent un seul autre.
  */
 export function watchRefusedPublished(s: WorkspaceSession, call: Call): () => void {
+  let running = false;
+  let again = false;
+  const run = async (): Promise<void> => {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        again = false;
+        await sweepRefusedPublished(s, call).catch(() => 0);
+      } while (again && !s.isClosed);
+    } finally {
+      running = false;
+    }
+  };
   return s.onChange(() => {
-    setImmediate(() => void sweepRefusedPublished(s, call).catch(() => undefined));
+    if (running) {
+      again = true;
+      return;
+    }
+    setImmediate(() => void run());
   });
 }
 
 /**
+ * Partages dont l'issue de la publication est **définitive** pour ce poste (MC42-M-1 (a), choix réversible) : `applied`
+ * (acceptée au point), `refused` (ligne déjà retirée) ou `unknown` (aucune opération locale ne l'a créée : jamais
+ * refusée ici). Mémoire propre à la session : ils ne sont plus relus.
+ */
+const settledShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Partages relus par le dernier balayage (mesure, MC42-M-1). */
+export function sweepReadsOf(s: WorkspaceSession): number {
+  return sweepReads.get(s) ?? 0;
+}
+const sweepReads = new WeakMap<WorkspaceSession, number>();
+
+/**
  * Lignes `published` des partages dont la publication locale a été **refusée par le point** (MC36-M-2, MC41-M-1 ; lecture
  * de K par identifiant créé, choix MC38-M-2) : retirées hors rejeu, comme celles des partages non actifs (§9.1 point 4).
- * La lecture `sync.operationState` est faite hors de toute opération. Rend le nombre de lignes retirées.
+ * La lecture `sync.operationState` est faite hors de toute opération, et seulement pour les publications dont l'issue
+ * n'est pas encore définitive (MC42-M-1 (a)). Rend le nombre de lignes retirées.
  */
 export async function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
   if (s.isClosed) return 0;
-  const rows = s.db.all<{ share_id: string }>(
-    "SELECT c.share_id FROM recording_share_contents c JOIN recording_shares r ON r.id = c.share_id WHERE c.direction = 'published' AND r.state = 'active'",
-  );
+  let settled = settledShares.get(s);
+  if (!settled) settledShares.set(s, (settled = new Set()));
+  const rows = s.db
+    .all<{ share_id: string }>(
+      "SELECT c.share_id FROM recording_share_contents c JOIN recording_shares r ON r.id = c.share_id WHERE c.direction = 'published' AND r.state = 'active'",
+    )
+    .filter((r) => !settled.has(r.share_id));
+  sweepReads.set(s, rows.length);
   let removed = 0;
   for (const r of rows) {
-    let refused = false;
+    let state: string = 'unread';
     try {
-      refused = (await s.outsideOperation(() => call('sync.operationState', { createdId: r.share_id }))).state === 'refused';
+      state = (await s.outsideOperation(() => call('sync.operationState', { createdId: r.share_id }))).state;
     } catch {
-      refused = false;
+      state = 'unread';
     }
-    if (!refused || s.isClosed) continue;
+    if (state === 'applied' || state === 'unknown') settled.add(r.share_id);
+    if (state !== 'refused' || s.isClosed) continue;
     removed += s.outsideOperation(() => s.tx(() => s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.share_id).changes));
+    settled.add(r.share_id);
   }
   return removed;
 }
