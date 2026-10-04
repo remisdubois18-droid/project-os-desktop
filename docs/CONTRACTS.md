@@ -383,6 +383,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-04 | `src/backend/app/backend-app.ts`, `src/backend/modules/types.ts` (coordination, K-21) | `ModuleContext.files` branché et obligatoire : port délégué au `WorkspaceContentStore` de K de l'espace ouvert, une instance par session rattachée, temporaires retirés à l'ouverture (§9 point 10) | Premier emploi possible du magasin par un module ; aucun module ne l'appelle encore ; aucune migration |
 | 2026-10-04 | `src/backend/content-store/store.ts`, `src/backend/modules/sync/station.ts` (chantier K) ; `src/backend/app/backend-app.ts`, `src/backend/modules/types.ts`, `src/core/contracts/capture.ts`, `src/core/domain/archive-paths.ts` (coordination) ; moment C MC51 | Intégrés : magasin de K durci (dossiers sûrs sur chemin réel, lectures contrôlées, cible relue, modes 0o400, retrait étroit des dossiers propres au poste) ; suites MC50-CO ; **branchement de `ModuleContext.files`** (K-21) ; `FilesPort.has` et `pathOf` peuvent lever `VALIDATION` | Le magasin est atteignable par les modules ; aucun ne l'appelle encore ; réserve MC51-K-1 (lien d'un autre compte sur le chemin de l'espace) à lever avant le premier consommateur ; aucune migration |
 | 2026-10-04 | `src/backend/content-store/store.ts` (chantier K) ; `scripts/check-boundaries.mjs`, `src/backend/modules/backup/archive.ts` (coordination) ; moment C MC52 | Magasin : lien d'un autre compte sur le chemin donné refusé, lectures soumises aux dossiers sûrs, `O_NOCTTY` ; frontières du magasin sur toutes les couches ; magasin restauré en 0o700/0o400 | Réserve MC52-K-1 (lien d'un autre compte derrière un lien de l'utilisateur) avant le premier consommateur de `ctx.files` ; aucune migration |
+| 2026-10-04 | `src/backend/content-store/store.ts` (chantier K) ; `src/backend/modules/backup/archive.ts` (coordination) ; moment C MC53 | Magasin : chemin résolu pas à pas, propriétaire de chaque lien rencontré contrôlé (MC52-K-1 levé), lien sans cible et boucle de liens refusés sans erreur brute ; `files/` restauré en 0o755 quel que soit l'ordre des entrées | Réserves MC53-L-1 (marche arrêtée sur un élément absent : lecture par le chemin donné) et MC53-L-2 (cible de lien non UTF-8) avant le premier consommateur de `ctx.files` ; aucune migration |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -554,7 +555,8 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     refusées (revue MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé
     entre-temps (limite, revue MC50-BR-3). Le champ est obligatoire dans le type ; seul `backend-app.ts`
     construit le magasin, quelle que soit la couche (`scripts/check-boundaries.mjs`, revues MC48-K-13 et MC51-BR-2) ; une
-    restauration de sauvegarde rend le magasin en 0o700 et ses contenus en 0o400, quel que soit l'umask (MC51-K-10). Vérifié par `tests/unit/contrat-c5.test.ts`
+    restauration de sauvegarde rend le magasin en 0o700 et ses contenus en 0o400, quel que soit l'umask (MC51-K-10), et `files/`
+    en 0o755 quel que soit l'ordre des entrées de l'archive (MC52-CO-1). Vérifié par `tests/unit/contrat-c5.test.ts`
     (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture).
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
     (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
