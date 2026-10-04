@@ -1830,11 +1830,18 @@ export class SyncService {
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point.
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point. Coffre
+    // lisible mais sans nœud alors que l'espace a été inscrit au point (`token_account`, écrit à l'inscription ; recette
+    // Windows RW-K-1 : coffre d'un autre poste ou réinitialisé, espace copié dans le même dossier) : le nœud existe au
+    // point et n'est pas détaché, jamais « aucun nœud à détacher ». Le nœud lui-même n'est jamais déduit de l'espace
+    // (A3L-2) : seul le message en dépend.
+    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;
     let told =
       node.state === 'unavailable' || node.state === 'unreadable'
         ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
-        : 'aucun nœud à détacher';
+        : registeredHere
+          ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
+          : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
