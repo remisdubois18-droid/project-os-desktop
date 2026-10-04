@@ -299,6 +299,12 @@ export interface SendPreview {
 export interface TranscriptDetail extends TranscriptSummary {
   text: string;
   segments: TranscriptionSegment[];
+  /**
+   * Citations des actions extraites de cette transcription (Q3, ADK9-6) : gardées sur ce poste seulement
+   * (`recording_excerpts`), jamais dans la proposition ; rendues seulement par `recordings.transcript` (droit de lire la
+   * transcription, MC30-M-1), retirées avec le texte par la conservation (MC30-M-2).
+   */
+  excerpts: { proposalId: string; excerpt: string; createdAt: string }[];
 }
 
 export interface ExtractionPreview {

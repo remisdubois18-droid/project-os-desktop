@@ -44,6 +44,8 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
       apiRaw(page, cap.method, gen.value),
       new Promise<{ ok: false; code: string; message: string }>((res) => setTimeout(() => res({ ok: false, code: 'DÉLAI', message: 'pas de réponse en 15 s' }), 15_000)),
     ]);
+    // Aucune exemption : toute méthode `UNSUPPORTED` est « autre » et fait échouer le balayage (MC31-Q-1 appliquée à la
+    // livraison des gestionnaires `recordingShares.*` par M, MC34).
     const outcome = r.ok ? 'EXÉCUTÉE' : r.code === 'FORBIDDEN' ? 'refusée' : `autre (${r.code})`;
     const text = JSON.stringify(r.ok ? (r.data ?? null) : (r.message ?? ''));
     // Un message d'erreur qui répète un identifiant fourni n'est pas une divulgation : seuls comptent les motifs absents

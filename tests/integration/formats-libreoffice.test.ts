@@ -9,6 +9,10 @@
  *   OS : aucune erreur, emplacements retrouvés, génération faite.
  * - Chaîne du produit avec le convertisseur réel : état « disponible », export PDF et import d'un binaire ancien.
  *
+ * **Limité à Linux** (MC38-L-2 ; choix réversible, à revoir) : ces essais n'ont jamais été vus sous Windows ni macOS ;
+ * sous Windows, le vrai LibreOffice est exercé par la recette (section F du prompt, étapes F15 à F19), par
+ * l'application installée. Ailleurs qu'à Linux, le fichier est ignoré avec la raison (dernier essai).
+ *
  * Profil LibreOffice jetable, délai de 120 s, aucun réseau. Une conversion réussie sous Linux **ne vaut pas recette**
  * dans Word, Excel, PowerPoint ou LibreOffice sous Windows : aucune ligne de la matrice n'est passée à « vérifié » sur ce
  * seul essai (« ouvert par LibreOffice sous Linux »).
@@ -18,6 +22,7 @@ import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
@@ -34,14 +39,16 @@ import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-// LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé).
+// LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé) ; cherché seulement sous Linux :
+// ailleurs, rien n'est lancé au chargement du fichier (MC39-L-2).
+const onLinux = process.platform === 'linux';
 const saved = process.env[CONVERTER_ENV];
 delete process.env[CONVERTER_ENV];
-const status = await converterStatus(true);
+const status = onLinux ? await converterStatus(true) : null;
 if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
 resetConverterCache();
-const available = status.state === 'available';
-const soffice = status.path ?? 'soffice';
+const available = status?.state === 'available';
+const soffice = status?.path ?? 'soffice';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-libreoffice-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -242,7 +249,7 @@ describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le prof
       );
       // Témoin : profil neuf de LibreOffice (réglages par défaut) : l'image est chargée.
       const plainOut = mkdtempSync(join(dir, 'reseau-'));
-      await new Promise<void>((r) => spawn(soffice, [`-env:UserInstallation=file://${join(plainOut, 'profil')}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' }).on('close', () => r()));
+      await new Promise<void>((r) => spawn(soffice, [`-env:UserInstallation=${pathToFileURL(join(plainOut, 'profil')).href}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' }).on('close', () => r()));
       expect(hits).toBeGreaterThan(0);
       hits = 0;
       const pdf = await convertFile(soffice, linked, 'pdf', 'Essai réseau');
@@ -255,8 +262,10 @@ describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le prof
 });
 
 describe('LibreOffice : état de l’essai', () => {
-  it('essai réel fait si LibreOffice (Writer, Calc, Impress) est installé ; sinon ignoré avec la raison', () => {
-    if (!available) console.info(`Vérification LibreOffice ignorée : ${status.detail}`);
-    expect(['available', 'incomplete', 'absent']).toContain(status.state);
+  it('essai réel fait sous Linux si LibreOffice (Writer, Calc, Impress) est installé ; sinon ignoré avec la raison', () => {
+    if (!onLinux) console.info(`Vérification LibreOffice ignorée : essais vus seulement sous Linux (poste : ${process.platform}) ; sous Windows, recette F15 à F19.`);
+    else if (!available) console.info(`Vérification LibreOffice ignorée : ${status!.detail}`);
+    if (onLinux) expect(['available', 'incomplete', 'absent']).toContain(status!.state);
+    else expect(status).toBeNull();
   });
 });

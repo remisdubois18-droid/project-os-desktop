@@ -44,6 +44,8 @@ export interface SyncStatus {
     destination: string;
     updatedAt: string;
     updatedBy: string;
+    /** Empreinte SHA-256 épinglée du certificat du point (O-3, ajout) ; `null` : validation habituelle du certificat. */
+    certificateSha256?: string | null;
   } | null;
   /** Jeton sur ce poste : absent, présent pour cette adresse, ou saisi pour une autre adresse (jamais envoyé). */
   token: 'absent' | 'ok' | 'other-address' | 'unavailable' | 'unreadable';
@@ -54,6 +56,11 @@ export interface SyncStatus {
    * `null` si inconnu. Au-delà de 5 min en avance, le point garde les opérations « à envoyer » (revue LK3-2).
    */
   clockOffsetMs: number | null;
+  /**
+   * Identité du point connue sur ce poste (gardée à l'inscription, à la jonction ou au déménagement ; C7 (d), lot K-14
+   * §9.3) : sans elle, un déménagement ne peut être vérifié qu'en lisant l'identité à l'adresse actuelle.
+   */
+  pointIdKnown: boolean;
   /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
   status: ProviderStatus;
   statusLabel: string;
@@ -67,6 +74,27 @@ export interface SyncTestResult {
   clockOffsetMs: number | null;
 }
 
+/** État d'une opération locale (`sync.operationState`, MC36-M-2). */
+export interface SyncOperationState {
+  id: string;
+  /** `refused` : refusée par le point (définitif) ; `applied` : acceptée ; autres : pas encore décidée au point. */
+  state: 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted' | 'unknown';
+  /** Dernier refus du point (code et message), ou `null`. */
+  refusal: { code: string; message: string } | null;
+}
+
+/**
+ * Lecture groupée `sync.operationStates` (revues MC43-M-1 (3) et MC44-K-3, choix réversibles de la coordination, R-42) :
+ * état par identifiant créé demandé, même règle que `sync.operationState { createdId }` (opération locale la plus récente
+ * qui l'a créé ; sinon `unknown` avec `id` égal à l'identifiant). Objet sans prototype (revue MC44-K-2).
+ */
+export interface SyncOperationStates {
+  byCreatedId: Record<string, SyncOperationState>;
+}
+
+/** Borne de la lecture groupée `sync.operationStates` (identifiants par appel). */
+export const OPERATION_STATE_BATCH_MAX = 1000;
+
 /** Nœud de ce poste et état d'inscription (A3L-3 ; lu par les autres modules par `ctx.app.call('sync.node')`). */
 export interface SyncNode {
   /**
@@ -78,6 +106,22 @@ export interface SyncNode {
   /** Identifiant de nœud, seulement pour `registered` (lu dans le coffre, jamais déduit de l'espace, A3L-2). */
   node: string | null;
   since: string | null;
+  /**
+   * Titulaire **confirmé** du jeton de ce poste (identifiant de compte ; lot K-14, K14V-2) : `null` hors inscription, et
+   * `null` aussi après un nouveau jeton ou un jeton effacé, tant que le point ne l'a pas confirmé (à l'inscription ;
+   * revues MC31-K14C-1, MC32-K-2), et `null` pour un nœud inscrit avant cette version (secret du nœud sans titulaire),
+   * jusqu'à la confirmation suivante (MC33-K-2). Gardé avec le nœud dans le coffre du poste (MC32-K-1). Lu par M pour le compte
+   * attendu d'un élément de file (titulaire inconnu : compte choisi, `CONTRACTS.md` §9.1 point 5) ; K n'exécute un
+   * élément que si compte choisi = titulaire confirmé = compte attendu ; sinon gardé et présenté, jamais exécuté sous un
+   * autre compte. Champ ajouté : absent chez un appelant ancien, lu comme `null`.
+   */
+  tokenAccountId?: string | null;
+  /**
+   * Nœud inscrit avant que le titulaire soit gardé avec lui (secret `{ node, since }`, MC33-K-2) : la synchronisation
+   * interroge le point et écrit le titulaire avec le nœud s'il est le compte de l'inscription (`token_account`, revue
+   * MC37-KF-1) ; sinon, seule une réinscription le confirme (revue MC38-K36-3). Ajout facultatif.
+   */
+  legacyNode?: boolean;
 }
 
 /** États d'une opération du journal de ce poste (voir `src/core/sync/journal.ts`). */
@@ -129,6 +173,14 @@ export interface SyncJournal {
   received: { applied: number; failed: SyncReceivedFailure[] };
   divergences: SyncReferenceDivergence[];
   lastSeq: number | null;
+  /**
+   * Contenus partagés (lot K-14, revue MC37-KD-2) : dépôts de ce poste non faits (refusés, avec leur motif, ou à refaire)
+   * et éléments de file gardés (dernier essai, dernier refus). Ajout facultatif.
+   */
+  contents?: {
+    deposits: { shareId: string; state: 'refused' | 'retry'; error: string | null; triedAt: string }[];
+    outbox: { elementId: string; method: string; outcome: 'done' | 'kept'; error: string | null; triedAt: string; refusal: string | null }[];
+  };
 }
 
 /** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */
@@ -194,11 +246,18 @@ export const syncParams = {
     url: z.string().trim().min(1).max(500),
     profile: z.enum(SYNC_HOSTING_PROFILES),
     /**
-     * Empreinte SHA-256 du certificat du point (64 caractères hexadécimaux), pour un certificat autosigné ou d'une
-     * autorité interne (C6 (d), sans achat, R-39). Tant que l'épinglage n'est pas livré, la fournir est refusé
-     * (`UNSUPPORTED`) plutôt qu'ignorée.
+     * Empreinte SHA-256 du certificat du point, pour un certificat autosigné ou d'une autorité interne (C6 (d), sans
+     * achat, R-39). Saisie normalisée par `normalizeCertificateSha256` (`src/core/sync/fingerprint.ts`, revue MC35-K-E5 :
+     * 64 hexadécimaux, avec ou sans deux-points ni espaces, sortie d'OpenSSL admise ; sinon `VALIDATION` avec
+     * `CERTIFICATE_SHA256_INVALID_MESSAGE`). Épinglage (O-3, UC42.epinglage-point) : le poste n'accepte le certificat du
+     * point que si l'empreinte SHA-256 du certificat **feuille** présenté égale celle-ci (comparaison à temps constant ;
+     * ni autorité, ni nom d'hôte, ni dates de validité contrôlés — revue MC35-K-E4 : un certificat expiré de bonne
+     * empreinte est accepté ; au renouvellement, l'empreinte change et se saisit de nouveau sur chaque poste), avant tout
+     * envoi du jeton ; gardée avec l'adresse. Absente : celle déjà épinglée pour la même origine est conservée ; aucune
+     * pour une autre origine (validation habituelle). `null` : épinglage retiré, adresse, jeton et nœud gardés (revue
+     * MC35-K-E8).
      */
-    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,
@@ -209,6 +268,12 @@ export const syncParams = {
   'sync.test': noParams,
   /** Nœud de ce poste et état d'inscription (toujours permise, non captée ; K-11 (c)). */
   'sync.node': noParams,
+  /**
+   * Remises d'un contenu partagé déposé par ce poste (lot K-14, §9.3) : `present` (le point détient le couple
+   * (empreinte, projet)) et `deliveries` (nombre de remises, `null` si le point ne le dit pas à ce compte : réservé au
+   * déposant ou à un administrateur). Lecture au point, jamais captée.
+   */
+  'sync.contentDeliveries': z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/), projectId: z.string().min(1).max(64) }),
   /**
    * Inscrit ce poste au point avec le jeton du compte enregistré sur ce poste : le point attribue le nœud, gardé dans le
    * coffre du poste. Réservée au poste d'origine (point vide) ou à un espace obtenu par `sync.join`. Réinscription d'un
@@ -224,17 +289,29 @@ export const syncParams = {
     profile: z.enum(SYNC_HOSTING_PROFILES),
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
-    /** Empreinte du certificat du point (voir `sync.configure`). */
-    certificateSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    /**
+     * Empreinte du certificat du point (voir `sync.configure` ; forme normalisée par `normalizeCertificateSha256`). `null`
+     * admis par le schéma pour un message exact (revue MC36-KE-4) : rien à retirer à la jonction, refus `VALIDATION`.
+     */
+    certificateSha256: z.string().max(4000).nullable().optional(),
   }),
   /**
    * Point déménagé (C7 (d), ADR-K10) : nouvelle adresse du **même** point (identité vérifiée sans jeton avant tout
    * envoi) ; jeton et nœud reliés de nouveau, sans réinscription. Identité différente : refus (rejoindre de nouveau).
-   * Limite (revue MC11-K-5) : l'identité du point est publique (`/v1/identity`, sans jeton) ; elle protège d'une erreur
-   * d'adresse, **pas** d'un serveur hostile qui la recopierait. La garde reste l'administrateur qui saisit l'adresse,
-   * puis TLS ; une preuve d'identité (certificat épinglé ou signature) n'est pas livrée.
+   * Limite (revue MC11-K-5) : l'identité du point est publique (`/v1/identity`, sans jeton) ; **sans empreinte
+   * épinglée**, elle protège d'une erreur d'adresse, pas d'un serveur hostile qui la recopierait (la garde reste
+   * l'administrateur qui saisit l'adresse, puis TLS) ; **avec une empreinte**, l'identité est lue sur la connexion
+   * épinglée : un serveur qui la recopierait sans la clé du certificat est refusé (revue MC35-K-E3).
    */
-  'sync.movePoint': z.strictObject({ url: z.string().trim().min(1).max(500), profile: z.enum(SYNC_HOSTING_PROFILES).optional() }),
+  'sync.movePoint': z.strictObject({
+    url: z.string().trim().min(1).max(500),
+    profile: z.enum(SYNC_HOSTING_PROFILES).optional(),
+    /**
+     * Empreinte du certificat à la nouvelle adresse (O-3, ajout ; forme normalisée comme pour `sync.configure`) ;
+     * absente : celle déjà épinglée, s'il y en a une ; `null` : aucune (épinglage retiré, revue MC35-K-E8).
+     */
+    certificateSha256: z.string().max(4000).nullable().optional(),
+  }),
   /**
    * Sortie de ce poste de l'équipe (C7 (e), ADR-K10) : nœud détaché au point, nœud, jeton et adresse effacés ici ;
    * opérations non envoyées gardées et présentées ; retour au mode individuel possible ensuite.
@@ -262,6 +339,26 @@ export const syncParams = {
   /** Journal des opérations de ce poste (en attente, refusées, locales, interrompues) et opérations reçues en échec. */
   'sync.journal': z.strictObject({ limit: z.number().int().min(1).max(1000).optional() }).optional(),
   /**
+   * État d'une opération **locale** de ce poste par son identifiant (`session.callInfo().operationId` à l'origine),
+   * avec le **dernier refus** tenu par K hors de la file (revue MC36-M-2, `docs/CONTRACTS.md` §9.4 point 5 (c)) : un module
+   * cesse de tenir pour « en vigueur » une ligne dont l'opération locale a été refusée au point. `unknown` : identifiant
+   * absent du journal de ce poste (opération reçue du point, ou jamais captée ici). Lecture seule, jamais captée.
+   * `{ createdId }` (revue MC38-M-2, choix R-42) : l'opération locale **qui a créé** l'entité donnée (identifiant imposé
+   * par `createdIds`), la plus récente s'il y en a plusieurs ; `id` rendu est celui de l'opération (`unknown` : `id`
+   * égal à `createdId`, aucune opération locale ne l'a créée).
+   * Lecture d'une liste : `sync.operationStates` (méthode distincte, revue MC44-K-3).
+   */
+  'sync.operationState': z.union([
+    z.strictObject({ id: z.string().min(1).max(64) }),
+    z.strictObject({ createdId: z.string().min(1).max(64) }),
+  ]),
+  /**
+   * Lecture groupée (revues MC43-M-1 (3), MC44-K-3, choix R-42) : `sync.operationState { createdId }` pour une liste (1 à
+   * `OPERATION_STATE_BATCH_MAX` identifiants, doublons admis), en **un seul parcours** du journal de ce poste ; réponse
+   * par identifiant dans `byCreatedId`. Lecture seule, jamais captée ; mêmes règles de lecture.
+   */
+  'sync.operationStates': z.strictObject({ createdIds: z.array(z.string().min(1).max(64)).min(1).max(OPERATION_STATE_BATCH_MAX) }),
+  /**
    * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
    * rendu une seule fois, à remettre au titulaire du compte.
    */
@@ -279,10 +376,13 @@ export interface SyncResults {
   'sync.clearToken': SyncStatus;
   'sync.test': SyncTestResult;
   'sync.node': SyncNode;
+  'sync.contentDeliveries': { deliveries: number | null; present: boolean };
   'sync.register': SyncStatus;
   'sync.join': { directory: string; workspaceId: string; seq: number; node: string };
   'sync.syncNow': SyncRunResult;
   'sync.journal': SyncJournal;
+  'sync.operationState': SyncOperationState;
+  'sync.operationStates': SyncOperationStates;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
   'sync.movePoint': SyncStatus;
