@@ -686,10 +686,10 @@ describe('deux copies du même espace sur un poste (LK5-1, LK6-1 : E9, E9f)', ()
 });
 
 describe('contrat seul de la vague 7 (C4, C6 (d), C7 (d))', () => {
-  it('`sync.conflicts` publié ; empreinte de certificat refusée tant que l’épinglage n’est pas livré ; identité du point stable', async () => {
+  it('`sync.conflicts` publié ; empreinte de certificat refusée pour une adresse sans HTTPS (épinglage livré, O-3) ; identité du point stable', async () => {
     const s = await setup({ withB: false });
     expect(await s.a.call('sync.conflicts')).toEqual([]);
-    await expect(s.a.call('sync.configure', { url: s.url, profile: 'poste', certificateSha256: 'a'.repeat(64) })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/Épinglage du certificat/) });
+    await expect(s.a.call('sync.configure', { url: s.url, profile: 'poste', certificateSha256: 'a'.repeat(64) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/l’épinglage ne vaut que pour une adresse https/) });
     const health = (await (await fetch(`${s.url}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } })).json()) as { pointId: string };
     expect(health.pointId).toMatch(/^[0-9a-f-]{36}$/);
     expect(new PointAuthority(s.p, join(root, 'point')).pointId).toBe(health.pointId);

@@ -3,7 +3,8 @@
  * et notifications de changement. Tous les services d'écriture passent par `tx()` et `record()`
  * afin que chaque modification et son événement d'historique soient atomiques.
  *
- * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu ; les services
+ * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu (l'historique
+ * peut nommer un auteur distinct que le rejeu porte, EC-56 : les droits restent ceux du compte auteur) ; les services
  * qui créent une entité répliquée prennent son identifiant par `newEntityId()` (imposé au rejeu) ; chaque transaction
  * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction ; une écriture faite au
  * nom d'une opération de service passe par la décision d'accès (`authorizeServiceWrite`).
@@ -59,6 +60,12 @@ export interface SessionCallInfo {
   method: string | null;
   depth: number;
   replayed: boolean;
+  /**
+   * Source du rejeu en cours (`ReplayRequest.source`, K14L-4) : `'point'` (le point rejoue : son horloge fait foi),
+   * `'received'` (un poste rejoue une opération reçue du point, déjà acceptée) ; `null` hors rejeu ou si la source n'est
+   * pas dite (le module applique alors la règle la plus stricte, celle du point).
+   */
+  replaySource: 'point' | 'received' | null;
   service: ServiceOperation | null;
 }
 
@@ -115,9 +122,19 @@ export class WorkspaceSession {
   }
 
   /**
-   * Auteur des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
-   * (ou le profil du poste en mode individuel). Propre à chaque appel : un rejeu ne change pas l'auteur d'un appel
-   * concurrent.
+   * Heure de l'horloge de ce processus (poste ou point), **jamais** l'heure d'origine d'un rejeu (lot K-14, K14L-4) :
+   * pour une échéance comparée à l'heure locale (`recordingShares.retire` : à l'origine et au point). Les écritures
+   * gardent `now()`.
+   */
+  clockNow(): string {
+    return this.clock().toISOString();
+  }
+
+  /**
+   * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
+   * (ou le profil du poste en mode individuel). Il décide des droits et nomme les colonnes d'auteur du contenu ;
+   * l'historique peut nommer un auteur distinct pendant un rejeu (`historyActor`, EC-56). Propre à chaque appel : un
+   * rejeu ne change pas le compte d'un appel concurrent.
    */
   get actor(): Actor {
     const op = currentCall()?.operation;
@@ -129,6 +146,15 @@ export class WorkspaceSession {
     this.baseActor = actor;
   }
 
+  /**
+   * Auteur inscrit à l'historique (`record()`) : pendant un rejeu, l'auteur distinct qu'il porte (EC-56,
+   * `ReplayRequest.actorId`) ou, à défaut, le compte auteur ; sinon `actor`. Les droits restent décidés pour `actor`.
+   */
+  private get historyActor(): Actor {
+    const op = currentCall()?.operation;
+    return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : this.baseActor;
+  }
+
   /** Appel en cours, vu par les modules. */
   callInfo(): SessionCallInfo {
     const frame = currentCall();
@@ -138,6 +164,7 @@ export class WorkspaceSession {
       method: op?.method ?? null,
       depth: op ? frame!.depth : 0,
       replayed: !!op?.replay,
+      replaySource: op?.replay?.source ?? null,
       service: frame?.service ?? null,
     };
   }
@@ -278,17 +305,18 @@ export class WorkspaceSession {
     }
   }
 
-  /** Ajoute un événement d'historique (doit être appelé dans `tx`). */
+  /** Ajoute un événement d'historique (doit être appelé dans `tx`), au nom de `historyActor` (EC-56). */
   record(input: RecordInput): { id: string; seq: number } {
     if (!this.db.inTransaction) throw new Error('record() doit être appelé dans une transaction.');
     const id = newId();
+    const author = this.historyActor;
     const r = this.db.run(
       `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.recordedAs?.at ?? this.now(),
-      input.recordedAs ? input.recordedAs.actorId : this.actor.id,
-      input.recordedAs?.actorName ?? this.actor.name,
+      input.recordedAs ? input.recordedAs.actorId : author.id,
+      input.recordedAs?.actorName ?? author.name,
       input.projectId,
       input.entityKind,
       input.entityId,

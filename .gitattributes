@@ -3,3 +3,6 @@ docs/formats/MATRICE.md text eol=lf
 tests/fixtures/formats/**/*.fodt text eol=lf
 tests/fixtures/formats/**/*.fods text eol=lf
 tests/fixtures/formats/**/*.fodp text eol=lf
+# Corpus textuel des formats comparé octet pour octet (MC38-L-1) : jamais converti en CRLF sous Windows.
+tests/fixtures/formats/**/*.rtf text eol=lf
+tests/fixtures/formats/**/*.xml text eol=lf

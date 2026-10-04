@@ -33,8 +33,8 @@ function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }
     <section className="card banner banner-warning" aria-label="Jeton d’amorçage du point">
       <h2>Jeton d’amorçage du point</h2>
       <p>
-        Affiché <strong>une seule fois</strong> : notez-le en lieu sûr. Il sert au premier administrateur pour émettre les jetons des comptes (section « Point de
-        synchronisation de l’équipe »). Il reste dans le coffre de ce poste pour relancer le point (en mémoire seulement si le coffre ne peut pas chiffrer) ; jamais dans l’espace, la sauvegarde ni l’historique.
+        Affiché <strong>une seule fois</strong> : notez-le en lieu sûr. Il sert au premier administrateur pour émettre les jetons des comptes (section « Mise en
+        place de l’équipe », étape 4 « Jetons des comptes »). Il reste dans le coffre de ce poste pour relancer le point (en mémoire seulement si le coffre ne peut pas chiffrer) ; jamais dans l’espace, la sauvegarde ni l’historique.
       </p>
       {/* Aucun bouton de copie : le presse-papiers est refusé par le shell (MC12-O-4, même choix que P-8) ; le jeton se
           sélectionne entièrement au focus. */}
@@ -152,7 +152,7 @@ export function HostingPage() {
               </FormField>
               {network === 'lan' && (
                 <>
-                  <FormField label="Certificat (PEM)" htmlFor={`${id}-cert`} hint="Autosigné ou d’une autorité interne ; aucun achat nécessaire. Son empreinte sera affichée.">
+                  <FormField label="Certificat (PEM)" htmlFor={`${id}-cert`} hint="Autosigné ou d’une autorité interne ; aucun achat nécessaire. Son empreinte sera affichée, à épingler sur chaque poste (champ « Empreinte du certificat du point » de la section « Point de synchronisation » ou, pour un poste qui rejoint, de l’assistant « Rejoindre une équipe » ; voir la documentation d’exploitation, §6).">
                     <input id={`${id}-cert`} value={certificatePath} onChange={(e) => setCertificatePath(e.target.value)} />
                   </FormField>
                   <FormField label="Clé du certificat (PEM)" htmlFor={`${id}-key`}>

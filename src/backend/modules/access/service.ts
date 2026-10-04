@@ -344,6 +344,12 @@ export class AccessService {
     return !!account && this.decideFor('items.create', { projectId }, account).allowed;
   }
 
+  /** Le compte (actif) administre-t-il l'espace (gestion des membres et rôles) ? Nombre de remises d'un contenu (K-14). */
+  accountManagesWorkspace(accountId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return !!account && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, account).allowed;
+  }
+
   private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
     const rule = ACCESS_RULES.get(method)!;
     return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
@@ -516,6 +522,17 @@ export class AccessService {
     return heldPermissions(this.load(), account.id).some(
       (h) => h.rule === null && h.scope.kind === 'project' && h.scope.projectId === projectId && selectorCovers(h.grant, rule),
     );
+  }
+
+  /**
+   * Nombre de comptes actifs qui lisent un projet (lot K-14, §9.3) : même décision que `projects.get`, calcul local sur
+   * l'état d'accès du poste (répliqué) ; nombre seulement. Espace individuel : aucun lecteur d'équipe (0).
+   */
+  projectReaderCount(projectId: string): { count: number } {
+    if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    if (!this.isTeam()) return { count: 0 };
+    const count = this.load().accounts.filter((acc) => acc.active && this.decideFor('projects.get', { projectId }, acc).allowed).length;
+    return { count };
   }
 
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */
