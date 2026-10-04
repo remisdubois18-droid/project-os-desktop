@@ -177,6 +177,9 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
 - `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
   réponse à K-19, ligne `UC42.changement-point-c7` du registre)
+- C5 (UC-42, ligne `UC42.fichiers-c5` du registre : « magasin de l'espace : fichiers nouveaux à inscrire dans la fiche de
+  K ») : `src/backend/content-store/**` (magasin des contenus de l'espace et implémentation de `FilesPort`) ; tests
+  `tests/integration/sync-magasin-espace.test.ts`
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
@@ -421,6 +424,28 @@ des responsables, en lecture seule.
 - Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
 - Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
+
+### K-21 — C5 : branchement de `ModuleContext.files` et attribution de `src/backend/content-store/**`
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261003-1935-K (point 7) — 2026-10-04
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « (1) Le magasin des contenus de l'espace et l'implémentation de `FilesPort` sont livrés par K sous
+  `src/backend/content-store/store.ts` (`WorkspaceContentStore`, constructeur `(dossier de l'espace, modules)`),
+  inscrits dans la fiche de K d'après la ligne `UC42.fichiers-c5` (« fichiers nouveaux à inscrire dans la fiche de K ») :
+  confirmez-vous cette attribution au registre ? (2) Pouvez-vous brancher `ModuleContext.files` dans
+  `src/backend/app/backend-app.ts` (§9.1 point 10 : fichier de la coordination), une instance par espace ouvert, puis le
+  rendre obligatoire quand vous le jugerez prêt ? »
+- Contexte : `stage`, `has`, `pathOf`, `materialize` tenus par `tests/integration/sync-magasin-espace.test.ts` (rangement
+  par empreinte en lecture seule, copie atomique vérifiée, refus de `CONTENTS_DIR` et de ses alias, des dossiers propres
+  au poste, des segments non portables, des liens qui sortent de `files/`). Aucun réseau : la présence au point avant
+  l'envoi et avant le rejeu (§9.1 point 9) est la tranche suivante de K, dans `src/backend/modules/sync/**`.
+- Options : (a) attribution confirmée, branchement par la coordination ; (b) autre emplacement (par exemple
+  `src/backend/modules/sync/files-store.ts`) : K déplace le fichier.
+- Bloqué : l'emploi de `ctx.files` par un module (aucun appelant aujourd'hui).
+- Peut continuer : dépôt et lecture par empreinte côté `sync` (fichiers de K).
 
 ### K-20 — Test de bout en bout de M : copie reçue d'un contenu partagé sur un poste lecteur (tranche C de K-14)
 
