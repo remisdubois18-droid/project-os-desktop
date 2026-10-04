@@ -403,6 +403,13 @@ export class WorkspaceContentStore implements FilesPort {
       // Marche d'abord (revue MC53-K-6 : une boucle de liens rend `VALIDATION`, comme les autres opérations).
       const walk = requireTrustedAncestry(this.root);
       if (workspaceMissing(walk)) return 0;
+      // Marche éteinte (Windows) : espace absent ou fichier à sa place, rien à nettoyer ; boucle de liens : refus dit
+      // (revue MC58-K-2), jamais `INTERNAL (ELOOP)`.
+      const off = walk ? null : workspaceOffError(dirname(this.files));
+      if (off) {
+        if (off.code === 'NOT_FOUND' || off.message === WORKSPACE_NOT_DIR) return 0;
+        throw off;
+      }
       this.requireRoot(false);
       if ((walk && walk.stoppedAt !== null) || !lstatOrNull(this.root)) return 0;
       let n = 0;
