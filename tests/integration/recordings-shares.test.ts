@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_YIELD_EVERY, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -659,41 +659,44 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
       db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
     }
     const reads: string[] = [];
-    const fake = (async (_m: string, p: { createdId: string }) => {
-      reads.push(p.createdId);
-      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
-      return { id: p.createdId, state: states[p.createdId] ?? 'unknown', refusal: null };
-    }) as never;
+    // Lecture groupée simulée (`sync.operationStates`) : un identifiant « en échec » est absent de la réponse.
+    let batches = 0;
+    const grouped = (track: boolean) =>
+      (async (m: string, p: { createdIds: string[] }) => {
+        expect(m).toBe('sync.operationStates');
+        batches++;
+        if (track) reads.push(...p.createdIds);
+        const byCreatedId: Record<string, { id: string; state: string; refusal: null }> = Object.create(null);
+        for (const id of p.createdIds) if (states[id] !== 'throw') byCreatedId[id] = { id, state: states[id] ?? 'unknown', refusal: null };
+        return { byCreatedId };
+      }) as never;
+    const fake = grouped(true);
     expect(await sweepRefusedPublished(s, fake)).toBe(1);
     expect(reads.sort()).toEqual(Object.keys(states).sort());
+    // Un seul appel groupé pour toutes ces publications (MC45-M-1).
+    expect(batches).toBe(1);
     expect(db.get('SELECT 1 AS x FROM recording_share_contents WHERE share_id = ?', 's_ref')).toBeUndefined();
     reads.length = 0;
     await sweepRefusedPublished(s, fake);
     expect(reads.sort()).toEqual(['s_err', 's_int', 's_loc', 's_pen']);
-    // Rendre la main : avec plus de `SWEEP_YIELD_EVERY` lectures, une tâche de la boucle passe pendant le balayage.
-    for (let i = 0; i < SWEEP_YIELD_EVERY + 5; i++) {
+    // Lots : au-delà de `SWEEP_BATCH` identifiants, un second appel groupé, et la main est rendue entre les deux.
+    for (let i = 0; i < SWEEP_BATCH + 5; i++) {
       db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
       db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", `p${i}`, projectId, 'a'.repeat(64));
       states[`p${i}`] = 'pending';
     }
     let ticked = false;
     setImmediate(() => (ticked = true));
-    const sync = (async (m: string, p: { createdId: string }) => {
-      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
-      return { id: p.createdId, state: states[p.createdId], refusal: null };
-    }) as never;
-    const sweeping = sweepRefusedPublished(s, sync);
+    batches = 0;
+    const sweeping = sweepRefusedPublished(s, grouped(false));
     expect(ticked).toBe(false);
     await sweeping;
     expect(ticked).toBe(true);
+    expect(batches).toBe(2);
     // Un seul balayage à la fois par session (MC44-M-1) : deux appels simultanés partagent le même.
     for (const id of Object.keys(states)) if (states[id] === 'pending') states[id] = 'interrupted';
     reads.length = 0;
-    const counting = (async (m: string, p: { createdId: string }) => {
-      reads.push(p.createdId);
-      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
-      return { id: p.createdId, state: states[p.createdId], refusal: null };
-    }) as never;
+    const counting = grouped(true);
     const [one, two] = [sweepRefusedPublished(s, counting), sweepRefusedPublished(s, counting)];
     expect(one).toBe(two);
     await Promise.all([one, two]);
@@ -709,7 +712,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     const { a, db, projectId, recording } = await ready();
     const { rec } = await recording();
     const t = new Date().toISOString();
-    for (let i = 0; i < SWEEP_YIELD_EVERY * 3; i++) {
+    for (let i = 0; i < SWEEP_BATCH * 2; i++) {
       db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `c${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
     }
     // Le service est déjà créé (balayage de création fini) : seul le balayage de `list` tourne.
@@ -945,5 +948,18 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
       coveringScope: beforeRefusal.coveringScope!, authorizationRef: refusedRef, authorAccountId: owner!.id, retention,
     }))()) };
     expect(await cause(a.call('recordingShares.publish', withRefused))).toMatch(/^FORBIDDEN/);
+
+    // 8. MC45-M-4 : un partage connu refusé au point refuse aussi l'arrêt et la purge (comme l'affichage), sur A.
+    for (const m of ['recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.purge', 'recordingShares.purgeAsManager'] as const) {
+      expect(await cause(a.call(m, { shareId: late.id })), m).toBe('CONFLICT not_active');
+    }
+    expect(a.requireSession().db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', late.id)!.state).toBe('active');
+    // MC45-M-3 : après une réouverture, `list` en premier appel montre toujours le partage refusé comme tel.
+    const dirA = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dirA });
+    // Premier appel de la session : l'arrêt attend le balayage et reste refusé.
+    expect(await cause(a.call('recordingShares.stopAsManager', { shareId: late.id }))).toBe('CONFLICT not_active');
+    expect((await a.call('recordingShares.list')).find((x) => x.id === late.id)?.state).toBe('refused_at_point');
   }, 120_000);
 });
