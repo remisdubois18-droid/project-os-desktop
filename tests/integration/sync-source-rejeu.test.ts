@@ -189,6 +189,13 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
       },
     });
     expect((await w.a.call('sync.operationState', { createdIds: [item.id] })).byCreatedId).toEqual({ [item.id]: await w.a.call('sync.operationState', { createdId: item.id }) });
+    // Deux opérations locales ont créé le même identifiant : la plus récente, comme `{ createdId }`.
+    w.b.requireSession().db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-recente', 'items.create', '{}', ?, 'c', 'Camille', '2026-10-04T00:00:00Z', 'local', '2026-10-04T00:00:00Z')`,
+      JSON.stringify([created.id]),
+    );
+    expect(await w.b.call('sync.operationState', { createdId: created.id })).toEqual({ id: 'op-recente', state: 'local', refusal: null });
+    expect((await w.b.call('sync.operationState', { createdIds: [created.id] })).byCreatedId).toEqual({ [created.id]: { id: 'op-recente', state: 'local', refusal: null } });
     // Bornes : liste vide, au-delà de la borne, forme mêlée : refusées.
     await expect(w.b.call('sync.operationState', { createdIds: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(w.b.call('sync.operationState', { createdIds: Array.from({ length: OPERATION_STATE_BATCH_MAX + 1 }, (_, i) => `x${i}`) })).rejects.toMatchObject({ code: 'VALIDATION' });
