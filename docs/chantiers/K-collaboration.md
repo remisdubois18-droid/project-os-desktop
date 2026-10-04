@@ -7630,3 +7630,177 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 ### 2026-10-04T13:31Z — LIV-20261004-1335-K reçu (lu à 13:31Z ; recette Windows du propriétaire sur `54f961c` : RW-K-1 (attente du parcours `sync-move-leave` selon le coffre, et justesse de « aucun nœud à détacher »), RW-K-2 (`EPERM` au nettoyage de `sync-relance-lk3` : ressource non fermée) ; MC54 déjà poussé (`f2b94f2`) ; assemblage fusionné)
+
+### 2026-10-04T13:49Z — Compte rendu recette Windows (LIV-20261004-1335-K) : RW-K-1 (défaut du produit corrigé, attente selon le coffre), RW-K-2 (ressource non fermée trouvée et fermée) ; mutations 3/3
+
+**UC** : synchronisation C7 (e) (sortie de ce poste), tests du point. Assemblage `83e6c36` fusionné (rapport et tri de
+la recette Windows du propriétaire). Rien n'a pu être exécuté sous Windows ici : corrections faites d'après le constat et
+la cause, non-régression prouvée sous Linux ; ce qui reste à vérifier sous Windows est listé plus bas.
+
+**RW-K-1** (`tests/e2e/sync-move-leave.spec.ts:136`) :
+- **Cause établie** : l'inscription du second poste B est faite par le test dans un coffre **en mémoire** ; l'application
+  ouvre ensuite l'espace de B avec **son** coffre. Sous Linux sans trousseau, ce coffre est indisponible (état
+  `unavailable`) ; sous Windows (DPAPI), il est **lisible mais ne contient pas** le nœud (état `not-registered`). La
+  sortie disait alors « aucun nœud à détacher ».
+- **Juste ou non** : **faux**. L'espace a été inscrit au point (`token_account`, écrit par `register`), le nœud de B
+  existe au point et **n'est pas détaché** par cette sortie. C'est un **défaut du produit**, pas seulement une attente
+  de test : il touche tout poste dont le coffre a perdu le nœud (coffre réinitialisé, espace copié dans le même dossier
+  depuis un autre poste, réinstallation).
+- **Correction** (`src/backend/modules/sync/service.ts`, `leave`) : coffre lisible sans nœud **et** espace inscrit →
+  « nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son
+  administrateur peut révoquer le jeton de ce compte ». Le nœud n'est jamais déduit de l'espace (A3L-2) : seul le
+  message en dépend. Espace jamais inscrit : « aucun nœud à détacher » (juste, inchangé).
+- **Tests** : intégration (`sync-move-leave.test.ts`) — espace inscrit rouvert avec un coffre lisible et vide : état
+  `not-registered`, message exact, nœud toujours au point ; espace d'équipe jamais inscrit : « aucun nœud à détacher ».
+  e2e : l'état du nœud est lu par l'application (`sync.status`, son propre coffre) avant la sortie et choisit
+  l'attente (`unavailable` : « illisible ici » ; `not-registered` : « absent du coffre … non détaché ») ; les deux
+  branches refusent « aucun nœud à détacher ». Aucune attente affaiblie.
+
+**RW-K-2** (`tests/integration/sync-relance-lk3.test.ts`, `EPERM` au retrait du dossier d'essai) :
+- **Cause trouvée** : le test « contrat seul de la vague 7 » ouvrait une `PointAuthority` hors serveur (pour lire
+  `pointId`) sans la fermer ; son magasin des contenus, la base SQLite `point/contenus-du-point.sqlite`, restait ouvert
+  jusqu'à la fin du fichier (sous Windows, un fichier ouvert ne peut pas être retiré). Les autorités servies sont
+  fermées par la fermeture de leur serveur (`server.on('close')`).
+- **Correction** : autorité fermée dans un `finally`. **Preuve sous Linux** : contrôle ajouté au nettoyage du fichier
+  (`afterEach`) — aucun descripteur du processus ne doit rester ouvert sous le dossier d'essai (`/proc/self/fd`) ;
+  avant la correction il échoue exactement sur ce test (13:34:47Z), après il passe (13:35:27Z). Relevé ponctuel non
+  versionné sur les **32** fichiers `tests/integration/sync*` et `access*` (même contrôle par un fichier de
+  préparation) : aucun autre descripteur resté ouvert ; le relevé, rejoué sur un worktree de l'état d'avant, voit bien la
+  fuite (`contenus-du-point.sqlite (deleted)`, encore ouverte pendant les tests suivants du fichier).
+
+**Vérifié** :
+- `sync-move-leave` (intégration, 11 tests) et `sync-relance-lk3` (34) : 45 réussis (13:35:27Z) ; e2e
+  `sync-move-leave.spec.ts` réussi sous Linux, branche « coffre indisponible » (13:33:49Z → 13:34:05Z) ; `typecheck`
+  conforme.
+- Mutations (`mut-rw.py`, worktree jetable de `811f775`, TMPDIR privé, 13:38:08Z → 13:38:45Z) : **3/3 détectées**
+  (message « aucun nœud » rétabli ; marque d'inscription ignorée ; autorité non fermée — par le contrôle des
+  descripteurs).
+- `check-overlaps --chantier K` (13:38:49Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (13:38:58Z → 13:49:19Z, sur `811f775`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2 740 tests réussis, 35 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `node scripts/run-e2e.mjs tests/e2e/sync-move-leave.spec.ts`
+(branche « coffre lisible », attendu « absent du coffre … non détaché au point ») ; `npx vitest run
+tests/integration/sync-relance-lk3.test.ts` (plus d'`EPERM` au nettoyage ; le contrôle des descripteurs ne s'exécute que
+sous Linux). Les autres écarts de la recette (`point-package`, `save-dialog-export-target`, `extensions-*`) ne sont pas
+attribués à K.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `tests/integration/sync-move-leave.test.ts`,
+`tests/e2e/sync-move-leave.spec.ts`, `tests/integration/sync-relance-lk3.test.ts`, cette fiche.
+
+Script des mutations — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations de la recette Windows (RW-K-1 : message de sortie selon le coffre et l'inscription ; RW-K-2 : autorité
+fermée). Usage : TMPDIR=<dossier privé> python3 mut-rw.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+T_L3 = 'tests/integration/sync-relance-lk3.test.ts'
+MUTS = [
+  ('RW-K-1 nœud absent du coffre d’un espace inscrit dit « aucun nœud »', SVC,
+   "    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;", "    const registeredHere = false;", [T_ML]),
+  ('RW-K-1 inscription supposée sans marque (tout « non-registered » dit non détaché)', SVC,
+   "    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;", "    const registeredHere = node.state === 'not-registered';", [T_ML]),
+  ('RW-K-2 autorité ouverte hors serveur non fermée', T_L3,
+   "      again.close();\n", "", [T_L3]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
