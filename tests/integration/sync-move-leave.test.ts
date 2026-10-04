@@ -199,6 +199,40 @@ describe('MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible'
   });
 });
 
+describe('RW-K-1 (recette Windows) : sortie d’un poste dont le coffre est lisible mais ne contient pas le nœud', () => {
+  it('espace inscrit, nœud absent du coffre de ce poste : dit non détaché au point, jamais « aucun nœud à détacher »', async () => {
+    const s = await setup();
+    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    const b = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: new MemorySecretStore() });
+    await b.call('sync.join', { url: s.first.url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    const node = (await b.call('sync.node')).node!;
+    b.dispose();
+    // Même espace rouvert sur un poste dont le coffre fonctionne mais ne contient pas ce nœud (comme l'application sous
+    // Windows avec DPAPI, après une inscription faite par un autre coffre).
+    const b2 = env.makeApp({ settingsDir: join(root, 'reglages-B2'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: new MemorySecretStore() });
+    await b2.call('workspace.open', { directory: join(root, 'espaces', 'B') });
+    await b2.call('access.selectAccount', { accountId: s.camille.id });
+    expect((await b2.call('sync.node')).state).toBe('not-registered');
+    const out = await b2.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte/);
+    expect(out.message).not.toMatch(/aucun nœud à détacher|nœud détaché au point/);
+    // Le nœud reste attribué au point : le message dit vrai.
+    expect(pointNodes().map((n) => n.node)).toContain(node);
+  });
+
+  it('espace d’équipe jamais inscrit, coffre lisible : « aucun nœud à détacher » reste juste', async () => {
+    const s = await setup();
+    const c = app('C');
+    await c.call('workspace.create', { directory: join(root, 'espaces', 'C'), name: 'Jamais inscrit' });
+    await c.call('access.enableTeam', { confirm: true });
+    await c.call('sync.configure', { url: s.first.url, profile: 'poste' });
+    expect((await c.call('sync.node')).state).toBe('not-registered');
+    const out = await c.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/Ce poste a quitté l’équipe : aucun nœud à détacher ;/);
+  });
+});
+
 describe('MC30-K-4 : droits de l’écran et refus de l’API pour `sync.movePoint` et `sync.leave`', () => {
   it('lecture seule, droits sur un projet seulement, capacité nommée, administrateur : décision de l’écran et code de l’API', async () => {
     const s = await setup();
