@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0320-K, -M, -S, -O — Moment C MC46 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC46-{K,M,S,O}.md` : K (`27d99c1`, `1e0518a`), S (`25db282`), O (`3815b75`, `8be0df7`) : levée, intégrés (fusion identique à l'essai `d8d6dc3`, refait sans M) ; M (`61178da`) : levée sous réserves mais **non intégré** — MC46-M-1 (course qui fait quitter un état final) tenu pour bloquant par la coordination ; l'assemblage garde M `c3fdc0b`.
+- Intégration poussée : `d52c9fd` (`npm run verify` de 03:04Z à 03:13Z sur `8bb5ad8` : 2682 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `d52c9fd` n'ajoute que la documentation).
+- Déclencheurs tirés de 03:14:25Z à 03:14:27Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : K (MC46-K-1, K-2, mineurs) ; M (MC46-M-1 correctif de la course et tests, M-2, M-3, M-5, M-4, M-6) ; S (MC46-S-1, mineur) ; O (aucune relance).
+
 ### LIV-20261004-0225-K, -M, -S, -O — Moment C MC45 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC45-{K,M,S,O}.md` : S (`a53516b`), O (`a5e1042`, `acae496`) : levée ; K (`e5333de`, `377c668`) : levée sous réserves (MC45-K-1, coût de l'exclusion ajoutée à la réception) ; M (`c3fdc0b`) : levée sous réserves (MC45-M-1, emploi de la lecture groupée, attendu). Tous intégrés (fusion identique à l'essai `9f0392c`). `sync.operationStates` annoncé à M. Puce ajoutée au §3 de `RECETTE_WINDOWS_AGENT.md` (6 essais du certificat sautés sous Windows).
 - Intégration poussée : `58c52f0` (`npm run verify` de 02:11Z à 02:20Z sur `9e0f724` : 2681 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `58c52f0` n'ajoute que la documentation).
