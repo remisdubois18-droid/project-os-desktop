@@ -385,6 +385,24 @@ dans son fichier. Choix réversibles, à revoir.
   K-15 de `proposals.ts`, `recordedAs` de `session.ts`).
 - Historique des réponses : LIV-20261001-1330-R, option (b).
 
+### R-11 — Banc `portfolio-perf.test.ts` de F : mesures du cache (RW-R-2)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-04T13:31Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « RW-R-2 vise `tests/integration/portfolio-perf.test.ts`, attribué à F (`UC21.performance`) et non au
+  chantier R (fiche : « le banc de F reste inchangé »). La coordination autorise-t-elle R à modifier ce fichier, ou
+  s'en tient-elle au banc de R (`portfolio-bench.test.ts`, mesure « RW-R-2 » ajoutée) ? »
+- Contexte : choix réversible, à revoir : la mesure séparée (premier calcul après une vraie écriture, appels répétés,
+  seuil de 200 ms) est faite dans le banc de R, fichier attribué ; le banc de F n'est pas modifié.
+- Options : (a) s'en tenir au banc de R (recommandé : pas de second banc pour la même mesure) ; (b) R modifie aussi
+  `portfolio-perf.test.ts` (même mesure séparée) ; (c) F le modifie.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décisions R-39, R-41).
@@ -774,3 +792,32 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-02T03:12Z — **LIV-20261002-0310-R reçu** (accusé intégré, verdict : levée ; aucune relance ; MC29-R-1 noté) ; assemblage `c29515d` (avance rapide) ; disponible.
 - 2026-10-02T03:23Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2422 passed | 34 skipped (2456) ; e2e 96 passed (6.7m) ; chevauchements statiques : aucun).
 - 2026-10-02T03:24Z — **check-overlaps après poussée** sur la tête distante `cef4748` (fusion de la coordination `cb19102`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T13:31Z — **LIV-20261004-1335-R reçu** (recette Windows du propriétaire, RW-R-1, RW-R-2) ; assemblage `83e6c36` fusionné.
+- 2026-10-04T13:36Z — **RW-R-1** (`tests/unit/save-dialog-export-target.test.ts`, « remplacement confirmé ») : sous POSIX,
+  assertion inchangée (`0o600`) ; sous `win32`, le test compare le mode rapporté après le remplacement à celui rapporté
+  avant (`chmod 0o600` laisse sous NTFS un fichier inscriptible, rapporté `0o666`) et vérifie qu'il reste inscriptible :
+  c'est ce que Windows garde (attribut lecture seule) ; un fichier en lecture seule n'est jamais remplacé (test « fichier
+  protégé en écriture », inchangé). Aucun test sauté ni affaibli sous POSIX ; Linux : 11 réussis. **Non vérifié sous
+  Windows** (à rejouer par le propriétaire : `npx vitest run tests/unit/save-dialog-export-target.test.ts`).
+  **RW-R-2** : mesure séparée ajoutée au banc de R (`tests/integration/portfolio-bench.test.ts`, « RW-R-2 »,
+  désactivée par défaut, sans assertion stricte) : « après modification » = une vraie écriture par l'API
+  (`items.update`, hors chronométrage) avant chacune des 7 mesures ; « répété » = base inchangée après échauffement.
+  Le banc de F (`portfolio-perf.test.ts`) n'est pas modifié (fichier de F : demande R-11, choix réversible, à revoir).
+  Linux (Node, cette machine), médianes en ms, « après modification / répété » :
+
+  | Appel | 500 obj. | 3 000 | 12 000 | 30 000 |
+  |---|---:|---:|---:|---:|
+  | `portfolio.overview` | 12,2 / 0,3 | 49,1 / 0,8 | **219,2** / 2,7 | **516,8** / 6,4 |
+  | `portfolio.dependencies` (ensemble) | 3,9 / 6,5 | 23,5 / 22,1 | 96,8 / 111,5 | **247,4 / 305,0** |
+  | `portfolio.dependencies` (1 projet) | 2,5 / 2,4 | 13,8 / 12,4 | 39,3 / 43,5 | 96,9 / 91,4 |
+  | `portfolio.targets` (recherche) | 3,6 / 3,3 | 20,8 / 18,1 | 110,7 / 94,9 | **258,8** / 194,8 |
+  | `portfolio.workload` (semaine) | 9,5 / 8,7 | 43,5 / 49,1 | 174,9 / 183,3 | **438,4 / 433,1** |
+  | `portfolio.workload` (mois) | 6,9 / 7,0 | 33,1 / 30,3 | 125,1 / 131,3 | **335,0 / 321,6** |
+
+  Au-delà de 200 ms (médiane) : `portfolio.overview` après modification **dès 12 000 objets** (30 × 400) ; à 30 000
+  objets (60 × 500), aussi `dependencies` (ensemble), `targets` (après modification) et `workload` (semaine, mois),
+  **cache ou non** : seul `overview` garde un résultat, les autres recalculent à chaque appel. Résultat : le seuil de
+  200 ms d'UC-21 n'est **pas tenu** à 30 000 objets pour le premier calcul (ni pour les appels répétés de quatre
+  appels) ; les médianes répétées de `overview` (0,3 à 6,4 ms) ne mesurent que la copie de la synthèse gardée.
+  Mesure Windows : non faite (propriétaire). Optimisation : non faite ce tour (non demandée ; à décider).
+- 2026-10-04T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2733 passed | 36 skipped (2769) ; e2e 97 passed (5.8m) ; chevauchements statiques : aucun). Mesure RW-R-2 : `PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2"`, sortie 0 (13:33Z à 13:35Z).
