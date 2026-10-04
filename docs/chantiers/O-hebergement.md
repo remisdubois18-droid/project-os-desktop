@@ -373,6 +373,9 @@ Format du protocole `docs/coordination/README.md`.
   `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés) → « ✓ … configuration, émission des jetons, jonction et
   déménagement : message cité au §6, rien de changé 1402ms », 1 passed. Mutations du §6 (un mot ajouté dans la
   citation ; une apostrophe typographique remplacée par une droite) → **détectées**, 1 failed chacune.
+  Vérifié à 00:29Z (`date -u`) sur `217ed52` + O (`2477aa1`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 678 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
