@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `8cab0fa`) |
+| Fonction | État (source : `STATUS.md`, commit `217ed52`) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
@@ -36,7 +36,7 @@ La méthode apportée se choisit ensuite dans l’assistant **Nouveau projet**, 
 
 ## Désactiver ou désinstaller
 
-Dans **Détails de …** :
+Bouton **Détails** de l’extension :
 
 - **Désactiver…** (avec un **Motif**) : la méthode n’est plus proposée pour les nouveaux projets ; les projets
   existants restent intacts. La désactivation est réversible.
@@ -62,8 +62,8 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 > où c’est le cas.
 
 À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
-**permissions demandées**. Vous accordez chaque permission une à une, avec sa **Portée** (tout l’espace, un projet, un
-type d’objet) ; l’installation reste impossible tant que la portée n’est pas choisie. Une extension non signée exige
+**permissions demandées**. Vous accordez chaque permission une à une ; celles qui en ont une demandent une **Portée** (tout
+l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie. Une extension non signée exige
 une case d’acceptation supplémentaire.
 
 ![Accord des permissions](images/extensions-code-01-accord.webp)
@@ -74,10 +74,13 @@ Permissions possibles, telles que les écrans les présentent :
 - **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
 - **Lire un fichier choisi** : chaque fichier est choisi par vous ;
 - **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
+- **Panneaux** : afficher un panneau dans l’accueil de l’espace ou dans l’écran d’un projet (texte, listes, tableaux,
+  liens vers des objets lisibles) ;
 - **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
   choisit 30 minutes) ;
-- **Appliquer sans confirmation** (`data.apply`) : un avertissement rappelle que tout ce que l’extension reçoit du
-  réseau, y compris la réponse d’un assistant (IA), pourrait être appliqué sans confirmation.
+- **Appliquer sans confirmation** (`data.apply`) : si l’extension demande aussi l’accès au réseau, un avertissement
+  rappelle que tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourrait être appliqué sans
+  confirmation.
 
 ![Avertissement avant l’accord data.apply](images/extensions-apply-01-avertissement.webp)
 

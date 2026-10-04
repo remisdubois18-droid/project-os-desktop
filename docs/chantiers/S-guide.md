@@ -522,3 +522,47 @@
   0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : message du
   déménagement après la relance de K ; relecture finale avant la remise ; citations d'enregistrement après les suites
   de M.
+- 2026-10-03T23:43Z : reprise sans nouvelle livraison (assemblage `54f961c`, documentation seulement, fusionné) :
+  **relecture finale du guide** sur la dernière intégration. Contrôles mécaniques : libellés en gras confrontés au code
+  (écarts restants : mises en relief ou libellés composés dans le code) ; tous les fichiers cités existent. Relecture de
+  fond par trois relecteurs en lecture seule (chap. 1-5, 6-10, 11-14 avec `README.md` et `etats.md`), chaque écart
+  vérifié dans le code avant correction. **Corrigé** : chap. 4 (bouton **▾**, « Créer un autre type d'élément » n'est
+  que son nom accessible) ; chap. 5 (bandeau des phases, colonne **Date prévue**, **Utiliser cette date**, Validé avec
+  réserves et dérogation selon les prérequis `PhasesTab.tsx:350`, Approuver exige un impact et un commentaire,
+  **Archiver** / **Sortir des archives**, limite MC11-R-1 de UC-19 citée) ; chap. 6 (**Clore** de la méthode
+  d'exemple, champ **Sélection** « Tous les états (y compris terminés et annulés) », charge par semaine ou mois) ;
+  chap. 8 (panneau **Modèles fournis (exemples modifiables)**, bouton **Consulter**, recette Windows sections 2 et 10) ;
+  chap. 9 (hors transcription externe, **Ajouter à l'ordre du jour**, **↑**/**↓**, conservation et champ exact) ;
+  chap. 10 (formats `.vcf`, `.mpx`, XML de projet ; **Importer des documents…** seulement avec un type de document) ;
+  chap. 11 (**Détails**, portée selon la permission, permission **Panneaux**, avertissement réseau conditionnel) ;
+  chap. 12 (colonne **Système maître**, notes générales de la réunion source) ; chap. 13 (essai sur point réel hors
+  `verify`, ne vaut pas vérification) ; `etats.md` (contradiction 3 annotée ; point 9 rétabli à `09cba6d`, remplacé à
+  tort à chaque relance depuis MC28 : le contrôle MC28-S-2 ne garde plus cette mention historique). **Informations
+  pour la coordination** (hors fichiers de S) : `STATUS.md` UC-16 dit encore « jamais remplacé » pour l'export de vue,
+  alors que UC-23 et le code (`ExportViewAction.tsx:36`) suivent R-41 ; `STATUS.md` UC-06 dit « à faire » pour l'import
+  `.vcf` et `.mpx`, alors que `docs/formats/MATRICE.md` les dit couverts. **Vérifié** : `npm run verify` de 23:44Z à
+  23:56Z, code 0 (2676 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` OK après les
+  corrections (42 états ; 31 citations ; référence `8cab0fa`), relancé à 23:57Z ; `check-overlaps --chantier S`
+  (23:57Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
+  message du déménagement après la relance de K ; citations d'enregistrement après les suites de M.
+- 2026-10-04T00:30Z (heure du commit) : **LIV-20261004-0020-S**, reçu à 00:16Z (commit `eaa8723` intégré dans `217ed52`, revue MC43
+  levée, lue en entier ; `14fb993`, relecture finale, non encore revu : il l'est avec cette poussée). Assemblage
+  `217ed52` fusionné ; aucun état UC changé. **Fait** : MC43-S-1 — chapitre 13, **Point déménagé** : même message
+  (« Certificat du point non reconnu (…) : … », K `442966c`, `service.ts:1750`), adresse non changée ; « va changer »
+  retiré. MC43-S-2 (facultatif) — `verifier-guide.mjs` cherche les extraits dans la déclaration visée
+  (`function untrustedCertificateMessage`, `PIN_MISMATCH_JOIN_MESSAGE =`), contrôle aussi le début « Certificat du point
+  non reconnu ( » et le libellé du champ dans `JoinWizard.tsx` : 8 extraits ; mutations S43-M3 (début changé dans la
+  seule constante de jonction) et S43-M4 (début du message de K changé) détectées, `src` restauré par `git checkout`
+  (`git status` vide sous `src`). MC43-S-3 (facultatif) — `studio-04-simulation` saisie de nouveau pendant
+  « Validation en cours… » : la version de `0fefc1a` (résultat de la validation visible) est gardée, seul l'instant
+  de capture différant ; information pour le responsable de l'e2e (attendre la fin de la validation avant `shot`).
+  MC43-S-4 — titre de cette entrée à l'heure du commit, heure de réception dite dans le corps ; le nombre d'extraits
+  est désormais affiché par le contrôle (« 8 extraits du produit retrouvés ») ; dans l'entrée de 23:16Z, « 6 messages
+  du produit » était le nombre d'extraits de la liste (dont trois libellés), non une sortie du contrôle. Référence des
+  états passée à `217ed52`, copie datée du 2026-10-04. **Vérifié (00:29Z)** : `npm run verify` de 00:17Z à 00:29Z,
+  code 0 (2677 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite,
+  `npm_config_cache` redirigés) ; images refaites (108, 2,89 Mio) ; `verifier-guide.mjs` (sortie : « 42 états
+  identiques à STATUS.md ; 31 citations retrouvées ; 8 extraits du produit retrouvés ; référence 217ed52 ») relancé à
+  00:30Z après le retour de `studio-04` ; `check-overlaps --chantier S` (00:29Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : citations d'enregistrement après les
+  suites de M.
