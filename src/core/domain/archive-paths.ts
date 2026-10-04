@@ -58,20 +58,32 @@ export function avoidReservedName(name: string): string {
   return dot < 0 ? `${name}_` : `${name.slice(0, dot).replace(/ +$/, '')}_${name.slice(dot)}`;
 }
 
+/** Moitié isolée d'une paire UTF-16 (substitut sans son partenaire) : un nom qui en contient n'est pas un texte valide. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Les `length` premières unités de `s`, sans couper une paire UTF-16 (revue MC50-CO-1). */
+function headOf(s: string, length: number): string {
+  const end = Math.max(0, length);
+  const code = s.charCodeAt(end - 1);
+  return s.slice(0, code >= 0xd800 && code <= 0xdbff ? end - 1 : end);
+}
+
 /**
- * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits
- * remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur bornée, nom réservé évité ;
- * `fallback` si rien ne reste. Règle unique des fichiers que le logiciel écrit dans l'espace.
+ * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits et
+ * moitiés isolées de paires UTF-16 remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur
+ * bornée sans jamais couper une paire (revue MC50-CO-1), nom réservé évité ; `fallback` si rien ne reste. Règle unique
+ * des fichiers que le logiciel écrit dans l'espace.
  */
 export function portableFileName(name: string, fallback: string, maxLength: number): string {
   const cleaned = name
+    .replace(LONE_SURROGATE, '_')
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[.\s]+|[.\s]+$/g, '');
   // Troncature puis nettoyage des bords à nouveau : la coupe ne doit pas laisser de point ni d'espace final.
-  const bounded = (cleaned || fallback).slice(0, maxLength).replace(/[.\s]+$/g, '') || fallback;
+  const bounded = headOf(cleaned || fallback, maxLength).replace(/[.\s]+$/g, '') || fallback;
   const out = avoidReservedName(bounded);
   // Le `_` d'un nom réservé ne fait pas dépasser la longueur (revue NOUVEAU-D-15) : le nom est raccourci d'un caractère.
-  return out.length <= maxLength ? out : avoidReservedName(bounded.slice(0, Math.max(1, maxLength - 1)).replace(/[.\s]+$/g, '') || fallback);
+  return out.length <= maxLength ? out : avoidReservedName(headOf(bounded, Math.max(1, maxLength - 1)).replace(/[.\s]+$/g, '') || fallback);
 }

@@ -10,6 +10,7 @@ import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSu
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { TranscriptExcerpts } from './TranscriptExcerpts';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -212,6 +213,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
           <p className="recordings-text">{t.text}</p>
         </details>
       )}
+      <TranscriptExcerpts transcript={t} />
       {!t.deletedAt && (
         <fieldset className="recordings-box">
           <legend>Extraire des actions (propositions à valider)</legend>

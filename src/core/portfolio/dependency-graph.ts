@@ -6,7 +6,7 @@
  * est coupé seul : la référence, le projet et « [supprimé] » restent toujours lisibles (MC18-VSDX-3).
  */
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
-import { MASKED_ITEM_LABEL, MASKED_PROJECT_LABEL } from '../access/masking';
+import { MASKED_ITEM_LABEL, isMaskedEnd } from '../access/masking';
 import { VSDX_LIMITS, type VsdxGraph, type VsdxNode } from '../formats/vsdx-writer';
 
 const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
@@ -18,7 +18,7 @@ export function dependencyGraph(overview: DependencyOverview, title: string): Vs
   const label = (end: DependencyEnd) => {
     // Extrémité masquée (projet que le compte ne lit pas, MC19-K-8) : le seul libellé neutre, sans référence ni projet.
     // Reconnue aussi à sa référence « — » : un vrai objet a toujours une référence `préfixe-numéro` (MC20-COORD-1).
-    if (end.ref === '—' && end.title === MASKED_ITEM_LABEL && end.projectName === MASKED_PROJECT_LABEL) return MASKED_ITEM_LABEL;
+    if (isMaskedEnd(end)) return MASKED_ITEM_LABEL;
     const head = `${oneLine(end.ref)} — `;
     const tail = `${several ? ` (${oneLine(end.projectName)})` : ''}${end.deleted ? ' [supprimé]' : ''}`;
     const room = Math.max(1, VSDX_LIMITS.labelChars - head.length - tail.length);
