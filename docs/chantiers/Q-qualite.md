@@ -616,3 +616,27 @@
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule ensuite : `c69f5338` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
     `verify`.
+- 2026-10-04T15:29Z : **LIV-20261004-1530-Q reçu** (revue MC56-Q : levée ; MC56-Q-1, MC56-Q-4). Assemblage `c1390ca5` fusionné.
+- 2026-10-04T15:47Z : passage 32 (compte rendu écrit à cette heure) :
+  - **MC56-Q-1** : `startPoint` (`tests/qualite/aides.ts`) arrête et attend le processus du point (`arreterProcessus`)
+    quand il ne démarre pas (délai de 30 s, arrêt), avant de propager l'erreur ; le délai est aussi annulé à l'arrêt du
+    processus. Limite : ce chemin n'est gardé par aucun essai (le point est construit depuis `src/`, non modifiable par Q).
+  - **MC56-Q-4, critère observable sous Windows pour MC55-Q-5** : à la fin d'un passage de la suite qualité qui comprend
+    les essais à deux postes, le message « Dossier temporaire du passage non retiré » (de `scripts/run-e2e.mjs`) **ne doit
+    pas apparaître**. S'il apparaît, identifier le processus qui tient le fichier avant de l'attribuer au point (MC56-Q-3 :
+    auxiliaires de Chromium possibles). Sous Linux, ce passage : 0 occurrence.
+  - **MC56-Q-2** (facultatif, fait) : garde versionnée `tests/qualite/arret-processus.spec.ts` (enfants Node contrôlés, sans
+    application ni trousseau) : A enfant vivant arrêté et attendu ; B enfant déjà sorti, retour en moins de 1 s ; C enfant qui
+    ignore SIGTERM, arrêté par le SIGKILL de secours (sous Linux : signal `SIGKILL`, au moins 9,5 s ; sous Windows, seule la
+    fin est vérifiée, `kill()` n'y étant pas interceptable). « 3 passed (10.8s) ». Mutations de `arreterProcessus`, remises
+    ensuite : garde « déjà sorti » retirée → B en échec ; SIGKILL de secours retiré → C en échec ; attente de la fin retirée →
+    A et C en échec. Un échec laissait l'enfant de C vivant : deux enfants laissés par mes mutations (numéros 948 et 1074)
+    arrêtés par leur numéro (`kill -KILL`), et la spec arrête désormais de force, après chaque essai, les enfants qu'elle a
+    lancés (mutation « secours » rejouée : « 1 failed », aucun enfant restant). MC56-Q-3, MC56-Q-5 : notés.
+  - Suite Q complète avec trousseau sur `c1390ca5` + travaux de Q (15:35Z à 15:37Z) : « 35 passed (2.3m) », dont 1 échec
+    attendu (QA-04), sortie 0.
+  - Avant poussée (15:37Z à 15:46Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `c1390ca5` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 742 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `e028b0b9` (documentation seule : `docs/coordination/LIVRAISONS.md`,
+    `docs/qualite/recette-windows-2026-10-04-suites.md`), fusionnée après ce commit, sans nouveau `verify`.

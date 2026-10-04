@@ -169,19 +169,30 @@ export async function startPoint(dir: string, archive: string): Promise<{ proc: 
     env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: '0', POS_SYNC_DATA: join(dir, 'donnees'), POS_SYNC_ARCHIVE: archive },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const port = await new Promise<number>((res, rej) => {
-    const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
-    proc.stdout!.on('data', (b: Buffer) => {
-      log.push(b.toString());
-      const m = /LISTENING (\d+)/.exec(log.join(''));
-      if (m) {
+  // Point non démarré (délai de 30 s, arrêt) : le processus lancé ici est arrêté et attendu avant de propager l'erreur
+  // (MC56-Q-1), sinon il survivrait au test (l'appelant n'en reçoit jamais le numéro).
+  let port: number;
+  try {
+    port = await new Promise<number>((res, rej) => {
+      const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
+      proc.stdout!.on('data', (b: Buffer) => {
+        log.push(b.toString());
+        const m = /LISTENING (\d+)/.exec(log.join(''));
+        if (m) {
+          clearTimeout(t);
+          res(Number(m[1]));
+        }
+      });
+      proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
+      proc.on('exit', (code) => {
         clearTimeout(t);
-        res(Number(m[1]));
-      }
+        rej(new Error(`point arrêté (${code}) : ${log.join('')}`));
+      });
     });
-    proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
-    proc.on('exit', (code) => rej(new Error(`point arrêté (${code}) : ${log.join('')}`)));
-  });
+  } catch (e) {
+    await arreterProcessus(proc);
+    throw e;
+  }
   return { proc, url: `http://127.0.0.1:${port}`, log, stop: () => arreterProcessus(proc) };
 }
 
