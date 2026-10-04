@@ -791,6 +791,25 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(isUnreadHere(s, id)).toBe(false);
   }, 60_000);
 
+  it('MC47-M-1 : espace fermé pendant le balayage d’un arrêt : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    db.exec('BEGIN');
+    for (let i = 0; i < SWEEP_BATCH * 2 + 1; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `z${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
+    }
+    db.exec('COMMIT');
+    // Nouvelle session : mémoire vide, le balayage de l'arrêt lit plusieurs lots en rendant la main entre eux.
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    const stopping = a.call('recordingShares.stopAsManager', { shareId: 'z0' });
+    await new Promise<void>((r) => setImmediate(r));
+    await a.call('workspace.close');
+    await expect(stopping).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+  }, 120_000);
+
   it('MC46-M-8 : un identifiant de plus de 64 caractères est écarté de la lecture groupée (il ne bloque pas son lot)', async () => {
     const { a, db, projectId, recording } = await ready();
     const { rec } = await recording();
@@ -1038,7 +1057,8 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
       expect(await cause(a.call(m, { shareId: late.id })), m).toBe('CONFLICT not_active');
     }
     expect(a.requireSession().db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', late.id)!.state).toBe('active');
-    // MC45-M-3 : après une réouverture, `list` en premier appel montre toujours le partage refusé comme tel.
+    // MC45-M-3 : après une réouverture, le partage refusé est toujours reconnu (ici l'arrêt est le premier appel, puis
+    // `list` le montre refusé).
     const dirA = a.requireSession().info.directory;
     await a.call('workspace.close');
     await a.call('workspace.open', { directory: dirA });
