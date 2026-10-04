@@ -6295,3 +6295,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T05:16Z — LIV-20261004-0520-K reçu (lu à 05:16Z ; MC48 : C5 première tranche intégrée dans `e4eb614`, revue levée sous réserves ; K-21 répondue (a) ; relance MC48-K-1 à K-3, K-5 à K-12 et vérité du compte rendu ; assemblage fusionné)
