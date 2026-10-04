@@ -880,3 +880,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-04T20:15Z — **check-overlaps après poussée** sur la tête distante `71f4bf02` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
 - 2026-10-04T21:04Z — **LIV-20261004-2105-R reçu** (moment C MC62 : intégré, levée ; aucune relance ; MC62-R-1, R-2 notés) ; assemblage `4080bc8` fusionné (tête locale `fbb7ca05`) ; disponible.
 - 2026-10-04T21:14Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.6m) ; chevauchements statiques : aucun).
+- 2026-10-04T21:14Z — **check-overlaps après poussée** sur la tête distante `4e984618` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
