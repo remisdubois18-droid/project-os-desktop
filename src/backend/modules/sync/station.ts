@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isStationEvent } from '../../../core/sync';
 import { SqliteDb } from '../../db/sqlite';
-import { isReservedFilesEntry, workspacePaths } from '../../workspace/layout';
+import { isReservedFilesEntry, isShortNameAlias, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
 
@@ -29,6 +29,7 @@ export function stationDataOf(modules: readonly BackendModule[]): { tables: stri
   for (const m of modules) {
     for (const t of m.replication?.stationTables ?? []) tables.add(t);
     for (const d of m.replication?.stationFileDirs ?? []) {
+      if (isShortNameAlias(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » : nom court de Windows (forme 8.3, \`~N\`) refusé au premier niveau de files/ (module ${m.id}).`);
       if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’espace (module ${m.id}).`);
       fileDirs.add(d);
     }
@@ -131,12 +132,16 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   } finally {
     db.close();
   }
-  // Noms de premier niveau comparés sans la casse (revue LK4-4) : un dossier renommé sur un poste Windows ou macOS
-  // (`Recordings`) est le même dossier. Reprises en cas de fichier verrouillé (antivirus, LK4-1).
-  const wanted = new Set(fileDirs.map((d) => d.toLowerCase()));
+  // Retrait **étroit** (revue MC50-C-1, choix R-42 de la coordination, qui remplace la comparaison large de MC49-C-1) :
+  // NFC puis casse seulement (`Recordings`, `recordingſ`, `recordıngs`), sans NFKC ni retrait d'ignorables, de points ou
+  // d'espaces : un dossier de l'utilisateur qu'aucun système de fichiers ne confond avec le dossier déclaré
+  // (`ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `recordings` + U+FE0F, ` recordings`) reste dans l'état initial. Le magasin, lui,
+  // **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1).
+  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();
+  const wanted = new Set(fileDirs.map(narrow));
   const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
   for (const name of present) {
-    if (!wanted.has(name.toLowerCase())) continue;
+    if (!wanted.has(narrow(name))) continue;
     rmWithRetry(join(paths.files, name));
     out.fileDirs.push(name);
   }

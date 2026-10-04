@@ -595,3 +595,34 @@
   à STATUS.md ; 30 citations retrouvées ; 14 extraits du produit retrouvés ; référence 58c52f0 ») ; `check-overlaps
   --chantier S` (02:34Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les
   suites de M.
+- 2026-10-04T03:27Z (heure du commit) : **LIV-20261004-0320-S**, reçu à 03:14Z (`25db282` intégré dans `d52c9fd`, revue MC46 levée,
+  lue en entier). Assemblage `d52c9fd` fusionné ; aucun état UC changé. **Fait** : MC46-S-1 — `25db282` avait remplacé
+  l'extrait de `TemplateView.tsx` au lieu de lui ajouter un repère ; l'extrait de la destination « Bibliothèque
+  générique de l'espace » du dialogue **Copier…** est remis, visé par sa balise (`setTarget('library')} /> …`, coupé par
+  un retour à la ligne dans le code, retrouvé grâce à la normalisation des blancs) ; extrait facultatif du bouton
+  **Ajouter à mes modèles** du pied de l'aperçu ajouté. Mutations essayées puis annulées (`git status` vide sous `src`) :
+  SM1 (destination renommée dans le dialogue) et bouton du pied de l'aperçu renommé (l'autre bouton du même libellé
+  restant) : détectées. **Ce qui est contrôlé** par les 16 extraits du produit : chap. 13 — message de K pour un
+  certificat non reconnu (début et texte, dans `untrustedCertificateMessage`), message de mauvaise empreinte à la
+  jonction (`PIN_MISMATCH_JOIN_MESSAGE`), libellé du champ d'empreinte (`CertificateField.tsx`, `JoinWizard.tsx`),
+  rappel et case du déménagement (`PointMoveLeave.tsx`), bouton **Rejoindre l'équipe** ; chap. 8 — panneau **Modèles
+  fournis (exemples modifiables)**, **Ajouter à mes modèles** (fichier, puis bouton du pied de l'aperçu), champ
+  **Afficher** et ses options « Tous les modèles », « Sans rattachement », « Bibliothèque générique de l'espace », et la
+  destination du même nom dans **Copier…**. Le reste du guide n'est gardé que par les états, les citations de
+  `STATUS.md`, les liens, ancres et images. Référence des états passée à `d52c9fd`. **Vérifié (03:26Z)** :
+  `npm run verify` de 03:15Z à 03:26Z, code 0 (2682 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images
+  refaites (108, 2,89 Mio ; `studio-04-simulation` encore transitoire, version de `0fefc1a` remise) ;
+  `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits du produit
+  retrouvés ; référence d52c9fd ») ; `check-overlaps --chantier S` (03:26Z) : 0 bloquant, « vérification incomplète ».
+  **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T04:35Z (heure du commit) : **LIV-20261004-0425-S**, reçu à 04:22Z (`968bed9` intégré dans `79cee3d`, revue MC47 levée,
+  lue en entier ; aucune relance). Assemblage `79cee3d` fusionné (`STATUS.md` : en-tête seul changé, aucun état UC
+  changé). **Fait** (facultatif) : MC47-S-1 — les deux phrases du chapitre 8 qui citent « Bibliothèque générique de
+  l'espace » sont désormais contrôlées chacune avec son contexte (« **Copier…** propose aussi la destination … » contre
+  le dialogue de copie ; « **Afficher** de la liste, à … » contre l'option du filtre) ; mutation (destination de la
+  phrase **Copier…** renommée dans le guide) détectée puis annulée. Référence des états passée à `79cee3d`.
+  **Vérifié (04:34Z)** : `npm run verify` de 04:23Z à 04:34Z, code 0 (2686 tests, 34 ignorés ; 97 e2e ; redirections
+  comme avant) ; images refaites (108, 2,89 Mio ; `studio-04-simulation` encore transitoire, version de `0fefc1a`
+  remise) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits
+  du produit retrouvés ; référence 79cee3d ») ; `check-overlaps --chantier S` (04:35Z) : 0 bloquant, « vérification
+  incomplète ». **Reste** : citations d'enregistrement après les suites de M.
