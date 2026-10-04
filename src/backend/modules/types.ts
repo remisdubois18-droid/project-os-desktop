@@ -91,12 +91,12 @@ export interface ModuleContext {
    */
   writes: WriteAuthorizerPort;
   /**
-   * Magasin des contenus de l'espace (C5 ; lot de contrat K-14 du 2026-10-02) : **fourni à partir de C5 (K) ; absent
-   * avant**. Facultatif tant que l'application ne le construit pas (choix réversible de la coordination : il deviendra
-   * obligatoire quand K le fournira) ; un module qui en a besoin vérifie sa présence et refuse proprement sinon
-   * (`UNSUPPORTED`, message exact), jamais un repli silencieux.
+   * Magasin des contenus de l'espace (C5 ; lot de contrat K-14 du 2026-10-02, implémentation de K, branchement K-21) :
+   * port délégué fourni à chaque module par `src/backend/app/backend-app.ts` ; chaque appel agit sur le magasin de
+   * l'espace ouvert au moment de l'appel (`WORKSPACE_NOT_OPEN` sinon, y compris dans `onSessionOpen`, appelé avant le
+   * rattachement de la session). Les temporaires d'un arrêt brutal sont retirés à chaque ouverture.
    */
-  files?: FilesPort;
+  files: FilesPort;
 }
 
 /* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
