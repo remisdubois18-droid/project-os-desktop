@@ -666,3 +666,15 @@
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule ensuite : `9b16d770` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
     `verify`.
+- 2026-10-04T18:16Z : **LIV-20261004-1815-Q reçu** (revue MC59-Q : levée ; MC59-Q-1 facultative). Assemblage `5a8826d7` fusionné.
+- 2026-10-04T18:31Z : passage 34 (compte rendu écrit à cette heure) : **MC59-Q-1** (facultatif, fait) : les essais B et D de
+  `tests/qualite/arret-processus.spec.ts` ont un délai de 15 s (`test.setTimeout`) au lieu de 120 s : une garde
+  défaillante, qui attendrait une fin déjà passée, échoue vite et le dit. Mutation M5 (garde réduite à `exitCode`, remise
+  ensuite) : D en échec au bout de 15,0 s (« Test timeout of 15000ms exceeded »), 4 autres réussis. Fichier seul sans
+  mutation : « 5 passed (41.4s) ». Suite Q complète avec trousseau sur `5a8826d7` + travaux de Q (18:18Z à 18:21Z) :
+  « 37 passed (2.9m) », dont 1 échec attendu (QA-04), sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E ; chemin passé par `NODE_OPTIONS` ; `signalCode` de D)
+  et l'absence de ce message. Avant poussée (18:21Z à 18:31Z) : `npm run typecheck` sans erreur ; `npm run verify` vert
+  sur `5a8826d7` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 744 tests unitaires et
+  d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à
+  examiner » (CH-41). Tête contrôlée seule à 18:31Z : `5a8826d7`, déjà fusionnée.
