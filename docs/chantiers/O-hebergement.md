@@ -446,6 +446,9 @@ Format du protocole `docs/coordination/README.md`.
   traitées : MC56-O-1 (commentaire de `point-package.test.ts` accordé à l'assertion : sous `win32`, le fichier du
   verrou laissé est exigé) ; MC56-O-2 (§4.2 : code de sortie d'un arrêt forcé « fixé par l'outil qui arrête, non
   vérifié : vraisemblablement −1 pour WinSW, 1 pour une fin de tâche »). Commentaire et documentation seulement.
+  Vérifié à 15:39Z (`date -u`) sur `c1390ca` + O (`1f46436`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 742 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
