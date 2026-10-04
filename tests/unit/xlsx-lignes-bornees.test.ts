@@ -140,8 +140,9 @@ describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
     const xml = sheet(parts.join(''), { prefix: prefix || undefined, before: comment ? '<!-- feuille exportée -->' : '' });
     expect(xml.length).toBeGreaterThan(40_000_000);
     // Meilleure de trois lectures : une seule mesure prenait aussi l'aplatissement de la chaîne d'essai, le ramasse-miettes
-    // du cas précédent et la concurrence de la suite complète (1570 ms au moment C MC58, 110 à 270 ms seule). Une lecture
-    // complète reste au-delà du seuil à chaque passage : la propriété vérifiée est inchangée.
+    // du cas précédent et la concurrence de la suite complète (1570 ms au moment C MC58 ; seule : 700 à 900 ms au premier
+    // appel, 100 à 270 ms ensuite). Une lecture complète reste au-delà du seuil à chaque passage (3,3 à 6,3 s au mieux de
+    // trois, coupe désactivée) : la propriété vérifiée est inchangée.
     let ms = Infinity;
     let cut: ReturnType<typeof read> | undefined;
     for (let k = 0; k < 3; k++) {
@@ -153,7 +154,8 @@ describe('feuille XLSX lue avec une borne de lignes (EC-58)', () => {
     expect(cut.records).toHaveLength(10_002);
     expect(cut.records.at(-1)).toEqual({ line: 10_002, cells: ['10002'] });
     expect(cut.truncated).toBe(true);
-    // Lecture complète : plusieurs secondes et plus d'un gigaoctet (MC18-R-1) ; bornée : quelques dizaines de ms.
+    // Lecture complète : plusieurs secondes et plus d'un gigaoctet (MC18-R-1) ; bornée : quelques centaines de ms au plus
+    // (le balayage du texte reste linéaire, seule l'analyse XML est bornée ; revue MC58-COORD-2).
     expect(ms).toBeLessThan(1500);
   });
 });
