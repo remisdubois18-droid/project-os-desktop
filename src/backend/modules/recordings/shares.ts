@@ -717,6 +717,8 @@ export class RecordingShareService {
     const t = await this.team();
     // Lecture de premier niveau non captée : les lignes `published` des publications refusées au point sont retirées.
     if (!this.replayed) await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+    // Espace fermé pendant le balayage (la main a été rendue) : refus propre, jamais une erreur interne (MC44-M-2).
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé pendant la lecture des partages.');
     const rows = this.s.db
       .all<ShareRow>('SELECT * FROM recording_shares ORDER BY created_at DESC, id DESC')
       .filter((r) => (!p.projectId || r.project_id === p.projectId) && (!p.recordingId || r.recording_id === p.recordingId));
@@ -731,7 +733,9 @@ export class RecordingShareService {
         const rec = this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM recordings WHERE id = ?', r.recording_id);
         if (rec) meetingDate = await this.call('meetings.get', { meetingId: rec.meeting_id }).then((m) => m.date, () => null);
       }
-      out.push(this.toShare(r, { masked, canManage: t.canManage, meetingDate }));
+      const shown = this.toShare(r, { masked, canManage: t.canManage, meetingDate });
+      // Publication locale refusée par le point : montrée comme telle, jamais « active », sans action (MC44-M-4 (b)).
+      out.push(r.state === 'active' && isRefusedAtPoint(this.s, r.id) ? { ...shown, state: 'refused_at_point', actions: { stop: false, stopAsManager: false, purge: false, purgeAsManager: false } } : shown);
     }
     return out;
   }
@@ -930,14 +934,35 @@ const sweepReads = new WeakMap<WorkspaceSession, number>();
  * de la session (premier appel `recordingShares.*`) et au début de `recordingShares.list` (lecture des écrans), jamais à
  * chaque changement de l'espace (K n'expose pas de signal de fin de cycle). Rend le nombre de lignes retirées.
  */
-export async function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
+export function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
+  // Un seul balayage à la fois par session (MC44-M-1 (b)) : un appel qui arrive pendant un balayage attend le même.
+  const running = sweepsInFlight.get(s);
+  if (running) return running;
+  const sweep = runSweep(s, call).finally(() => sweepsInFlight.delete(s));
+  sweepsInFlight.set(s, sweep);
+  return sweep;
+}
+
+const sweepsInFlight = new WeakMap<WorkspaceSession, Promise<number>>();
+
+/** Partages dont la publication locale a été refusée par le point, connus de la session (MC44-M-4 (b)). */
+const refusedShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Vrai si la publication locale de ce partage a été refusée par le point (lu par le dernier balayage). */
+export function isRefusedAtPoint(s: WorkspaceSession, shareId: string): boolean {
+  return refusedShares.get(s)?.has(shareId) ?? false;
+}
+
+async function runSweep(s: WorkspaceSession, call: Call): Promise<number> {
   if (s.isClosed) return 0;
   let settled = settledShares.get(s);
   if (!settled) settledShares.set(s, (settled = new Set()));
+  let refusedHere = refusedShares.get(s);
+  if (!refusedHere) refusedShares.set(s, (refusedHere = new Set()));
+  // Partages actifs d'un enregistrement de ce poste (seuls à avoir pu être publiés ici), ligne `published` présente ou
+  // déjà retirée (pour les montrer refusés dans une session suivante, MC44-M-4 (b)).
   const rows = s.db
-    .all<{ share_id: string }>(
-      "SELECT c.share_id FROM recording_share_contents c JOIN recording_shares r ON r.id = c.share_id WHERE c.direction = 'published' AND r.state = 'active'",
-    )
+    .all<{ share_id: string }>("SELECT r.id AS share_id FROM recording_shares r JOIN recordings g ON g.id = r.recording_id WHERE r.state = 'active'")
     .filter((r) => !settled.has(r.share_id));
   sweepReads.set(s, rows.length);
   let removed = 0;
@@ -955,6 +980,7 @@ export async function sweepRefusedPublished(s: WorkspaceSession, call: Call): Pr
     if (state === 'applied' || state === 'unknown') settled.add(r.share_id);
     if (state !== 'refused' || s.isClosed) continue;
     removed += s.outsideOperation(() => s.tx(() => s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.share_id).changes));
+    refusedHere.add(r.share_id);
     settled.add(r.share_id);
   }
   return removed;
