@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import fs, { chmodSync, chownSync, existsSync, lchownSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fsError, WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { fsError, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -275,7 +275,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(fsError(err('ENOENT'), 'Écriture')).toMatchObject({ code: 'NOT_FOUND' });
     expect(fsError(err('EIO'), 'Écriture')).toMatchObject({ code: 'INTERNAL', message: 'Écriture : erreur du système de fichiers (EIO).' });
     // MC53-L-4 : refus du système expliqué, sans code brut.
-    for (const c of ['EACCES', 'EPERM']) expect(fsError(err(c), 'Lecture')).toMatchObject({ code: 'VALIDATION', message: 'Lecture : accès refusé par le système (droits d’un dossier du chemin).' });
+    expect(fsError(err('EACCES'), 'Lecture')).toMatchObject({ code: 'VALIDATION', message: 'Lecture : accès refusé par le système (droits d’un dossier du chemin).' });
+    // MC54-L-5 : `EPERM`/`EBUSY` (fichier ouvert ailleurs, sous Windows) et `EROFS` expliqués.
+    for (const c of ['EPERM', 'EBUSY']) expect(fsError(err(c), 'Dépôt')).toMatchObject({ code: 'VALIDATION', message: 'Dépôt : opération refusée par le système (fichier ou dossier peut-être ouvert par un autre programme, ou droits insuffisants).' });
+    expect(fsError(err('EROFS'), 'Dépôt')).toMatchObject({ code: 'VALIDATION', message: 'Dépôt : système de fichiers en lecture seule.' });
     expect(fsError(err('ENAMETOOLONG'), 'Lecture')).toMatchObject({ code: 'VALIDATION', message: 'Lecture : nom ou chemin trop long pour le système.' });
   });
 
@@ -1037,6 +1040,9 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     await expect(s.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/nom de lien illisible/) });
     await expect(s.materialize(ref, 'files/x.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/nom de lien illisible/) });
     expect(existsSync(join(ws, 'files', 'x.txt'))).toBe(false);
+    // MC54-K-2 : cible hors UTF-8 au **deuxième** lien d'une chaîne.
+    symlinkSync('lien-latin1', join(env.root, 'lien-chaine'), 'dir');
+    expect(() => new WorkspaceContentStore(join(env.root, 'lien-chaine')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-latin1" : nom de lien illisible/) }));
   });
 
   it.skipIf(process.platform === 'win32')('MC53-K-2, L-3 : marche exacte contre `realpathSync.native` (`..` physique après un lien) ; garde M5 effective ; 40 liens admis, 41 refusés', async () => {
@@ -1094,22 +1100,40 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(() => new WorkspaceContentStore(join(chain, 'l40')).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' }));
   });
 
-  // MC53-L-3 : hors root, le propriétaire de **chaque** lien est contrôlé : `/proc/self` (lien de root) admis, puis
-  // `/proc/<pid>/root` (lien du compte courant) vu « d’un autre compte » par la marche (`getuid` simulé pour son premier
-  // appel seulement : les dossiers restent comparés au vrai compte).
-  it.skipIf(asRoot || process.platform !== 'linux' || !existsSync('/proc/self/root'))('MC53-L-3 (hors root) : lien du compte courant derrière un lien de root, vu d’un autre compte : refus', async () => {
+  // MC53-L-3, MC54-L-3 : hors root, le propriétaire de **chaque** lien est contrôlé : `/proc/self` (lien de root) admis,
+  // puis `/proc/<pid>/root` (lien du compte courant) refusé quand la marche admet un autre compte (`uid` passé en
+  // paramètre : les dossiers restent comparés au compte du processus). Sauté si `/proc/self` n'appartient pas à root
+  // (espace de noms utilisateur) et en root (les liens de root sont toujours admis).
+  const procSelfIsRootLink = (() => {
+    try {
+      const l = lstatSync('/proc/self');
+      return process.platform === 'linux' && l.isSymbolicLink() && l.uid === 0;
+    } catch {
+      return false;
+    }
+  })();
+  it.skipIf(asRoot || !procSelfIsRootLink)('MC53-L-3, MC54-L-3 (hors root) : lien du compte courant derrière un lien de root, vu d’un autre compte : refus', async () => {
     const { ws, src, store } = setup();
     const file = join(src, 'a.txt');
     writeFileSync(file, 'a');
     const ref = await store.stage(file);
-    const viaProc = new WorkspaceContentStore(`/proc/self/root${ws}`);
-    expect(viaProc.has(ref)).toBe(true);
-    const uid = vi.spyOn(process, 'getuid').mockReturnValueOnce(process.getuid!() + 1);
-    try {
-      expect(() => viaProc.has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/\/root" d’un autre compte dans le chemin de l’espace : accès refusé/) }));
-    } finally {
-      uid.mockRestore();
-    }
+    const viaProc = `/proc/self/root${ws}/files/.contents`;
+    const me = process.getuid!();
+    expect(requireTrustedAncestry(viaProc, 'read', me)?.stoppedAt).toBe(null);
+    expect(new WorkspaceContentStore(`/proc/self/root${ws}`).has(ref)).toBe(true);
+    expect(() => requireTrustedAncestry(viaProc, 'read', me + 1)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/\/root" d’un autre compte dans le chemin de l’espace : accès refusé/) }));
+  });
+
+  // MC54-L-3 (root) : le paramètre `uid` de la marche désigne bien le compte dont les liens sont admis.
+  it.skipIf(!asRoot)('MC54-L-3 (root) : lien de l’uid 4321 admis par une marche pour 4321, refusé par défaut', () => {
+    const { ws } = setup();
+    mkdirSync(join(ws, 'files', '.contents'), { recursive: true });
+    const link = join(env.root, 'lien-4321');
+    symlinkSync(ws, link, 'dir');
+    lchownSync(link, 4321, 4321);
+    const path = join(link, 'files', '.contents');
+    expect(requireTrustedAncestry(path, 'read', 4321)?.stoppedAt).toBe(null);
+    expect(() => requireTrustedAncestry(path, 'read')).toThrow(expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/lien-4321" d’un autre compte/) }));
   });
 
   it('MC53-K-4 : composant de plus de 255 octets : `PosError`, jamais une erreur Node brute', async () => {
@@ -1132,5 +1156,110 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       const caught = await op().then(() => null, (e: unknown) => e);
       expect(isPos(caught), n).toBe(true);
     }
+  });
+
+  // MC54-L-1 : les gardes comparent l'identité des dossiers, jamais des chaînes : un `realpathSync.native` qui rend les
+  // noms du disque (casse d'un volume insensible à la casse, forme NFD de HFS+, comme sous macOS) ne fait rien refuser.
+  it.skipIf(process.platform === 'win32')('MC54-L-1 : noms du disque différents des noms donnés (macOS simulé) : dépôt et écriture admis', async () => {
+    const { ws, src, store } = setup();
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const realNative = fs.realpathSync.native.bind(fs.realpathSync);
+    const disk = (p: string) => p.replace('/espace', '/ESPACE').normalize('NFD');
+    const hook = vi.spyOn(fs.realpathSync, 'native').mockImplementation(((p: fs.PathLike, o?: unknown) => disk(String(realNative(p, o as BufferEncoding)))) as typeof fs.realpathSync.native);
+    try {
+      const ref = await store.stage(file);
+      await store.materialize(ref, 'files/Réunions/compte rendu.txt');
+      await store.materialize(ref, 'files/a.txt');
+      expect(store.has(ref)).toBe(true);
+    } finally {
+      hook.mockRestore();
+    }
+    expect(readFileSync(join(ws, 'files', 'Réunions', 'compte rendu.txt'), 'utf8')).toBe('a');
+  });
+
+  it('MC54-L-1 : magasin remplacé par un autre **vrai** dossier pendant la copie (même chemin) : identité changée, refus', async () => {
+    const { ws, src, store } = setup();
+    const outside = join(env.root, 'dehors');
+    mkdirSync(outside, { mode: 0o755 });
+    writeFileSync(join(src, 'a.txt'), 'a');
+    await store.stage(join(src, 'a.txt'));
+    const big = join(src, 'gros.bin');
+    writeFileSync(big, Buffer.alloc(16 * 1024 * 1024, 4));
+    const dir = join(ws, 'files', '.contents');
+    let swapped = false;
+    let done = false;
+    const pending = store.stage(big).finally(() => {
+      done = true;
+    });
+    while (!done && !swapped) {
+      if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
+        renameSync(dir, join(outside, 'magasin-deplace'));
+        mkdirSync(dir, { mode: 0o700 });
+        swapped = true;
+      }
+      await new Promise((r) => setImmediate(r));
+    }
+    expect(swapped).toBe(true);
+    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  // MC54-K-1 = MC54-L-2 : marche arrêtée à `files/` alors que l'espace existe : jamais de lecture par le chemin donné.
+  // Course : espace de l'utilisateur en 1777 sans `files/` ; le `files/` d'un autre compte (uid 4321, contenu substitué)
+  // y apparaît et disparaît par renommages (processus root : le dossier d'essai, privé, est fermé à l'uid 4321).
+  it.skipIf(!asRoot)('MC54-K-1, L-2 (root) : `files/` d’un autre compte basculé dans un espace 1777 : 0 lecture admise', async () => {
+    setup();
+    const host = join(env.root, 'espace-ouvert');
+    mkdirSync(host);
+    chmodSync(host, 0o1777);
+    const fake = join(host, '.piege');
+    const body = 'FAUX-contenu-files';
+    const ref = { sha256: sha(body), size: body.length, fileName: 'a.txt' };
+    mkdirSync(join(fake, '.contents'), { recursive: true, mode: 0o755 });
+    writeFileSync(join(fake, '.contents', ref.sha256), body);
+    for (const p of [fake, join(fake, '.contents'), join(fake, '.contents', ref.sha256)]) chownSync(p, 4321, 4321);
+    const flip = spawn(process.execPath, ['-e', `const fs=require('node:fs');const a=${JSON.stringify(fake)},b=${JSON.stringify(join(host, 'files'))};const end=Date.now()+20000;process.stdout.write('go');while(Date.now()<end){try{fs.renameSync(a,b);fs.renameSync(b,a);}catch{}}`], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let admitted = 0;
+    let refused = 0;
+    let absent = 0;
+    const count = (op: () => unknown) => {
+      try {
+        if (op() !== false) admitted += 1;
+        else absent += 1;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'NOT_FOUND') absent += 1;
+        else refused += 1;
+      }
+    };
+    const store = new WorkspaceContentStore(host);
+    try {
+      await new Promise<void>((r) => flip.stdout!.once('data', () => r()));
+      for (let i = 0; i < 2000; i += 1) {
+        count(() => store.pathOf(ref));
+        count(() => store.has(ref));
+      }
+    } finally {
+      flip.kill();
+    }
+    expect(admitted).toBe(0);
+    expect(refused).toBeGreaterThan(0);
+    expect(absent).toBeGreaterThan(0);
+  });
+
+  it.skipIf(process.platform === 'win32')('MC54-L-5 : fichier ordinaire à la place du dossier de l’espace : dit tel quel', async () => {
+    const { src } = setup();
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
+    const asFile = join(env.root, 'espace-fichier-ordinaire');
+    writeFileSync(asFile, 'pas un dossier');
+    const s = new WorkspaceContentStore(asFile);
+    const NOT_DIR = 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.';
+    expect(s.has(ref)).toBe(false);
+    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: NOT_DIR }));
+    await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
+    await expect(s.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
+    expect(readFileSync(asFile, 'utf8')).toBe('pas un dossier');
   });
 });
