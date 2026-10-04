@@ -5397,3 +5397,135 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-03T23:16Z — LIV-20261003-2320-K reçu (lu à 23:16Z ; MC42 : `edaa71d` intégré dans `8cab0fa`, revue levée ; relance MC42-S-3 (certificat non reconnu au déménagement), MC42-K-2 facultatif ; assemblage fusionné)
+
+### 2026-10-03T23:28Z — Compte rendu MC42 (LIV-20261003-2320-K) : MC42-S-3, MC42-K-2 ; mutations 2/2
+
+**UC** : UC-42. Assemblage `8cab0fa` fusionné.
+
+**Fait** :
+- **MC42-S-3** (choix réversible de la coordination, R-42 ; principe de MC38-P-4) : au **déménagement du point**
+  (`sync.movePoint`, lecture de l'identité `identityAt`), un certificat non reconnu (codes de `UNTRUSTED_CERT_CODES`)
+  reçoit `untrustedCertificateMessage(code)` (`UNSUPPORTED`), le même message qu'à la configuration et à la jonction,
+  au lieu de « La nouvelle adresse ne répond pas comme un point de synchronisation Project OS… ». Rien n'est changé.
+  Test sur un point HTTPS autosigné réel (`sync-epinglage`) : déménagement sans empreinte → « Certificat du point non
+  reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) … Empreinte du certificat du point », adresse inchangée, aucune requête au
+  point. Extraits attendus par P inchangés.
+- **MC42-K-2** (facultatif, fait) : « Essayer la connexion » d'un poste configuré : message attendu **entier**
+  (`PIN_MISMATCH_MESSAGE`, fin « configurez de nouveau l’adresse » comprise) ; tue K42-M3 de la revue.
+- MC42-K-3 : information lue.
+
+**Vérifié** :
+- `tests/e2e/sync-move-leave.spec.ts` et `tests/e2e/team-setup.spec.ts` joués avant la poussée (23:17:24Z → 23:17:56Z) :
+  **2 réussis**.
+- `sync-epinglage.test.ts` : 5 tests réussis (23:17Z).
+- Mutations (`mut-mc42.py`, worktree jetable de `442966c`, TMPDIR privé, 23:18:06Z → 23:18:28Z) : **2/2 détectées**.
+- `check-overlaps --chantier K` (23:18:33Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `442966c`, environnement redirigé (23:18:41Z → 23:28:48Z) : **exit 0** ; vitest 251 fichiers
+  réussis, 1 ignoré ; 2676 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `tests/integration/sync-epinglage.test.ts`, cette fiche.
+
+Script des mutations MC42 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC42 (certificat non reconnu au déménagement, message entier du poste configuré). Usage :
+TMPDIR=<dossier privé> python3 mut-mc42.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+MUTS = [
+  ('MC42-S-3 certificat non reconnu au déménagement : « ne répond pas »', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;",
+   "      return null;", [T_EP]),
+  ('MC42-K-2 essai de connexion : fin de jonction (K42-M3)', SVC,
+   "      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };",
+   "      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_JOIN_MESSAGE, protocol: null, clockOffsetMs: null };", [T_EP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```

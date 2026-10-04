@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, sweepReadsOf } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -628,6 +628,25 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(after.future.since).not.toBe(t1);
   }, 60_000);
 
+  it('MC42-M-1 : une publication dont l’issue est définitive (ici : aucune opération locale, `unknown`) n’est plus relue', async () => {
+    const { a, recording } = await ready();
+    const { rec } = await recording();
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    // Les balayages déclenchés par les changements lisent chaque publication une fois…
+    await settled();
+    await settled();
+    // … puis plus aucune : le balayage suivant ne relit rien.
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(0);
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await settled();
+    await settled();
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(0);
+    expect(a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE direction = 'published'")!.n).toBe(3);
+  }, 60_000);
+
   it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
     const { a, db, account, recording } = await ready();
     const { rec } = await recording();
@@ -821,5 +840,29 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     await b.call('sync.syncNow');
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.setAuthorization' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('applied');
     expect((await since(p)).active).toBe(true);
+
+    // 7. MC42-M-2, côté origine : Lou retire tout sur B, envoyé ; Camille, hors ligne sur A, règle plus tard en gardant
+    // « à venir » et en activant « anciens » : refusé au point. Sur A, l'aperçu n'est plus autorisé et un partage fait
+    // avec la référence refusée est refusé à l'origine.
+    await a.call('sync.syncNow');
+    now = new Date(Date.now() + 40_000);
+    const { rec: third } = await recording();
+    now = new Date(Date.now() + 41_000);
+    await authorize(b, false, false);
+    await b.call('sync.syncNow');
+    now = new Date(Date.now() + 42_000);
+    await authorize(a, true, true);
+    const refusedRef = a.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
+    const beforeRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    expect(beforeRefusal.allowed).toBe(true);
+    await a.call('sync.syncNow');
+    expect((await a.call('sync.operationState', { createdId: refusedRef })).state).toBe('refused');
+    const afterRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    expect(afterRefusal.allowed).toBe(false);
+    const withRefused = { ...(await (async () => ({
+      recordingId: third.id, projectId, kind: 'transcript' as const, version: afterRefusal.version!, sizeBytes: afterRefusal.sizeBytes!, contentSha256: afterRefusal.contentSha256!,
+      coveringScope: beforeRefusal.coveringScope!, authorizationRef: refusedRef, authorAccountId: owner!.id, retention,
+    }))()) };
+    expect(await cause(a.call('recordingShares.publish', withRefused))).toMatch(/^FORBIDDEN/);
   }, 120_000);
 });

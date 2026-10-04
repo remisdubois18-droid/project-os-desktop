@@ -1745,6 +1745,9 @@ export class SyncService {
     } catch (e) {
       // Empreinte différente (O-3) : dit tel quel, jamais « ne répond pas ».
       if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
+      // Certificat non reconnu (revue MC42-S-3, choix R-42 ; principe de MC38-P-4) : même message qu'à la configuration
+      // et à la jonction, jamais « ne répond pas comme un point ».
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));
       return null;
     }
   }
