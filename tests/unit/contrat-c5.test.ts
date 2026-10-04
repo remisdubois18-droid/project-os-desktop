@@ -17,6 +17,7 @@ import {
   isFileRef,
   isSafeFileRefName,
   localPathKeys,
+  withoutInvisibleChars,
   matchesMethodPattern,
   type FileRef,
 } from '../../src/core/contracts/capture';
@@ -90,6 +91,31 @@ describe('C5 : référence de fichier capturable', () => {
     for (const n of ['a\u00adb.txt', 'a\u034fb', 'a\u180eb', 'a\u2060b', 'a\u206ab', 'a\u3164b', 'a\u{1d173}b', 'a\u{e0041}b'])
       expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
     for (const n of ['\u2764\ufe0f.txt', 'Réunion\u{1f44d}.pdf', 'ſoir.txt', 'ＡＢＣ.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(true);
+  });
+
+  it('nom affiché (revue MC49-C-3) : sélecteur de variante seulement après un pictogramme, un idéogramme ou une lettre mongole', () => {
+    // Admis : un seul sélecteur, juste après sa base (emoji, idéogramme et variante idéographique, lettre mongole).
+    for (const n of ['\u2764\ufe0f.txt', '\u2764\ufe0e.txt', '\u845b\u{e0100}.pdf', '\u8fbb\ufe00.txt', '\u1820\u180b.txt', '\u1820\u180f.txt'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(true);
+    // Refusés : sélecteur isolé, en tête, après une lettre latine, doublé, ou après un chiffre (pas de base visible).
+    for (const n of ['facture\ufe0f.pdf', '\ufe0ffacture.pdf', 'a\ufe0f\ufe0f\ufe0f\ufe0fb.txt', 'facture\u{e0100}.pdf', 'docs\ufe0f', '\u2764\ufe0f\ufe0f.txt', '1\ufe0f.txt', 'a\u180bb.txt'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    // Jointures refusées, emoji composés compris (revue MC49-C-11, choix réversible).
+    for (const n of ['\u{1f468}\u200d\u{1f469}.png', 'mi\u200cxi.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+  });
+
+  it('withoutInvisibleChars (revue MC49-C-2) : seule source du nettoyage d\u2019un nom affiché', () => {
+    expect(withoutInvisibleChars('coo\u00adpération.pdf')).toBe('coopération.pdf');
+    expect(withoutInvisibleChars('a\u034fb\u2060c\u{e0041}.txt')).toBe('abc.txt');
+    expect(withoutInvisibleChars('fac\u202eture\u200b.pdf')).toBe('facture.pdf');
+    expect(withoutInvisibleChars('facture\ufe0f.pdf')).toBe('facture.pdf');
+    expect(withoutInvisibleChars('\u2764\ufe0f\ufe0f.txt')).toBe('\u2764\ufe0f.txt');
+    expect(withoutInvisibleChars('\u{1f468}\u200d\u{1f469}.png')).toBe('\u{1f468}\u{1f469}.png');
+    // Les caractères visibles interdits sous Windows restent : portableFileName les remplace ensuite.
+    expect(withoutInvisibleChars('a<b>:c.txt')).toBe('a<b>:c.txt');
+    // Tout nom nettoyé, puis rendu portable, passe le contrat ; tout nom admis est inchangé par le nettoyage.
+    for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
+      expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
   });
 
   it('fileRefsOf : premier niveau seulement, références et listes, valeurs non conformes écartées', () => {
@@ -227,6 +253,11 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
     for (const n of ['brouillon~v2', 'a~b', '~1', 'abcdefgh~1', 'PROGRA~12', 'note~1.texte', 'recordingſ']) expect(isReservedFilesEntry(n), JSON.stringify(n)).toBe(false);
     expect(resolvedFilesSegment('recordingſ')).toBe(resolvedFilesSegment('RECORDINGS'));
     expect(resolvedFilesSegment('Rec\u200bordings. ')).toBe('recordings');
+    // Repli de casse par les majuscules (revue MC49-C-4) : `ı` vaut `i`, `ẞ` et `ß` valent `ss`.
+    expect(resolvedFilesSegment('recordıngs')).toBe('recordings');
+    expect(resolvedFilesSegment('ẞ')).toBe('ss');
+    expect(resolvedFilesSegment('ß')).toBe('ss');
+    expect(resolvedFilesSegment('ｒｅｃｏｒｄｉｎｇｓ\ufe0f')).toBe('recordings');
     for (const n of ['CONTEN~1', 'RECORD~1', 'CO1A2B~1', 'NOTE~12.TXT', 'a~123456']) expect(isShortNameAlias(n), n).toBe(true);
     for (const n of ['note.txt', 'brouillon~v2.txt', '~1', 'abcdefgh~1', 'abcdef~123', 'a~1.toolong', 'a~1.b.c']) expect(isShortNameAlias(n), n).toBe(false);
     for (const p of [
@@ -330,6 +361,21 @@ function declarationIssues(modules: readonly BackendModule[], columns: Map<strin
   }
   return issues;
 }
+
+describe('C5 : resolvedFilesSegment idempotente (revues MC49-C-4 et C-8)', () => {
+  it('pour chaque point de code, seul ou entre deux lettres, une seconde résolution ne change rien', () => {
+    const faults: string[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      for (const s of [String.fromCodePoint(cp), `a${String.fromCodePoint(cp)}b`]) {
+        const once = resolvedFilesSegment(s);
+        if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()}`);
+      }
+      if (faults.length > 20) break;
+    }
+    expect(faults).toEqual([]);
+  }, 60_000);
+});
 
 describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', () => {
   it('aucune déclaration fautive dans l’assemblage', () => {
