@@ -907,44 +907,14 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
 }
 
 /**
- * Surveille les changements de l'espace (toute réception peut s'accompagner du refus d'une publication locale) et retire
- * ensuite, hors de l'opération, les lignes `published` des publications refusées (MC41-M-1). Installée avec le service
- * du partage de la session (appel par le dispatcher de la même application). **Regroupée** (MC42-M-1 (b), choix
- * réversible) : un seul balayage en cours ; des changements survenus pendant ce balayage en demandent un seul autre.
- */
-export function watchRefusedPublished(s: WorkspaceSession, call: Call): () => void {
-  let running = false;
-  let again = false;
-  const run = async (): Promise<void> => {
-    if (running) {
-      again = true;
-      return;
-    }
-    running = true;
-    try {
-      do {
-        again = false;
-        await sweepRefusedPublished(s, call).catch(() => 0);
-      } while (again && !s.isClosed);
-    } finally {
-      running = false;
-    }
-  };
-  return s.onChange(() => {
-    if (running) {
-      again = true;
-      return;
-    }
-    setImmediate(() => void run());
-  });
-}
-
-/**
  * Partages dont l'issue de la publication est **définitive** pour ce poste (MC42-M-1 (a), choix réversible) : `applied`
  * (acceptée au point), `refused` (ligne déjà retirée) ou `unknown` (aucune opération locale ne l'a créée : jamais
  * refusée ici). Mémoire propre à la session : ils ne sont plus relus.
  */
 const settledShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Lectures `sync.operationState` entre deux retours à la boucle (MC43-M-1, choix réversible). */
+export const SWEEP_YIELD_EVERY = 20;
 
 /** Partages relus par le dernier balayage (mesure, MC42-M-1). */
 export function sweepReadsOf(s: WorkspaceSession): number {
@@ -956,7 +926,9 @@ const sweepReads = new WeakMap<WorkspaceSession, number>();
  * Lignes `published` des partages dont la publication locale a été **refusée par le point** (MC36-M-2, MC41-M-1 ; lecture
  * de K par identifiant créé, choix MC38-M-2) : retirées hors rejeu, comme celles des partages non actifs (§9.1 point 4).
  * La lecture `sync.operationState` est faite hors de toute opération, et seulement pour les publications dont l'issue
- * n'est pas encore définitive (MC42-M-1 (a)). Rend le nombre de lignes retirées.
+ * n'est pas encore définitive (MC42-M-1 (a)). **Faite sur appel** (MC43-M-1 (1)) : à la création du service du partage
+ * de la session (premier appel `recordingShares.*`) et au début de `recordingShares.list` (lecture des écrans), jamais à
+ * chaque changement de l'espace (K n'expose pas de signal de fin de cycle). Rend le nombre de lignes retirées.
  */
 export async function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
   if (s.isClosed) return 0;
@@ -969,7 +941,11 @@ export async function sweepRefusedPublished(s: WorkspaceSession, call: Call): Pr
     .filter((r) => !settled.has(r.share_id));
   sweepReads.set(s, rows.length);
   let removed = 0;
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
+    // Rendre la main à la boucle toutes les `SWEEP_YIELD_EVERY` lectures (MC43-M-1 (2)) : le balayage ne gèle pas
+    // l'interface (backend dans le processus principal).
+    if (i > 0 && i % SWEEP_YIELD_EVERY === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    if (s.isClosed) break;
     let state: string = 'unread';
     try {
       state = (await s.outsideOperation(() => call('sync.operationState', { createdId: r.share_id }))).state;

@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, sweepReadsOf } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_YIELD_EVERY, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -633,18 +633,58 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     const { rec } = await recording();
     await a.call('recordingShares.publish', await prepared(a, rec.id));
     await a.call('recordingShares.publish', await prepared(a, rec.id));
-    // Les balayages déclenchés par les changements lisent chaque publication une fois…
+    // Retrait sur appel seulement (MC43-M-1) : aucun balayage aux changements ; le premier `list` lit chaque publication…
     await settled();
-    await settled();
-    // … puis plus aucune : le balayage suivant ne relit rien.
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(2);
+    // … le suivant n'en relit aucune.
     await a.call('recordingShares.list');
     expect(sweepReadsOf(a.requireSession())).toBe(0);
     await a.call('recordingShares.publish', await prepared(a, rec.id));
-    await settled();
-    await settled();
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(1);
     await a.call('recordingShares.list');
     expect(sweepReadsOf(a.requireSession())).toBe(0);
     expect(a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE direction = 'published'")!.n).toBe(3);
+  }, 60_000);
+
+  it('MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures', async () => {
+    const { a, db, projectId } = await ready();
+    const s = a.requireSession();
+    const t = new Date().toISOString();
+    const states: Record<string, string> = { s_int: 'interrupted', s_loc: 'local', s_pen: 'pending', s_err: 'throw', s_app: 'applied', s_unk: 'unknown', s_ref: 'refused' };
+    for (const id of Object.keys(states)) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'r', 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
+    }
+    const reads: string[] = [];
+    const fake = (async (_m: string, p: { createdId: string }) => {
+      reads.push(p.createdId);
+      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
+      return { id: p.createdId, state: states[p.createdId] ?? 'unknown', refusal: null };
+    }) as never;
+    expect(await sweepRefusedPublished(s, fake)).toBe(1);
+    expect(reads.sort()).toEqual(Object.keys(states).sort());
+    expect(db.get('SELECT 1 AS x FROM recording_share_contents WHERE share_id = ?', 's_ref')).toBeUndefined();
+    reads.length = 0;
+    await sweepRefusedPublished(s, fake);
+    expect(reads.sort()).toEqual(['s_err', 's_int', 's_loc', 's_pen']);
+    // Rendre la main : avec plus de `SWEEP_YIELD_EVERY` lectures, une tâche de la boucle passe pendant le balayage.
+    for (let i = 0; i < SWEEP_YIELD_EVERY + 5; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'r', 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", `p${i}`, projectId, 'a'.repeat(64));
+      states[`p${i}`] = 'pending';
+    }
+    let ticked = false;
+    setImmediate(() => (ticked = true));
+    const sync = (async (m: string, p: { createdId: string }) => {
+      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
+      return { id: p.createdId, state: states[p.createdId], refusal: null };
+    }) as never;
+    const sweeping = sweepRefusedPublished(s, sync);
+    expect(ticked).toBe(false);
+    await sweeping;
+    expect(ticked).toBe(true);
   }, 60_000);
 
   it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
@@ -779,6 +819,8 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
       expect(tablesWith(x, TEXT), `${who} après la purge (texte)`).toEqual([]);
       expect(tablesWith(x, TITLE).filter((t) => t !== 'items' && t !== 'events'), `${who} après la purge (titre, MC40-M-2)`).toEqual([]);
     }
+    // Retrait sur appel (MC43-M-1) : la lecture des partages par l'écran le fait.
+    await a.call('recordingShares.list');
     expect(tablesWith(a, TEXT), 'A après la purge (texte)').toEqual(['recording_transcripts']);
     expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
