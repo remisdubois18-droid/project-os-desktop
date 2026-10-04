@@ -42,6 +42,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { findType } from '../../../core/domain/method-model';
 import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
+import { OPERATION_STATE_BATCH_MAX } from '../../../core/contracts/api/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 
 type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
@@ -623,10 +624,23 @@ export class RecordingShareService {
   private async changeState(
     shareId: string,
     to: SharedContentState,
-    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean },
+    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean },
   ): Promise<RecordingShare> {
     const t = await this.requireTeam();
+    // Balayage attendu **avant** de lire le partage (MC46-M-1) : la ligne lue ensuite n'est jamais périmée par une autre
+    // opération faite pendant le balayage (deux arrêts simultanés : le second est refusé).
+    if (opts.notIfRefused && !this.replayed) {
+      await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+      if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé.');
+    }
     const r = this.share(shareId);
+    // Partage dont la publication locale est connue refusée par le point (MC45-M-4, choix réversible) : arrêt et purge
+    // refusés à l'origine, comme l'affichage (`refused_at_point`). Issue illisible au dernier balayage (MC46-M-4, état
+    // prudent, choix réversible) : refusés aussi, pour ne jamais perdre l'information « refusé ».
+    if (opts.notIfRefused && !this.replayed && r.state === 'active') {
+      if (isRefusedAtPoint(this.s, r.id)) throw shareRefusal('not_active', 'CONFLICT', 'La publication de ce partage a été refusée par le point : il n’existe que sur ce poste.');
+      if (isUnreadHere(this.s, r.id)) throw shareRefusal('not_active', 'CONFLICT', 'L’issue de la publication de ce partage n’a pas pu être lue : réessayez plus tard.');
+    }
     if (opts.author && r.author_account_id !== this.s.actor.id) throw shareRefusal('not_author');
     // « File seulement » contrôlé avant l'échéance : tout appel direct est refusé `queue_only` (MC34-M-9).
     let element: string | null = null;
@@ -664,19 +678,19 @@ export class RecordingShareService {
   }
 
   stop(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, author: true });
+    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, author: true, notIfRefused: true });
   }
 
   stopAsManager(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE });
+    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, notIfRefused: true });
   }
 
   purge(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true });
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true });
   }
 
   purgeAsManager(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE });
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, notIfRefused: true });
   }
 
   flagConsentWithdrawn(p: { shareId: string }): Promise<RecordingShare> {
@@ -917,8 +931,8 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
  */
 const settledShares = new WeakMap<WorkspaceSession, Set<string>>();
 
-/** Lectures `sync.operationState` entre deux retours à la boucle (MC43-M-1, choix réversible). */
-export const SWEEP_YIELD_EVERY = 20;
+/** Identifiants par lecture groupée `sync.operationStates` ; la main est rendue entre deux lots (MC45-M-1). */
+export const SWEEP_BATCH = OPERATION_STATE_BATCH_MAX;
 
 /** Partages relus par le dernier balayage (mesure, MC42-M-1). */
 export function sweepReadsOf(s: WorkspaceSession): number {
@@ -927,12 +941,13 @@ export function sweepReadsOf(s: WorkspaceSession): number {
 const sweepReads = new WeakMap<WorkspaceSession, number>();
 
 /**
- * Lignes `published` des partages dont la publication locale a été **refusée par le point** (MC36-M-2, MC41-M-1 ; lecture
- * de K par identifiant créé, choix MC38-M-2) : retirées hors rejeu, comme celles des partages non actifs (§9.1 point 4).
- * La lecture `sync.operationState` est faite hors de toute opération, et seulement pour les publications dont l'issue
- * n'est pas encore définitive (MC42-M-1 (a)). **Faite sur appel** (MC43-M-1 (1)) : à la création du service du partage
- * de la session (premier appel `recordingShares.*`) et au début de `recordingShares.list` (lecture des écrans), jamais à
- * chaque changement de l'espace (K n'expose pas de signal de fin de cycle). Rend le nombre de lignes retirées.
+ * Lignes `published` des partages dont la publication locale a été **refusée par le point** (MC36-M-2, MC41-M-1) :
+ * retirées hors rejeu, comme celles des partages non actifs (§9.1 point 4). États lus par la lecture groupée de K
+ * `sync.operationStates({ createdIds })` (MC45-M-1), par lots de 1 000 au plus, main rendue entre les lots, hors de toute
+ * opération, et seulement pour les publications dont l'issue n'est pas encore définitive (MC42-M-1 (a)). Un seul balayage
+ * à la fois par session (promesse partagée, MC44-M-1). **Fait sur appel** (MC43-M-1 (1)) : à la création du service du
+ * partage de la session, au début de `recordingShares.list`, et avant l'arrêt ou la purge d'un partage (MC45-M-4) ;
+ * jamais à chaque changement de l'espace. Rend le nombre de lignes retirées.
  */
 export function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
   // Un seul balayage à la fois par session (MC44-M-1 (b)) : un appel qui arrive pendant un balayage attend le même.
@@ -948,6 +963,14 @@ const sweepsInFlight = new WeakMap<WorkspaceSession, Promise<number>>();
 /** Partages dont la publication locale a été refusée par le point, connus de la session (MC44-M-4 (b)). */
 const refusedShares = new WeakMap<WorkspaceSession, Set<string>>();
 
+/** Partages dont l'issue n'a pas pu être lue au dernier balayage (MC46-M-4). */
+const unreadShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Vrai si l'issue de la publication de ce partage n'a pas pu être lue au dernier balayage (MC46-M-4). */
+export function isUnreadHere(s: WorkspaceSession, shareId: string): boolean {
+  return unreadShares.get(s)?.has(shareId) ?? false;
+}
+
 /** Vrai si la publication locale de ce partage a été refusée par le point (lu par le dernier balayage). */
 export function isRefusedAtPoint(s: WorkspaceSession, shareId: string): boolean {
   return refusedShares.get(s)?.has(shareId) ?? false;
@@ -959,29 +982,39 @@ async function runSweep(s: WorkspaceSession, call: Call): Promise<number> {
   if (!settled) settledShares.set(s, (settled = new Set()));
   let refusedHere = refusedShares.get(s);
   if (!refusedHere) refusedShares.set(s, (refusedHere = new Set()));
+  let unread = unreadShares.get(s);
+  if (!unread) unreadShares.set(s, (unread = new Set()));
   // Partages actifs d'un enregistrement de ce poste (seuls à avoir pu être publiés ici), ligne `published` présente ou
   // déjà retirée (pour les montrer refusés dans une session suivante, MC44-M-4 (b)).
   const rows = s.db
-    .all<{ share_id: string }>("SELECT r.id AS share_id FROM recording_shares r JOIN recordings g ON g.id = r.recording_id WHERE r.state = 'active'")
+    // Identifiants de plus de 64 caractères écartés (MC46-M-8) : refusés par la lecture de K, ils bloqueraient leur lot.
+    .all<{ share_id: string }>("SELECT r.id AS share_id FROM recording_shares r JOIN recordings g ON g.id = r.recording_id WHERE r.state = 'active' AND length(r.id) <= 64")
     .filter((r) => !settled.has(r.share_id));
   sweepReads.set(s, rows.length);
   let removed = 0;
-  for (const [i, r] of rows.entries()) {
-    // Rendre la main à la boucle toutes les `SWEEP_YIELD_EVERY` lectures (MC43-M-1 (2)) : le balayage ne gèle pas
-    // l'interface (backend dans le processus principal).
-    if (i > 0 && i % SWEEP_YIELD_EVERY === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+  // Lecture groupée de K (`sync.operationStates`, MC45-M-1) par lots de `OPERATION_STATE_BATCH_MAX` au plus, main rendue
+  // à la boucle entre les lots (MC43-M-1 (2)) : le balayage ne gèle pas l'interface.
+  for (let from = 0; from < rows.length; from += OPERATION_STATE_BATCH_MAX) {
+    if (from > 0) await new Promise<void>((resolve) => setImmediate(resolve));
     if (s.isClosed) break;
-    let state: string = 'unread';
+    const batch = rows.slice(from, from + OPERATION_STATE_BATCH_MAX).map((r) => r.share_id);
+    let states: Record<string, { state: string }> = {};
     try {
-      state = (await s.outsideOperation(() => call('sync.operationState', { createdId: r.share_id }))).state;
+      states = (await s.outsideOperation(() => call('sync.operationStates', { createdIds: batch }))).byCreatedId;
     } catch {
-      state = 'unread';
+      // Lecture impossible : rien n'est décidé ; relu au balayage suivant (repli : partage montré `active`, fiche).
+      states = {};
     }
-    if (state === 'applied' || state === 'unknown') settled.add(r.share_id);
-    if (state !== 'refused' || s.isClosed) continue;
-    removed += s.outsideOperation(() => s.tx(() => s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.share_id).changes));
-    refusedHere.add(r.share_id);
-    settled.add(r.share_id);
+    for (const id of batch) {
+      const state = states[id]?.state ?? 'unread';
+      if (state === 'unread') unread.add(id);
+      else unread.delete(id);
+      if (state === 'applied' || state === 'unknown') settled.add(id);
+      if (state !== 'refused' || s.isClosed) continue;
+      removed += s.outsideOperation(() => s.tx(() => s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", id).changes));
+      refusedHere.add(id);
+      settled.add(id);
+    }
   }
   return removed;
 }

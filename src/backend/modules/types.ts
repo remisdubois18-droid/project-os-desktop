@@ -91,12 +91,12 @@ export interface ModuleContext {
    */
   writes: WriteAuthorizerPort;
   /**
-   * Magasin des contenus de l'espace (C5 ; lot de contrat K-14 du 2026-10-02) : **fourni à partir de C5 (K) ; absent
-   * avant**. Facultatif tant que l'application ne le construit pas (choix réversible de la coordination : il deviendra
-   * obligatoire quand K le fournira) ; un module qui en a besoin vérifie sa présence et refuse proprement sinon
-   * (`UNSUPPORTED`, message exact), jamais un repli silencieux.
+   * Magasin des contenus de l'espace (C5 ; lot de contrat K-14 du 2026-10-02, implémentation de K, branchement K-21) :
+   * port délégué fourni à chaque module par `src/backend/app/backend-app.ts` ; chaque appel agit sur le magasin de
+   * l'espace ouvert au moment de l'appel (`WORKSPACE_NOT_OPEN` sinon, y compris dans `onSessionOpen`, appelé avant le
+   * rattachement de la session). Les temporaires d'un arrêt brutal sont retirés à chaque ouverture.
    */
-  files?: FilesPort;
+  files: FilesPort;
 }
 
 /* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
@@ -379,14 +379,21 @@ export interface FilesPort {
   /**
    * Copie le fichier `absolutePath` (lu sur ce poste) dans le magasin de l'espace et rend sa référence (`fileName` : nom
    * du fichier lu). Sans effet si le contenu y est déjà. `VALIDATION` au-delà de `maxBytes` (rien n'est copié) ;
-   * `NOT_FOUND` si le fichier est absent. Le dépôt n'est **pas** une opération : il précède l'appel capturable qui
+   * `NOT_FOUND` si le fichier est absent, mais aussi si le dossier de l'espace est introuvable (déplacé, retiré, lien
+   * sans cible) ou si le magasin disparaît pendant le dépôt : le message les distingue, rien n'est écrit (revues
+   * MC52-K-3, MC54-K-5, MC54-L-9). Le dépôt n'est **pas** une opération : il précède l'appel capturable qui
    * porte la référence, jamais le chemin. Parcours (K14L-12) : **deux appels de premier niveau** (dépôt non capté, puis
    * appel capturable qui porte la référence) ou, dans un même gestionnaire, appel capturable lancé par
    * `session.outsideOperation(() => ctx.app.call(…))` ; jamais par un simple appel imbriqué, qui appartiendrait à
    * l'opération du dépôt, non captée sans le dire.
    */
   stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
-  /** Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille). */
+  /**
+   * Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille) ; faux si le dossier de
+   * l'espace, `files/` ou le magasin est absent, sans rien lire par le chemin donné (revue MC53-L-1). `VALIDATION` si le
+   * magasin est refusé (`files/` ou `files/.contents` lien ou fichier) ; `WORKSPACE_NOT_OPEN` sans espace ouvert (revue
+   * MC51-BR-3).
+   */
   has(ref: FileRef): boolean;
   /**
    * Écrit le contenu de `ref` à `relativePath` (relatif au dossier de l'espace, sous `files/`, séparateurs `/`, jamais
@@ -397,7 +404,11 @@ export interface FilesPort {
    * transitoire (`retry`), jamais un échec silencieux.
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;
-  /** Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent. */
+  /**
+   * Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent,
+   * y compris quand le dossier de l'espace ou le magasin manque (revue MC53-L-1) ;
+   * `VALIDATION` si le magasin est refusé, comme `has` (revue MC51-BR-3).
+   */
   pathOf(ref: FileRef): string;
 }
 
