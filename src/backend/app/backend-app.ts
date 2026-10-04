@@ -11,7 +11,8 @@ import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, Work
 import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
-import type { BackendModule, CaptureHook, CapturePort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
+import { WorkspaceContentStore } from '../content-store/store';
+import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
@@ -84,6 +85,19 @@ export class BackendApp {
   /** Crochet de capture (module `sync`, P3-1) et décision des écritures de service (module `access`, P3-2). */
   private captureHook: CaptureHook | null = null;
   private writeAuthorizer: WriteAuthorizer | null = null;
+  /** Magasin des contenus de chaque session rattachée (C5, K-21) : une instance par session, construite au rattachement. */
+  private readonly contentStores = new WeakMap<WorkspaceSession, WorkspaceContentStore>();
+  /**
+   * `ModuleContext.files` (C5, K-21) : port délégué, le même pour tous les modules ; chaque appel agit sur le magasin de
+   * l'espace ouvert **au moment de l'appel** (`WORKSPACE_NOT_OPEN` sans espace ouvert, y compris dans `onSessionOpen`,
+   * appelé avant le rattachement). Un dépôt ou une écriture en cours garde le magasin de son début.
+   */
+  private readonly filesPort: FilesPort = {
+    stage: async (absolutePath, opts) => this.contentStore().stage(absolutePath, opts),
+    has: (ref) => this.contentStore().has(ref),
+    materialize: async (ref, relativePath, opts) => this.contentStore().materialize(ref, relativePath, opts),
+    pathOf: (ref) => this.contentStore().pathOf(ref),
+  };
 
   constructor(options: BackendAppOptions) {
     const { secrets, ...opts } = options;
@@ -108,6 +122,7 @@ export class BackendApp {
           media: scopedMediaGate(this.microphone, m.id),
           capture: this.capturePortFor(m.id),
           writes: this.writesPortFor(m.id),
+          files: this.filesPort,
         },
       ]),
     );
@@ -247,6 +262,13 @@ export class BackendApp {
     return this.session;
   }
 
+  /** Magasin des contenus de l'espace ouvert (`ModuleContext.files`) ; `WORKSPACE_NOT_OPEN` sans espace ouvert. */
+  private contentStore(): WorkspaceContentStore {
+    const store = this.contentStores.get(this.requireSession());
+    if (!store) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    return store;
+  }
+
   currentInfo(): WorkspaceInfo | null {
     return this.session ? { ...this.session.info } : null;
   }
@@ -262,6 +284,15 @@ export class BackendApp {
   }
 
   private attach(session: WorkspaceSession): WorkspaceInfo {
+    // Magasin des contenus (C5, K-21) : temporaires d'un arrêt brutal retirés à l'ouverture, jamais par le constructeur
+    // (revue MC48-K-7). Un magasin refusé (lien, fichier) n'empêche pas l'ouverture : chacune de ses opérations le refuse.
+    const store = new WorkspaceContentStore(session.info.directory, this.modules);
+    try {
+      store.cleanTemporaries();
+    } catch {
+      /* refus déjà rendu par chaque opération du magasin, avec son message */
+    }
+    this.contentStores.set(session, store);
     this.session = session;
     session.captureHook = this.captureHook;
     session.writeAuthorizer = this.writeAuthorizer;
@@ -277,6 +308,7 @@ export class BackendApp {
   private detach(): void {
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
+    if (this.session) this.contentStores.delete(this.session);
     this.session?.close();
     this.session = null;
   }
