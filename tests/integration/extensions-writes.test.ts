@@ -17,6 +17,11 @@ import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+// RW-N-1 (recette Windows du 2026-10-04) : essai de charge (500 appels, chacun tracé dans SQLite en `synchronous FULL`).
+// Mesuré sous Linux, suite complète en concurrence par défaut : ~2 à 3 s ; sous Windows (NTFS, 4 processus d'essai), plus
+// de 20 s. Délai propre à cet essai, plus long sous `win32` ; la charge et la propriété vérifiée restent les mêmes.
+const LOAD_TEST_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : 20_000;
+
 let env: TestEnv;
 let app: BackendApp;
 let host: FakeHost;
@@ -702,7 +707,7 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
     const created = (await app.call('proposals.list', { projectId: p1 })).length;
     expect(created).toBeGreaterThan(400);
     expect(created).toBeLessThanOrEqual(500);
-  });
+  }, LOAD_TEST_TIMEOUT_MS);
 });
 
 describe('correspondance avec la liste commune des opérations sensibles (D3-4)', () => {
