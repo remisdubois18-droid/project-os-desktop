@@ -427,7 +427,8 @@ des responsables, en lecture seule.
 
 ### K-21 — C5 : branchement de `ModuleContext.files` et attribution de `src/backend/content-store/**`
 
-- Statut : en attente d'une réponse
+- Statut : **répondue** (LIV-20261004-0520-K, moment C MC48 : option (a) ; attribution confirmée au registre ;
+  branchement par la coordination après les corrections de sécurité de K, conditionné aux relances MC49 et MC50)
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261003-1935-K (point 7) — 2026-10-04
