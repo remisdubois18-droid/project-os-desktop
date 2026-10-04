@@ -22,8 +22,12 @@
  *   et ne pas être inscriptible par tous sans bit collant ; un lien dans les parents n'est **jamais** refusé en soi
  *   (macOS `/var`, `/tmp`, Fedora Atomic `/home`). L'écriture par le **groupe** est admise (umask 002, groupe privé,
  *   dossier `2775`). Le chemin est résolu **pas à pas** : chaque lien rencontré pendant la résolution (chemin donné,
- *   cible absolue ou relative, chaîne) doit appartenir à l'utilisateur ou à root (revue MC52-K-1) ; un refus de lecture
- *   dit « accès refusé » (MC52-K-5) ; un lien sans cible rend « absent », jamais un `ENOENT` brut (MC52-K-3).
+ *   cible absolue ou relative, chaîne) doit appartenir à l'utilisateur ou à root (revue MC52-K-1), une cible de lien
+ *   doit être de l'UTF-8 exact (MC53-L-2) ; un refus de lecture dit « accès refusé » (MC52-K-5) ; une marche
+ *   **incomplète** (élément absent, lien sans cible) n'admet jamais une lecture par le chemin donné : contenu absent, ou
+ *   « Dossier de l’espace introuvable » quand c'est l'espace qui manque, jamais un `ENOENT` brut (MC52-K-3, MC53-L-1,
+ *   L-4) ; `files/` et le magasin sont créés par le chemin réel de la marche ; les gardes comparent le chemin réel du
+ *   noyau (`realpathSync.native`, `..` sur le chemin réel, MC53-K-2 ; Windows inchangé).
  * - **Limite écrite (revue MC52-K-4, M7)** : `O_NOCTTY` à l'ouverture de la source n'est couvert par aucun test (aucun
  *   terminal de contrôle dans l'essai).
  * - **Limite écrite, telle que constatée (revues MC48-K-3, MC49-K-2, MC50-K-2)** : Node n'offre ni `openat` ni
@@ -37,6 +41,10 @@
  * - **Faux positifs écrits (revue MC51-K-7)** : un espace sur un disque NTFS monté sous Linux sans gestion des droits
  *   (ntfs-3g sans l'option `permissions`) ou sur `/mnt/c` de WSL (drvfs sans métadonnées) voit tous ses dossiers en 777 :
  *   toutes les écritures du magasin y sont refusées (« inscriptible par tous les comptes ») ; l'ouverture reste possible.
+ *   De même (revue MC53-L-8) : partage CIFS monté avec `dir_mode=0777` ; NFSv4 sans correspondance des noms (dossiers
+ *   vus à `nobody`, « d’un autre compte ») ; sous-dossier d'un dossier de groupe créé par un collègue (autre compte) ;
+ *   lien posé par un compte de service (ni l'utilisateur ni root) ; [hypothèse] clé FAT/exFAT sous macOS (777). Lectures
+ *   comprises.
  * - fichiers temporaires d'un arrêt brutal : retirés par `cleanTemporaries()`, appelée explicitement à l'ouverture
  *   (jamais par le constructeur, qui ne touche pas au disque : revue MC48-K-7) ; seuls les noms `.pos-tmp-…` du magasin
  *   sont visés, jamais un contenu.
@@ -107,6 +115,9 @@ export function fsError(e: unknown, what: string): PosError {
   const code = (e as { code?: string } | null)?.code;
   if (code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR') return new PosError('VALIDATION', `${what} : un fichier ou un dossier occupe déjà ce chemin.`);
   if (code === 'ENOENT') return new PosError('NOT_FOUND', `${what} : élément disparu pendant l’opération.`);
+  // Revue MC53-L-4 : refus du système expliqué, jamais un code brut seul.
+  if (code === 'EACCES' || code === 'EPERM') return new PosError('VALIDATION', `${what} : accès refusé par le système (droits d’un dossier du chemin).`);
+  if (code === 'ENAMETOOLONG') return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);
   return new PosError('INTERNAL', `${what} : erreur du système de fichiers${code ? ` (${code})` : ''}.`);
 }
 
@@ -200,11 +211,28 @@ const MAX_LINKS = 40;
  * tous sans bit collant. L'écriture par le **groupe** est admise (umask 002, groupe privé, dossier de groupe `2775`) :
  * limite écrite (un membre du groupe peut détourner une écriture). Sous Windows : limite écrite seulement.
  */
-function requireTrustedDir(path: string, purpose: Purpose): void {
+function requireTrustedDir(path: string, purpose: Purpose, st: Stats = statSync(path)): void {
   if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
-  const st = statSync(path);
   if (st.uid !== process.getuid() && st.uid !== 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} d’un autre compte : ${REFUSED[purpose]}.`);
   if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shownPath(path)} inscriptible par tous les comptes : ${REFUSED[purpose]}.`);
+}
+
+/** Chemin réel du noyau (`..` sur le chemin réel, revue MC53-K-2) ; Windows inchangé. */
+function realPathOf(path: string): string {
+  return process.platform === 'win32' ? realpathSync(path) : realpathSync.native(path);
+}
+
+/**
+ * Résultat de la marche : chemin réel atteint ; si elle est **incomplète** (élément absent ou qui n'est pas un dossier),
+ * l'indice, dans le chemin donné, de l'élément dont la résolution s'est arrêtée (`stoppedAt`), et si l'arrêt est venu
+ * de la cible d'un lien (`inLink`).
+ */
+interface Walk {
+  real: string;
+  stoppedAt: number | null;
+  inLink: boolean;
+  /** Nombre d'éléments du chemin donné. */
+  given: number;
 }
 
 /**
@@ -212,21 +240,24 @@ function requireTrustedDir(path: string, purpose: Purpose): void {
  * **lien rencontré pendant la résolution** — du chemin donné, de la cible d'un lien (absolue ou relative), d'une chaîne
  * de liens — doit appartenir à l'utilisateur ou à l'administrateur (un lien posé par un autre compte, même caché derrière
  * un lien de l'utilisateur ou de root, pourrait être rebasculé à tout moment), et chaque **vrai dossier** traversé doit
- * être sûr (`requireTrustedDir`) : ainsi le chemin donné **et** le chemin réel sont contrôlés (revue MC50-K-2). Un lien
- * n'est **jamais** refusé en soi (macOS `/var`, `/tmp`, Fedora Atomic `/home` : liens de root). La résolution s'arrête
- * au premier élément absent (lien sans cible compris, revue MC52-K-3) : seul ce qui existe est contrôlé ; au-delà de
- * `MAX_LINKS` liens : refus.
+ * être sûr (`requireTrustedDir`, sur le `lstat` déjà fait, revue MC53-L-7) : ainsi le chemin donné **et** le chemin réel
+ * sont contrôlés (revue MC50-K-2). Un lien n'est **jamais** refusé en soi (macOS `/var`, `/tmp`, Fedora Atomic `/home` :
+ * liens de root). Une cible de lien est lue en **octets** : une cible qui n'est pas de l'UTF-8 exact est refusée (revue
+ * MC53-L-2 : décodée avec perte, elle ferait croire l'élément absent). Au-delà de `MAX_LINKS` liens : refus. La marche
+ * s'arrête au premier élément absent (lien sans cible compris) et le **rend** : une marche incomplète n'admet jamais une
+ * lecture par le chemin donné (revue MC53-L-1, choix R-42 de la coordination). Rend `null` sous Windows (aucun contrôle).
  */
-function requireTrustedAncestry(dir: string, purpose: Purpose = 'write'): void {
-  if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
+function requireTrustedAncestry(dir: string, purpose: Purpose = 'write'): Walk | null {
+  if (process.platform === 'win32' || typeof process.getuid !== 'function') return null;
   const uid = process.getuid();
   const full = resolve(dir);
-  const pending = full.split(sep).filter((p) => p.length > 0).reverse();
+  const given = full.split(sep).filter((p) => p.length > 0);
+  const pending = given.map((part, at) => ({ part, at, inLink: false })).reverse();
   let real = parse(full).root;
   requireTrustedDir(real, purpose);
   let links = 0;
   while (pending.length > 0) {
-    const part = pending.pop()!;
+    const { part, at, inLink } = pending.pop()!;
     if (part === '.') continue;
     if (part === '..') {
       real = dirname(real);
@@ -234,21 +265,31 @@ function requireTrustedAncestry(dir: string, purpose: Purpose = 'write'): void {
     }
     const next = join(real, part);
     const l = lstatOrNull(next);
-    if (!l) return;
+    if (!l) return { real, stoppedAt: at, inLink, given: given.length };
     if (l.isSymbolicLink()) {
       if (l.uid !== uid && l.uid !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(next)} d’un autre compte dans le chemin de l’espace : ${REFUSED[purpose]}.`);
       links += 1;
       if (links > MAX_LINKS) throw new PosError('VALIDATION', `Chemin de l’espace : plus de ${MAX_LINKS} liens enchaînés, refusé.`);
-      const target = readlinkSync(next);
+      const raw = readlinkSync(next, { encoding: 'buffer' });
+      const target = raw.toString('utf8');
+      if (!Buffer.from(target, 'utf8').equals(raw)) throw new PosError('VALIDATION', `Lien ${shownPath(next)} : nom de lien illisible (cible hors UTF-8), ${REFUSED[purpose]}.`);
       if (isAbsolute(target)) real = parse(target).root;
-      pending.push(...target.split(sep).filter((p) => p.length > 0).reverse());
+      pending.push(...target.split(sep).filter((p) => p.length > 0).map((p) => ({ part: p, at, inLink: true })).reverse());
       continue;
     }
-    if (!l.isDirectory()) return;
+    if (!l.isDirectory()) return { real, stoppedAt: at, inLink, given: given.length };
     real = next;
-    requireTrustedDir(real, purpose);
+    requireTrustedDir(real, purpose, l);
   }
+  return { real, stoppedAt: null, inLink: false, given: given.length };
 }
+
+/** La marche s'est arrêtée **au-dessus** de `files/` : c'est le dossier de l'espace (ou un parent) qui manque. */
+function workspaceMissing(w: Walk | null): boolean {
+  return !!w && w.stoppedAt !== null && w.stoppedAt < w.given - 2;
+}
+
+const WORKSPACE_MISSING = 'Dossier de l’espace introuvable (déplacé, retiré, ou lien sans cible) : rien n’est lu ni écrit.';
 
 function removeQuietly(path: string): void {
   try {
@@ -286,9 +327,11 @@ export class WorkspaceContentStore implements FilesPort {
    */
   cleanTemporaries(): number {
     try {
+      // Marche d'abord (revue MC53-K-6 : une boucle de liens rend `VALIDATION`, comme les autres opérations).
+      const walk = requireTrustedAncestry(this.root);
+      if (workspaceMissing(walk)) return 0;
       this.requireRoot(false);
-      if (!lstatOrNull(this.root)) return 0;
-      requireTrustedAncestry(this.root);
+      if ((walk && walk.stoppedAt !== null) || !lstatOrNull(this.root)) return 0;
       let n = 0;
       for (const name of readdirSync(this.root)) {
         if (!name.startsWith(TMP_PREFIX)) continue;
@@ -304,18 +347,29 @@ export class WorkspaceContentStore implements FilesPort {
   /**
    * `files/` et `files/.contents` : vrais dossiers (jamais des liens ni des fichiers, revues MC48-K-14, MC50-BR-1),
    * contrôlés par **chaque** opération, lectures comprises ; créés au besoin (`files/` en 755, le magasin en 700, quel que
-   * soit l'umask).
+   * soit l'umask). Sous POSIX, ils sont créés **par le chemin réel contrôlé** que rend la marche (revue MC53-L-1, choix
+   * R-42 de la coordination), jamais par une nouvelle résolution du chemin donné.
    */
-  private requireRoot(create: boolean): void {
+  private requireRoot(create: boolean, walk: Walk | null = null): void {
     requireRealDir(this.files, '« files/ »');
     requireRealDir(this.root, `« files/${CONTENTS_DIR_NAME} »`);
     if (!create) return;
     try {
-      if (!lstatOrNull(this.files)) fs.mkdirSync(this.files, { mode: 0o755 });
-      if (!lstatOrNull(this.root)) fs.mkdirSync(this.root, { mode: 0o700 });
+      if (walk) {
+        if (walk.stoppedAt === walk.given - 2 && !walk.inLink) {
+          const files = join(walk.real, basename(this.files));
+          fs.mkdirSync(files, { mode: 0o755 });
+          fs.mkdirSync(join(files, CONTENTS_DIR_NAME), { mode: 0o700 });
+        } else if (walk.stoppedAt === walk.given - 1 && !walk.inLink) {
+          fs.mkdirSync(join(walk.real, CONTENTS_DIR_NAME), { mode: 0o700 });
+        }
+      } else {
+        if (!lstatOrNull(this.files)) fs.mkdirSync(this.files, { mode: 0o755 });
+        if (!lstatOrNull(this.root)) fs.mkdirSync(this.root, { mode: 0o700 });
+      }
     } catch (e) {
       // Dossier de l'espace absent, lien sans cible compris (revue MC52-K-3) : jamais un `ENOENT` brut.
-      if ((e as { code?: string }).code === 'ENOENT') throw new PosError('NOT_FOUND', 'Dossier de l’espace introuvable (lien sans cible ?) : rien n’est écrit.');
+      if ((e as { code?: string }).code === 'ENOENT') throw new PosError('NOT_FOUND', WORKSPACE_MISSING);
       throw e;
     }
     requireRealDir(this.files, '« files/ »');
@@ -351,11 +405,15 @@ export class WorkspaceContentStore implements FilesPort {
       const st = fstatSync(src);
       if (!st.isFile()) throw new PosError('VALIDATION', `${shown(name)} n’est pas un fichier.`);
       if (limit !== null && st.size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (${st.size} octets, ${limit} au plus) : rien n’est copié.`);
-      // Dossiers sûrs contrôlés **avant** toute création (revue MC51-K-4), puis de nouveau une fois créés.
-      requireTrustedAncestry(this.root);
-      this.requireRoot(true);
-      requireTrustedAncestry(this.root);
-      const rootReal = realpathSync(this.root);
+      // Dossiers sûrs contrôlés **avant** toute création (revue MC51-K-4), puis de nouveau une fois créés ; espace (ou
+      // parent) absent : rien n'est créé (revue MC53-L-1).
+      const before = requireTrustedAncestry(this.root);
+      if (workspaceMissing(before)) throw new PosError('NOT_FOUND', WORKSPACE_MISSING);
+      this.requireRoot(true, before);
+      const after = requireTrustedAncestry(this.root);
+      if (after && after.stoppedAt !== null) throw new PosError('NOT_FOUND', 'Magasin des contenus disparu pendant le dépôt : rien n’est écrit.');
+      // Chemin réel rendu par la marche (`..` sur le chemin réel, revue MC53-K-2).
+      const rootReal = after ? after.real : realPathOf(this.root);
       tmp = this.tempPath();
       const got = await copyHashing(src, tmp, limit, STORED_MODE);
       const target = this.contentPath(got.sha256);
@@ -392,29 +450,37 @@ export class WorkspaceContentStore implements FilesPort {
 
   /**
    * Chemin du contenu rangé, présent par empreinte et taille ; magasin et dossiers sûrs contrôlés (revue MC51-K-2), lectures
-   * comprises ; jamais une erreur Node brute (lien sans cible : absent, revue MC52-K-3).
+   * comprises ; jamais une erreur Node brute (revues MC52-K-3, MC53-K-4). Une marche **incomplète** n'admet jamais une
+   * lecture par le chemin donné (revue MC53-L-1) : contenu absent, ou dossier de l'espace introuvable.
    */
-  private located(r: FileRef, purpose: Purpose): string | null {
+  private located(r: FileRef, purpose: Purpose): { path: string | null; workspaceMissing: boolean; walk: Walk | null } {
     const path = this.contentPath(r.sha256);
     try {
-      // Chemin résolu et contrôlé d'abord (une boucle de liens est refusée avant tout `lstat` du magasin).
-      requireTrustedAncestry(this.root, purpose);
+      const walk = requireTrustedAncestry(this.root, purpose);
+      if (workspaceMissing(walk)) return { path: null, workspaceMissing: true, walk };
+      // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien) ; marche incomplète : absent.
       this.requireRoot(false);
-      return this.present(path, r.size) ? path : null;
+      if (walk && walk.stoppedAt !== null) return { path: null, workspaceMissing: false, walk };
+      return { path: this.present(path, r.size) ? path : null, workspaceMissing: false, walk };
     } catch (e) {
-      throw fsError(e, 'Lecture du magasin des contenus');
+      throw fsError(e, purpose === 'read' ? 'Lecture du magasin des contenus' : 'Écriture du fichier');
     }
   }
 
+  /** `NOT_FOUND` d'un contenu introuvable : l'espace entier, ou le contenu (revue MC53-L-4). */
+  private static absent(found: { workspaceMissing: boolean }, r: FileRef): PosError {
+    return new PosError('NOT_FOUND', found.workspaceMissing ? WORKSPACE_MISSING : `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
+  }
+
   has(ref: FileRef): boolean {
-    return this.located(validRef(ref), 'read') !== null;
+    return this.located(validRef(ref), 'read').path !== null;
   }
 
   pathOf(ref: FileRef): string {
     const r = validRef(ref);
-    const path = this.located(r, 'read');
-    if (path === null) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
-    return path;
+    const found = this.located(r, 'read');
+    if (found.path === null) throw WorkspaceContentStore.absent(found, r);
+    return found.path;
   }
 
   /** Segments de `relativePath` contrôlés : `files/…`, portables, ni `CONTENTS_DIR` ni dossier propre au poste. */
@@ -437,7 +503,7 @@ export class WorkspaceContentStore implements FilesPort {
   private rootIsExpected(rootReal: string): boolean {
     try {
       const l = lstatSync(this.root);
-      return !l.isSymbolicLink() && l.isDirectory() && realpathSync(this.root) === rootReal;
+      return !l.isSymbolicLink() && l.isDirectory() && realPathOf(this.root) === rootReal;
     } catch {
       return false;
     }
@@ -446,7 +512,7 @@ export class WorkspaceContentStore implements FilesPort {
   /** Chemin réel attendu du dossier parent : celui de `files/`, puis les segments, sans lien (comparaison exacte). */
   private parentIsExpected(filesReal: string, dirs: readonly string[]): boolean {
     try {
-      return realpathSync(join(this.files, ...dirs)) === join(filesReal, ...dirs);
+      return realPathOf(join(this.files, ...dirs)) === join(filesReal, ...dirs);
     } catch {
       return false;
     }
@@ -461,14 +527,13 @@ export class WorkspaceContentStore implements FilesPort {
     let src: number | null = null;
     try {
       // Contenu cherché **dans** le bloc protégé (revue MC52-K-3) et contrôlé comme une écriture.
-      const source = this.located(r, 'write');
-      if (source === null) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
-      // Magasin et `files/` : dossiers sûrs, eux et leurs parents (revue MC50-K-1), contrôlés avant toute création
-      // (revue MC51-K-4) puis de nouveau.
-      requireTrustedAncestry(this.root);
-      this.requireRoot(true);
-      requireTrustedAncestry(this.root);
-      const filesReal = realpathSync(this.files);
+      // Magasin et `files/` : dossiers sûrs, eux et leurs parents (revue MC50-K-1), par la marche de `located` ; le
+      // magasin existe donc déjà, rien n'est créé avant ce contrôle (revue MC51-K-4).
+      const found = this.located(r, 'write');
+      if (found.path === null) throw WorkspaceContentStore.absent(found, r);
+      const source = found.path;
+      // Chemin réel de `files/` rendu par la marche (`..` sur le chemin réel, revue MC53-K-2).
+      const filesReal = found.walk ? dirname(found.walk.real) : realPathOf(this.files);
       // Parents contrôlés un à un **avant** toute création (revue MC48-K-2) : vrai dossier, **sûr** (MC50-K-1), existant
       // ou créé en 755 quel que soit l'umask, puis relu.
       let cur = this.files;
