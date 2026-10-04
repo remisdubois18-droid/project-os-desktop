@@ -840,3 +840,4 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   que la protection reste posée après le refus. MC55-R-4 (bascule au-dessus de 200 ms dépendante du poste ; `workload`
   semaine près du seuil dès 12 000 objets : un ordre de grandeur) : noté.
 - 2026-10-04T14:35Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2738 passed | 36 skipped (2774) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T14:35Z — **check-overlaps après poussée** sur la tête distante `7d39218a` (fusion de la coordination `c69f5338`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
