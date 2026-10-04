@@ -46,7 +46,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { SqliteDb, type Db } from '../../db/sqlite';
-import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
+import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
 
@@ -448,16 +448,24 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
     throwIfAborted(ctl);
     const hash = createHash('sha256');
     let target: string | null = null;
+    // Magasin des contenus (C5) : dossier en 0o700 et contenus en 0o400, comme le magasin de K les crée, quel que soit
+    // l'umask (revue MC51-K-10) ; tout autre fichier suit l'umask du poste.
+    const inStore = !!opts.extractTo && entry.name.startsWith(`${CONTENTS_DIR}/`);
     if (opts.extractTo) {
       target = join(opts.extractTo, ...entry.name.split('/'));
       // Le manifeste de l'espace est écrit sous un nom provisoire : renommé en tout dernier.
       if (entry.name === WORKSPACE_MANIFEST_ENTRY) target += PARTIAL_SUFFIX;
-      mkdirSync(dirname(target), { recursive: true });
+      if (inStore) {
+        mkdirSync(join(opts.extractTo, FILES_DIR), { recursive: true, mode: 0o755 });
+        mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+      } else {
+        mkdirSync(dirname(target), { recursive: true });
+      }
     } else if (entry.name === DB_ENTRY) {
       target = dbPath;
     }
     const keep = entry.name === WORKSPACE_MANIFEST_ENTRY ? ([] as Buffer[]) : null;
-    const fh = target ? await openAsync(target, 'wx') : null;
+    const fh = target ? await openAsync(target, 'wx', inStore ? 0o400 : 0o666) : null;
     try {
       await reader.readEntry(
         entry,
