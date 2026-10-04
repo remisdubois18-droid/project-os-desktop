@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `217ed52`) |
+| Fonction | État (source : `STATUS.md`, commit `9db59ce`) |
 |---|---|
 | Risques : registre, matrice, cotation configurable — UC-17 | Vérifié sous Linux, **sur méthode configurée** (e2e `risks.spec.ts`, `view-columns.spec.ts`) |
 | Budget, achats, charge et capacité — UC-18 | Vérifié sous Linux, **sur méthode configurée** (e2e `finance.spec.ts`, `finance-capacity-unit.spec.ts`) |

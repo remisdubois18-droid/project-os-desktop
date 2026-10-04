@@ -2,14 +2,14 @@
 
 Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `217ed52`) |
+| Fonction | État (source : `STATUS.md`, commit `9db59ce`) |
 |---|---|
 | Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
-| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances ; **limite** : « chaque consultation des références par un compte sans droit sur les finances écrit un refus `access.denied` dans l’historique du projet (trace fausse, relance de R) » |
+| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
 | Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses phases,
