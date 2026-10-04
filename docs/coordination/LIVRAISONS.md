@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0020-K, -M, -S, -O — Moment C MC43 (journal réduit, R-42)
+- Revues : `revues/2026-10-03-moment-C-MC43-{K,M,S,O}.md` : K (`dbb065b`), S (`eaa8723`), O (`3e4026f`) : levée ; M (`962051e`) : levée sous réserve réduite (MC43-M-1). Tous intégrés (fusion identique à l'essai `70e278b`). **S `14fb993`**, poussé pendant la revue, **n'est pas intégré** (première fusion refaite localement avec la tête revue, avant toute poussée) ; revu au moment suivant.
+- Intégration poussée : `217ed52` (`npm run verify` de 00:06Z à 00:15Z sur `29bca21` : 2677 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `217ed52` n'ajoute que la documentation).
+- Déclencheurs tirés de 00:16:44Z à 00:16:46Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : K (MC43-K-1, K-3 ; lecture groupée `sync.operationState({ createdIds })`, choix MC43-M-1 (3)) ; M (MC43-M-1 (1)(2), M-2, M-3 ; (3) après K) ; S (MC43-S-1, S-4) ; O (MC43-O-1).
+
 ### LIV-20261003-2320-K, -M, -S, -O — Moment C MC42 (journal réduit, R-42)
 - Revues : `revues/2026-10-03-moment-C-MC42-{K,P,M,S,O}.md` : K (`edaa71d`), P (`64b1934`), S (`0fefc1a`), O (`890e57f`) : levée ; M (`cd9365b`) : levée sous réserves (MC42-M-1, performance avant les écrans) ; Q (`f5f7bb4`) : fiche. Tous intégrés (fusion identique à l'essai `da99535`). Parcours `team-setup` vert avec l'attente resserrée de P (fin de la transition K×P).
 - Intégration poussée : `8cab0fa` (`npm run verify` de 23:06Z à 23:15Z sur `a0fbde0` : 2676 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `8cab0fa` n'ajoute que la documentation).
