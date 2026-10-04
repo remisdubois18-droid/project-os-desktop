@@ -212,7 +212,8 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     for (const name of ['Enregistrés', 'ENREGISTRÉS', 'Enregistre\u0301s', 'enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ']) {
       mkdirSync(join(copy2, 'files', name), { recursive: true });
     }
-    const removed2 = removeStationData(copy2, [...BACKEND_MODULES, temoin(['enregistrés'])]);
+    // MC51-C-1 : déclaration en majuscules et forme décomposée (NFD) : son propre repli est exercé.
+    const removed2 = removeStationData(copy2, [...BACKEND_MODULES, temoin(['ENREGISTRE\u0301S'])]);
     expect(removed2.fileDirs.sort()).toEqual(['ENREGISTRÉS', 'Enregistre\u0301s', 'Enregistrés'].sort());
     expect(readdirSync(join(copy2, 'files')).filter((n) => n !== '.contents').sort()).toEqual(['enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ'].sort());
     expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom court de Windows \(forme 8\.3, `~N`\) refusé au premier niveau de files\//);
