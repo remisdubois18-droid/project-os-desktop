@@ -100,6 +100,9 @@ describe('C5 : référence de fichier capturable', () => {
     // Refusés : sélecteur isolé, en tête, après une lettre latine, doublé, ou après un chiffre (pas de base visible).
     for (const n of ['facture\ufe0f.pdf', '\ufe0ffacture.pdf', 'a\ufe0f\ufe0f\ufe0f\ufe0fb.txt', 'facture\u{e0100}.pdf', 'docs\ufe0f', '\u2764\ufe0f\ufe0f.txt', '1\ufe0f.txt', 'a\u180bb.txt'])
       expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    // Moitiés isolées de paires UTF-16 refusées (revue MC50-CO-1) ; une paire entière reste admise.
+    for (const n of ['a\ud800.txt', 'a\udc00.txt', '\ude00\ud83d.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    expect(isSafeFileRefName('\ud83d\ude00.txt')).toBe(true);
     // Jointures refusées, emoji composés compris (revue MC49-C-11, choix réversible).
     for (const n of ['\u{1f468}\u200d\u{1f469}.png', 'mi\u200cxi.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
   });
@@ -113,6 +116,7 @@ describe('C5 : référence de fichier capturable', () => {
     expect(withoutInvisibleChars('\u{1f468}\u200d\u{1f469}.png')).toBe('\u{1f468}\u{1f469}.png');
     // Les caractères visibles interdits sous Windows restent : portableFileName les remplace ensuite.
     expect(withoutInvisibleChars('a<b>:c.txt')).toBe('a<b>:c.txt');
+    expect(withoutInvisibleChars('a\ud800b\udc00c.txt')).toBe('abc.txt');
     // Tout nom nettoyé, puis rendu portable, passe le contrat ; tout nom admis est inchangé par le nettoyage.
     for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
       expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
@@ -371,6 +375,19 @@ describe('C5 : resolvedFilesSegment idempotente (revues MC49-C-4 et C-8)', () =>
         const once = resolvedFilesSegment(s);
         if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()}`);
       }
+      if (faults.length > 20) break;
+    }
+    expect(faults).toEqual([]);
+  }, 60_000);
+
+  it('NFKC après le repli et après le retrait des ignorables (revue MC50-CO-2) : combinant après chaque point de code', () => {
+    const faults: string[] = [];
+    for (let cp = 0; cp <= 0x2ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const c = String.fromCodePoint(cp);
+      const once = resolvedFilesSegment(`${c}\u0301`);
+      if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (idempotence)`);
+      if (resolvedFilesSegment(`${c}\u00ad\u0301`) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (ignorable)`);
       if (faults.length > 20) break;
     }
     expect(faults).toEqual([]);
