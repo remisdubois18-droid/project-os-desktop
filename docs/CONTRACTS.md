@@ -381,6 +381,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-04 | `docs/CONTRACTS.md` §9 point 9 ; moment C MC50 | Retrait des dossiers propres au poste : comparaison étroite, jamais un dossier de l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible) ; règle du nom affiché figée dans les deux sens (MC50-CO-5) | Texte seul ; K relancé (`station.ts`) |
 | 2026-10-04 | `src/core/contracts/capture.ts`, `src/core/domain/archive-paths.ts` (coordination, lot des suites MC50-CO) | Moitiés isolées de paires UTF-16 refusées par `isSafeFileRefName` et retirées par `withoutInvisibleChars` ; `portableFileName` les remplace par `_` et ne coupe jamais une paire à la borne (CO-1) ; balayages des deux NFKC de `resolvedFilesSegment` (CO-2) | `fileRefSchema` plus strict (sans consommateur) ; noms écrits par le logiciel jamais mal formés ; aucune migration |
 | 2026-10-04 | `src/backend/app/backend-app.ts`, `src/backend/modules/types.ts` (coordination, K-21) | `ModuleContext.files` branché et obligatoire : port délégué au `WorkspaceContentStore` de K de l'espace ouvert, une instance par session rattachée, temporaires retirés à l'ouverture (§9 point 10) | Premier emploi possible du magasin par un module ; aucun module ne l'appelle encore ; aucune migration |
+| 2026-10-04 | `src/backend/content-store/store.ts`, `src/backend/modules/sync/station.ts` (chantier K) ; `src/backend/app/backend-app.ts`, `src/backend/modules/types.ts`, `src/core/contracts/capture.ts`, `src/core/domain/archive-paths.ts` (coordination) ; moment C MC51 | Intégrés : magasin de K durci (dossiers sûrs sur chemin réel, lectures contrôlées, cible relue, modes 0o400, retrait étroit des dossiers propres au poste) ; suites MC50-CO ; **branchement de `ModuleContext.files`** (K-21) ; `FilesPort.has` et `pathOf` peuvent lever `VALIDATION` | Le magasin est atteignable par les modules ; aucun ne l'appelle encore ; réserve MC51-K-1 (lien d'un autre compte sur le chemin de l'espace) à lever avant le premier consommateur ; aucune migration |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -511,7 +512,7 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    U+200D comprises, revue MC49-C-11), un sélecteur de variante (`Variation_Selector`) n'étant admis que seul et juste
    après un pictogramme, un idéogramme ou une lettre mongole (revue MC49-C-3), ni point ou espace final, ni nom réservé
    de Windows (`isPortableSegment`, `src/core/domain/archive-paths.ts`) ; `withoutInvisibleChars` (même fichier) est
-   la seule source du nettoyage d'un nom affiché (revue MC49-C-2 ; le magasin de K l'adoptera, revue MC50-CO-3).
+   la seule source du nettoyage d'un nom affiché (revue MC49-C-2 ; employée par le magasin de K, `displayName`).
    **Règle figée avant le branchement** de `ModuleContext.files` (revues MC49-C-7 et MC50-CO-5) : ne plus la modifier,
    ni pour la resserrer ni pour l'élargir (jointures comprises), sans version du contrat ou tolérance au rejeu, sans quoi
    un poste refuserait au rejeu une opération admise par un poste d'une autre version ; les propriétés Unicode employées
@@ -528,11 +529,14 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    normalisés (`.` et `..`) avant le test (`isReservedFilesEntry`, `isUnderContentsDir`, K14L-7) ; depuis la revue
    MC48-K-4, segments résolus par `resolvedFilesSegment` (forme NFKC : `ſ` vaut `s` ; points de code ignorables retirés ;
    casse repliée) et **tout nom court 8.3** de premier niveau (`CONTEN~1`, `RECORD~1` : `isShortNameAlias`) tenu pour
-   réservé, faute de savoir quel nom long il désigne. Le magasin de K **refusera** de même tout premier segment dont le
-   nom résolu est celui d'un dossier propre au poste (revue MC49-C-1, relance de K). Le **retrait** des dossiers propres
+   réservé, faute de savoir quel nom long il désigne. Le magasin de K **refuse** de même tout premier segment dont le
+   nom résolu est celui d'un dossier propre au poste (revue MC49-C-1, levée au moment C MC51). Le **retrait** des dossiers propres
    au poste d'une copie (`removeStationData`) compare au contraire étroitement (`normalize('NFC')`, casse repliée par
    les majuscules ; ni NFKC, ni retrait d'ignorables, de points ou d'espaces) : il ne retire jamais un dossier de
-   l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible de la coordination).
+   l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible de la coordination). Limite (revue
+   MC51-C-2) : sous HFS+ (ancien système de macOS), qui ignore certains caractères invisibles, un dossier créé par
+   l'utilisateur sous le nom d'un dossier propre au poste augmenté d'un tel caractère serait le même dossier et ne
+   serait pas retiré ; APFS, NTFS et ext4 ne sont pas concernés.
    `resolvedFilesSegment` est idempotente (repli de casse `toLowerCase().toUpperCase().toLowerCase()`, NFKC après le
    retrait des ignorables et après le repli ; revues MC49-C-4 et C-8). Un module ne matérialise que sous ses propres
    dossiers de premier niveau de `files/`, de noms fixes (`documents`, `meetings`…), jamais sous un nom de premier
@@ -543,8 +547,11 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
     sans espace ouvert, y compris dans `onSessionOpen`, appelé avant le rattachement : un module n'y appelle donc jamais
     `ctx.files` (l'erreur ferait échouer toute l'ouverture, revue MC50-BR-4). Les temporaires d'un arrêt brutal
     (`.pos-tmp-…`) sont retirés à chaque ouverture (`cleanTemporaries()`), jamais par le constructeur ; un magasin
-    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage` comme `materialize` le refusent (`has` et `pathOf` le
-    refuseront aussi, relance de K, revue MC50-BR-1). Le champ est obligatoire dans le type ; seul `backend-app.ts`
+    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage`, `materialize`, `has` et `pathOf` le refusent
+    (`VALIDATION`, revue MC50-BR-1) ; sous un dossier non sûr (inscriptible par tous sans bit collant, ou d'un autre
+    compte que l'utilisateur et root, MC50-K-2), l'ouverture réussit, les temporaires restent et les écritures sont
+    refusées (revue MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé
+    entre-temps (limite, revue MC50-BR-3). Le champ est obligatoire dans le type ; seul `backend-app.ts`
     construit le magasin (`scripts/check-boundaries.mjs`, revue MC48-K-13). Vérifié par `tests/unit/contrat-c5.test.ts`
     (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture).
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
