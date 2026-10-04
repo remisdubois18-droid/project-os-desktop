@@ -763,6 +763,18 @@ describe('MC37 : dépôt', () => {
     expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
   });
 
+  it('MC44-M-4 (a) (C2) : publication refusée, ligne `published` retirée : le poste auteur n’en reçoit aucune copie', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    const { id: refused } = (await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 })) as unknown as { id: string };
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    // Retrait de la ligne `published` de la publication refusée (comme M), le partage reste `active` sur ce poste.
+    w.a.requireSession().db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", refused);
+    await w.a.call('sync.syncNow');
+    await w.a.call('sync.syncNow');
+    expect(copies(w.a).filter((c) => c.share_id === refused)).toEqual([]);
+  });
+
   it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
     const w = await world();
     await w.publish(KEY, TEXT.length);
