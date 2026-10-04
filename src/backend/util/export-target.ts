@@ -5,7 +5,10 @@
  * - un fichier existant n'est remplacé que si la personne l'a confirmé (`overwrite: true`, qui vient de
  *   `shell.chooseSaveTarget` → `replaceConfirmed`, ou d'une confirmation explicite de l'écran) ; sinon `CONFLICT` ;
  * - remplacement atomique (temporaire du même dossier, synchronisé, puis renommage) : jamais d'écriture partielle ;
- *   un fichier protégé en écriture n'est jamais remplacé ; le fichier remplacé garde ses droits ;
+ *   un fichier protégé en écriture n'est jamais remplacé ; le fichier remplacé garde ses droits (POSIX : mode copié sur
+ *   le temporaire). Limite sous Windows (MC55-R-3) : seul l'attribut lecture seule est garanti (refus) ; le
+ *   renommage donne au fichier les ACL et attributs du temporaire : ACL explicites, attributs caché ou système de
+ *   l'ancien fichier ne sont pas reportés ;
  * - chemin, taille, empreinte SHA-256 et `replaced` sont rendus pour que l'appelant trace le remplacement dans
  *   l'historique de son module (l'aide n'écrit aucun historique).
  * Réutilise `writeFileAtomic` et `copyFileAtomic` (`files.ts`) : aucune seconde écriture atomique. Chaque export migre
