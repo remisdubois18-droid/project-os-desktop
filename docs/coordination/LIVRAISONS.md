@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1020-K — Moment C MC52 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC52-{K,K-noms,COORD}.md`, toutes levées sous réserves, aucun bloquant : K (`21e6f7a`, `f1d5e56`) intégré ; branche de la coordination `coord-mc52` intégrée (`a66ff11` : frontières du magasin sur toutes les couches, magasin restauré en 0o700/0o400 ; `2231516` : partie MC51-C-5 retirée avant l'intégration, revue MC52-CO-2).
+- Intégration poussée : `3094d95` (`npm run verify` de 10:09Z à 10:19Z sur `5f38ec5` : 2717 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `3094d95` n'ajoute que la documentation).
+- Déclencheur créé à 10:19:42Z (texte stocké sans perte), tiré une fois à 10:19:46Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demandes portées : K (MC52-K-1 réserve avant le premier consommateur de `ctx.files` ; K-2, K-3, K-4, K-5, C-1, C-3). Coordination : MC51-C-5 (point ouvert, refus limité à la sauvegarde manuelle), MC52-CO-1 (`files/` en 0o755 quel que soit l'ordre des entrées).
+
 ### LIV-20261004-0930-K — Moment C MC51 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC51-{K,K-noms,COORD,COORD-K21}.md`, toutes levées sous réserves, aucun bloquant : K (`81b6e86`, `583321f`, `4446d78`) intégré ; branche de la coordination `coord-k21` (`bf4eba1` suites MC50-CO, `e291f0d` branchement K-21 rejoué, `3c7262b` suites MC50-BR) intégrée : **`ModuleContext.files` branché**, aucun module ne l'appelle encore. Après les revues : `633000b` (commentaires, contrat de `FilesPort`, deux assertions de test).
 - Intégration poussée : `20eb940` (`npm run verify` de 09:15Z à 09:25Z sur `633000b` : 2709 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `20eb940` n'ajoute que la documentation).
