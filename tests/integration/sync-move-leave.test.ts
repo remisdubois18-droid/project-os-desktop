@@ -3,7 +3,7 @@
  * point refusé sans y envoyer le jeton ; sortie d'un poste inscrit (nœud détaché au point, file gardée, retour au mode
  * individuel possible).
  */
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -219,6 +219,21 @@ describe('RW-K-1 (recette Windows) : sortie d’un poste dont le coffre est lisi
     expect(out.message).not.toMatch(/aucun nœud à détacher|nœud détaché au point/);
     // Le nœud reste attribué au point : le message dit vrai.
     expect(pointNodes().map((n) => n.node)).toContain(node);
+  });
+
+  it('MC56-K-1 : adresse changée vers un autre point (`sync.configure`) : nœud lié à une autre adresse, dit tel quel', async () => {
+    const s = await setup();
+    const node = (await s.a.call('sync.node')).node!;
+    const other = await point('Autre-point', join(root, 'autre-point'), s.archive);
+    await s.a.call('sync.configure', { url: other.url, profile: 'poste' });
+    expect((await s.a.call('sync.node')).state).toBe('not-registered');
+    const out = await s.a.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte/);
+    expect(out.message).not.toMatch(/absent du coffre|aucun nœud à détacher|nœud détaché au point/);
+    // Le nœud reste attribué au premier point, jamais au second.
+    expect(pointNodes().map((n) => n.node)).toContain(node);
+    // Le second point n'a émis aucun jeton ni attribué aucun nœud (pas de fichier des jetons).
+    expect(existsSync(join(root, 'autre-point', 'jetons-des-comptes.json')) ? pointNodes('autre-point').map((n) => n.node) : []).not.toContain(node);
   });
 
   it('espace d’équipe jamais inscrit, coffre lisible : « aucun nœud à détacher » reste juste', async () => {
