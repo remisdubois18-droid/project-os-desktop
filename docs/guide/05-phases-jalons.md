@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
@@ -17,15 +17,15 @@ livrables et prérequis sont des exemples ; vous pouvez les modifier dans le Stu
 
 ## Suivre les phases
 
-Le bandeau **Phases du projet** montre la phase courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
+Le bandeau des phases, en haut du projet, montre la phase courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
 autres éléments sont rattachés à une phase.
 
 Onglet **Phases et jalons** : chaque phase se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
 « Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
 
-**Date prévue du jalon** : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
+**Date prévue** du jalon (colonne de l’onglet) : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
 portefeuille. Si la méthode donne une **durée indicative** à la phase, l’application **suggère** une date, sans
-jamais l’appliquer d’office : **Utiliser la date suggérée…**, puis modifiez-la librement.
+jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date suggérée), puis modifiez-la librement.
 
 ![Date suggérée retenue](images/ec38-01-date-suggeree.webp)
 
@@ -47,10 +47,10 @@ de son projet (depuis `4a75ee7`), comme un administrateur.
 
 **Décider le jalon…** ouvre une décision humaine :
 
-- **Validé** (proposé seulement si les prérequis sont satisfaits) ;
-- **Validé avec réserves** (réserves à écrire) ;
+- **Validé** et **Validé avec réserves** (réserves à écrire) : proposés seulement si les prérequis sont satisfaits ;
 - **Refusé** (motif obligatoire ; la phase ne change pas) ;
-- **Passage par dérogation** (motif obligatoire), si la méthode l’autorise.
+- **Passage par dérogation** (motif obligatoire) : proposé seulement si les prérequis ne sont pas satisfaits et si la
+  méthode l’autorise.
 
 Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
 
@@ -61,8 +61,8 @@ Chaque décision est conservée, avec son auteur, sa date, son motif et l’éta
 - Onglet **Références**, **Créer une référence…** : enregistre l’état du projet (dates, périmètre, jalons). Une
   référence ne se modifie jamais. La première est libre ; les suivantes s’appuient sur une **demande de changement
   approuvée**.
-- Onglet **Changements**, **+ Demande de changement** : titre et justification. **Instruire** demande au moins un
-  impact (délai…) avant de pouvoir **Approuver** (commentaire obligatoire).
+- Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
+  **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
 - L’onglet **Références** compare l’état actuel à une référence : écarts de dates en jours, éléments ajoutés ou
   retirés, jalons.
 
@@ -76,4 +76,5 @@ consultable (filtre « Clôturés » de la liste des projets).
 
 ![Projet clôturé](images/13-cloture.webp)
 
-**Rouvrir le projet…** demande un motif, inscrit à l’historique.
+**Rouvrir le projet…** demande un motif, inscrit à l’historique. **Archiver** retire le projet de la liste courante
+(filtre « Archivés ») ; **Sortir des archives** le fait revenir.

@@ -325,7 +325,7 @@ export class HostingService {
     if (row.certificate_path && row.key_path) {
       const sha = checkCertificatePair(row.certificate_path, row.key_path);
       if (sha !== row.certificate_sha256) {
-        // Certificat remplacé sur le disque : l'empreinte affichée suit (à épingler de nouveau côté postes).
+        // Certificat remplacé sur le disque : l'empreinte affichée suit (nouvelle empreinte à épingler sur chaque poste).
         this.ctx.requireSession().db.run('UPDATE hosting_local_point SET certificate_sha256 = ? WHERE id = ?', sha, row.id);
       }
     }
