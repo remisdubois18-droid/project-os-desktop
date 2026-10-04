@@ -649,12 +649,13 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
   }, 60_000);
 
   it('MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures', async () => {
-    const { a, db, projectId } = await ready();
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
     const s = a.requireSession();
     const t = new Date().toISOString();
     const states: Record<string, string> = { s_int: 'interrupted', s_loc: 'local', s_pen: 'pending', s_err: 'throw', s_app: 'applied', s_unk: 'unknown', s_ref: 'refused' };
     for (const id of Object.keys(states)) {
-      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'r', 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, t);
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
       db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
     }
     const reads: string[] = [];
@@ -671,7 +672,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(reads.sort()).toEqual(['s_err', 's_int', 's_loc', 's_pen']);
     // Rendre la main : avec plus de `SWEEP_YIELD_EVERY` lectures, une tâche de la boucle passe pendant le balayage.
     for (let i = 0; i < SWEEP_YIELD_EVERY + 5; i++) {
-      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'r', 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, t);
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
       db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", `p${i}`, projectId, 'a'.repeat(64));
       states[`p${i}`] = 'pending';
     }
@@ -685,6 +686,41 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(ticked).toBe(false);
     await sweeping;
     expect(ticked).toBe(true);
+    // Un seul balayage à la fois par session (MC44-M-1) : deux appels simultanés partagent le même.
+    for (const id of Object.keys(states)) if (states[id] === 'pending') states[id] = 'interrupted';
+    reads.length = 0;
+    const counting = (async (m: string, p: { createdId: string }) => {
+      reads.push(p.createdId);
+      if (states[p.createdId] === 'throw') throw new Error('lecture impossible');
+      return { id: p.createdId, state: states[p.createdId], refusal: null };
+    }) as never;
+    const [one, two] = [sweepRefusedPublished(s, counting), sweepRefusedPublished(s, counting)];
+    expect(one).toBe(two);
+    await Promise.all([one, two]);
+    expect(reads.length).toBe(new Set(reads).size);
+    // Un partage d'un enregistrement d'un autre poste (absent d'ici) n'est jamais lu.
+    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES ('ailleurs', ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'autre-poste', 1, 'future', 'a', ?)", projectId, 'a'.repeat(64), t, t);
+    reads.length = 0;
+    await sweepRefusedPublished(s, counting);
+    expect(reads).not.toContain('ailleurs');
+  }, 60_000);
+
+  it('MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    for (let i = 0; i < SWEEP_YIELD_EVERY * 3; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `c${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
+    }
+    // Le service est déjà créé (balayage de création fini) : seul le balayage de `list` tourne.
+    await a.call('recordingShares.authorization');
+    await settled();
+    // Identifiants renouvelés : ces partages ne sont pas encore connus de la mémoire de la session, `list` les relit.
+    db.run("UPDATE recording_shares SET id = id || '-n' WHERE id LIKE 'c%'");
+    const listing = a.call('recordingShares.list');
+    await new Promise<void>((r) => setImmediate(r));
+    await a.call('workspace.close');
+    await expect(listing).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
   }, 60_000);
 
   it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
@@ -819,9 +855,12 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
       expect(tablesWith(x, TEXT), `${who} après la purge (texte)`).toEqual([]);
       expect(tablesWith(x, TITLE).filter((t) => t !== 'items' && t !== 'events'), `${who} après la purge (titre, MC40-M-2)`).toEqual([]);
     }
-    // Retrait sur appel (MC43-M-1) : la lecture des partages par l'écran le fait.
-    await a.call('recordingShares.list');
+    // Retrait sur appel (MC43-M-1) : la lecture des partages par l'écran le fait ; le partage refusé y est montré comme tel,
+    // jamais « actif », sans action (MC44-M-4 (b)).
+    const listedOnA = await a.call('recordingShares.list');
     expect(tablesWith(a, TEXT), 'A après la purge (texte)').toEqual(['recording_transcripts']);
+    expect(listedOnA.find((x) => x.id === late.id)).toMatchObject({ state: 'refused_at_point', actions: { stop: false, stopAsManager: false, purge: false, purgeAsManager: false } });
+    expect(listedOnA.filter((x) => x.state === 'refused_at_point').map((x) => x.id)).toEqual([late.id]);
     expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
     // 4. MC35-M-2, réglage local refusé au point : la portée reçue ne s'élargit pas sur B.
