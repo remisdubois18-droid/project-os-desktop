@@ -40,6 +40,8 @@ test('A : enfant vivant arrêté puis attendu', async () => {
 });
 
 test('B : enfant déjà sorti : retour immédiat', async () => {
+  // Délai court : une garde défaillante attendrait une fin déjà passée ; l'échec doit le dire vite (MC59-Q-1).
+  test.setTimeout(15_000);
   const proc = await enfant("process.stdout.write('pret'); setTimeout(() => process.exit(0), 50);");
   await new Promise((r) => proc.once('exit', r));
   const debut = Date.now();
@@ -63,6 +65,8 @@ test('C : enfant qui ignore SIGTERM : arrêté par le SIGKILL de secours', async
 });
 
 test('D : enfant déjà terminé par un signal : retour immédiat', async () => {
+  // Délai court, comme B (MC59-Q-1).
+  test.setTimeout(15_000);
   const proc = await enfant(ATTENTE);
   const fin = new Promise((r) => proc.once('exit', r));
   proc.kill('SIGKILL');
