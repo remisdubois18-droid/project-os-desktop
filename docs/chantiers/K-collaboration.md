@@ -5842,3 +5842,138 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 ### 2026-10-04T02:22Z — LIV-20261004-0225-K reçu (lu à 02:22Z ; MC45 : `e5333de`, `377c668` intégrés dans `58c52f0`, revue levée sous réserves ; relance MC45-K-1 (exclusion non corrélée, coût borné), MC45-K-2 (filtre de méthode testé) ; assemblage fusionné)
+
+### 2026-10-04T02:35Z — Compte rendu MC45 (LIV-20261004-0225-K) : MC45-K-1 (exclusion non corrélée), MC45-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `58c52f0` fusionné.
+
+**Fait** :
+- **MC45-K-1** (réserve) : l'exclusion de l'étape 2 de la réception (partages créés par une publication locale refusée,
+  MC44-M-4 (a)) est une sous-requête **non corrélée** :
+  `s.id NOT IN (SELECT j.value FROM sync_ops o, json_each(o.created_ids) j WHERE o.state = 'refused' AND o.method IN (…) AND j.value IS NOT NULL)`,
+  évaluée une fois (forme proposée par la revue). Mêmes lignes. **Essai de coût borné, indépendant de la machine** :
+  le test relève la requête réellement exécutée pendant le cycle (`sync.syncNow`) et relit son plan (`EXPLAIN QUERY
+  PLAN`) : le parcours de `sync_ops` est une `LIST SUBQUERY` (évaluée une fois), jamais une `CORRELATED SCALAR
+  SUBQUERY` ; la forme corrélée rétablie est détectée.
+- **Mesure** (fichier d'essai temporaire, non commité ; base en mémoire, 300 partages candidats, 02:23:34Z →
+  02:23:39Z) : 100 refusées : corrélée 19,3 ms, non corrélée 0,7 ms ; 1 000 : 76,3 ms / 0,9 ms ; 23 000 : 1 839 ms /
+  16,6 ms ; mêmes 300 lignes dans chaque cas.
+- **MC45-K-2** : même test : une opération **refusée d'une autre méthode** (`items.create`) qui porte l'identifiant d'un
+  partage légitime n'empêche pas sa copie (copie `held` attendue) ; tue K45-M5 (filtre de méthode retiré).
+- MC45-K-3 : information lue. MC45-K-4 : ligne au journal de `docs/CONTRACTS.md` écrite par la coordination.
+
+**Vérifié** :
+- `sync-contenus-point.test.ts` : 41 tests réussis (02:23Z).
+- Mutations (`mut-mc45.py`, worktree jetable de `27d99c1`, TMPDIR privé, 02:23:51Z → 02:24:44Z) : **3/3 détectées**
+  (forme corrélée rétablie, filtre de méthode retiré, exclusion retirée).
+- `check-overlaps --chantier K` (02:24:48Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `27d99c1`, environnement redirigé (02:24:56Z → 02:35:06Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2682 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/contents.ts`, `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC45 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC45 (exclusion non corrélée, filtre de méthode, exclusion de sa publication refusée).
+Usage : TMPDIR=<dossier privé> python3 mut-mc45.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+CON = 'src/backend/modules/sync/contents.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC45-K-1 forme corrélée rétablie', CON,
+   "            AND s.id NOT IN (\n              SELECT j.value FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL\n            )`,",
+   "            AND NOT EXISTS (\n              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))\n            )`,", [T_CP]),
+  ('MC45-K-2 (K45-M5) filtre de méthode retiré', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND (o.method IN (SELECT value FROM json_each(?)) OR 1) AND j.value IS NOT NULL", [T_CP]),
+  ('MC44-M-4 (a) exclusion retirée', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE 0 AND o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
