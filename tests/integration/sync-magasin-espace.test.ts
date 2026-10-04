@@ -1346,6 +1346,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       const looped = new WorkspaceContentStore(loop);
       expect(() => looped.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
       await expect(looped.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' });
+      // MC58-K-2 : nettoyage aussi ; espace absent ou fichier à sa place : rien à nettoyer.
+      expect(() => looped.cleanTemporaries()).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Chemin de l’espace : boucle de liens, refusé.' }));
+      expect(gone.cleanTemporaries()).toBe(0);
+      expect(f.cleanTemporaries()).toBe(0);
       // Espace atteint par un lien vers un dossier : admis (la nature est lue en suivant le lien).
       const linkToWs = join(env.root, 'lien-vers-espace');
       symlinkSync(ws, linkToWs, 'dir');
