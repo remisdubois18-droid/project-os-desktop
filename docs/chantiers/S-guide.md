@@ -545,3 +545,24 @@
   corrections (42 états ; 31 citations ; référence `8cab0fa`), relancé à 23:57Z ; `check-overlaps --chantier S`
   (23:57Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
   message du déménagement après la relance de K ; citations d'enregistrement après les suites de M.
+- 2026-10-04T00:30Z (heure du commit) : **LIV-20261004-0020-S**, reçu à 00:16Z (commit `eaa8723` intégré dans `217ed52`, revue MC43
+  levée, lue en entier ; `14fb993`, relecture finale, non encore revu : il l'est avec cette poussée). Assemblage
+  `217ed52` fusionné ; aucun état UC changé. **Fait** : MC43-S-1 — chapitre 13, **Point déménagé** : même message
+  (« Certificat du point non reconnu (…) : … », K `442966c`, `service.ts:1750`), adresse non changée ; « va changer »
+  retiré. MC43-S-2 (facultatif) — `verifier-guide.mjs` cherche les extraits dans la déclaration visée
+  (`function untrustedCertificateMessage`, `PIN_MISMATCH_JOIN_MESSAGE =`), contrôle aussi le début « Certificat du point
+  non reconnu ( » et le libellé du champ dans `JoinWizard.tsx` : 8 extraits ; mutations S43-M3 (début changé dans la
+  seule constante de jonction) et S43-M4 (début du message de K changé) détectées, `src` restauré par `git checkout`
+  (`git status` vide sous `src`). MC43-S-3 (facultatif) — `studio-04-simulation` saisie de nouveau pendant
+  « Validation en cours… » : la version de `0fefc1a` (résultat de la validation visible) est gardée, seul l'instant
+  de capture différant ; information pour le responsable de l'e2e (attendre la fin de la validation avant `shot`).
+  MC43-S-4 — titre de cette entrée à l'heure du commit, heure de réception dite dans le corps ; le nombre d'extraits
+  est désormais affiché par le contrôle (« 8 extraits du produit retrouvés ») ; dans l'entrée de 23:16Z, « 6 messages
+  du produit » était le nombre d'extraits de la liste (dont trois libellés), non une sortie du contrôle. Référence des
+  états passée à `217ed52`, copie datée du 2026-10-04. **Vérifié (00:29Z)** : `npm run verify` de 00:17Z à 00:29Z,
+  code 0 (2677 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite,
+  `npm_config_cache` redirigés) ; images refaites (108, 2,89 Mio) ; `verifier-guide.mjs` (sortie : « 42 états
+  identiques à STATUS.md ; 31 citations retrouvées ; 8 extraits du produit retrouvés ; référence 217ed52 ») relancé à
+  00:30Z après le retour de `studio-04` ; `check-overlaps --chantier S` (00:29Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : citations d'enregistrement après les
+  suites de M.

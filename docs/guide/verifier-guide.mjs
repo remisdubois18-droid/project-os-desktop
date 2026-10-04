@@ -201,17 +201,31 @@ if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md re
 // Citations de messages du produit (MC42-S-4) : chaque extrait doit figurer dans le chapitre et dans le fichier source
 // (blancs et apostrophes normalisés). Une citation modifiée d'un côté ou de l'autre fait échouer le contrôle.
 const citationsCode = [
-  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé.'],
-  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste'],
+  // [chapitre, fichier source, extrait, repère facultatif : l'extrait est cherché dans la seule déclaration qui suit
+  // ce repère, jusqu'à la fin de l'instruction (MC43-S-2)]
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Certificat du point non reconnu (', 'function untrustedCertificateMessage'],
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé.', 'function untrustedCertificateMessage'],
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste', 'PIN_MISMATCH_JOIN_MESSAGE ='],
   ['13-comptes-equipe.md', 'src/renderer/features/sync/CertificateField.tsx', 'Empreinte du certificat du point (facultatif)'],
+  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Empreinte du certificat du point (facultatif)'],
   ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'sans empreinte épinglée, l’identité du point est publique'],
   ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'Aucune empreinte à la nouvelle adresse'],
   ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
 ];
-for (const [chapitre, source, extrait] of citationsCode) {
-  const dans = (fichier) => existsSync(fichier) && norme(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, '')).includes(norme(extrait));
+/** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
+function portee(texte, repere) {
+  if (!repere) return texte;
+  const i = texte.indexOf(repere);
+  if (i < 0) return '';
+  const fin = texte.slice(i).search(/;\s*\n|\n\}/);
+  return fin < 0 ? texte.slice(i) : texte.slice(i, i + fin + 1);
+}
+for (const [chapitre, source, extrait, repere] of citationsCode) {
+  const dans = (fichier, rep) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(extrait));
   if (!dans(join(guide, chapitre))) erreurs.push(`${chapitre} : citation du produit absente : « ${extrait} »`);
-  if (!dans(join(racine, source))) erreurs.push(`${source} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
+  if (!dans(join(racine, source), repere)) {
+    erreurs.push(`${source}${repere ? ` (${repere})` : ''} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
+  }
 }
 
 // Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
@@ -274,5 +288,5 @@ if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; référence ${[...references.keys()][0]}).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; ${citationsCode.length} extraits du produit retrouvés ; référence ${[...references.keys()][0]}).`);
 }
