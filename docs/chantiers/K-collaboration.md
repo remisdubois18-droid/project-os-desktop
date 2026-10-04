@@ -7056,3 +7056,181 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T10:20Z — LIV-20261004-1020-K reçu (lu à 10:20Z ; MC52 : relance MC51 intégrée dans `3094d95`, revues levées sous réserves ; relance MC52-K-1 (lien d’un autre compte pendant la résolution), K-2, K-3, K-4, K-5, C-1, C-3 ; assemblage fusionné)
+
+### 2026-10-04T10:45Z — Compte rendu MC52 (LIV-20261004-1020-K) : MC52-K-1 à K-5, C-1, C-3 ; mutations 11/11
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `3094d95` (livraison `e8c5d62`) fusionné : relance MC51 intégrée,
+revues levées sous réserves ; `ModuleContext.files` branché, aucun module ne l'appelle encore.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC52-K-1** (réserve, condition du premier appelant de `ctx.files`) : le chemin du magasin est **résolu pas à pas**
+  (`lstat` puis `readlink` à chaque élément, cible absolue repartie de la racine, cible relative depuis le dossier du
+  lien, `..` sur le chemin réel) ; le propriétaire de **chaque lien rencontré pendant la résolution** est contrôlé
+  (utilisateur ou root), et chaque vrai dossier traversé passe le contrôle des dossiers sûrs (chemin donné **et** chemin
+  réel couverts par la même marche) ; au-delà de 40 liens enchaînés : refus (boucle de liens : refus borné, test).
+  Tests (sous root) : lien de l'uid 4321 dans un dossier collant, atteint directement, puis caché derrière un lien de
+  root à cible **absolue**, à cible **relative** et par une **chaîne** (`chaine` → `relatif` → lien de l'autre compte) :
+  dépôt, `has`, `pathOf` et `materialize` refusés, rien d'écrit ; même lien rendu à root : admis par les quatre chemins.
+- **MC52-K-3** : un espace désigné par un **lien sans cible** : `has` faux, `pathOf` et `materialize` `NOT_FOUND`
+  « Contenu absent du magasin de l’espace ("a.txt"). », `stage` `NOT_FOUND` « Dossier de l’espace introuvable (lien
+  sans cible ?) : rien n’est écrit. » ; la cible absente n'est jamais créée ; `files/` lien sans cible → `VALIDATION`
+  (lien). `materialize` cherche le contenu **dans** son bloc protégé ; les lectures rendent toute erreur au contrat
+  (`fsError`) ; le chemin est contrôlé **avant** tout `lstat` du magasin (une boucle de liens rendait `ELOOP` brut).
+- **MC52-K-5** : un refus de **lecture** (`has`, `pathOf`) dit « accès refusé (un autre compte pourrait substituer le
+  contenu) », jamais « écriture refusée » (tests : magasin 777, lien d'un autre compte) ; `materialize` reste contrôlé
+  comme une écriture.
+- **MC52-K-2** (= C-2) : socket créé par un **processus enfant** sous un chemin **relatif** (`cwd` = dossier de la
+  source) : l'essai ne dépend plus de la longueur de `TMPDIR` (il échouait avec le `TMPDIR` de ce poste, 107 octets
+  dépassés) ; le cas MC51-C-1 (déclaration en majuscules et forme décomposée) a son propre `it`.
+- **MC52-K-4** : tests des garde-fous dont les mutations survivaient : **M1** liens de root admis (cible relative et
+  absolue) pour un utilisateur ordinaire, `getuid` simulé (4321) ; **M4** magasin déplacé et remplacé par un lien juste
+  après le renommage (crochet sur `renameSync`) : refus « … contenu retiré, refusé. », contenu retiré du magasin déplacé,
+  ancien contenu gardé ; **M5** `files/` (parent du magasin) remplacé par un lien pendant une copie de 16 Mo : le magasin
+  reste un vrai dossier, seul son chemin réel change → refus, aucun contenu nouveau arrivé ; **M8** `files/` rendu
+  inscriptible par tous juste après sa création (crochet sur `mkdirSync`, désormais appelé par `fs.mkdirSync`) : le
+  second contrôle refuse, rien de rangé. **M7** (`O_NOCTTY`) : limite déclarée (code et fiche), sans test.
+- **MC52-C-1** : `files/.contents` lien vers un magasin extérieur qui contient le contenu : `has` et `pathOf` refusés
+  (`VALIDATION`, « est un lien »), jamais lu par le lien.
+- **MC52-C-3** : les cas « autre compte » (MC49-K-2, MC50-K-1, MC51-K-1, MC52-K-1) et M1 sont dans des `it.skipIf` :
+  **sautés** et comptés comme tels hors root, jamais réussis sans contrôle.
+- MC52-K-6 : information lue.
+
+**Vérifié** :
+- `sync-magasin-espace` (27 tests) et `sync-historique-poste` (8 tests) réussis (10:26Z) ; `typecheck` conforme.
+- Mutations (`mut-mc52.py`, worktree jetable de `2c5e55e`, TMPDIR privé, 10:27:12Z → 10:28:25Z) : **11/11 détectées**
+  (dont M1, M4, M5, M8 du relecteur ; liens cachés résolus d'un coup par `realpath` ; lien sans cible en `ENOENT` brut ;
+  « écriture refusée » pour une lecture). La boucle de liens n'est pas mutée (sans la borne, la marche ne s'arrête
+  pas : le test bloquerait le processus).
+- `check-overlaps --chantier K` (10:28:31Z, rejoué à 10:35:41Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (10:35:11Z → 10:45:21Z, sur `2c5e55e`) : réussi — vitest 253 fichiers réussis, 1 sauté ; 2 727 tests
+  réussis, 34 sautés ; Playwright 97 réussis, 1 sauté. Un premier passage (10:28:36Z → 10:34:47Z) avec `TMPDIR` long
+  (dossier de session) : vitest entièrement réussi, mais Electron n'a pas démarré (94 parcours en échec au lancement) ;
+  rejoué sans `TMPDIR` imposé, `scripts/run-e2e.mjs` créant son propre dossier temporaire privé (comme aux passes
+  précédentes).
+
+**Limites** : essais sous Linux, en root (cas « autre compte » par `chown`/`lchown`, sautés hors root) ; `O_NOCTTY`
+sans test ; Windows non essayé ; les limites de course écrites (même compte, groupe, réemploi d'inode) demeurent.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC52 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC52 (liens résolus pas à pas, liens de root, lien sans cible, accès refusé, magasin relu,
+chemin réel, second contrôle, magasin lien). Usage : TMPDIR=<dossier privé> python3 mut-mc52.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC52-K-1 propriétaire des liens non contrôlé', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (false) throw", [T_MS]),
+  ('MC52-K-1 liens cachés derrière un lien non contrôlés (realpath d’un coup)', STO,
+   "      const target = readlinkSync(next);", "      const target = realpathSync(next);", [T_MS]),
+  ('MC52-K-4 (M1) liens de root refusés', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (l.uid !== uid) throw", [T_MS]),
+  ('MC52-K-3 lien sans cible : ENOENT brut à la résolution', STO,
+   "    if (!l) return;", "    if (!l) {\n      realpathSync(next);\n      return;\n    }", [T_MS]),
+  ('MC52-K-3 dossier de l’espace absent : message brut au dépôt', STO,
+   "      if ((e as { code?: string }).code === 'ENOENT') throw", "      if (false) throw", [T_MS]),
+  ('MC52-K-5 lecture refusée « écriture refusée »', STO,
+   "    return this.located(validRef(ref), 'read') !== null;", "    return this.located(validRef(ref), 'write') !== null;", [T_MS]),
+  ('MC52-K-4 (M4) magasin non relu après le renommage', STO,
+   "      if (!this.rootIsExpected(rootReal)) {\n        if (isOurs(lstatBig(target), got)) unlinkSync(target);\n        throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.');\n      }\n", "", [T_MS]),
+  ('MC52-K-4 (M5) chemin réel du magasin non comparé', STO,
+   " && realpathSync(this.root) === rootReal;", ";", [T_MS]),
+  ('MC52-K-4 (M8) second contrôle du dépôt retiré', STO,
+   "      this.requireRoot(true);\n      requireTrustedAncestry(this.root);\n      const rootReal", "      this.requireRoot(true);\n      const rootReal", [T_MS]),
+  ('MC52-C-1 lectures sans contrôle du magasin (lien admis)', STO,
+   "      requireTrustedAncestry(this.root, purpose);\n      this.requireRoot(false);\n", "      requireTrustedAncestry(this.root, purpose);\n", [T_MS]),
+  ('MC52-K-1 dossiers traversés non contrôlés', STO,
+   "    real = next;\n    requireTrustedDir(real, purpose);", "    real = next;", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
