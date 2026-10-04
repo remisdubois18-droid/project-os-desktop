@@ -793,6 +793,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     mkdirSync(ws2);
     symlinkSync(join(env.root, 'absent'), join(ws2, 'files'), 'dir');
     expect(() => new WorkspaceContentStore(ws2).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    // Boucle de liens : refus borné, jamais une boucle sans fin.
+    const loop = join(env.root, 'boucle');
+    symlinkSync('boucle', loop, 'dir');
+    await expect(new WorkspaceContentStore(loop).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin de l’espace : plus de 40 liens enchaînés, refusé.' });
+    expect(() => new WorkspaceContentStore(loop).has(ref)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
   });
 
   it.skipIf(process.platform === 'win32')('MC52-K-5, C-1 : lecture refusée « accès refusé » ; `files/.contents` lien vers un magasin extérieur : lectures refusées', async () => {
