@@ -49,7 +49,7 @@
 | RW-Q-1, RW-Q-2 | Corrigés par Q (`6cedd2d`), revue levée sous réserves, intégrés au moment C MC55. Le scénario complet des 16 essais à deux postes n'a jamais tourné : il tournera à la prochaine recette Windows. |
 | RW-K-1, RW-K-2 | Corrigés par K (`811f775`), revue levée, intégrés au moment C MC56 (vers 15:28Z). RW-K-1 était un défaut réel du produit : le message de sortie de l'équipe disait « aucun nœud à détacher » à tort. À revérifier sous Windows. |
 | RW-N-1 | Corrigé par N (`e4459e9`, délai de 120 s sous Windows pour les deux essais de charge), revue levée, intégré au moment C MC56. À revérifier sous Windows, avec `--reporter=verbose` pour voir les durées. |
-| RW-R-2 (prompt de recette) | `docs/RECETTE_WINDOWS_AGENT.md` § 2 mis à jour par la coordination (`284eca8`). |
+| RW-R-2 (prompt de recette) | `docs/RECETTE_WINDOWS_AGENT.md` (phase 2, point 2) mis à jour par la coordination (`284eca8`). |
 
 ## À faire par le propriétaire (aucun agent ne peut le faire à sa place)
 
