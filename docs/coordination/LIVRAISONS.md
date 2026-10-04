@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1125-K — Moment C MC53 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC53-{K,K-liens,COORD}.md`, aucun bloquant : K (`60ab30c`, `2c5e55e`, `1aac8c9`) **levé** (MC52-K-1 levé, vrai autre compte) et résolution des liens **levée sous réserves** (MC53-L-1, L-2 avant le premier consommateur de `ctx.files`), intégré ; branche de la coordination `coord-mc53` (`9ba6155` : `files/` restauré en 0o755 quel que soit l'ordre des entrées, MC52-CO-1) **levée**, intégrée.
+- Intégration poussée : `ee81618` (`npm run verify` de 11:11Z à 11:21Z sur `1c4e5e8` : 2728 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `ee81618` n'ajoute que la documentation).
+- Déclencheur créé à 11:21:53Z (texte stocké sans perte), tiré une fois à 11:21:56Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demandes portées : K (MC53-L-1 et L-2 réserves avant le premier consommateur de `ctx.files`, choix R-42 écrits ; MC53-K-1 à K-5, L-3, L-4, L-8 ; facultatifs K-6, L-7). Coordination : MC51-C-5 (point ouvert, refus limité à la sauvegarde manuelle).
+
 ### LIV-20261004-1020-K — Moment C MC52 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC52-{K,K-noms,COORD}.md`, toutes levées sous réserves, aucun bloquant : K (`21e6f7a`, `f1d5e56`) intégré ; branche de la coordination `coord-mc52` intégrée (`a66ff11` : frontières du magasin sur toutes les couches, magasin restauré en 0o700/0o400 ; `2231516` : partie MC51-C-5 retirée avant l'intégration, revue MC52-CO-2).
 - Intégration poussée : `3094d95` (`npm run verify` de 10:09Z à 10:19Z sur `5f38ec5` : 2717 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `3094d95` n'ajoute que la documentation).
