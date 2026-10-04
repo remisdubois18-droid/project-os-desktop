@@ -398,6 +398,7 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 02:32Z (`date -u`) sur `58c52f0` + O (`3815b75`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 681 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 03:14Z : **LIV-20261004-0320-O reçu** (MC46 : intégré dans `d52c9fd`, levée ; aucune relance ; MC46-O-1 : information). Fusion de `d52c9fd`.
 
 ## Compte rendu (mission de la vague 7)
 
