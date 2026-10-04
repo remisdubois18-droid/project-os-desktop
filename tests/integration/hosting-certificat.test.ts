@@ -1,8 +1,9 @@
 /**
  * Essai versionné du §6 de `docs/exploitation/POINT_SYNCHRONISATION.md` (chantier O, UC-42, lot C6 ; revues MC42-O-1,
  * MC43-O-1, MC43-O-3) : point HTTPS réel lancé par `hosting.createLocal` avec le certificat produit par
- * `deploy/point/generer-certificat.sh`. Sans empreinte : configuration (essai de connexion), émission d'un jeton de
- * compte, jonction et déménagement refusés avec le message cité au §6, rien n'est changé ; avec l'empreinte : jeton émis.
+ * `deploy/point/generer-certificat.sh`. Sans empreinte : configuration acceptée (adresse enregistrée) ; émission d'un
+ * jeton de compte, jonction (aucun dossier créé) et déménagement (adresse et empreinte gardées) refusés avec le message
+ * cité au §6 ; avec l'empreinte : jeton émis (revue MC45-O-1).
  * Le message attendu est lu dans le §6 lui-même : une citation qui s'écarterait du code fait échouer ce test.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -61,7 +62,7 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 }
 
 describe('point HTTPS à certificat autosigné joint sans empreinte (§6)', () => {
-  it.skipIf(!runnable)('configuration, émission des jetons, jonction et déménagement : message cité au §6, rien de changé', async () => {
+  it.skipIf(!runnable)('configuration acceptée (adresse enregistrée) ; émission d’un jeton, jonction et déménagement refusés avec le message cité au §6', async () => {
     env = testEnv();
     const root = env.root;
     const message = quotedMessage();
