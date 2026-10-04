@@ -1332,6 +1332,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1335-K, -O, -Q, -N, -R — Recette Windows du propriétaire du 2026-10-04 (journal réduit, R-42)
+- Origine : rapport de recette transmis par le propriétaire (agent sur son PC, Windows 10 Famille, `54f961c`, 0.8.0), consigné dans `docs/qualite/recette-windows-2026-10-04-54f961c.md` (nom du compte masqué) et trié dans `docs/qualite/recette-windows-2026-10-04-suites.md` (`83e6c36`). Rien n'a été rejoué sous Windows par la coordination.
+- Demandes portées : K (RW-K-1 attente du coffre dans `sync-move-leave` et vérification du résultat « aucun nœud à détacher », RW-K-2 ressource non fermée dans `sync-relance-lk3`) ; O (RW-O-1 arrêt du point sans signal POSIX, RW-O-2 essai dépendant, RW-O-3 `..` après un lien refusé partout) ; Q (RW-Q-1 `basename` dans `tests/qualite`, RW-Q-2 attente de la réouverture) ; N (RW-N-1 délais des essais de charge) ; R (RW-R-1 attribut lecture seule sous Windows, RW-R-2 mesure du portefeuille hors cache).
+- Déclencheurs créés à 13:30:32Z (K, O) et 13:31:01Z (Q, N, R), textes stockés sans perte, tirés une fois de 13:31:07Z à 13:31:09Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+
 ### LIV-20261004-1235-K — Moment C MC54 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC54-{K,K-liens}.md`, toutes deux levées sous réserves, aucun bloquant : K (`0475864`, `264767b`, `3cb7bfe`) intégré, MC53-L-1 et L-2 levés sous Linux (courses rejouées avec deux vrais comptes : 0 admis). Après les revues : `3bf773b` (coordination, commentaires du contrat `FilesPort`).
 - Intégration poussée : `b280110` (`npm run verify` de 12:24Z à 12:34Z sur `3bf773b` : 2733 tests réussis, 35 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `b280110` n'ajoute que la documentation).

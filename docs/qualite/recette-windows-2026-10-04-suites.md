@@ -40,6 +40,16 @@
 | RW-C-1 | Le script `verifier-windows.ps1` s'arrête au premier échec. | coordination | Comportement voulu : le rapport authentique reste en échec. Aucune modification. |
 | RW-C-2 | Installateur non signé (`NotSigned`). | propriétaire | Décision R-47 (signature), inchangée. |
 
+## Suivi des corrections
+
+| N° | État au 2026-10-04 vers 14:25Z |
+|---|---|
+| RW-O-1, RW-O-2, RW-O-3 | Corrigés par O (`87cacae`), revue levée, intégrés au moment C MC55. À revérifier sous Windows. |
+| RW-R-1, RW-R-2 | Corrigés par R (`9b95d8b`), revue levée sous réserves, intégrés au moment C MC55. À revérifier sous Windows. Pour la mesure, ajouter `--disableConsoleIntercept --silent=false`. |
+| RW-Q-1, RW-Q-2 | Corrigés par Q (`6cedd2d`), revue levée sous réserves, intégrés au moment C MC55. Le scénario complet des 16 essais à deux postes n'a jamais tourné : il tournera à la prochaine recette Windows. |
+| RW-K-1, RW-K-2 | Attendus de K (LIV-20261004-1335-K). |
+| RW-N-1 | Attendu de N (LIV-20261004-1335-N). |
+
 ## À faire par le propriétaire (aucun agent ne peut le faire à sa place)
 
 - **Word et Excel** : vérifier le contenu des fichiers générés et faire une modification dans Word. Statut
