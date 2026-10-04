@@ -615,3 +615,14 @@
   `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits du produit
   retrouvés ; référence d52c9fd ») ; `check-overlaps --chantier S` (03:26Z) : 0 bloquant, « vérification incomplète ».
   **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T04:35Z (heure du commit) : **LIV-20261004-0425-S**, reçu à 04:22Z (`968bed9` intégré dans `79cee3d`, revue MC47 levée,
+  lue en entier ; aucune relance). Assemblage `79cee3d` fusionné (`STATUS.md` : en-tête seul changé, aucun état UC
+  changé). **Fait** (facultatif) : MC47-S-1 — les deux phrases du chapitre 8 qui citent « Bibliothèque générique de
+  l'espace » sont désormais contrôlées chacune avec son contexte (« **Copier…** propose aussi la destination … » contre
+  le dialogue de copie ; « **Afficher** de la liste, à … » contre l'option du filtre) ; mutation (destination de la
+  phrase **Copier…** renommée dans le guide) détectée puis annulée. Référence des états passée à `79cee3d`.
+  **Vérifié (04:34Z)** : `npm run verify` de 04:23Z à 04:34Z, code 0 (2686 tests, 34 ignorés ; 97 e2e ; redirections
+  comme avant) ; images refaites (108, 2,89 Mio ; `studio-04-simulation` encore transitoire, version de `0fefc1a`
+  remise) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits
+  du produit retrouvés ; référence 79cee3d ») ; `check-overlaps --chantier S` (04:35Z) : 0 bloquant, « vérification
+  incomplète ». **Reste** : citations d'enregistrement après les suites de M.
