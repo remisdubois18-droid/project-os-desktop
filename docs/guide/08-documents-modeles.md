@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `8cab0fa`) |
+| Fonction | État (source : `STATUS.md`, commit `217ed52`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
@@ -49,7 +49,8 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, **Bibliothèque générique** : trois modèles neutres, sans appartenance. **Aperçu**, puis
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : trois modèles neutres, sans
+appartenance ; vos copies rejoignent la bibliothèque générique de l’espace. **Aperçu**, puis
 **Ajouter à mes modèles** ; **Copier…**, **Associer** à une méthode, **Dissocier**, **Archiver** et **Restaurer** sont
 possibles. Rien n’est retiré automatiquement.
 
@@ -67,11 +68,11 @@ Une valeur absente n’est **jamais inventée** : elle est signalée dans le com
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). **Consulter la version 1** ouvre une ancienne version en lecture seule. Les
+**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une ancienne version en lecture seule. Les
 versions ne sont jamais remplacées.
 
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
-> (recette `VERIFICATION_WINDOWS.md`, section 2).
+> (recette `VERIFICATION_WINDOWS.md`, sections 2 et 10).
 
 ## Divergences
 
