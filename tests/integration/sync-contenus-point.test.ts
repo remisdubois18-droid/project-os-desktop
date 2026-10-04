@@ -785,6 +785,11 @@ describe('MC37 : dépôt', () => {
       JSON.stringify([legit]),
       w.camille.id,
     );
+    // MC46-K-2 : publication refusée dont `created_ids` porte `null` : sans `IS NOT NULL`, `NOT IN` ne rendrait aucune ligne.
+    db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-nulle', 'recordingShares.publish', '{}', '[null]', ?, 'Camille', '2026-10-04T00:00:00Z', 'refused', '2026-10-04T00:00:00Z')`,
+      w.camille.id,
+    );
     db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", legit);
     // MC45-K-1 : requête de l'étape 2 relevée pendant le cycle, plan relu : aucune sous-requête corrélée.
     const seen: { sql: string; args: unknown[] }[] = [];
@@ -805,8 +810,9 @@ describe('MC37 : dépôt', () => {
     // Le parcours de `sync_ops` est une sous-requête de liste évaluée une fois, jamais une sous-requête corrélée (les deux
     // autres, sur `partages_contents`, sont corrélées et indexées : une recherche par partage).
     const detail = plan.map((p) => p.detail).join(' | ');
-    expect(detail).toMatch(/LIST SUBQUERY \d+ \| SEARCH o\b/);
-    expect(detail).not.toMatch(/CORRELATED SCALAR SUBQUERY \d+ \| SEARCH o\b/);
+    // MC46-K-1 : expression positive ancrée (jamais `CORRELATED LIST SUBQUERY`), négative pour toute sorte corrélée.
+    expect(detail).toMatch(/(^| \| )LIST SUBQUERY \d+ \| SEARCH o\b/);
+    expect(detail).not.toMatch(/CORRELATED \w+ SUBQUERY \d+ \| SEARCH o\b/);
   });
 
   it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
