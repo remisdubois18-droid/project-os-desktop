@@ -77,6 +77,8 @@ describe('destination d’un export (EC-51)', () => {
     writeFileSync(join(root, 'source.bin'), 'x');
     await expect(copyExportFile(join(root, 'source.bin'), target, 'échec')).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(join(out, 'p.csv'), 'utf8')).toBe('protégé');
+    // MC55-R-6 : la protection reste posée après le refus (attribut lecture seule sous Windows).
+    expect(statSync(join(out, 'p.csv')).mode & 0o200).toBe(0);
     expect(readdirSync(out)).toEqual(['p.csv']);
   });
 
