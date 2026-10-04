@@ -8437,3 +8437,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T19:11Z — LIV-20261004-1910-K reçu (lu à 19:11Z ; MC60 : MC58 intégré dans `f8bdd1e`, revue levée, aucune relance ; informations MC60-K-1, K-2 laissées en l'état (facultatives, choix R-42 de la coordination) ; restent à vérifier sous Windows par le propriétaire : `sync-move-leave`, `sync-relance-lk3`, boucle de liens réelle ; assemblage fusionné)
