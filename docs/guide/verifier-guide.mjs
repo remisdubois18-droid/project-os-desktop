@@ -15,7 +15,9 @@
 //   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC, et
 //   refusée si le bloc ne cite aucun UC ;
 //   « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et non fermée est
-//   signalée (MC33-S-4, MC34-S-1, MC35-S-1).
+//   signalée (MC33-S-4, MC34-S-1, MC35-S-1) ;
+// - quelques messages du produit cités par le guide sont retrouvés dans le chapitre et dans leur fichier source
+//   (MC42-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -195,6 +197,22 @@ for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
   }
 }
 if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md reconnue');
+
+// Citations de messages du produit (MC42-S-4) : chaque extrait doit figurer dans le chapitre et dans le fichier source
+// (blancs et apostrophes normalisés). Une citation modifiée d'un côté ou de l'autre fait échouer le contrôle.
+const citationsCode = [
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé.'],
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste'],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/CertificateField.tsx', 'Empreinte du certificat du point (facultatif)'],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'sans empreinte épinglée, l’identité du point est publique'],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'Aucune empreinte à la nouvelle adresse'],
+  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
+];
+for (const [chapitre, source, extrait] of citationsCode) {
+  const dans = (fichier) => existsSync(fichier) && norme(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, '')).includes(norme(extrait));
+  if (!dans(join(guide, chapitre))) erreurs.push(`${chapitre} : citation du produit absente : « ${extrait} »`);
+  if (!dans(join(racine, source))) erreurs.push(`${source} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
+}
 
 // Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
 const formes = [
