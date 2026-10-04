@@ -58,7 +58,7 @@ export function displayName(name: string): string {
 }
 
 /** Erreur du système de fichiers rendue au contrat (revue MC48-K-8) : jamais une erreur Node brute. */
-function fsError(e: unknown, what: string): PosError {
+export function fsError(e: unknown, what: string): PosError {
   if (PosError.is(e)) return e;
   const code = (e as { code?: string } | null)?.code;
   if (code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR') return new PosError('VALIDATION', `${what} : un fichier ou un dossier occupe déjà ce chemin.`);
@@ -260,8 +260,6 @@ export class WorkspaceContentStore implements FilesPort {
         if (!st) mkdirSync(cur);
         requireRealDir(cur, `Le dossier ${shown(d)}`);
       }
-      const before = lstatOrNull(target);
-      if (before && (before.isSymbolicLink() || !before.isFile())) throw new PosError('VALIDATION', 'Un lien ou un dossier occupe déjà ce chemin : refusé.');
       // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées.
       tmp = this.tempPath();
       const got = await copyHashing(source, tmp, r.size);
