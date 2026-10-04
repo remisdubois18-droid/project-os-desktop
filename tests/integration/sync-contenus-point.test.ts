@@ -775,6 +775,40 @@ describe('MC37 : dépôt', () => {
     expect(copies(w.a).filter((c) => c.share_id === refused)).toEqual([]);
   });
 
+  it('MC45-K-1, K-2 : exclusion non corrélée (plan de la requête), filtre de méthode tenu', async () => {
+    const w = await world();
+    const legit = await w.publish(KEY, TEXT.length);
+    const db = w.a.requireSession().db;
+    // MC45-K-2 : opération refusée d'une **autre** méthode qui porte l'identifiant d'un partage légitime : copie attendue.
+    db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-autre', 'items.create', '{}', ?, ?, 'Camille', '2026-10-04T00:00:00Z', 'refused', '2026-10-04T00:00:00Z')`,
+      JSON.stringify([legit]),
+      w.camille.id,
+    );
+    db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", legit);
+    // MC45-K-1 : requête de l'étape 2 relevée pendant le cycle, plan relu : aucune sous-requête corrélée.
+    const seen: { sql: string; args: unknown[] }[] = [];
+    const raw = db as unknown as { all: (sql: string, ...a: unknown[]) => unknown };
+    const all = raw.all;
+    raw.all = function (this: unknown, sql: string, ...a: unknown[]) {
+      if (/NOT IN \(\s*SELECT j\.value FROM sync_ops/.test(sql)) seen.push({ sql, args: a });
+      return all.call(this, sql, ...a);
+    };
+    try {
+      await w.a.call('sync.syncNow');
+    } finally {
+      raw.all = all;
+    }
+    expect(copies(w.a).filter((c) => c.share_id === legit)).toEqual([expect.objectContaining({ state: 'held' })]);
+    expect(seen.length).toBeGreaterThan(0);
+    const plan = db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${seen[0]!.sql}`, ...(seen[0]!.args as never[]));
+    // Le parcours de `sync_ops` est une sous-requête de liste évaluée une fois, jamais une sous-requête corrélée (les deux
+    // autres, sur `partages_contents`, sont corrélées et indexées : une recherche par partage).
+    const detail = plan.map((p) => p.detail).join(' | ');
+    expect(detail).toMatch(/LIST SUBQUERY \d+ \| SEARCH o\b/);
+    expect(detail).not.toMatch(/CORRELATED SCALAR SUBQUERY \d+ \| SEARCH o\b/);
+  });
+
   it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
     const w = await world();
     await w.publish(KEY, TEXT.length);
