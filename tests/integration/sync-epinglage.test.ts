@@ -13,7 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -150,6 +150,8 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     const tested = await w.a.call('sync.test');
     // Poste configuré : message entier, fin « configurez de nouveau l’adresse » comprise (MC42-K-2), jamais celle de la jonction.
     expect(tested).toMatchObject({ ok: false, message: PIN_MISMATCH_MESSAGE });
+    // MC43-K-3 : texte de la fin tenu, pas seulement la constante.
+    expect(tested.message).toMatch(/ Rien n’a été envoyé \(ni jeton ni donnée\)\. Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte\.$/);
     expect(tested.message).not.toMatch(/injoignable/i);
     // Empreinte différente au **dernier** octet seulement : refus, aucune requête (comparaison entière, MC35-K-E2).
     const lastByte = c1.sha.slice(0, 62) + (c1.sha.endsWith('00') ? '01' : '00');
@@ -252,6 +254,22 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     });
     expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
     expect(secure.seen.requests).toBe(before);
+    // MC43-K-1 : service HTTP qui n'est pas un point, port fermé : message exact « ne répond pas comme un point »,
+    // jamais « certificat non reconnu » ; rien n'est changé.
+    const NOT_A_POINT = 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.';
+    const other = createServer((_req, res) => {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('Pas un point.');
+    });
+    servers.push(other);
+    await new Promise<void>((r) => other.listen(0, '127.0.0.1', () => r()));
+    await expect(w.a.call('sync.movePoint', { url: `http://127.0.0.1:${(other.address() as AddressInfo).port}` })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: NOT_A_POINT });
+    const probe = createServer();
+    await new Promise<void>((r) => probe.listen(0, '127.0.0.1', () => r()));
+    const closedPort = (probe.address() as AddressInfo).port;
+    await new Promise<void>((r) => probe.close(() => r()));
+    await expect(w.a.call('sync.movePoint', { url: `http://127.0.0.1:${closedPort}` })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: NOT_A_POINT });
+    expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
     // KE-4 : saisie démesurée et `null` à la jonction : message exact, jamais « Paramètres invalides ».
     await expect(w.a.call('sync.configure', { url: secure.url, profile: 'serveur-local', certificateSha256: c1.sha + ' '.repeat(400) + 'x' })).rejects.toMatchObject({ code: 'VALIDATION', message: CERTIFICATE_SHA256_INVALID_MESSAGE });
     const b = app('Second-poste');

@@ -2135,20 +2135,27 @@ export class SyncService {
     return r ? this.operationState(r.id) : { id: createdId, state: 'unknown', refusal: null };
   }
 
+  /**
+   * Lecture groupée (revue MC43-M-1 (3), choix R-42) : pour chaque identifiant créé demandé, l'opération locale la plus
+   * récente qui l'a créé, en **un seul parcours** de `sync_ops` (même règle que `operationStateByCreated`).
+   */
+  operationStatesByCreated(createdIds: readonly string[]): SyncOperationState {
+    const byCreatedId: Record<string, SyncOperationState> = {};
+    const rows = this.s.db.all<{ created: string; id: string; state: SyncOperationState['state']; error: string | null }>(
+      `SELECT c.value AS created, o.id, o.state, o.error FROM sync_ops o, json_each(o.created_ids) c
+        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,
+      JSON.stringify([...new Set(createdIds)]),
+    );
+    for (const r of rows) if (!(r.created in byCreatedId)) byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };
+    for (const c of createdIds) if (!(c in byCreatedId)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };
+    return { id: '', state: 'unknown', refusal: null, byCreatedId };
+  }
+
   /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
   operationState(id: string): SyncOperationState {
     const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
     if (!r) return { id, state: 'unknown', refusal: null };
-    let refusal: SyncOperationState['refusal'] = null;
-    if (r.state === 'refused' && r.error) {
-      try {
-        const e = JSON.parse(r.error) as { code?: unknown; message?: unknown };
-        refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
-      } catch {
-        refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
-      }
-    } else if (r.state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
-    return { id, state: r.state, refusal };
+    return { id, state: r.state, refusal: refusalOf(r.state, r.error) };
   }
 
   /** Jeton d'un compte émis par le point (jeton d'amorçage du premier administrateur, jamais conservé). */
@@ -2245,6 +2252,20 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
 /** Causes TLS d'un certificat refusé par la validation habituelle (revue MC38-P-4, MC36-KE-6). */
 const UNTRUSTED_CERT_CODES = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID']);
+
+/** Dernier refus du point d'après la ligne du journal (`sync.operationState`). */
+function refusalOf(state: string, error: string | null): SyncOperationState['refusal'] {
+  let refusal: SyncOperationState['refusal'] = null;
+  if (state === 'refused' && error) {
+    try {
+      const e = JSON.parse(error) as { code?: unknown; message?: unknown };
+      refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
+    } catch {
+      refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+    }
+  } else if (state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+  return refusal;
+}
 
 /** Message d'un certificat du point non reconnu (aucun envoi : la connexion a été refusée avant toute requête). */
 export function untrustedCertificateMessage(code: string): string {
