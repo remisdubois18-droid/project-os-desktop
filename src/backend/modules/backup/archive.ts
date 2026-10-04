@@ -172,14 +172,13 @@ export function listManagedFiles(directory: string): { rel: string; abs: string 
     }
   };
   walk(root, FILES_PREFIX.slice(0, -1));
-  // Deux noms ne différant que par la casse ou la forme Unicode (NFC et NFD, `ſ` et `s`) ne seraient pas restaurables
-  // sous Windows ou macOS (revue MC51-C-5) : même repli que le retrait des dossiers propres au poste.
+  // Deux noms ne différant que par la casse ne seraient pas restaurables sous Windows ou macOS.
   const folded = new Map<string, string>();
   for (const f of out) {
-    const k = f.rel.normalize('NFC').toUpperCase().toLowerCase();
+    const k = f.rel.toLowerCase();
     const other = folded.get(k);
     if (other) {
-      throw new PosError('VALIDATION', `Deux fichiers ne diffèrent que par la casse ou la forme des caractères (${other} et ${f.rel}) : renommez l’un d’eux puis recommencez.`, { paths: [other, f.rel] });
+      throw new PosError('VALIDATION', `Deux fichiers ne diffèrent que par la casse (${other} et ${f.rel}) : renommez l’un d’eux puis recommencez.`, { paths: [other, f.rel] });
     }
     folded.set(k, f.rel);
   }
