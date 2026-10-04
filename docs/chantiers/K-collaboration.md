@@ -5840,3 +5840,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T02:22Z — LIV-20261004-0225-K reçu (lu à 02:22Z ; MC45 : `e5333de`, `377c668` intégrés dans `58c52f0`, revue levée sous réserves ; relance MC45-K-1 (exclusion non corrélée, coût borné), MC45-K-2 (filtre de méthode testé) ; assemblage fusionné)
