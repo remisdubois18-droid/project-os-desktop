@@ -6295,3 +6295,211 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T05:16Z — LIV-20261004-0520-K reçu (lu à 05:16Z ; MC48 : C5 première tranche intégrée dans `e4eb614`, revue levée sous réserves ; K-21 répondue (a) ; relance MC48-K-1 à K-3, K-5 à K-12 et vérité du compte rendu ; assemblage fusionné)
+
+### 2026-10-04T05:35Z — Compte rendu MC48 (LIV-20261004-0520-K) : magasin C5 durci (MC48-K-1 à K-3, K-5 à K-12, K-14) ; mutations 21/21
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `e4eb614` fusionné. K-21 répondue (a) : attribution confirmée ;
+branchement de `ModuleContext.files` par la coordination après ces corrections et MC48-K-4 (règles d'alias, coordination).
+
+**Fait** (`src/backend/content-store/store.ts`) :
+- **MC48-K-1** : plus aucun `chmod` de la cible sous Linux et macOS (le renommage remplace un fichier en lecture seule
+  sans droit sur lui) ; sous Windows seulement, cible ordinaire à lien unique (`nlink === 1`) rendue inscriptible juste
+  avant. Test : cible liée physiquement à un fichier privé (`600`) : remplacée, le fichier privé garde mode et contenu ;
+  cible lien symbolique vers un fichier privé : refusée, mode inchangé.
+- **MC48-K-2** : parents contrôlés **un à un** (`lstat` : vrai dossier, jamais un lien) **avant** toute création, puis
+  créés segment par segment et relus. Test : `files/lien/sous/profond/a.txt` → refus, `dehors` vide.
+- **MC48-K-3** : chemin réel du parent comparé **exactement** à `realpath(files)/segments` juste avant **et** après le
+  renommage ; après, si le parent est sorti de `files/`, le fichier écrit (même `dev`/`ino` que le temporaire) est retiré
+  et l'appel refusé. Tests : dossier parent remplacé par un lien vers `dehors` pendant une copie de 8 Mo → refus exact
+  avant le renommage, rien d'écrit dehors ; même course vers un voisin `files-x` → refus. **Limite écrite** (code et
+  fiche) : Node n'a ni `openat` ni `renameat` ; un acteur local qui écrit dans `files/` et remplace un parent entre le
+  dernier contrôle et le renommage peut faire écrire un instant hors de `files/` ; le contrôle d'après retire alors le
+  fichier (chemin non essayé par un test : fenêtre non reproductible de façon sûre) ; les sauvegardes et l'état initial
+  refusent les liens : rien de tel n'arrive d'un autre poste.
+- **MC48-K-5** : nom affiché passé par la même classe de caractères que le contrat (`INVISIBLE_OR_CONTROL`, puis
+  `portableFileName`, puis contrôle `isSafeFileRefName` final, `fichier` sinon) : toute référence rendue est conforme à
+  `fileRefSchema` (test : U+202E, U+200B, U+2066, U+007F).
+- **MC48-K-6** : le contenu rangé est **toujours** remplacé par la copie vérifiée ; test : rangé altéré à taille égale
+  réparé par un nouveau `stage`, puis `materialize` réussi.
+- **MC48-K-7** : temporaires de `materialize` ouverts dans le magasin (`files/.contents/.pos-tmp-…`, même volume),
+  jamais sous `files/…` (test : aucun temporaire vu dans le dossier de destination pendant une copie) ; le constructeur
+  ne touche plus au disque ; nettoyage par `cleanTemporaries()` explicite (fichiers et dossiers `.pos-tmp-…` du magasin
+  seulement, jamais un contenu ; test : contenu réel gardé) — à appeler à l'ouverture (branchement de la coordination).
+- **MC48-K-8** : erreurs du système de fichiers rendues au contrat (`fsError` : `EEXIST`, `ENOTDIR`, `EISDIR` →
+  `VALIDATION` ; `ENOENT` → `NOT_FOUND` ; autres → `INTERNAL` avec le code, sans chemin) ; constructeur tolérant (test :
+  `.contents` fichier : construction sans erreur, dépôt refusé `VALIDATION`).
+- **MC48-K-9** : `stage` exige un chemin absolu. **MC48-K-11** : `fsync` du temporaire avant tout renommage.
+- **MC48-K-12** : le refus montre le segment **reçu**, échappé (JSON) et borné (`"CON"`).
+- **MC48-K-14** : `files/` et `files/.contents` doivent être de vrais dossiers (jamais des liens) ; test.
+- **MC48-K-10** : tests ajoutés (contenu réel gardé au nettoyage, lien et dossier à la cible, voisin `files-x`, chemin
+  au-delà de 1 024 caractères, `dehors` vide après refus, dépôts concurrents du même fichier).
+- Contrôle de cible fait avant la copie retiré (redondant avec celui d'avant le renommage).
+
+**Vérité du compte rendu C5 (première tranche)** : « jamais hors de `files/` par un lien » était faux (E5 : dossiers
+créés dehors ; E7 : course) ; « temporaires … jamais transmis » ne valait que pour le magasin (temporaires de
+`materialize` sous `files/…`) ; « nom affiché rendu portable » ne le rendait pas conforme au contrat (E2). Corrigés
+ci-dessus ; limite de course écrite.
+
+**Vérifié** :
+- `tests/integration/sync-magasin-espace.test.ts` : 8 tests réussis (05:23Z) ; `typecheck`, `lint:boundaries`
+  conformes.
+- Mutations (`mut-mc48.py`, TMPDIR privé) : sur `b7643e8` (05:20:35Z → 05:22:23Z) **16/22** ; non détectées : `chmod`
+  de la cible rétabli, cible lien admise avant la copie (redondant : contrôle retiré), contrôle avant renommage retiré
+  (le contrôle d'après refusait aussi, autre message), préfixe sans séparateur, temporaire sous `files/`, erreurs Node
+  brutes → tests resserrés (`e28d796`) ; rejouées sur `e28d796` (05:23:29Z → 05:25:15Z) : **21/21 détectées**.
+- `check-overlaps --chantier K` (05:25:21Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `e28d796`, environnement redirigé (05:25:29Z → 05:35:27Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2695 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : MC48-K-4 (règles d'alias durcies par la coordination dans `layout.ts` et `capture.ts`, appliquées ensuite) ;
+branchement de `ModuleContext.files` et appel de `cleanTemporaries()` à l'ouverture (coordination) ; présence des
+contenus au point et avant le rejeu (tranche `sync` de K). MC48-K-13 (règle de frontière nominative) : coordination.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC48 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations du magasin des contenus de l'espace durci (C5, FilesPort, revue MC48). Usage : TMPDIR=<dossier privé>
+python3 mut-mc48.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+MUTS = [
+  ('magasin des contenus non refusé', STO,
+   "    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw", "    if (false) throw", [T_MS]),
+  ('dossier propre au poste admis', STO,
+   "    if (this.stationDirs.has(parts[1]!.toLowerCase())) throw", "    if (false) throw", [T_MS]),
+  ('segment non portable admis', STO,
+   "      if (seg.length > 255 || !isSafeFileRefName(seg)) throw", "      if (seg.length > 255) throw", [T_MS]),
+  ('empreinte non vérifiée à la copie', STO,
+   "      if (got.sha256 !== r.sha256 || got.size !== r.size) throw", "      if (false) throw", [T_MS]),
+  ('lecture seule ignorée', STO,
+   "      chmodSync(tmp, opts.readOnly ? 0o444 : 0o644);", "      chmodSync(tmp, 0o644);", [T_MS]),
+  ('rangé inscriptible', STO,
+   "      chmodSync(tmp, 0o444);\n      // Toujours", "      // Toujours", [T_MS]),
+  ('au-delà de maxBytes copié', STO,
+   "    if (limit !== null && st.size > limit) throw", "    if (false) throw", [T_MS]),
+  ('référence non validée', STO,
+   "  const r = fileRefSchema.safeParse(ref);\n  if (!r.success) throw", "  const r = { success: true as const, data: ref };\n  if (!r.success) throw", [T_MS]),
+  ('MC48-K-1 chmod de la cible rétabli', STO,
+   "      if (now && process.platform === 'win32' && now.nlink === 1) chmodSync(target, 0o644);",
+   "      if (lstatOrNull(target)) chmodSync(target, 0o644);", [T_MS]),
+  ('MC48-K-2 dossiers créés avant contrôle', STO,
+   "        if (!st) mkdirSync(cur);\n        requireRealDir(cur, `Le dossier ${shown(d)}`);",
+   "        mkdirSync(join(this.files, ...dirs), { recursive: true });\n        requireRealDir(cur, `Le dossier ${shown(d)}`);", [T_MS]),
+  ('MC48-K-3 contrôle avant renommage retiré', STO,
+   "      if (!this.parentIsExpected(filesReal, dirs)) throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien : refusé.');",
+   "", [T_MS]),
+  ('MC48-K-3 / K-10 préfixe sans séparateur', STO,
+   "      return realpathSync(join(this.files, ...dirs)) === join(filesReal, ...dirs);",
+   "      return realpathSync(join(this.files, ...dirs)).startsWith(filesReal);", [T_MS]),
+  ('MC48-K-5 nom non conforme rendu', STO,
+   "  const cleaned = portableFileName(name.replace(INVISIBLE_OR_CONTROL, ''), 'fichier', 255);",
+   "  const cleaned = portableFileName(name, 'fichier', 255);\n  return cleaned;", [T_MS]),
+  ('MC48-K-6 rangé présent gardé', STO,
+   "      renameSync(tmp, target);\n      tmp = null;\n      return",
+   "      if (existing) removeQuietly(tmp); else renameSync(tmp, target);\n      tmp = null;\n      return", [T_MS]),
+  ('MC48-K-7 temporaire de materialize sous files/', STO,
+   "      // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées.\n      tmp = this.tempPath();",
+   "      tmp = join(this.files, ...dirs, `${TMP_PREFIX}x`);", [T_MS]),
+  ('MC48-K-7 nettoyage d’un contenu réel', STO,
+   "        if (!name.startsWith(TMP_PREFIX)) continue;", "", [T_MS]),
+  ('MC48-K-8 erreur Node brute', STO,
+   "  if (code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR') return", "  if (false) return", [T_MS]),
+  ('MC48-K-9 chemin relatif admis', STO,
+   "    if (typeof absolutePath !== 'string' || !isAbsolute(absolutePath)) throw", "    if (false) throw", [T_MS]),
+  ('MC48-K-10 longueur non contrôlée', STO,
+   "relativePath.length > MATERIALIZE_PATH_MAX || ", "", [T_MS]),
+  ('MC48-K-12 segment nettoyé montré', STO,
+   "throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(seg)}.`);",
+   "throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(portableFileName(seg, '?', 64))}.`);", [T_MS]),
+  ('MC48-K-14 magasin lien admis', STO,
+   "  if (st.isSymbolicLink()) throw", "  if (false) throw", [T_MS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
