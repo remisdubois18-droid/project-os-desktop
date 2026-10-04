@@ -450,6 +450,9 @@ Format du protocole `docs/coordination/README.md`.
   verify` **vert** (2 742 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
 - 2026-10-04 16:14Z : **LIV-20261004-1615-O reçu** (MC57 : intégré dans `a020ce1`, levée ; aucune relance). Fusion de `a020ce1`.
+  Vérifié à 16:25Z (`date -u`) sur `a020ce1` + O (`ac0cc5b`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 743 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
