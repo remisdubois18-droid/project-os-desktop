@@ -119,7 +119,8 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    `replaced`, tracer le remplacement dans l'historique du module (l'aide n'écrit aucun historique).
 3. **Si `CONFLICT` quand même** (fichier apparu entre-temps, ou appel sans confirmation) : afficher « Le fichier
    « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
-   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
+   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié) ; ce
+   que le remplacement garde ou perd selon le système : point 6 (MC57-R-3).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 5. **Extension (MC18-VSDX-7)** : option facultative `extension: '.vsdx'` de `prepareExportTarget`, qui complète le nom
    choisi s'il ne porte pas cette extension (la fenêtre GTK ne l'ajoute pas) ; à passer par chaque responsable
@@ -130,8 +131,8 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    remplacé) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
    caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows. Limites voisines (MC56-R-2) :
    sous Windows, un fichier protégé seulement par une ACL (sans l'attribut lecture seule) n'est pas vu comme protégé
-   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon les droits du dossier, sans message dédié ; sous POSIX, seul
-   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire et attributs étendus de l'ancien fichier sont perdus.
+   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon le droit de suppression (sur le fichier ou sur le dossier, MC57-R-1), sans message dédié ; sous POSIX, seul
+   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire, groupe, attributs étendus et liens physiques de l'ancien fichier sont perdus (MC57-R-2).
 7. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
 
@@ -864,3 +865,5 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-04T15:29Z — **LIV-20261004-1530-R reçu** (moment C MC56 : intégré, levée) ; assemblage `c1390ca` (avance rapide). Facultatifs faits : MC56-R-4 (commandes de mesure d'une seule ligne, section « Commandes de mesure du portefeuille » ; forme PowerShell qui retire ses variables), MC56-R-2 (limites voisines écrites, note d'usage point 6) ; MC56-R-1 noté (même section).
 - 2026-10-04T15:39Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2742 passed | 36 skipped (2778) ; e2e 97 passed (5.7m) ; chevauchements statiques : aucun).
 - 2026-10-04T15:39Z — **check-overlaps après poussée** sur la tête distante `256813ef` (fusion de la coordination `e028b0b9`, documentation seule) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T16:14Z — **LIV-20261004-1615-R reçu** (moment C MC57 : intégré, levée) ; assemblage `a020ce1` fusionné. Facultatifs faits : MC57-R-1 (droit de suppression), MC57-R-2 (groupe, liens physiques), MC57-R-3 (renvois depuis la note d'usage, point 3, et l'en-tête d'`export-target.ts`).
+- 2026-10-04T16:25Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2743 passed | 36 skipped (2779) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
