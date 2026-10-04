@@ -5979,3 +5979,132 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 ### 2026-10-04T03:14Z — LIV-20261004-0320-K reçu (lu à 03:14Z ; MC46 : `27d99c1`, `1e0518a` intégrés dans `d52c9fd`, revue levée ; relance MC46-K-1 (plan : toute sous-requête corrélée refusée), MC46-K-2 (`IS NOT NULL` tenu) ; assemblage fusionné)
+
+### 2026-10-04T03:26Z — Compte rendu MC46 (LIV-20261004-0320-K) : MC46-K-1, MC46-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `d52c9fd` fusionné. Aucun changement de code produit : tests seulement.
+
+**Fait** :
+- **MC46-K-1** : test du plan (`sync-contenus-point`, « MC45-K-1, K-2 ») : expression positive **ancrée**
+  (`(^| \| )LIST SUBQUERY \d+ \| SEARCH o`, jamais `CORRELATED LIST SUBQUERY`) ; négative élargie à **toute** sous-requête
+  corrélée sur `sync_ops` (`CORRELATED \w+ SUBQUERY \d+ \| SEARCH o`, proposition du relecteur). Tue K46-M2
+  (`AND j.value = s.id` ajouté dans le `NOT IN`).
+- **MC46-K-2** : même test : publication refusée dont `created_ids` vaut `[null]` ; la copie du partage légitime reste
+  attendue. Tue K46-M3 (`IS NOT NULL` retiré : `NOT IN` ne rendait plus aucune ligne).
+- MC46-K-3 : information lue.
+
+**Vérifié** :
+- Test ciblé réussi (03:14:54Z).
+- Mutations (`mut-mc46.py`, worktree jetable de `d3399a0`, TMPDIR privé, 03:15:11Z → 03:16:03Z) : **3/3 détectées**
+  (K46-M2, K46-M3, forme corrélée `NOT EXISTS` rétablie).
+- `check-overlaps --chantier K` (03:16:07Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `d3399a0`, environnement redirigé (03:16:15Z → 03:26:17Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2682 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC46 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC46 (NOT IN corrélé, filtre IS NOT NULL, forme corrélée). Usage : TMPDIR=<dossier privé>
+python3 mut-mc46.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+CON = 'src/backend/modules/sync/contents.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC46-K-1 (K46-M2) NOT IN corrélé', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL", [T_CP]),
+  ('MC46-K-2 (K46-M3) IS NOT NULL retiré', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?))", [T_CP]),
+  ('MC45-K-1 forme corrélée (NOT EXISTS) rétablie', CON,
+   "            AND s.id NOT IN (\n              SELECT j.value FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL\n            )`,",
+   "            AND NOT EXISTS (\n              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))\n            )`,", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
