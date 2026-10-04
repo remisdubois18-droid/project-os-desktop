@@ -348,6 +348,20 @@ function workspaceError(w: { notDir: boolean } | null): PosError {
   return w?.notDir ? new PosError('VALIDATION', WORKSPACE_NOT_DIR) : new PosError('NOT_FOUND', WORKSPACE_MISSING);
 }
 
+/**
+ * Marche éteinte (Windows) : l'espace absent, ou un fichier à sa place (lien suivi pour la nature), dit tel quel (revues
+ * MC54-L-5, MC55-K-4, MC56-K-4) ; `null` si c'est bien un dossier.
+ */
+function workspaceOffError(workspace: string): PosError | null {
+  try {
+    return statSync(workspace).isDirectory() ? null : workspaceError({ notDir: true });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return workspaceError(null);
+    throw e;
+  }
+}
+
 function removeQuietly(path: string): void {
   try {
     rmSync(path, { force: true, recursive: true });
@@ -466,6 +480,9 @@ export class WorkspaceContentStore implements FilesPort {
       // parent) absent : rien n'est créé (revue MC53-L-1).
       const before = requireTrustedAncestry(this.root);
       if (workspaceMissing(before)) throw workspaceError(before);
+      // Marche éteinte (Windows) : espace absent ou fichier à sa place, dit tel quel (revue MC56-K-4).
+      const off = before ? null : workspaceOffError(dirname(this.files));
+      if (off) throw off;
       this.requireRoot(true, before);
       const after = requireTrustedAncestry(this.root);
       if (after && after.stoppedAt !== null) throw new PosError('NOT_FOUND', 'Magasin des contenus disparu pendant le dépôt : rien n’est écrit.');
@@ -519,11 +536,8 @@ export class WorkspaceContentStore implements FilesPort {
       const walk = requireTrustedAncestry(this.root, purpose);
       if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk), walk };
       // Sous Windows (marche éteinte), l'espace absent, ou un fichier à sa place, est dit tel (revues MC54-L-5, MC55-K-4).
-      if (!walk) {
-        const ws = lstatOrNull(dirname(this.files));
-        if (!ws) return { path: null, workspace: workspaceError(null), walk };
-        if (!ws.isDirectory() && !ws.isSymbolicLink()) return { path: null, workspace: workspaceError({ notDir: true }), walk };
-      }
+      const off = walk ? null : workspaceOffError(dirname(this.files));
+      if (off) return { path: null, workspace: off, walk };
       // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien, par deux `lstat` sans suivi) ;
       // marche incomplète : absent, sans aucune lecture de contenu (revues MC53-L-1, MC54-K-4).
       this.requireRoot(false);

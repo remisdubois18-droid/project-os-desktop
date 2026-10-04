@@ -4,7 +4,7 @@
  * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
  * tests manquants (LK3-5 : L8, L11, L20, K9).
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -56,8 +56,12 @@ afterEach(async () => {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
+  // Essai sans dossier propre (aucun `setup`) : le dossier du précédent est déjà retiré, rien à relever.
+  const resolved = existsSync(env.root) ? realpathSync(env.root) : null;
   env.cleanup();
-  expect(openUnder(env.root), 'fichiers restés ouverts sous le dossier d’essai (retrait refusé sous Windows)').toEqual([]);
+  // Dossier résolu (revue MC56-K-3) : les cibles de `/proc/self/fd` sont des chemins réels, même si `TMPDIR` passe par
+  // un lien.
+  if (resolved) expect(openUnder(resolved), 'fichiers restés ouverts sous le dossier d’essai (retrait refusé sous Windows)').toEqual([]);
 });
 
 /**

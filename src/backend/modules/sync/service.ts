@@ -1836,12 +1836,19 @@ export class SyncService {
     // point et n'est pas détaché, jamais « aucun nœud à détacher ». Le nœud lui-même n'est jamais déduit de l'espace
     // (A3L-2) : seul le message en dépend.
     const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;
+    // Nœud toujours dans le coffre mais lié à une autre adresse de point (adresse changée par `sync.configure` vers un
+    // autre point, revue MC56-K-1) : ni « absent », ni attribué au point de l'adresse actuelle.
+    const current = this.point();
+    const storedNode = node.state === 'not-registered' ? this.readSecret(this.nodeKey) : null;
+    const otherAddress = typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
     let told =
       node.state === 'unavailable' || node.state === 'unreadable'
         ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
-        : registeredHere
-          ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
-          : 'aucun nœud à détacher';
+        : otherAddress
+          ? 'nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte'
+          : registeredHere
+            ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
+            : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
