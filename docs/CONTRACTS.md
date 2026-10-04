@@ -376,6 +376,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-04 | `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `src/backend/modules/sync/contents.ts` (chantier K) ; `src/core/contracts/api/recordingShares.ts`, `src/backend/modules/recordings/shares.ts` (chantier M) ; moment C MC45 | K (ligne de sa fiche) : méthode nouvelle `sync.operationStates({ createdIds: string[] }) → SyncOperationStates { byCreatedId }` (1 à `OPERATION_STATE_BATCH_MAX` = 1000 ; même règle que `sync.operationState { createdId }` ; objet sans prototype) ; `sync.operationState` garde ses deux formes `{ id }`, `{ createdId }` (forme `{ createdIds }` et champ `byCreatedId` de MC43 retirés, sans appelant) ; catalogue : `sync.operationStates` `always` (lecture). Comportement (§9, réception, MC44-M-4 (a)) : aucune copie `received` d'un partage créé par une publication locale refusée au point. M : `RecordingShare.state` admet `refused_at_point` (lecture `list`, poste d'origine : publication locale refusée au point, jamais montrée `active`, aucune action ; MC44-M-4 (b)) ; un seul balayage à la fois par session (promesse partagée). Choix réversible : **MC45-M-4** (arrêt et purge refusés pour un partage connu refusé) | Additif par rapport à MC42 (MC44-K-3 réalisé) ; valeur d'état nouvelle : tout écran lui donne un libellé lisible ; protocole et migrations intacts |
 | 2026-10-04 | `src/backend/modules/recordings/shares.ts` (chantier M) ; moments C MC46 et MC47 | M : balayage des publications refusées par la lecture groupée `sync.operationStates` (lots de 1000, main rendue entre les lots) ; `recordingShares.stop`, `stopAsManager`, `purge`, `purgeAsManager` d'un partage local `active` dont la publication est connue refusée au point, ou dont l'issue n'a pas pu être lue au dernier balayage, refusés `CONFLICT` (`not_active`, message lisible) à l'origine ; jamais au rejeu ; balayage attendu avant la lecture du partage (aucun état final quitté par deux appels simultanés). Choix réversibles : **MC45-M-4**, **MC46-M-4** (état prudent, choix de M retenu) | Comportement plus strict, sans changement de type ; aucun écran n'appelle encore `recordingShares.*` |
 | 2026-10-04 | `src/backend/content-store/store.ts` (chantier K, nouveau) ; moment C MC48 | Implémentation de `FilesPort` par K (`WorkspaceContentStore`, constructeur : dossier de l'espace, modules) : contenus à plat sous `CONTENTS_DIR` en lecture seule, `stage` / `has` / `pathOf` / `materialize` ; **non branché** (`ModuleContext.files` reste facultatif et absent) ; branchement par la coordination après les réserves MC48-K-1, -2, -3, -5, -7, -8 et MC48-K-4 (règles d'alias de `layout.ts` et `capture.ts`, coordination) | Aucun changement de type ni de contrat ; code inerte dans le produit assemblé |
+| 2026-10-04 | `src/backend/workspace/layout.ts`, `src/core/contracts/capture.ts` (coordination, `c590354`) ; `src/backend/content-store/store.ts` (chantier K) ; moment C MC49 | Règles d'alias C5 durcies (MC48-K-4) : `resolvedFilesSegment` (NFKC, points de code ignorables retirés, casse repliée) et `isShortNameAlias` (nom court 8.3 de premier niveau réservé) exportées ; `isSafeFileRefName` refuse les points de code ignorables hors sélecteurs de variante ; magasin de K durci (réserves MC48-K) ; toujours **non branché** : réserves MC49-K-1, -2, -3, -5 et MC49-C-1, -5, -10 (K), MC49-C-2, -3, -4 (coordination) avant le branchement | `fileRefSchema` plus strict, sans consommateur (C5 non branché) ; aucune migration |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -502,8 +503,10 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    dispatcher réel) ; jamais de référence imbriquée ni sous un autre nom (garde-fou statique sur tous les contrats) ;
    tout contrat emploie `fileRefSchema`. Le nom affiché (`isSafeFileRefName`, K14L-6) est portable : ni `<>:"|?*`, ni
    séparateur, ni caractère de contrôle ou de sens d'écriture (U+202A à U+202E, U+2066 à U+2069, U+200E, U+200F,
-   U+061C), ni point de code ignorable (Unicode `Default_Ignorable_Code_Point` hors sélecteurs de variante, revue
-   MC48-K-4), ni point ou espace final, ni nom réservé de Windows (`isPortableSegment`, `src/core/domain/archive-paths.ts`) ;
+   U+061C), ni point de code ignorable (Unicode `Default_Ignorable_Code_Point`, revue MC48-K-4, sauf les sélecteurs
+   de variante U+FE00 à U+FE0F et U+E0100 à U+E01EF, admis aujourd'hui où qu'ils soient : règle resserrée avant le
+   branchement, revue MC49-C-3), ni point ou espace final, ni nom réservé de Windows (`isPortableSegment`,
+   `src/core/domain/archive-paths.ts`) ;
    il n'est **jamais** un segment de chemin (`FilesPort.materialize`). Parcours de dépôt (K14L-12) : deux appels de
    premier niveau (dépôt non capté, puis appel capturable qui porte la référence), ou appel capturable lancé par
    `session.outsideOperation(() => ctx.app.call(…))` ; jamais un simple appel imbriqué, qui serait non capté sans le
@@ -515,8 +518,8 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    normalisés (`.` et `..`) avant le test (`isReservedFilesEntry`, `isUnderContentsDir`, K14L-7) ; depuis la revue
    MC48-K-4, segments résolus par `resolvedFilesSegment` (forme NFKC : `ſ` vaut `s` ; points de code ignorables retirés ;
    casse repliée) et **tout nom court 8.3** de premier niveau (`CONTEN~1`, `RECORD~1` : `isShortNameAlias`) tenu pour
-   réservé, faute de savoir quel nom long il désigne ; K compare aussi les dossiers propres au poste par
-   `resolvedFilesSegment`.
+   réservé, faute de savoir quel nom long il désigne. K comparera de même les dossiers propres au poste par
+   `resolvedFilesSegment` avant le branchement de `ModuleContext.files` (revue MC49-C-1 ; aujourd'hui `toLowerCase`).
 10. **`ModuleContext.files` facultatif** (choix réversible de la coordination) : le contexte est construit par
     `src/backend/app/backend-app.ts`, hors de ce lot ; le champ deviendra obligatoire quand K fournira le magasin.
     Aucune implémentation factice : vérifié absent de tout contexte de module.
