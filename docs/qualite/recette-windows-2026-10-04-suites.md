@@ -50,6 +50,7 @@
 | RW-K-1, RW-K-2 | Corrigés par K (`811f775`), revue levée, intégrés au moment C MC56 (vers 15:28Z). RW-K-1 était un défaut réel du produit : le message de sortie de l'équipe disait « aucun nœud à détacher » à tort. À revérifier sous Windows. |
 | RW-N-1 | Corrigé par N (`e4459e9`, délai de 120 s sous Windows pour les deux essais de charge), revue levée, intégré au moment C MC56. À revérifier sous Windows, avec `--reporter=verbose` pour voir les durées. |
 | RW-R-2 (prompt de recette) | `docs/RECETTE_WINDOWS_AGENT.md` (phase 2, point 2) mis à jour par la coordination (`284eca8`). |
+| RW-N-1 (prompt de recette) | `docs/RECETTE_WINDOWS_AGENT.md` (phase 2, point 5) : durée des deux essais de charge, ajoutée par la coordination au moment C MC57 (`28e0288`). Suites MC56 de K, O, R, Q, N intégrées au moment C MC57 (vers 16:15Z), toutes levées. |
 
 ## À faire par le propriétaire (aucun agent ne peut le faire à sa place)
 
