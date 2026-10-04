@@ -5693,3 +5693,150 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 ### 2026-10-04T01:19Z — LIV-20261004-0120-K reçu (lu à 01:19Z ; MC44 : `c4bafa1` intégré dans `9db59ce`, revue levée ; relance MC44-K-3 (méthode distincte `sync.operationStates`), MC44-M-4 (a), MC44-K-1, MC44-K-2 ; assemblage fusionné)
+
+### 2026-10-04T01:34Z — Compte rendu MC44 (LIV-20261004-0120-K) : `sync.operationStates` (MC44-K-3), MC44-M-4 (a), MC44-K-1, MC44-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `9db59ce` fusionné.
+
+**Fait** (choix réversibles de la coordination, R-42) :
+- **MC44-K-3** : lecture groupée en **méthode distincte** `sync.operationStates({ createdIds }) → { byCreatedId }`
+  (type `SyncOperationStates`, 1 à `OPERATION_STATE_BATCH_MAX` = 1000 identifiants, doublons admis, un seul parcours de
+  `sync_ops`, même règle que `{ createdId }`) ; `sync.operationState` rendu à ses deux formes `{ id }` et
+  `{ createdId }` ; le champ « sans objet » `byCreatedId` de `SyncOperationState` (MC43) est **retiré** (aucun appelant :
+  la forme MC43 n'avait été intégrée que le temps d'un moment). Catalogue : entrée `always` nouvelle
+  `sync.operationStates` (nature lecture, motif écrit) ; plafond des méthodes toujours permises relevé de 37 à 38 dans
+  `tests/unit/access.test.ts`, motif écrit.
+- **MC44-K-2** : réponse par identifiant **sans prototype** (`Object.create(null)`, présence lue par `Object.hasOwn`) ;
+  test : prototype `null`, identifiant `constructor` répondu (`unknown`) comme un autre.
+- **MC44-K-1** : sonde sur `requireSession().db` (`all` et `get` enveloppés le temps de l'appel) : une liste de
+  six identifiants ne lit `sync_ops` qu'**une fois** (`['all']`).
+- **MC44-M-4 (a)** : étape 2 de la réception (`contents.ts`, partages `active` sans ligne `published`) : un partage créé
+  par une opération locale **refusée** d'une méthode `publish` déclarée est exclu ; le poste auteur ne reçoit plus de
+  copie de sa propre publication refusée. Test C2 : publication refusée, ligne `published` retirée (comme M), deux
+  cycles : aucune copie `received`.
+
+**Ligne proposée pour le journal de `docs/CONTRACTS.md`** (la coordination l'écrit ; elle remplace la ligne proposée à
+MC43) :
+| 2026-10-04 | `src/core/contracts/api/sync.ts` (K ; revues MC43-M-1 (3) et MC44-K-3, choix R-42 de la coordination) | Méthode nouvelle `sync.operationStates({ createdIds: string[] }) → SyncOperationStates { byCreatedId }` (1 à `OPERATION_STATE_BATCH_MAX` = 1000 ; même règle que `sync.operationState { createdId }` ; objet sans prototype) ; `sync.operationState` garde ses deux formes `{ id }`, `{ createdId }` (forme `{ createdIds }` et champ `byCreatedId` de MC43 retirés, sans appelant) | Additif par rapport à MC42 ; catalogue : `sync.operationStates` `always` (lecture) ; protocole et migrations intacts |
+
+**Vérifié** :
+- `sync-source-rejeu`, `sync-contenus-point` (40) et `tests/unit` : 1476 tests réussis, 5 ignorés (01:21Z).
+- Mutations (`mut-mc44.py`, worktree jetable de `e5333de`, TMPDIR privé) : premier passage (01:23:06Z → 01:23:42Z)
+  3/4 ; la mutation non détectée (`in` au lieu de `Object.hasOwn`) est **équivalente** sur un objet sans prototype
+  (même résultat pour toute clé), retirée du script ; rejouées (01:23:51Z → 01:24:22Z) : **3/3 détectées** (K44-M1 de
+  la revue : une lecture par identifiant ; réponse avec prototype ; copie reçue de sa publication refusée).
+- `check-overlaps --chantier K` (01:24:26Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `e5333de`, environnement redirigé (01:24:34Z → 01:34:22Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2680 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point. MC44-M-4 (b) : M.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/backend/modules/sync/{service,index,contents}.ts`,
+`src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `tests/integration/sync-{source-rejeu,contenus-point}.test.ts`,
+cette fiche.
+
+Script des mutations MC44 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC44 (lecture groupée distincte, réponse sans prototype, réception de sa publication refusée).
+Usage : TMPDIR=<dossier privé> python3 mut-mc44.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+CON = 'src/backend/modules/sync/contents.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC44-K-1 (K44-M1) une lecture par identifiant', SVC,
+   "  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {\n",
+   "  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {\n    if (createdIds.length) return { byCreatedId: Object.assign(Object.create(null), Object.fromEntries(createdIds.map((c) => [c, this.operationStateByCreated(c)]))) };\n", [T_SR]),
+  ('MC44-K-2 réponse avec prototype', SVC,
+   "    const byCreatedId = Object.create(null) as Record<string, SyncOperationState>;",
+   "    const byCreatedId = {} as Record<string, SyncOperationState>;", [T_SR]),
+  ('MC44-M-4 (a) copie reçue de sa publication refusée', CON,
+   "               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))",
+   "               WHERE 0 AND o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
