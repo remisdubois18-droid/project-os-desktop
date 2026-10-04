@@ -2374,6 +2374,9 @@ compte réel, R-26) :
 ### 2026-10-03T23:16Z — moment C MC42
 - **LIV-20261003-2320-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `54f961c` (contient `8cab0fa` ; `cd9365b` intégré).
 
+### 2026-10-04T00:17Z — moment C MC43
+- **LIV-20261004-0020-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `1df0328` (contient `217ed52` ; `962051e` intégré).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3255,10 +3258,14 @@ Revue lue en entier : `revues/2026-10-03-moment-C-MC42-M.md` (levée sous réser
 - **MC42-M-1** (réserve, performance), choix réversibles : **(a)** mémoire par session des publications dont l'issue est
   définitive (`applied`, `refused` après retrait, `unknown` : aucune opération locale) : elles ne sont plus relues ;
   **(b)** balayages regroupés : un seul en cours ; les changements survenus pendant ce balayage en demandent un seul
-  autre (au lieu d'un balayage par changement). **Mesure refaite** (essai temporaire, 300 lignes publiées, poste non
+  autre. *Corrigé au moment C MC43 (MC43-M-2)* : ce regroupement était sans effet (lectures synchrones : un balayage par
+  changement) ; remplacé par un balayage sur appel seulement (compte rendu MC43). **Mesure refaite** (essai temporaire, 300 lignes publiées, poste non
   inscrit, retiré ensuite) : premier balayage 300 lectures, 41,6 ms ; puis **0 lecture** par balayage, 6,1 ms pour 20
   balayages. Limite : la grande table d'opérations de la revue (M = 3 000 ou 50 000) n'est pas reproduite ici ; chaque
-  publication reste relue tant que son opération est en attente (au plus le temps d'un cycle). Lecture groupée côté K
+  publication reste relue tant que son opération n'a pas d'issue définitive. *Corrigé au moment C MC43 (MC43-M-2)* : sans
+  borne de durée quand le point est injoignable (`pending`), le poste non inscrit (`local`) ou l'opération interrompue
+  (`interrupted`) ; la mesure ci-dessus (0 relecture) portait sur le cas `unknown` (espace sans point), le plus
+  favorable. Lecture groupée côté K
   **non demandée** : (a) et (b) suffisent à cette mesure. Test : après les balayages des changements, un `list` ne
   relit aucune publication (mutation « mémoire absente » détectée).
 - **MC42-M-2** : étape 7 du bout à bout, côté origine : Lou retire tout sur B, envoyé ; Camille règle hors ligne sur A
@@ -3273,3 +3280,28 @@ Revue lue en entier : `revues/2026-10-03-moment-C-MC42-M.md` (levée sous réser
 - **Vérifié** : `recordings-shares` 20 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (23:20Z → 23:30Z,
   dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 677 tests réussis**, 34 ignorés ; e2e **97
   réussis**, 1 ignoré. `check-overlaps --chantier M` (23:30Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC43 (LIV-20261004-0020-M, 2026-10-04) — compte rendu
+
+Revue lue en entier : `revues/2026-10-03-moment-C-MC43-M.md` (levée sous réserve réduite). Aucune migration.
+
+- **MC43-M-1 (1)** : le retrait des lignes `published` des publications refusées se fait **sur appel** seulement : à la
+  création du service du partage de la session (premier appel `recordingShares.*`) et au début de `recordingShares.list`
+  (lecture des écrans) ; la surveillance de chaque changement de l'espace est **retirée** (K n'expose pas de signal de
+  fin de cycle ; à brancher s'il en expose un). **(2)** : le balayage rend la main à la boucle toutes les 20 lectures
+  (`SWEEP_YIELD_EVERY`, choix réversible). **(3)** : lecture groupée `sync.operationState({ createdIds })` de K : à
+  employer dès que la coordination annoncera son intégration.
+- **Mesures refaites** (essai temporaire retiré ensuite, vraie table `sync_ops` : N = 300 publications `pending`,
+  M = 3 000 opérations) : 20 écritures : 55 ms au total, **aucun balayage** ; `list` : 300 lectures en 345 ms, **plus long
+  gel de la boucle 33 ms** ; réouverture puis `list` : 374 ms, plus long gel 36 ms.
+- **MC43-M-2** : les deux phrases du compte rendu MC42 sont corrigées (sur place, mention « Corrigé au moment C MC43 »).
+- **MC43-M-3** : test avec une lecture simulée : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied`
+  et `unknown` non relus ; `refused` retiré ; la boucle est rendue pendant un balayage de plus de 20 lectures. Test MC42-M-1
+  rendu déterministe (sur appel : 2 lectures, puis 0 ; nouvelle publication : 1, puis 0) ; bout à bout : la lecture
+  `list` de A fait le retrait avant l'assertion MC41-M-1.
+- **Mutations** : `interrupted` mis en mémoire (N2) ; lecture en échec mise en mémoire (N3) ; `applied` non mis en
+  mémoire (N5) ; `local` mis en mémoire ; boucle jamais rendue : **5 sur 5 détectées**.
+- MC43-M-4 : information.
+- **Vérifié** : `recordings-shares` 21 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (00:20Z → 00:30Z,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 678 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (00:30Z) : **0 bloquant**, 5 à examiner (UC partagés).
