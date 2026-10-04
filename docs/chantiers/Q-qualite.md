@@ -640,3 +640,29 @@
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule ensuite : `e028b0b9` (documentation seule : `docs/coordination/LIVRAISONS.md`,
     `docs/qualite/recette-windows-2026-10-04-suites.md`), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-04T16:14Z : **LIV-20261004-1615-Q reçu** (revue MC57-Q : levée ; MC57-Q-1 à Q-3 facultatives). Assemblage `a020ce17` fusionné.
+- 2026-10-04T16:48Z : passage 33 (compte rendu écrit à cette heure ; relances facultatives MC57) :
+  - **MC57-Q-1** : l'essai A de `tests/qualite/arret-processus.spec.ts` vérifie aussi que l'arrêt ordinaire suffit (moins
+    de 5 s, bien avant le secours de 10 s). Mutation M4 (SIGTERM retiré de `arreterProcessus`) : A en échec.
+  - **MC57-Q-2** : essai D : enfant déjà terminé par un signal (`signalCode` « SIGKILL », `exitCode` nul), retour en moins
+    de 1 s. Mutation M5 (garde réduite à `exitCode`) : D en échec.
+  - **MC57-Q-3** : essai E, chemin de MC56-Q-1 gardé sans toucher `src/` ni `aides.ts` (méthode de la sonde du relecteur) :
+    module chargé par `NODE_OPTIONS=--require` dans le seul processus `point.cjs`, qui écrit son numéro puis bloque avant
+    `main` ; `startPoint` rejette « point non démarré » (30 s), puis le numéro est sondé par le signal 0 (processus absent
+    attendu ; arrêt de force par son numéro si la garde échoue). Mutation M6 (arrêt retiré du `catch` de `startPoint`) :
+    E en échec. Coût : environ 30 s par passage de la suite. Fichier seul : « 5 passed (41.1s) » ; aucune mutation n'a
+    laissé de processus.
+  - **Échec trouvé puis corrigé dans ma garde `demarrage-manque.spec.ts`** : dans la suite complète (16:20Z à 16:23Z,
+    « 1 failed, 36 passed »), elle passait après l'essai E dans le même processus de test et relevait le service esbuild
+    qu'y laisse `startPoint` (fils direct du processus de test, encore vivant), d'où un échec sans rapport avec Electron.
+    Correction : les descendants déjà présents avant le lancement sont écartés du relevé. Vérifié : `arret-processus` et
+    `demarrage-manque` ensemble, un seul processus de test : « 6 passed » ; mutation MC36-P-5 (arrêt retiré du chemin
+    d'échec de `launchAvecCoffre`) : toujours détectée (« 1 failed »).
+  - Suite Q complète avec trousseau sur `a020ce17` + travaux de Q (16:35Z à 16:38Z) : « 37 passed (2.8m) », dont 1 échec
+    attendu (QA-04), sortie 0 ; message « Dossier temporaire du passage non retiré » : 0 occurrence.
+  - **Reste à vérifier sous Windows** : `arret-processus.spec.ts` (A à E) et l'absence du message ci-dessus.
+  - Avant poussée (16:38Z à 16:47Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `a020ce17` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 743 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `9b16d770` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
