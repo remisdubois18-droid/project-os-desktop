@@ -178,8 +178,9 @@ export function withoutInvisibleChars(name: string): string {
  * moitié isolée de paire UTF-16), et
  * portable sous Windows, macOS et Linux (`isPortableSegment` de `src/core/domain/archive-paths.ts` : ni `.`, ni `..`,
  * ni point ou espace final, ni nom réservé de Windows comme `CON` ou `nul.txt`). Même ainsi, `fileName` n'est
- * **jamais** un segment de chemin (`FilesPort.materialize`). Règle figée avant le branchement de `ModuleContext.files`
- * (revue MC49-C-7) : ne plus la resserrer sans version du contrat ou tolérance au rejeu.
+ * **jamais** un segment de chemin (`FilesPort.materialize`). Règle figée au branchement de `ModuleContext.files`
+ * (revues MC49-C-7 et MC50-CO-5) : ne plus la modifier, ni pour la resserrer ni pour l'élargir, sans version du contrat
+ * ou tolérance au rejeu.
  */
 export function isSafeFileRefName(name: string): boolean {
   return (

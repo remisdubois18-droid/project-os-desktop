@@ -386,7 +386,11 @@ export interface FilesPort {
    * l'opération du dépôt, non captée sans le dire.
    */
   stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
-  /** Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille). */
+  /**
+   * Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille). `VALIDATION` si le magasin
+   * est refusé (`files/` ou `files/.contents` lien ou fichier) ; `WORKSPACE_NOT_OPEN` sans espace ouvert (revue
+   * MC51-BR-3).
+   */
   has(ref: FileRef): boolean;
   /**
    * Écrit le contenu de `ref` à `relativePath` (relatif au dossier de l'espace, sous `files/`, séparateurs `/`, jamais
@@ -397,7 +401,10 @@ export interface FilesPort {
    * transitoire (`retry`), jamais un échec silencieux.
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;
-  /** Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent. */
+  /**
+   * Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent ;
+   * `VALIDATION` si le magasin est refusé, comme `has` (revue MC51-BR-3).
+   */
   pathOf(ref: FileRef): string;
 }
 

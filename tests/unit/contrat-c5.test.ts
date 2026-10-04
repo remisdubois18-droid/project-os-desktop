@@ -118,7 +118,8 @@ describe('C5 : référence de fichier capturable', () => {
     // Les caractères visibles interdits sous Windows restent : portableFileName les remplace ensuite.
     expect(withoutInvisibleChars('a<b>:c.txt')).toBe('a<b>:c.txt');
     expect(withoutInvisibleChars('a\ud800b\udc00c.txt')).toBe('abc.txt');
-    // Tout nom nettoyé, puis rendu portable, passe le contrat ; tout nom admis est inchangé par le nettoyage.
+    // Tout nom nettoyé passe le contrat (revue MC51-CO-3 : sans `portableFileName` ici ; la propriété avec lui est tenue
+    // par le magasin de K, `displayName`).
     for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
       expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
   });

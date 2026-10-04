@@ -285,8 +285,9 @@ export class BackendApp {
 
   private attach(session: WorkspaceSession): WorkspaceInfo {
     // Magasin des contenus (C5, K-21) : temporaires d'un arrêt brutal retirés à l'ouverture, jamais par le constructeur
-    // (revue MC48-K-7). Un magasin refusé (lien, fichier) n'empêche pas l'ouverture : ses opérations le refusent (revue
-    // MC50-BR-1 : `has` et `pathOf` aussi, après la relance de K).
+    // (revue MC48-K-7). Un magasin refusé (lien, fichier, dossier non sûr) n'empêche pas l'ouverture : ses temporaires
+    // restent, ses opérations le refusent (`has` et `pathOf` compris pour un lien ou un fichier, revues MC50-BR-1 et
+    // MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé entre-temps (MC50-BR-3).
     const store = new WorkspaceContentStore(session.info.directory, this.modules);
     try {
       store.cleanTemporaries();
