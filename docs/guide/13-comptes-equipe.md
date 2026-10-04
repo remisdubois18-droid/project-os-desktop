@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d52c9fd`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
