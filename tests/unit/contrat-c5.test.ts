@@ -1,9 +1,10 @@
 /**
  * Lot de contrat K-14 et C5 (coordination, 2026-10-02 ; `docs/CONTRACTS.md` §9) — partie C5 : références de fichier
  * capturables (`FileRef`, `FILE_REF_PARAM`, `fileRefsOf`), magasin réservé (`CONTENTS_DIR`), `ModuleContext.files`
- * absent avant C5, et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
+ * branché (K-21 : port délégué au magasin de l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
  * `stationEventKinds` de tous les modules (vide aujourd'hui, actif dès qu'un module déclare).
  */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
@@ -448,7 +449,7 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
   });
 });
 
-/* ------------------------------------------------------------------ ModuleContext.files : absent avant C5 */
+/* ------------------------------------------------------------------ ModuleContext.files : branché (K-21) */
 
 let env: TestEnv | null = null;
 afterEach(() => {
@@ -456,16 +457,46 @@ afterEach(() => {
   env = null;
 });
 
-describe('ModuleContext.files', () => {
-  it('absent de tout contexte de module tant que K ne le fournit pas (aucune implémentation factice)', async () => {
+describe('ModuleContext.files (K-21)', () => {
+  it('port délégué unique : magasin de l’espace ouvert au moment de l’appel, WORKSPACE_NOT_OPEN sinon', async () => {
     env = testEnv();
     const contexts = new Map<string, ModuleContext>();
     const modules = BACKEND_MODULES.map((m) =>
       m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
     );
     const app = env.makeApp({ modules });
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'c5'), name: 'C5' });
     expect(contexts.size).toBeGreaterThan(10);
-    for (const [id, ctx] of contexts) expect(ctx.files, id).toBeUndefined();
+    const files = [...contexts.values()][0]!.files;
+    for (const [id, ctx] of contexts) expect(ctx.files, id).toBe(files);
+    const ref = { sha256: SHA, size: 1, fileName: 'a.txt' };
+    expect(() => files.has(ref)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+    await expect(files.stage(join(env.workspacesDir, 'absent.txt'))).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    mkdirSync(join(env.workspacesDir, 'sources'), { recursive: true });
+    const source = join(env.workspacesDir, 'sources', 'plan.txt');
+    writeFileSync(source, 'contenu du plan');
+    const staged = await files.stage(source);
+    expect(staged.fileName).toBe('plan.txt');
+    expect(files.has(staged)).toBe(true);
+    expect(files.pathOf(staged).startsWith(join(a, 'files', '.contents'))).toBe(true);
+    await files.materialize(staged, 'files/documents/plan.txt');
+    expect(readFileSync(join(a, 'files', 'documents', 'plan.txt'), 'utf8')).toBe('contenu du plan');
+
+    // Autre espace : autre magasin.
+    const b = join(env.workspacesDir, 'b');
+    await app.call('workspace.create', { directory: b, name: 'B' });
+    expect(files.has(staged)).toBe(false);
+    await app.call('workspace.close', {});
+    expect(() => files.pathOf(staged)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+
+    // Temporaires d’un arrêt brutal retirés à l’ouverture (revue MC48-K-7), jamais un vrai contenu.
+    const tmp = join(a, 'files', '.contents', '.pos-tmp-0123456789abcdef');
+    writeFileSync(tmp, 'reste d’un arrêt brutal');
+    await app.call('workspace.open', { directory: a });
+    expect(existsSync(tmp)).toBe(false);
+    expect(files.has(staged)).toBe(true);
+    await app.call('workspace.close', {});
   });
 });
