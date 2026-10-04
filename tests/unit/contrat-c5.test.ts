@@ -24,7 +24,15 @@ import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import { CONTENTS_DIR, CONTENTS_DIR_NAME, isReservedFilesEntry, isUnderContentsDir, workspacePaths } from '../../src/backend/workspace/layout';
+import {
+  CONTENTS_DIR,
+  CONTENTS_DIR_NAME,
+  isReservedFilesEntry,
+  isShortNameAlias,
+  isUnderContentsDir,
+  resolvedFilesSegment,
+  workspacePaths,
+} from '../../src/backend/workspace/layout';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const SHA = 'a'.repeat(64);
@@ -76,6 +84,12 @@ describe('C5 : référence de fichier capturable', () => {
     ];
     for (const n of refused) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
     for (const n of refused) expect(fileRefSchema.safeParse({ ...REF, fileName: n }).success, JSON.stringify(n)).toBe(false);
+  });
+
+  it('nom affiché (revue MC48-K-4) : points de code ignorables refusés, sélecteurs de variante admis', () => {
+    for (const n of ['a\u00adb.txt', 'a\u034fb', 'a\u180eb', 'a\u2060b', 'a\u206ab', 'a\u3164b', 'a\u{1d173}b', 'a\u{e0041}b'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    for (const n of ['\u2764\ufe0f.txt', 'Réunion\u{1f44d}.pdf', 'ſoir.txt', 'ＡＢＣ.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(true);
   });
 
   it('fileRefsOf : premier niveau seulement, références et listes, valeurs non conformes écartées', () => {
@@ -207,6 +221,14 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
     expect(CONTENTS_DIR_NAME).toBe('.contents');
     for (const n of ['.contents', '.Contents', '.CONTENTS', ' .contents ', '.contents.', '.contents...', '.contents::$DATA', '.contents:flux', '.Contents. . ']) expect(isReservedFilesEntry(n), n).toBe(true);
     for (const n of ['contents', 'recordings', '.content', '.contents2', '', '..', '.', 'x.contents', '.contents_old']) expect(isReservedFilesEntry(n), n).toBe(false);
+    // Alias Unicode et noms courts 8.3 (revue MC48-K-4).
+    for (const n of ['.contentſ', '.con\u206atents', '.con\u200btents', '.con\u00adtents', '\ufeff.contents', '．ｃｏｎｔｅｎｔｓ', 'CONTEN~1', 'conten~1', 'CO1A2B~1', 'RECORD~1', 'PROGR~12', 'note~1.txt'])
+      expect(isReservedFilesEntry(n), JSON.stringify(n)).toBe(true);
+    for (const n of ['brouillon~v2', 'a~b', '~1', 'abcdefgh~1', 'PROGRA~12', 'note~1.texte', 'recordingſ']) expect(isReservedFilesEntry(n), JSON.stringify(n)).toBe(false);
+    expect(resolvedFilesSegment('recordingſ')).toBe(resolvedFilesSegment('RECORDINGS'));
+    expect(resolvedFilesSegment('Rec\u200bordings. ')).toBe('recordings');
+    for (const n of ['CONTEN~1', 'RECORD~1', 'CO1A2B~1', 'NOTE~12.TXT', 'a~123456']) expect(isShortNameAlias(n), n).toBe(true);
+    for (const n of ['note.txt', 'brouillon~v2.txt', '~1', 'abcdefgh~1', 'abcdef~123', 'a~1.toolong', 'a~1.b.c']) expect(isShortNameAlias(n), n).toBe(false);
     for (const p of [
       'files/.contents',
       'files/.contents/ab/' + SHA,
@@ -220,6 +242,11 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
       'files/.contents::$DATA/x',
       'files/./sous/./../.contents',
       'files/.../.contents/x',
+      // Alias Unicode et noms courts 8.3 (revue MC48-K-4).
+      'files/.contentſ/x',
+      'files/.con\u206atents/x',
+      'files/CONTEN~1/x',
+      'FILES\\conten~1',
     ]) expect(isUnderContentsDir(p), p).toBe(true);
     for (const p of [
       'files/contents/x',
