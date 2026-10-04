@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0520-K, -M, -S — Moment C MC48 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC48-{K,M,S}.md` : K (première tranche C5 : `e17f83b`, `d9ae03b`, `2ce74d3`, magasin des contenus et `FilesPort`, revue complète) : levée sous réserves de sécurité, code inerte (importé par son seul test) ; M (`36ffe3c`), S (`3b60ace`) : levée. Tous intégrés (fusion identique à l'essai `1837b52`). **K-21** répondue : attribution de `src/backend/content-store/**` à K confirmée au registre ; branchement de `ModuleContext.files` par la coordination après les corrections MC48-K-1, -2, -3, -5, -7, -8 et MC48-K-4 (coordination).
+- Intégration poussée : `e4eb614` (`npm run verify` de 05:06Z à 05:15Z sur `3854d81` : 2692 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `e4eb614` n'ajoute que la documentation).
+- Déclencheurs tirés de 05:16:25Z à 05:16:27Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois, puis supprimés. Aucun incident.
+- Demandes portées : K (MC48-K-1 à K-3, K-5 à K-7 réserves ; K-8 à K-12 mineurs ; compte rendu) ; M et S (aucune relance).
+
 ### LIV-20261004-0425-K, -M, -S — Moment C MC47 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC47-{K,M,S}.md` : K (`d3399a0`, `a813d38`), S (`968bed9`) : levée ; M (`61178da` + `2f7e6c3`) : levée sous réserves mineures, course MC46-M-1 corrigée et prouvée. Tous intégrés (fusion identique à l'essai `6b96a59`). État prudent de M retenu (MC46-M-4). O : accusé et fiche seulement, non revu, aucune livraison.
 - Intégration poussée : `79cee3d` (`npm run verify` de 04:12Z à 04:21Z sur `e816b76` : 2686 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `79cee3d` n'ajoute que la documentation).
