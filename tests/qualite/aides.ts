@@ -78,6 +78,19 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
 }
 
 /**
+ * Arrêt d'un processus lancé par Q, par son numéro : SIGTERM, puis SIGKILL de secours après 10 s (MC38-Q-4), et attente
+ * de sa fin (MC55-Q-5 : sous Windows, un processus encore vivant peut tenir ses fichiers quand le dossier est retiré).
+ */
+export async function arreterProcessus(proc: ChildProcess): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const fin = new Promise((r) => proc.once('exit', r));
+  proc.kill();
+  const secours = setTimeout(() => proc.kill('SIGKILL'), 10_000);
+  await fin;
+  clearTimeout(secours);
+}
+
+/**
  * Lance l'application **sans le chargeur Electron de Playwright**, qui impose `--password-store=basic`
  * (`playwright-core/lib/server/electron/loader.js`) et rend le coffre du poste indisponible sous Linux quel que soit le
  * trousseau. Même binaire, mêmes variables que `tests/e2e/app.ts` (`launch`), connexion à l'interface par CDP.
@@ -91,15 +104,7 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  // Arrêt du processus lancé ici, par son numéro : SIGTERM, puis SIGKILL de secours après 10 s (MC38-Q-4).
-  const arreter = async () => {
-    if (proc.exitCode !== null || proc.signalCode !== null) return;
-    const fin = new Promise((r) => proc.once('exit', r));
-    proc.kill();
-    const secours = setTimeout(() => proc.kill('SIGKILL'), 10_000);
-    await fin;
-    clearTimeout(secours);
-  };
+  const arreter = () => arreterProcessus(proc);
   // Démarrage manqué (délai, arrêt, échec de `connectOverCDP` ou de la page) : Electron est arrêté et attendu avant de
   // propager l'erreur (MC36-P-5), sinon le processus lancé ici survivrait au test.
   let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
@@ -147,7 +152,7 @@ export const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
  * Point de synchronisation réel : construit par esbuild depuis `src/backend/sync-server/main.ts` (sources jamais
  * modifiées), lancé en processus séparé sur la boucle locale, dossier `dir`, état initial = archive de sauvegarde.
  */
-export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[] }> {
+export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[]; stop: () => Promise<void> }> {
   const entry = join(dir, 'point.cjs');
   await build({
     entryPoints: [resolve('src/backend/sync-server/main.ts')],
@@ -177,7 +182,7 @@ export async function startPoint(dir: string, archive: string): Promise<{ proc: 
     proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
     proc.on('exit', (code) => rej(new Error(`point arrêté (${code}) : ${log.join('')}`)));
   });
-  return { proc, url: `http://127.0.0.1:${port}`, log };
+  return { proc, url: `http://127.0.0.1:${port}`, log, stop: () => arreterProcessus(proc) };
 }
 
 
@@ -242,6 +247,6 @@ export async function equipeDeuxPostes(
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 }

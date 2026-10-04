@@ -71,7 +71,7 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 }
 

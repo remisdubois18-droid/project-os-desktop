@@ -161,6 +161,6 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 });
