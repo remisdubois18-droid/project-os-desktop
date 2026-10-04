@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -724,6 +724,90 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     await new Promise<void>((r) => setImmediate(r));
     await a.call('workspace.close');
     await expect(listing).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+  }, 60_000);
+
+  it('MC46-M-1 : arrêts simultanés : le balayage est attendu avant de lire le partage (purge puis arrêt : l’arrêt est refusé, `purged` gardé ; deux arrêts : le second est refusé)', async () => {
+    const { a, db, recording } = await ready();
+    const { rec } = await recording();
+    const one = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const two = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const both = await Promise.allSettled([a.call('recordingShares.purgeAsManager', { shareId: one.id }), a.call('recordingShares.stopAsManager', { shareId: one.id })]);
+    expect(both.map((x) => x.status)).toEqual(['fulfilled', 'rejected']);
+    expect((both[1] as PromiseRejectedResult).reason).toMatchObject({ code: 'CONFLICT', details: { cause: 'not_active' } });
+    expect(db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', one.id)!.state).toBe('purged');
+    const stops = await Promise.allSettled([a.call('recordingShares.stopAsManager', { shareId: two.id }), a.call('recordingShares.stopAsManager', { shareId: two.id })]);
+    expect(stops.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(db.all<{ action: string }>("SELECT action FROM events WHERE entity_kind = 'recording_share' AND entity_id = ? ORDER BY seq", two.id).map((e) => e.action)).toEqual(['published', 'stopped']);
+  }, 60_000);
+
+  it('MC46-M-2, M-5 : plus de `SWEEP_BATCH` publications non réglées, refus dans le dernier lot : après réouverture, l’arrêt en premier appel est refusé ; le rejeu reçu n’est jamais bloqué', async () => {
+    const { a, db, projectId, account, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    const n = SWEEP_BATCH + 3;
+    db.exec('BEGIN');
+    for (let i = 0; i < n; i++) {
+      const id = `b${String(i).padStart(5, '0')}`;
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES (?, 'recordingShares.publish', '{}', ?, 'acc', 'Acc', ?, ?, ?)", `op-${id}`, JSON.stringify([id]), t, i === n - 1 ? 'refused' : 'pending', t);
+    }
+    db.exec('COMMIT');
+    const last = `b${String(n - 1).padStart(5, '0')}`;
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    expect(await cause(a.call('recordingShares.stopAsManager', { shareId: last }))).toBe('CONFLICT not_active');
+    // Un partage `pending` (issue non décidée) reste arrêtable.
+    expect((await a.call('recordingShares.stopAsManager', { shareId: 'b00000' })).state).toBe('stopped');
+    // Rejeu reçu du point : jamais bloqué par le refus local (MC46-M-5).
+    expect(await replay(a, 'recordingShares.stopAsManager', { shareId: last }, account, 'received')).toMatchObject({ ok: true });
+  }, 120_000);
+
+  it('MC46-M-3, M-4 : lecture groupée en échec (exception) : rien n’est décidé ni retiré ; pendant ce temps, l’arrêt du partage est refusé par prudence', async () => {
+    const { a, db, recording } = await ready();
+    const { rec } = await recording();
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.list');
+    const s = a.requireSession();
+    db.run('UPDATE recording_shares SET id = ? WHERE id = ?', `${share.id.slice(0, 30)}-x`, share.id);
+    db.run('UPDATE recording_share_contents SET share_id = ? WHERE share_id = ?', `${share.id.slice(0, 30)}-x`, share.id);
+    const id = `${share.id.slice(0, 30)}-x`;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const failing = (async () => {
+      await gate;
+      throw new Error('lecture impossible');
+    }) as never;
+    const sweeping = sweepRefusedPublished(s, failing);
+    const stopping = a.call('recordingShares.stopAsManager', { shareId: id });
+    await new Promise<void>((r) => setImmediate(r));
+    release();
+    expect(await sweeping).toBe(0);
+    expect(isUnreadHere(s, id)).toBe(true);
+    await expect(stopping).rejects.toMatchObject({ code: 'CONFLICT', details: { cause: 'not_active' } });
+    expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", id)!.n).toBe(1);
+    // Lecture réussie ensuite : plus d'issue illisible, l'arrêt passe.
+    expect((await a.call('recordingShares.stopAsManager', { shareId: id })).state).toBe('stopped');
+    expect(isUnreadHere(s, id)).toBe(false);
+  }, 60_000);
+
+  it('MC46-M-8 : un identifiant de plus de 64 caractères est écarté de la lecture groupée (il ne bloque pas son lot)', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    for (const id of ['x'.repeat(65), 'court-refuse']) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
+    }
+    // Lecture simulée comme celle de K : tout le lot est refusé si un identifiant dépasse 64 caractères.
+    const likeK = (async (_m: string, p: { createdIds: string[] }) => {
+      if (p.createdIds.some((x) => x.length > 64)) throw new Error('VALIDATION');
+      const byCreatedId: Record<string, { id: string; state: string; refusal: null }> = Object.create(null);
+      for (const x of p.createdIds) byCreatedId[x] = { id: x, state: x === 'court-refuse' ? 'refused' : 'unknown', refusal: null };
+      return { byCreatedId };
+    }) as never;
+    expect(await sweepRefusedPublished(a.requireSession(), likeK)).toBe(1);
+    expect(db.get('SELECT 1 AS x FROM recording_share_contents WHERE share_id = ?', 'court-refuse')).toBeUndefined();
   }, 60_000);
 
   it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
