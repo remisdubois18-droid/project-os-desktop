@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `9db59ce`) |
+| Fonction | État (source : `STATUS.md`, commit `58c52f0`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
@@ -50,14 +50,14 @@ publication** de la méthode et dans l’écran de migration.
 ## Bibliothèque générique
 
 **Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : trois modèles neutres, sans
-appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint **vos modèles** (badge « Bibliothèque
-générique » qui rappelle son origine), sans association ; vous pouvez ensuite l’**Associer** à une méthode, la
+appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
+de la liste à « Tous les modèles » ou « Sans rattachement » (badge « Bibliothèque générique » qui rappelle son
+origine), sans association ; vous pouvez ensuite l’**Associer** à une méthode, la
 **Dissocier**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
 
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **ne s’associe pas** à une méthode : copiez-la pour
-l’associer ; c’est ce filtre de la liste des modèles
-qui la montre.
+l’associer. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.
 
 ![Copie associée à une méthode](images/d05-bibliotheque.webp)
 
