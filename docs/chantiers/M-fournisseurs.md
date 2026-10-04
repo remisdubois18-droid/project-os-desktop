@@ -2380,6 +2380,12 @@ compte réel, R-26) :
 ### 2026-10-04T01:19Z — moment C MC44
 - **LIV-20261004-0120-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `098c59f` (contient `9db59ce` ; `b4d0c88` intégré).
 
+### 2026-10-04T02:22Z — moment C MC45
+- **LIV-20261004-0225-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `1a27859` (contient `58c52f0` ; `c3fdc0b` et K `e5333de` intégrés).
+
+### 2026-10-04T03:15Z — moment C MC46
+- **LIV-20261004-0320-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `d98493a` (contient `d52c9fd` ; `61178da` revu, non intégré : MC46-M-1 bloquant).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3268,9 +3274,9 @@ Revue lue en entier : `revues/2026-10-03-moment-C-MC42-M.md` (levée sous réser
   publication reste relue tant que son opération n'a pas d'issue définitive. *Corrigé au moment C MC43 (MC43-M-2)* : sans
   borne de durée quand le point est injoignable (`pending`), le poste non inscrit (`local`) ou l'opération interrompue
   (`interrupted`) ; la mesure ci-dessus (0 relecture) portait sur le cas `unknown` (espace sans point), le plus
-  favorable. Lecture groupée côté K
-  **non demandée** : (a) et (b) suffisent à cette mesure. Test : après les balayages des changements, un `list` ne *Corrigé au moment C MC44 (MC44-M-3)* : phrase périmée ((b) est retiré) ; la lecture groupée de K est demandée (MC43-M-1 (3), MC44-M-1).
-  relit aucune publication (mutation « mémoire absente » détectée).
+  favorable. *Phrase retirée au moment C MC45 (MC44-M-3, MC45-M-6) : « lecture groupée côté K non demandée », périmée ;
+  la lecture groupée est demandée puis employée (MC43-M-1 (3), MC44-M-1, MC45-M-1).* Test : après les balayages des
+  changements, un `list` ne relit aucune publication (mutation « mémoire absente » détectée).
 - **MC42-M-2** : étape 7 du bout à bout, côté origine : Lou retire tout sur B, envoyé ; Camille règle hors ligne sur A
   (« à venir » gardée, « anciens » activée) → refusé au point ; sur A, l'aperçu, autorisé avant le refus, ne l'est plus,
   et un partage avec la référence refusée est refusé à l'origine (`FORBIDDEN`). Mutations : filtre absent dans
@@ -3314,11 +3320,15 @@ Revue lue en entier : `revues/2026-10-03-moment-C-MC43-M.md` (levée sous réser
 Revue lue en entier : `revues/2026-10-04-moment-C-MC44-M.md` (levée sous réserve encore réduite). Aucune migration.
 
 - **MC44-M-1** : **un seul balayage à la fois par session** (promesse partagée : un `list` qui arrive pendant le balayage
-  de création attend le même). Balayage limité aux partages actifs d'un **enregistrement de ce poste** (seuls à avoir pu
-  être publiés ici). Lecture groupée de K : à employer après son passage à `sync.operationStates({ createdIds })`
+  de création attend le même). Partages lus **choisis parmi** les partages actifs d'un enregistrement de ce poste (seuls à
+  avoir pu être publiés ici) : la sélection est plus large qu'avant (elle ajoute les partages refusés dont la ligne
+  `published` est déjà retirée, pour les montrer refusés : une lecture de plus par partage refusé et par session ;
+  formulation corrigée au moment C MC45, MC45-M-6). Lecture groupée de K : à employer après son passage à `sync.operationStates({ createdIds })`
   (annonce de la coordination attendue), par lots de 1 000 au plus. **Mesures** (essai temporaire retiré ensuite,
-  300 publications `pending`, réouverture puis `list` en **premier** appel) : M = 3 000 → 214 ms, plus long gel 17 ms ;
-  M = 23 000 → 1 489 ms, plus long gel 114 ms (un seul balayage au lieu de deux ; le gel par tranche reste proportionnel
+  300 publications `pending`, réouverture puis `list` en **premier** appel, conteneur de M, Linux, Node de l'assemblage,
+  `vitest` seul) : M = 3 000 → 214 ms, plus long gel 17 ms ; M = 23 000 → 1 489 ms, plus long gel 114 ms ; *précisé au
+  moment C MC45 (MC45-M-6)* : valeurs propres à cette machine (le relecteur mesure 2 753 à 2 932 ms) ; le résultat qui
+  compte est le **rapport** à MC44 : un seul balayage, 300 lectures au lieu de 600, durée divisée par deux (un seul balayage au lieu de deux ; le gel par tranche reste proportionnel
   à M tant que la lecture groupée n'est pas employée).
 - **MC44-M-4 (b)** (choix réversible) : `list()` montre une publication locale refusée par le point avec l'état
   `refused_at_point` (ajout au contrat, `RecordingShare.state`), jamais `active`, sans action ; connu par le balayage
@@ -3337,3 +3347,64 @@ Revue lue en entier : `revues/2026-10-04-moment-C-MC44-M.md` (levée sous réser
 - **Vérifié** : `recordings-shares` 22 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (01:23Z → 01:32Z,
   dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 680 tests réussis**, 34 ignorés ; e2e **97
   réussis**, 1 ignoré. `check-overlaps --chantier M` (01:32Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC45 (LIV-20261004-0225-M, 2026-10-04) — compte rendu
+
+Revue lue en entier : `revues/2026-10-04-moment-C-MC45-M.md` (levée sous réserves). Aucune migration.
+
+- **MC45-M-1** : le balayage emploie la lecture groupée de K `sync.operationStates({ createdIds })`, par lots de
+  `OPERATION_STATE_BATCH_MAX` (1 000) au plus, **main rendue entre les lots** ; une lecture en échec ne décide rien
+  (relu au balayage suivant). Test : un seul appel groupé pour 7 publications ; deux appels (et la main rendue entre
+  eux) pour 1 005. **Mesure** (même essai temporaire que MC44, même machine, retiré ensuite ; 300 publications
+  `pending`, réouverture puis `list` en premier appel) : M = 3 000 → 51 ms ; M = 23 000 → 51 ms ; `list` suivant 35 à
+  42 ms (rapport à MC44 : 1 489 ms → 51 ms à M = 23 000). *Corrigé au moment C MC46 (MC46-M-6 (b))* : « aucun gel
+  relevé » était inexact : avec un seul lot, le gel égale la durée de l'appel groupé (quelques dizaines de ms ici).
+- **MC45-M-2** : « un seul balayage **à la fois** » confirmé par la coordination (promesse partagée), sans changement.
+- **MC45-M-4** (choix réversible de la coordination) : un partage connu refusé au point refuse aussi `stop`,
+  `stopAsManager`, `purge`, `purgeAsManager` à l'origine (`CONFLICT`, `not_active`), après le balayage de la session ;
+  l'état local reste `active` et l'information « refusé » n'est jamais perdue (*précisé au moment C MC46,
+  MC46-M-4* : sauf, jusqu'alors, pendant une lecture en échec ; désormais l'arrêt est aussi refusé dans ce cas). Test bout à bout (quatre méthodes ; puis,
+  après réouverture, l'arrêt en **premier** appel est refusé ; *précisé au moment C MC46 (MC46-M-6 (a))* : c'est ce
+  test qui appelle l'arrêt d'abord, puis `list`). Mutation « refus connu seulement si le balayage est déjà
+  fait » : non détectée, **équivalente en pratique** (le balayage de création, lancé au premier appel, finit pendant
+  le contrôle du mode équipe, lecture groupée rapide) ; l'attente explicite est gardée par prudence. *Corrigé au moment
+  C MC46 (MC46-M-2)* : faux au-delà de 1 000 publications non réglées (plusieurs lots) ; l'attente est nécessaire et
+  désormais testée.
+- **MC45-M-3** : test de `refused_at_point` après réouverture (`list` en premier appel). **Repli écrit** : si la lecture de
+  K échoue, rien n'est décidé et le partage refusé est montré `active` (avec ses actions, refusées ensuite au point)
+  jusqu'au balayage suivant (choix réversible).
+- **MC45-M-6** : fiche : phrase « lecture groupée non demandée » retirée (annotation remise à sa place) ; « balayage limité »
+  remplacé par « choisis parmi », avec son effet ; conditions des mesures MC44 écrites et rapport à MC44 donné.
+- MC45-M-5 : la coordination a inscrit `refused_at_point` au journal ; libellé lisible à faire avec l'écran.
+- **Mutations** : lots non découpés ; main non rendue entre les lots ; arrêt d'un partage refusé admis ; refusé non
+  mémorisé (réouverture) : **4 sur 5 détectées** ; la cinquième est décrite ci-dessus (équivalente en pratique).
+- **Vérifié** : `recordings-shares` 22 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (02:27Z → 02:37Z,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 681 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (02:37Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC46 (LIV-20261004-0320-M, 2026-10-04) — compte rendu
+
+Revue lue en entier : `revues/2026-10-04-moment-C-MC46-M.md` (levée sous réserves ; non intégré : MC46-M-1 bloquant).
+Aucune migration.
+
+- **MC46-M-1** (bloquant) : dans `changeState`, le balayage est attendu **avant** de lire le partage (puis contrôle
+  `isClosed`) ; la ligne lue ensuite n'est jamais périmée. Tests : `purgeAsManager` et `stopAsManager` simultanés → la
+  purge réussit, l'arrêt est refusé (`CONFLICT`, `not_active`), état final `purged` ; deux `stopAsManager` simultanés →
+  un seul réussit (Journal : `published`, `stopped`). Mutation « ancien ordre » (lecture avant le balayage) : détectée.
+- **MC46-M-2** : test avec `SWEEP_BATCH + 3` publications non réglées, refus dans le **dernier** lot, réouverture, arrêt
+  en premier appel refusé ; un partage `pending` reste arrêtable ; phrase « équivalente en pratique » corrigée sur place.
+  Mutation « balayage non attendu » : détectée.
+- **MC46-M-3** : test du chemin « lecture groupée en échec » par exception : rien n'est décidé ni retiré.
+- **MC46-M-4** (choix réversible, état prudent) : pendant qu'une lecture est en échec, l'arrêt et la purge d'un partage
+  local actif dont l'issue n'a pas pu être lue sont **refusés** (`CONFLICT`, « réessayez plus tard ») ; ils passent
+  dès qu'une lecture réussit (test). Phrase « jamais perdue » précisée sur place.
+- **MC46-M-5** : test de l'exemption du rejeu : un `stopAsManager` reçu du point sur un partage connu refusé ici s'applique.
+- **MC46-M-6** : (a) et (b) corrigés sur place dans le compte rendu MC45 ; (d) commentaire de `sweepRefusedPublished`
+  réécrit (lecture groupée, lots, promesse partagée, appels qui le déclenchent).
+- **MC46-M-8** : identifiants de plus de 64 caractères écartés de la sélection (ils feraient refuser tout leur lot par K) ;
+  test. MC46-M-7 : à regarder avec les écrans.
+- **Mutations** : ancien ordre (Y1) ; balayage non attendu (Y5) ; échec de lecture pris pour `unknown` (Y6) ; rejeu
+  bloqué (Y4) ; prudence absente ; identifiants longs non écartés : **6 sur 6 détectées**.
+- **Vérifié** : `recordings-shares` 26 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (03:19Z → 03:28Z,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 686 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (03:28Z) : **0 bloquant**, 5 à examiner (UC partagés).
