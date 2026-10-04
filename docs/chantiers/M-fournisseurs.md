@@ -2389,6 +2389,9 @@ compte réel, R-26) :
 ### 2026-10-04T04:22Z — moment C MC47
 - **LIV-20261004-0425-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `79cee3d` (`61178da` et `2f7e6c3` intégrés).
 
+### 2026-10-04T05:16Z — moment C MC48
+- **LIV-20261004-0520-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e4eb614`.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3404,7 +3407,8 @@ Aucune migration.
 - **MC46-M-3** : test du chemin « lecture groupée en échec » par exception : rien n'est décidé ni retiré.
 - **MC46-M-4** (choix réversible, état prudent) : pendant qu'une lecture est en échec, l'arrêt et la purge d'un partage
   local actif dont l'issue n'a pas pu être lue sont **refusés** (`CONFLICT`, « réessayez plus tard ») ; ils passent
-  dès qu'une lecture réussit (test). Phrase « jamais perdue » précisée sur place.
+  dès qu'une lecture réussit (test). Phrase « jamais perdue » précisée sur place. (*Renvoi ajouté au moment C MC48,
+  MC48-M-2* : conséquences et limites de cet état prudent : puce MC47-M-2 ci-dessous.)
 - **MC46-M-5** : test de l'exemption du rejeu : un `stopAsManager` reçu du point sur un partage connu refusé ici s'applique.
 - **MC46-M-6** : (a) et (b) corrigés sur place dans le compte rendu MC45 ; (d) commentaire de `sweepRefusedPublished`
   réécrit (lecture groupée, lots, promesse partagée, appels qui le déclenchent).
@@ -3437,3 +3441,19 @@ coordination). Aucune migration, aucun code de production changé : test et fich
 - **Vérifié** : `recordings-shares` 27 réussis ; `npm run verify` (04:23Z → 04:32Z, dossier temporaire court redirigé,
   retiré ensuite) → **code 0** ; **2 687 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps
   --chantier M` (04:32Z) : **0 bloquant**, 5 à examiner (UC partagés).
+
+## Moment C MC48 (LIV-20261004-0520-M, 2026-10-04) — compte rendu
+
+Revue lue en entier : `revues/2026-10-04-moment-C-MC48-M.md` (levée ; aucune relance). Aucune migration, aucun code ni
+test changé : fiche seulement.
+
+- **MC48-M-1** (information) : le code exact du refus après fermeture n'est pas observable par un test, car `diverged`
+  réécrit toute `PosError` en `WORKSPACE_NOT_OPEN` une fois l'espace fermé (MC47-M-5). Rien à faire tant que `diverged`
+  reste ainsi.
+- **MC48-M-2** (information, suite facultative faite) : renvoi « conséquences : puce MC47-M-2 » ajouté à la puce MC46-M-4.
+- Reste ouvert, sans changement : MC34-M-5 et M-10 avec l'exécuteur de file de K ; écrans du partage (§9.4 point 6),
+  avec MC46-M-7 et MC47-M-6.
+- **Vérifié** : `npm run verify` (05:17Z → 05:26Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 692 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (05:26Z) :
+  **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers A à H et CTRL
+  sans base commune avec l'assemblage, comme aux moments précédents).
