@@ -1,6 +1,7 @@
 /**
  * Entrée empaquetée du point (chantier O, UC-42, lot C6) : `scripts/build-point.mjs`, lancement seul comme dans un
- * conteneur ou une unité systemd (sans l'application), verrou de lancement, arrêt par SIGTERM, outil `point-admin`
+ * conteneur ou une unité systemd (sans l'application), verrou de lancement, arrêt sans signal par demande portant le
+ * nonce et arrêt forcé par le système (selon `process.platform`, recette Windows RW-O-1), outil `point-admin`
  * (sauvegarde refusée point en marche, sauvegarde et restauration, empreinte), cohérence des exemples de `deploy/point`
  * avec les variables lues par le point de K.
  */
@@ -10,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { STALE_MS } from '../../src/backend/point-admin/lock';
+import { heldPointLock, STALE_MS } from '../../src/backend/point-admin/lock';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-empaquete-0123456789';
@@ -54,6 +55,29 @@ function startPoint(env: Record<string, string>) {
   return { child, port, exit };
 }
 
+/** Archive de l'état initial d'un espace d'équipe neuf, propre à chaque essai (recette Windows RW-O-2). */
+async function initialArchive(tag: string): Promise<string> {
+  const app = env.makeApp({ secrets: new MemorySecretStore(), settingsDir: join(root, `reglages-${tag}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille' });
+  await app.call('workspace.create', { directory: join(root, 'espaces', tag), name: 'Équipe' });
+  await app.call('access.enableTeam', { confirm: true });
+  const archive = join(root, `etat-initial-${tag}.posbackup`);
+  await app.call('backup.create', { destination: archive });
+  await app.call('workspace.close');
+  return archive;
+}
+
+/**
+ * Arrêt sans signal, identique sur tous les systèmes : demande `point-admin.stop` portant le nonce du verrou (chemin de
+ * l'application pour un point qu'elle n'a pas lancé). Arrêt propre : code 0, verrou et demande retirés.
+ */
+async function stopByNonce(p: ReturnType<typeof startPoint>, data: string): Promise<void> {
+  const { nonce } = JSON.parse(readFileSync(join(data, 'point-admin.lock'), 'utf8')) as { nonce: string };
+  writeFileSync(join(data, 'point-admin.stop'), nonce);
+  expect(await p.exit).toBe(0);
+  expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+  expect(existsSync(join(data, 'point-admin.stop'))).toBe(false);
+}
+
 describe('entrée empaquetée du point', () => {
   it('contenu construit : point.js, point-admin.js, package.json (Node >= 22.13)', () => {
     expect(readdirSync(dist).sort()).toEqual(['package.json', 'point-admin.js', 'point-admin.js.map', 'point.js', 'point.js.map']);
@@ -61,14 +85,9 @@ describe('entrée empaquetée du point', () => {
     expect(admin().status).toBe(64);
   });
 
-  it('lancé seul (conteneur, systemd) : verrou, sauvegarde refusée en marche, arrêt SIGTERM, sauvegarde et restauration par point-admin', async () => {
-    const app = env.makeApp({ secrets: new MemorySecretStore(), settingsDir: join(root, 'reglages'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille' });
-    await app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('backup.create', { destination: join(root, 'etat-initial.posbackup') });
-    await app.call('workspace.close');
+  it('lancé seul (conteneur, systemd, service) : verrou, sauvegarde refusée en marche, arrêt forcé puis redémarrage à la même adresse, arrêt par demande, sauvegarde et restauration par point-admin', async () => {
     const data = join(root, 'point');
-    const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: join(root, 'etat-initial.posbackup') });
+    const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: await initialArchive('seul') });
     const port = await p.port;
     expect(JSON.parse(readFileSync(join(data, 'point-admin.lock'), 'utf8'))).toMatchObject({ pid: p.child.pid, nonce: expect.stringMatching(/^[0-9a-f]{32}$/) });
     const health = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
@@ -81,9 +100,25 @@ describe('entrée empaquetée du point', () => {
     expect(refused.status).toBe(1);
     expect(refused.stderr).toMatch(/en marche/);
 
+    // Arrêt par le système (recette Windows RW-O-1). POSIX : SIGTERM, arrêt propre du point (K), code 0, verrou retiré.
+    // Windows : pas de signaux POSIX, `kill` termine le processus (TerminateProcess) sans code de sortie ni crochet de
+    // sortie ; le fichier du verrou peut rester, mais il n'est plus tenu (processus disparu). Sur les deux systèmes :
+    // processus terminé, verrou non tenu, redémarrage possible à la même adresse.
     p.child.kill('SIGTERM');
-    expect(await p.exit).toBe(0);
-    expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+    const code = await p.exit;
+    if (process.platform === 'win32') {
+      expect([code, p.child.signalCode]).toEqual([null, 'SIGTERM']);
+    } else {
+      expect(code).toBe(0);
+      expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+    }
+    expect(p.child.exitCode !== null || p.child.signalCode !== null).toBe(true);
+    expect(heldPointLock(data)).toBeNull();
+    const restarted = startPoint({ POS_SYNC_DATA: data, POS_SYNC_PORT: String(port) });
+    expect(await restarted.port).toBe(port);
+    const health2 = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
+    expect(await health2.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+    await stopByNonce(restarted, data);
 
     const saved = admin('sauvegarder', data, join(root, 'p.zip'));
     expect(saved.status, saved.stderr).toBe(0);
@@ -93,13 +128,13 @@ describe('entrée empaquetée du point', () => {
     // Le dossier restauré redémarre sans archive (espace du point repris tel quel).
     const again = startPoint({ POS_SYNC_DATA: join(root, 'restaure') });
     expect(await again.port).toBeGreaterThan(0);
-    again.child.kill('SIGTERM');
-    expect(await again.exit).toBe(0);
+    await stopByNonce(again, join(root, 'restaure'));
   }, 120_000);
 
   it('battement : point en marche au-delà de STALE_MS toujours verrouillé ; arrêt par demande portant le nonce, pas un autre (MC11-O-3)', async () => {
-    const data = join(root, 'restaure');
-    const p = startPoint({ POS_SYNC_DATA: data });
+    // Dossier et archive propres à cet essai : indépendant des essais précédents (recette Windows RW-O-2).
+    const data = join(root, 'point-battement');
+    const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: await initialArchive('battement') });
     await p.port;
     await new Promise((r) => setTimeout(r, STALE_MS + 3_000));
     const second = startPoint({ POS_SYNC_DATA: data });
@@ -206,9 +241,17 @@ describe('entrée empaquetée du point', () => {
       refused(run(repo, join(c, 'fichier')), /doit être absente/);
       // Liens hors du dépôt vers le dépôt : refusés (cible dans le dépôt).
       symlinkSync(repo, join(c, 'lien-depot'));
-      for (const t of [join(c, 'lien-depot', 'dist'), join(c, 'lien-depot', 'autre-x'), `${join(c, 'lien-depot')}/../neuf-lien`]) {
+      for (const t of [join(c, 'lien-depot', 'dist'), join(c, 'lien-depot', 'autre-x')]) {
         expect(run(repo, t).status, t).toBe(64);
       }
+      // Segment « .. » ou « . » dans le chemin écrit (après un lien ou non) : refusé sur tous les systèmes, même message,
+      // rien écrit (recette Windows RW-O-3 : Windows résout « .. » avant les liens, Linux après).
+      for (const t of [`${join(c, 'lien-depot')}/../neuf-lien`, `${join(c, 'lien-depot')}\\..\\neuf-lien`, `${c}/./neuf-point`, `${c}/x/../neuf-point`]) {
+        refused(run(repo, t), /sans segment « \. » ni « \.\. »/);
+      }
+      for (const n of ['neuf-lien', 'neuf-point']) expect(existsSync(join(c, n)), n).toBe(false);
+      expect(existsSync(join(repo, 'neuf-lien'))).toBe(false);
+      expect(existsSync(join(work, 'depots', 'neuf-lien'))).toBe(false);
       intact(repo);
       // Règles de fermeture (MC17-O-2) : cible hors du dossier temporaire ; dossier temporaire qui contient le dépôt.
       mkdirSync(join(c, 't'));
