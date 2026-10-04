@@ -444,6 +444,10 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
   const actual: BackupEntry[] = [];
   let wsManifestRaw: Buffer | null = null;
   let done = 0;
+  // `files/` en 0o755 avant toute entrée, quel que soit l'ordre de l'archive (revue MC52-CO-1) : sous un umask permissif,
+  // une entrée ordinaire rangée avant le magasin (`files/-x`, `files/.DS_Store`…) le créerait inscriptible par tous, et le
+  // magasin des contenus refuserait alors toutes ses opérations.
+  if (opts.extractTo) mkdirSync(join(opts.extractTo, FILES_DIR), { recursive: true, mode: 0o755 });
   for (const entry of content) {
     throwIfAborted(ctl);
     const hash = createHash('sha256');
@@ -455,12 +459,7 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
       target = join(opts.extractTo, ...entry.name.split('/'));
       // Le manifeste de l'espace est écrit sous un nom provisoire : renommé en tout dernier.
       if (entry.name === WORKSPACE_MANIFEST_ENTRY) target += PARTIAL_SUFFIX;
-      if (inStore) {
-        mkdirSync(join(opts.extractTo, FILES_DIR), { recursive: true, mode: 0o755 });
-        mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      } else {
-        mkdirSync(dirname(target), { recursive: true });
-      }
+      mkdirSync(dirname(target), inStore ? { recursive: true, mode: 0o700 } : { recursive: true });
     } else if (entry.name === DB_ENTRY) {
       target = dbPath;
     }
@@ -663,7 +662,7 @@ export async function restoreArchive(
       workspace = makeCopy(staging, path, manifest, copy);
       throwIfAborted(ctl);
     }
-    mkdirSync(join(staging, 'files'), { recursive: true });
+    mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
     rmSync(join(staging, MARKER_FILE), { force: true });
     // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
     await renameWithRetry(join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX), join(staging, WORKSPACE_MANIFEST_ENTRY));
