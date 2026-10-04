@@ -362,6 +362,20 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 23:26Z (`date -u`) sur `8cab0fa` + O (`7898993`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 676 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 00:19Z : **LIV-20261004-0020-O reçu** (MC43 : intégré dans `217ed52`, levée ; K `442966c` intégré). Fusion
+  de `217ed52`. Traités : MC43-O-1 (§6, puce « sans empreinte » : configuration puis émission des jetons, jonction,
+  déménagement ; assemblage `217ed52`) ; MC43-O-3 (essai **versionné** : `tests/integration/hosting-certificat.test.ts`,
+  point HTTPS réel par `hosting.createLocal`, certificat de `generer-certificat.sh 127.0.0.1` ; le test lit la citation
+  du §6 et exige ce message exact pour `sync.issueAccountToken`, `sync.join` (aucun dossier créé) et `sync.movePoint`
+  vers `https://localhost:<port>` sans empreinte (adresse et empreinte gardées) ; avec l'empreinte, jeton émis) ;
+  MC43-O-2 fait (§5 « Déménagement » : renvoi au cadre « Point déménagé à une nouvelle adresse »). Commande et journal :
+  `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (00:18:46Z, `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés) → « ✓ … configuration, émission des jetons, jonction et
+  déménagement : message cité au §6, rien de changé 1402ms », 1 passed. Mutations du §6 (un mot ajouté dans la
+  citation ; une apostrophe typographique remplacée par une droite) → **détectées**, 1 failed chacune.
+  Vérifié à 00:29Z (`date -u`) sur `217ed52` + O (`2477aa1`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 678 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
