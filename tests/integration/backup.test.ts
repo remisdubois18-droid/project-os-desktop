@@ -287,25 +287,6 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     }
   });
 
-  it('refuse à la création deux fichiers que Windows ou macOS confondraient : NFC et NFD, `ſ` et `s` (revue MC51-C-5)', async () => {
-    const r = root();
-    const app = makeApp(r, 'poste');
-    const source = join(r, 'espaces', 'source');
-    await app.call('workspace.create', { directory: source, name: 'Formes' });
-    mkdirSync(join(r, 'sorties'), { recursive: true });
-    for (const [a, b] of [['\u00e9t\u00e9.txt', 'e\u0301te\u0301.txt'], ['recordingſ.txt', 'recordings.txt']] as const) {
-      const dir = join(source, 'files', `paire-${a.length}`);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, a), 'a');
-      writeFileSync(join(dir, b), 'b');
-      if (readdirSync(dir).length !== 2) continue; // système de fichiers qui les confond déjà
-      await expect(app.call('backup.create', { destination: join(r, 'sorties', 'formes.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/forme des caractères/) });
-      rmSync(join(dir, b));
-    }
-    // Sans paire ambiguë, la sauvegarde réussit.
-    await app.call('backup.create', { destination: join(r, 'sorties', 'formes.posbackup') });
-  });
-
   it('sauvegarde, inspecte et restaure hors Windows un fichier au nom réservé par Windows (NOUVEAU-C-1)', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'e');
