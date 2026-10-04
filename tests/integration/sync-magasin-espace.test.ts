@@ -1166,6 +1166,33 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(readFileSync(join(ws, 'files', 'Réunions', 'compte rendu.txt'), 'utf8')).toBe('a');
   });
 
+  it('MC54-L-1 : magasin remplacé par un autre **vrai** dossier pendant la copie (même chemin) : identité changée, refus', async () => {
+    const { ws, src, store } = setup();
+    const outside = join(env.root, 'dehors');
+    mkdirSync(outside, { mode: 0o755 });
+    writeFileSync(join(src, 'a.txt'), 'a');
+    await store.stage(join(src, 'a.txt'));
+    const big = join(src, 'gros.bin');
+    writeFileSync(big, Buffer.alloc(16 * 1024 * 1024, 4));
+    const dir = join(ws, 'files', '.contents');
+    let swapped = false;
+    let done = false;
+    const pending = store.stage(big).finally(() => {
+      done = true;
+    });
+    while (!done && !swapped) {
+      if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
+        renameSync(dir, join(outside, 'magasin-deplace'));
+        mkdirSync(dir, { mode: 0o700 });
+        swapped = true;
+      }
+      await new Promise((r) => setImmediate(r));
+    }
+    expect(swapped).toBe(true);
+    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   // MC54-K-1 = MC54-L-2 : marche arrêtée à `files/` alors que l'espace existe : jamais de lecture par le chemin donné.
   // Course : espace de l'utilisateur en 1777 sans `files/` ; le `files/` d'un autre compte (uid 4321, contenu substitué)
   // y apparaît et disparaît par renommages (processus root : le dossier d'essai, privé, est fermé à l'uid 4321).
