@@ -377,6 +377,8 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-04 | `src/backend/modules/recordings/shares.ts` (chantier M) ; moments C MC46 et MC47 | M : balayage des publications refusées par la lecture groupée `sync.operationStates` (lots de 1000, main rendue entre les lots) ; `recordingShares.stop`, `stopAsManager`, `purge`, `purgeAsManager` d'un partage local `active` dont la publication est connue refusée au point, ou dont l'issue n'a pas pu être lue au dernier balayage, refusés `CONFLICT` (`not_active`, message lisible) à l'origine ; jamais au rejeu ; balayage attendu avant la lecture du partage (aucun état final quitté par deux appels simultanés). Choix réversibles : **MC45-M-4**, **MC46-M-4** (état prudent, choix de M retenu) | Comportement plus strict, sans changement de type ; aucun écran n'appelle encore `recordingShares.*` |
 | 2026-10-04 | `src/backend/content-store/store.ts` (chantier K, nouveau) ; moment C MC48 | Implémentation de `FilesPort` par K (`WorkspaceContentStore`, constructeur : dossier de l'espace, modules) : contenus à plat sous `CONTENTS_DIR` en lecture seule, `stage` / `has` / `pathOf` / `materialize` ; **non branché** (`ModuleContext.files` reste facultatif et absent) ; branchement par la coordination après les réserves MC48-K-1, -2, -3, -5, -7, -8 et MC48-K-4 (règles d'alias de `layout.ts` et `capture.ts`, coordination) | Aucun changement de type ni de contrat ; code inerte dans le produit assemblé |
 | 2026-10-04 | `src/backend/workspace/layout.ts`, `src/core/contracts/capture.ts` (coordination, `c590354`) ; `src/backend/content-store/store.ts` (chantier K) ; moment C MC49 | Règles d'alias C5 durcies (MC48-K-4) : `resolvedFilesSegment` (NFKC, points de code ignorables retirés, casse repliée) et `isShortNameAlias` (nom court 8.3 de premier niveau réservé) exportées ; `isSafeFileRefName` refuse les points de code ignorables hors sélecteurs de variante ; magasin de K durci (réserves MC48-K) ; toujours **non branché** : réserves MC49-K-1, -2, -3, -5 et MC49-C-1, -5, -10 (K), MC49-C-2, -3, -4 (coordination) avant le branchement | `fileRefSchema` plus strict, sans consommateur (C5 non branché) ; aucune migration |
+| 2026-10-04 | `src/core/contracts/capture.ts`, `src/backend/workspace/layout.ts` (coordination, lot des suites MC49-C) | `withoutInvisibleChars` exportée, seule source du nettoyage d'un nom affiché (C-2) ; sélecteur de variante admis seul et juste après un pictogramme, un idéogramme ou une lettre mongole (C-3) ; jointures U+200C et U+200D refusées (C-11, choix réversible) ; `resolvedFilesSegment` idempotente (C-4, C-8) ; règle du nom affiché figée avant le branchement (C-7) ; dossiers de premier niveau fixes pour `materialize` (C-6) ; intégré au moment C MC50 | `fileRefSchema` plus strict (sélecteur hors base, jointures) et un peu plus large (sélecteur mongol après une lettre mongole, revue MC50-CO-4), sans consommateur (C5 non branché) ; aucune migration |
+| 2026-10-04 | `docs/CONTRACTS.md` §9 point 9 ; moment C MC50 | Retrait des dossiers propres au poste : comparaison étroite, jamais un dossier de l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible) ; règle du nom affiché figée dans les deux sens (MC50-CO-5) | Texte seul ; K relancé (`station.ts`) |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -503,10 +505,15 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    dispatcher réel) ; jamais de référence imbriquée ni sous un autre nom (garde-fou statique sur tous les contrats) ;
    tout contrat emploie `fileRefSchema`. Le nom affiché (`isSafeFileRefName`, K14L-6) est portable : ni `<>:"|?*`, ni
    séparateur, ni caractère de contrôle ou de sens d'écriture (U+202A à U+202E, U+2066 à U+2069, U+200E, U+200F,
-   U+061C), ni point de code ignorable (Unicode `Default_Ignorable_Code_Point`, revue MC48-K-4, sauf les sélecteurs
-   de variante U+FE00 à U+FE0F et U+E0100 à U+E01EF, admis aujourd'hui où qu'ils soient : règle resserrée avant le
-   branchement, revue MC49-C-3), ni point ou espace final, ni nom réservé de Windows (`isPortableSegment`,
-   `src/core/domain/archive-paths.ts`) ;
+   U+061C), ni point de code ignorable (Unicode `Default_Ignorable_Code_Point`, revue MC48-K-4, jointures U+200C et
+   U+200D comprises, revue MC49-C-11), un sélecteur de variante (`Variation_Selector`) n'étant admis que seul et juste
+   après un pictogramme, un idéogramme ou une lettre mongole (revue MC49-C-3), ni point ou espace final, ni nom réservé
+   de Windows (`isPortableSegment`, `src/core/domain/archive-paths.ts`) ; `withoutInvisibleChars` (même fichier) est
+   la seule source du nettoyage d'un nom affiché (revue MC49-C-2 ; le magasin de K l'adoptera, revue MC50-CO-3).
+   **Règle figée avant le branchement** de `ModuleContext.files` (revues MC49-C-7 et MC50-CO-5) : ne plus la modifier,
+   ni pour la resserrer ni pour l'élargir (jointures comprises), sans version du contrat ou tolérance au rejeu, sans quoi
+   un poste refuserait au rejeu une opération admise par un poste d'une autre version ; les propriétés Unicode employées
+   dépendent aussi de la version du moteur. Reste à régler avant de la figer : substituts isolés (revue MC50-CO-1) ;
    il n'est **jamais** un segment de chemin (`FilesPort.materialize`). Parcours de dépôt (K14L-12) : deux appels de
    premier niveau (dépôt non capté, puis appel capturable qui porte la référence), ou appel capturable lancé par
    `session.outsideOperation(() => ctx.app.call(…))` ; jamais un simple appel imbriqué, qui serait non capté sans le
@@ -518,8 +525,15 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    normalisés (`.` et `..`) avant le test (`isReservedFilesEntry`, `isUnderContentsDir`, K14L-7) ; depuis la revue
    MC48-K-4, segments résolus par `resolvedFilesSegment` (forme NFKC : `ſ` vaut `s` ; points de code ignorables retirés ;
    casse repliée) et **tout nom court 8.3** de premier niveau (`CONTEN~1`, `RECORD~1` : `isShortNameAlias`) tenu pour
-   réservé, faute de savoir quel nom long il désigne. K comparera de même les dossiers propres au poste par
-   `resolvedFilesSegment` avant le branchement de `ModuleContext.files` (revue MC49-C-1 ; aujourd'hui `toLowerCase`).
+   réservé, faute de savoir quel nom long il désigne. Le magasin de K **refusera** de même tout premier segment dont le
+   nom résolu est celui d'un dossier propre au poste (revue MC49-C-1, relance de K). Le **retrait** des dossiers propres
+   au poste d'une copie (`removeStationData`) compare au contraire étroitement (`normalize('NFC')`, casse repliée par
+   les majuscules ; ni NFKC, ni retrait d'ignorables, de points ou d'espaces) : il ne retire jamais un dossier de
+   l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible de la coordination).
+   `resolvedFilesSegment` est idempotente (repli de casse `toLowerCase().toUpperCase().toLowerCase()`, NFKC après le
+   retrait des ignorables et après le repli ; revues MC49-C-4 et C-8). Un module ne matérialise que sous ses propres
+   dossiers de premier niveau de `files/`, de noms fixes (`documents`, `meetings`…), jamais sous un nom de premier
+   niveau venu d'une saisie ou d'un autre poste (revue MC49-C-6 : la règle des noms courts 8.3 ferait échouer le rejeu).
 10. **`ModuleContext.files` facultatif** (choix réversible de la coordination) : le contexte est construit par
     `src/backend/app/backend-app.ts`, hors de ce lot ; le champ deviendra obligatoire quand K fournira le magasin.
     Aucune implémentation factice : vérifié absent de tout contexte de module.
