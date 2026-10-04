@@ -349,6 +349,19 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 22:26Z (`date -u`) sur `73be456` + O (`739bd5b`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 674 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 23:16Z : **LIV-20261003-2320-O reçu** (MC42 : intégré dans `8cab0fa`, levée). Fusion de `8cab0fa`. Traités :
+  MC42-O-2 (§6, citation « Le certificat présenté par le point n’a pas l’empreinte épinglée… Rien n’a été envoyé » avec
+  les apostrophes typographiques du code, `PIN_MISMATCH_MESSAGE`) ; MC42-O-1 (pour l'essai de 22:15Z : script
+  `essai.ts` du dossier de travail de la session, non versionné, regroupé par `npx esbuild essai.ts --bundle
+  --platform=node --format=esm --packages=external`, lancé par `node essai.mjs <point.js> point.crt point.key` avec
+  `HOME`, `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés, point construit par `node scripts/build-point.mjs
+  <dossier temporaire>/pt`, certificat de `generer-certificat.sh 127.0.0.1` ; sortie relevée :
+  « jeton/inscription (refus) : Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … » ; le journal de
+  l'essai n'a pas été gardé : à l'avenir, commande et journal seront cités ici). MC42-O-3 : en attente de l'annonce de
+  la coordination (message de K au déménagement).
+  Vérifié à 23:26Z (`date -u`) sur `8cab0fa` + O (`7898993`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 676 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
