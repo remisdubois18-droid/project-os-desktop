@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d52c9fd`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
