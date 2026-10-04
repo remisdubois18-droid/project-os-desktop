@@ -6108,3 +6108,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T04:22Z — LIV-20261004-0425-K reçu (lu à 04:22Z ; MC47 : `d3399a0`, `a813d38` intégrés dans `79cee3d`, revue levée, aucune relance ; MC47-K-1, K-2 : informations ; assemblage fusionné ; suite : magasin C5 et `FilesPort` (LIV-20261003-1935-K, point 7))
