@@ -502,7 +502,8 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    dispatcher réel) ; jamais de référence imbriquée ni sous un autre nom (garde-fou statique sur tous les contrats) ;
    tout contrat emploie `fileRefSchema`. Le nom affiché (`isSafeFileRefName`, K14L-6) est portable : ni `<>:"|?*`, ni
    séparateur, ni caractère de contrôle ou de sens d'écriture (U+202A à U+202E, U+2066 à U+2069, U+200E, U+200F,
-   U+061C), ni point ou espace final, ni nom réservé de Windows (`isPortableSegment`, `src/core/domain/archive-paths.ts`) ;
+   U+061C), ni point de code ignorable (Unicode `Default_Ignorable_Code_Point` hors sélecteurs de variante, revue
+   MC48-K-4), ni point ou espace final, ni nom réservé de Windows (`isPortableSegment`, `src/core/domain/archive-paths.ts`) ;
    il n'est **jamais** un segment de chemin (`FilesPort.materialize`). Parcours de dépôt (K14L-12) : deux appels de
    premier niveau (dépôt non capté, puis appel capturable qui porte la référence), ou appel capturable lancé par
    `session.outsideOperation(() => ctx.app.call(…))` ; jamais un simple appel imbriqué, qui serait non capté sans le
@@ -511,7 +512,11 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    avant d'y faire accepter l'opération et sur le poste avant le rejeu, sinon `retry`. `CONTENTS_DIR`
    (`files/.contents`) est réservé : jamais dans `stationFileDirs`, jamais désigné par `managedFiles` ni par
    `materialize` ; reconnu sans la casse et sous ses alias de Windows (point ou espace final, flux `:`), chemins
-   normalisés (`.` et `..`) avant le test (`isReservedFilesEntry`, `isUnderContentsDir`, K14L-7).
+   normalisés (`.` et `..`) avant le test (`isReservedFilesEntry`, `isUnderContentsDir`, K14L-7) ; depuis la revue
+   MC48-K-4, segments résolus par `resolvedFilesSegment` (forme NFKC : `ſ` vaut `s` ; points de code ignorables retirés ;
+   casse repliée) et **tout nom court 8.3** de premier niveau (`CONTEN~1`, `RECORD~1` : `isShortNameAlias`) tenu pour
+   réservé, faute de savoir quel nom long il désigne ; K compare aussi les dossiers propres au poste par
+   `resolvedFilesSegment`.
 10. **`ModuleContext.files` facultatif** (choix réversible de la coordination) : le contexte est construit par
     `src/backend/app/backend-app.ts`, hors de ce lot ; le champ deviendra obligatoire quand K fournira le magasin.
     Aucune implémentation factice : vérifié absent de tout contexte de module.
