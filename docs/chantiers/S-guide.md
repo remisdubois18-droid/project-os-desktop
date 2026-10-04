@@ -581,3 +581,17 @@
   2,90 Mio ; `studio-04` remise à l'identique) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ;
   30 citations retrouvées ; 11 extraits du produit retrouvés ; référence 9db59ce ») ; `check-overlaps --chantier S`
   (01:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T02:34Z (heure du commit) : **LIV-20261004-0225-S**, reçu à 02:21Z (`a53516b` intégré dans `58c52f0`, revue MC45 levée,
+  lue en entier ; aucune relance). Assemblage `58c52f0` fusionné ; aucun état UC changé. **Fait** (facultatif) :
+  MC45-S-1, S-2 — chapitre 8 : la liste des modèles est nommée par son champ **Afficher** et ses choix exacts (« Tous
+  les modèles », « Sans rattachement », « Bibliothèque générique de l'espace ») ; « **vos modèles** » n'est plus en gras.
+  MC45-S-3 — `verifier-guide.mjs` : un extrait peut viser la balise exacte dans le code (`<option value="none">Sans
+  rattachement`, `<FormField label="Afficher"…`) tout en cherchant le libellé seul dans le guide : 14 extraits ;
+  mutation (option « Sans rattachement » renommée, alors que le libellé reste ailleurs dans le même fichier) détectée,
+  `src` restauré (`git status` vide sous `src`). Référence des états passée à `58c52f0`. **Vérifié (02:34Z)** :
+  `npm run verify` de 02:22Z à 02:34Z, code 0 (2681 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images
+  refaites (108, 2,89 Mio ; `studio-04-simulation` encore saisie pendant « Validation en cours… » : version de
+  `0fefc1a` remise à l'identique, comme le dit `README.md`) ; `verifier-guide.mjs` (sortie : « 42 états identiques
+  à STATUS.md ; 30 citations retrouvées ; 14 extraits du produit retrouvés ; référence 58c52f0 ») ; `check-overlaps
+  --chantier S` (02:34Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les
+  suites de M.
