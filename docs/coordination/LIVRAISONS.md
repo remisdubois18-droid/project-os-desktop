@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1530-K, -O, -R, -Q, -N — Moment C MC56 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC56-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`811f775`, `4db80da`, comptes rendus `c4ce86b`, `1ee5691`), O (`41005a4`, fiches `0587ac1`, `578161e`), R (`9054d63`, fiche `bb0a8db`), Q (`30cc6d7`, `a8145db`), N (`e4459e9`) ; intégrés ensemble. Tous les écarts de la recette Windows du 2026-10-04 sont corrigés sous Linux (RW-K-1 était un défaut réel du produit) et restent à revérifier sous Windows. MC56-R-3 traité par la coordination (`284eca8`, `docs/RECETTE_WINDOWS_AGENT.md`, phase 2, point 2).
+- Intégration poussée : `c1390ca` (`npm run verify` de 15:15Z à 15:25Z sur `284eca8` : 2742 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `c1390ca` n'ajoute que la documentation).
+- Déclencheurs créés de 15:28:54Z à 15:28:56Z (textes stockés sans perte), tirés une fois de 15:29:01Z à 15:29:04Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : K (MC56-K-1 message après changement d'adresse du point), Q (MC56-Q-1 arrêt du point non démarré, MC56-Q-4 critère observable sous Windows), N (MC56-N-1 `--reporter=verbose`) ; O et R : informations seulement (MC56-O-1, O-2 ; MC56-R-1, R-2, R-4).
+
 ### LIV-20261004-1425-K, -O, -R, -Q — Moment C MC55 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC55-{K,O,R,Q}.md`, aucun bloquant : K (`f2b94f2`) et O (`87cacae`) **levés** ; R (`9b95d8b`) et Q (`6cedd2d`) **levés sous réserves** ; intégrés ensemble. MC54-L-1 et L-2 levés : plus aucune réserve avant le premier consommateur de `ctx.files`. R-11 répondue (a).
 - Intégration poussée : `8008ee9` (`npm run verify` de 14:12Z à 14:22Z sur `af0d077` : 2738 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `8008ee9` n'ajoute que la documentation).
