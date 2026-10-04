@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `8cab0fa`) |
+| Fonction | État (source : `STATUS.md`, commit `217ed52`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -86,7 +86,8 @@ démarrage de l’application.
 > synchronisation**, et à l’étape 3 de **Mise en place de l’équipe** (qui n’a pas de champ d’empreinte : saisissez alors
 > l’empreinte dans **Point de synchronisation**), l’adresse s’enregistre, mais les échanges avec le point sont refusés de
 > la même façon (par exemple l’émission des jetons à l’étape 4). Au déménagement (**Point déménagé**), sans empreinte,
-> l’adresse n’est pas changée ; le message de cet écran va changer (chantier K) et n’est pas cité ici.
+> vers un point à certificat non reconnu, le message est le même (« Certificat du point non reconnu (…) : … ») et
+> l’adresse n’est pas changée.
 
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
@@ -141,7 +142,8 @@ celle du coffre indisponible, puis « Compte courant : Bob ».
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée sur serveur simulé ; un essai sur un point réel de ce poste existe, hors
+`npm run verify`, et ne vaut pas vérification (UC-42, ligne de détail de l’état).
 
 Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
