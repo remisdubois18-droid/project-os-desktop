@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isStationEvent } from '../../../core/sync';
 import { SqliteDb } from '../../db/sqlite';
-import { isReservedFilesEntry, isShortNameAlias, resolvedFilesSegment, workspacePaths } from '../../workspace/layout';
+import { isReservedFilesEntry, isShortNameAlias, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
 
@@ -132,13 +132,16 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   } finally {
     db.close();
   }
-  // Noms de premier niveau comparés après résolution des alias (revues LK4-4 et MC49-C-1 : casse, NFKC, ignorables, flux,
-  // points et espaces finaux, `resolvedFilesSegment`) : un dossier renommé sur un poste Windows ou macOS (`Recordings`)
-  // ou écrit sous un alias est le même dossier. Reprises en cas de fichier verrouillé (antivirus, LK4-1).
-  const wanted = new Set(fileDirs.map((d) => resolvedFilesSegment(d)));
+  // Retrait **étroit** (revue MC50-C-1, choix R-42 de la coordination, qui remplace la comparaison large de MC49-C-1) :
+  // NFC puis casse seulement (`Recordings`, `recordingſ`, `recordıngs`), sans NFKC ni retrait d'ignorables, de points ou
+  // d'espaces : un dossier de l'utilisateur qu'aucun système de fichiers ne confond avec le dossier déclaré
+  // (`ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `recordings` + U+FE0F, ` recordings`) reste dans l'état initial. Le magasin, lui,
+  // **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1).
+  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();
+  const wanted = new Set(fileDirs.map(narrow));
   const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
   for (const name of present) {
-    if (!wanted.has(resolvedFilesSegment(name))) continue;
+    if (!wanted.has(narrow(name))) continue;
     rmWithRetry(join(paths.files, name));
     out.fileDirs.push(name);
   }
