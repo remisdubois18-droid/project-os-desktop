@@ -39,13 +39,16 @@ const IGNORABLE_CODE_POINTS = /\p{Default_Ignorable_Code_Point}/gu;
  * Nom d'un segment tel qu'un système de fichiers peut le résoudre (K14L-7, revue MC48-K-4) : forme de compatibilité NFKC
  * (`ſ` U+017F vaut `s`, lettres pleine chasse), points de code ignorables retirés (U+200B, U+206A, U+00AD, U+FEFF…), flux
  * NTFS retiré (tout ce qui suit `:`), points et espaces finaux retirés, espaces de tête retirés (prudent), casse repliée
- * (`toUpperCase().toLowerCase()`). `.contents.`, `.Contents `, `.contents::$DATA`, `.contentſ` et `.con\u206Atents`
- * désignent le même dossier que `.contents`. Le repli est volontairement large : il ne sert qu'à **refuser**.
+ * (`toLowerCase().toUpperCase().toLowerCase()` : `ı` vaut `i`, `ẞ` et `ß` valent `ss`), puis NFKC à nouveau (le retrait
+ * et le repli peuvent défaire la forme normale ; revues MC49-C-4 et C-8). `.contents.`, `.Contents `, `.contents::$DATA`,
+ * `.contentſ` et `.con\u206Atents` désignent le même dossier que `.contents`. Le repli est volontairement large : il ne
+ * sert qu'à **refuser**. La fonction est idempotente (vérifié pour chaque point de code par `tests/unit/contrat-c5.test.ts`).
  */
 export function resolvedFilesSegment(segment: string): string {
-  const s = segment.normalize('NFKC').replace(IGNORABLE_CODE_POINTS, '');
+  const s = segment.normalize('NFKC').replace(IGNORABLE_CODE_POINTS, '').normalize('NFKC');
   const colon = s.indexOf(':');
-  return (colon < 0 ? s : s.slice(0, colon)).replace(/[. ]+$/, '').trimStart().toUpperCase().toLowerCase();
+  const folded = (colon < 0 ? s : s.slice(0, colon)).toLowerCase().toUpperCase().toLowerCase().normalize('NFKC');
+  return folded.replace(IGNORABLE_CODE_POINTS, '').replace(/[. ]+$/, '').trimStart();
 }
 
 /**
