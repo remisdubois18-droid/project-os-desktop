@@ -379,6 +379,8 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-04 | `src/backend/workspace/layout.ts`, `src/core/contracts/capture.ts` (coordination, `c590354`) ; `src/backend/content-store/store.ts` (chantier K) ; moment C MC49 | Règles d'alias C5 durcies (MC48-K-4) : `resolvedFilesSegment` (NFKC, points de code ignorables retirés, casse repliée) et `isShortNameAlias` (nom court 8.3 de premier niveau réservé) exportées ; `isSafeFileRefName` refuse les points de code ignorables hors sélecteurs de variante ; magasin de K durci (réserves MC48-K) ; toujours **non branché** : réserves MC49-K-1, -2, -3, -5 et MC49-C-1, -5, -10 (K), MC49-C-2, -3, -4 (coordination) avant le branchement | `fileRefSchema` plus strict, sans consommateur (C5 non branché) ; aucune migration |
 | 2026-10-04 | `src/core/contracts/capture.ts`, `src/backend/workspace/layout.ts` (coordination, lot des suites MC49-C) | `withoutInvisibleChars` exportée, seule source du nettoyage d'un nom affiché (C-2) ; sélecteur de variante admis seul et juste après un pictogramme, un idéogramme ou une lettre mongole (C-3) ; jointures U+200C et U+200D refusées (C-11, choix réversible) ; `resolvedFilesSegment` idempotente (C-4, C-8) ; règle du nom affiché figée avant le branchement (C-7) ; dossiers de premier niveau fixes pour `materialize` (C-6) ; intégré au moment C MC50 | `fileRefSchema` plus strict (sélecteur hors base, jointures) et un peu plus large (sélecteur mongol après une lettre mongole, revue MC50-CO-4), sans consommateur (C5 non branché) ; aucune migration |
 | 2026-10-04 | `docs/CONTRACTS.md` §9 point 9 ; moment C MC50 | Retrait des dossiers propres au poste : comparaison étroite, jamais un dossier de l'utilisateur au nom seulement semblable (revue MC50-C-1, choix réversible) ; règle du nom affiché figée dans les deux sens (MC50-CO-5) | Texte seul ; K relancé (`station.ts`) |
+| 2026-10-04 | `src/core/contracts/capture.ts`, `src/core/domain/archive-paths.ts` (coordination, lot des suites MC50-CO) | Moitiés isolées de paires UTF-16 refusées par `isSafeFileRefName` et retirées par `withoutInvisibleChars` ; `portableFileName` les remplace par `_` et ne coupe jamais une paire à la borne (CO-1) ; balayages des deux NFKC de `resolvedFilesSegment` (CO-2) | `fileRefSchema` plus strict (sans consommateur) ; noms écrits par le logiciel jamais mal formés ; aucune migration |
+| 2026-10-04 | `src/backend/app/backend-app.ts`, `src/backend/modules/types.ts` (coordination, K-21) | `ModuleContext.files` branché et obligatoire : port délégué au `WorkspaceContentStore` de K de l'espace ouvert, une instance par session rattachée, temporaires retirés à l'ouverture (§9 point 10) | Premier emploi possible du magasin par un module ; aucun module ne l'appelle encore ; aucune migration |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
 
@@ -513,7 +515,8 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    **Règle figée avant le branchement** de `ModuleContext.files` (revues MC49-C-7 et MC50-CO-5) : ne plus la modifier,
    ni pour la resserrer ni pour l'élargir (jointures comprises), sans version du contrat ou tolérance au rejeu, sans quoi
    un poste refuserait au rejeu une opération admise par un poste d'une autre version ; les propriétés Unicode employées
-   dépendent aussi de la version du moteur. Reste à régler avant de la figer : substituts isolés (revue MC50-CO-1) ;
+   dépendent aussi de la version du moteur. Moitiés isolées de paires UTF-16 refusées, et jamais produites par
+   `portableFileName`, qui ne coupe plus une paire (revue MC50-CO-1) ;
    il n'est **jamais** un segment de chemin (`FilesPort.materialize`). Parcours de dépôt (K14L-12) : deux appels de
    premier niveau (dépôt non capté, puis appel capturable qui porte la référence), ou appel capturable lancé par
    `session.outsideOperation(() => ctx.app.call(…))` ; jamais un simple appel imbriqué, qui serait non capté sans le
@@ -534,9 +537,16 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    retrait des ignorables et après le repli ; revues MC49-C-4 et C-8). Un module ne matérialise que sous ses propres
    dossiers de premier niveau de `files/`, de noms fixes (`documents`, `meetings`…), jamais sous un nom de premier
    niveau venu d'une saisie ou d'un autre poste (revue MC49-C-6 : la règle des noms courts 8.3 ferait échouer le rejeu).
-10. **`ModuleContext.files` facultatif** (choix réversible de la coordination) : le contexte est construit par
-    `src/backend/app/backend-app.ts`, hors de ce lot ; le champ deviendra obligatoire quand K fournira le magasin.
-    Aucune implémentation factice : vérifié absent de tout contexte de module.
+10. **`ModuleContext.files` branché** (K-21, coordination) : `src/backend/app/backend-app.ts` remet à chaque module le
+    même port délégué ; chaque appel agit sur le magasin de l'espace ouvert au moment de l'appel
+    (`WorkspaceContentStore` de K, une instance par session rattachée, oubliée au détachement) ; `WORKSPACE_NOT_OPEN`
+    sans espace ouvert, y compris dans `onSessionOpen`, appelé avant le rattachement : un module n'y appelle donc jamais
+    `ctx.files` (l'erreur ferait échouer toute l'ouverture, revue MC50-BR-4). Les temporaires d'un arrêt brutal
+    (`.pos-tmp-…`) sont retirés à chaque ouverture (`cleanTemporaries()`), jamais par le constructeur ; un magasin
+    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage` comme `materialize` le refusent (`has` et `pathOf` le
+    refuseront aussi, relance de K, revue MC50-BR-1). Le champ est obligatoire dans le type ; seul `backend-app.ts`
+    construit le magasin (`scripts/check-boundaries.mjs`, revue MC48-K-13). Vérifié par `tests/unit/contrat-c5.test.ts`
+    (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture).
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
     (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
     gestionnaire, le dispatcher répondait `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel

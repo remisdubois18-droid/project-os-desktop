@@ -74,6 +74,11 @@ for (const file of walk(ROOT)) {
         const b = to[2];
         if (a !== b && !['projects', 'types.ts', 'types', 'registry.ts', 'registry'].includes(b)) errors.push(`${where} : le module d’interface « ${a} » ne peut pas importer « ${b} »`);
       }
+      // Magasin des contenus de l'espace (C5, K-21 ; revue MC48-K-13) : construit seulement par `backend/app/backend-app.ts`,
+      // une instance par session ; les modules passent par `ModuleContext.files`.
+      if (layer === 'backend' && to[1] === 'content-store' && from[1] !== 'content-store' && from.join('/') !== 'backend/app/backend-app.ts') {
+        errors.push(`${where} : seul backend/app/backend-app.ts construit le magasin des contenus (${spec}) ; passer par ModuleContext.files`);
+      }
       // Isolement des modules backend : modules/<a> n'importe que core et types.
       if (layer === 'backend' && from[1] === 'modules' && to[1] === 'modules' && from[2] !== 'registry.ts') {
         const a = from[2];
