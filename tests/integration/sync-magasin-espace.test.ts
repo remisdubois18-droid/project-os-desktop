@@ -57,7 +57,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     await expect(store.stage(src)).rejects.toMatchObject({ code: 'VALIDATION' });
     const big = join(src, 'gros.bin');
     writeFileSync(big, Buffer.alloc(1000, 1));
-    await expect(store.stage(big, { maxBytes: 999 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/trop volumineux/) });
+    await expect(store.stage(big, { maxBytes: 999 })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Fichier trop volumineux (1000 octets, 999 au plus) : rien n’est copié.' });
     expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([ref.sha256]);
     // Nom affiché portable (fichier du poste au nom non portable sous Windows) : jamais un segment de chemin.
     const odd = join(src, 'con');
