@@ -11,7 +11,7 @@
  *   d'un parent remplacé par un lien pendant la copie (revue MC48) ; aucun fichier temporaire laissé ;
  * - temporaires d'un arrêt brutal retirés par `cleanTemporaries()` seulement, jamais un contenu.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs, { chmodSync, chownSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -587,7 +587,14 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       } catch {
         /* mkfifo absent : cas sauté */
       }
-      if (existsSync(fifo)) await expect(store.stage(fifo)).rejects.toMatchObject({ code: 'VALIDATION', message: '"tube" n’est pas un fichier.' });
+      if (existsSync(fifo)) {
+        // Écrivain tardif (2 s) : une ouverture bloquante attendrait jusque-là ; la nôtre rend la main aussitôt.
+        const writer = spawn('sh', ['-c', `sleep 2; echo x > '${fifo}'`], { stdio: 'ignore' });
+        const t0 = Date.now();
+        await expect(store.stage(fifo)).rejects.toMatchObject({ code: 'VALIDATION', message: '"tube" n’est pas un fichier.' });
+        expect(Date.now() - t0).toBeLessThan(1000);
+        writer.kill();
+      }
     }
     // K-5 : ignorables échappés (U+00AD, U+2060, U+E0041) ; troncature avant l'échappement (jamais un échappement coupé).
     const refused = store.materialize(ref, 'files/a\u00adb\u2060c\u{e0041}d.txt');
