@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1815-Q — Moment C MC59 (journal réduit, R-42)
+- Revue : `revues/2026-10-04-moment-C-MC59-Q.md`, **levée**, aucun bloquant ni réserve : Q (passage 33, `13263d1`, tête `28b4d9b`), gardes MC57-Q-1 à Q-3, 7 mutations sur 7 détectées.
+- Intégration poussée : `ab7ab2b` (`npm run verify` de 18:04Z à 18:15Z sur `ce581e3` : 2744 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `ab7ab2b` n'ajoute que la documentation).
+- Déclencheur créé à 18:16:01Z (texte stocké sans perte), tiré une fois à 18:16:04Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance obligatoire ; information facultative MC59-Q-1.
+
 ### LIV-20261004-1745-K, -R, -N — Moment C MC58 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC58-{K,R,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`e5b0688`, compte rendu `96c7205`), R (`0d3d01e`, fiche `4919a11`), N (`8eec9ec`) ; intégrés ensemble. O (`57eaea8`) : accusé seulement, non revu, non livré. Correctif de la coordination EC-58 (`32eaa72`, `1a7edfe`), revue `…-MC58-COORD.md` levée : le premier `npm run verify` (17:01Z à 17:05Z sur `b23fb7e`) avait échoué sur une seule assertion de durée (1569,7 ms pour 1500 ms).
 - Intégration poussée : `1dead8e` (`npm run verify` de 17:26Z à 17:37Z sur `1a7edfe` : 2744 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `1dead8e` n'ajoute que la documentation).
