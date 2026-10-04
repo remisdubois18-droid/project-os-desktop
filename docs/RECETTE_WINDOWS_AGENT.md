@@ -155,6 +155,11 @@ message exact :
   **25 essais ignorés avec leur raison sont attendus** (ce n'est pas un échec) ; depuis L `72aa305` (moment C MC40,
   MC39-L-2 levé), aucun `soffice.exe` n'est lancé au chargement du fichier, et le dernier essai vérifie hors Linux que
   rien n'a été lancé ;
+- `hosting-certificat.test.ts` (chantier O) et `sync-epinglage.test.ts` (chantier K) : essais sur un point HTTPS réel à
+  certificat autosigné, **sautés sous Windows** par une garde de plateforme (raison écrite dans chaque fichier : `sh`,
+  `generer-certificat.sh` et `localhost` jamais essayés sous Windows) ; **6 essais ignorés avec leur raison sont
+  attendus** (1 d'O, 5 de K ; ce n'est pas un échec) ; l'épinglage du certificat du point reste donc non vérifié sous
+  Windows (moment C MC45, MC45-O-3) ;
 - liens symboliques ou modes POSIX sans garde de plateforme (non analysés) : `check-package.test.ts`,
   `save-dialog-export-target.test.ts`, `hosting-archive.test.ts`, `point-package.test.ts`.
 
