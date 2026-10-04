@@ -1,9 +1,10 @@
 /**
  * Lot de contrat K-14 et C5 (coordination, 2026-10-02 ; `docs/CONTRACTS.md` §9) — partie C5 : références de fichier
  * capturables (`FileRef`, `FILE_REF_PARAM`, `fileRefsOf`), magasin réservé (`CONTENTS_DIR`), `ModuleContext.files`
- * absent avant C5, et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
+ * branché (K-21 : port délégué au magasin de l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
  * `stationEventKinds` de tous les modules (vide aujourd'hui, actif dès qu'un module déclare).
  */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
@@ -100,6 +101,9 @@ describe('C5 : référence de fichier capturable', () => {
     // Refusés : sélecteur isolé, en tête, après une lettre latine, doublé, ou après un chiffre (pas de base visible).
     for (const n of ['facture\ufe0f.pdf', '\ufe0ffacture.pdf', 'a\ufe0f\ufe0f\ufe0f\ufe0fb.txt', 'facture\u{e0100}.pdf', 'docs\ufe0f', '\u2764\ufe0f\ufe0f.txt', '1\ufe0f.txt', 'a\u180bb.txt'])
       expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    // Moitiés isolées de paires UTF-16 refusées (revue MC50-CO-1) ; une paire entière reste admise.
+    for (const n of ['a\ud800.txt', 'a\udc00.txt', '\ude00\ud83d.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    expect(isSafeFileRefName('\ud83d\ude00.txt')).toBe(true);
     // Jointures refusées, emoji composés compris (revue MC49-C-11, choix réversible).
     for (const n of ['\u{1f468}\u200d\u{1f469}.png', 'mi\u200cxi.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
   });
@@ -113,6 +117,7 @@ describe('C5 : référence de fichier capturable', () => {
     expect(withoutInvisibleChars('\u{1f468}\u200d\u{1f469}.png')).toBe('\u{1f468}\u{1f469}.png');
     // Les caractères visibles interdits sous Windows restent : portableFileName les remplace ensuite.
     expect(withoutInvisibleChars('a<b>:c.txt')).toBe('a<b>:c.txt');
+    expect(withoutInvisibleChars('a\ud800b\udc00c.txt')).toBe('abc.txt');
     // Tout nom nettoyé, puis rendu portable, passe le contrat ; tout nom admis est inchangé par le nettoyage.
     for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
       expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
@@ -375,6 +380,19 @@ describe('C5 : resolvedFilesSegment idempotente (revues MC49-C-4 et C-8)', () =>
     }
     expect(faults).toEqual([]);
   }, 60_000);
+
+  it('NFKC après le repli et après le retrait des ignorables (revue MC50-CO-2) : combinant après chaque point de code', () => {
+    const faults: string[] = [];
+    for (let cp = 0; cp <= 0x2ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const c = String.fromCodePoint(cp);
+      const once = resolvedFilesSegment(`${c}\u0301`);
+      if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (idempotence)`);
+      if (resolvedFilesSegment(`${c}\u00ad\u0301`) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (ignorable)`);
+      if (faults.length > 20) break;
+    }
+    expect(faults).toEqual([]);
+  }, 60_000);
 });
 
 describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', () => {
@@ -431,7 +449,7 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
   });
 });
 
-/* ------------------------------------------------------------------ ModuleContext.files : absent avant C5 */
+/* ------------------------------------------------------------------ ModuleContext.files : branché (K-21) */
 
 let env: TestEnv | null = null;
 afterEach(() => {
@@ -439,16 +457,66 @@ afterEach(() => {
   env = null;
 });
 
-describe('ModuleContext.files', () => {
-  it('absent de tout contexte de module tant que K ne le fournit pas (aucune implémentation factice)', async () => {
+describe('ModuleContext.files (K-21)', () => {
+  it('port délégué unique : magasin de l’espace ouvert au moment de l’appel, WORKSPACE_NOT_OPEN sinon', async () => {
     env = testEnv();
     const contexts = new Map<string, ModuleContext>();
     const modules = BACKEND_MODULES.map((m) =>
       m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
     );
     const app = env.makeApp({ modules });
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'c5'), name: 'C5' });
     expect(contexts.size).toBeGreaterThan(10);
-    for (const [id, ctx] of contexts) expect(ctx.files, id).toBeUndefined();
+    const files = [...contexts.values()][0]!.files;
+    for (const [id, ctx] of contexts) expect(ctx.files, id).toBe(files);
+    const ref = { sha256: SHA, size: 1, fileName: 'a.txt' };
+    expect(() => files.has(ref)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+    await expect(files.stage(join(env.workspacesDir, 'absent.txt'))).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    mkdirSync(join(env.workspacesDir, 'sources'), { recursive: true });
+    const source = join(env.workspacesDir, 'sources', 'plan.txt');
+    writeFileSync(source, 'contenu du plan');
+    const staged = await files.stage(source);
+    expect(staged.fileName).toBe('plan.txt');
+    expect(files.has(staged)).toBe(true);
+    expect(files.pathOf(staged).startsWith(join(a, 'files', '.contents'))).toBe(true);
+    await files.materialize(staged, 'files/documents/plan.txt');
+    expect(readFileSync(join(a, 'files', 'documents', 'plan.txt'), 'utf8')).toBe('contenu du plan');
+
+    // Autre espace : autre magasin.
+    const b = join(env.workspacesDir, 'b');
+    await app.call('workspace.create', { directory: b, name: 'B' });
+    expect(files.has(staged)).toBe(false);
+    await app.call('workspace.close', {});
+    expect(() => files.pathOf(staged)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+
+    // Temporaires d’un arrêt brutal retirés à l’ouverture (revue MC48-K-7), jamais un vrai contenu.
+    const tmp = join(a, 'files', '.contents', '.pos-tmp-0123456789abcdef');
+    writeFileSync(tmp, 'reste d’un arrêt brutal');
+    await app.call('workspace.open', { directory: a });
+    expect(existsSync(tmp)).toBe(false);
+    expect(files.has(staged)).toBe(true);
+    await app.call('workspace.close', {});
+  });
+
+  it('un magasin refusé (fichier à la place de files/.contents) n’empêche pas l’ouverture ; le dépôt le refuse', async () => {
+    env = testEnv();
+    let files: ModuleContext['files'] | null = null;
+    const modules = BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => ((files ??= ctx.files), m.createHandlers!(ctx)) } : m));
+    const app = env.makeApp({ modules });
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    await app.call('workspace.close', {});
+    rmSync(join(a, 'files', '.contents'), { recursive: true, force: true });
+    mkdirSync(join(a, 'files'), { recursive: true });
+    writeFileSync(join(a, 'files', '.contents'), 'pas un dossier');
+    await app.call('workspace.open', { directory: a });
+    expect(app.currentInfo()?.directory).toBe(a);
+    const source = join(env.workspacesDir, 'plan.txt');
+    writeFileSync(source, 'contenu');
+    await expect(files!.stage(source)).rejects.toMatchObject({ code: expect.stringMatching(/^(VALIDATION|INTERNAL)$/) });
+    expect(readFileSync(join(a, 'files', '.contents'), 'utf8')).toBe('pas un dossier');
+    await app.call('workspace.close', {});
   });
 });
