@@ -7628,3 +7628,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T13:31Z — LIV-20261004-1335-K reçu (lu à 13:31Z ; recette Windows du propriétaire sur `54f961c` : RW-K-1 (attente du parcours `sync-move-leave` selon le coffre, et justesse de « aucun nœud à détacher »), RW-K-2 (`EPERM` au nettoyage de `sync-relance-lk3` : ressource non fermée) ; MC54 déjà poussé (`f2b94f2`) ; assemblage fusionné)
