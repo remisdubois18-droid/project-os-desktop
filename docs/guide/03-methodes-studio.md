@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
@@ -11,7 +11,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
 | Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Publication, versions, dépréciation, packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `method-deprecation.spec.ts`) |
-| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; intégré « sous réserves » selon `STATUS.md` |
+| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
 

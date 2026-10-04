@@ -20,6 +20,21 @@ const EXTERNAL = {
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
+// Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat : fichier → fichier, par
+// `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). `docs/CONTRACTS.md`
+// §9.1 point 8 : le contrôle d'intégrité du journal (coordination) lit le relevé des lignes propres au poste retirées
+// par la fonction exportée par K (un seul responsable, K14L-2) ; choix réversible R-42 du moment C MC36 (revue MC36-C-5).
+const MODULE_IMPORT_EXCEPTIONS = [
+  { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
+];
+const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
+function exceptionAllows(statement, fromFile, toFile) {
+  const rule = MODULE_IMPORT_EXCEPTIONS.find((e) => e.from === fromFile && e.to === toFile);
+  const named = rule && NAMED_IMPORT.exec(statement);
+  if (!named) return false;
+  const names = named[1].split(',').map((n) => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]).filter(Boolean);
+  return names.length > 0 && names.every((n) => rule.names.includes(n));
+}
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -59,11 +74,19 @@ for (const file of walk(ROOT)) {
         const b = to[2];
         if (a !== b && !['projects', 'types.ts', 'types', 'registry.ts', 'registry'].includes(b)) errors.push(`${where} : le module d’interface « ${a} » ne peut pas importer « ${b} »`);
       }
+      // Magasin des contenus de l'espace (C5, K-21 ; revues MC48-K-13 et MC51-BR-2) : construit seulement par
+      // `backend/app/backend-app.ts`, une instance par session, quelle que soit la couche qui l'importerait ; les modules
+      // passent par `ModuleContext.files`.
+      const ownStore = from[0] === 'backend' && from[1] === 'content-store';
+      if (to[0] === 'backend' && to[1] === 'content-store' && !ownStore && from.join('/') !== 'backend/app/backend-app.ts') {
+        errors.push(`${where} : seul backend/app/backend-app.ts construit le magasin des contenus (${spec}) ; passer par ModuleContext.files`);
+      }
       // Isolement des modules backend : modules/<a> n'importe que core et types.
       if (layer === 'backend' && from[1] === 'modules' && to[1] === 'modules' && from[2] !== 'registry.ts') {
         const a = from[2];
         const b = to[2];
-        if (a !== b && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
+        const excepted = exceptionAllows(m[0], from.join('/'), `${to.join('/')}${to.at(-1).endsWith('.ts') ? '' : '.ts'}`);
+        if (a !== b && !excepted && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
       }
     } else if (!EXTERNAL[layer].some((re) => re.test(spec))) {
       errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);

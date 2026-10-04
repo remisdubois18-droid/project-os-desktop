@@ -2,6 +2,7 @@
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord } from '../../../core/contracts/entities';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS } from './action-labels';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -12,6 +13,9 @@ export const ACTION_LABELS: Record<string, string> = {
   accepted: 'proposition acceptée',
   policy_applied: 'proposition appliquée par une politique',
   rejected: 'proposition rejetée',
+  // Décision locale remplacée par celle du point : la proposition revient « en attente » (K-15, MC18-R-3).
+  reset_from_point: 'décision remise en attente (décision reçue du point)',
+  role_assigned: 'rôle de projet (attribution ou retrait)',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
   'imports.reverted': 'annulation d’import',
@@ -24,7 +28,10 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'sortie des archives',
 };
 
-/** Libellé d'action : actions du noyau, sinon nom du module (`meetings.agenda_added` → « réunion »). */
+/**
+ * Libellé d'action : actions du noyau, sinon libellé du Journal en minuscule initiale (une seule table des actions à
+ * libeller, MC26-COORD-7), sinon nom du module (`meetings.agenda_added` → « réunion »).
+ */
 const MODULE_LABELS: Record<string, string> = {
   meetings: 'réunion',
   backup: 'sauvegarde',
@@ -63,10 +70,19 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_consent: 'Accord d’enregistrement',
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
+  recording_share: 'Partage de transcription',
+  recording_share_grant: 'Demande de partage',
+  recording_share_authorization: 'Autorisation de partage',
+  recording_share_gap: 'Écart avec le point',
   element_pack: 'Pack d’éléments',
 };
 export function actionLabel(ev: HistoryEvent): string {
+  // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).
+  const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
+  if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
+  const journal = JOURNAL_ACTION_LABELS[ev.action];
+  if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
   return MODULE_LABELS[module] ?? ev.action;
 }

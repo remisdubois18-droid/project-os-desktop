@@ -5,7 +5,7 @@
  * personne l'a confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; jamais dans le dossier de l'espace, même
  * confirmé ; sans confirmation : `CONFLICT`, fichier intact.
  */
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -13,6 +13,7 @@ import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -80,11 +81,8 @@ describe('exports du module Documents : remplacement confirmé seulement (R-41, 
 
 describe('export de modèle : dossier temporaire privé toujours supprimé (MC18-L-4)', () => {
   it('après un succès comme après un refus survenu une fois le dossier créé (fichier protégé en écriture), aucun « project-os-modele-* » ne reste', async () => {
-    const tmp = join(env.root, 'tmp-systeme');
-    mkdirSync(tmp);
-    const saved = process.env['TMPDIR'];
-    process.env['TMPDIR'] = tmp;
-    try {
+    // Dossier temporaire privé (TMPDIR, TEMP, TMP : toute plateforme, MC36-L-2) ; création observée (non-vacuité).
+    const { tmp, created } = await withPrivateTmp(env.root, async (tmp) => {
       const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.odt'), name: 'Note', metadata: 'keep' });
       const versionId = t.versions[0]!.id;
       for (const anonymize of [false, true]) {
@@ -96,10 +94,9 @@ describe('export de modèle : dossier temporaire privé toujours supprimé (MC18
       chmodSync(locked, 0o444);
       await expect(app.call('documents.exportTemplateFile', { versionId, targetPath: locked, overwrite: true })).rejects.toMatchObject({ code: 'CONFLICT' });
       expect(readFileSync(locked, 'utf8')).toBe('à garder');
-      expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-modele-'))).toEqual([]);
-    } finally {
-      if (saved === undefined) delete process.env['TMPDIR'];
-      else process.env['TMPDIR'] = saved;
-    }
+    });
+    // Trois dossiers créés (deux exports, un refus après création), aucun laissé.
+    expect(created.filter((n) => n.startsWith('project-os-modele-'))).toHaveLength(3);
+    expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-modele-'))).toEqual([]);
   });
 });

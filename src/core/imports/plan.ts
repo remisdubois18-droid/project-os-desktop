@@ -21,7 +21,7 @@ import { jsonEqual } from '../domain/canonical';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
-import type { CsvTable } from './csv';
+import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 
 export interface PlanInput {
@@ -98,7 +98,7 @@ export function buildPlan(input: PlanInput): Plan {
   }
   if (table.headers.length === 0) problems.push('Le fichier est vide : aucune ligne d’en-tête.');
   else if (table.rows.length === 0) problems.push('Le fichier ne contient aucune ligne de données après l’en-tête.');
-  if (table.rows.length > IMPORT_MAX_ROWS) problems.push(`Le fichier contient ${table.rows.length} lignes : la limite est de ${IMPORT_MAX_ROWS} par import.`);
+  if (table.rows.length > IMPORT_MAX_ROWS) problems.push(`Le fichier contient ${formatCount(table.rows.length)} lignes : la limite est de ${formatCount(IMPORT_MAX_ROWS)} par import.`);
 
   const columns: ImportColumn[] = table.headers.map((header, index) => ({
     index,

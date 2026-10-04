@@ -55,4 +55,4 @@ for (const nom of [...citees].sort()) {
 await navigateur.close();
 rmSync(images, { recursive: true, force: true });
 renameSync(provisoire, images);
-console.log(`${citees.size} captures, largeur ${largeur} px, qualité ${qualite} : ${(total / 1024 / 1024).toFixed(2)} Mo`);
+console.log(`${citees.size} captures, largeur ${largeur} px, qualité ${qualite} : ${(total / 1024 / 1024).toFixed(2)} Mio`);

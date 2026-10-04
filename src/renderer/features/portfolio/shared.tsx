@@ -1,6 +1,7 @@
 /** Éléments communs de l'interface du portefeuille : liens vers le projet source, table des dépendances. */
 import type { ReactNode } from 'react';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
+import { isMaskedEnd } from '../../../core/access/masking';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useNavigation } from '../../shell/navigation';
 
@@ -37,6 +38,15 @@ export function ConflictFlag({ count }: { count: number }) {
 
 function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
   const open = useOpenProject();
+  // Extrémité masquée (projet que le compte ne lit pas, MC19-K-8, MC20-K-2) : le seul libellé neutre, sans bouton (il
+  // mènerait au refus), sans projet, statut du projet, type, état, dates ni indicateur « supprimé ».
+  if (isMaskedEnd(end)) {
+    return (
+      <div className="portfolio-end" data-masked-end="">
+        <span className="muted">{end.title}</span>
+      </div>
+    );
+  }
   const here = end.projectId === currentProjectId;
   const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `échéance ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
   return (

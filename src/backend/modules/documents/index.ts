@@ -10,7 +10,7 @@ import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, PreviewStore, previewPdf, withImportableSource } from './conversions';
+import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource } from './conversions';
 import { exportProjectXml } from './planning-export';
 import { DocumentService } from './service';
 
@@ -51,7 +51,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.importVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
     'documents.syncExternal': (p) => d().syncExternal(p),
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
-    'documents.previewFile': (p) => d().previewFile(p.documentId, p.versionId),
+    'documents.previewFile': (p) => previewFileText(d(), p),
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),

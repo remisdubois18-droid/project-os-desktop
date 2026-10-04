@@ -32,6 +32,60 @@ function recordedSql(up: (db: Db) => void): string {
   return statements.map((s) => s.replace(/\s+/g, ' ').trim()).join('\n');
 }
 
+/**
+ * Variante qui compte aussi les lectures (`get`, `all`) : une migration de données qui ne fait que lire puis écrire
+ * ligne à ligne (par exemple une copie filtrée) a sinon une empreinte vide sur la base factice (MC32-M-3). Les tables
+ * interrogées dans `sqlite_master` y sont dites présentes, les autres lectures ne rendent rien.
+ */
+function recordedSqlWithReads(up: (db: Db) => void): string {
+  const statements: string[] = [];
+  const db = {
+    exec: (sql: string) => void statements.push(sql),
+    run: (sql: string) => {
+      statements.push(sql);
+      return { changes: 0, lastInsertRowid: 0 };
+    },
+    get: (sql: string) => {
+      statements.push(sql);
+      return /sqlite_master/.test(sql) ? { present: 1 } : undefined;
+    },
+    all: (sql: string) => {
+      statements.push(sql);
+      return [];
+    },
+    transaction: <T>(fn: () => T): T => fn(),
+    inTransaction: true,
+    path: ':memory:',
+    close: () => undefined,
+  } as unknown as Db;
+  up(db);
+  return statements.map((s) => s.replace(/\s+/g, ' ').trim()).join('\n');
+}
+
+export function migrationReadFingerprints(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const mod of BACKEND_MODULES) {
+    for (const m of mod.migrations ?? []) out[m.id] = createHash('sha256').update(recordedSqlWithReads(m.up)).digest('hex');
+  }
+  return out;
+}
+
+/**
+ * Empreinte du texte de la fonction `up` (espaces normalisés), pour les migrations de données : sur la base factice,
+ * une boucle sur des lignes lues ne s'exécute pas, et ni ses lectures ni ses écritures ne sont comptées (MC33-M-7).
+ * Le texte est celui que rend l'outil de test après transformation du TypeScript : une montée de version de cet outil
+ * peut changer l'empreinte sans changement de la migration ; on le vérifie alors à la main avant de mettre à jour.
+ */
+export function migrationSourceFingerprints(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const mod of BACKEND_MODULES) {
+    for (const m of mod.migrations ?? []) {
+      out[m.id] = createHash('sha256').update(m.up.toString().replace(/\s+/g, ' ').trim()).digest('hex');
+    }
+  }
+  return out;
+}
+
 export function migrationFingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const mod of BACKEND_MODULES) {
@@ -108,6 +162,45 @@ const INTEGRATED: Record<string, string> = {
   'core.0009_project_roles': 'dadba74cf10472c99c772ef5033c1e5d16a71f14bfd2226e50a9e2d3d0334706',
   // Moment C du 2026-09-30 soir (N) : planifications propres au poste.
   'extensions.0006_station_data': 'e27f4181a056d6cc45bd0410bd501800a46dd5efb341c83191ac5967ce4a70b7',
+  // Moment C MC30 (2026-10-02, M : K-14 étape 0) ; ajoutées au moment C MC31 (MC31-M-5).
+  'recordings.0003_author_account': '44b3d7d5b8ed5e0d218e72a8d16fed29d96bccf3433872a6eb87e402bcaf872b',
+  'recordings.0004_excerpts': '3a6698bf500863ca5509dce0cd30b48ccc2642045ecb03124c7831e1fcf61a2e',
+  // Moment C MC31 (2026-10-02, K) : compte emprunté lu au journal de réception (EC-56, EC56-1) ; relevé des numéros retirés (K14L-2).
+  'sync.0007_received_entities': 'ca5aa3ff2fd6b2d7e4b840ee375a7fdcf0ac57ebcd6a53f6501a69ee0b703f1c',
+  'sync.0008_station_event_ranges': '360182357a59694881681d1d6b55c14c21b7e688d2e84476a447b65454279f32',
+  // Moment C MC34 (2026-10-02, M : lot K-14) : citations anciennes copiées (empreinte d'écriture vide sur la base factice :
+  // protégée par ses empreintes de lecture et de texte ci-dessous) ; tables du partage des transcriptions.
+  'recordings.0005_old_excerpts': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
+  // Moment C MC35 (2026-10-02, K) : empreinte épinglée du certificat du point, gardée avec son adresse (O-3).
+  'sync.0009_point_certificate': 'c20c3a56999ef4d8da9dfd8abb8d0973ee789241bc8a1258702fa89076b40e87',
+  // Moment C MC38 (2026-10-03, K) : contenus partagés côté poste (dépôts, premières attentes des copies, derniers essais de la file).
+  'sync.0010_shared_contents': '289a5ecaafad9b107b20bd4e62f9c0eee9564b4488f17d52ca81fc5e4dd69fc0',
+};
+
+/**
+ * Empreintes « lectures comprises » (MC32-M-3, 2026-10-02) des migrations de données intégrées : complètent la liste
+ * `INTEGRATED`, dont l'empreinte ne voit pas une migration qui lit avant d'écrire.
+ */
+const INTEGRATED_READS: Record<string, string> = {
+  // Diffusée dans 0.4.0 (lit les capacités avant de les compléter).
+  'finance.0002_capacity_unit': '28589a184e1612fc19e5919d4c72fb0b88e4fd0edff87a1af199000321095d4d',
+  // Moment C MC30 (lit les comptes et les auteurs avant de remplir le compte auteur).
+  'recordings.0003_author_account': 'e581a67cf4af3f2e84302efd7691349b86ebb369f93283661e675ffd6cc28a38',
+  // Moment C MC34 (lit les extractions d'une transcription non vidée avant de copier leurs citations).
+  'recordings.0005_old_excerpts': '96e7fc9686bdd046a288cf524efb28a73d466a3b1c8897319ec0a017ca8c193b',
+  'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
+};
+
+/**
+ * Empreintes du texte de `up` (MC33-M-7, 2026-10-02) des migrations de données intégrées : complètent `INTEGRATED` et
+ * `INTEGRATED_READS`, qui ne voient pas le corps d'une boucle sur des lignes lues (la base factice n'en rend aucune).
+ */
+const INTEGRATED_SOURCES: Record<string, string> = {
+  'finance.0002_capacity_unit': 'd67f93a62a679bb1551c808d26dfdbc2e7b8ab2a76164d246419c7fd568881ad',
+  'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
+  'recordings.0005_old_excerpts': '5001f06c8e264554edec6737ecbc10134243f03a90eaaadb8b6340b84b670abc',
+  'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
 };
 
 describe('migrations livrées figées', () => {
@@ -121,5 +214,17 @@ describe('migrations livrées figées', () => {
   });
   it.skipIf(!process.env.MIGRATIONS_FINGERPRINTS_OUT)('écrit les empreintes actuelles (préparation d’une diffusion)', () => {
     writeFileSync(process.env.MIGRATIONS_FINGERPRINTS_OUT!, JSON.stringify(current, null, 2));
+    writeFileSync(`${process.env.MIGRATIONS_FINGERPRINTS_OUT!}.lectures.json`, JSON.stringify(migrationReadFingerprints(), null, 2));
+    writeFileSync(`${process.env.MIGRATIONS_FINGERPRINTS_OUT!}.sources.json`, JSON.stringify(migrationSourceFingerprints(), null, 2));
+  });
+  const currentReads = migrationReadFingerprints();
+  it.each(Object.entries(INTEGRATED_READS))('%s n’est ni modifiée ni retirée (lectures comprises)', (id, hash) => {
+    expect(currentReads[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
+    expect(currentReads[id], `Migration intégrée modifiée (lectures comprises) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
+  });
+  const currentSources = migrationSourceFingerprints();
+  it.each(Object.entries(INTEGRATED_SOURCES))('%s n’est ni modifiée ni retirée (texte de la migration)', (id, hash) => {
+    expect(currentSources[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
+    expect(currentSources[id], `Migration intégrée modifiée (texte, commentaires compris) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
   });
 });

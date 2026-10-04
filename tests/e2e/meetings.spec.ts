@@ -198,7 +198,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(v1).toContainText('Figée');
   await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
   await expect(r1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
-  await shot(page, 'c05-compte-rendu-publie');
+  await shot(page, 'c05-compte-rendu-publie', { hideNotifications: true });
 
   // 9. Réunion suivante : A-2 est suggérée (suites de la réunion précédente).
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();

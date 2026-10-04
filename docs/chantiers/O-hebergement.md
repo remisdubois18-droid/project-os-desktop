@@ -86,6 +86,20 @@ Format du protocole `docs/coordination/README.md`.
 - Réponse en vigueur : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 - Historique des réponses : LIV-20260930-1845-O (option (a) à l'intégration ; arrêt par fermeture de l'entrée standard accepté)
 
+### O-3 — Épinglage de l'empreinte du certificat du point (C6 (d))
+- Statut : répondue
+- Répondant attendu : coordination (pour K)
+- Pris en charge par : aucune
+- Posée par : chantier O — session session_01Frw6mfgnPLzaryA3Mekiuv — branche claude/chantier-o-hebergement — commit d647d32 — 2026-10-02T13:54Z
+- Session destinataire : session_01Frw6mfgnPLzaryA3Mekiuv
+- Question exacte : « Pouvez-vous transmettre à K la livraison de l'épinglage `certificateSha256` dans `sync.configure` et `sync.join` (vérification de l'empreinte du certificat du point par le transport du poste) ? »
+- Contexte : essai du 2026-10-02 (Linux, Node 22) : un poste ne joint pas un point à certificat autosigné (`DEPTH_ZERO_SELF_SIGNED_CERT`, « Point injoignable ») ; `sync.configure` refuse l'empreinte (`CERTIFICATE_PINNING_UNAVAILABLE`, `src/backend/modules/sync/index.ts`). Contournement vérifié avec Node seul : `NODE_EXTRA_CA_CERTS=<point.crt>` (non vérifié dans Electron ni sous Windows). Sans épinglage, un point sur le réseau de l'équipe exige un certificat d'une autorité reconnue par Node ou ce réglage d'environnement sur chaque poste.
+- Options : (a) épinglage par K (agent TLS avec `checkServerIdentity` comparant l'empreinte) ; (b) laisser le contournement documenté (limite écrite, §6 de `POINT_SYNCHRONISATION.md`).
+- Bloqué : rien chez O (limite écrite) ; le profil « serveur local » avec certificat autosigné, côté poste.
+- Peut continuer : tout.
+- Réponse en vigueur : LIV-20261002-1530-O (option (a) : K livre l'épinglage, `sync.movePoint` compris ; registre `UC42.epinglage-point` ; mise à jour du §6 demandée à O à la livraison)
+- Historique des réponses : LIV-20261002-1530-O
+
 ## ADR proposées (choix réversibles, à revoir ; règle R-42)
 
 - **ADR-O1 — Jeton d'amorçage** : produit par O (32 octets aléatoires, base64url), gardé dans le coffre du poste
@@ -260,6 +274,130 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 16:59Z (`date -u`) sur `d0d6e65` + O, avant toute poussée, depuis un clone placé sous `/tmp`, `HOME`,
   `XDG_*` et `npm_config_cache` redirigés : `npm run verify` **vert** (213 fichiers, 2 349 réussis, 30 ignorés ; e2e 95
   réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes). Reste : rien de connu dans la mission.
+- 2026-10-01 18:33Z : **LIV-20261001-1835-O reçu** (MC20 intégré dans `5a1d5a5`, levée ; aucune relance). Fusion de
+  `5a1d5a5` ; disponible. Vérifié à 18:43Z (`date -u`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (214 fichiers, 2 358 réussis, 30 ignorés ; e2e 95 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 13:51Z : **LIV-20261002-1400-O reçu** (recette Windows par un agent ; version 0.8.0). Fusion de
+  `7bf287d`. Traités : (1) renvoi du jeton d'amorçage corrigé dans l'écran et la documentation (« Mise en place de
+  l'équipe », étape 4 « Jetons des comptes ») ; **libellés des boutons inchangés** ; (2) essai sous Linux d'un poste
+  qui joint un point HTTPS à certificat autosigné (`generer-certificat.sh 127.0.0.1`) : refus (`DEPTH_ZERO_SELF_SIGNED_
+  CERT`), épinglage refusé par `sync.configure` ; avec `NODE_EXTRA_CA_CERTS` (Node seul) : jeton émis, poste inscrit ;
+  limite écrite au §6 de la documentation d'exploitation ; demande O-3 (épinglage, pour K). **Écart à la consigne** :
+  pendant l'essai, une commande `pkill -f` (motif sans cible voulue) a été lancée par erreur ; elle n'a arrêté que le
+  shell de l'essai lui-même ; le point lancé pour l'essai a ensuite été arrêté par son numéro de processus. À ne pas
+  reproduire. Vérifié à 14:05Z (`date -u`) sur `7bf287d` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (233 fichiers, 2 525 réussis, 34 ignorés ; e2e 97
+  réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 15:32Z : **LIV-20261002-1530-O reçu** (intégré dans `1f3c2ca`, levée ; O-3 répondue, option (a)).
+  Fusion de `1f3c2ca`. Traités : MC33-O-1 (`generer-certificat.sh` affiche « Empreinte SHA-256 » et dit que
+  l'épinglage par les postes n'est pas encore livré, renvoi au §6 ; aide du champ « Certificat (PEM) » complétée ;
+  test mis à jour), MC33-O-2 (heure de O-3 ramenée à 13:54Z, commit `d647d32`). Libellés des boutons inchangés.
+  Vérifié à 15:43Z (`date -u`) sur `1f3c2ca` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (235 fichiers, 2 538 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-02 17:23Z : **LIV-20261002-1800-O reçu** (épinglage O-3 livré par K, intégré dans `64b33c0`). Fusion de
+  `64b33c0`. Essai par l'API (Linux, Node 22, point produit par `generer-certificat.sh`, sans ajouter le certificat aux
+  autorités de confiance) : bonne empreinte → jeton émis, poste inscrit ; mauvaise empreinte → refus, rien envoyé ;
+  forme avec deux-points → « Paramètres invalides ». Mis à jour : §6 et tableau d'état de `POINT_SYNCHRONISATION.md`
+  (épinglage livré et testé par l'API, saisie dans l'application à venir, dates de validité non contrôlées MC35-K-E4,
+  renouvellement = nouvelle empreinte sur chaque poste, `NODE_EXTRA_CA_CERTS` en information), message de
+  `generer-certificat.sh` et test, aide du champ « Certificat (PEM) », commentaires « à épingler » (MC34-O-2). Libellés
+  des boutons inchangés. Vérifié à 17:35Z (`date -u`) sur `64b33c0` + O, depuis un clone placé sous `/tmp`, `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (242 fichiers, 2 585 réussis, 34 ignorés ;
+  e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-03 17:40Z : **LIV-20261003-1739-O reçu** (MC36 : intégré dans `0cc98c4`, levée). Fusion de `0cc98c4`.
+  Traités : MC36-O-1 (tableau d'état et §6 à l'état de K `bdeed1b` : champ « Empreinte du certificat du point » dans
+  la configuration et le déménagement, retrait, diagnostic d'« Essayer la connexion », formes avec deux-points et
+  sortie d'OpenSSL ; « Rejoindre une équipe » sans champ tant que P ne l'a pas livré ; expiration non contrôlée,
+  MC35-K-E4 ; aucune date ; message et commentaire de `generer-certificat.sh`, aide du champ « Certificat (PEM) »,
+  commentaire de `hosting.ts`), MC36-O-4 (`sync.join` cité), MC36-O-2 (le test exige le message entier du script).
+  MC36-O-3 : information (aide du champ non lue par un test). Libellés des boutons inchangés. Essai par l'API rejoué
+  (Linux, Node 22) : empreinte avec deux-points et sortie complète d'OpenSSL → adresse enregistrée, poste inscrit.
+  Vérifié à 17:53Z (`date -u`) sur `0cc98c4` + O, depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`, `TMPDIR` et
+  `npm_config_cache` redirigés : `npm run verify` **vert** (249 fichiers, 2 621 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes).
+- 2026-10-03 19:37Z : **LIV-20261003-1935-O reçu** (MC38 : intégré dans `aacc224`, levée sous réserves). Fusion de
+  `5db53ba` (assemblage `aacc224` et livraisons). Traités : MC38-O-1 (tableau d'état, §6 et en-tête de
+  `generer-certificat.sh` à l'état de P `9302753` : champ « Empreinte du certificat du point » aussi dans « Rejoindre
+  une équipe » ; assemblage cité `aacc224` ; facultatif fait : message du script et aide du champ « Certificat (PEM) »
+  citent l'assistant « Rejoindre une équipe » pour un poste qui rejoint), MC38-O-2 (le test compare toute la sortie du
+  script, ligne à ligne, et le nombre de lignes ; mutations rejouées : ligne contraire ajoutée avant, préfixe contraire,
+  ligne ajoutée après → **détectées**, 1 failed chacune). MC38-O-3 : information. Libellés des boutons inchangés.
+  Vérifié à 19:47Z (`date -u`) sur `5db53ba` + O (`23b3d86`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 661 réussis,
+  34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` (branches des chantiers actifs récupérées) : 0 bloquant
+  (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 20:10Z : **LIV-20261003-2012-O reçu** (MC39 : intégré dans `15ed649`, levée). Fusion de `15ed649`.
+  Facultatif MC39-O-1 fait : le test du script exige aussi une sortie d'erreur vide (mutation « ligne contraire sur la
+  sortie d'erreur » → **détectée**, 1 failed). Chap. 13 du guide : confié à S, rien à faire ici.
+  Vérifié à 20:21Z (`date -u`) sur `15ed649` + O (`087da3a`), depuis un clone placé sous `/tmp`, `HOME`, `XDG_*`,
+  `TMPDIR` et `npm_config_cache` redirigés : `npm run verify` **vert** (250 fichiers réussis, 1 ignoré ; 2 662 réussis,
+  34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun
+  chevauchement trouvé ».
+- 2026-10-03 21:22Z : **LIV-20261003-2120-O reçu** (MC40 : intégré dans `0789d89`, levée ; aucune relance immédiate). Fusion
+  de l'assemblage. En attente : à l'intégration annoncée de K `6835ace`, mettre le §6 au nouveau message « Certificat du
+  point non reconnu (…) » (MC40-S-2) à la place de « Point injoignable ».
+  Vérifié à 21:32Z (`date -u`) sur `0789d89` + O (`78bab54`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 664 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 22:16Z : **LIV-20261003-2220-O reçu** (MC41 : K `6835ace` intégré dans `73be456`). Fusion de `73be456`.
+  Traité (relance annoncée au MC40, MC40-S-2) : §6, message d'un certificat autosigné joint sans empreinte mis au texte
+  de K (« Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … ») au lieu de « Point injoignable » ;
+  assemblage cité `73be456`. Essai par l'API rejoué sur `73be456` (Linux, point construit par `build-point.mjs`,
+  certificat de `generer-certificat.sh`) : `sync.issueAccountToken` sans empreinte rend exactement ce message.
+  Vérifié à 22:26Z (`date -u`) sur `73be456` + O (`739bd5b`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 674 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-03 23:16Z : **LIV-20261003-2320-O reçu** (MC42 : intégré dans `8cab0fa`, levée). Fusion de `8cab0fa`. Traités :
+  MC42-O-2 (§6, citation « Le certificat présenté par le point n’a pas l’empreinte épinglée… Rien n’a été envoyé » avec
+  les apostrophes typographiques du code, `PIN_MISMATCH_MESSAGE`) ; MC42-O-1 (pour l'essai de 22:15Z : script
+  `essai.ts` du dossier de travail de la session, non versionné, regroupé par `npx esbuild essai.ts --bundle
+  --platform=node --format=esm --packages=external`, lancé par `node essai.mjs <point.js> point.crt point.key` avec
+  `HOME`, `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés, point construit par `node scripts/build-point.mjs
+  <dossier temporaire>/pt`, certificat de `generer-certificat.sh 127.0.0.1` ; sortie relevée :
+  « jeton/inscription (refus) : Certificat du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … » ; le journal de
+  l'essai n'a pas été gardé : à l'avenir, commande et journal seront cités ici). MC42-O-3 : en attente de l'annonce de
+  la coordination (message de K au déménagement).
+  Vérifié à 23:26Z (`date -u`) sur `8cab0fa` + O (`7898993`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 676 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 00:19Z : **LIV-20261004-0020-O reçu** (MC43 : intégré dans `217ed52`, levée ; K `442966c` intégré). Fusion
+  de `217ed52`. Traités : MC43-O-1 (§6, puce « sans empreinte » : configuration puis émission des jetons, jonction,
+  déménagement ; assemblage `217ed52`) ; MC43-O-3 (essai **versionné** : `tests/integration/hosting-certificat.test.ts`,
+  point HTTPS réel par `hosting.createLocal`, certificat de `generer-certificat.sh 127.0.0.1` ; le test lit la citation
+  du §6 et exige ce message exact pour `sync.issueAccountToken`, `sync.join` (aucun dossier créé) et `sync.movePoint`
+  vers `https://localhost:<port>` sans empreinte (adresse et empreinte gardées) ; avec l'empreinte, jeton émis) ;
+  MC43-O-2 fait (§5 « Déménagement » : renvoi au cadre « Point déménagé à une nouvelle adresse »). Commande et journal :
+  `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (00:18:46Z, `HOME`,
+  `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés) → « ✓ … configuration, émission des jetons, jonction et
+  déménagement : message cité au §6, rien de changé 1402ms », 1 passed. Mutations du §6 (un mot ajouté dans la
+  citation ; une apostrophe typographique remplacée par une droite) → **détectées**, 1 failed chacune.
+  Vérifié à 00:29Z (`date -u`) sur `217ed52` + O (`2477aa1`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 678 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 01:20Z : **LIV-20261004-0120-O reçu** (MC44 : intégré dans `9db59ce`, levée). Fusion de `9db59ce`. Traités :
+  MC44-O-2 — **garde Windows choisie** (choix réversible, à revoir) : `hosting-certificat.test.ts` saute sous Windows
+  (`process.platform === 'win32'`, raison écrite dans le test : `sh`, `generer-certificat.sh` avec des chemins Windows
+  et `localhost` jamais essayés sous Windows ; même garde que `sync-epinglage.test.ts` de K) ; l'essai n'est donc pas
+  vérifié sous Windows (garde non exercée ici, Linux seulement) ; MC44-O-1 — §6 : la configuration enregistre
+  l'adresse, ce sont les échanges qui sont refusés (émission des jetons ; jonction, sans dossier créé ; déménagement,
+  adresse inchangée) ; MC44-O-3 (facultatif) — en-tête du §6 à l'assemblage `217ed52`, comme la puce. Commande et
+  journal : `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (01:19:58Z,
+  environnement redirigé) → « ✓ … message cité au §6, rien de changé 1139ms », 1 passed.
+  Vérifié à 01:30Z (`date -u`) sur `9db59ce` + O (`a5e1042`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 679 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 02:22Z : **LIV-20261004-0225-O reçu** (MC45 : intégré dans `58c52f0`, levée). Fusion de `58c52f0`. Traité :
+  MC45-O-1 (en-tête et titre de `hosting-certificat.test.ts` alignés sur le §6 : configuration acceptée, adresse
+  enregistrée ; émission d'un jeton, jonction et déménagement refusés avec le message cité). MC45-O-2, MC45-O-3 :
+  information (§3 de `RECETTE_WINDOWS_AGENT.md` : 1 essai d'O ignoré attendu sous Windows). Commande et journal :
+  `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (02:22:16Z,
+  environnement redirigé) → « ✓ … configuration acceptée (adresse enregistrée) ; émission d’un jeton, jonction et
+  déménagement refusés avec le message cité au §6 893ms », 1 passed.
+  Vérifié à 02:32Z (`date -u`) sur `58c52f0` + O (`3815b75`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 681 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
