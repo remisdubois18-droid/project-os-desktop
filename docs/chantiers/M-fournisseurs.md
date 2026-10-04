@@ -2371,6 +2371,9 @@ compte réel, R-26) :
 ### 2026-10-03T22:15Z — moment C MC41
 - **LIV-20261003-2220-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `19a0a17` (contient `73be456` ; `46b6682` et K `6835ace` intégrés ; `sync.operationState({ createdId })` disponible).
 
+### 2026-10-03T23:16Z — moment C MC42
+- **LIV-20261003-2320-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `54f961c` (contient `8cab0fa` ; `cd9365b` intégré).
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3244,3 +3247,29 @@ Revue lue en entier, suites comprises : `revues/2026-10-03-moment-C-MC41-M.md` (
   réussis**, 1 ignoré. `check-overlaps --chantier M` (22:29Z) : **0 bloquant**, 5 à examiner (UC partagés).
 - **Suite** : MC34-M-5 (R-46 B : file branchée sur le retrait d'accord et la conservation) et M-10 avec l'exécuteur de
   file de K ; écrans du partage (§9.4 point 6).
+
+## Moment C MC42 (LIV-20261003-2320-M, 2026-10-03) — compte rendu
+
+Revue lue en entier : `revues/2026-10-03-moment-C-MC42-M.md` (levée sous réserves). Aucune migration.
+
+- **MC42-M-1** (réserve, performance), choix réversibles : **(a)** mémoire par session des publications dont l'issue est
+  définitive (`applied`, `refused` après retrait, `unknown` : aucune opération locale) : elles ne sont plus relues ;
+  **(b)** balayages regroupés : un seul en cours ; les changements survenus pendant ce balayage en demandent un seul
+  autre (au lieu d'un balayage par changement). **Mesure refaite** (essai temporaire, 300 lignes publiées, poste non
+  inscrit, retiré ensuite) : premier balayage 300 lectures, 41,6 ms ; puis **0 lecture** par balayage, 6,1 ms pour 20
+  balayages. Limite : la grande table d'opérations de la revue (M = 3 000 ou 50 000) n'est pas reproduite ici ; chaque
+  publication reste relue tant que son opération est en attente (au plus le temps d'un cycle). Lecture groupée côté K
+  **non demandée** : (a) et (b) suffisent à cette mesure. Test : après les balayages des changements, un `list` ne
+  relit aucune publication (mutation « mémoire absente » détectée).
+- **MC42-M-2** : étape 7 du bout à bout, côté origine : Lou retire tout sur B, envoyé ; Camille règle hors ligne sur A
+  (« à venir » gardée, « anciens » activée) → refusé au point ; sur A, l'aperçu, autorisé avant le refus, ne l'est plus,
+  et un partage avec la référence refusée est refusé à l'origine (`FORBIDDEN`). Mutations : filtre absent dans
+  l'aperçu, et dans `publish` (couverture et portée nommée ensemble, MU5) : détectées ; la couverture seule survit, la
+  portée nommée filtrée refusant aussi (contrôle doublé).
+- **MC42-M-4** : une ligne d'autorisation locale reste **en vigueur localement tant que le point ne l'a pas refusée** :
+  en attente d'envoi, poste non inscrit, opération interrompue (ni renvoyée ni écartée), ou lecture de l'état
+  impossible ; sans fuite : le point contrôle la référence à chaque partage.
+- MC42-M-3, M-5 : informations (libellé `scope` de l'aperçu à revoir avec les écrans).
+- **Vérifié** : `recordings-shares` 20 réussis ; `npm run typecheck` sans erreur ; `npm run verify` (23:20Z → 23:30Z,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 677 tests réussis**, 34 ignorés ; e2e **97
+  réussis**, 1 ignoré. `check-overlaps --chantier M` (23:30Z) : **0 bloquant**, 5 à examiner (UC partagés).
