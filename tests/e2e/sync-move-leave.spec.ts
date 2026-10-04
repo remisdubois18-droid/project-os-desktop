@@ -5,8 +5,10 @@
  * - déménagement refusé vers un autre point (identité différente), adresse inchangée ;
  * - déménagement accepté vers le même point servi à une autre adresse (même identité) ;
  * - sortie confirmée : conséquences dites avant, message rendu, opération non envoyée toujours présentée.
- * Limite : Linux seulement (Windows non vérifié) ; sans trousseau dans ce conteneur, le coffre de l'application est
- * indisponible : le poste n'a ni jeton ni nœud lisible ici ; le message le dit (« non détaché au point », MC30-K-2) ; le
+ * Coffre de l'application (recette Windows RW-K-1) : l'inscription de B est faite par le test dans un coffre en mémoire ;
+ * l'application ouvre l'espace avec **son** coffre. Indisponible (Linux sans trousseau) : nœud illisible ici ; lisible
+ * (Windows : DPAPI ; Linux avec trousseau) : nœud absent de ce coffre alors que l'espace a été inscrit. Dans les deux cas,
+ * « non détaché au point », jamais « aucun nœud à détacher » ; l'attente suit l'état réel lu par l'application. Le
  * détachement au point (MC11-K-4) est prouvé par `tests/integration/sync-move-leave.test.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -128,12 +130,22 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(consequences).toContainText('aucune autre donnée de l’espace n’est effacée');
   await expect(consequences).toContainText('retour au mode individuel reste possible');
   await shot(page, 'sync-leave-01-confirmation', { hideNotifications: true });
+  // État du nœud lu par l'application avec son propre coffre (RW-K-1) : il décide du message attendu.
+  const nodeState = await page.evaluate(async () => {
+    const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ ok: boolean; data?: { node?: { state?: string } } }> } }).projectOs;
+    const r = await bridge.invoke('sync.status', {});
+    return r.ok ? r.data?.node?.state : undefined;
+  });
+  expect(['unavailable', 'not-registered']).toContain(nodeState);
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
   await expect(result).toContainText('1 opération(s) non envoyée(s) gardée(s) ici');
-  // MC30-K-2 : coffre indisponible ici : le nœud n'est pas lu, jamais « aucun nœud à détacher ».
-  await expect(result).toContainText('nœud de ce poste illisible ici : non détaché au point');
+  // MC30-K-2 : coffre indisponible ici : le nœud n'est pas lu ; RW-K-1 : coffre lisible sans ce nœud alors que l'espace a
+  // été inscrit : dit tel quel. Jamais « aucun nœud à détacher » : le nœud de B reste attribué au point.
+  await expect(result).toContainText(
+    nodeState === 'unavailable' ? 'nœud de ce poste illisible ici : non détaché au point' : 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point',
+  );
   await expect(result).not.toContainText('aucun nœud à détacher');
   // MC30-K-5 : focus donné au résultat (le bouton d'ouverture a disparu).
   await expect(result).toBeFocused();
