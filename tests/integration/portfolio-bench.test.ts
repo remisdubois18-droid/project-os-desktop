@@ -181,3 +181,77 @@ describe.skipIf(!ENABLED)('portefeuille : mesure (EC-19)', () => {
     }, 900_000);
   }
 });
+
+/**
+ * RW-R-2 (recette Windows du 2026-10-04) : chaque appel du portefeuille mesuré de deux façons, face au seuil de 200 ms
+ * d'UC-21, sans assertion stricte (mesure désactivée par défaut, comme ci-dessus) :
+ * - « premier calcul après modification » : une vraie écriture par l'API (`items.update`, hors chronométrage) avant
+ *   chaque appel, ce qui invalide la synthèse gardée de `portfolio.overview` ;
+ * - « appels répétés » : base inchangée, après un échauffement (la synthèse gardée sert alors).
+ * Seul `portfolio.overview` garde un résultat ; les autres appels recalculent à chaque fois (les deux mesures doivent
+ * alors être proches).
+ */
+describe.skipIf(!ENABLED)('portefeuille : premier calcul après modification et appels répétés (RW-R-2)', () => {
+  const THRESHOLD = 200;
+  for (const [projects, perProject] of SIZES) {
+    it(`${projects} projets × ${perProject} objets`, async () => {
+      const app = await freshApp();
+      const data = await buildPortfolioBench(app, projects, perProject);
+      const first = data.ids[data.ids.length - 1]!;
+      let target = (await app.call('items.list', { projectId: data.ids[0]! }))[0]!;
+      let n = 0;
+      const write = async () => {
+        target = await app.call('items.update', { id: target.id, rev: target.rev, title: `Modifié ${n++}` });
+      };
+      const stats = (t: number[]) => {
+        const s = [...t].sort((a, b) => a - b);
+        return { median: s[Math.floor(s.length / 2)]!, max: s[s.length - 1]! };
+      };
+      const runs = 7;
+      const afterWrite = async (fn: () => Promise<unknown>) => {
+        const t: number[] = [];
+        for (let i = 0; i < runs; i++) {
+          await write();
+          const a = performance.now();
+          await fn();
+          t.push(performance.now() - a);
+        }
+        return stats(t);
+      };
+      const repeated = async (fn: () => Promise<unknown>) => {
+        await fn();
+        const t: number[] = [];
+        for (let i = 0; i < runs; i++) {
+          const a = performance.now();
+          await fn();
+          t.push(performance.now() - a);
+        }
+        return stats(t);
+      };
+      const calls: [string, () => Promise<unknown>][] = [
+        ['portfolio.overview', () => app.call('portfolio.overview', { today: BENCH_TODAY })],
+        ['portfolio.dependencies (ensemble)', () => app.call('portfolio.dependencies', { today: BENCH_TODAY })],
+        ['portfolio.dependencies (1 projet)', () => app.call('portfolio.dependencies', { today: BENCH_TODAY, projectId: first })],
+        ['portfolio.targets (recherche)', () => app.call('portfolio.targets', { projectId: first, query: 'action 1' })],
+        ['portfolio.workload (semaine)', () => app.call('portfolio.workload', { period: 'week' })],
+        ['portfolio.workload (mois)', () => app.call('portfolio.workload', { period: 'month' })],
+      ];
+      const rows: string[] = [];
+      for (const [name, fn] of calls) {
+        const cold = await afterWrite(fn);
+        const warm = await repeated(fn);
+        const over = [cold.median > THRESHOLD ? 'après modification' : '', warm.median > THRESHOLD ? 'répété' : ''].filter(Boolean).join(', ') || 'non';
+        rows.push(`| ${name} | ${cold.median.toFixed(1)} | ${cold.max.toFixed(1)} | ${warm.median.toFixed(1)} | ${warm.max.toFixed(1)} | ${over} |`);
+      }
+      console.log(
+        [
+          `\n## RW-R-2 — ${projects} × ${perProject} = ${data.items} objets, ${data.links} dépendances (${runs} mesures, ms)`,
+          `| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > ${THRESHOLD} ms |`,
+          '|---|---:|---:|---:|---:|---|',
+          ...rows,
+        ].join('\n'),
+      );
+      expect(rows).toHaveLength(calls.length);
+    }, 1_800_000);
+  }
+});
