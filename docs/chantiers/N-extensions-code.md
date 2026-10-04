@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-04T15:41Z — LIV-20261004-1530-N reçu (`c1390ca` fusionnée ; MC56 levée ; MC56-N-1 à N-4)
+
 ### 2026-10-04T13:55Z — LIV-20261004-1335-N reçu (`1ad93e8` fusionnée ; recette Windows, RW-N-1)
 
 ### 2026-10-01T18:36Z — LIV-20261001-1835-N reçu (`5a1d5a5` fusionnée ; MC21 levée, aucune relance)
@@ -2239,18 +2241,23 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Cause** : essais de charge (plus de 500 appels au courtier, chacun tracé dans SQLite en `synchronous FULL`) ; la
   durée dépend du disque et de la concurrence, pas d'une différence de comportement.
 - **Choix R-42 (réversible, à revoir)** : délai propre à ces deux essais, `LOAD_TEST_TIMEOUT_MS` = **120 000 ms sous
-  `win32`**, 20 000 ms ailleurs (inchangé). Charge et assertions inchangées : la limite par défaut de 500 appels reste
+  `win32`** ; ailleurs, délai global de `vitest.config.mts` (20 000 ms aujourd'hui ; suivi, MC56-N-3). Charge et assertions inchangées : la limite par défaut de 500 appels reste
   éprouvée (arrêt, refus comptés, application utilisable ; propositions bornées entre 401 et 500). Rien n'est sauté ni
   affaibli. Charge réduite écartée : elle ne prouverait plus la limite **par défaut** du produit.
 - **Mesure sous Linux** (2026-10-04, 4 cœurs, `npx vitest run --reporter=verbose`, concurrence par défaut, suite
   complète : 2733 réussis, 35 ignorés, 251,8 s) : « limite d'appels » **1881 ms**, « épuisement » **2921 ms** ; seuls,
-  2474 ms et 2276 ms. Justification du délai : sous Windows, plus de 20 s au premier passage, soit plus de 7 fois la
-  mesure Linux ; 120 s laissent une marge de 6 fois ce seuil observé.
+  2474 ms et 2276 ms. Justification du délai : sous Windows, plus de 20 s au premier passage (borne basse, pas une
+  mesure), soit au moins 10,6 fois (limite) et 6,8 fois (épuisement) la mesure Linux (MC56-N-2) ; 120 s laissent une
+  marge de 6 fois ce seuil observé, **à confirmer par la durée mesurée à la recette**. La sensibilité à la charge vaut
+  aussi sous Linux chargé (relecteur MC56 : 24 s observées, 2 s seul ; MC56-N-4) : le délai global de 20 s y reste
+  exposé, comme avant.
 - **Contre-épreuve** : délai hors `win32` mis à 300 ms → les deux essais échouent « Test timed out in 300ms » (le délai
   passé est bien celui appliqué) ; valeur restaurée.
 - **Reste à vérifier sous Windows** (recette) : `npx vitest run tests/integration/extensions-code.test.ts
-  tests/integration/extensions-writes.test.ts` avec la concurrence de `vitest.config.mts` (4 processus), puis la suite
-  complète : les deux essais réussissent sous 120 s ; noter leur durée réelle (si elle dépasse ~60 s, revoir le délai).
+  tests/integration/extensions-writes.test.ts --reporter=verbose` avec la concurrence de `vitest.config.mts`
+  (4 processus, sans `--maxWorkers`), puis la suite complète : les deux essais réussissent sous 120 s ; **consigner les
+  deux durées** (MC56-N-1), lues dans la sortie verbeuse ou dans les lignes « RW-N-1, limite d'appels : … ms » et
+  « RW-N-1, épuisement : … ms » que chaque essai écrit (sans assertion de durée) ; au-delà de ~60 s, revoir le délai.
 - **Vérifié** : `npm run verify` fini à 13:54:01Z, sortie 0 (2733 réussis, 35 ignorés ; 97 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (13:55:24Z) ; `check-overlaps --chantier N` (13:54:10Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*`. `HOME`, `XDG_*`, `npm_config_cache` sous le dossier
@@ -2259,6 +2266,19 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   lancés, tests unitaires et d'intégration tous réussis), rendu traversable (`0755`) pour le compte `tester`, retiré
   après chaque passage.
 
+
+### Suites de la revue MC56 (LIV-20261004-1530-N) — 2026-10-04
+
+- **MC56-N-1** : commande de recette avec `--reporter=verbose` (ci-dessus) ; chaque essai écrit sa durée sur la sortie
+  (`console.info`, sans assertion) : « RW-N-1, limite d'appels : 1392 ms (délai : global, linux) », « RW-N-1,
+  épuisement : 1476 ms (délai : global, linux) » (passage de ce jour, les deux fichiers seuls).
+- **MC56-N-3** : hors `win32`, `LOAD_TEST_TIMEOUT_MS` vaut `undefined` : Vitest applique le délai global. Contre-épreuve :
+  `--testTimeout=300` fait échouer les deux essais « Test timed out in 300ms » (63 autres réussis).
+- **MC56-N-2, MC56-N-4** : texte corrigé (rapports 10,6 et 6,8 ; borne basse ; sensibilité à la charge sous Linux).
+- **Vérifié** : `npm run verify` fini à 15:40:14Z, sortie 0 (2742 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (15:40:58Z) ; `check-overlaps --chantier N` (15:41:08Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` sous le dossier
+  de la session, `TMPDIR` dédié `/tmp/pn-XXXX` (6 entrées laissées par les outils, retiré avec elles après le passage).
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
