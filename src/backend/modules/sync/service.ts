@@ -9,7 +9,7 @@ import { request as httpRequest } from 'node:http';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
@@ -2136,19 +2136,21 @@ export class SyncService {
   }
 
   /**
-   * Lecture groupée (revue MC43-M-1 (3), choix R-42) : pour chaque identifiant créé demandé, l'opération locale la plus
-   * récente qui l'a créé, en **un seul parcours** de `sync_ops` (même règle que `operationStateByCreated`).
+   * Lecture groupée `sync.operationStates` (revues MC43-M-1 (3), MC44-K-3, choix R-42) : pour chaque identifiant créé
+   * demandé, l'opération locale la plus récente qui l'a créé, en **un seul parcours** de `sync_ops` (même règle que
+   * `operationStateByCreated`).
    */
-  operationStatesByCreated(createdIds: readonly string[]): SyncOperationState {
-    const byCreatedId: Record<string, SyncOperationState> = {};
+  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {
+    // Objet sans prototype (revue MC44-K-2) : un identifiant tel que « constructor » a sa réponse comme les autres.
+    const byCreatedId = Object.create(null) as Record<string, SyncOperationState>;
     const rows = this.s.db.all<{ created: string; id: string; state: SyncOperationState['state']; error: string | null }>(
       `SELECT c.value AS created, o.id, o.state, o.error FROM sync_ops o, json_each(o.created_ids) c
         WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,
       JSON.stringify([...new Set(createdIds)]),
     );
-    for (const r of rows) if (!(r.created in byCreatedId)) byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };
-    for (const c of createdIds) if (!(c in byCreatedId)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };
-    return { id: '', state: 'unknown', refusal: null, byCreatedId };
+    for (const r of rows) if (!Object.hasOwn(byCreatedId, r.created)) byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };
+    for (const c of createdIds) if (!Object.hasOwn(byCreatedId, c)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };
+    return { byCreatedId };
   }
 
   /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */

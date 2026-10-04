@@ -172,33 +172,48 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     expect(await w.b.call('sync.operationState', { createdId: created.id })).toEqual({ id: opCreate, state: 'pending', refusal: null });
     expect(await w.a.call('sync.operationState', { createdId: created.id })).toEqual({ id: created.id, state: 'unknown', refusal: null });
     expect(await w.a.call('sync.operationState', { createdId: item.id })).toMatchObject({ state: 'applied' });
-    // MC43-M-1 (3) : lecture groupée, même règle par identifiant ; refus relu ; identifiant inconnu ; doublons admis.
+    // MC43-M-1 (3), MC44-K-3 : lecture groupée, méthode distincte `sync.operationStates` ; même règle par identifiant ;
+    // refus relu ; identifiant inconnu ; doublons admis ; `constructor` répondu comme un autre (MC44-K-2).
     const second = await w.b.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Refusée' });
     const opSecond = w.b.requireSession().db.get<{ id: string }>("SELECT id FROM sync_ops WHERE method = 'items.create' ORDER BY local_seq DESC LIMIT 1")!.id;
     w.b.requireSession().db.run("UPDATE sync_ops SET state = 'refused', error = ? WHERE id = ?", JSON.stringify({ code: 'FORBIDDEN', message: 'Refus d’essai.' }), opSecond);
-    const batch = await w.b.call('sync.operationState', { createdIds: [created.id, second.id, item.id, 'inconnu', created.id] });
-    expect(batch).toEqual({
-      id: '',
-      state: 'unknown',
-      refusal: null,
-      byCreatedId: {
-        [created.id]: { id: opCreate, state: 'pending', refusal: null },
-        [second.id]: { id: opSecond, state: 'refused', refusal: { code: 'FORBIDDEN', message: 'Refus d’essai.' } },
-        [item.id]: await w.b.call('sync.operationState', { createdId: item.id }),
-        inconnu: { id: 'inconnu', state: 'unknown', refusal: null },
-      },
+    // MC44-K-1 : sonde des lectures de `sync_ops` pendant l'appel groupé : une seule requête pour toute la liste.
+    const db = w.b.requireSession().db as unknown as Record<'all' | 'get', (sql: string, ...a: unknown[]) => unknown>;
+    const reads: string[] = [];
+    const original = { all: db.all, get: db.get };
+    for (const k of ['all', 'get'] as const) {
+      db[k] = function (this: unknown, sql: string, ...a: unknown[]) {
+        if (/\bsync_ops\b/.test(sql)) reads.push(k);
+        return original[k].call(this, sql, ...a);
+      };
+    }
+    let batch;
+    try {
+      batch = await w.b.call('sync.operationStates', { createdIds: [created.id, second.id, item.id, 'inconnu', 'constructor', created.id] });
+    } finally {
+      db.all = original.all;
+      db.get = original.get;
+    }
+    expect(reads).toEqual(['all']);
+    expect(Object.getPrototypeOf(batch.byCreatedId)).toBeNull();
+    expect({ ...batch.byCreatedId }).toEqual({
+      [created.id]: { id: opCreate, state: 'pending', refusal: null },
+      [second.id]: { id: opSecond, state: 'refused', refusal: { code: 'FORBIDDEN', message: 'Refus d’essai.' } },
+      [item.id]: await w.b.call('sync.operationState', { createdId: item.id }),
+      inconnu: { id: 'inconnu', state: 'unknown', refusal: null },
+      constructor: { id: 'constructor', state: 'unknown', refusal: null },
     });
-    expect((await w.a.call('sync.operationState', { createdIds: [item.id] })).byCreatedId).toEqual({ [item.id]: await w.a.call('sync.operationState', { createdId: item.id }) });
+    expect({ ...(await w.a.call('sync.operationStates', { createdIds: [item.id] })).byCreatedId }).toEqual({ [item.id]: await w.a.call('sync.operationState', { createdId: item.id }) });
     // Deux opérations locales ont créé le même identifiant : la plus récente, comme `{ createdId }`.
     w.b.requireSession().db.run(
       `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-recente', 'items.create', '{}', ?, 'c', 'Camille', '2026-10-04T00:00:00Z', 'local', '2026-10-04T00:00:00Z')`,
       JSON.stringify([created.id]),
     );
     expect(await w.b.call('sync.operationState', { createdId: created.id })).toEqual({ id: 'op-recente', state: 'local', refusal: null });
-    expect((await w.b.call('sync.operationState', { createdIds: [created.id] })).byCreatedId).toEqual({ [created.id]: { id: 'op-recente', state: 'local', refusal: null } });
-    // Bornes : liste vide, au-delà de la borne, forme mêlée : refusées.
-    await expect(w.b.call('sync.operationState', { createdIds: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(w.b.call('sync.operationState', { createdIds: Array.from({ length: OPERATION_STATE_BATCH_MAX + 1 }, (_, i) => `x${i}`) })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(w.b.call('sync.operationState', { createdId: created.id, createdIds: [created.id] } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect({ ...(await w.b.call('sync.operationStates', { createdIds: [created.id] })).byCreatedId }).toEqual({ [created.id]: { id: 'op-recente', state: 'local', refusal: null } });
+    // Bornes : liste vide, au-delà de la borne : refusées ; `sync.operationState` n'a plus que ses deux formes.
+    await expect(w.b.call('sync.operationStates', { createdIds: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(w.b.call('sync.operationStates', { createdIds: Array.from({ length: OPERATION_STATE_BATCH_MAX + 1 }, (_, i) => `x${i}`) })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(w.b.call('sync.operationState', { createdIds: [created.id] } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

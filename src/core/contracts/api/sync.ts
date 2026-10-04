@@ -81,16 +81,18 @@ export interface SyncOperationState {
   state: 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted' | 'unknown';
   /** Dernier refus du point (code et message), ou `null`. */
   refusal: { code: string; message: string } | null;
-  /**
-   * Lecture groupée `{ createdIds }` seulement (revue MC43-M-1 (3), choix réversible de la coordination, R-42) : état
-   * par identifiant créé demandé (même règle que `{ createdId }` : opération locale la plus récente qui l'a créé, sinon
-   * `unknown` avec `id` égal à l'identifiant). Les champs `id`, `state`, `refusal` de premier niveau sont alors sans
-   * objet (`id` vide, `unknown`, `null`). Ajout facultatif : absent pour `{ id }` et `{ createdId }`.
-   */
-  byCreatedId?: Record<string, SyncOperationState>;
 }
 
-/** Borne de la lecture groupée `sync.operationState { createdIds }` (identifiants par appel). */
+/**
+ * Lecture groupée `sync.operationStates` (revues MC43-M-1 (3) et MC44-K-3, choix réversibles de la coordination, R-42) :
+ * état par identifiant créé demandé, même règle que `sync.operationState { createdId }` (opération locale la plus récente
+ * qui l'a créé ; sinon `unknown` avec `id` égal à l'identifiant). Objet sans prototype (revue MC44-K-2).
+ */
+export interface SyncOperationStates {
+  byCreatedId: Record<string, SyncOperationState>;
+}
+
+/** Borne de la lecture groupée `sync.operationStates` (identifiants par appel). */
 export const OPERATION_STATE_BATCH_MAX = 1000;
 
 /** Nœud de ce poste et état d'inscription (A3L-3 ; lu par les autres modules par `ctx.app.call('sync.node')`). */
@@ -344,14 +346,18 @@ export const syncParams = {
    * `{ createdId }` (revue MC38-M-2, choix R-42) : l'opération locale **qui a créé** l'entité donnée (identifiant imposé
    * par `createdIds`), la plus récente s'il y en a plusieurs ; `id` rendu est celui de l'opération (`unknown` : `id`
    * égal à `createdId`, aucune opération locale ne l'a créée).
-   * `{ createdIds }` (revue MC43-M-1 (3), choix R-42) : même lecture pour une liste (au plus
-   * `OPERATION_STATE_BATCH_MAX`), en un seul parcours du journal ; réponse par identifiant dans `byCreatedId`.
+   * Lecture d'une liste : `sync.operationStates` (méthode distincte, revue MC44-K-3).
    */
   'sync.operationState': z.union([
     z.strictObject({ id: z.string().min(1).max(64) }),
     z.strictObject({ createdId: z.string().min(1).max(64) }),
-    z.strictObject({ createdIds: z.array(z.string().min(1).max(64)).min(1).max(OPERATION_STATE_BATCH_MAX) }),
   ]),
+  /**
+   * Lecture groupée (revues MC43-M-1 (3), MC44-K-3, choix R-42) : `sync.operationState { createdId }` pour une liste (1 à
+   * `OPERATION_STATE_BATCH_MAX` identifiants, doublons admis), en **un seul parcours** du journal de ce poste ; réponse
+   * par identifiant dans `byCreatedId`. Lecture seule, jamais captée ; mêmes règles de lecture.
+   */
+  'sync.operationStates': z.strictObject({ createdIds: z.array(z.string().min(1).max(64)).min(1).max(OPERATION_STATE_BATCH_MAX) }),
   /**
    * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
    * rendu une seule fois, à remettre au titulaire du compte.
@@ -376,6 +382,7 @@ export interface SyncResults {
   'sync.syncNow': SyncRunResult;
   'sync.journal': SyncJournal;
   'sync.operationState': SyncOperationState;
+  'sync.operationStates': SyncOperationStates;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
   'sync.movePoint': SyncStatus;
