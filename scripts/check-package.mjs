@@ -8,12 +8,13 @@
 //   3. archive complète et lisible (`dist/` et `package.json` présents, données entières), aucun lien symbolique dans le
 //      dossier dépaqueté (MC26-COORD-P-4, P-8).
 // Les commandes de construction suppriment le dossier dépaqueté avant electron-builder : un dossier périmé d'une
-// construction précédente n'est jamais inspecté à la place du nouveau (MC26-COORD-P-3).
+// construction précédente n'est jamais inspecté à la place du nouveau (MC26-COORD-P-3) ; cet ordre est tenu par
+// `tests/unit/dist-dossier-perime.test.ts` (MC26-COORD-P-13).
 // Usage : node scripts/check-package.mjs [dossier-dépaqueté…] (par défaut : `release/*-unpacked`). Sortie 1 si refus.
 import { createHash } from 'node:crypto';
-import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
@@ -115,7 +116,23 @@ export function inspectUnpacked(dir, prints) {
   return problems;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+/**
+ * Vrai si le module d'URL `moduleUrl` est le point d'entrée de `node <fichier>` (`argv1` : `process.argv[1]`, absolu).
+ * Node charge le point d'entrée par son chemin réel (liens symboliques et jonctions résolus) : comparé au seul
+ * `process.argv[1]`, un appel par un lien ne lançait rien et sortait en 0 (paquet accepté sans inspection). Un script
+ * seulement importé (tests) ne lance ni construction ni inspection (MC26-COORD-P-13).
+ */
+export function isEntryPoint(moduleUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  if (pathToFileURL(argv1).href === moduleUrl) return true;
+  try {
+    return pathToFileURL(realpathSync(argv1)).href === moduleUrl;
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   let dirs = process.argv.slice(2);
   if (dirs.length === 0) {

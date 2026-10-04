@@ -60,6 +60,21 @@
 - Réponse en vigueur : LIV-20260930-2345-S (option a : `STATUS.md` décrit ces fonctions depuis `2b62bbc` ; états recopiés à `7ecc59a`, voir le journal du 2026-09-30T23:29Z)
 - Historique des réponses : aucune
 
+### S-3 — Notifications empilées sur les captures de `sync-move-leave.spec.ts` (MC33-S-5)
+- Statut : répondue
+- Répondant attendu : coordination (fichier du chantier K)
+- Pris en charge par : aucune
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 1f3c2ca — 2026-10-02T15:40Z
+- Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
+- Question exacte : « Le chantier K peut-il, dans `tests/e2e/sync-move-leave.spec.ts`, attendre la disparition (ou fermer) les notifications « Compte courant : … » avant les `shot` `sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation` et `sync-leave-02-resultat` ? »
+- Contexte : MC33-S-5 ; trois notifications empilées masquent un coin du journal sur ces quatre captures. S ne modifie pas les tests (consigne du chantier : captures produites par les e2e existants, sans les modifier).
+- Options : (a) K corrige le test, S refait les captures au passage suivant ; (b) S garde les captures actuelles, sans effet sur le sens (choix réversible appliqué, à revoir).
+- Bloqué : rien.
+- Peut continuer : tout le guide.
+- Réponse en vigueur : LIV-20261003-1935-S (K a appliqué `hideNotifications` aux quatre captures de `sync-move-leave.spec.ts`, `4e7e8ca` ; S les refait)
+- Travaux : coordination — option `shot(page, nom, { hideNotifications: true })` livrée (`tests/e2e/app.ts`, `69c3959`), employée pour `c05-compte-rendu-publie` (refaite par S le 2026-10-03) ; K — option appliquée aux quatre captures de `sync-move-leave.spec.ts` (`4e7e8ca`) ; S — refaire ces quatre captures (fait au passage MC38, voir le journal) ; `team-setup-04-rejoint-depuis-accueil` garde ses notifications (seule preuve du refus, MC36-S-5).
+- Historique des réponses : LIV-20261002-1700-S (option b acceptée à titre provisoire) ; LIV-20261003-1739-S (option livrée, `c05` à refaire, quatre captures confiées à K) ; LIV-20261003-1935-S (en vigueur)
+
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
@@ -337,3 +352,277 @@
   redirigés) ; images refaites (103, 2,72 Mio) ; `verifier-guide.mjs` OK (42 états identiques ; référence `6e3e7a9`) ;
   `check-overlaps --chantier S` (02:30Z) : 0 bloquant, verdict « vérification incomplète » (chantiers clos sans base
   commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T03:12Z : **LIV-20261002-0310-S reçu** (relance `96e0b99` intégrée dans `c29515d`, revue MC29 levée, lue en
+  entier, suites comprises ; aucune relance). Assemblage `c29515d` fusionné ; `STATUS.md` : en-tête seul changé, aucun
+  état UC changé, guide inchangé (référence `6e3e7a9` gardée : états identiques, date du commit contrôlée). MC29-S-1,
+  S-2 : notés. **Vérifié (03:21Z)** : `npm run verify` code 0 (2422 tests, 34 ignorés ; 96 e2e ; redirections comme
+  avant) ; `verifier-guide.mjs` OK ; `check-overlaps --chantier S` (03:21Z) : 0 bloquant, « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise.
+- 2026-10-02T13:52Z : **LIV-20261002-1400-S reçu** (recette Windows par un agent, version 0.8.0 ; audit
+  `2026-10-02-audit-recette-windows.md` lu aux §1.6, §2 (dont 2.0 et 2.7) et §4.2). Assemblage `7bf287d` fusionné
+  (version 0.8.0 dans `package.json`). **Fait** (§1.6 de l'audit) : chapitre 13 — sections « Point déménagé à une
+  nouvelle adresse » et « Sortie de ce poste de l'équipe » (libellés relus dans `PointMoveLeave.tsx` et
+  `sync-move-leave.spec.ts`), ligne d'état « écrans intégrés au moment C MC30, parcours e2e sur point réel ; Windows non
+  vérifié », quatre captures `sync-move-01-refus`, `sync-move-02-accepte`, `sync-leave-01-confirmation`,
+  `sync-leave-02-resultat` produites par l'e2e existant ; état UC-42 recopié de `STATUS.md` à `7bf287d` (C5 sans
+  écran) dans `etats.md` et au chapitre 13 ; version **0.8.0** au chapitre 1 (seule mention de version de
+  l'application) ; renvoi à `docs/RECETTE_WINDOWS_AGENT.md` au chapitre 1 et dans `README.md` (recette par un agent,
+  rien n'est validé par lui, pas encore faite) ; citations d'enregistrement (M) non décrites (suites de M non
+  intégrées) ; référence des états passée à `7bf287d`. Le contrôle `verifier-guide.mjs` avait signalé l'écart UC-42
+  avant correction. **Vérifié (14:03Z)** : `npm run verify` code 0 (2525 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`,
+  `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,84 Mio) ;
+  `verifier-guide.mjs` OK (42 états identiques ; référence `7bf287d`) ; `check-overlaps --chantier S` (14:03Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
+  finale avant la remise ; citations d'enregistrement après intégration des suites de M.
+- 2026-10-02T15:32Z : **LIV-20261002-1530-S reçu** (commit `6c9a652` intégré dans `1f3c2ca`, revue MC33 levée, lue en
+  entier, suites comprises). Assemblage `1f3c2ca` fusionné ; colonne « État » de `STATUS.md` inchangée (la correction
+  MC33-S-6 porte sur la colonne de détail d'UC-42 ; état recopié identique). **Fait** : MC33-S-1 — image
+  `sync-01-configuration` remise à la fin de la section « Point de synchronisation » ; MC33-S-3 — chapitre 1 :
+  morceaux `.part1` à `.partN` (nombre selon la taille de l'installateur), le script vérifie qu'aucun ne manque ;
+  MC33-S-2 — capture `hosting-01-jeton` refaite sur `1f3c2ca` (renvoi « Mise en place de l'équipe », étape 4 « Jetons
+  des comptes ») ; MC33-S-4 — `verifier-guide.mjs` compare chaque citation « `STATUS.md` : « … » » d'un chapitre à la
+  ligne de l'UC cité (tout `STATUS.md` sans UC ; « … » sépare des morceaux à retrouver dans l'ordre) : 6 citations
+  retrouvées ; le contrôle a trouvé une citation tronquée au chapitre 9 (UC-30, parenthèse coupée), recopiée en entier ;
+  mutation M3 (chap. 13, « sans écran ni » → « avec écran et ») détectée puis annulée ; MC33-S-7 — limite d'O ajoutée
+  au chapitre 13 (« Héberger le point sur ce poste ») d'après `POINT_SYNCHRONISATION.md` §6 : pas d'épinglage, point à
+  certificat autosigné non joint sans réglage, `NODE_EXTRA_CA_CERTS` non vérifié pour l'application ; MC33-S-5 —
+  demande **S-3** (fichier de test de K, que S ne modifie pas ; captures gardées, choix réversible, à revoir) ;
+  citations d'enregistrement (M) non décrites ; référence des états passée à `1f3c2ca`. **Vérifié (15:44Z)** :
+  `npm run verify` code 0 (2538 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré
+  ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,84 Mio) ; `verifier-guide.mjs` OK (42 états
+  identiques ; 6 citations ; référence `1f3c2ca`) ; `check-overlaps --chantier S` (15:44Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
+  citations d'enregistrement après intégration des suites de M ; limite TLS à reprendre quand K livrera l'épinglage.
+- 2026-10-02T16:26Z : **LIV-20261002-1700-S reçu** (commit `dd1cde2` intégré dans `c90a02b`, revue MC34 levée, lue en
+  entier, suites comprises ; S-3 : option (b) acceptée à titre provisoire, consignée dans la demande). Assemblage
+  `c90a02b` fusionné. **Fait** : état UC-42 recopié de `STATUS.md` (partage des enregistrements : tables et 16
+  gestionnaires de M intégrés au MC34, sans écran ni exécuteur de file : rien n'est encore échangé entre postes) dans
+  `etats.md` et au chapitre 13, sans parcours de partage décrit ; MC34-S-1 — `verifier-guide.mjs` contrôle désormais
+  toute citation « … » d'un bloc (ligne de tableau ou paragraphe, citations sur plusieurs lignes comprises) qui nomme
+  `STATUS.md`, contre la ligne du dernier UC cité avant elle (sinon tout `STATUS.md`), morceaux bornés (pas de lettre
+  collée) ; une citation ouverte et non fermée est signalée : 28 citations retrouvées (6 avant). Trois libellés d'écran
+  placés dans ces blocs ont été mis en gras (**Exporter…**, **Mise en place de l'équipe**) ou séparés en un paragraphe
+  (chap. 13, MC25). Mutations essayées puis annulées, toutes détectées : M-S3 (chap. 5, « hors rôles » retiré), M-S4
+  (chap. 13, « en développement » → « vérifié (Linux) »), M-S6 (guillemet fermant retiré, chap. 12), « X4 non fait » →
+  « X4 fait » (chap. 11 ; détectée seulement après l'ajout des bornes de mot, « X4 faite » figurant dans `STATUS.md`).
+  Référence des états passée à `c90a02b`. **Vérifié (16:37Z)** : `npm run verify` code 0 (2569 tests, 34 ignorés ; 97
+  e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites
+  (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ; 28 citations ; référence `c90a02b`) ; `check-overlaps
+  --chantier S` (16:37Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone).
+  **Reste** : relecture finale avant la remise ; captures à refaire quand `shot()` écartera les notifications ;
+  citations d'enregistrement après intégration des suites de M ; limite TLS quand K livrera l'épinglage.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-S reçu** (commit `ba1a880` intégré dans `64b33c0`, revue MC35 levée, lue en
+  entier, suites comprises). Assemblage `64b33c0` fusionné ; aucun état UC changé. **Fait** : MC35-S-1 — une citation
+  de deux mots au plus est cherchée dans la seule colonne « État » de l'UC ; les citations courtes qui n'en venaient
+  pas ont été reprises : libellés d'écran en gras (**Dépendances**, **Rejoindre**), citations du détail allongées avec
+  leur contexte exact (UC-13 « relance 3 intégrée le 2026-09-29 (levée sous réserves) » ; UC-21 « sans statut de
+  projet ni « supprimé » » et « ni projet, statut, type, état, dates ou « supprimé » » ; UC-38 « X4 reste « non fait » » ;
+  UC-42 « C1 à C4, C6 et C7 (a) à (c) intégrés » pour les lots C6 et C7 (a) à (c)) ; une ligne `>` vide sépare
+  désormais les paragraphes d'une citation de bloc. Mutations essayées puis annulées, toutes détectées : S-M7 (chap. 13,
+  lots C6, C7 « intégrés » → « vérifiés »), UC-41 « intégré (Linux) » → « vérifié (Linux) » (chap. 12), UC-42 « en
+  développement » → « vérifié » (chap. 13). MC35-S-2 — S-3 au statut « répondue », avec un champ « Travaux ». Guide :
+  épinglage du certificat décrit comme présent dans le programme mais sans écran de saisie, non utilisable depuis
+  l'application (`STATUS.md`, UC-42 ; limite du §6 d'O gardée). MC35-S-3 — partie recopiée du chap. 13 l. 12 mise entre
+  guillemets ; MC35-S-4 : noté. 28 citations retrouvées. Référence des états passée à `64b33c0`. **Vérifié (17:35Z)** :
+  `npm run verify` code 0 (2585 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré
+  ensuite, `npm_config_cache` redirigés) ; images refaites (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ;
+  28 citations ; référence `64b33c0`) ; `check-overlaps --chantier S` (17:35Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ;
+  captures après le traitement de `shot()` ; citations d'enregistrement après intégration des suites de M.
+- 2026-10-03T17:40Z : **LIV-20261003-1739-S reçu** (commit `36ff404` intégré dans `0cc98c4`, revue MC36 levée, lue en
+  entier, suites comprises). Assemblage `0cc98c4` fusionné ; aucun état UC changé (le contrôle échouait à juste titre
+  sur la citation UC-42 « API seulement : … »). **Fait** : MC36-S-3 — chapitre 13 : champ « Empreinte du certificat du
+  point (facultatif) » décrit dans la configuration (empreinte épinglée affichée, **Retirer l'empreinte**) et dans le
+  déménagement (case « Aucune empreinte à la nouvelle adresse »), avec son effet (ni autorité, ni nom, ni dates
+  contrôlés) ; limite réécrite d'après `STATUS.md` (« écrans de saisie intégrés au moment C MC36 (configuration et
+  déménagement ; « Rejoindre une équipe » sans champ ; Windows non vérifié) ») : l'assistant **Rejoindre une équipe**
+  n'a pas ce champ, un nouveau poste ne joint toujours pas un point autosigné sans réglage ; rappel de l'écran du
+  déménagement mis à jour (« sans empreinte épinglée … Avec une empreinte … ») ; capture `sync-01-configuration`
+  refaite (champ vide visible), les quatre captures de `sync-move-leave.spec.ts` attendent K (S-3 ; « deux » corrigé en « quatre », MC38-S-5). MC36-S-1 — **Rejoindre l'équipe**
+  (bouton) au chap. 13 et dans `etats.md`. MC36-S-2 — UC-13 : citation « relance 5 intégrée le 2026-09-30 (levée) » et
+  limite « aucune e2e n'installe une vraie extension qui apporte un pack (MC11-G-3) ». S-3 — `c05-compte-rendu-publie`
+  refaite sans notifications (option `hideNotifications`) ; champ « Travaux » aligné (quatre captures de
+  `sync-move-leave.spec.ts` à K, puis S) ; `team-setup-04` garde ses notifications. MC36-S-4 — une citation courte dans
+  un bloc sans UC est désormais refusée (« nommez l'UC ») ; mutation S2-M4 (chap. 10 « vérifié (Linux) ») détectée
+  puis annulée ; limite (b) gardée : une citation de trois mots ou plus peut venir d'une mention ancienne de la ligne.
+  Référence des états passée à `0cc98c4`, copie datée du 2026-10-03. **Vérifié (17:54Z)** : `npm run verify` code 0
+  (2621 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache`
+  redirigés) ; images refaites (107, 2,85 Mio) ; `verifier-guide.mjs` OK (42 états ; 29 citations ; référence
+  `0cc98c4`), relancé à 17:55Z après une précision de légende au chapitre 13 ; `check-overlaps --chantier S` (17:55Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture
+  finale avant la remise ; quatre captures après le passage de K ; citations d'enregistrement après les suites de M.
+- 2026-10-03T19:35Z : **LIV-20261003-1935-S reçu** (commit `6058186` intégré dans `aacc224`, revue MC38 levée, lue en
+  entier, suites comprises). Assemblage `aacc224` fusionné ; état UC-42 recopié de `STATUS.md` (partage : dépôt,
+  réception et exécuteur de file de K intégrés au MC38, file jamais remplie par M) dans `etats.md` et au chapitre 13.
+  **Fait** : MC38-S-1 — empreinte du certificat dans « Rejoindre une équipe » (P `9302753`) : encadré du chapitre 13
+  réécrit (trois écrans, citation UC-42 à jour ; « deux écrans seulement » et « ne joint pas … sans réglage » retirés ;
+  le paragraphe non contrôlé repris : sans empreinte, un point autosigné reste injoignable) ; description de l'assistant
+  complétée (champ, bouton **Rejoindre l'équipe**) ; capture `team-setup-03` refaite (champ visible) ; capture
+  `team-setup-05-rejoint-https-epingle` ajoutée et décrite telle qu'elle est (espace ouvert ; poste non inscrit faute
+  de coffre ; notification « Point injoignable » : synchronisation après la jonction non prouvée). MC38-S-2 —
+  conséquence de la sortie (copies de transcriptions reçues retirées, aucune **autre** donnée effacée) ; les quatre
+  captures de `sync-move-leave.spec.ts` refaites sans notifications (K `4e7e8ca`). MC38-S-3 — `etats.md` :
+  **Rejoindre l'équipe**. MC38-S-4 — UC-13 : « dernière relance levée » et seconde limite MC11-G-2 citée. MC38-S-5 —
+  S-3 : historique des réponses complet, « Travaux » à jour ; « deux » corrigé en « quatre » dans l'entrée de 17:40Z.
+  MC38-S-6 — renouvellement du certificat (nouvelle empreinte sur chaque poste ; certificat expiré à la bonne empreinte
+  accepté). Référence des états passée à `aacc224`. **Vérifié (19:48Z)** : `npm run verify` code 0 (2661 tests, 34
+  ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ;
+  images refaites (108, 2,87 Mio) ; `verifier-guide.mjs` OK (42 états ; 30 citations ; référence `aacc224`), relancé à
+  19:49Z après la reprise du texte de `team-setup-05` ; `check-overlaps --chantier S` (19:48Z) : 0 bloquant,
+  « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la
+  remise ; citations d'enregistrement après les suites de M.
+- 2026-10-03T21:22Z : **LIV-20261003-2120-S reçu** (commit `3337377` intégré dans `0789d89`, revue MC40 « levée sous
+  réserves », lue en entier, suites comprises). Assemblage `0789d89` fusionné ; aucun état UC changé. **Fait** :
+  MC40-S-1 (réserve) — chapitre 13, texte de `team-setup-05` repris d'après la capture refaite sur `0789d89` : les
+  notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Point injoignable » ; mauvaise
+  empreinte : « Le certificat présenté par le point n'a pas l'empreinte épinglée… ») et celle du coffre ; poste non
+  inscrit, synchronisation après la jonction non prouvée ; ordre des essais de l'e2e décrit (illisible, sans, mauvaise,
+  bonne empreinte). MC40-S-4 — `verifier-guide.mjs` contrôle les ancres des liens internes (identifiants des titres
+  selon la règle de GitHub) ; mutation S4-M2 (titre « Mettre en place l'équipe » renommé) détectée puis annulée.
+  MC40-S-2 et nouvelle capture `team-setup-05` : en attente de l'intégration de K `6835ace` (annoncée par la
+  coordination). Référence des états passée à `0789d89`. **Vérifié (21:34Z)** : `npm run verify` code 0 (2664 tests,
+  34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ;
+  images refaites (108, 2,89 Mio : marge de 0,11 Mio sous la limite de 3 Mio) ; `verifier-guide.mjs` OK (42 états ;
+  30 citations ; référence `0789d89`), relancé à 21:35Z après la reprise du texte ; `check-overlaps --chantier S`
+  (21:35Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
+  MC40-S-2 après K ; relecture finale avant la remise ; citations d'enregistrement après les suites de M.
+- 2026-10-03T22:15Z : **LIV-20261003-2220-S reçu** (commit `8c22544` intégré, K `6835ace` intégré dans `73be456`, revue
+  MC41 levée, lue en entier, suites comprises). Assemblage `73be456` fusionné ; aucun état UC changé. **Fait** :
+  MC40-S-2 — chapitre 13, encadré « Point à certificat autosigné » : message de K cité (« Certificat du point non
+  reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n'a été envoyé. … ») ; « l'adresse s'enregistre » réservé à **Point de
+  synchronisation**, rien n'est fait dans **Rejoindre une équipe** ; texte de `team-setup-05` aligné sur la capture
+  refaite (message de K pour l'essai sans empreinte). MC41-S-1 — texte et légende de `team-setup-04` alignés sur la
+  capture refaite (Bob a choisi son compte dans **Membres et rôles** ; notifications : jeton révoqué refusé juste avant,
+  HTTP 403, puis coffre, puis « Compte courant : Bob »). Captures `team-setup-04` et `-05` refaites sur l'assemblage et
+  relues. MC41-S-3 (facultatif) — ancres : liens, emphase et `#` fermants retirés du titre avant le calcul, tabulation
+  retirée, ancre mal encodée signalée sans arrêter le contrôle (essai `%E0` détecté puis annulé) ; doublons qui heurtent
+  un titre déjà suffixé et entités HTML non traités (limite gardée, aucun cas dans le guide). Référence des états
+  passée à `73be456`. **Vérifié (22:28Z)** : `npm run verify` code 0 (2674 tests, 34 ignorés ; 97 e2e ; `HOME`,
+  `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (108,
+  2,90 Mio, sous 3 Mio) ; `verifier-guide.mjs` OK (42 états ; 30 citations ; référence `73be456`), relancé à 22:28Z
+  après l'alignement des textes ; `check-overlaps --chantier S` (22:28Z) : 0 bloquant, « vérification incomplète »
+  (chantiers clos sans base commune dans ce clone). **Reste** : relecture finale avant la remise ; citations
+  d'enregistrement après les suites de M.
+- 2026-10-03T23:16Z : **LIV-20261003-2320-S reçu** (commit `0fefc1a` intégré dans `8cab0fa`, K `b154b8f` intégré dans
+  la même vague, revue MC42 levée, lue en entier). Assemblage `8cab0fa` fusionné ; aucun état UC changé. **Fait** :
+  MC42-S-1 — capture `team-setup-05` refaite sur `8cab0fa` et relue (nouvelle fin du message de mauvaise empreinte :
+  « … saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une équipe » ») ; citation par
+  le début commun gardée. MC42-S-2 — encadré du chapitre 13 : l'étape 3 de **Mise en place de l'équipe** n'a pas de
+  champ d'empreinte (vérifié : aucun `certificateSha256` dans `PromoteWizard.tsx`), saisir l'empreinte dans **Point de
+  synchronisation** ; l'adresse s'y enregistre, les échanges (jetons de l'étape 4) sont refusés ; au déménagement,
+  adresse non changée, message non cité (K le change, choix MC42-S-3). MC42-S-4 (facultatif) — `verifier-guide.mjs`
+  retrouve six messages du produit cités au chapitre 13 dans le chapitre et dans leur fichier source ; mutation S42-M1
+  (message de K altéré) détectée puis annulée. Référence des états passée à `8cab0fa`. **Vérification** : un premier
+  `npm run verify` (23:17Z-23:22Z) a échoué sur un seul test de M, `tests/unit/xlsx-lignes-bornees.test.ts`
+  (« expected 1901.59 to be less than 1500 », borne de temps du test MC19-M-1) ; ce test seul a réussi 3 fois sur 3 ;
+  information pour la coordination (borne de temps sensible à la charge), aucun fichier de S en cause. **Vérifié
+  (23:34Z)** : second `npm run verify` code 0 (2676 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court
+  `/tmp/pos-s` retiré ensuite, `npm_config_cache` redirigés) ; images refaites (108, 2,89 Mio) ; `verifier-guide.mjs`
+  OK (42 états ; 30 citations ; 6 messages du produit ; référence `8cab0fa`) ; `check-overlaps --chantier S` (23:34Z) :
+  0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : message du
+  déménagement après la relance de K ; relecture finale avant la remise ; citations d'enregistrement après les suites
+  de M.
+- 2026-10-03T23:43Z : reprise sans nouvelle livraison (assemblage `54f961c`, documentation seulement, fusionné) :
+  **relecture finale du guide** sur la dernière intégration. Contrôles mécaniques : libellés en gras confrontés au code
+  (écarts restants : mises en relief ou libellés composés dans le code) ; tous les fichiers cités existent. Relecture de
+  fond par trois relecteurs en lecture seule (chap. 1-5, 6-10, 11-14 avec `README.md` et `etats.md`), chaque écart
+  vérifié dans le code avant correction. **Corrigé** : chap. 4 (bouton **▾**, « Créer un autre type d'élément » n'est
+  que son nom accessible) ; chap. 5 (bandeau des phases, colonne **Date prévue**, **Utiliser cette date**, Validé avec
+  réserves et dérogation selon les prérequis `PhasesTab.tsx:350`, Approuver exige un impact et un commentaire,
+  **Archiver** / **Sortir des archives**, limite MC11-R-1 de UC-19 citée) ; chap. 6 (**Clore** de la méthode
+  d'exemple, champ **Sélection** « Tous les états (y compris terminés et annulés) », charge par semaine ou mois) ;
+  chap. 8 (panneau **Modèles fournis (exemples modifiables)**, bouton **Consulter**, recette Windows sections 2 et 10) ;
+  chap. 9 (hors transcription externe, **Ajouter à l'ordre du jour**, **↑**/**↓**, conservation et champ exact) ;
+  chap. 10 (formats `.vcf`, `.mpx`, XML de projet ; **Importer des documents…** seulement avec un type de document) ;
+  chap. 11 (**Détails**, portée selon la permission, permission **Panneaux**, avertissement réseau conditionnel) ;
+  chap. 12 (colonne **Système maître**, notes générales de la réunion source) ; chap. 13 (essai sur point réel hors
+  `verify`, ne vaut pas vérification) ; `etats.md` (contradiction 3 annotée ; point 9 rétabli à `09cba6d`, remplacé à
+  tort à chaque relance depuis MC28 : le contrôle MC28-S-2 ne garde plus cette mention historique). **Informations
+  pour la coordination** (hors fichiers de S) : `STATUS.md` UC-16 dit encore « jamais remplacé » pour l'export de vue,
+  alors que UC-23 et le code (`ExportViewAction.tsx:36`) suivent R-41 ; `STATUS.md` UC-06 dit « à faire » pour l'import
+  `.vcf` et `.mpx`, alors que `docs/formats/MATRICE.md` les dit couverts. **Vérifié** : `npm run verify` de 23:44Z à
+  23:56Z, code 0 (2676 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` OK après les
+  corrections (42 états ; 31 citations ; référence `8cab0fa`), relancé à 23:57Z ; `check-overlaps --chantier S`
+  (23:57Z) : 0 bloquant, « vérification incomplète » (chantiers clos sans base commune dans ce clone). **Reste** :
+  message du déménagement après la relance de K ; citations d'enregistrement après les suites de M.
+- 2026-10-04T00:30Z (heure du commit) : **LIV-20261004-0020-S**, reçu à 00:16Z (commit `eaa8723` intégré dans `217ed52`, revue MC43
+  levée, lue en entier ; `14fb993`, relecture finale, non encore revu : il l'est avec cette poussée). Assemblage
+  `217ed52` fusionné ; aucun état UC changé. **Fait** : MC43-S-1 — chapitre 13, **Point déménagé** : même message
+  (« Certificat du point non reconnu (…) : … », K `442966c`, `service.ts:1750`), adresse non changée ; « va changer »
+  retiré. MC43-S-2 (facultatif) — `verifier-guide.mjs` cherche les extraits dans la déclaration visée
+  (`function untrustedCertificateMessage`, `PIN_MISMATCH_JOIN_MESSAGE =`), contrôle aussi le début « Certificat du point
+  non reconnu ( » et le libellé du champ dans `JoinWizard.tsx` : 8 extraits ; mutations S43-M3 (début changé dans la
+  seule constante de jonction) et S43-M4 (début du message de K changé) détectées, `src` restauré par `git checkout`
+  (`git status` vide sous `src`). MC43-S-3 (facultatif) — `studio-04-simulation` saisie de nouveau pendant
+  « Validation en cours… » : la version de `0fefc1a` (résultat de la validation visible) est gardée, seul l'instant
+  de capture différant ; information pour le responsable de l'e2e (attendre la fin de la validation avant `shot`).
+  MC43-S-4 — titre de cette entrée à l'heure du commit, heure de réception dite dans le corps ; le nombre d'extraits
+  est désormais affiché par le contrôle (« 8 extraits du produit retrouvés ») ; dans l'entrée de 23:16Z, « 6 messages
+  du produit » était le nombre d'extraits de la liste (dont trois libellés), non une sortie du contrôle. Référence des
+  états passée à `217ed52`, copie datée du 2026-10-04. **Vérifié (00:29Z)** : `npm run verify` de 00:17Z à 00:29Z,
+  code 0 (2677 tests, 34 ignorés ; 97 e2e ; `HOME`, `XDG_*`, `TMPDIR` court `/tmp/pos-s` retiré ensuite,
+  `npm_config_cache` redirigés) ; images refaites (108, 2,89 Mio) ; `verifier-guide.mjs` (sortie : « 42 états
+  identiques à STATUS.md ; 31 citations retrouvées ; 8 extraits du produit retrouvés ; référence 217ed52 ») relancé à
+  00:30Z après le retour de `studio-04` ; `check-overlaps --chantier S` (00:29Z) : 0 bloquant, « vérification
+  incomplète » (chantiers clos sans base commune dans ce clone). **Reste** : citations d'enregistrement après les
+  suites de M.
+- 2026-10-04T01:32Z (heure du commit) : **LIV-20261004-0120-S**, reçu à 01:19Z (`14fb993` et `dec1bf5` intégrés dans `9db59ce`, revue
+  MC44 « levée sous réserves », lue en entier). Assemblage `9db59ce` fusionné ; aucun état UC changé. **Fait** :
+  MC44-S-1 (réserve) — chapitre 8 : **Ajouter à mes modèles** met la copie dans vos modèles (portée privée, badge
+  d'origine « Bibliothèque générique », sans association), qu'on peut ensuite associer, dissocier, archiver ;
+  **Copier…** vers « Bibliothèque générique de l'espace » retire les métadonnées identifiantes (sans rendre le modèle
+  anonyme) et ne s'associe pas à une méthode (`TemplateView.tsx:545-552`, `documents/service.ts` selon la revue, essai
+  E7) ; trois extraits du chapitre 8 ajoutés au contrôle (11 extraits). Ma correction de la relecture finale
+  (« vos copies rejoignent la bibliothèque générique ») était fausse : je l'avais tirée du rapport d'un relecteur sans
+  vérifier la portée de la copie dans le code. MC44-S-2 — chapitre 5 : limite MC11-R-1 retirée (levée, `STATUS.md`
+  corrigé). MC44-S-3 — `README.md` : `studio-04-simulation` dite gardée de `0fefc1a` (la capture de ce passage montre
+  encore « Validation en cours… »). Référence des états passée à `9db59ce`. **Vérifié (01:31Z)** : `npm run verify`
+  de 01:20Z à 01:31Z, code 0 (2679 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images refaites (108,
+  2,90 Mio ; `studio-04` remise à l'identique) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ;
+  30 citations retrouvées ; 11 extraits du produit retrouvés ; référence 9db59ce ») ; `check-overlaps --chantier S`
+  (01:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T02:34Z (heure du commit) : **LIV-20261004-0225-S**, reçu à 02:21Z (`a53516b` intégré dans `58c52f0`, revue MC45 levée,
+  lue en entier ; aucune relance). Assemblage `58c52f0` fusionné ; aucun état UC changé. **Fait** (facultatif) :
+  MC45-S-1, S-2 — chapitre 8 : la liste des modèles est nommée par son champ **Afficher** et ses choix exacts (« Tous
+  les modèles », « Sans rattachement », « Bibliothèque générique de l'espace ») ; « **vos modèles** » n'est plus en gras.
+  MC45-S-3 — `verifier-guide.mjs` : un extrait peut viser la balise exacte dans le code (`<option value="none">Sans
+  rattachement`, `<FormField label="Afficher"…`) tout en cherchant le libellé seul dans le guide : 14 extraits ;
+  mutation (option « Sans rattachement » renommée, alors que le libellé reste ailleurs dans le même fichier) détectée,
+  `src` restauré (`git status` vide sous `src`). Référence des états passée à `58c52f0`. **Vérifié (02:34Z)** :
+  `npm run verify` de 02:22Z à 02:34Z, code 0 (2681 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images
+  refaites (108, 2,89 Mio ; `studio-04-simulation` encore saisie pendant « Validation en cours… » : version de
+  `0fefc1a` remise à l'identique, comme le dit `README.md`) ; `verifier-guide.mjs` (sortie : « 42 états identiques
+  à STATUS.md ; 30 citations retrouvées ; 14 extraits du produit retrouvés ; référence 58c52f0 ») ; `check-overlaps
+  --chantier S` (02:34Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations d'enregistrement après les
+  suites de M.
+- 2026-10-04T03:27Z (heure du commit) : **LIV-20261004-0320-S**, reçu à 03:14Z (`25db282` intégré dans `d52c9fd`, revue MC46 levée,
+  lue en entier). Assemblage `d52c9fd` fusionné ; aucun état UC changé. **Fait** : MC46-S-1 — `25db282` avait remplacé
+  l'extrait de `TemplateView.tsx` au lieu de lui ajouter un repère ; l'extrait de la destination « Bibliothèque
+  générique de l'espace » du dialogue **Copier…** est remis, visé par sa balise (`setTarget('library')} /> …`, coupé par
+  un retour à la ligne dans le code, retrouvé grâce à la normalisation des blancs) ; extrait facultatif du bouton
+  **Ajouter à mes modèles** du pied de l'aperçu ajouté. Mutations essayées puis annulées (`git status` vide sous `src`) :
+  SM1 (destination renommée dans le dialogue) et bouton du pied de l'aperçu renommé (l'autre bouton du même libellé
+  restant) : détectées. **Ce qui est contrôlé** par les 16 extraits du produit : chap. 13 — message de K pour un
+  certificat non reconnu (début et texte, dans `untrustedCertificateMessage`), message de mauvaise empreinte à la
+  jonction (`PIN_MISMATCH_JOIN_MESSAGE`), libellé du champ d'empreinte (`CertificateField.tsx`, `JoinWizard.tsx`),
+  rappel et case du déménagement (`PointMoveLeave.tsx`), bouton **Rejoindre l'équipe** ; chap. 8 — panneau **Modèles
+  fournis (exemples modifiables)**, **Ajouter à mes modèles** (fichier, puis bouton du pied de l'aperçu), champ
+  **Afficher** et ses options « Tous les modèles », « Sans rattachement », « Bibliothèque générique de l'espace », et la
+  destination du même nom dans **Copier…**. Le reste du guide n'est gardé que par les états, les citations de
+  `STATUS.md`, les liens, ancres et images. Référence des états passée à `d52c9fd`. **Vérifié (03:26Z)** :
+  `npm run verify` de 03:15Z à 03:26Z, code 0 (2682 tests, 34 ignorés ; 97 e2e ; redirections comme avant) ; images
+  refaites (108, 2,89 Mio ; `studio-04-simulation` encore transitoire, version de `0fefc1a` remise) ;
+  `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits du produit
+  retrouvés ; référence d52c9fd ») ; `check-overlaps --chantier S` (03:26Z) : 0 bloquant, « vérification incomplète ».
+  **Reste** : citations d'enregistrement après les suites de M.
+- 2026-10-04T04:35Z (heure du commit) : **LIV-20261004-0425-S**, reçu à 04:22Z (`968bed9` intégré dans `79cee3d`, revue MC47 levée,
+  lue en entier ; aucune relance). Assemblage `79cee3d` fusionné (`STATUS.md` : en-tête seul changé, aucun état UC
+  changé). **Fait** (facultatif) : MC47-S-1 — les deux phrases du chapitre 8 qui citent « Bibliothèque générique de
+  l'espace » sont désormais contrôlées chacune avec son contexte (« **Copier…** propose aussi la destination … » contre
+  le dialogue de copie ; « **Afficher** de la liste, à … » contre l'option du filtre) ; mutation (destination de la
+  phrase **Copier…** renommée dans le guide) détectée puis annulée. Référence des états passée à `79cee3d`.
+  **Vérifié (04:34Z)** : `npm run verify` de 04:23Z à 04:34Z, code 0 (2686 tests, 34 ignorés ; 97 e2e ; redirections
+  comme avant) ; images refaites (108, 2,89 Mio ; `studio-04-simulation` encore transitoire, version de `0fefc1a`
+  remise) ; `verifier-guide.mjs` (sortie : « 42 états identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits
+  du produit retrouvés ; référence 79cee3d ») ; `check-overlaps --chantier S` (04:35Z) : 0 bloquant, « vérification
+  incomplète ». **Reste** : citations d'enregistrement après les suites de M.

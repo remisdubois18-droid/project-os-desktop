@@ -10,6 +10,7 @@ import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { CERTIFICATE_SHA256_INVALID_MESSAGE, normalizeCertificateSha256 } from '../../../core/sync/fingerprint';
 import { contractProblems } from './validation';
 
 /** `where` : accueil sans espace ouvert (`welcome`) ou section d'un espace ouvert (`workspace`). */
@@ -21,6 +22,8 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   const [profile, setProfile] = useState<SyncHostingProfile>('serveur-local');
   const [token, setToken] = useState('');
   const [directory, setDirectory] = useState('');
+  /** Empreinte du certificat du point (épinglage O-3), facultative ; normalisée par la fonction partagée du contrat. */
+  const [certificate, setCertificate] = useState('');
   const [problems, setProblems] = useState<string[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +34,13 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   };
 
   const join = async () => {
-    const params = { url, profile, token, directory };
+    // Empreinte : vide → rien d'envoyé ; illisible → message exact de K, aucun appel (règle unique : `normalizeCertificateSha256`).
+    const pin = certificate.trim() ? normalizeCertificateSha256(certificate) : undefined;
+    if (pin === null) {
+      setProblems([CERTIFICATE_SHA256_INVALID_MESSAGE]);
+      return;
+    }
+    const params = { url, profile, token, directory, ...(pin ? { certificateSha256: pin } : {}) };
     const p = contractProblems('sync.join', params);
     setProblems(p);
     if (p) return;
@@ -80,6 +89,13 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
             </option>
           ))}
         </select>
+      </FormField>
+      <FormField
+        label="Empreinte du certificat du point (facultatif)"
+        htmlFor={`${id}-cert`}
+        hint="Pour un point à certificat autosigné ou d’une autorité interne : empreinte SHA-256 donnée par l’administrateur du point (64 caractères hexadécimaux, deux-points et espaces admis). Le jeton n’est envoyé qu’à un point qui présente ce certificat. Vide : validation habituelle du certificat."
+      >
+        <input id={`${id}-cert`} value={certificate} onChange={(e) => setCertificate(e.target.value)} placeholder="AB:CD:… ou abcd…" spellCheck={false} autoComplete="off" />
       </FormField>
       <FormField label="Jeton de votre compte" htmlFor={`${id}-token`} hint="Remis une seule fois par l’administrateur ; gardé dans le coffre de ce poste.">
         <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />

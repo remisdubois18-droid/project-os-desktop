@@ -167,6 +167,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
    réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
    `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
+11. **Épinglage** (O-3, MC36-P-1) : champ facultatif « Empreinte du certificat du point » dans « Rejoindre une équipe »,
+   normalisé par `normalizeCertificateSha256` et refusé avec `CERTIFICATE_SHA256_INVALID_MESSAGE` (`src/core/sync/fingerprint.ts`,
+   K, importés) ; transmis à `sync.join` (`certificateSha256`). Champ propre à P (le `CertificateField` de K est dans
+   `features/sync`, non importable par les frontières) : réemploi possible si K et la coordination le déplacent vers un
+   emplacement partagé (choix réversible, à revoir).
 10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
    l'émission ; message selon la valeur `revoked` rendue.
@@ -379,3 +384,120 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `npm_config_cache` redirigés) : `npm run check` terminé à 02:23Z : vert (2 422 tests réussis, 34 ignorés) ;
   `npm run test:e2e` terminé à 02:29Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 02:29Z : 0 bloquant.
   Disponible. **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T03:11Z : **LIV-20261002-0310-P reçu** (lu à 03:11Z ; déclencheur à 03:11:28Z) ; assemblage `c29515d3` fusionné
+  (avance rapide). Aucune relance ; aucun changement de code. **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés) : `npm run check` terminé à 03:15Z : vert (2 422 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 03:21Z : 96 réussis, 1 ignoré ; `check-overlaps --chantier P` à 03:21Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows (coffre disponible).
+- 2026-10-02T13:52Z : **LIV-20261002-1400-P reçu** (lu à 13:52Z ; déclencheur à 13:51:38Z) ; assemblage `7bf287d` et plus
+  récent fusionné (version 0.8.0). **Fait** (§4.2 de l'audit de recette Windows) : `team-setup.spec.ts` lit l'état du
+  coffre rendu par l'application (étape 5, `sync.status`) et en fait dépendre ses attentes, strictes dans les deux cas :
+  coffre indisponible → texte exact de l'état (jeton et inscription impossibles), champ « Jeton du compte de ce poste »
+  désactivé, après « Rejoindre » depuis l'accueil la notification exacte « … mais ce poste n'est pas inscrit … » ; coffre
+  disponible → texte exact « aucun jeton sur ce poste / poste non inscrit au point », champ actif, après « Rejoindre »
+  l'écran « Point de synchronisation » affiche « poste inscrit » et aucune notification « Rejoindre une équipe ».
+  Aucune autre attente des parcours de P ne suppose un coffre absent. Libellés « Mise en place de l'équipe » et
+  « Rejoindre une équipe depuis ce poste » **inchangés** (parcours J et K de la recette).
+  **Vérifié** (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés) : e2e `team-setup.spec.ts` réussi (branche
+  « coffre indisponible ») ; `npm run check` terminé à 13:57Z : vert (2 525 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 14:03Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 14:03Z : 0 bloquant.
+  **Limite** : la branche « coffre disponible » n'est pas exercée dans le conteneur ; elle est à prouver à la recette
+  Windows. **Reste** : recette Windows.
+- 2026-10-02T15:32Z : **LIV-20261002-1530-P reçu** (lu à 15:32Z ; déclencheur à 15:32:06Z) ; assemblage `1f3c2caf` fusionné.
+  **Fait** : MC33-P-1 — branche « coffre disponible » corrigée et **réellement exercée sous Linux** : aucun changement du
+  produit ; le parcours attribue d'abord à Bob, par l'écran « Membres et rôles » de K (onglet « Attributions »), le rôle
+  « Administrateur » sur tout l'espace avant la sauvegarde qui sert d'état initial au point (sans rôle, le refus par
+  défaut lui cache le point de synchronisation : constaté lors de l'essai), puis, sur le poste qui rejoint, choisit le
+  compte Bob comme le ferait la personne (« Choisir mon compte », « Utiliser ce compte ») avant de lire « poste inscrit ».
+  MC33-P-3 — un observateur des notifications, posé juste avant le clic sur « Rejoindre l'équipe », relève toute
+  notification « Rejoindre une équipe » apparue pendant toute l'attente (même retirée ensuite ; celles déjà affichées
+  au départ, comme le refus 403 précédent, sont exclues) : liste vide exigée dans la branche « coffre disponible », la
+  notification exacte exigée dans l'autre. MC33-P-4 — l'état du coffre est lu dans chaque instance : étape 5 pour la
+  première, `sync.node` (toujours permise, sans compte choisi) pour la seconde, qui attend `registered` ou
+  `unavailable` (fin de la jonction). Avec `POS_P_COFFRE=1`, la seconde instance est lancée par `launchAvecCoffre` de Q
+  (`tests/qualite/aides.ts`, lu seulement) et la branche « coffre disponible » est exigée.
+  **Limite (MC33-P-2)** : le chargeur Electron de Playwright impose `--password-store=basic` ; avec `launch`
+  (`tests/e2e/app.ts`), aucun parcours ne voit de coffre sous Linux, trousseau ou non. La première instance (qui a besoin
+  du processus principal : dialogues, presse-papiers) reste donc « coffre indisponible » sous Linux ; sous Windows, elle
+  verra le coffre (DPAPI) et suivra sa branche « coffre disponible » (étape 5 : texte exact, champ actif), non exercée ici.
+  **Passage « coffre disponible » sous Linux** (poste de test seulement, jamais une dépendance du produit ; `gnome-keyring`,
+  `libsecret-tools` et `dbus` installés sur le conteneur) : dossier temporaire court `/tmp/pos-p-XXXXXX` pour `HOME`,
+  `XDG_*` (dont `XDG_RUNTIME_DIR` en 700), `TMPDIR`, `npm_config_cache` ; `dbus-run-session -- sh <script>` où le
+  script déverrouille un trousseau jetable (`gnome-keyring-daemon --unlock --components=secrets`), crée la collection
+  par `secret-tool store`, puis lance `XDG_CURRENT_DESKTOP=GNOME POS_P_COFFRE=1 node scripts/run-e2e.mjs
+  tests/e2e/team-setup.spec.ts` ; dossier retiré ensuite (même méthode que `tests/qualite/avec-trousseau.sh`, que P ne
+  modifie pas).
+  **Vérifié** : passage avec trousseau : **1 réussi** (branche « coffre disponible » prise : assertion
+  `withVaultLauncher` ; capture `team-setup-04` : « jeton enregistré sur ce poste pour cette adresse », compte Bob) ; un
+  premier essai avait échoué (Bob sans rôle : « Voir le point de synchronisation » refusé), d'où l'attribution ci-dessus ;
+  sans trousseau : 1 réussi (branche « coffre indisponible », inchangée et stricte) ; `npm run check` terminé à 15:42Z :
+  vert (2 538 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 15:48Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 15:48Z : 0 bloquant. Après ces passages, seul le commentaire d'en-tête du parcours a
+  changé : `npm run typecheck` et le parcours rejoués (1 réussi, 15:48Z). Libellés des parcours J et K inchangés.
+  **Reste** : recette Windows.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-P reçu** (lu à 17:23Z ; déclencheur à 17:23:41Z) ; assemblage `64b33c0a` fusionné.
+  **En attente (point 1, épinglage O-3)** : à `64b33c0a`, K n'expose aucune fonction de normalisation de l'empreinte du
+  certificat (avec ou sans deux-points) : ni dans `src/core/contracts/api/sync.ts` (schéma `/^[0-9a-f]{64}$/i`
+  seulement), ni dans `src/core`, ni sur `origin/claude/chantier-k-collaboration` (`f8b627da`) ; conformément à la
+  consigne, le champ « Empreinte du certificat du point » de « Rejoindre une équipe » et son parcours HTTPS autosigné
+  attendent cette fonction (rien de recopié).
+  **Fait** : MC35-P-1 — coffre exigé dans la seconde instance si le lancement est « avec coffre » **ou** si la première
+  instance l'a lu disponible (Windows) ; MC35-P-2 — seconde instance arrêtée dans un `finally` ; MC35-P-3 — rôle de Bob
+  réduit à une copie du préréglage « Observateur » (toutes les lectures, aucune écriture), créée et attribuée sur tout
+  l'espace par l'écran de K : suffisant pour voir le point (`sync.status` est une lecture).
+  **Vérifié** : parcours `team-setup.spec.ts` sans trousseau : 1 réussi (branche « coffre indisponible ») ; avec
+  trousseau réel et `POS_P_COFFRE=1` (méthode de l'entrée précédente) : 1 réussi (branche « coffre disponible ») ;
+  `npm run check` terminé à 17:29Z : vert (2 585 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:35Z :
+  97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:35Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`,
+  `npm_config_cache` redirigés). **Reste** : épinglage (après la fonction de K) ; recette Windows.
+- 2026-10-03T17:40Z : **LIV-20261003-1739-P reçu** (lu à 17:40Z ; déclencheur à 17:40:33Z) ; assemblage `0cc98c45` fusionné.
+  **Fait** : MC36-P-1 — champ « Empreinte du certificat du point (facultatif) » dans « Rejoindre une équipe » (accueil et
+  section), fonction et message de K importés (ADR-P1 point 11) ; parcours e2e : point HTTPS à certificat autosigné
+  (produit par `deploy/point/generer-certificat.sh`, même état initial), jeton de Bob émis par ce point ; empreinte
+  illisible → message exact du contrat, aucun appel ; sans empreinte → refus (certificat autosigné), accueil gardé ;
+  bonne empreinte sous la forme d'OpenSSL (« AB:CD:… », majuscules) → espace « Équipe » ouvert, jonction finie
+  (`sync.node` : `registered` ou `unavailable` selon le coffre). MC36-P-2 — fenêtre du rôle sans « écriture » ni
+  « administration », et, dans la branche « coffre disponible », une écriture (`projects.create`) refusée à Bob
+  (`FORBIDDEN`). MC36-P-3 — tête de K lue après `git fetch --all --prune` : `b182f61f` (17:53Z) ; la référence
+  `f8b627da` de l'entrée du 2026-10-02 était une référence locale périmée (fetch non fait), la conclusion d'alors
+  restait vraie.
+  **Vérifié** : mutation « empreinte non transmise à `sync.join` » détectée (jonction HTTPS en échec), fichier restauré ;
+  parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ; `npm run check` terminé à
+  17:48Z : vert (2 621 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 17:53Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 17:53Z : 0 bloquant. **Reste** : recette Windows.
+- 2026-10-03T19:46Z : **LIV-20261003-1935-P reçu** (lu à 19:35Z ; déclencheur à 19:35:12Z) ; assemblage `aacc2244` fusionné.
+  **Fait** : MC38-P-1 — parcours HTTPS : empreinte bien formée mais différente (dernier caractère changé) → bandeau du
+  refus d'épinglage (« … n'a pas l'empreinte épinglée sur ce poste … Rien n'a été envoyé (ni jeton ni donnée). »), sans
+  refus de format, accueil gardé ; MC38-P-3 — étape « sans empreinte » : aucune alerte « Paramètres refusés », bandeau
+  « Point injoignable » (refus du transport), accueil gardé ; MC38-P-2 — (a) permissions du rôle « Observateur » lues par
+  `access.roles` : exactement `[{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }]` ; (b, c) dans
+  les deux branches (avec ou sans coffre), Bob choisit son compte puis `projects.create` est refusé avec `FORBIDDEN` et le
+  message « le compte « Bob » n'a pas la permission » (pas « aucun compte choisi »). MC38-P-4 : à K.
+  **Vérifié** : mutation de la revue MP4 (`preset:valideur` sous le nom « Observateur ») détectée par la vérification
+  d'API, fichier restauré ; parcours sans trousseau : 1 réussi ; avec trousseau réel et `POS_P_COFFRE=1` : 1 réussi ;
+  `npm run check` terminé à 19:40Z : vert (2 661 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 19:45Z :
+  97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 19:45Z : 0 bloquant. **Reste** : recette Windows.
+- 2026-10-03T20:19Z : **LIV-20261003-2012-P reçu** (lu à 20:10Z ; déclencheur à 20:10:14Z) ; assemblage `15ed6492` fusionné
+  (avance rapide). Aucune relance ; MC39-P-1 et MC39-P-2 notés. Aucun changement de code. **Vérifié** (`HOME`, `XDG_*`,
+  `TMPDIR`, `npm_config_cache` redirigés) : `npm run check` terminé à 20:13Z : vert (2 662 tests réussis, 34 ignorés) ;
+  `npm run test:e2e` terminé à 20:19Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 20:19Z : 0 bloquant.
+  Disponible. **Reste** : recette Windows.
+- 2026-10-03T21:32Z : **LIV-20261003-2120-P reçu** (lu à 21:22Z ; déclencheur à 21:21:57Z) ; assemblage `0789d891` fusionné.
+  **Fait** : MC40-S-3 (transition K×P, choix réversible de la coordination) — étape « sans empreinte » du parcours HTTPS :
+  `toContainText(/Point injoignable|Certificat du point non reconnu \(/)`, commentée « transition K×P (MC40-S-3),
+  resserrée sur le message de K après l'intégration commune » ; aucune autre attente changée.
+  **Vérifié** : (1) sur ma branche (assemblage `0789d891` + P) : `team-setup.spec.ts` 1 réussi (21:22Z) ; (2) sur une
+  fusion locale non poussée de `origin/claude/chantier-k-collaboration` (`d85ed883`, commit d'essai `69bddadf` dans un
+  worktree jetable, retiré ensuite) : construction 0, `team-setup.spec.ts` 1 réussi (code 0, 21:23Z) ; dans la même
+  fusion, l'attente resserrée sur le seul « Certificat du point non reconnu ( » : 1 réussi (le message de K est bien
+  celui affiché) ; `npm run check` terminé à 21:27Z : vert (2 664 tests réussis, 34 ignorés) ; `npm run test:e2e`
+  terminé à 21:32Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 21:32Z : 0 bloquant. **Reste** : resserrer
+  l'attente sur le message de K après l'intégration commune (relance annoncée) ; recette Windows.
+- 2026-10-03T22:26Z : **LIV-20261003-2220-P reçu** (lu à 22:16Z ; déclencheur à 22:15:16Z) ; assemblage `19a0a170` (K
+  `6835ace` compris) fusionné. **Fait** : MC41-P-1 — fin de la transition MC40-S-3 : l'étape « sans empreinte » attend le
+  seul message de K, `toContainText('Certificat du point non reconnu (')` ; branche « Point injoignable » et commentaire
+  de transition retirés. MC41-P-2, P-3 : notés.
+  **Vérifié** : `team-setup.spec.ts` sur l'assemblage + P : 1 réussi (22:17Z) ; `npm run check` terminé à 22:20Z : vert
+  (2 674 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 22:26Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 22:26Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
+  **Reste** : recette Windows.

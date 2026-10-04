@@ -14,6 +14,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { redirectTmp } from '../fixtures/formats/private-tmp';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -21,7 +22,9 @@ let projectId: string;
 let fake: string;
 let log: string;
 let temp: string;
-const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'], log: process.env['FAKE_CONVERTER_LOG'], tmp: process.env['TMPDIR'] };
+const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'], log: process.env['FAKE_CONVERTER_LOG'] };
+/** Rétablit TMPDIR, TEMP et TMP (dossier temporaire de l'essai sur toute plateforme, MC36-L-2). */
+let restoreTmp: () => void = () => {};
 
 beforeEach(async () => {
   env = testEnv();
@@ -30,7 +33,8 @@ beforeEach(async () => {
   temp = mkdtempSync(join(env.root, 'tmp-'));
   process.env[CONVERTER_ENV] = fake;
   process.env['FAKE_CONVERTER_LOG'] = log;
-  process.env['TMPDIR'] = temp;
+  restoreTmp = () => {};
+  restoreTmp = redirectTmp(temp);
   delete process.env['FAKE_CONVERTER_MODE'];
   resetConverterCache();
   app = env.makeApp();
@@ -44,11 +48,11 @@ afterEach(() => {
     [CONVERTER_ENV, saved.converter],
     ['FAKE_CONVERTER_MODE', saved.mode],
     ['FAKE_CONVERTER_LOG', saved.log],
-    ['TMPDIR', saved.tmp],
   ] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
+  restoreTmp();
   converterLimits.timeoutMs = 120_000;
   resetConverterCache();
   env.cleanup();
@@ -120,6 +124,8 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     process.env['FAKE_CONVERTER_MODE'] = 'fail';
     await expect(app.call('documents.exportPdf', { documentId, targetPath: target })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Export PDF : le convertisseur n’a produit aucun fichier \(Error: source file could not be loaded\)\.$/u) });
     expect(existsSync(target)).toBe(false);
+    // Non-vacuité (MC36-L-2 e) : la conversion a bien travaillé dans le dossier temporaire de l'essai, puis l'a vidé.
+    expect(launches().at(-1)!.inputs[0]!.startsWith(temp)).toBe(true);
     expect(readdirSync(temp)).toEqual([]);
   });
 
@@ -131,6 +137,7 @@ describe('FMT-4 : export PDF par le convertisseur (simulé)', () => {
     const target = join(env.root, 'lent.pdf');
     await expect(app.call('documents.exportPdf', { documentId, targetPath: target })).rejects.toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('dans le délai de 2 s ; elle a été arrêtée') });
     expect(existsSync(target)).toBe(false);
+    expect(launches().at(-1)!.inputs[0]!.startsWith(temp)).toBe(true);
     expect(readdirSync(temp)).toEqual([]);
   }, 30_000);
 });
@@ -145,8 +152,11 @@ describe('FMT-4 : aperçu fidèle', () => {
     expect(dirname(previews)).toBe(temp);
     expect(basename(previews)).toMatch(/^project-os-apercus-/);
     expect(basename(a.path)).toBe(`${documentId}-v1.pdf`);
-    expect(statSync(previews).mode & 0o777).toBe(0o700);
-    expect(statSync(a.path).mode & 0o777).toBe(0o600);
+    // Droits POSIX : sans objet sous Windows (pas de bits de mode ; dossier sous le profil de la personne, MC36-L-2 d).
+    if (process.platform !== 'win32') {
+      expect(statSync(previews).mode & 0o777).toBe(0o700);
+      expect(statSync(a.path).mode & 0o777).toBe(0o600);
+    }
     expect(readFileSync(a.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const b = await app.call('documents.previewPdf', { documentId });
     expect(b.path).toBe(a.path);

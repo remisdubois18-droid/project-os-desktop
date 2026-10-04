@@ -49,6 +49,19 @@ describe('chemin sûr d’une entrée d’archive', () => {
     expect(portableFileName('  Compte  rendu : v2?.docx. ', 'fichier', 150)).toBe('Compte rendu _ v2_.docx');
     expect(portableFileName('...', 'fichier', 150)).toBe('fichier');
     expect(portableFileName('abc. def', 'fichier', 4)).toBe('abc');
+    // Revue MC50-CO-1 : jamais une moitié de paire UTF-16, ni coupée par la borne ni reçue isolée.
+    const wellFormed = (s: string) => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+    expect(portableFileName('ab\u{1f600}', 'fichier', 3)).toBe('ab');
+    expect(portableFileName('a\ud800b', 'fichier', 150)).toBe('a_b');
+    // Revue MC51-CO-1 : moitié basse isolée remplacée ; borne d'un nom réservé raccourci sans couper une paire.
+    expect(portableFileName('a\udc00b', 'fichier', 150)).toBe('a_b');
+    expect(portableFileName('aux.\u{1f600}', 'f', 6)).toBe('aux_');
+    for (let n = 1; n <= 12; n++) {
+      for (const name of ['\u{1f600}'.repeat(10), `x${'\u{1f600}'.repeat(10)}`, 'aux\u{1f600}.txt']) {
+        const out = portableFileName(name, 'f', n);
+        expect(out.length <= n && wellFormed(out), `${JSON.stringify(name)} ${n} → ${JSON.stringify(out)}`).toBe(true);
+      }
+    }
     // Le `_` d'un nom réservé ne fait pas dépasser la longueur (NOUVEAU-D-15).
     expect(portableFileName('auxx', 'fichier', 3)).toBe('au');
     expect(portableFileName('aux.csv', 'fichier', 7)).toBe('aux_.cs');
