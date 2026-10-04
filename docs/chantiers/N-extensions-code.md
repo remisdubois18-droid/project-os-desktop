@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-04T16:24Z — LIV-20261004-1615-N reçu (`a020ce1` fusionnée ; MC57 levée ; MC57-N-1)
+
 ### 2026-10-04T15:41Z — LIV-20261004-1530-N reçu (`c1390ca` fusionnée ; MC56 levée ; MC56-N-1 à N-4)
 
 ### 2026-10-04T13:55Z — LIV-20261004-1335-N reçu (`1ad93e8` fusionnée ; recette Windows, RW-N-1)
@@ -2253,11 +2255,18 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   exposé, comme avant.
 - **Contre-épreuve** : délai hors `win32` mis à 300 ms → les deux essais échouent « Test timed out in 300ms » (le délai
   passé est bien celui appliqué) ; valeur restaurée.
-- **Reste à vérifier sous Windows** (recette) : `npx vitest run tests/integration/extensions-code.test.ts
-  tests/integration/extensions-writes.test.ts --reporter=verbose` avec la concurrence de `vitest.config.mts`
-  (4 processus, sans `--maxWorkers`), puis la suite complète : les deux essais réussissent sous 120 s ; **consigner les
-  deux durées** (MC56-N-1), lues dans la sortie verbeuse ou dans les lignes « RW-N-1, limite d'appels : … ms » et
-  « RW-N-1, épuisement : … ms » que chaque essai écrit (sans assertion de durée) ; au-delà de ~60 s, revoir le délai.
+- **Reste à vérifier sous Windows** (recette ; MC57-N-1) :
+  1. **Suite complète, verbeuse** (c'est là que le dépassement s'est produit, à 4 processus) :
+     `npx vitest run --reporter=verbose` (ou `npm test -- --reporter=verbose`), sans `--maxWorkers` ; les deux essais
+     réussissent sous 120 s ; **consigner leurs deux durées dans la suite complète**.
+  2. Facultatif, les deux fichiers seuls : `npx vitest run tests/integration/extensions-code.test.ts
+     tests/integration/extensions-writes.test.ts --reporter=verbose` (un processus par fichier, donc **2 au plus** :
+     contention plus faible que la suite complète).
+  Lire les durées sur les lignes du rapporteur verbeux (`✓` ou `×` suivi de la durée) ou chercher le préfixe ASCII
+  **`RW-N-1`** (`Select-String RW-N-1` ; la ligne écrite par l'essai porte une apostrophe typographique, MC57-N-2), sans
+  assertion de durée. La ligne `RW-N-1` manque si une assertion échoue ; en cas de dépassement, lire la ligne `×`
+  (MC57-N-4). Sans `--reporter=verbose`, un agent détecté par Vitest reçoit le rapporteur `minimal`, qui masque les
+  journaux des essais réussis (MC57-N-3). Au-delà de ~60 s, revoir le délai.
 - **Vérifié** : `npm run verify` fini à 13:54:01Z, sortie 0 (2733 réussis, 35 ignorés ; 97 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (13:55:24Z) ; `check-overlaps --chantier N` (13:54:10Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*`. `HOME`, `XDG_*`, `npm_config_cache` sous le dossier
@@ -2279,6 +2288,17 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   parcours non root `extensions-host.spec.ts` 2 réussis (15:40:58Z) ; `check-overlaps --chantier N` (15:41:08Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` sous le dossier
   de la session, `TMPDIR` dédié `/tmp/pn-XXXX` (6 entrées laissées par les outils, retiré avec elles après le passage).
+
+### Suites de la revue MC57 (LIV-20261004-1615-N) — 2026-10-04
+
+- **MC57-N-1** : « Reste à vérifier sous Windows » corrigé : commande de la suite complète verbeuse en premier ; la
+  commande à deux fichiers fait tourner 2 processus au plus (mention « 4 processus » retirée).
+- **MC57-N-2 à N-4** : notés dans la même section (préfixe `RW-N-1`, ligne absente si une assertion échoue, rapporteur
+  `minimal` du mode agent). Aucun code modifié.
+- **Vérifié** : `npm run verify` fini à 16:23:57Z, sortie 0 (2743 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (16:24:41Z) ; `check-overlaps --chantier N` (16:24:44Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` redirigés,
+  `TMPDIR` dédié `/tmp/pn-XXXX` retiré après le passage.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
