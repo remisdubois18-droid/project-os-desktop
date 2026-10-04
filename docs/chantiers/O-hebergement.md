@@ -511,7 +511,10 @@ intégré (`c893e7b`).
    passe avec un `%TEMP%` en nom court ; `node scripts/build.mjs` depuis la racine, puis depuis une invite dont le chemin
    courant a une autre casse (`cd c:\…`) : construit (MC19-O-5).
 11. recette du 2026-10-04 (RW-O-1 à RW-O-3, corrigés sous Linux le 2026-10-04, **à vérifier sous Windows**) :
-   `npx vitest run tests/integration/point-package.test.ts --maxWorkers=1` ; attendu : 6 réussis. Arrêt forcé (`kill`) :
-   code `null`, signal `SIGTERM`, verrou non tenu, redémarrage à la même adresse puis arrêt par demande portant le
-   nonce (code 0, verrou retiré) ; essai du battement seul (`-t battement`) : réussi ; cibles avec `..` ou `.`
+   `npx vitest run tests/integration/point-package.test.ts --maxWorkers=1` ; attendu : 6 réussis (ou 5 réussis et 1
+   ignoré sans `openssl` ; l'essai du script de certificat exige aussi `sh`). Arrêt forcé (`kill`) : code `null`,
+   signal `SIGTERM`, fichier du verrou laissé mais non tenu, redémarrage à la même adresse puis arrêt par demande
+   portant le nonce (code 0, verrou retiré) ; la **suite** de l'essai `build-point.mjs` (après les cibles avec `..` :
+   fermeture par `TMPDIR`/`TMP`/`TEMP`, `dist` lien, lancement depuis un autre dossier, construction échouée) n'a
+   **jamais été exécutée sous Windows** (MC55-O-4) ; service WinSW : arrêt par Ctrl+C (SIGINT émulé) ; essai du battement seul (`-t battement`) : réussi ; cibles avec `..` ou `.`
    (`…\lien-depot\..\neuf-lien`, `…/lien-depot/../neuf-lien`) : sortie 64 « sans segment « . » ni « .. » », rien écrit.
