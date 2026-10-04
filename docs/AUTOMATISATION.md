@@ -24,6 +24,9 @@ Installation unique : cloner le dépôt, puis
 Chaque nuit, `nuit.ps1` récupère la branche de coordination, exécute `verifier-windows.ps1` et publie le rapport sur
 `claude/recette-windows` (`DERNIER.txt`, `rapports/`). Le poste doit être allumé ou en veille (réveil autorisé).
 Retrait : `Unregister-ScheduledTask ProjectOS-Recette`.
+**Autorisée par le propriétaire le 2026-10-04 (R-49)** : remplacement répété de l'installation et publication des rapports.
+Mise en place par l'agent de la prochaine recette, avec contrôle préalable du nom du compte dans le rapport publié
+(`docs/RECETTE_WINDOWS_AGENT.md` §0.3).
 
 ## Limites
 
