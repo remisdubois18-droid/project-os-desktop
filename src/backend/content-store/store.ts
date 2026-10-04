@@ -11,26 +11,30 @@
  *   donc jamais transmis par la sauvegarde ni l'état initial), empreinte et taille vérifiées, `fsync` ; chemin réel du
  *   parent contrôlé juste avant **et** après le renommage, fichier retiré s'il est sorti de `files/` ; jamais de `chmod`
  *   sur la cible (revue MC48-K-1 ; sous Windows seulement, cible ordinaire à lien unique rendue inscriptible avant le
- *   remplacement).
- * - **Limite écrite (revue MC48-K-3)** : Node n'offre ni `openat` ni `renameat` ; un acteur local qui peut écrire dans
- *   `files/` et remplace un dossier parent par un lien **entre** deux contrôles peut encore faire écrire hors de
- *   `files/` pendant un instant ; le contrôle après le renommage retire alors le fichier écrit (même `dev`/`ino`) et
- *   refuse. Les sauvegardes et l'état initial refusent les liens : rien de tel n'arrive d'un autre poste.
+ *   remplacement) ; le temporaire n'est touché que par le descripteur de son écriture (`fsync`, `fchmod`, `fstat`),
+ *   puis relu par `lstat` juste avant le renommage (fichier ordinaire, même `dev`/`ino`, revue MC49-K-1).
+ * - **Limite écrite, telle que constatée (revues MC48-K-3, MC49-K-2)** : Node n'offre ni `openat` ni `renameat`. Un acteur
+ *   local qui peut écrire dans `files/` (ou dans un de ses parents) et remplace un dossier par un lien entre deux
+ *   contrôles peut faire écrire hors de `files/`, y compris pour un appel finalement accepté (essais E7b-2, E16, E17 de
+ *   la revue) ; le retrait d'après renommage se fait **par chemin** : un nouveau remplacement entre la relecture
+ *   (`dev`/`ino`) et le retrait peut faire retirer un homonyme dehors (E7b-3). Parade retenue (choix R-42 de la coordination) : sous POSIX,
+ *   `materialize` refuse si `files/` ou un de ses parents n'appartient pas à l'utilisateur (ni à l'administrateur) ou
+ *   est inscriptible par d'autres comptes sans bit collant ; il ne reste que l'acteur qui agit déjà sous le même compte.
+ *   Sous Windows : limite écrite seulement. Les sauvegardes et l'état initial refusent les liens : rien de tel n'arrive
+ *   d'un autre poste.
  * - fichiers temporaires d'un arrêt brutal : retirés par `cleanTemporaries()`, appelée explicitement à l'ouverture
  *   (jamais par le constructeur, qui ne touche pas au disque : revue MC48-K-7) ; seuls les noms `.pos-tmp-…` du magasin
  *   sont visés, jamais un contenu.
  * - aucune dépendance au réseau : la présence au point et avant le rejeu relève de `sync` (§9.1 point 9).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { chmodSync, closeSync, createReadStream, createWriteStream, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, type Stats } from 'node:fs';
-import { basename, isAbsolute, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { Transform } from 'node:stream';
+import fs, { chmodSync, closeSync, createReadStream, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync, writeSync, type Stats } from 'node:fs';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, type FileRef } from '../../core/contracts/capture';
 import { portableFileName } from '../../core/domain/archive-paths';
 import type { BackendModule, FilesPort } from '../modules/types';
-import { CONTENTS_DIR_NAME, isReservedFilesEntry, isUnderContentsDir, workspacePaths } from '../workspace/layout';
+import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, workspacePaths } from '../workspace/layout';
 
 const TMP_PREFIX = '.pos-tmp-';
 /** Longueur bornée d'un chemin relatif donné à `materialize` (caractères). */
@@ -46,7 +50,7 @@ function validRef(ref: FileRef): FileRef {
 
 /** Segment montré dans un message : tel que reçu, échappé et borné (revue MC48-K-12). */
 function shown(segment: string): string {
-  const s = JSON.stringify(segment);
+  const s = JSON.stringify(segment).replace(INVISIBLE_OR_CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   return s.length > 80 ? `${s.slice(0, 77)}…"` : s;
 }
 
@@ -66,27 +70,67 @@ export function fsError(e: unknown, what: string): PosError {
   return new PosError('INTERNAL', `${what} : erreur du système de fichiers${code ? ` (${code})` : ''}.`);
 }
 
-/** Copie `from` vers `to` (création exclusive) en calculant empreinte et taille ; `fsync` avant de rendre la main. */
-async function copyHashing(from: string, to: string, limit: number | null): Promise<{ sha256: string; size: number }> {
+/** Temporaire écrit : identité relevée **sur le descripteur** de l'écriture (revue MC49-K-1). */
+interface WrittenTemp {
+  sha256: string;
+  size: number;
+  dev: number;
+  ino: number;
+}
+
+/**
+ * Copie `from` vers `to` (création exclusive, jamais à travers un lien) en calculant empreinte et taille ; tout ce qui
+ * suit l'écriture passe par le **descripteur** (revue MC49-K-1) : `fsync` (MC48-K-11), mode final (`fchmod`), identité
+ * (`fstat`) ; jamais un `chmod`, `stat` ni une réouverture par chemin.
+ */
+async function copyHashing(from: string, to: string, limit: number | null, finalMode: number): Promise<WrittenTemp> {
   const hash = createHash('sha256');
   let size = 0;
-  const meter = new Transform({
-    transform(chunk: Buffer, _enc, done) {
-      size += chunk.length;
-      if (limit !== null && size > limit) return done(new PosError('VALIDATION', `Fichier trop volumineux (au-delà de ${limit} octets) : rien n’est copié.`));
-      hash.update(chunk);
-      done(null, chunk);
-    },
-  });
-  await pipeline(createReadStream(from), meter, createWriteStream(to, { flags: 'wx', mode: 0o600 }));
-  // Écriture durable avant tout renommage (revue MC48-K-11).
-  const fd = openSync(to, 'r+');
+  const fd = openSync(to, 'wx', 0o600);
   try {
+    for await (const chunk of createReadStream(from) as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (limit !== null && size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (au-delà de ${limit} octets) : rien n’est copié.`);
+      hash.update(chunk);
+      let off = 0;
+      while (off < chunk.length) off += writeSync(fd, chunk, off, chunk.length - off);
+    }
     fsyncSync(fd);
+    fchmodSync(fd, finalMode);
+    const st = fstatSync(fd);
+    return { sha256: hash.digest('hex'), size, dev: st.dev, ino: st.ino };
   } finally {
     closeSync(fd);
   }
-  return { sha256: hash.digest('hex'), size };
+}
+
+/** Juste avant le renommage : le temporaire est toujours **notre** fichier ordinaire (même `dev`/`ino`), jamais un lien. */
+function requireOurTemp(tmp: string, written: WrittenTemp): void {
+  const st = lstatOrNull(tmp);
+  if (!st || st.isSymbolicLink() || !st.isFile() || st.dev !== written.dev || st.ino !== written.ino) {
+    throw new PosError('VALIDATION', 'Fichier temporaire du magasin remplacé pendant la copie : refusé.');
+  }
+}
+
+/**
+ * POSIX (revue MC49-K-2, choix R-42 de la coordination) : `files/` et chacun de ses parents appartiennent à
+ * l'utilisateur (ou à l'administrateur, `uid` 0) et ne sont inscriptibles par d'autres (`mode & 0o022`) que s'ils
+ * portent le bit collant (un autre compte n'y renomme ni ne retire nos entrées) ; sinon un autre compte pourrait
+ * remplacer un dossier par un lien pendant l'écriture. Sous Windows : limite écrite seulement.
+ */
+function requireTrustedAncestry(start: string): void {
+  if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
+  const uid = process.getuid();
+  let cur = start;
+  for (;;) {
+    const st = lstatSync(cur);
+    if (st.isSymbolicLink()) throw new PosError('VALIDATION', `Chemin de l’espace par un lien (${shown(cur)}) : écriture refusée.`);
+    if (st.uid !== uid && st.uid !== 0) throw new PosError('VALIDATION', `Dossier ${shown(cur)} d’un autre compte : écriture refusée (un autre compte pourrait la détourner).`);
+    if ((st.mode & 0o022) !== 0 && (st.mode & 0o1000) === 0) throw new PosError('VALIDATION', `Dossier ${shown(cur)} inscriptible par d’autres comptes : écriture refusée (un autre compte pourrait la détourner).`);
+    const up = dirname(cur);
+    if (up === cur) return;
+    cur = up;
+  }
 }
 
 function removeQuietly(path: string): void {
@@ -101,7 +145,8 @@ function lstatOrNull(path: string): Stats | null {
   try {
     return lstatSync(path);
   } catch (e) {
-    if ((e as { code?: string }).code === 'ENOENT') return null;
+    const code = (e as { code?: string }).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
     throw e;
   }
 }
@@ -124,7 +169,7 @@ export class WorkspaceContentStore implements FilesPort {
     const paths = workspacePaths(directory);
     this.files = paths.files;
     this.root = paths.contents;
-    this.stationDirs = new Set(modules.flatMap((m) => m.replication?.stationFileDirs ?? []).map((d) => d.toLowerCase()));
+    this.stationDirs = new Set(modules.flatMap((m) => m.replication?.stationFileDirs ?? []).map((d) => resolvedFilesSegment(d)));
   }
 
   /**
@@ -183,15 +228,15 @@ export class WorkspaceContentStore implements FilesPort {
     try {
       this.requireRoot(true);
       tmp = this.tempPath();
-      const got = await copyHashing(absolutePath, tmp, limit);
+      const got = await copyHashing(absolutePath, tmp, limit, 0o444);
       const target = this.contentPath(got.sha256);
       const existing = lstatOrNull(target);
-      if (existing && !existing.isFile()) throw new PosError('VALIDATION', 'Le magasin des contenus contient autre chose qu’un fichier à cette empreinte : refusé.');
-      chmodSync(tmp, 0o444);
+      if (existing && (existing.isSymbolicLink() || !existing.isFile())) throw new PosError('VALIDATION', 'Le magasin des contenus contient autre chose qu’un fichier à cette empreinte : refusé.');
+      requireOurTemp(tmp, got);
       // Toujours remplacé par la copie vérifiée (revue MC48-K-6) ; sous Windows, un rangé en lecture seule ordinaire et à
       // lien unique est rendu inscriptible avant (le renommage y refuse sinon).
       if (existing && process.platform === 'win32' && existing.nlink === 1) chmodSync(target, 0o644);
-      renameSync(tmp, target);
+      fs.renameSync(tmp, target);
       tmp = null;
       return { sha256: got.sha256, size: got.size, fileName: displayName(name) };
     } catch (e) {
@@ -226,10 +271,11 @@ export class WorkspaceContentStore implements FilesPort {
     const parts = relativePath.split('/');
     if (parts.length < 2 || parts[0] !== 'files') throw new PosError('VALIDATION', 'Chemin attendu sous « files/ ».');
     for (const seg of parts.slice(1)) {
-      if (seg.length > 255 || !isSafeFileRefName(seg)) throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(seg)}.`);
+      if (seg.length > 255 || Buffer.byteLength(seg, 'utf8') > 255 || !isSafeFileRefName(seg)) throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(seg)}.`);
     }
+    if (isShortNameAlias(parts[1]!)) throw new PosError('VALIDATION', 'Nom court de Windows (forme 8.3, `~N`) refusé au premier niveau de files/.');
     if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw new PosError('VALIDATION', 'Chemin réservé au magasin des contenus de l’espace.');
-    if (this.stationDirs.has(parts[1]!.toLowerCase())) throw new PosError('VALIDATION', `Chemin dans un dossier propre au poste (${shown(parts[1]!)}) : refusé.`);
+    if (this.stationDirs.has(resolvedFilesSegment(parts[1]!))) throw new PosError('VALIDATION', `Chemin dans un dossier propre au poste (${shown(parts[1]!)}) : refusé.`);
     return parts.slice(1);
   }
 
@@ -251,6 +297,7 @@ export class WorkspaceContentStore implements FilesPort {
     let tmp: string | null = null;
     try {
       this.requireRoot(true);
+      requireTrustedAncestry(this.files);
       const filesReal = realpathSync(this.files);
       // Parents contrôlés un à un **avant** toute création (revue MC48-K-2) : vrai dossier existant, ou créé puis relu.
       let cur = this.files;
@@ -262,22 +309,21 @@ export class WorkspaceContentStore implements FilesPort {
       }
       // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées.
       tmp = this.tempPath();
-      const got = await copyHashing(source, tmp, r.size);
+      const got = await copyHashing(source, tmp, r.size, opts.readOnly ? 0o444 : 0o644);
       if (got.sha256 !== r.sha256 || got.size !== r.size) throw new PosError('VALIDATION', `Contenu altéré dans le magasin de l’espace (${shown(r.fileName)}) : rien n’est écrit.`);
-      chmodSync(tmp, opts.readOnly ? 0o444 : 0o644);
-      const ours = statSync(tmp);
       // Juste avant le renommage : parent toujours sous `files/` sans lien, cible toujours ordinaire (revue MC48-K-3).
       if (!this.parentIsExpected(filesReal, dirs)) throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien : refusé.');
       const now = lstatOrNull(target);
       if (now && (now.isSymbolicLink() || !now.isFile())) throw new PosError('VALIDATION', 'Un lien ou un dossier occupe déjà ce chemin : refusé.');
       // Aucun `chmod` de la cible (revue MC48-K-1) ; sous Windows seulement, cible ordinaire à lien unique.
       if (now && process.platform === 'win32' && now.nlink === 1) chmodSync(target, 0o644);
-      renameSync(tmp, target);
+      requireOurTemp(tmp, got);
+      fs.renameSync(tmp, target);
       tmp = null;
       // Après le renommage : si le parent est sorti de `files/` entre-temps, le fichier écrit (le nôtre) est retiré.
       if (!this.parentIsExpected(filesReal, dirs)) {
         const placed = lstatOrNull(target);
-        if (placed && placed.dev === ours.dev && placed.ino === ours.ino) unlinkSync(target);
+        if (placed && placed.dev === got.dev && placed.ino === got.ino) unlinkSync(target);
         throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien pendant l’écriture : fichier retiré, refusé.');
       }
     } catch (e) {
