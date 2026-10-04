@@ -213,7 +213,10 @@ const citationsCode = [
   ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', 'Bibliothèque générique de l’espace'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, 'Bibliothèque générique de l’espace'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans rattachement', null, 'Sans rattachement'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
@@ -223,10 +226,12 @@ function portee(texte, repere) {
   const fin = texte.slice(i).search(/;\s*\n|\n\}/);
   return fin < 0 ? texte.slice(i) : texte.slice(i, i + fin + 1);
 }
-for (const [chapitre, source, extrait, repere] of citationsCode) {
-  const dans = (fichier, rep) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(extrait));
-  if (!dans(join(guide, chapitre))) erreurs.push(`${chapitre} : citation du produit absente : « ${extrait} »`);
-  if (!dans(join(racine, source), repere)) {
+// Cinquième élément facultatif : texte cherché dans le chapitre quand l'extrait du code est plus précis (balise d'une
+// option, d'un champ : MC45-S-3), pour ne pas valider un libellé présent ailleurs dans le même fichier.
+for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
+  const dans = (fichier, rep, cherche) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(cherche));
+  if (!dans(join(guide, chapitre), null, texteGuide ?? extrait)) erreurs.push(`${chapitre} : citation du produit absente : « ${texteGuide ?? extrait} »`);
+  if (!dans(join(racine, source), repere, extrait)) {
     erreurs.push(`${source}${repere ? ` (${repere})` : ''} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
   }
 }
