@@ -250,15 +250,26 @@ describe('RW-K-1 (recette Windows) : sortie d’un poste dont le coffre est lisi
 
 /** Coffre en mémoire dont le secret du nœud peut devenir malformé (valeur qui n'a plus la forme d'un secret lié). */
 class MalformedNodeSecrets extends MemorySecretStore {
-  malformed = false;
+  malformed: string | null = null;
   override get(key: string): string | null {
     const v = super.get(key);
-    return this.malformed && key.startsWith('sync/node-') && v !== null ? 'pas un secret lié' : v;
+    return this.malformed !== null && key.startsWith('sync/node-') && v !== null ? this.malformed : v;
   }
 }
 
-describe('MC57-K-2 : secret du nœud malformé', () => {
-  it('sortie : dit « illisible », jamais « lié à une autre adresse » ; le nœud reste au point', async () => {
+describe('MC57-K-2, MC58-K-1 : secret du nœud malformé', () => {
+  // Valeur non JSON, et formes JSON qui ne sont pas celles d'un secret lié (`bindSecret` : `v` 1, `secret` et `origin`
+  // textes) : version inconnue, champ absent ou d'un autre type, JSON qui n'est pas un objet.
+  const FORMS = [
+    'pas un secret lié',
+    JSON.stringify({ v: 2, secret: 'x', origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ secret: 'x', origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ v: 1, origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ v: 1, secret: 'x' }),
+    JSON.stringify({ v: 1, secret: 'x', origin: 7 }),
+    'null',
+  ];
+  it.each(FORMS)('sortie avec le secret %s : dit « illisible », jamais « lié à une autre adresse » ; le nœud reste au point', async (form) => {
     const s = await setup();
     const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
     const vault = new MalformedNodeSecrets();
@@ -267,7 +278,7 @@ describe('MC57-K-2 : secret du nœud malformé', () => {
     await b.call('access.selectAccount', { accountId: s.camille.id });
     const node = (await b.call('sync.node')).node!;
     b.dispose();
-    vault.malformed = true;
+    vault.malformed = form;
     const b2 = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
     await b2.call('workspace.open', { directory: join(root, 'espaces', 'B') });
     await b2.call('access.selectAccount', { accountId: s.camille.id });
