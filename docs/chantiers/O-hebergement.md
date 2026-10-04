@@ -376,6 +376,18 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 00:29Z (`date -u`) sur `217ed52` + O (`2477aa1`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 678 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 01:20Z : **LIV-20261004-0120-O reçu** (MC44 : intégré dans `9db59ce`, levée). Fusion de `9db59ce`. Traités :
+  MC44-O-2 — **garde Windows choisie** (choix réversible, à revoir) : `hosting-certificat.test.ts` saute sous Windows
+  (`process.platform === 'win32'`, raison écrite dans le test : `sh`, `generer-certificat.sh` avec des chemins Windows
+  et `localhost` jamais essayés sous Windows ; même garde que `sync-epinglage.test.ts` de K) ; l'essai n'est donc pas
+  vérifié sous Windows (garde non exercée ici, Linux seulement) ; MC44-O-1 — §6 : la configuration enregistre
+  l'adresse, ce sont les échanges qui sont refusés (émission des jetons ; jonction, sans dossier créé ; déménagement,
+  adresse inchangée) ; MC44-O-3 (facultatif) — en-tête du §6 à l'assemblage `217ed52`, comme la puce. Commande et
+  journal : `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (01:19:58Z,
+  environnement redirigé) → « ✓ … message cité au §6, rien de changé 1139ms », 1 passed.
+  Vérifié à 01:30Z (`date -u`) sur `9db59ce` + O (`a5e1042`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 679 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
