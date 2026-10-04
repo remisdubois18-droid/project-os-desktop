@@ -395,6 +395,9 @@ Format du protocole `docs/coordination/README.md`.
   `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (02:22:16Z,
   environnement redirigé) → « ✓ … configuration acceptée (adresse enregistrée) ; émission d’un jeton, jonction et
   déménagement refusés avec le message cité au §6 893ms », 1 passed.
+  Vérifié à 02:32Z (`date -u`) sur `58c52f0` + O (`3815b75`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 681 réussis, 34 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
