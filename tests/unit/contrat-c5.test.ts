@@ -4,7 +4,7 @@
  * branché (K-21 : port délégué au magasin de l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
  * `stationEventKinds` de tous les modules (vide aujourd'hui, actif dès qu'un module déclare).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
@@ -497,6 +497,26 @@ describe('ModuleContext.files (K-21)', () => {
     await app.call('workspace.open', { directory: a });
     expect(existsSync(tmp)).toBe(false);
     expect(files.has(staged)).toBe(true);
+    await app.call('workspace.close', {});
+  });
+
+  it('un magasin refusé (fichier à la place de files/.contents) n’empêche pas l’ouverture ; le dépôt le refuse', async () => {
+    env = testEnv();
+    let files: ModuleContext['files'] | null = null;
+    const modules = BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => ((files ??= ctx.files), m.createHandlers!(ctx)) } : m));
+    const app = env.makeApp({ modules });
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    await app.call('workspace.close', {});
+    rmSync(join(a, 'files', '.contents'), { recursive: true, force: true });
+    mkdirSync(join(a, 'files'), { recursive: true });
+    writeFileSync(join(a, 'files', '.contents'), 'pas un dossier');
+    await app.call('workspace.open', { directory: a });
+    expect(app.currentInfo()?.directory).toBe(a);
+    const source = join(env.workspacesDir, 'plan.txt');
+    writeFileSync(source, 'contenu');
+    await expect(files!.stage(source)).rejects.toMatchObject({ code: expect.stringMatching(/^(VALIDATION|INTERNAL)$/) });
+    expect(readFileSync(join(a, 'files', '.contents'), 'utf8')).toBe('pas un dossier');
     await app.call('workspace.close', {});
   });
 });
