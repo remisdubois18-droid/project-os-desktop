@@ -102,8 +102,8 @@ describe('entrée empaquetée du point', () => {
 
     // Arrêt par le système (recette Windows RW-O-1). POSIX : SIGTERM, arrêt propre du point (K), code 0, verrou retiré.
     // Windows : pas de signaux POSIX, `kill` termine le processus (TerminateProcess) sans code de sortie ni crochet de
-    // sortie ; le fichier du verrou peut rester, mais il n'est plus tenu (processus disparu). Sur les deux systèmes :
-    // processus terminé, verrou non tenu, redémarrage possible à la même adresse.
+    // sortie ; le fichier du verrou reste (exigé ci-dessous, à vérifier sous Windows), mais il n'est plus tenu
+    // (processus disparu). Sur les deux systèmes : processus terminé, verrou non tenu, redémarrage à la même adresse.
     p.child.kill('SIGTERM');
     const code = await p.exit;
     const lockFile = join(data, 'point-admin.lock');
