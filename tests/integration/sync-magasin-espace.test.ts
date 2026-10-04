@@ -1000,7 +1000,19 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const via = new WorkspaceContentStore(join(env.root, 'par-lien'));
     expect(via.has(ref)).toBe(false);
     expect(() => via.pathOf(ref)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: 'Contenu absent du magasin de l’espace ("a.txt").' }));
-    expect((await via.stage(file)).sha256).toBe(ref.sha256);
+    const made: string[] = [];
+    const realMkdir = fs.mkdirSync.bind(fs);
+    const hook = vi.spyOn(fs, 'mkdirSync').mockImplementation(((path: fs.PathLike, opts?: fs.MakeDirectoryOptions) => {
+      made.push(String(path));
+      return realMkdir(path, opts);
+    }) as typeof fs.mkdirSync);
+    try {
+      expect((await via.stage(file)).sha256).toBe(ref.sha256);
+    } finally {
+      hook.mockRestore();
+    }
+    // Créés par le chemin réel de la marche, jamais par une nouvelle résolution du chemin donné.
+    expect(made).toEqual([join(fs.realpathSync.native(real), 'files'), join(fs.realpathSync.native(real), 'files', '.contents')]);
     expect(lstatSync(join(real, 'files', '.contents', ref.sha256)).isFile()).toBe(true);
     expect(statSync(join(real, 'files')).mode & 0o777).toBe(0o755);
     expect(statSync(join(real, 'files', '.contents')).mode & 0o777).toBe(0o700);
