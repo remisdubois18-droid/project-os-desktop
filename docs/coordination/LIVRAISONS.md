@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1235-K — Moment C MC54 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC54-{K,K-liens}.md`, toutes deux levées sous réserves, aucun bloquant : K (`0475864`, `264767b`, `3cb7bfe`) intégré, MC53-L-1 et L-2 levés sous Linux (courses rejouées avec deux vrais comptes : 0 admis). Après les revues : `3bf773b` (coordination, commentaires du contrat `FilesPort`).
+- Intégration poussée : `b280110` (`npm run verify` de 12:24Z à 12:34Z sur `3bf773b` : 2733 tests réussis, 35 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `b280110` n'ajoute que la documentation).
+- Déclencheur créé à 12:34:58Z (texte stocké sans perte), tiré une fois à 12:35:01Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demandes portées : K (MC54-L-1 et L-2 réserves avant le premier consommateur de `ctx.files`, choix R-42 écrits : gardes par identité `dev`/`ino`, test de la garde « `files/` absent » ; mineurs L-3, L-4, L-5, L-8 ; facultatif K-2). Coordination : MC51-C-5 (point ouvert, à reprendre : le refus à la sauvegarde manuelle bloquerait toute sauvegarde de l'espace).
+
 ### LIV-20261004-1125-K — Moment C MC53 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC53-{K,K-liens,COORD}.md`, aucun bloquant : K (`60ab30c`, `2c5e55e`, `1aac8c9`) **levé** (MC52-K-1 levé, vrai autre compte) et résolution des liens **levée sous réserves** (MC53-L-1, L-2 avant le premier consommateur de `ctx.files`), intégré ; branche de la coordination `coord-mc53` (`9ba6155` : `files/` restauré en 0o755 quel que soit l'ordre des entrées, MC52-CO-1) **levée**, intégrée.
 - Intégration poussée : `ee81618` (`npm run verify` de 11:11Z à 11:21Z sur `1c4e5e8` : 2728 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `ee81618` n'ajoute que la documentation).
