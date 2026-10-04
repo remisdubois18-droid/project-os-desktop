@@ -5531,3 +5531,163 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 ### 2026-10-04T00:17Z — LIV-20261004-0020-K reçu (lu à 00:17Z ; MC43 : `dbb065b` intégré dans `217ed52`, revue levée ; relance MC43-K-1, MC43-K-3, lecture groupée `sync.operationState { createdIds }` (MC43-M-1 (3), R-42) ; assemblage fusionné)
+
+### 2026-10-04T00:38Z — Compte rendu MC43 (LIV-20261004-0020-K) : lecture groupée `sync.operationState { createdIds }`, MC43-K-1, MC43-K-3 ; mutations 6/6
+
+**UC** : UC-42. Assemblage `217ed52` fusionné.
+
+**Fait** :
+- **MC43-M-1 (3)** (choix réversible de la coordination, R-42) : lecture groupée **additive**
+  `sync.operationState({ createdIds: string[] })` (1 à `OPERATION_STATE_BATCH_MAX` = 1000 identifiants ; doublons admis) :
+  **un seul parcours** de `sync_ops` (`json_each(created_ids)` joint à la liste, `ORDER BY local_seq DESC`, première
+  ligne par identifiant), réponse par identifiant dans le champ nouveau facultatif `byCreatedId` ; même règle que
+  `{ createdId }` (opération locale la plus récente qui l'a créé ; sinon `unknown` avec `id` égal à l'identifiant) ;
+  dernier refus relu par la même fonction (`refusalOf`, partagée avec `{ id }`). Mêmes règles de lecture : catalogue
+  `always`, description complétée (« un par un ou en liste »). **Choix de forme (R-42)** : le type de résultat de la
+  méthode reste `SyncOperationState` (champ `byCreatedId` ajouté, facultatif) pour ne casser aucun appelant typé (M lit
+  `.state` aujourd'hui) ; pour la lecture groupée, `id`, `state`, `refusal` de premier niveau sont sans objet (`''`,
+  `unknown`, `null`). Alternative, réversible : méthode distincte `sync.operationStates` — à la coordination si elle la
+  préfère.
+- **Mesure** (fichier d'essai temporaire, non commité ; espace réel, 23 000 opérations dans `sync_ops`, 300 identifiants
+  créés, 3 essais, 00:19:56Z → 00:20:04Z) : **un par un** (`{ createdId }` × 300) 908, 801, 901 ms ; **groupé**
+  (`{ createdIds }`, 1 appel) 14, 10, 10 ms ; réponses identiques.
+- **MC43-K-1** : déménagement vers un service HTTP qui n'est pas un point (`404`) et vers un port fermé : message exact
+  « La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé. » attendu,
+  adresse inchangée (`sync-epinglage`).
+- **MC43-K-3** : « Essayer la connexion » du poste configuré : fin du **texte** attendue (« … Rien n’a été envoyé (ni
+  jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau
+  l’adresse avec la nouvelle empreinte. »), plus seulement la constante.
+- MC43-K-2, K-4, K-5 : informations lues (MC43-K-2 facultatif non fait : autorité interne au déménagement).
+
+**Ligne proposée pour le journal de `docs/CONTRACTS.md`** (la coordination l'écrit) :
+| 2026-10-04 | `src/core/contracts/api/sync.ts` (K ; revue MC43-M-1 (3), choix R-42 de la coordination) | `sync.operationState` : troisième forme de paramètres `{ createdIds: string[] }` (1 à `OPERATION_STATE_BATCH_MAX` = 1000), champ facultatif `SyncOperationState.byCreatedId` (réponse par identifiant créé, même règle que `{ createdId }`) ; constante `OPERATION_STATE_BATCH_MAX` | Additif (forme et champ nouveaux, facultatifs ; `{ id }` et `{ createdId }` inchangés) ; catalogue inchangé (`always`, description complétée) ; protocole et migrations intacts |
+
+**Vérifié** :
+- `sync-source-rejeu` (4 tests) et `sync-epinglage` (5 tests) réussis (00:20Z, 00:22Z) ; `tests/unit/access.test.ts`
+  réussi (catalogue).
+- Mutations (`mut-mc43.py`, TMPDIR privé) : sur `2559e94` (00:20:49Z → 00:21:48Z) **5/6** (ordre « plus récente » de la
+  lecture groupée non tenu) → test ajouté (`78fd1de`) ; rejouées sur `78fd1de` (00:22:06Z → 00:22:58Z) : **6/6
+  détectées** (dont K43-M2, K43-M8, K43-M7 de la revue).
+- `check-overlaps --chantier K` (00:23:11Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `78fd1de`, environnement redirigé : premier passage (00:23:25Z → 00:27:32Z) **sortie 1** :
+  un seul échec, hors K, `tests/unit/xlsx-lignes-bornees.test.ts` (borne de durée « 1 536,9 ms < 1 500 ms » sous la
+  charge du passage complet ; fichier non touché par K) ; rejoué seul (00:27:45Z → 00:27:52Z) : 9 réussis ; second
+  passage complet (00:27:55Z → 00:37:53Z) : **exit 0** ; vitest 251 fichiers réussis, 1 ignoré ; 2677 tests réussis,
+  34 ignorés ; Playwright 97 réussis, 1 ignoré. Information pour la coordination : borne de durée sensible à la charge.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/backend/modules/sync/{service,index}.ts`,
+`src/core/access/catalog.ts`, `tests/integration/sync-{source-rejeu,epinglage}.test.ts`, cette fiche.
+
+Script des mutations MC43 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC43 (« ne répond pas comme un point », fin du message d'empreinte, lecture groupée). Usage :
+TMPDIR=<dossier privé> python3 mut-mc43.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+MUTS = [
+  ('MC43-K-1 (K43-M2) toute erreur codée lue comme certificat', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;",
+   "      if (e instanceof TransportError && e.code) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;", [T_EP]),
+  ('MC43-K-1 (K43-M8) message « ne répond pas » remplacé', SVC,
+   "'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.'",
+   "'Adresse sans point : rien n’est changé.'", [T_EP]),
+  ('MC43-K-3 (K43-M7) fin du message tronquée', SVC,
+   "puis configurez de nouveau l’adresse avec la nouvelle empreinte.';", "puis configurez de nouveau l’adresse.';", [T_EP]),
+  ('MC43-M-1 (3) groupé : opération la plus ancienne', SVC,
+   "        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,",
+   "        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq ASC`,", [T_SR]),
+  ('MC43-M-1 (3) groupé : refus non relu', SVC,
+   "byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };",
+   "byCreatedId[r.created] = { id: r.id, state: r.state, refusal: null };", [T_SR]),
+  ('MC43-M-1 (3) groupé : inconnus omis', SVC,
+   "    for (const c of createdIds) if (!(c in byCreatedId)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };\n", '', [T_SR]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
