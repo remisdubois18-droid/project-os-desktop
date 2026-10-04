@@ -140,6 +140,8 @@ const UNSAFE_FILE_NAME = /[<>:"/\\|?*\u0000-\u001f\u007f\u200b-\u200f\u061c\u202
  * coordination, revue MC49-C-11).
  */
 const INVISIBLE_IN_NAME = /[\u0000-\u001f\u007f\u061c\u2028\u2029\u202a-\u202e]|\p{Default_Ignorable_Code_Point}/u;
+/** Moitié isolée d'une paire UTF-16 : seule, elle n'est pas un caractère (revue MC50-CO-1). */
+const LONE_SURROGATE = /^[\uD800-\uDFFF]$/;
 /** Sélecteur de variante (propriété Unicode `Variation_Selector` : U+180B à U+180D, U+180F, U+FE00 à U+FE0F, U+E0100 à U+E01EF). */
 const VARIATION_SELECTOR = /^\p{Variation_Selector}$/u;
 /** Caractère qu'un sélecteur de variante peut suivre : pictogramme (emoji), idéogramme ou lettre mongole (revue MC49-C-3). */
@@ -148,9 +150,10 @@ const VARIATION_BASE = /^(?:\p{Extended_Pictographic}|\p{Ideographic}|(?=\p{L})\
 /**
  * `name` sans ses caractères invisibles (`INVISIBLE_IN_NAME`) : un sélecteur de variante n'est gardé que juste après un
  * pictogramme, un idéogramme ou une lettre mongole, et un seul à la fois (`❤\uFE0F` garde le sien ; `facture\uFE0F` et
- * `\uFE0Ffacture` le perdent ; revue MC49-C-3). Seule source de cette règle (revue MC49-C-2) : `isSafeFileRefName`
- * l'applique, et le magasin des contenus de K l'emploie pour rendre un nom affiché conforme avant `portableFileName`.
- * Les caractères visibles interdits sous Windows (`<>:"/\\|?*`) ne sont pas retirés ici.
+ * `\uFE0Ffacture` le perdent ; revue MC49-C-3). Les moitiés isolées de paires UTF-16 sont retirées (revue MC50-CO-1).
+ * Seule source de cette règle (revue MC49-C-2) : `isSafeFileRefName` l'applique, et le magasin des contenus de K doit
+ * l'employer pour rendre un nom affiché conforme avant `portableFileName` (relance MC50, revue MC50-CO-3). Les
+ * caractères visibles interdits sous Windows (`<>:"/\\|?*`) ne sont pas retirés ici.
  */
 export function withoutInvisibleChars(name: string): string {
   let out = '';
@@ -161,7 +164,7 @@ export function withoutInvisibleChars(name: string): string {
       previous = undefined;
       continue;
     }
-    if (INVISIBLE_IN_NAME.test(c)) continue;
+    if (INVISIBLE_IN_NAME.test(c) || LONE_SURROGATE.test(c)) continue;
     out += c;
     previous = c;
   }
@@ -171,7 +174,8 @@ export function withoutInvisibleChars(name: string): string {
 /**
  * Vrai si `name` est un nom affiché acceptable pour une référence venue d'un autre poste : sans espace de bord, sans
  * caractère de `UNSAFE_FILE_NAME`, sans caractère invisible (`withoutInvisibleChars` le rend inchangé : aucun point de
- * code ignorable, sélecteur de variante seulement juste après un pictogramme, un idéogramme ou une lettre mongole), et
+ * code ignorable, sélecteur de variante seulement juste après un pictogramme, un idéogramme ou une lettre mongole, aucune
+ * moitié isolée de paire UTF-16), et
  * portable sous Windows, macOS et Linux (`isPortableSegment` de `src/core/domain/archive-paths.ts` : ni `.`, ni `..`,
  * ni point ou espace final, ni nom réservé de Windows comme `CON` ou `nul.txt`). Même ainsi, `fileName` n'est
  * **jamais** un segment de chemin (`FilesPort.materialize`). Règle figée avant le branchement de `ModuleContext.files`
