@@ -187,6 +187,37 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     }
   });
 
+  it('MC50-C-1, C-2, MC49-C-5 : dossiers propres au poste retirés de la copie par comparaison étroite ; nom court refusé à la déclaration', async () => {
+    const o = await origin();
+    const archive = join(env.root, 'etat-initial.zip');
+    await o.a.call('backup.create', { destination: archive });
+    const copy = join(env.root, 'copie');
+    await o.a.call('backup.restore', { path: archive, directory: copy });
+    const { mkdirSync, readdirSync, writeFileSync } = await import('node:fs');
+    const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
+    // MC50-C-1 : retrait étroit (NFC puis casse) : `Recordings`, `recordingſ`, `recordıngs` retirés ; les dossiers que
+    // l'utilisateur a pu créer et qu'aucun système de fichiers ne confond avec `recordings` restent.
+    const removedNames = ['Recordings', 'recordingſ', 'recordıngs'];
+    const kept = ['ｒｅｃｏｒｄｉｎｇｓ', 'ℝecordings', 'rec\u00adordings', 'recordings\ufe0f', ' recordings', 'gardé'];
+    for (const name of [...removedNames, ...kept]) {
+      mkdirSync(join(copy, 'files', name), { recursive: true });
+      writeFileSync(join(copy, 'files', name, 'x.txt'), 'x');
+    }
+    const removed = removeStationData(copy, [...BACKEND_MODULES, temoin(['recordings'])]);
+    expect(removed.fileDirs.sort()).toEqual([...removedNames].sort());
+    expect(readdirSync(join(copy, 'files')).filter((n) => n !== '.contents').sort()).toEqual([...kept].sort());
+    // MC50-C-2 : déclaration non ASCII : même comparaison étroite.
+    const copy2 = join(env.root, 'copie-2');
+    await o.a.call('backup.restore', { path: archive, directory: copy2 });
+    for (const name of ['Enregistrés', 'ENREGISTRÉS', 'Enregistre\u0301s', 'enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ']) {
+      mkdirSync(join(copy2, 'files', name), { recursive: true });
+    }
+    const removed2 = removeStationData(copy2, [...BACKEND_MODULES, temoin(['enregistrés'])]);
+    expect(removed2.fileDirs.sort()).toEqual(['ENREGISTRÉS', 'Enregistre\u0301s', 'Enregistrés'].sort());
+    expect(readdirSync(join(copy2, 'files')).filter((n) => n !== '.contents').sort()).toEqual(['enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ'].sort());
+    expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom court de Windows \(forme 8\.3, `~N`\) refusé au premier niveau de files\//);
+  });
+
   it('aucune ligne de ces genres : aucune plage écrite', async () => {
     const o = await origin();
     const p = await point(o.a);
