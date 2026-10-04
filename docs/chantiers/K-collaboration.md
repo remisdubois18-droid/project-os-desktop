@@ -5529,3 +5529,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-04T00:17Z — LIV-20261004-0020-K reçu (lu à 00:17Z ; MC43 : `dbb065b` intégré dans `217ed52`, revue levée ; relance MC43-K-1, MC43-K-3, lecture groupée `sync.operationState { createdIds }` (MC43-M-1 (3), R-42) ; assemblage fusionné)
