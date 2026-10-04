@@ -388,6 +388,13 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 01:30Z (`date -u`) sur `9db59ce` + O (`a5e1042`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 679 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 02:22Z : **LIV-20261004-0225-O reçu** (MC45 : intégré dans `58c52f0`, levée). Fusion de `58c52f0`. Traité :
+  MC45-O-1 (en-tête et titre de `hosting-certificat.test.ts` alignés sur le §6 : configuration acceptée, adresse
+  enregistrée ; émission d'un jeton, jonction et déménagement refusés avec le message cité). MC45-O-2, MC45-O-3 :
+  information (§3 de `RECETTE_WINDOWS_AGENT.md` : 1 essai d'O ignoré attendu sous Windows). Commande et journal :
+  `npx vitest run --no-cache --reporter=verbose tests/integration/hosting-certificat.test.ts` (02:22:16Z,
+  environnement redirigé) → « ✓ … configuration acceptée (adresse enregistrée) ; émission d’un jeton, jonction et
+  déménagement refusés avec le message cité au §6 893ms », 1 passed.
 
 ## Compte rendu (mission de la vague 7)
 
