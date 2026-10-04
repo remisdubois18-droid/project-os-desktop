@@ -126,7 +126,10 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    d'export. **Limite** : sans cette option, l'extension n'est pas imposée. Nom complété déjà existant : `CONFLICT`
    (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
    corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
-6. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
+6. **Droits sous Windows (MC55-R-3, limite)** : seul l'attribut lecture seule est garanti (fichier protégé jamais
+   remplacé) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
+   caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows.
+7. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
 
 ## K-15 — décision d'une proposition prise au point, enregistrée par le noyau (écrite, révision 3)
@@ -386,7 +389,7 @@ dans son fichier. Choix réversibles, à revoir.
 - Historique des réponses : LIV-20261001-1330-R, option (b).
 
 ### R-11 — Banc `portfolio-perf.test.ts` de F : mesures du cache (RW-R-2)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-04T13:31Z
@@ -400,8 +403,9 @@ dans son fichier. Choix réversibles, à revoir.
   `portfolio-perf.test.ts` (même mesure séparée) ; (c) F le modifie.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20261004-1425-R (choix R-42 de la coordination) : la mesure séparée reste dans
+  `portfolio-bench.test.ts` ; le banc de F (chantier clos) n'est pas modifié.
+- Historique des réponses : LIV-20261004-1425-R, option (a).
 
 ## Journal
 
@@ -822,3 +826,17 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   Mesure Windows : non faite (propriétaire). Optimisation : non faite ce tour (non demandée ; à décider).
 - 2026-10-04T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2733 passed | 36 skipped (2769) ; e2e 97 passed (5.8m) ; chevauchements statiques : aucun). Mesure RW-R-2 : `PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2"`, sortie 0 (13:33Z à 13:35Z).
 - 2026-10-04T13:46Z — **check-overlaps après poussée** sur la tête distante `cf0a0b17` (fusion de la coordination `1ad93e86`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T14:23Z — **LIV-20261004-1425-R reçu** (moment C MC55 : intégré, levée sous réserves) ; assemblage `8008ee9` fusionné ; R-11 répondue (a).
+- 2026-10-04T14:25Z — **MC55-R-1** : la commande de mesure consignée à 13:46Z n'affichait pas les tableaux sous
+  Vitest 5 ; commande exacte (vérifiée ici, tableaux affichés) : `PORTFOLIO_BENCH=1
+  PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2"
+  --disableConsoleIntercept --silent=false` (les mesures de 13:33Z à 13:35Z ont été faites avec `--silent=false
+  --reporter=verbose`) ; sous PowerShell : `$env:PORTFOLIO_BENCH="1"; $env:PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500";
+  npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false` ;
+  en-tête du banc corrigé (et `-t` pour ne générer qu'un jeu par taille, MC55-R-5). **MC55-R-3** : limite écrite (note
+  d'usage, point 6, et en-tête de `export-target.ts`). **MC55-R-2** (facultatif, fait) : garde non temporelle dans la
+  mesure « après modification » de `overview` (la synthèse rendue montre la dernière écriture) ; mutation (synthèse
+  jamais invalidée dans le service) **détectée**. **MC55-R-6** (facultatif, fait) : le test « fichier protégé » vérifie
+  que la protection reste posée après le refus. MC55-R-4 (bascule au-dessus de 200 ms dépendante du poste ; `workload`
+  semaine près du seuil dès 12 000 objets : un ordre de grandeur) : noté.
+- 2026-10-04T14:35Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2738 passed | 36 skipped (2774) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
