@@ -426,6 +426,19 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 13:45Z (`date -u`) sur `83e6c36` + O (`c3bfa50`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 733 réussis, 35 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 14:25Z : **LIV-20261004-1425-O reçu** (MC55 : intégré dans `8008ee9`, levée). Fusion de `8008ee9`. Traités
+  (commit `41005a4`, 14:25:30Z ; cette entrée suit dans un second commit, oubliée du premier par une erreur de script) :
+  MC55-O-1 — l'entrée du 13:33Z surestimait l'essai : sous Linux, après SIGTERM, le verrou est retiré par l'arrêt
+  propre, le cas « verrou laissé, non tenu » n'était pas parcouru. Ajouté dans « lancé seul », sous POSIX : arrêt brutal
+  `SIGKILL` du point redémarré → code `null`, signal `SIGKILL`, fichier du verrou présent, `heldPointLock` nul,
+  redémarrage au même port (`/v1/health`). Mutation M5 (`alive()` toujours vrai) → **détectée** (l. 131, « expected
+  { pid: … } to be null »). MC55-O-6 — assertion toujours vraie retirée ; sous `win32`, le fichier du verrou laissé est
+  désormais exigé (à vérifier sous Windows). MC55-O-3 — §4.2 : arrêt du service Windows par Ctrl+C (SIGINT émulé par
+  Node, écouté par le point ; non vérifié), code d'un arrêt forcé nuancé. MC55-O-4 — point 11 de « À regarder en
+  recette Windows » complété (suite de l'essai `build-point` jamais exécutée sous Windows ; 5 réussis et 1 ignoré
+  sans `openssl`). MC55-O-5 — §9 : arrêt et redémarrage depuis l'écran constatés par la recette Windows, arrêt propre
+  non distingué. MC55-O-2 : information. Commande et journal : `npx vitest run --no-cache --reporter=verbose
+  tests/integration/point-package.test.ts` (14:24:04Z, environnement redirigé) → 6 réussis (« lancé seul … 5291ms »).
 
 ## Compte rendu (mission de la vague 7)
 
