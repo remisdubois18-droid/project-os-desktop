@@ -30,6 +30,9 @@
  *   notre fichier retiré (observé sous Linux). Sous Windows : contrôles de propriété absents,
  *   limite écrite seulement. Les sauvegardes et l'état initial refusent les liens : rien de tel n'arrive d'un autre
  *   poste.
+ * - **Faux positifs écrits (revue MC51-K-7)** : un espace sur un disque NTFS monté sous Linux sans gestion des droits
+ *   (ntfs-3g sans l'option `permissions`) ou sur `/mnt/c` de WSL (drvfs sans métadonnées) voit tous ses dossiers en 777 :
+ *   toutes les écritures du magasin y sont refusées (« inscriptible par tous les comptes ») ; l'ouverture reste possible.
  * - fichiers temporaires d'un arrêt brutal : retirés par `cleanTemporaries()`, appelée explicitement à l'ouverture
  *   (jamais par le constructeur, qui ne touche pas au disque : revue MC48-K-7) ; seuls les noms `.pos-tmp-…` du magasin
  *   sont visés, jamais un contenu.
@@ -55,8 +58,8 @@ export const OUTPUT_READONLY_MODE = 0o444;
 /** Caractères échappés dans un message (revues MC49-K-7, MC50-K-5) : contrôle, sens d'écriture, ignorables. */
 const ESCAPED_IN_MESSAGE = /[\p{Cc}\p{Default_Ignorable_Code_Point}\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu;
 /** Lecture d'une source sans blocage (une FIFO n'attend pas d'écrivain) ni suivi de lien, quand le système l'offre. */
-const READ_NONBLOCK = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
-const READ_NOFOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+const READ_NONBLOCK = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0);
+const READ_NOFOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0);
 
 function validRef(ref: FileRef): FileRef {
   const r = fileRefSchema.safeParse(ref);
@@ -192,21 +195,39 @@ function requireTrustedDir(path: string): void {
 }
 
 /**
- * Le dossier `dir` et tous ses parents, **par le chemin donné** (un lien n'est suivi que s'il se trouve dans un dossier
- * sûr) **et par le chemin réel** (`realpath`) : jamais de refus parce qu'un parent est un lien (macOS `/var`, `/tmp`,
- * Fedora Atomic `/home`, revue MC50-K-2).
+ * Le dossier `dir` et tous ses parents, **par le chemin donné** et **par le chemin réel** (`realpath`) : jamais de refus
+ * parce qu'un parent est un lien (macOS `/var`, `/tmp`, Fedora Atomic `/home`, revue MC50-K-2) ; mais un **lien** du
+ * chemin donné doit appartenir à l'utilisateur ou à l'administrateur (revue MC51-K-1, choix R-42 de la coordination) :
+ * un lien posé par un autre compte dans un dossier collant (`/tmp`) pourrait être rebasculé à tout moment. Les liens
+ * système de macOS et de Fedora Atomic appartiennent à l'administrateur. `dir` peut ne pas exister encore : seul son plus
+ * proche parent existant est alors contrôlé.
  */
 function requireTrustedAncestry(dir: string): void {
   if (process.platform === 'win32' || typeof process.getuid !== 'function') return;
-  const chains = new Set<string>();
-  for (const start of [resolve(dir), realpathSync(dir)]) {
-    let cur = start;
-    for (;;) {
-      chains.add(cur);
-      const up = dirname(cur);
-      if (up === cur) break;
-      cur = up;
-    }
+  const uid = process.getuid();
+  let existing = resolve(dir);
+  while (!lstatOrNull(existing)) {
+    const up = dirname(existing);
+    if (up === existing) return;
+    existing = up;
+  }
+  const lexical: string[] = [];
+  for (let cur = existing; ; ) {
+    lexical.push(cur);
+    const up = dirname(cur);
+    if (up === cur) break;
+    cur = up;
+  }
+  for (const p of lexical) {
+    const l = lstatSync(p);
+    if (l.isSymbolicLink() && l.uid !== uid && l.uid !== 0) throw new PosError('VALIDATION', `Lien ${shownPath(p)} d’un autre compte dans le chemin de l’espace : écriture refusée (un autre compte pourrait la détourner).`);
+  }
+  const chains = new Set<string>(lexical);
+  for (let cur = realpathSync(existing); ; ) {
+    chains.add(cur);
+    const up = dirname(cur);
+    if (up === cur) break;
+    cur = up;
   }
   for (const d of chains) requireTrustedDir(d);
 }
@@ -296,7 +317,9 @@ export class WorkspaceContentStore implements FilesPort {
     let src: number;
     try {
       src = openSync(absolutePath, READ_NONBLOCK);
-    } catch {
+    } catch (e) {
+      // Socket (`ENXIO`) : pas un fichier (revue MC51-K-8).
+      if ((e as { code?: string }).code === 'ENXIO') throw new PosError('VALIDATION', `${shown(name)} n’est pas un fichier.`);
       throw new PosError('NOT_FOUND', `Fichier introuvable : ${shown(name)}.`);
     }
     let tmp: string | null = null;
@@ -304,20 +327,29 @@ export class WorkspaceContentStore implements FilesPort {
       const st = fstatSync(src);
       if (!st.isFile()) throw new PosError('VALIDATION', `${shown(name)} n’est pas un fichier.`);
       if (limit !== null && st.size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (${st.size} octets, ${limit} au plus) : rien n’est copié.`);
+      // Dossiers sûrs contrôlés **avant** toute création (revue MC51-K-4), puis de nouveau une fois créés.
+      requireTrustedAncestry(this.root);
       this.requireRoot(true);
       requireTrustedAncestry(this.root);
+      const rootReal = realpathSync(this.root);
       tmp = this.tempPath();
       const got = await copyHashing(src, tmp, limit, STORED_MODE);
       const target = this.contentPath(got.sha256);
       const existing = lstatOrNull(target);
       // Un lien rangé à l'empreinte est **remplacé** par le renommage (jamais sa cible, revue MC50-K-3) ; un dossier refuse.
       if (existing && !existing.isSymbolicLink() && !existing.isFile()) throw new PosError('VALIDATION', 'Le magasin des contenus contient un dossier à cette empreinte : refusé.');
+      // Magasin resté le même dossier jusqu'au renommage (revue MC51-K-6), comme `materialize` pour son parent.
+      if (!this.rootIsExpected(rootReal)) throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : refusé.');
       requireOurTemp(tmp, got);
       // Toujours remplacé par la copie vérifiée (revue MC48-K-6) ; sous Windows, un rangé en lecture seule ordinaire et à
       // lien unique est rendu inscriptible avant (le renommage y refuse sinon).
       if (existing && process.platform === 'win32' && existing.isFile() && existing.nlink === 1) chmodSync(target, 0o644);
       fs.renameSync(tmp, target);
       tmp = null;
+      if (!this.rootIsExpected(rootReal)) {
+        if (isOurs(lstatBig(target), got)) unlinkSync(target);
+        throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.');
+      }
       requireOurPlaced(target, got);
       return { sha256: got.sha256, size: got.size, fileName: displayName(name) };
     } catch (e) {
@@ -338,6 +370,8 @@ export class WorkspaceContentStore implements FilesPort {
     const r = validRef(ref);
     const path = this.contentPath(r.sha256);
     this.requireRoot(false);
+    // Lectures soumises au même contrôle des dossiers sûrs que les écritures (revue MC51-K-2).
+    requireTrustedAncestry(this.root);
     return this.present(path, r.size);
   }
 
@@ -345,6 +379,7 @@ export class WorkspaceContentStore implements FilesPort {
     const r = validRef(ref);
     const path = this.contentPath(r.sha256);
     this.requireRoot(false);
+    requireTrustedAncestry(this.root);
     if (!this.present(path, r.size)) throw new PosError('NOT_FOUND', `Contenu absent du magasin de l’espace (${shown(r.fileName)}).`);
     return path;
   }
@@ -365,6 +400,16 @@ export class WorkspaceContentStore implements FilesPort {
     return parts.slice(1);
   }
 
+  /** Le magasin est toujours le même vrai dossier (même chemin réel, aucun lien). */
+  private rootIsExpected(rootReal: string): boolean {
+    try {
+      const l = lstatSync(this.root);
+      return !l.isSymbolicLink() && l.isDirectory() && realpathSync(this.root) === rootReal;
+    } catch {
+      return false;
+    }
+  }
+
   /** Chemin réel attendu du dossier parent : celui de `files/`, puis les segments, sans lien (comparaison exacte). */
   private parentIsExpected(filesReal: string, dirs: readonly string[]): boolean {
     try {
@@ -383,8 +428,10 @@ export class WorkspaceContentStore implements FilesPort {
     let tmp: string | null = null;
     let src: number | null = null;
     try {
+      // Magasin et `files/` : dossiers sûrs, eux et leurs parents (revue MC50-K-1), contrôlés avant toute création
+      // (revue MC51-K-4) puis de nouveau.
+      requireTrustedAncestry(this.root);
       this.requireRoot(true);
-      // Magasin et `files/` : dossiers sûrs, eux et leurs parents (revue MC50-K-1).
       requireTrustedAncestry(this.root);
       const filesReal = realpathSync(this.files);
       // Parents contrôlés un à un **avant** toute création (revue MC48-K-2) : vrai dossier, **sûr** (MC50-K-1), existant
