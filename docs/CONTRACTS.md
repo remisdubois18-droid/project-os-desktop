@@ -540,10 +540,13 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
 10. **`ModuleContext.files` branché** (K-21, coordination) : `src/backend/app/backend-app.ts` remet à chaque module le
     même port délégué ; chaque appel agit sur le magasin de l'espace ouvert au moment de l'appel
     (`WorkspaceContentStore` de K, une instance par session rattachée, oubliée au détachement) ; `WORKSPACE_NOT_OPEN`
-    sans espace ouvert, y compris dans `onSessionOpen`, appelé avant le rattachement. Les temporaires d'un arrêt brutal
+    sans espace ouvert, y compris dans `onSessionOpen`, appelé avant le rattachement : un module n'y appelle donc jamais
+    `ctx.files` (l'erreur ferait échouer toute l'ouverture, revue MC50-BR-4). Les temporaires d'un arrêt brutal
     (`.pos-tmp-…`) sont retirés à chaque ouverture (`cleanTemporaries()`), jamais par le constructeur ; un magasin
-    refusé (lien, fichier) n'empêche pas l'ouverture, chacune de ses opérations le refuse. Le champ est obligatoire dans
-    le type. Vérifié par `tests/unit/contrat-c5.test.ts` (port unique, deux espaces, fermeture, temporaire retiré).
+    refusé (lien, fichier) n'empêche pas l'ouverture, et `stage` comme `materialize` le refusent (`has` et `pathOf` le
+    refuseront aussi, relance de K, revue MC50-BR-1). Le champ est obligatoire dans le type ; seul `backend-app.ts`
+    construit le magasin (`scripts/check-boundaries.mjs`, revue MC48-K-13). Vérifié par `tests/unit/contrat-c5.test.ts`
+    (port unique, deux espaces, fermeture, temporaire retiré, magasin refusé sans échec de l'ouverture).
 11. **Accès** (K14-16) : sans précision de K, les 16 méthodes `recordingShares.*` relèvent de la règle par défaut
     (portée espace, écriture, permission explicite ; jamais par nature ni par un autre groupe ; vérifié). Sans
     gestionnaire, le dispatcher répondait `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel
