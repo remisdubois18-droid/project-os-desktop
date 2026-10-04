@@ -379,7 +379,9 @@ export interface FilesPort {
   /**
    * Copie le fichier `absolutePath` (lu sur ce poste) dans le magasin de l'espace et rend sa référence (`fileName` : nom
    * du fichier lu). Sans effet si le contenu y est déjà. `VALIDATION` au-delà de `maxBytes` (rien n'est copié) ;
-   * `NOT_FOUND` si le fichier est absent. Le dépôt n'est **pas** une opération : il précède l'appel capturable qui
+   * `NOT_FOUND` si le fichier est absent, mais aussi si le dossier de l'espace est introuvable (déplacé, retiré, lien
+   * sans cible) ou si le magasin disparaît pendant le dépôt : le message les distingue, rien n'est écrit (revues
+   * MC52-K-3, MC54-K-5, MC54-L-9). Le dépôt n'est **pas** une opération : il précède l'appel capturable qui
    * porte la référence, jamais le chemin. Parcours (K14L-12) : **deux appels de premier niveau** (dépôt non capté, puis
    * appel capturable qui porte la référence) ou, dans un même gestionnaire, appel capturable lancé par
    * `session.outsideOperation(() => ctx.app.call(…))` ; jamais par un simple appel imbriqué, qui appartiendrait à
@@ -387,8 +389,9 @@ export interface FilesPort {
    */
   stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
   /**
-   * Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille). `VALIDATION` si le magasin
-   * est refusé (`files/` ou `files/.contents` lien ou fichier) ; `WORKSPACE_NOT_OPEN` sans espace ouvert (revue
+   * Vrai si le contenu de `ref` est présent dans le magasin de ce poste (empreinte et taille) ; faux si le dossier de
+   * l'espace, `files/` ou le magasin est absent, sans rien lire par le chemin donné (revue MC53-L-1). `VALIDATION` si le
+   * magasin est refusé (`files/` ou `files/.contents` lien ou fichier) ; `WORKSPACE_NOT_OPEN` sans espace ouvert (revue
    * MC51-BR-3).
    */
   has(ref: FileRef): boolean;
@@ -402,7 +405,8 @@ export interface FilesPort {
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;
   /**
-   * Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent ;
+   * Chemin absolu du contenu dans le magasin, **en lecture seule** (jamais modifié ni déplacé) ; `NOT_FOUND` si absent,
+   * y compris quand le dossier de l'espace ou le magasin manque (revue MC53-L-1) ;
    * `VALIDATION` si le magasin est refusé, comme `has` (revue MC51-BR-3).
    */
   pathOf(ref: FileRef): string;
