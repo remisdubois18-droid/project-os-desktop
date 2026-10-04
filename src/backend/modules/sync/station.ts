@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isStationEvent } from '../../../core/sync';
 import { SqliteDb } from '../../db/sqlite';
-import { isReservedFilesEntry, workspacePaths } from '../../workspace/layout';
+import { isReservedFilesEntry, isShortNameAlias, resolvedFilesSegment, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
 
@@ -29,6 +29,7 @@ export function stationDataOf(modules: readonly BackendModule[]): { tables: stri
   for (const m of modules) {
     for (const t of m.replication?.stationTables ?? []) tables.add(t);
     for (const d of m.replication?.stationFileDirs ?? []) {
+      if (isShortNameAlias(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » : nom court de Windows (forme 8.3, \`~N\`) refusé au premier niveau de files/ (module ${m.id}).`);
       if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’espace (module ${m.id}).`);
       fileDirs.add(d);
     }
@@ -131,12 +132,13 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   } finally {
     db.close();
   }
-  // Noms de premier niveau comparés sans la casse (revue LK4-4) : un dossier renommé sur un poste Windows ou macOS
-  // (`Recordings`) est le même dossier. Reprises en cas de fichier verrouillé (antivirus, LK4-1).
-  const wanted = new Set(fileDirs.map((d) => d.toLowerCase()));
+  // Noms de premier niveau comparés après résolution des alias (revues LK4-4 et MC49-C-1 : casse, NFKC, ignorables, flux,
+  // points et espaces finaux, `resolvedFilesSegment`) : un dossier renommé sur un poste Windows ou macOS (`Recordings`)
+  // ou écrit sous un alias est le même dossier. Reprises en cas de fichier verrouillé (antivirus, LK4-1).
+  const wanted = new Set(fileDirs.map((d) => resolvedFilesSegment(d)));
   const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
   for (const name of present) {
-    if (!wanted.has(name.toLowerCase())) continue;
+    if (!wanted.has(resolvedFilesSegment(name))) continue;
     rmWithRetry(join(paths.files, name));
     out.fileDirs.push(name);
   }
