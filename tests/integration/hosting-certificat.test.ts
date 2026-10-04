@@ -16,6 +16,13 @@ import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const hasOpenssl = spawnSync('openssl', ['version']).status === 0;
+/**
+ * Sauté sous Windows (revue MC44-O-2 ; choix réversible, à revoir) : l'essai dépend de `sh` et de
+ * `generer-certificat.sh` avec des chemins Windows, et de la résolution de `localhost`, rien de cela n'a été essayé
+ * sous Windows ; l'option B de la recette Windows s'arrête à la première erreur. Même garde que le test de K
+ * (`sync-epinglage.test.ts`).
+ */
+const runnable = hasOpenssl && process.platform !== 'win32';
 let build: string;
 let env: TestEnv | null = null;
 
@@ -54,7 +61,7 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 }
 
 describe('point HTTPS à certificat autosigné joint sans empreinte (§6)', () => {
-  it.skipIf(!hasOpenssl)('configuration, émission des jetons, jonction et déménagement : message cité au §6, rien de changé', async () => {
+  it.skipIf(!runnable)('configuration, émission des jetons, jonction et déménagement : message cité au §6, rien de changé', async () => {
     env = testEnv();
     const root = env.root;
     const message = quotedMessage();
