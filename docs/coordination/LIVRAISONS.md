@@ -1332,6 +1332,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-2355-K — Étude de conception R-48 (journal réduit, R-42)
+- Origine : décision du propriétaire R-48 du 2026-10-04 (`reponses/REP-20261004-2330-R-48.md`) : réunions vues par les lecteurs du projet et les invités ; copie de tout le contenu sur chaque poste refusée (option b, réplication partielle par projet).
+- Demande portée : étude « ADR-K9 » dans la fiche de K (modèle de réplication partielle, réunions synchronisées vers lecteurs et invités, participant relié à un compte, effets sur l'existant, lots, chiffrage, questions au propriétaire, reprise du module des réunions du chantier C clos). Documentation seule : aucun code ni migration avant l'accord du propriétaire sur l'étude, après relecture indépendante.
+- Déclencheur créé à 23:51:26Z (texte stocké sans perte), tiré une fois à 23:51:28Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
 ### LIV-20261004-2105-R — Moment C MC62 (journal réduit, R-42)
 - Revue : `revues/2026-10-04-moment-C-MC62-R.md`, **levée**, aucun bloquant ni réserve : R (fiche `c3c8e1d`, avec `71f4bf0`), MC61-R-1 fait, documentation seule. Aucun autre chantier n'a poussé depuis MC61.
 - Intégration poussée : `4080bc8` (`npm run verify` de 20:53Z à 21:03Z sur `a7ed3fc` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `4080bc8` n'ajoute que la documentation).
