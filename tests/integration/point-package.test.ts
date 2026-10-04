@@ -106,18 +106,31 @@ describe('entrée empaquetée du point', () => {
     // processus terminé, verrou non tenu, redémarrage possible à la même adresse.
     p.child.kill('SIGTERM');
     const code = await p.exit;
+    const lockFile = join(data, 'point-admin.lock');
     if (process.platform === 'win32') {
-      expect([code, p.child.signalCode]).toEqual([null, 'SIGTERM']);
+      // Aucun crochet de sortie : le fichier du verrou reste (MC55-O-6), non tenu.
+      expect([code, p.child.signalCode, existsSync(lockFile)]).toEqual([null, 'SIGTERM', true]);
     } else {
       expect(code).toBe(0);
-      expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+      expect(existsSync(lockFile)).toBe(false);
     }
-    expect(p.child.exitCode !== null || p.child.signalCode !== null).toBe(true);
     expect(heldPointLock(data)).toBeNull();
-    const restarted = startPoint({ POS_SYNC_DATA: data, POS_SYNC_PORT: String(port) });
-    expect(await restarted.port).toBe(port);
-    const health2 = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
-    expect(await health2.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+    const restartAtSamePort = async () => {
+      const r = startPoint({ POS_SYNC_DATA: data, POS_SYNC_PORT: String(port) });
+      expect(await r.port).toBe(port);
+      const health2 = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
+      expect(await health2.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+      return r;
+    };
+    let restarted = await restartAtSamePort();
+    if (process.platform !== 'win32') {
+      // Arrêt brutal sous POSIX (SIGKILL, MC55-O-1) : même cas que l'arrêt forcé sous Windows, verrou laissé sur le
+      // disque mais non tenu (processus disparu), redémarrage à la même adresse.
+      restarted.child.kill('SIGKILL');
+      expect([await restarted.exit, restarted.child.signalCode, existsSync(lockFile)]).toEqual([null, 'SIGKILL', true]);
+      expect(heldPointLock(data)).toBeNull();
+      restarted = await restartAtSamePort();
+    }
     await stopByNonce(restarted, data);
 
     const saved = admin('sauvegarder', data, join(root, 'p.zip'));
