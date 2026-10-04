@@ -23,6 +23,7 @@ import { certificateSha256 } from '../../src/backend/point-admin/certificate';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { CERTIFICATE_SHA256_INVALID_MESSAGE } from '../../src/core/sync';
+import { PIN_MISMATCH_MESSAGE } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -147,7 +148,8 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     // « Tester la connexion » dit l'empreinte différente, jamais « Serveur injoignable » (revue MC35-K-E1).
     await w.a.call('sync.setToken', { token: 'jeton-factice-pour-l-essai-0123456789' });
     const tested = await w.a.call('sync.test');
-    expect(tested).toMatchObject({ ok: false, message: expect.stringMatching(/n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé/) });
+    // Poste configuré : message entier, fin « configurez de nouveau l’adresse » comprise (MC42-K-2), jamais celle de la jonction.
+    expect(tested).toMatchObject({ ok: false, message: PIN_MISMATCH_MESSAGE });
     expect(tested.message).not.toMatch(/injoignable/i);
     // Empreinte différente au **dernier** octet seulement : refus, aucune requête (comparaison entière, MC35-K-E2).
     const lastByte = c1.sha.slice(0, 62) + (c1.sha.endsWith('00') ? '01' : '00');
@@ -241,6 +243,15 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
     expect(await w.a.call('sync.node')).toMatchObject({ state: 'registered', node });
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    // MC42-S-3 : déménagement sans empreinte vers un point autosigné : « certificat non reconnu », jamais « ne répond
+    // pas comme un point » ; rien n'est changé, aucune requête n'atteint le point.
+    const before = secure.seen.requests;
+    await expect(w.a.call('sync.movePoint', { url: secure.url })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Certificat du point non reconnu \(DEPTH_ZERO_SELF_SIGNED_CERT\).*Empreinte du certificat du point/),
+    });
+    expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
+    expect(secure.seen.requests).toBe(before);
     // KE-4 : saisie démesurée et `null` à la jonction : message exact, jamais « Paramètres invalides ».
     await expect(w.a.call('sync.configure', { url: secure.url, profile: 'serveur-local', certificateSha256: c1.sha + ' '.repeat(400) + 'x' })).rejects.toMatchObject({ code: 'VALIDATION', message: CERTIFICATE_SHA256_INVALID_MESSAGE });
     const b = app('Second-poste');
