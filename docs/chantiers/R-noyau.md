@@ -128,9 +128,29 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
 6. **Droits sous Windows (MC55-R-3, limite)** : seul l'attribut lecture seule est garanti (fichier protégé jamais
    remplacé) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
-   caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows.
+   caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows. Limites voisines (MC56-R-2) :
+   sous Windows, un fichier protégé seulement par une ACL (sans l'attribut lecture seule) n'est pas vu comme protégé
+   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon les droits du dossier, sans message dédié ; sous POSIX, seul
+   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire et attributs étendus de l'ancien fichier sont perdus.
 7. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
+
+## Commandes de mesure du portefeuille (RW-R-2 ; MC55-R-1, MC56-R-4)
+
+Linux ou macOS (une ligne) :
+
+```sh
+PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false
+```
+
+PowerShell (une ligne ; variables retirées à la fin) :
+
+```powershell
+$env:PORTFOLIO_BENCH="1"; $env:PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500"; npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false; Remove-Item Env:PORTFOLIO_BENCH, Env:PORTFOLIO_BENCH_SIZES
+```
+
+La garde de l'invalidation (MC55-R-2) ne tourne qu'avec `PORTFOLIO_BENCH=1` (MC56-R-1) ; le test permanent « synthèse
+gardée tant que la base ne change pas » du même fichier couvre l'invalidation dans `npm run verify`.
 
 ## K-15 — décision d'une proposition prise au point, enregistrée par le noyau (écrite, révision 3)
 
@@ -841,3 +861,5 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   semaine près du seuil dès 12 000 objets : un ordre de grandeur) : noté.
 - 2026-10-04T14:35Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2738 passed | 36 skipped (2774) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
 - 2026-10-04T14:35Z — **check-overlaps après poussée** sur la tête distante `7d39218a` (fusion de la coordination `c69f5338`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T15:29Z — **LIV-20261004-1530-R reçu** (moment C MC56 : intégré, levée) ; assemblage `c1390ca` (avance rapide). Facultatifs faits : MC56-R-4 (commandes de mesure d'une seule ligne, section « Commandes de mesure du portefeuille » ; forme PowerShell qui retire ses variables), MC56-R-2 (limites voisines écrites, note d'usage point 6) ; MC56-R-1 noté (même section).
+- 2026-10-04T15:39Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2742 passed | 36 skipped (2778) ; e2e 97 passed (5.7m) ; chevauchements statiques : aucun).
