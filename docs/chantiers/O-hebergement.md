@@ -442,6 +442,10 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 14:35Z (`date -u`) sur `8008ee9` + O (`0587ac1`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 738 réussis, 36 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 15:29Z : **LIV-20261004-1530-O reçu** (MC56 : intégré dans `c1390ca`, levée). Fusion de `c1390ca`. Informations
+  traitées : MC56-O-1 (commentaire de `point-package.test.ts` accordé à l'assertion : sous `win32`, le fichier du
+  verrou laissé est exigé) ; MC56-O-2 (§4.2 : code de sortie d'un arrêt forcé « fixé par l'outil qui arrête, non
+  vérifié : vraisemblablement −1 pour WinSW, 1 pour une fin de tâche »). Commentaire et documentation seulement.
 
 ## Compte rendu (mission de la vague 7)
 
