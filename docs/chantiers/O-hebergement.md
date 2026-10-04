@@ -398,6 +398,34 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 02:32Z (`date -u`) sur `58c52f0` + O (`3815b75`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 681 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 03:14Z : **LIV-20261004-0320-O reçu** (MC46 : intégré dans `d52c9fd`, levée ; aucune relance ; MC46-O-1 : information). Fusion de `d52c9fd`.
+  Vérifié à 03:25Z (`date -u`) sur `d52c9fd` + O (`064a4ce`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 682 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 13:35Z : **LIV-20261004-1335-O reçu** (recette Windows du propriétaire sur `54f961c`). Fusion de `83e6c36`.
+  Traités, d'après le constat (rien exécuté sous Windows ici) :
+  - **RW-O-1** (`point-package.test.ts`, arrêt par SIGTERM) : l'attente dépend de `process.platform`. POSIX : code 0,
+    verrou retiré. Windows : pas de signaux POSIX, `kill` = fin du processus (`TerminateProcess`) sans code ni crochet
+    de sortie ; attendu code `null`, signal `SIGTERM`. Sur les deux systèmes, ce que le système garantit est vérifié :
+    processus terminé, verrou **non tenu** (`heldPointLock` nul : processus disparu), **redémarrage à la même adresse**
+    (port retenu, `/v1/health` répond), puis arrêt sans signal par demande `point-admin.stop` portant le nonce (code 0,
+    verrou et demande retirés ; même chemin que l'application pour un point qu'elle n'a pas lancé). **Arrêt par
+    l'application, sous Windows comme ailleurs** : ligne `STOP` sur l'entrée standard (`process.ts`), jamais de signal ;
+    arrêt forcé de son propre processus seulement après le délai (sous Windows : fin du processus, verrou laissé non
+    tenu). Documentation : §4.2 et §9 de `POINT_SYNCHRONISATION.md`.
+  - **RW-O-2** (battement) : essai indépendant, avec son propre dossier et sa propre archive d'état initial
+    (`initialArchive`) ; passé seul (`-t battement`) : 1 réussi.
+  - **RW-O-3** (cible `<c>/lien-depot/../neuf-lien`) : choix R-42 de la coordination appliqué (choix réversible, à
+    revoir) : `build-point.mjs` refuse sur tous les systèmes une cible hors de `dist/` dont le chemin écrit contient un
+    segment `.` ou `..` (séparateurs `/` et `\`), code 64, « chemin sans segment « . » ni « .. » ». Test commun : quatre
+    cibles (`/../` après un lien, `\..\` après un lien, `/./`, `x/../`), même message, rien écrit à la cible, dans le
+    dépôt factice ni à côté ; inventaire du dépôt réel inchangé. Mutation (garde retirée) → **détectée**, 1 failed.
+  Commande et journal : `npx vitest run --no-cache --reporter=verbose tests/integration/point-package.test.ts` (13:33:07Z,
+  environnement redirigé) → 6 réussis (« lancé seul … 5178ms », « battement … 22219ms », « build-point.mjs … 6658ms »).
+  **Reste à vérifier sous Windows** : point 11 de « À regarder en recette Windows ».
+  Vérifié à 13:45Z (`date -u`) sur `83e6c36` + O (`c3bfa50`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 733 réussis, 35 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
@@ -482,3 +510,8 @@ intégré (`c893e7b`).
    `%TEMP%\neuf` : 0, message « Point construit : » avec le chemin long (sans `~1`) ; le test `point-package.test.ts`
    passe avec un `%TEMP%` en nom court ; `node scripts/build.mjs` depuis la racine, puis depuis une invite dont le chemin
    courant a une autre casse (`cd c:\…`) : construit (MC19-O-5).
+11. recette du 2026-10-04 (RW-O-1 à RW-O-3, corrigés sous Linux le 2026-10-04, **à vérifier sous Windows**) :
+   `npx vitest run tests/integration/point-package.test.ts --maxWorkers=1` ; attendu : 6 réussis. Arrêt forcé (`kill`) :
+   code `null`, signal `SIGTERM`, verrou non tenu, redémarrage à la même adresse puis arrêt par demande portant le
+   nonce (code 0, verrou retiré) ; essai du battement seul (`-t battement`) : réussi ; cibles avec `..` ou `.`
+   (`…\lien-depot\..\neuf-lien`, `…/lien-depot/../neuf-lien`) : sortie 64 « sans segment « . » ni « .. » », rien écrit.
