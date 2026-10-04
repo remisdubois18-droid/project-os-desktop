@@ -21,6 +21,11 @@ import { buildCodeExtension, buildExtension, publisherKey } from '../fixtures/ex
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+// RW-N-1 (recette Windows du 2026-10-04) : essai de charge (500 appels, chacun tracé dans SQLite en `synchronous FULL`).
+// Mesuré sous Linux, suite complète en concurrence par défaut : ~2 à 3 s ; sous Windows (NTFS, 4 processus d'essai), plus
+// de 20 s. Délai propre à cet essai, plus long sous `win32` ; la charge et la propriété vérifiée restent les mêmes.
+const LOAD_TEST_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : 20_000;
+
 let env: TestEnv;
 let app: BackendApp;
 let host: FakeHost;
@@ -409,7 +414,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     expect(run.refused).toBeGreaterThanOrEqual(DEFAULT_RUN_LIMITS.maxCalls);
     expect(run.calls).toBe(0);
     expect((await app.call('projects.list')).length).toBe(2);
-  });
+  }, LOAD_TEST_TIMEOUT_MS);
 
   it('politique de signature réappliquée à l’exécution ; changement de compte pendant l’exécution : arrêt', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });

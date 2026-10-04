@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-04T13:55Z — LIV-20261004-1335-N reçu (`1ad93e8` fusionnée ; recette Windows, RW-N-1)
+
 ### 2026-10-01T18:36Z — LIV-20261001-1835-N reçu (`5a1d5a5` fusionnée ; MC21 levée, aucune relance)
 - Vérifié : `npm run verify` fini à 18:45:04Z, sortie 0 (2358 réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré) ; non root 2 réussis (18:45:49Z) ; `check-overlaps --chantier N` (18:45:57Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` redirigés ; aucun processus arrêté par son nom.
 
@@ -2228,6 +2230,35 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (13:37:36Z) ; `check-overlaps --chantier N`
   (13:37:43Z) : 0 bloquant, 1 « à examiner » (UC-38 partagé, coordination) ; « vérification incomplète » due au clone
   partiel de cette session ; aucun dossier `/tmp/pos-host-*`.
+
+### Suites de la recette Windows du 2026-10-04 (LIV-20261004-1335-N, RW-N-1)
+
+- **Constat** (`docs/qualite/recette-windows-2026-10-04-54f961c.md`, l. 88-89) : sous Windows 10 (NTFS, 4 processus
+  d'essai), `extensions-code.test.ts` « limite d'appels par exécution, refus compris » et `extensions-writes.test.ts`
+  « épuisement : limite d'appels atteinte » dépassent le délai de 20 000 ms ; ils réussissent avec un seul processus.
+- **Cause** : essais de charge (plus de 500 appels au courtier, chacun tracé dans SQLite en `synchronous FULL`) ; la
+  durée dépend du disque et de la concurrence, pas d'une différence de comportement.
+- **Choix R-42 (réversible, à revoir)** : délai propre à ces deux essais, `LOAD_TEST_TIMEOUT_MS` = **120 000 ms sous
+  `win32`**, 20 000 ms ailleurs (inchangé). Charge et assertions inchangées : la limite par défaut de 500 appels reste
+  éprouvée (arrêt, refus comptés, application utilisable ; propositions bornées entre 401 et 500). Rien n'est sauté ni
+  affaibli. Charge réduite écartée : elle ne prouverait plus la limite **par défaut** du produit.
+- **Mesure sous Linux** (2026-10-04, 4 cœurs, `npx vitest run --reporter=verbose`, concurrence par défaut, suite
+  complète : 2733 réussis, 35 ignorés, 251,8 s) : « limite d'appels » **1881 ms**, « épuisement » **2921 ms** ; seuls,
+  2474 ms et 2276 ms. Justification du délai : sous Windows, plus de 20 s au premier passage, soit plus de 7 fois la
+  mesure Linux ; 120 s laissent une marge de 6 fois ce seuil observé.
+- **Contre-épreuve** : délai hors `win32` mis à 300 ms → les deux essais échouent « Test timed out in 300ms » (le délai
+  passé est bien celui appliqué) ; valeur restaurée.
+- **Reste à vérifier sous Windows** (recette) : `npx vitest run tests/integration/extensions-code.test.ts
+  tests/integration/extensions-writes.test.ts` avec la concurrence de `vitest.config.mts` (4 processus), puis la suite
+  complète : les deux essais réussissent sous 120 s ; noter leur durée réelle (si elle dépasse ~60 s, revoir le délai).
+- **Vérifié** : `npm run verify` fini à 13:54:01Z, sortie 0 (2733 réussis, 35 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (13:55:24Z) ; `check-overlaps --chantier N` (13:54:10Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*`. `HOME`, `XDG_*`, `npm_config_cache` sous le dossier
+  de la session ; `TMPDIR` : dossier dédié court `/tmp/pn-XXXX` (un `TMPDIR` sous le dossier de la session fait échouer
+  Electron, « Socket path too long » ; premier `verify` à 13:43:54Z en échec pour cette seule raison : 94 e2e non
+  lancés, tests unitaires et d'intégration tous réussis), rendu traversable (`0755`) pour le compte `tester`, retiré
+  après chaque passage.
+
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
