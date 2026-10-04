@@ -177,6 +177,9 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
 - `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
   réponse à K-19, ligne `UC42.changement-point-c7` du registre)
+- C5 (UC-42, ligne `UC42.fichiers-c5` du registre : « magasin de l'espace : fichiers nouveaux à inscrire dans la fiche de
+  K ») : `src/backend/content-store/**` (magasin des contenus de l'espace et implémentation de `FilesPort`) ; tests
+  `tests/integration/sync-magasin-espace.test.ts`
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
@@ -421,6 +424,28 @@ des responsables, en lecture seule.
 - Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
 - Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
+
+### K-21 — C5 : branchement de `ModuleContext.files` et attribution de `src/backend/content-store/**`
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261003-1935-K (point 7) — 2026-10-04
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « (1) Le magasin des contenus de l'espace et l'implémentation de `FilesPort` sont livrés par K sous
+  `src/backend/content-store/store.ts` (`WorkspaceContentStore`, constructeur `(dossier de l'espace, modules)`),
+  inscrits dans la fiche de K d'après la ligne `UC42.fichiers-c5` (« fichiers nouveaux à inscrire dans la fiche de K ») :
+  confirmez-vous cette attribution au registre ? (2) Pouvez-vous brancher `ModuleContext.files` dans
+  `src/backend/app/backend-app.ts` (§9.1 point 10 : fichier de la coordination), une instance par espace ouvert, puis le
+  rendre obligatoire quand vous le jugerez prêt ? »
+- Contexte : `stage`, `has`, `pathOf`, `materialize` tenus par `tests/integration/sync-magasin-espace.test.ts` (rangement
+  par empreinte en lecture seule, copie atomique vérifiée, refus de `CONTENTS_DIR` et de ses alias, des dossiers propres
+  au poste, des segments non portables, des liens qui sortent de `files/`). Aucun réseau : la présence au point avant
+  l'envoi et avant le rejeu (§9.1 point 9) est la tranche suivante de K, dans `src/backend/modules/sync/**`.
+- Options : (a) attribution confirmée, branchement par la coordination ; (b) autre emplacement (par exemple
+  `src/backend/modules/sync/files-store.ts`) : K déplace le fichier.
+- Bloqué : l'emploi de `ctx.files` par un module (aucun appelant aujourd'hui).
+- Peut continuer : dépôt et lecture par empreinte côté `sync` (fichiers de K).
 
 ### K-20 — Test de bout en bout de M : copie reçue d'un contenu partagé sur un poste lecteur (tranche C de K-14)
 
@@ -6031,6 +6056,168 @@ MUTS = [
   ('MC45-K-1 forme corrélée (NOT EXISTS) rétablie', CON,
    "            AND s.id NOT IN (\n              SELECT j.value FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL\n            )`,",
    "            AND NOT EXISTS (\n              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))\n            )`,", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T04:22Z — LIV-20261004-0425-K reçu (lu à 04:22Z ; MC47 : `d3399a0`, `a813d38` intégrés dans `79cee3d`, revue levée, aucune relance ; MC47-K-1, K-2 : informations ; assemblage fusionné ; suite : magasin C5 et `FilesPort` (LIV-20261003-1935-K, point 7))
+
+### 2026-10-04T04:36Z — Compte rendu C5, première tranche : magasin des contenus de l'espace et `FilesPort` ; mutations 10/10
+
+**UC** : UC-42 (ligne `UC42.fichiers-c5`). Suite du point 7 de LIV-20261003-1935-K, après MC47 (aucune relance).
+
+**Fait** :
+- `src/backend/content-store/store.ts` : `WorkspaceContentStore` (constructeur : dossier de l'espace, modules),
+  implémentation de `FilesPort` (`src/backend/modules/types.ts`, contrat de la coordination) :
+  - contenus rangés **à plat** sous `CONTENTS_DIR` (`files/.contents/<sha256>`, forme déjà lue par la préparation de
+    l'état initial, `sync/station.ts`, K14L-13), en lecture seule, jamais modifiés ni déplacés ;
+  - `stage(chemin, { maxBytes })` : fichier absent → `NOT_FOUND` ; au-delà de `maxBytes` → `VALIDATION` avant toute
+    copie (et de nouveau pendant la copie, si le fichier grandit) ; empreinte calculée pendant la copie vers un fichier
+    temporaire du magasin (même volume), renommage atomique ; sans effet si le contenu y est déjà ; nom affiché rendu
+    portable (`portableFileName`), jamais un segment de chemin ;
+  - `has`, `pathOf` : présence par empreinte **et** taille ; référence contrôlée par `fileRefSchema` avant tout accès
+    au disque ;
+  - `materialize(ref, chemin, { readOnly })` : chemin `files/…` à séparateurs `/`, segments portables
+    (`isSafeFileRefName`), jamais sous `CONTENTS_DIR` ni ses alias (`isUnderContentsDir`, `isReservedFilesEntry`),
+    jamais dans un dossier propre au poste (`stationFileDirs` des modules), jamais hors de `files/` par un lien (chemin
+    réel contrôlé) ; copie vers un temporaire voisin, **empreinte et taille vérifiées**, renommage atomique ; fichier
+    en lecture seule déjà présent remplacé ; contenu absent du magasin → `NOT_FOUND` ;
+  - fichiers temporaires d'un arrêt brutal retirés à l'ouverture du magasin.
+- Fiche : `src/backend/content-store/**` et `tests/integration/sync-magasin-espace.test.ts` inscrits dans « Fichiers
+  attribués », d'après la ligne `UC42.fichiers-c5` du registre (« fichiers nouveaux à inscrire dans la fiche de K ») ;
+  demande **K-21** à la coordination : confirmer l'attribution et brancher `ModuleContext.files` dans `backend-app.ts`.
+- Aucune dépendance nouvelle (modules `node:` seulement).
+
+**Vérifié** :
+- `tests/integration/sync-magasin-espace.test.ts` : 5 tests réussis (04:23Z, 04:24Z) ; `typecheck`, `lint:boundaries`
+  conformes.
+- Mutations (`mut-c5.py`, TMPDIR privé) : sur `e17f83b` (04:23:55Z → 04:24:42Z) **9/10** ; refus avant copie au-delà de
+  `maxBytes` non détecté (la vérification pendant la copie refusait aussi, autre message) → message exact attendu
+  (`d9ae03b`) ; rejouées sur `d9ae03b` (04:24:56Z → 04:25:45Z) : **10/10 détectées**.
+- `check-overlaps --chantier K` (04:25:49Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `d9ae03b`, environnement redirigé (04:25:57Z → 04:35:55Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2691 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : magasin local seulement ; `ModuleContext.files` non branché (coordination, K-21) ; aucun module
+n'appelle `FilesPort` aujourd'hui. Essais faits sous Linux (root : la lecture seule est vérifiée par les bits de mode,
+pas par un refus d'écriture) ; Windows non essayé (remplacement d'un fichier en lecture seule prévu dans le code).
+**Reste (tranche suivante de K)** : présence des contenus au point avant l'envoi d'une opération qui porte un
+`FileRef` et sur le poste avant son rejeu (`retry` sinon), par le canal `/v1/contents`.
+
+**Fichiers** : `src/backend/content-store/store.ts` (nouveau), `tests/integration/sync-magasin-espace.test.ts`
+(nouveau), cette fiche.
+
+Script des mutations C5 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations du magasin des contenus de l'espace (C5, FilesPort). Usage : TMPDIR=<dossier privé> python3 mut-c5.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+MUTS = [
+  ('C5 magasin des contenus non refusé', STO,
+   "    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw",
+   "    if (false) throw", [T_MS]),
+  ('C5 dossier propre au poste admis', STO,
+   "    if (this.stationDirs.has(parts[1]!.toLowerCase())) throw", "    if (false) throw", [T_MS]),
+  ('C5 segment non portable admis', STO,
+   "      if (!isSafeFileRefName(seg) || seg.length > 255) throw", "      if (seg.length > 255) throw", [T_MS]),
+  ('C5 lien hors de files/ admis', STO,
+   "    if (parentReal !== filesReal && !parentReal.startsWith(filesReal + sep)) throw", "    if (false) throw", [T_MS]),
+  ('C5 empreinte non vérifiée à la copie', STO,
+   "      if (got.sha256 !== r.sha256 || got.size !== r.size) throw", "      if (false) throw", [T_MS]),
+  ('C5 lecture seule ignorée', STO,
+   "      if (opts.readOnly) chmodSync(tmp, 0o444);", "      if (false) chmodSync(tmp, 0o444);", [T_MS]),
+  ('C5 contenu rangé inscriptible', STO,
+   "      chmodSync(tmp, 0o444);\n      try {", "      try {", [T_MS]),
+  ('C5 au-delà de maxBytes copié', STO,
+   "    if (limit !== null && st.size > limit) throw", "    if (false) throw", [T_MS]),
+  ('C5 temporaires gardés à l’ouverture', STO,
+   "      for (const name of readdirSync(this.root)) if (name.startsWith(TMP_PREFIX)) removeQuietly(join(this.root, name));", "", [T_MS]),
+  ('C5 référence non validée', STO,
+   "  const r = fileRefSchema.safeParse(ref);\n  if (!r.success) throw", "  const r = { success: true as const, data: ref };\n  if (!r.success) throw", [T_MS]),
 ]
 
 if not os.environ.get('TMPDIR'):
