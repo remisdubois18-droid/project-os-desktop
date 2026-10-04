@@ -225,7 +225,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const pending = store.materialize(bigRef, 'files/d/autostart.desktop');
     renameSync(join(ws, 'files', 'd'), join(ws, 'files', 'd-ancien'));
     symlinkSync(outside, join(ws, 'files', 'd'), 'dir');
-    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé par un lien : refusé.' });
+    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé ou déplacé : refusé.' });
     expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
     expect(readdirSync(join(ws, 'files', 'd-ancien'))).toEqual([]);
     // Même course vers un voisin dont le nom prolonge `files` (`files-x`) : comparaison exacte des chemins réels.
@@ -407,7 +407,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       }
     });
     try {
-      await expect(store.materialize(ref, 'files/d/apres.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé par un lien pendant l’écriture : fichier retiré, refusé.' });
+      await expect(store.materialize(ref, 'files/d/apres.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier retiré, refusé.' });
     } finally {
       hook.mockRestore();
     }
@@ -1261,5 +1261,78 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
     await expect(s.stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_DIR });
     expect(readFileSync(asFile, 'utf8')).toBe('pas un dossier');
+  });
+
+  // MC55-K-2 : messages exacts quand un dossier est remplacé par un autre **vrai** dossier juste après le renommage : rien
+  // n'est retiré (notre fichier est resté dans le dossier déplacé), et le message le dit.
+  it('MC55-K-2 : dossier remplacé par un vrai dossier après le renommage : « laissé dans le dossier déplacé », fichier intact', async () => {
+    const { ws, src, store } = setup();
+    const outside = join(env.root, 'dehors');
+    mkdirSync(outside, { mode: 0o755 });
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const ref = await store.stage(file);
+    mkdirSync(join(ws, 'files', 'sous'));
+    const real = fs.renameSync.bind(fs);
+    let hook = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      real(from, to);
+      if (String(to).endsWith(join('sous', 'x.txt'))) {
+        renameSync(join(ws, 'files', 'sous'), join(outside, 'sous-deplace'));
+        mkdirSync(join(ws, 'files', 'sous'), { mode: 0o755 });
+      }
+    });
+    try {
+      await expect(store.materialize(ref, 'files/sous/x.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier laissé dans le dossier déplacé, refusé.' });
+    } finally {
+      hook.mockRestore();
+    }
+    expect(readFileSync(join(outside, 'sous-deplace', 'x.txt'), 'utf8')).toBe('a');
+    expect(readdirSync(join(ws, 'files', 'sous'))).toEqual([]);
+    // Même chose au dépôt : magasin déplacé et remplacé par un vrai dossier juste après le renommage.
+    const other = join(src, 'b.txt');
+    writeFileSync(other, 'b');
+    const dir = join(ws, 'files', '.contents');
+    hook = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      real(from, to);
+      if (String(to).endsWith(sha('b'))) {
+        renameSync(dir, join(outside, 'magasin-deplace'));
+        mkdirSync(dir, { mode: 0o700 });
+      }
+    });
+    try {
+      await expect(store.stage(other)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé ou déplacé pendant le dépôt : contenu laissé dans le magasin déplacé, refusé.' });
+    } finally {
+      hook.mockRestore();
+    }
+    expect(readFileSync(join(outside, 'magasin-deplace', sha('b')), 'utf8')).toBe('b');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  // MC55-K-3, K-4 : marche éteinte (comme sous Windows) : `process.getuid` retiré le temps de l'essai. Espace absent ou
+  // fichier à sa place : dit tel quel ; usage ordinaire inchangé (identités relevées par `lstat`).
+  it.skipIf(process.platform === 'win32')('MC55-K-3, K-4 : marche éteinte : espace absent, fichier à sa place, usage ordinaire', async () => {
+    const { ws, src, store } = setup();
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const asFile = join(env.root, 'espace-fichier');
+    writeFileSync(asFile, 'pas un dossier');
+    const getuid = Object.getOwnPropertyDescriptor(process, 'getuid')!;
+    Object.defineProperty(process, 'getuid', { value: undefined, configurable: true, writable: true });
+    try {
+      expect(requireTrustedAncestry(join(ws, 'files', '.contents'))).toBe(null);
+      const ref = await store.stage(file);
+      await store.materialize(ref, 'files/eteinte/a.txt');
+      expect(store.has(ref)).toBe(true);
+      const ref0 = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
+      const gone = new WorkspaceContentStore(join(env.root, 'absent'));
+      expect(() => gone.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) }));
+      await expect(gone.materialize(ref0, 'files/a.txt')).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringMatching(/^Dossier de l’espace introuvable/) });
+      const f = new WorkspaceContentStore(asFile);
+      expect(() => f.pathOf(ref0)).toThrow(expect.objectContaining({ code: 'VALIDATION', message: 'Le chemin de l’espace mène à un fichier, pas à un dossier : rien n’est lu ni écrit.' }));
+      expect(f.has(ref0)).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'getuid', getuid);
+    }
+    expect(readFileSync(join(ws, 'files', 'eteinte', 'a.txt'), 'utf8')).toBe('a');
   });
 });
