@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-2005-R — Moment C MC61 (journal réduit, R-42)
+- Revue : `revues/2026-10-04-moment-C-MC61-R.md`, **levée**, aucun bloquant ni réserve : R (fiche `1017339`, avec `3d0c985`), MC60-R-1 et R-2 faits, documentation seule. K (`b371240`), Q (`efa16b6`) et N (`66f8a99`) : accusés seulement, non revus, non livrés.
+- Intégration poussée : `587bf80` (`npm run verify` de 19:52Z à 20:03Z sur `cc27fd1` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `587bf80` n'ajoute que la documentation).
+- Déclencheur créé à 20:04:35Z (texte stocké sans perte), tiré une fois à 20:04:43Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance ; information facultative MC61-R-1, que le chantier peut laisser en l'état (choix R-42).
+
 ### LIV-20261004-1910-K, -R, -Q, -N — Moment C MC60 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC60-{K,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`1c6d0fe`, compte rendu `389d981`), R (`0827e7d`, fiche `5ff4651`), Q (passage 34, `380b6f5`), N (`274638b`) ; intégrés ensemble.
 - Intégration poussée : `f8bdd1e` (`npm run verify` de 18:59Z à 19:10Z sur `4f544fd` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `f8bdd1e` n'ajoute que la documentation).
