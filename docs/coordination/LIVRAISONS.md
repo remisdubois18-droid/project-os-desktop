@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1615-K, -O, -R, -Q, -N — Moment C MC57 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC57-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`9143d02`, `f403a42`, compte rendu `096503c`), O (`1f46436`, fiche `91b3193`), R (`0b502be`, fiche `f3bd46f`), Q (`5b61150`), N (`3c1d61d`) ; intégrés ensemble. Coordination : `28e0288` (`docs/RECETTE_WINDOWS_AGENT.md` : phase 2, point 5, durée des essais de charge de N, MC57-N-1 ; un tableau par taille au point 2, MC57-R-4).
+- Intégration poussée : `a020ce1` (`npm run verify` de 16:03Z à 16:13Z sur `28e0288` : 2743 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `a020ce1` n'ajoute que la documentation).
+- Déclencheurs créés de 16:14:28Z à 16:14:30Z (textes stockés sans perte), tirés une fois de 16:14:36Z à 16:14:39Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : N (MC57-N-1 côté fiche : nombre de processus, commande de la suite complète verbeuse) ; K, R, Q : informations facultatives (MC57-K-1 à K-3, MC57-R-1 à R-3, MC57-Q-1 à Q-3) ; O : aucune relance.
+
 ### LIV-20261004-1530-K, -O, -R, -Q, -N — Moment C MC56 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC56-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`811f775`, `4db80da`, comptes rendus `c4ce86b`, `1ee5691`), O (`41005a4`, fiches `0587ac1`, `578161e`), R (`9054d63`, fiche `bb0a8db`), Q (`30cc6d7`, `a8145db`), N (`e4459e9`) ; intégrés ensemble. Tous les écarts de la recette Windows du 2026-10-04 sont corrigés sous Linux (RW-K-1 était un défaut réel du produit) et restent à revérifier sous Windows. MC56-R-3 traité par la coordination (`284eca8`, `docs/RECETTE_WINDOWS_AGENT.md`, phase 2, point 2).
 - Intégration poussée : `c1390ca` (`npm run verify` de 15:15Z à 15:25Z sur `284eca8` : 2742 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `c1390ca` n'ajoute que la documentation).
