@@ -187,7 +187,8 @@ installée (§4 du fichier d'outils).
    Remove-Item Env:PORTFOLIO_BENCH, Env:PORTFOLIO_BENCH_SIZES
    ```
    - Sans `--disableConsoleIntercept --silent=false`, Vitest 5 n'affiche pas les tableaux.
-   - Recopie les deux tableaux par taille : « après modification » (premier calcul après une vraie écriture) et « répété ».
+   - Recopie le tableau de chaque taille, avec ses deux colonnes : « après modification » (premier calcul après une vraie
+     écriture) et « répété ».
      Le seuil de référence est de 200 ms : dis quels appels le dépassent, et à partir de quelle taille.
    - N'emploie plus `portfolio-perf.test.ts` comme référence : ses médianes viennent du cache rempli par l'échauffement
      (recette du 2026-10-04, RW-R-2). Les anciennes valeurs Linux (229 ms et 537 ms) ne sont pas comparables.
@@ -203,6 +204,16 @@ installée (§4 du fichier d'outils).
    Note ce nombre `N07` et la liste. À la révision `32639d5`, `N07` = 13 (de `core.0009_project_roles` à
    `hosting.0001_point_du_poste`). Le nombre augmente si des chantiers ajoutent des migrations ; le tien fait foi
    pour ta révision.
+5. **Durée des deux essais de charge des extensions à code** (écart RW-N-1 du 2026-10-04) :
+   ```powershell
+   npx vitest run tests/integration/extensions-code.test.ts tests/integration/extensions-writes.test.ts --reporter=verbose
+   ```
+   - Relève la durée des essais « limite d'appels » et « épuisement », lue dans la sortie verbeuse ou dans les lignes
+     qui commencent par `RW-N-1` (chacune donne la durée en millisecondes, le délai appliqué et la plateforme).
+   - Le délai de ces deux essais est de 120 s sous Windows. Au-delà d'environ 60 s, signale-le.
+   - Le dépassement du 2026-10-04 s'était produit dans la suite complète, avec plusieurs processus en parallèle : dis si
+     ces deux essais ont réussi à la phase 1. Si le temps le permet, relance la suite complète avec
+     `npx vitest run --reporter=verbose` et relève leurs deux durées.
 
 ## 5. Phase 3 — Parcours sur l'application installée
 
