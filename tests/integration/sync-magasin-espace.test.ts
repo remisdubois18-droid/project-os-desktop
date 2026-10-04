@@ -1,22 +1,23 @@
 /**
  * C5 : magasin des contenus de l'espace (`WorkspaceContentStore`, implémentation de K de `FilesPort`,
  * `docs/CONTRACTS.md` §9.1 points 3 et 9) sur un vrai dossier d'espace :
- * - `stage` : contenu rangé à plat sous `files/.contents/<sha256>`, en lecture seule, empreinte et taille exactes,
- *   sans effet la seconde fois ; fichier absent → `NOT_FOUND` ; au-delà de `maxBytes` → `VALIDATION`, rien de copié ;
- *   nom affiché portable (jamais un segment de chemin) ;
+ * - `stage` : contenu rangé à plat sous `files/.contents/<sha256>`, en lecture seule, empreinte et taille exactes ;
+ *   même référence la seconde fois, rangé remplacé par la copie vérifiée (MC48-K-6) ; chemin absolu exigé ; fichier
+ *   absent → `NOT_FOUND` ; au-delà de `maxBytes` → `VALIDATION`, rien de copié ; nom affiché conforme à `fileRefSchema` ;
  * - `has`, `pathOf` : présence par empreinte et taille ; référence invalide refusée avant tout accès au disque ;
- * - `materialize` : copie atomique sous `files/…`, empreinte vérifiée (contenu altéré dans le magasin : rien d'écrit),
- *   `readOnly`, remplacement d'un fichier en lecture seule ; refus de `CONTENTS_DIR` (casse et alias de Windows,
- *   chemins normalisés), d'un dossier propre au poste, d'un segment non portable, d'un chemin hors de `files/`, d'un
- *   lien qui en sortirait ; aucun fichier temporaire laissé ;
- * - fichiers temporaires d'un arrêt brutal retirés à l'ouverture du magasin.
+ * - `materialize` : copie sous `files/…`, empreinte vérifiée (contenu altéré dans le magasin : rien d'écrit),
+ *   `readOnly`, remplacement d'un fichier en lecture seule ; refus de `CONTENTS_DIR` et de ses alias reconnus, d'un
+ *   dossier propre au poste, d'un segment non portable, d'un chemin hors de `files/`, d'un lien en chemin ou en cible,
+ *   d'un parent remplacé par un lien pendant la copie (revue MC48) ; aucun fichier temporaire laissé ;
+ * - temporaires d'un arrêt brutal retirés par `cleanTemporaries()` seulement, jamais un contenu.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WorkspaceContentStore } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
+import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -35,7 +36,7 @@ function setup() {
 }
 
 describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
-  it('stage : rangé par empreinte, lecture seule, sans effet la seconde fois ; absent, trop gros, nom non portable', async () => {
+  it('stage : rangé par empreinte, lecture seule, même référence la seconde fois ; absent, trop gros, nom non portable', async () => {
     const { ws, src, store } = setup();
     const file = join(src, 'Compte rendu.docx');
     writeFileSync(file, 'contenu du fichier');
@@ -44,16 +45,16 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const stored = join(ws, 'files', '.contents', ref.sha256);
     expect(readFileSync(stored, 'utf8')).toBe('contenu du fichier');
     expect(statSync(stored).mode & 0o222).toBe(0);
-    const mtime = statSync(stored).mtimeMs;
+    // Second dépôt : même référence ; le rangé est remplacé par la copie vérifiée (MC48-K-6), contenu identique.
     expect(await store.stage(file)).toEqual(ref);
-    expect(statSync(stored).mtimeMs).toBe(mtime);
+    expect(readFileSync(stored, 'utf8')).toBe('contenu du fichier');
     expect(readdirSync(join(ws, 'files', '.contents'))).toEqual([ref.sha256]);
     expect(store.has(ref)).toBe(true);
     expect(store.pathOf(ref)).toBe(stored);
     expect(store.has({ ...ref, size: 17 })).toBe(false);
     expect(() => store.pathOf({ ...ref, size: 17 })).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
 
-    await expect(store.stage(join(src, 'absent.txt'))).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Fichier introuvable : « absent.txt ».' });
+    await expect(store.stage(join(src, 'absent.txt'))).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Fichier introuvable : "absent.txt".' });
     await expect(store.stage(src)).rejects.toMatchObject({ code: 'VALIDATION' });
     const big = join(src, 'gros.bin');
     writeFileSync(big, Buffer.alloc(1000, 1));
@@ -137,12 +138,102 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(readdirSync(outside)).toEqual([]);
   });
 
-  it('fichiers temporaires d’un arrêt brutal retirés à l’ouverture', async () => {
-    const { ws } = setup();
+  it('MC48-K-7, K-10 : temporaires retirés par `cleanTemporaries()` seulement, jamais un contenu ; le constructeur ne touche pas au disque', async () => {
+    const { ws, src } = setup();
     const dir = join(ws, 'files', '.contents');
-    mkdirSync(dir, { recursive: true });
+    mkdirSync(join(dir, '.pos-tmp-dossier'), { recursive: true });
     writeFileSync(join(dir, '.pos-tmp-0123'), 'partiel');
-    new WorkspaceContentStore(ws);
-    expect(existsSync(join(dir, '.pos-tmp-0123'))).toBe(false);
+    const store = new WorkspaceContentStore(ws);
+    expect(existsSync(join(dir, '.pos-tmp-0123'))).toBe(true);
+    const file = join(src, 'garde.txt');
+    writeFileSync(file, 'contenu réel');
+    const ref = await store.stage(file);
+    expect(store.cleanTemporaries()).toBe(2);
+    expect(readdirSync(dir)).toEqual([ref.sha256]);
+    expect(store.has(ref)).toBe(true);
+    // Constructeur sur un `.contents` qui est un fichier : aucune erreur à la construction (MC48-K-8).
+    const other = join(env.root, 'autre');
+    mkdirSync(join(other, 'files'), { recursive: true });
+    writeFileSync(join(other, 'files', '.contents'), 'x');
+    expect(() => new WorkspaceContentStore(other)).not.toThrow();
+    await expect(new WorkspaceContentStore(other).stage(file)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('MC48-K-5, K-6, K-9, K-11 : nom affiché conforme au contrat ; rangé altéré réparé ; chemin relatif refusé ; dépôts concurrents', async () => {
+    const { ws, src, store } = setup();
+    for (const n of ['a\u202etxt.exe', 'zero\u200bwidth.txt', 'iso\u2066.txt', 'del\u007f.txt']) {
+      const f = join(src, n);
+      writeFileSync(f, n);
+      const ref = await store.stage(f);
+      expect(fileRefSchema.safeParse(ref).success, JSON.stringify(n)).toBe(true);
+      expect(store.has(ref)).toBe(true);
+    }
+    const f = join(src, 'origine.txt');
+    writeFileSync(f, 'texte d’origine');
+    const ref = await store.stage(f);
+    const stored = store.pathOf(ref);
+    chmodSync(stored, 0o644);
+    writeFileSync(stored, 'texte altéré !!');
+    expect(statSync(stored).size).toBe(ref.size);
+    await store.stage(f);
+    expect(readFileSync(stored, 'utf8')).toBe('texte d’origine');
+    await store.materialize(ref, 'files/reparé.txt');
+    await expect(store.stage('origine.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: 'Chemin absolu du fichier attendu.' });
+    const refs = await Promise.all([store.stage(f), store.stage(f), store.stage(f)]);
+    expect(new Set(refs.map((r) => r.sha256)).size).toBe(1);
+    expect(readdirSync(join(ws, 'files', '.contents')).filter((n) => n.startsWith('.pos-tmp-'))).toEqual([]);
+  });
+
+  it('MC48-K-1 à K-3, K-8, K-10, K-12, K-14 : liens, voisin `files-x`, cible lien ou dossier, segment occupé, longueur, message', async () => {
+    const { ws, src, store } = setup();
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const ref = await store.stage(file);
+    const outside = join(env.root, 'dehors');
+    mkdirSync(outside);
+    // K-2 : lien vers l'extérieur au milieu du chemin : refusé, rien de créé dehors.
+    symlinkSync(outside, join(ws, 'files', 'lien'), 'dir');
+    await expect(store.materialize(ref, 'files/lien/sous/profond/a.txt')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    expect(readdirSync(outside)).toEqual([]);
+    // K-10 : lien vers un voisin dont le nom prolonge `files` : refusé.
+    const neighbour = join(ws, 'files-x');
+    mkdirSync(neighbour);
+    symlinkSync(neighbour, join(ws, 'files', 'voisin'), 'dir');
+    await expect(store.materialize(ref, 'files/voisin/a.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readdirSync(neighbour)).toEqual([]);
+    // K-1 : cible qui est un lien vers un fichier privé : refusée, mode du fichier extérieur inchangé.
+    const secret = join(outside, 'cle-privee');
+    writeFileSync(secret, 'secret', { mode: 0o600 });
+    symlinkSync(secret, join(ws, 'files', 'cible.txt'));
+    await expect(store.materialize(ref, 'files/cible.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(statSync(secret).mode & 0o777).toBe(0o600);
+    expect(readFileSync(secret, 'utf8')).toBe('secret');
+    // Cible qui est un dossier ; segment occupé par un fichier (K-8 : jamais une erreur Node brute).
+    mkdirSync(join(ws, 'files', 'dossier.txt'));
+    await expect(store.materialize(ref, 'files/dossier.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
+    writeFileSync(join(ws, 'files', 'occupe.txt'), 'x');
+    await expect(store.materialize(ref, 'files/occupe.txt/b.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Longueur au-delà de la borne ; message qui montre le segment refusé tel quel (K-12).
+    await expect(store.materialize(ref, `files/${'a/'.repeat(520)}x.txt`)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(store.materialize(ref, 'files/CON')).rejects.toMatchObject({ message: 'Segment de chemin non portable : "CON".' });
+    // K-3 : dossier parent remplacé par un lien pendant la copie : refusé, rien d'écrit dehors.
+    const big = join(src, 'gros.bin');
+    writeFileSync(big, Buffer.alloc(8 * 1024 * 1024, 7));
+    const bigRef = await store.stage(big);
+    mkdirSync(join(ws, 'files', 'd'));
+    const pending = store.materialize(bigRef, 'files/d/autostart.desktop');
+    renameSync(join(ws, 'files', 'd'), join(ws, 'files', 'd-ancien'));
+    symlinkSync(outside, join(ws, 'files', 'd'), 'dir');
+    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
+    expect(readdirSync(join(ws, 'files', 'd-ancien'))).toEqual([]);
+    // Aucun temporaire laissé, ni dans le magasin ni sous `files/…` (MC48-K-7).
+    expect(readdirSync(join(ws, 'files', '.contents')).filter((n) => n.startsWith('.pos-tmp-'))).toEqual([]);
+    // K-14 : magasin qui est un lien : refusé.
+    const ws2 = join(env.root, 'espace-2');
+    mkdirSync(join(ws2, 'files'), { recursive: true });
+    symlinkSync(outside, join(ws2, 'files', '.contents'), 'dir');
+    await expect(new WorkspaceContentStore(ws2).stage(file)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/lien/) });
+    expect(readdirSync(outside).sort()).toEqual(['cle-privee']);
   });
 });
