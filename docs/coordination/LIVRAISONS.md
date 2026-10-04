@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-0120-K, -M, -S, -O — Moment C MC44 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC44-{K,M,S,O}.md` : K (`c4bafa1`), O (`2477aa1`, `8b8821c`) : levée ; M (`b4d0c88`) : levée sous réserve encore réduite (MC44-M-1) ; S (`14fb993`, `dec1bf5`) : levée sous réserves (MC44-S-1, chap. 8). Tous intégrés (fusion identique à l'essai `05d317b`). Ligne UC-19 de `STATUS.md` corrigée (MC11-R-1 levée au MC13) ; `verifier-guide` signale le chap. 5 jusqu'à la correction de S (MC44-S-2).
+- Intégration poussée : `9db59ce` (`npm run verify` de 01:08Z à 01:17Z sur `6a71df7` : 2679 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `9db59ce` n'ajoute que la documentation).
+- Déclencheurs tirés de 01:19:22Z à 01:19:23Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre, puis supprimés. Aucun incident.
+- Demandes portées : K (MC44-K-3 méthode distincte `sync.operationStates`, MC44-M-4 (a), K-1, K-2) ; M (MC44-M-1, M-4 (b), M-2, M-3 ; lecture groupée après K) ; S (MC44-S-1, S-2) ; O (MC44-O-2, O-1). Choix réversibles : MC44-K-3, MC44-M-4.
+
 ### LIV-20261004-0020-K, -M, -S, -O — Moment C MC43 (journal réduit, R-42)
 - Revues : `revues/2026-10-03-moment-C-MC43-{K,M,S,O}.md` : K (`dbb065b`), S (`eaa8723`), O (`3e4026f`) : levée ; M (`962051e`) : levée sous réserve réduite (MC43-M-1). Tous intégrés (fusion identique à l'essai `70e278b`). **S `14fb993`**, poussé pendant la revue, **n'est pas intégré** (première fusion refaite localement avec la tête revue, avant toute poussée) ; revu au moment suivant.
 - Intégration poussée : `217ed52` (`npm run verify` de 00:06Z à 00:15Z sur `29bca21` : 2677 tests réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `217ed52` n'ajoute que la documentation).
