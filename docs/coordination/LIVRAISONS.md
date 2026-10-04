@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261004-1745-K, -R, -N — Moment C MC58 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC58-{K,R,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`e5b0688`, compte rendu `96c7205`), R (`0d3d01e`, fiche `4919a11`), N (`8eec9ec`) ; intégrés ensemble. O (`57eaea8`) : accusé seulement, non revu, non livré. Correctif de la coordination EC-58 (`32eaa72`, `1a7edfe`), revue `…-MC58-COORD.md` levée : le premier `npm run verify` (17:01Z à 17:05Z sur `b23fb7e`) avait échoué sur une seule assertion de durée (1569,7 ms pour 1500 ms).
+- Intégration poussée : `1dead8e` (`npm run verify` de 17:26Z à 17:37Z sur `1a7edfe` : 2744 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `1dead8e` n'ajoute que la documentation).
+- Déclencheurs créés de 17:38:27Z à 17:38:28Z (textes stockés sans perte), tirés une fois de 17:38:32Z à 17:38:34Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : aucune relance obligatoire ; informations facultatives MC58-K-1, K-2, MC58-R-1 à R-4, MC58-N-1.
+
 ### LIV-20261004-1615-K, -O, -R, -Q, -N — Moment C MC57 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC57-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`9143d02`, `f403a42`, compte rendu `096503c`), O (`1f46436`, fiche `91b3193`), R (`0b502be`, fiche `f3bd46f`), Q (`5b61150`), N (`3c1d61d`) ; intégrés ensemble. Coordination : `28e0288` (`docs/RECETTE_WINDOWS_AGENT.md` : phase 2, point 5, durée des essais de charge de N, MC57-N-1 ; un tableau par taille au point 2, MC57-R-4).
 - Intégration poussée : `a020ce1` (`npm run verify` de 16:03Z à 16:13Z sur `28e0288` : 2743 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `a020ce1` n'ajoute que la documentation).
