@@ -21,6 +21,12 @@ import { buildCodeExtension, buildExtension, publisherKey } from '../fixtures/ex
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+// RW-N-1 (recette Windows du 2026-10-04) : essai de charge (500 appels, chacun tracé dans SQLite en `synchronous FULL`).
+// Mesuré sous Linux, suite complète en concurrence par défaut : ~2 à 3 s ; sous Windows (NTFS, 4 processus d'essai), plus
+// de 20 s. Délai propre à cet essai, plus long sous `win32` ; ailleurs, délai global de `vitest.config.mts` (MC56-N-3).
+// La charge et la propriété vérifiée restent les mêmes. La durée est écrite sur la sortie, sans assertion (MC56-N-1).
+const LOAD_TEST_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : undefined;
+
 let env: TestEnv;
 let app: BackendApp;
 let host: FakeHost;
@@ -388,6 +394,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
   });
 
   it('limite d’appels par exécution, refus compris : arrêt, application utilisable', async () => {
+    const started = performance.now();
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
     host.program = async (ctx) => {
       for (let n = 0; n <= DEFAULT_RUN_LIMITS.maxCalls; n++) {
@@ -409,7 +416,8 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     expect(run.refused).toBeGreaterThanOrEqual(DEFAULT_RUN_LIMITS.maxCalls);
     expect(run.calls).toBe(0);
     expect((await app.call('projects.list')).length).toBe(2);
-  });
+    console.info(`RW-N-1, limite d’appels : ${Math.round(performance.now() - started)} ms (délai : ${LOAD_TEST_TIMEOUT_MS === undefined ? 'global' : `${LOAD_TEST_TIMEOUT_MS} ms`}, ${process.platform})`);
+  }, LOAD_TEST_TIMEOUT_MS);
 
   it('politique de signature réappliquée à l’exécution ; changement de compte pendant l’exécution : arrêt', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });

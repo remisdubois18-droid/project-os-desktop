@@ -1,9 +1,10 @@
 /**
  * Lot de contrat K-14 et C5 (coordination, 2026-10-02 ; `docs/CONTRACTS.md` §9) — partie C5 : références de fichier
  * capturables (`FileRef`, `FILE_REF_PARAM`, `fileRefsOf`), magasin réservé (`CONTENTS_DIR`), `ModuleContext.files`
- * absent avant C5, et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
+ * branché (K-21 : port délégué au magasin de l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
  * `stationEventKinds` de tous les modules (vide aujourd'hui, actif dès qu'un module déclare).
  */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
@@ -17,6 +18,7 @@ import {
   isFileRef,
   isSafeFileRefName,
   localPathKeys,
+  withoutInvisibleChars,
   matchesMethodPattern,
   type FileRef,
 } from '../../src/core/contracts/capture';
@@ -24,7 +26,15 @@ import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import { CONTENTS_DIR, CONTENTS_DIR_NAME, isReservedFilesEntry, isUnderContentsDir, workspacePaths } from '../../src/backend/workspace/layout';
+import {
+  CONTENTS_DIR,
+  CONTENTS_DIR_NAME,
+  isReservedFilesEntry,
+  isShortNameAlias,
+  isUnderContentsDir,
+  resolvedFilesSegment,
+  workspacePaths,
+} from '../../src/backend/workspace/layout';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const SHA = 'a'.repeat(64);
@@ -76,6 +86,42 @@ describe('C5 : référence de fichier capturable', () => {
     ];
     for (const n of refused) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
     for (const n of refused) expect(fileRefSchema.safeParse({ ...REF, fileName: n }).success, JSON.stringify(n)).toBe(false);
+  });
+
+  it('nom affiché (revue MC48-K-4) : points de code ignorables refusés, sélecteurs de variante admis', () => {
+    for (const n of ['a\u00adb.txt', 'a\u034fb', 'a\u180eb', 'a\u2060b', 'a\u206ab', 'a\u3164b', 'a\u{1d173}b', 'a\u{e0041}b'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    for (const n of ['\u2764\ufe0f.txt', 'Réunion\u{1f44d}.pdf', 'ſoir.txt', 'ＡＢＣ.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(true);
+  });
+
+  it('nom affiché (revue MC49-C-3) : sélecteur de variante seulement après un pictogramme, un idéogramme ou une lettre mongole', () => {
+    // Admis : un seul sélecteur, juste après sa base (emoji, idéogramme et variante idéographique, lettre mongole).
+    for (const n of ['\u2764\ufe0f.txt', '\u2764\ufe0e.txt', '\u845b\u{e0100}.pdf', '\u8fbb\ufe00.txt', '\u1820\u180b.txt', '\u1820\u180f.txt'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(true);
+    // Refusés : sélecteur isolé, en tête, après une lettre latine, doublé, ou après un chiffre (pas de base visible).
+    for (const n of ['facture\ufe0f.pdf', '\ufe0ffacture.pdf', 'a\ufe0f\ufe0f\ufe0f\ufe0fb.txt', 'facture\u{e0100}.pdf', 'docs\ufe0f', '\u2764\ufe0f\ufe0f.txt', '1\ufe0f.txt', 'a\u180bb.txt'])
+      expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    // Moitiés isolées de paires UTF-16 refusées (revue MC50-CO-1) ; une paire entière reste admise.
+    for (const n of ['a\ud800.txt', 'a\udc00.txt', '\ude00\ud83d.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+    expect(isSafeFileRefName('\ud83d\ude00.txt')).toBe(true);
+    // Jointures refusées, emoji composés compris (revue MC49-C-11, choix réversible).
+    for (const n of ['\u{1f468}\u200d\u{1f469}.png', 'mi\u200cxi.txt']) expect(isSafeFileRefName(n), JSON.stringify(n)).toBe(false);
+  });
+
+  it('withoutInvisibleChars (revue MC49-C-2) : seule source du nettoyage d\u2019un nom affiché', () => {
+    expect(withoutInvisibleChars('coo\u00adpération.pdf')).toBe('coopération.pdf');
+    expect(withoutInvisibleChars('a\u034fb\u2060c\u{e0041}.txt')).toBe('abc.txt');
+    expect(withoutInvisibleChars('fac\u202eture\u200b.pdf')).toBe('facture.pdf');
+    expect(withoutInvisibleChars('facture\ufe0f.pdf')).toBe('facture.pdf');
+    expect(withoutInvisibleChars('\u2764\ufe0f\ufe0f.txt')).toBe('\u2764\ufe0f.txt');
+    expect(withoutInvisibleChars('\u{1f468}\u200d\u{1f469}.png')).toBe('\u{1f468}\u{1f469}.png');
+    // Les caractères visibles interdits sous Windows restent : portableFileName les remplace ensuite.
+    expect(withoutInvisibleChars('a<b>:c.txt')).toBe('a<b>:c.txt');
+    expect(withoutInvisibleChars('a\ud800b\udc00c.txt')).toBe('abc.txt');
+    // Tout nom nettoyé passe le contrat (revue MC51-CO-3 : sans `portableFileName` ici ; la propriété avec lui est tenue
+    // par le magasin de K, `displayName`).
+    for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
+      expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
   });
 
   it('fileRefsOf : premier niveau seulement, références et listes, valeurs non conformes écartées', () => {
@@ -207,6 +253,19 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
     expect(CONTENTS_DIR_NAME).toBe('.contents');
     for (const n of ['.contents', '.Contents', '.CONTENTS', ' .contents ', '.contents.', '.contents...', '.contents::$DATA', '.contents:flux', '.Contents. . ']) expect(isReservedFilesEntry(n), n).toBe(true);
     for (const n of ['contents', 'recordings', '.content', '.contents2', '', '..', '.', 'x.contents', '.contents_old']) expect(isReservedFilesEntry(n), n).toBe(false);
+    // Alias Unicode et noms courts 8.3 (revue MC48-K-4).
+    for (const n of ['.contentſ', '.con\u206atents', '.con\u200btents', '.con\u00adtents', '\ufeff.contents', '．ｃｏｎｔｅｎｔｓ', 'CONTEN~1', 'conten~1', 'CO1A2B~1', 'RECORD~1', 'PROGR~12', 'note~1.txt'])
+      expect(isReservedFilesEntry(n), JSON.stringify(n)).toBe(true);
+    for (const n of ['brouillon~v2', 'a~b', '~1', 'abcdefgh~1', 'PROGRA~12', 'note~1.texte', 'recordingſ']) expect(isReservedFilesEntry(n), JSON.stringify(n)).toBe(false);
+    expect(resolvedFilesSegment('recordingſ')).toBe(resolvedFilesSegment('RECORDINGS'));
+    expect(resolvedFilesSegment('Rec\u200bordings. ')).toBe('recordings');
+    // Repli de casse par les majuscules (revue MC49-C-4) : `ı` vaut `i`, `ẞ` et `ß` valent `ss`.
+    expect(resolvedFilesSegment('recordıngs')).toBe('recordings');
+    expect(resolvedFilesSegment('ẞ')).toBe('ss');
+    expect(resolvedFilesSegment('ß')).toBe('ss');
+    expect(resolvedFilesSegment('ｒｅｃｏｒｄｉｎｇｓ\ufe0f')).toBe('recordings');
+    for (const n of ['CONTEN~1', 'RECORD~1', 'CO1A2B~1', 'NOTE~12.TXT', 'a~123456']) expect(isShortNameAlias(n), n).toBe(true);
+    for (const n of ['note.txt', 'brouillon~v2.txt', '~1', 'abcdefgh~1', 'abcdef~123', 'a~1.toolong', 'a~1.b.c']) expect(isShortNameAlias(n), n).toBe(false);
     for (const p of [
       'files/.contents',
       'files/.contents/ab/' + SHA,
@@ -220,6 +279,11 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
       'files/.contents::$DATA/x',
       'files/./sous/./../.contents',
       'files/.../.contents/x',
+      // Alias Unicode et noms courts 8.3 (revue MC48-K-4).
+      'files/.contentſ/x',
+      'files/.con\u206atents/x',
+      'files/CONTEN~1/x',
+      'FILES\\conten~1',
     ]) expect(isUnderContentsDir(p), p).toBe(true);
     for (const p of [
       'files/contents/x',
@@ -304,6 +368,34 @@ function declarationIssues(modules: readonly BackendModule[], columns: Map<strin
   return issues;
 }
 
+describe('C5 : resolvedFilesSegment idempotente (revues MC49-C-4 et C-8)', () => {
+  it('pour chaque point de code, seul ou entre deux lettres, une seconde résolution ne change rien', () => {
+    const faults: string[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      for (const s of [String.fromCodePoint(cp), `a${String.fromCodePoint(cp)}b`]) {
+        const once = resolvedFilesSegment(s);
+        if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()}`);
+      }
+      if (faults.length > 20) break;
+    }
+    expect(faults).toEqual([]);
+  }, 60_000);
+
+  it('NFKC après le repli et après le retrait des ignorables (revue MC50-CO-2) : combinant après chaque point de code', () => {
+    const faults: string[] = [];
+    for (let cp = 0; cp <= 0x2ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const c = String.fromCodePoint(cp);
+      const once = resolvedFilesSegment(`${c}\u0301`);
+      if (resolvedFilesSegment(once) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (idempotence)`);
+      if (resolvedFilesSegment(`${c}\u00ad\u0301`) !== once) faults.push(`U+${cp.toString(16).toUpperCase()} (ignorable)`);
+      if (faults.length > 20) break;
+    }
+    expect(faults).toEqual([]);
+  }, 60_000);
+});
+
 describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', () => {
   it('aucune déclaration fautive dans l’assemblage', () => {
     const columns = columnsByTable(BACKEND_MODULES);
@@ -358,7 +450,7 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
   });
 });
 
-/* ------------------------------------------------------------------ ModuleContext.files : absent avant C5 */
+/* ------------------------------------------------------------------ ModuleContext.files : branché (K-21) */
 
 let env: TestEnv | null = null;
 afterEach(() => {
@@ -366,16 +458,66 @@ afterEach(() => {
   env = null;
 });
 
-describe('ModuleContext.files', () => {
-  it('absent de tout contexte de module tant que K ne le fournit pas (aucune implémentation factice)', async () => {
+describe('ModuleContext.files (K-21)', () => {
+  it('port délégué unique : magasin de l’espace ouvert au moment de l’appel, WORKSPACE_NOT_OPEN sinon', async () => {
     env = testEnv();
     const contexts = new Map<string, ModuleContext>();
     const modules = BACKEND_MODULES.map((m) =>
       m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
     );
     const app = env.makeApp({ modules });
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'c5'), name: 'C5' });
     expect(contexts.size).toBeGreaterThan(10);
-    for (const [id, ctx] of contexts) expect(ctx.files, id).toBeUndefined();
+    const files = [...contexts.values()][0]!.files;
+    for (const [id, ctx] of contexts) expect(ctx.files, id).toBe(files);
+    const ref = { sha256: SHA, size: 1, fileName: 'a.txt' };
+    expect(() => files.has(ref)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+    await expect(files.stage(join(env.workspacesDir, 'absent.txt'))).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    mkdirSync(join(env.workspacesDir, 'sources'), { recursive: true });
+    const source = join(env.workspacesDir, 'sources', 'plan.txt');
+    writeFileSync(source, 'contenu du plan');
+    const staged = await files.stage(source);
+    expect(staged.fileName).toBe('plan.txt');
+    expect(files.has(staged)).toBe(true);
+    expect(files.pathOf(staged).startsWith(join(a, 'files', '.contents'))).toBe(true);
+    await files.materialize(staged, 'files/documents/plan.txt');
+    expect(readFileSync(join(a, 'files', 'documents', 'plan.txt'), 'utf8')).toBe('contenu du plan');
+
+    // Autre espace : autre magasin.
+    const b = join(env.workspacesDir, 'b');
+    await app.call('workspace.create', { directory: b, name: 'B' });
+    expect(files.has(staged)).toBe(false);
+    await app.call('workspace.close', {});
+    expect(() => files.pathOf(staged)).toThrow(expect.objectContaining({ code: 'WORKSPACE_NOT_OPEN' }));
+
+    // Temporaires d’un arrêt brutal retirés à l’ouverture (revue MC48-K-7), jamais un vrai contenu.
+    const tmp = join(a, 'files', '.contents', '.pos-tmp-0123456789abcdef');
+    writeFileSync(tmp, 'reste d’un arrêt brutal');
+    await app.call('workspace.open', { directory: a });
+    expect(existsSync(tmp)).toBe(false);
+    expect(files.has(staged)).toBe(true);
+    await app.call('workspace.close', {});
+  });
+
+  it('un magasin refusé (fichier à la place de files/.contents) n’empêche pas l’ouverture ; le dépôt le refuse', async () => {
+    env = testEnv();
+    let files: ModuleContext['files'] | null = null;
+    const modules = BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => ((files ??= ctx.files), m.createHandlers!(ctx)) } : m));
+    const app = env.makeApp({ modules });
+    const a = join(env.workspacesDir, 'a');
+    await app.call('workspace.create', { directory: a, name: 'A' });
+    await app.call('workspace.close', {});
+    rmSync(join(a, 'files', '.contents'), { recursive: true, force: true });
+    mkdirSync(join(a, 'files'), { recursive: true });
+    writeFileSync(join(a, 'files', '.contents'), 'pas un dossier');
+    await app.call('workspace.open', { directory: a });
+    expect(app.currentInfo()?.directory).toBe(a);
+    const source = join(env.workspacesDir, 'plan.txt');
+    writeFileSync(source, 'contenu');
+    await expect(files!.stage(source)).rejects.toMatchObject({ code: expect.stringMatching(/^(VALIDATION|INTERNAL)$/) });
+    expect(readFileSync(join(a, 'files', '.contents'), 'utf8')).toBe('pas un dossier');
+    await app.call('workspace.close', {});
   });
 });

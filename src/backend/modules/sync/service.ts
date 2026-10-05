@@ -1830,11 +1830,27 @@ export class SyncService {
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point.
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point. Coffre
+    // lisible mais sans nœud alors que l'espace a été inscrit au point (`token_account`, écrit à l'inscription ; recette
+    // Windows RW-K-1 : coffre d'un autre poste ou réinitialisé, espace copié dans le même dossier) : le nœud existe au
+    // point et n'est pas détaché, jamais « aucun nœud à détacher ». Le nœud lui-même n'est jamais déduit de l'espace
+    // (A3L-2) : seul le message en dépend.
+    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;
+    // Nœud toujours dans le coffre mais lié à une autre adresse de point (adresse changée par `sync.configure` vers un
+    // autre point, revue MC56-K-1) : ni « absent », ni attribué au point de l'adresse actuelle.
+    const current = this.point();
+    const storedNode = node.state === 'not-registered' ? this.readSecret(this.nodeKey) : null;
+    // Secret du nœud malformé (revue MC57-K-2) : illisible, jamais « lié à une autre adresse ».
+    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);
+    const otherAddress = !malformed && typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
     let told =
-      node.state === 'unavailable' || node.state === 'unreadable'
+      node.state === 'unavailable' || node.state === 'unreadable' || malformed
         ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
-        : 'aucun nœud à détacher';
+        : otherAddress
+          ? 'nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte'
+          : registeredHere
+            ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
+            : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
@@ -2369,4 +2385,14 @@ interface OpRow {
   origin_at: string | null;
   changes: string | null;
   base_seq: number | null;
+}
+
+/** Valeur du coffre à la forme d'un secret lié à une adresse (`bindSecret`), quelle que soit l'adresse (revue MC57-K-2). */
+function isBindingShape(stored: string): boolean {
+  try {
+    const b = JSON.parse(stored) as { v?: unknown; secret?: unknown; origin?: unknown } | null;
+    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';
+  } catch {
+    return false;
+  }
 }
