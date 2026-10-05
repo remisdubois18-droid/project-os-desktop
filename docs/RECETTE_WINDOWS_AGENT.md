@@ -4,6 +4,117 @@
 > Rédigé par la coordination le 2026-10-02 pour la version 0.8.0 (branche `claude/cool-curie-c6snmd`).
 > Libellés contrôlés dans le code à la tête `107c7ce` puis `32639d5` ; outils d'automatisation détaillés dans
 > `docs/RECETTE_WINDOWS_OUTILS.md` du même dépôt.
+> **Mis à jour le 2026-10-04 vers 23:30Z** après la recette du 2026-10-04 (révision `54f961c`) : lis d'abord le §0.
+> **Mis à jour le 2026-10-05** après la recette du 2026-10-05 (révision `755e5bf3`, nuit `BLOQUÉ` pour confidentialité) :
+> le rapport de nuit est désormais masqué avant publication. Si cette recette complète est déjà faite, ne refais que le
+> §0.3, sur un clone où `scripts\windows\anonymiser.ps1` existe.
+
+## 0. Mise à jour du 2026-10-04 (à lire en premier)
+
+Une recette a déjà été faite sur ce PC le 2026-10-04, sur la révision `54f961c`. Les écarts trouvés ont été corrigés
+sous Linux, mais **jamais revérifiés sous Windows**. Cette nouvelle recette a trois buts, dans cet ordre :
+
+1. **Revérifier les corrections** listées ci-dessous, à la phase indiquée.
+2. **Refaire la recette complète** (phases 0 à 4, rapport au §8), sur la tête de `claude/cool-curie-c6snmd` au moment
+   du clone (au moins `fbb7ca0`).
+3. **Mettre en place la recette de nuit** (§0.3), autorisée par le propriétaire le 2026-10-04.
+
+### 0.1 Corrections à revérifier (écarts RW-* de la recette du 2026-10-04)
+
+| N° | Où le voir | Échec du 2026-10-04 | Attendu maintenant |
+|---|---|---|---|
+| RW-K-1 | Phase 1, e2e `tests/e2e/sync-move-leave.spec.ts` (sources, paquet, application installée) | Reçu « aucun nœud à détacher » au lieu de « nœud de ce poste illisible ici » | Réussi. Le message de sortie de l'équipe dépend maintenant de l'état réel du coffre (c'était un défaut du produit) |
+| RW-K-2 | Phase 1, `tests/integration/sync-relance-lk3.test.ts` | `EPERM` en retirant le dossier temporaire | Réussi, sans `EPERM` |
+| RW-O-1 | Phase 1, `tests/integration/point-package.test.ts` | Arrêt du point : code `null` au lieu de `0` | Réussi : l'essai vérifie sous Windows l'arrêt réel (processus terminé, verrou libéré, redémarrage) |
+| RW-O-2 | Même fichier | Battement : « l'archive de sauvegarde de l'espace d'équipe est exigée » | Réussi, indépendant de RW-O-1 |
+| RW-O-3 | Même fichier (cible `lien-depot/../neuf-lien`) | Code `0` au lieu de `64` | Code `64` : cible refusée, rien écrit |
+| RW-R-1 | Phase 1, `tests/unit/save-dialog-export-target.test.ts` | Mode `0666` au lieu de `0600` | Réussi : sous Windows, l'essai vérifie l'attribut lecture seule |
+| RW-R-2 | Phase 2, point 2 (mesure du portefeuille) | Médianes faussées par le cache | Deux colonnes « après modification » et « répété » par taille |
+| RW-N-1 | Phase 2, point 5 | Délai de 20 s dépassé par deux essais de charge | Réussis ; délai de 120 s sous Windows ; relever les deux durées |
+| RW-Q-1 | Phase 2, point 1 (suite de qualité) | 16 essais à deux postes en échec (chemins `C:\…\C:\…`, `ENOENT`) | Les 16 essais tournent pour la première fois : relever chaque résultat |
+| RW-Q-2 | Phase 2, point 1 (`import-utf16`, `parcours5-extension`) | `WORKSPACE_NOT_OPEN` juste après un redémarrage | Réussis |
+
+Pour chacun : verdict `OK` ou `ÉCART` avec le message exact, dans une section « Corrections revérifiées » en tête du
+rapport.
+
+### 0.2 Ce qui change dans la suite de ce document
+
+- **Phase 1, « Échecs déjà soupçonnés »** : liste écrite avant la recette du 2026-10-04 ; ces hypothèses n'ont pas été
+  confirmées (sauf ce que reprend le §0.1). Restent attendus et normaux : **25 essais ignorés** dans
+  `formats-libreoffice.test.ts` et **6 essais ignorés** dans `hosting-certificat.test.ts` et `sync-epinglage.test.ts`.
+  Résultat e2e du 2026-10-04 : 96 réussis sur 98 (1 échec, RW-K-1 ; 1 ignoré). Attendu maintenant : 97 réussis,
+  1 ignoré.
+- **Phase 2, point 4 (`N07`)** : 16 à la révision `54f961c` ; **17** à la révision `fbb7ca0`. Le tien fait foi.
+- **Version** : toujours « 0.8.0 ». Une installation 0.8.0 de la recette précédente existe déjà sur ce PC : la phase 1
+  la remplace. Les espaces du propriétaire ne sont pas touchés.
+- **Réunions** (K10) : leur partage entre postes n'existe pas encore. La limite « réunion absente sur B » reste
+  attendue.
+
+### 0.3 Recette de nuit (à faire en dernier, après la publication du rapport du §8)
+
+Le propriétaire a autorisé le 2026-10-04 (R-49) : le remplacement répété de l'installation de Project OS chaque nuit, et la
+publication automatique des rapports sur la branche `claude/recette-windows`.
+
+1. **Contrôle de confidentialité d'abord.** Depuis le 2026-10-05, le script de nuit ne publie plus
+   `verification-windows.txt` tel quel. Il en publie une copie masquée par `scripts\windows\anonymiser.ps1` : nom du
+   compte et nom du poste remplacés. Si le masquage échoue, rien d'autre qu'un avis n'est publié. Le fichier brut
+   peut donc contenir le nom du compte : ce n'est pas un écart, il ne quitte pas le poste. Contrôle la copie masquée
+   de ta phase 1 :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt "$env:TEMP\verif-masquee.txt"
+   $LASTEXITCODE
+   Select-String -SimpleMatch -Path "$env:TEMP\verif-masquee.txt" -Pattern $env:USERNAME, $env:COMPUTERNAME
+   Remove-Item "$env:TEMP\verif-masquee.txt"
+   ```
+   - Code différent de `0`, ou une ligne trouvée : **n'installe pas** la recette de nuit. Écris-le dans le rapport
+     (`BLOQUÉ`, « nom du compte dans le rapport de nuit »), sans recopier la ligne.
+   - Sinon : continue.
+2. **Clone dédié**, jamais `TRAVAIL\depot` ni un dossier du propriétaire. Le script de nuit écrase chaque nuit toute
+   modification locale de ce clone.
+   ```powershell
+   git clone https://github.com/remisdubois18-droid/project-os-desktop.git "$env:USERPROFILE\ProjectOS-nuit"
+   cd "$env:USERPROFILE\ProjectOS-nuit"; git checkout claude/cool-curie-c6snmd
+   ```
+3. **Droits de publication.** `git push --dry-run origin origin/claude/recette-windows:refs/heads/claude/recette-windows`
+   doit réussir sans demander de mot de passe. Sinon : `BLOQUÉ`. Demande au propriétaire de connecter Git à GitHub, sans
+   jamais saisir toi-même un mot de passe ou un jeton.
+4. **Installation** :
+   `powershell -ExecutionPolicy Bypass -File scripts\windows\installer-nuit.ps1`.
+   Elle crée la tâche « ProjectOS-Recette », chaque nuit à 02:00, avec réveil du poste et 3 h au plus. Relève la
+   sortie, puis `Get-ScheduledTask ProjectOS-Recette | Get-ScheduledTaskInfo`.
+5. **Premier essai** : `Start-ScheduledTask ProjectOS-Recette`.
+   - Attends la fin (`LastTaskResult`, jusqu'à 3 h).
+   - Vérifie qu'un commit « Recette Windows nocturne … » est arrivé sur `claude/recette-windows` et que
+     `DERNIER.txt` a changé.
+   - Relis ce `DERNIER.txt` publié : il ne doit contenir ni le nom du compte, ni le nom du poste, ni l'adresse
+     électronique. L'auteur du commit publié doit être « Recette Windows <recette-windows@invalid> »
+     (`git log -1 --format='%an <%ae>' origin/claude/recette-windows`). Sinon, `Disable-ScheduledTask
+     ProjectOS-Recette` et signale-le.
+6. **Conditions à dire au propriétaire** (ne change rien toi-même) :
+   - la tâche ne tourne que si sa session Windows est ouverte (verrouillée, c'est suffisant) et le PC allumé ou en
+     veille ;
+   - le réveil demande que les « minuteurs de réveil » soient autorisés dans les options d'alimentation ;
+   - chaque nuit, Project OS installé est remplacé par la dernière version. Avant d'ouvrir ses propres espaces avec
+     une nouvelle version, il doit les sauvegarder ;
+   - retrait à tout moment : `Unregister-ScheduledTask ProjectOS-Recette`.
+7. **Ajoute au rapport** une section « Recette de nuit » : verdict de chaque point ci-dessus, heure du premier essai,
+   commit publié.
+
+### 0.4 À revérifier à la prochaine recette complète (corrections du 2026-10-05, révision `6dc8f4a` ou plus récente)
+
+Corrigés sous Linux après la recette du 2026-10-05 (`755e5bf3`), jamais vérifiés sous Windows. Pour chacun : `OK` ou
+`ÉCART` avec le message exact, dans une section « Corrections du 2026-10-05 revérifiées » en tête du rapport.
+
+| N° | Où le voir | Attendu maintenant |
+|---|---|---|
+| RW2-K-1 | Phase 1, `tests/integration/sync-historique-poste.test.ts` (MC50-C-1) | Réussi. Relève le contenu réel de `copie-2/files` dans la sortie, et si `enregistrés.` (point final) a été gardé comme dossier distinct |
+| RW2-K-2 | Phase 1, `tests/integration/sync-magasin-espace.test.ts` (attentes de mode) | Réussi : sous Windows, `0o444` pour un fichier en lecture seule, sinon `0o666` |
+| RW2-K-3 | Même fichier, essais MC51-K-6, MC52-K-4, MC54-L-1 | Réussis. Relève si le renommage du dossier pendant la copie a été refusé par Windows (`EPERM`) ou accepté |
+| RW2-K-4 | Même fichier, MC53-K-4 | Réussi : composant de 300 caractères refusé partout avec le même message |
+| Essais jamais exécutés sous Windows | Même fichier : crochets de MC50-K-3, segment de 255 octets de MC50-K-5, suite de MC48-K-1 (ils s'arrêtaient au premier échec) | Réussis, ou message exact |
+| QA-04 | Phase 2, suite qualité, `parcours3-reunion-assistee.spec.ts` | Réussi, sans marque « échec attendu » |
+| M6 (EC-59) | Phase 3, M6 | Colonne « Action » en français ; dernière colonne « Code de l'action » avec les codes internes |
+| W2 (EC-60) | Phase 4, W2 | Relève la valeur de `LongPathsEnabled` (`Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled`, lecture seule). Puis crée un espace à environ 238, 250 et 333 caractères : message « L'espace n'a pas pu être créé dans ce dossier… », jamais « Erreur interne inattendue » ; relève les dossiers laissés après un refus. Ouvre aussi un espace déplacé à 238, 250 et 333 caractères, et restaure une sauvegarde dans un dossier de plus de 260 caractères : note le message exact |
 
 Tu es un agent de vérification qui travaille sur le PC Windows du propriétaire de l'application de bureau
 **Project OS** (Electron, TypeScript ; dépôt GitHub privé `remisdubois18-droid/project-os-desktop`). Le propriétaire
@@ -430,7 +541,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | « Extensions » → « Installer une extension… » → « Parcourir… » → `lecture.posext` | « Rapport d’inspection » : « Signée par « Éditeur de démonstration » », « Code : un fichier (code/main.js) » |
-| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Propre à ce poste » |
+| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Accord de l’espace » : dans un espace individuel, seuls les accords de l’espace existent (« Propre à ce poste » n’apparaît que sur un poste inscrit à un point ; attente corrigée le 2026-10-05) |
 | L3 | Lire la région « Exécution isolée » | « **Aucun environnement isolé vérifié sur ce poste :** Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables. » |
 | L4 | « Exécuter » | « Échec explicite : Exécution impossible : Windows : l’isolation … » ; « Activité » : « Refusée : aucun environnement isolé vérifié ». **Écart grave** si le code s'exécute |
 | L5 | Installer une extension **de contenu** (guide `docs/guide/11-extensions.md`) | Installation normale |
@@ -444,7 +555,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 | M3 | Projet amont → « Historique » | « Dépendance entrante » : « Un élément <…> dépend désormais de <…> » |
 | M4 | « Méthodes » → copier « Méthode par phases » → brouillon → onglet « Phases » → rôles « Chef de projet » et « Sponsor » (« Ajouter le rôle ») ; « Rôle pilote de la phase 1 » = Chef de projet, « Rôle décideur du jalon de la phase 1 » = Sponsor ; enregistrer, publier | Version publiée |
 | M5 | Projet sur cette méthode → « Phases et jalons » → « Rôles du projet » → « Personne du rôle « Sponsor » » = « Dominique Durand » → « Enregistrer » | « Rôle « Sponsor » attribué à Dominique Durand » ; « Décideur attendu du jalon : Sponsor (Dominique Durand) … » ; « Pilote : Chef de projet (non attribué). » |
-| M6 | « Journal » → « Exporter en CSV… » ; ouvrir dans Excel | Libellés lisibles (« Reprise de l’espace », « Restauration comme copie », « Clé enregistrée », « Capture démarrée »…) ; accents corrects ; séparateur « ; » |
+| M6 | « Journal » → « Exporter en CSV… » ; ouvrir dans Excel | Colonne « Action » : libellés lisibles (« Reprise de l’espace », « Restauration comme copie », « Clé enregistrée », « Capture démarrée »…) ; dernière colonne « Code de l’action » : codes internes (`key_set`…), attendus là depuis EC-59 ; accents corrects ; séparateur « ; » |
 
 ### N. Sections d'aperçu
 

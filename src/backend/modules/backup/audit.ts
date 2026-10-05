@@ -5,6 +5,7 @@
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
 import { toCsv } from '../../../core/domain/csv';
+import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -327,7 +328,8 @@ export class AuditService {
 
   /** Contenu CSV de tous les événements filtrés (colonnes documentées dans la fiche du chantier A). */
   csv(f: AuditFilters): { content: string; rows: number } {
-    const header = ['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément'];
+    // Action : libellé de l'écran du journal (EC-59) ; le code d'origine reste dans la dernière colonne, pour l'analyse.
+    const header = ['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
     const rows: unknown[][] = [];
     for (const batch of this.all(f)) {
       for (const e of batch) {
@@ -339,10 +341,11 @@ export class AuditService {
           ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
           e.itemTypeKey ?? '',
           e.subject,
-          e.action,
+          journalActionText(e.action, e.entityKind),
           e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
           e.data === null ? '' : JSON.stringify(e.data),
           e.entityId,
+          e.action,
         ]);
       }
     }

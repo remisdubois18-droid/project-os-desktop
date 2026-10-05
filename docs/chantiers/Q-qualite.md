@@ -678,3 +678,33 @@
   sur `5a8826d7` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 744 tests unitaires et
   d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à
   examiner » (CH-41). Tête contrôlée seule à 18:31Z : `5a8826d7`, déjà fusionnée.
+- 2026-10-04T19:10Z : **LIV-20261004-1910-Q reçu** (revue MC60-Q : levée, aucune relance ; MC60-Q-1 laissée en l'état, choix R-42 : le délai de 15 s suffit à rendre l'échec rapide). Assemblage `f8bdd1e3` fusionné.
+- 2026-10-04T19:21Z : avant poussée (19:11Z à 19:20Z, fiche seule) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `f8bdd1e3` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 750 tests unitaires et d'intégration
+  réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
+  (CH-41). Tête contrôlée seule ensuite : `74d4de5d` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après
+  ce commit, sans nouveau `verify`. Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E) et l'absence de
+  « Dossier temporaire du passage non retiré ».
+- 2026-10-05T06:55Z : **LIV-20261005-0700-Q reçu** (recette Windows : 17 cas à deux postes réussis ; QA-04 à reprendre par l'écran « Réunion source »). Assemblage `f76fbd98` fusionné.
+- 2026-10-05T07:13Z : passage 35 (compte rendu écrit à cette heure) : **QA-04 clôturée**. Constat de la coordination exact : M avait
+  corrigé l'écran le 2026-09-30 (`cae13ed`, « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
+  `sourceItemId`), et le test de Q ne choisissait jamais la réunion ; Q ne l'avait pas repris à ses intégrations
+  suivantes et a continué d'annoncer « 1 échec attendu (QA-04) » à tort. Correction dans
+  `tests/qualite/parcours3-reunion-assistee.spec.ts` : `preparer()` peut choisir la réunion source à l'écran
+  (« R-1 — Comité du lundi », les notes remplissent le texte envoyé) ; le test devient « QA-04 garde parcours 3 … », sans
+  marque d'échec attendu ; le parcours 3 et le témoin par l'API sont inchangés. Fichier seul, 3 passages : « 3 passed »
+  chacun ; la même garde sans choix de la réunion échoue (« toContainText »). `docs/qualite/ANOMALIES.md` : clôture de
+  QA-04 (commit de M, essai de Q). Suite Q complète avec trousseau sur `f76fbd98` + travaux de Q (06:58Z à 07:01Z) :
+  « 37 passed (3.2m) », **0 échec, 0 échec attendu**, sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Il ne reste aucune anomalie ouverte au registre de Q. Avant poussée (07:01Z à 07:13Z) : `npm run typecheck` sans
+  erreur ; `npm run verify` vert sur `f76fbd98` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
+  (2 750 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule à 07:13Z : `f76fbd98`, déjà fusionnée.
+- 2026-10-05T08:22Z : **LIV-20261005-0830-Q reçu** (revue MC66-Q : levée sans réserve ; MC66-Q-1 facultative). Assemblage `6730ecd7` fusionné.
+- 2026-10-05T08:35Z : passage 36 (compte rendu écrit à cette heure) : **MC66-Q-1** (facultatif, fait) : `docs/qualite/passage-2026-09-30.md`
+  § 16 annoté : retour des `test.fail()` après la correction de QA-04 fait (`73095d4`) ; recherche d'`anomalie(` et de
+  `test.fail(` dans `tests/qualite/*.spec.ts` : aucune occurrence. Avant poussée (08:23Z à 08:35Z, documentation seule) :
+  `npm run typecheck` sans erreur ; `npm run verify` vert sur `6730ecd7` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 760 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule ensuite : `ec39a26f` (seul
+  `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
