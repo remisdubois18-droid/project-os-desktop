@@ -1332,6 +1332,91 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-0915-K — Moment C MC67 et choix du propriétaire sur R-48 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC67-K-Q.md`, K (`b1ffdae`) et Q (`b791469`) **levés**, aucun bloquant ni réserve ; MC66-K-1 levée. Intégration poussée : `841b386` (`npm run verify` de 09:01Z à 09:11Z sur `00bb010` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheur créé à 09:12:20Z (texte stocké sans perte), tiré une fois à 09:12:23Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident. Pas de livraison à Q (levé, rien à faire).
+- Demandes portées à K :
+  - mineurs MC67-K-1 (découpe selon le système) et K-2 (message épinglé) ;
+  - R-48 (`reponses/REP-20261005-0900-R-48-choix.md`) : version 4 de l'étude ADR-K11, limitée aux réponses retenues, avec les réserves MC65-K-1 à K-4 et le chiffrage de Q-3, Q-7 et Q-11 ;
+  - trois points de cohérence (Q-3 et Q-14, Q-3 et Q-13, Q-7) ;
+  - plan de lots pour le moment A, avec une frontière nette avec le lot d'ergonomie (fichiers d'écran signalés).
+  Documentation seule, aucune construction avant le moment A.
+
+### LIV-20261005-0830-K, -Q — Moment C MC66 (journal réduit, R-42)
+- Revues : `revues/2026-10-05-moment-C-MC66-{K,K-windows,Q,COORD}.md`, aucun bloquant :
+  - K (`9e9fa8d`) : levée sous réserves (MC66-K-1, borne des composants selon le système, avant le premier consommateur de `ctx.files`), et levée sous réserve de la recette Windows pour les branches win32 ;
+  - Q (`73095d4`, QA-04 close) : levée ;
+  - branche de la coordination `coord-ec59` (EC-59, EC-60) : levée sous réserves, MC66-CO-1 corrigée par `296e627` avant l'intégration.
+- Intégration poussée : `6730ecd` (`npm run verify` de 08:10Z à 08:20Z sur `6dc8f4a`, sans relecteur en parallèle : 2760 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `6730ecd` n'ajoute que la documentation).
+- Déclencheurs créés à 08:22:26Z (K) et 08:22:27Z (Q), textes stockés sans perte, tirés une fois à 08:22:30Z et 08:22:31Z, tous deux `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées :
+  - K : MC66-K-1 (borne en unités UTF-16 sous win32, octets UTF-8 ailleurs, essai qui l'épingle) ; fiche (K-2 à K-4) ; `bigint: true` (KW-2) ; commentaire du point final (KW-1) ; diagnostic de `trySwap` (KW-6, K-7).
+  - Q : aucune relance, MC66-Q-1 facultatif.
+
+### LIV-20261005-0700-K, -Q — Recette Windows du propriétaire du 2026-10-05 (journal réduit, R-42)
+- Origine : rapport de l'agent de recette sur le poste du propriétaire (Windows 10 Famille, `755e5bf3`, 0.8.0), publié sur `claude/recette-windows` (`733be7a`, `0fc58b7`) et remis aussi en archive (contenu identique). Tri : `docs/qualite/recette-windows-2026-10-05-suites.md` (`913cf9b`, `af2f968`). Rien n'a été rejoué sous Windows par la coordination.
+- Assemblage poussé : `af2f968` (`npm run verify` de 06:43Z à 06:53Z sur `913cf9b` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `af2f968` n'ajoute que la documentation). Scripts de nuit corrigés par la coordination (masquage du rapport publié, identité neutre).
+- Demandes portées : K (RW2-K-1 casse NTFS dans `sync-historique-poste`, RW2-K-2 modes POSIX, RW2-K-3 `EPERM` au renommage d'un dossier ouvert, RW2-K-4 composant de 300 caractères sans `PosError` dans `sync-magasin-espace`) ; Q (QA-04 : faire choisir la réunion source par l'essai, produit déjà corrigé par M `cae13ed`, mettre à jour `ANOMALIES.md`). Pas de livraison à R (limite du portefeuille déjà consignée par R, lot R4) ni à N (L2 : produit conforme, scénario corrigé).
+- Déclencheurs créés à 06:55:17Z (K) et 06:55:18Z (Q), textes stockés sans perte, tirés une fois à 06:55:21Z et 06:55:22Z, tous deux `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+
+### LIV-20261005-0310-K — Moment C MC65, étude R-48 version 3 présentée au propriétaire (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC65-K-etude-R48-v3.md`, **recevable sous réserves** (MC65-K-1 réserve, K-2 à K-6 mineurs). Étude ADR-K11 version 3 consolidée (`522259a`) intégrée comme proposition et présentée au propriétaire.
+- Intégration poussée : `902f5ef` (`npm run verify` de 03:00Z à 03:10Z sur `eeafce1` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; documentation seule).
+- Déclencheur créé à 03:10:27Z (texte stocké sans perte), tiré une fois à 03:10:30Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance ; MC65-K-1 à K-6 à reprendre en tête des lots après les réponses du propriétaire ; C-3 accepté, autres points C au moment A de la construction.
+
+### LIV-20261005-0215-K — Moment C MC64, étude R-48 version 2 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC64-K-etude-R48-v2.md`, **recevable sous réserves** : bloquants MC63-K-1 et K-4 levés sur le fond ; réserves MC64-K-1 à K-5 et K-7, mineurs K-6, K-8, K-9. Étude ADR-K11 version 2 (`3d7d026`) intégrée comme proposition.
+- Intégration poussée : `7bd9b46` (`npm run verify` de 02:02Z à 02:12Z sur `918bbed` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; documentation seule).
+- Déclencheur créé à 02:12:53Z (texte stocké sans perte), tiré une fois à 02:12:55Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : corriger MC64-K-2, K-3, K-4, K-5, K-7 avant présentation au propriétaire ; écrire MC64-K-1, K-6, K-8, K-9 ; relecture des lignes corrigées ensuite.
+
+### LIV-20261005-0120-K — Moment C MC63, étude R-48 à reprendre (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC63-K-etude-R48.md`, **non recevable** : bloquants MC63-K-1 (rejeu sur un poste partiel) et MC63-K-4 (« réunion seule » pour l'invité), réserves K-2 à K-10, mineurs K-11 à K-14. Étude ADR-K11 (`f2b515e`) non intégrée, non présentée au propriétaire. Revue poussée : `d62bc16`.
+- Déclencheur créé à 01:01:43Z (texte stocké sans perte), tiré une fois à 01:01:46Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : reprendre l'étude (documentation seule), garder ce que la revue juge solide, ajouter les questions métier manquantes, refaire le chiffrage ; vérification ciblée indépendante avant présentation.
+
+### LIV-20261004-2355-K — Étude de conception R-48 (journal réduit, R-42)
+- Origine : décision du propriétaire R-48 du 2026-10-04 (`reponses/REP-20261004-2330-R-48.md`) : réunions vues par les lecteurs du projet et les invités ; copie de tout le contenu sur chaque poste refusée (option b, réplication partielle par projet).
+- Demande portée : étude « ADR-K9 » dans la fiche de K (modèle de réplication partielle, réunions synchronisées vers lecteurs et invités, participant relié à un compte, effets sur l'existant, lots, chiffrage, questions au propriétaire, reprise du module des réunions du chantier C clos). Documentation seule : aucun code ni migration avant l'accord du propriétaire sur l'étude, après relecture indépendante.
+- Déclencheur créé à 23:51:26Z (texte stocké sans perte), tiré une fois à 23:51:28Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+
+### LIV-20261004-2105-R — Moment C MC62 (journal réduit, R-42)
+- Revue : `revues/2026-10-04-moment-C-MC62-R.md`, **levée**, aucun bloquant ni réserve : R (fiche `c3c8e1d`, avec `71f4bf0`), MC61-R-1 fait, documentation seule. Aucun autre chantier n'a poussé depuis MC61.
+- Intégration poussée : `4080bc8` (`npm run verify` de 20:53Z à 21:03Z sur `a7ed3fc` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `4080bc8` n'ajoute que la documentation).
+- Déclencheur créé à 21:04:14Z (texte stocké sans perte), tiré une fois à 21:04:17Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance ; informations facultatives MC62-R-1 et R-2, que le chantier peut laisser en l'état (choix R-42) ; la coordination ne demande plus de retouche de forme du point 6.
+
+### LIV-20261004-2005-R — Moment C MC61 (journal réduit, R-42)
+- Revue : `revues/2026-10-04-moment-C-MC61-R.md`, **levée**, aucun bloquant ni réserve : R (fiche `1017339`, avec `3d0c985`), MC60-R-1 et R-2 faits, documentation seule. K (`b371240`), Q (`efa16b6`) et N (`66f8a99`) : accusés seulement, non revus, non livrés.
+- Intégration poussée : `587bf80` (`npm run verify` de 19:52Z à 20:03Z sur `cc27fd1` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `587bf80` n'ajoute que la documentation).
+- Déclencheur créé à 20:04:35Z (texte stocké sans perte), tiré une fois à 20:04:43Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance ; information facultative MC61-R-1, que le chantier peut laisser en l'état (choix R-42).
+
+### LIV-20261004-1910-K, -R, -Q, -N — Moment C MC60 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC60-{K,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`1c6d0fe`, compte rendu `389d981`), R (`0827e7d`, fiche `5ff4651`), Q (passage 34, `380b6f5`), N (`274638b`) ; intégrés ensemble.
+- Intégration poussée : `f8bdd1e` (`npm run verify` de 18:59Z à 19:10Z sur `4f544fd` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `f8bdd1e` n'ajoute que la documentation).
+- Déclencheurs créés de 19:10:49Z à 19:10:50Z (textes stockés sans perte), tirés une fois de 19:10:55Z à 19:10:57Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : aucune relance ; informations facultatives MC60-K-1, K-2, R-1, R-2, Q-1, que le chantier peut laisser en l'état (choix R-42) ; N : intégration seulement.
+
+### LIV-20261004-1815-Q — Moment C MC59 (journal réduit, R-42)
+- Revue : `revues/2026-10-04-moment-C-MC59-Q.md`, **levée**, aucun bloquant ni réserve : Q (passage 33, `13263d1`, tête `28b4d9b`), gardes MC57-Q-1 à Q-3, 7 mutations sur 7 détectées.
+- Intégration poussée : `ab7ab2b` (`npm run verify` de 18:04Z à 18:15Z sur `ce581e3` : 2744 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `ab7ab2b` n'ajoute que la documentation).
+- Déclencheur créé à 18:16:01Z (texte stocké sans perte), tiré une fois à 18:16:04Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : aucune relance obligatoire ; information facultative MC59-Q-1.
+
+### LIV-20261004-1745-K, -R, -N — Moment C MC58 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC58-{K,R,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`e5b0688`, compte rendu `96c7205`), R (`0d3d01e`, fiche `4919a11`), N (`8eec9ec`) ; intégrés ensemble. O (`57eaea8`) : accusé seulement, non revu, non livré. Correctif de la coordination EC-58 (`32eaa72`, `1a7edfe`), revue `…-MC58-COORD.md` levée : le premier `npm run verify` (17:01Z à 17:05Z sur `b23fb7e`) avait échoué sur une seule assertion de durée (1569,7 ms pour 1500 ms).
+- Intégration poussée : `1dead8e` (`npm run verify` de 17:26Z à 17:37Z sur `1a7edfe` : 2744 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `1dead8e` n'ajoute que la documentation).
+- Déclencheurs créés de 17:38:27Z à 17:38:28Z (textes stockés sans perte), tirés une fois de 17:38:32Z à 17:38:34Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : aucune relance obligatoire ; informations facultatives MC58-K-1, K-2, MC58-R-1 à R-4, MC58-N-1.
+
+### LIV-20261004-1615-K, -O, -R, -Q, -N — Moment C MC57 (journal réduit, R-42)
+- Revues : `revues/2026-10-04-moment-C-MC57-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`9143d02`, `f403a42`, compte rendu `096503c`), O (`1f46436`, fiche `91b3193`), R (`0b502be`, fiche `f3bd46f`), Q (`5b61150`), N (`3c1d61d`) ; intégrés ensemble. Coordination : `28e0288` (`docs/RECETTE_WINDOWS_AGENT.md` : phase 2, point 5, durée des essais de charge de N, MC57-N-1 ; un tableau par taille au point 2, MC57-R-4).
+- Intégration poussée : `a020ce1` (`npm run verify` de 16:03Z à 16:13Z sur `28e0288` : 2743 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `a020ce1` n'ajoute que la documentation).
+- Déclencheurs créés de 16:14:28Z à 16:14:30Z (textes stockés sans perte), tirés une fois de 16:14:36Z à 16:14:39Z, tous `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées : N (MC57-N-1 côté fiche : nombre de processus, commande de la suite complète verbeuse) ; K, R, Q : informations facultatives (MC57-K-1 à K-3, MC57-R-1 à R-3, MC57-Q-1 à Q-3) ; O : aucune relance.
+
 ### LIV-20261004-1530-K, -O, -R, -Q, -N — Moment C MC56 (journal réduit, R-42)
 - Revues : `revues/2026-10-04-moment-C-MC56-{K,O,R,Q,N}.md`, toutes **levées**, aucun bloquant ni réserve : K (`811f775`, `4db80da`, comptes rendus `c4ce86b`, `1ee5691`), O (`41005a4`, fiches `0587ac1`, `578161e`), R (`9054d63`, fiche `bb0a8db`), Q (`30cc6d7`, `a8145db`), N (`e4459e9`) ; intégrés ensemble. Tous les écarts de la recette Windows du 2026-10-04 sont corrigés sous Linux (RW-K-1 était un défaut réel du produit) et restent à revérifier sous Windows. MC56-R-3 traité par la coordination (`284eca8`, `docs/RECETTE_WINDOWS_AGENT.md`, phase 2, point 2).
 - Intégration poussée : `c1390ca` (`npm run verify` de 15:15Z à 15:25Z sur `284eca8` : 2742 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `c1390ca` n'ajoute que la documentation).

@@ -640,3 +640,71 @@
     97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
     seule ensuite : `e028b0b9` (documentation seule : `docs/coordination/LIVRAISONS.md`,
     `docs/qualite/recette-windows-2026-10-04-suites.md`), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-04T16:14Z : **LIV-20261004-1615-Q reçu** (revue MC57-Q : levée ; MC57-Q-1 à Q-3 facultatives). Assemblage `a020ce17` fusionné.
+- 2026-10-04T16:48Z : passage 33 (compte rendu écrit à cette heure ; relances facultatives MC57) :
+  - **MC57-Q-1** : l'essai A de `tests/qualite/arret-processus.spec.ts` vérifie aussi que l'arrêt ordinaire suffit (moins
+    de 5 s, bien avant le secours de 10 s). Mutation M4 (SIGTERM retiré de `arreterProcessus`) : A en échec.
+  - **MC57-Q-2** : essai D : enfant déjà terminé par un signal (`signalCode` « SIGKILL », `exitCode` nul), retour en moins
+    de 1 s. Mutation M5 (garde réduite à `exitCode`) : D en échec.
+  - **MC57-Q-3** : essai E, chemin de MC56-Q-1 gardé sans toucher `src/` ni `aides.ts` (méthode de la sonde du relecteur) :
+    module chargé par `NODE_OPTIONS=--require` dans le seul processus `point.cjs`, qui écrit son numéro puis bloque avant
+    `main` ; `startPoint` rejette « point non démarré » (30 s), puis le numéro est sondé par le signal 0 (processus absent
+    attendu ; arrêt de force par son numéro si la garde échoue). Mutation M6 (arrêt retiré du `catch` de `startPoint`) :
+    E en échec. Coût : environ 30 s par passage de la suite. Fichier seul : « 5 passed (41.1s) » ; aucune mutation n'a
+    laissé de processus.
+  - **Échec trouvé puis corrigé dans ma garde `demarrage-manque.spec.ts`** : dans la suite complète (16:20Z à 16:23Z,
+    « 1 failed, 36 passed »), elle passait après l'essai E dans le même processus de test et relevait le service esbuild
+    qu'y laisse `startPoint` (fils direct du processus de test, encore vivant), d'où un échec sans rapport avec Electron.
+    Correction : les descendants déjà présents avant le lancement sont écartés du relevé. Vérifié : `arret-processus` et
+    `demarrage-manque` ensemble, un seul processus de test : « 6 passed » ; mutation MC36-P-5 (arrêt retiré du chemin
+    d'échec de `launchAvecCoffre`) : toujours détectée (« 1 failed »).
+  - Suite Q complète avec trousseau sur `a020ce17` + travaux de Q (16:35Z à 16:38Z) : « 37 passed (2.8m) », dont 1 échec
+    attendu (QA-04), sortie 0 ; message « Dossier temporaire du passage non retiré » : 0 occurrence.
+  - **Reste à vérifier sous Windows** : `arret-processus.spec.ts` (A à E) et l'absence du message ci-dessus.
+  - Avant poussée (16:38Z à 16:47Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `a020ce17` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 743 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `9b16d770` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
+- 2026-10-04T18:16Z : **LIV-20261004-1815-Q reçu** (revue MC59-Q : levée ; MC59-Q-1 facultative). Assemblage `5a8826d7` fusionné.
+- 2026-10-04T18:31Z : passage 34 (compte rendu écrit à cette heure) : **MC59-Q-1** (facultatif, fait) : les essais B et D de
+  `tests/qualite/arret-processus.spec.ts` ont un délai de 15 s (`test.setTimeout`) au lieu de 120 s : une garde
+  défaillante, qui attendrait une fin déjà passée, échoue vite et le dit. Mutation M5 (garde réduite à `exitCode`, remise
+  ensuite) : D en échec au bout de 15,0 s (« Test timeout of 15000ms exceeded »), 4 autres réussis. Fichier seul sans
+  mutation : « 5 passed (41.4s) ». Suite Q complète avec trousseau sur `5a8826d7` + travaux de Q (18:18Z à 18:21Z) :
+  « 37 passed (2.9m) », dont 1 échec attendu (QA-04), sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E ; chemin passé par `NODE_OPTIONS` ; `signalCode` de D)
+  et l'absence de ce message. Avant poussée (18:21Z à 18:31Z) : `npm run typecheck` sans erreur ; `npm run verify` vert
+  sur `5a8826d7` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 744 tests unitaires et
+  d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à
+  examiner » (CH-41). Tête contrôlée seule à 18:31Z : `5a8826d7`, déjà fusionnée.
+- 2026-10-04T19:10Z : **LIV-20261004-1910-Q reçu** (revue MC60-Q : levée, aucune relance ; MC60-Q-1 laissée en l'état, choix R-42 : le délai de 15 s suffit à rendre l'échec rapide). Assemblage `f8bdd1e3` fusionné.
+- 2026-10-04T19:21Z : avant poussée (19:11Z à 19:20Z, fiche seule) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `f8bdd1e3` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 750 tests unitaires et d'intégration
+  réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
+  (CH-41). Tête contrôlée seule ensuite : `74d4de5d` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après
+  ce commit, sans nouveau `verify`. Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E) et l'absence de
+  « Dossier temporaire du passage non retiré ».
+- 2026-10-05T06:55Z : **LIV-20261005-0700-Q reçu** (recette Windows : 17 cas à deux postes réussis ; QA-04 à reprendre par l'écran « Réunion source »). Assemblage `f76fbd98` fusionné.
+- 2026-10-05T07:13Z : passage 35 (compte rendu écrit à cette heure) : **QA-04 clôturée**. Constat de la coordination exact : M avait
+  corrigé l'écran le 2026-09-30 (`cae13ed`, « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
+  `sourceItemId`), et le test de Q ne choisissait jamais la réunion ; Q ne l'avait pas repris à ses intégrations
+  suivantes et a continué d'annoncer « 1 échec attendu (QA-04) » à tort. Correction dans
+  `tests/qualite/parcours3-reunion-assistee.spec.ts` : `preparer()` peut choisir la réunion source à l'écran
+  (« R-1 — Comité du lundi », les notes remplissent le texte envoyé) ; le test devient « QA-04 garde parcours 3 … », sans
+  marque d'échec attendu ; le parcours 3 et le témoin par l'API sont inchangés. Fichier seul, 3 passages : « 3 passed »
+  chacun ; la même garde sans choix de la réunion échoue (« toContainText »). `docs/qualite/ANOMALIES.md` : clôture de
+  QA-04 (commit de M, essai de Q). Suite Q complète avec trousseau sur `f76fbd98` + travaux de Q (06:58Z à 07:01Z) :
+  « 37 passed (3.2m) », **0 échec, 0 échec attendu**, sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Il ne reste aucune anomalie ouverte au registre de Q. Avant poussée (07:01Z à 07:13Z) : `npm run typecheck` sans
+  erreur ; `npm run verify` vert sur `f76fbd98` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
+  (2 750 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule à 07:13Z : `f76fbd98`, déjà fusionnée.
+- 2026-10-05T08:22Z : **LIV-20261005-0830-Q reçu** (revue MC66-Q : levée sans réserve ; MC66-Q-1 facultative). Assemblage `6730ecd7` fusionné.
+- 2026-10-05T08:35Z : passage 36 (compte rendu écrit à cette heure) : **MC66-Q-1** (facultatif, fait) : `docs/qualite/passage-2026-09-30.md`
+  § 16 annoté : retour des `test.fail()` après la correction de QA-04 fait (`73095d4`) ; recherche d'`anomalie(` et de
+  `test.fail(` dans `tests/qualite/*.spec.ts` : aucune occurrence. Avant poussée (08:23Z à 08:35Z, documentation seule) :
+  `npm run typecheck` sans erreur ; `npm run verify` vert sur `6730ecd7` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 760 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule ensuite : `ec39a26f` (seul
+  `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
