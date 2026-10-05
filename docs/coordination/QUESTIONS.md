@@ -83,6 +83,8 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
+Au 2026-10-05 vers 10:20Z : **R-51 répondue** (personnalisation : « me suit partout », modèle d'équipe proposé jamais imposé, rubriques interdites masquées par défaut, tout dans le même lot ; rapport `REP-20261005-0945-R-51`) ; **Q-21 en attente** (R-48 : compte rendu remis à un invité, titres des points de l'ordre du jour remplacés ou non par l'intitulé neutre ; texte et options dans `REGISTRE_DECISIONS.md` § R-48), avec une confirmation sur le brouillon partagé (MC68-K-5).
+
 Au 2026-10-05 vers 09:00Z : **choix R-48 (Q-1 à Q-20) et R-50 (Q0 à Q10) répondus** (rapports `REP-20261005-0900-R-48-choix`, `-R-50-choix`) ; aucune question ouverte.
 
 Au 2026-10-04 vers 23:50Z : **R-47 et R-48 répondues** (R-47 : « a » pour le moment ; R-48 : lecteurs du projet et invités, copie sur tous les postes refusée, option (b) à étudier par K ; rapports `REP-20261004-2330-R-47`, `-R-48`) ; **R-49** (recette de nuit autorisée) et **R-50** (audit d'ergonomie maintenant) consignées ; aucune question en attente.
