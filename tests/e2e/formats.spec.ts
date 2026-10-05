@@ -102,7 +102,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
-  await expect(page.locator('[data-formats-summary]')).toHaveText(/^\d+ formats pris en charge\.$/u);
+  // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats sur 34 inventoriés, 39 lignes couvertes.
+  await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');
   const main = page.locator('.documents-formats-table').first();
   await expect(main.locator('thead')).not.toContainText('Module');
   await expect(main.locator('thead')).not.toContainText('Lot');
@@ -117,6 +118,9 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await details.locator('summary').click();
   await expect(details.locator('.documents-formats-tech thead')).toContainText('Module');
   await expect(details.locator('.documents-formats-tech thead')).toContainText('Lot');
+  // Précision technique seulement dans les détails (MC73-L-2).
+  await expect(page.locator('.documents-formats-table tr[data-format="docm"]')).not.toContainText('EC-31');
+  await expect(page.locator('.documents-formats-tech tr[data-format="docm"]')).toContainText('EC-31');
   const odt = page.locator('.documents-formats-tech tr[data-format="odt"][data-module="documents"]');
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');

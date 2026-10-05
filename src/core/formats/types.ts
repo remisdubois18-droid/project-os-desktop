@@ -131,8 +131,13 @@ export interface InventoryFormat {
   lot: string;
   /** Modules attendus et cibles proposées (FORMATS.md §3, entre crochets). */
   expected: ExpectedTargets[];
-  /** Précision de l'inventaire (conversion nécessaire, contenu actif…). */
+  /** Précision de l'inventaire (conversion nécessaire, contenu actif…), affichée sous le nom : sans identifiant technique (demande U-4). */
   note?: string;
+  /**
+   * Précision technique (référence d'écart ou de décision, chemin du dépôt) : seulement dans « Détails techniques » et
+   * dans `docs/formats/MATRICE.md` (MC73-L-2).
+   */
+  technicalNote?: string;
 }
 
 /** Marque qu'un test doit porter dans son titre pour prouver une case de la matrice. */

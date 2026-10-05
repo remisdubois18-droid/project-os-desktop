@@ -195,6 +195,18 @@ describe('calcul de la matrice (formats:matrice)', () => {
 });
 
 describe('matrice commitée et corpus reproductible (formats:matrice)', () => {
+  it('textes visibles de l’écran sans identifiant technique (demande U-4, MC73-L-3) : noms et notes ; précisions techniques à part', () => {
+    // Codes de lot, d'écart, de décision ou de revue (« FMT-4 », « EC-31 », « R-44 », « MC73-L-2 »), chantier, chemin du dépôt.
+    const technical = /\b[A-Z]{1,4}\d*-\d|chantier [A-Z]\b|`|docs\//u;
+    for (const f of FORMAT_INVENTORY) {
+      expect(f.label, f.key).not.toMatch(technical);
+      if (f.note) expect(f.note, f.key).not.toMatch(technical);
+    }
+    // Les précisions retirées des notes restent dites, dans « Détails techniques » et la matrice (MC73-L-2).
+    expect(FORMAT_INVENTORY.find((f) => f.key === 'one')!.technicalNote).toContain('R-44');
+    expect(renderMatrixMarkdown()).toContain('R-44, `docs/formats/ECHANTILLONS_TIERS.md`');
+  });
+
   it('docs/formats/MATRICE.md est identique à la matrice produite par les déclarations', () => {
     const produced = renderMatrixMarkdown();
     if (process.env.UPDATE_FORMATS_MATRIX === '1') writeFileSync(MATRIX_FILE, produced);
