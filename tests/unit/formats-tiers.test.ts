@@ -1,0 +1,56 @@
+/**
+ * Fichiers d'essai tiers (décision du propriétaire R-44) : intacts (empreintes de `PROVENANCE.md`), accompagnés de leur
+ * licence et de leur provenance, sans fichier non listé ; rangés sous `tests/` seulement (l'installateur ne reprend que
+ * `dist/**` et `package.json`).
+ */
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
+
+const provenance = readFileSync(join(TIERS_DIR, 'PROVENANCE.md'), 'utf8');
+
+describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
+  it('libvisio : chaque fichier listé dans PROVENANCE.md, empreinte identique (fichier intact), licence MPL 2.0 à côté, aucun fichier en plus', () => {
+    const listed = [...provenance.matchAll(/^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$/gmu)].map((m) => ({ file: m[1]!, sha256: m[2]! }));
+    expect(listed.map((l) => l.file).sort()).toEqual([...LIBVISIO_SAMPLES.map((s) => s.file), 'COPYING.MPL'].sort());
+    for (const { file, sha256 } of listed) {
+      expect(createHash('sha256').update(readFileSync(join(TIERS_DIR, file))).digest('hex'), file).toBe(sha256);
+    }
+    expect(readdirSync(TIERS_DIR).sort()).toEqual([...listed.map((l) => l.file), 'PROVENANCE.md'].sort());
+    expect(readFileSync(join(TIERS_DIR, 'COPYING.MPL'), 'utf8')).toMatch(/^Mozilla Public License Version 2\.0/u);
+    expect(provenance).toContain('49fb9d3a9d21d4374cad782925e48c577a41f5be');
+    // Fins de ligne figées (sinon `core.autocrlf=true` sous Windows modifie COPYING.MPL et PROVENANCE.md, MC20-L-5).
+    // Attribut propre au répertoire des fichiers tiers (fichier de L ; `.gitattributes` racine hors attribution).
+    expect(readFileSync(join(TIERS_DIR, '..', '.gitattributes'), 'utf8')).toMatch(/^\*\* -text$/mu);
+  });
+
+  it('jamais dans le produit livré : configuration effective d’electron-builder (son propre chargeur) réduite à dist/** et package.json, sans autre voie d’inclusion (MC24-L-1)', async () => {
+    // Configuration telle qu'electron-builder la lit : `electron-builder.yml`, ou la clé `build` de `package.json` qui la
+    // remplace, après analyse YAML (clés échappées, tables en ligne, `#` dans une valeur) et fusion d'un `extends`.
+    const { getConfig } = await import('app-builder-lib/out/util/config/config');
+    const root = join(__dirname, '..', '..');
+    const config = (await getConfig(root, null, null)) as unknown as Record<string, unknown>;
+    // Le chargeur normalise la liste en un filtre unique.
+    expect(config['files']).toEqual([{ filter: ['dist/**/*', '!dist/**/*.map', 'package.json'] }]);
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
+    expect(pkg['build'], 'clé build de package.json').toBeUndefined();
+    // Toute autre clé d'inclusion, à n'importe quelle profondeur (plateformes `win`, `linux`, `nsis`…) : refusée.
+    const FORBIDDEN = new Set(['files', 'extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata', 'extends']);
+    const found: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (Array.isArray(value)) value.forEach((v, k) => walk(v, `${path}[${k}]`));
+      else if (value && typeof value === 'object') {
+        for (const [k, v] of Object.entries(value)) {
+          if (FORBIDDEN.has(k) && path !== '') found.push(`${path}.${k}`);
+          else if (FORBIDDEN.has(k) && k !== 'files') found.push(k);
+          walk(v, path ? `${path}.${k}` : k);
+        }
+      }
+    };
+    walk(config, '');
+    expect(found).toEqual([]);
+    expect(JSON.stringify(config)).not.toMatch(/tests\/|fixtures|tiers/u);
+  });
+});

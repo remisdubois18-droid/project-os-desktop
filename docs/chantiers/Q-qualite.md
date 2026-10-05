@@ -357,3 +357,354 @@
 - 2026-10-01T17:02Z : avant poussée : `npm run verify` vert sur `d0d6e65` + travaux de Q (2 349 tests unitaires et d'intégration
   réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
   `6ee17da` (coordination, `docs/` seulement).
+- 2026-10-01T18:36Z : **LIV-20261001-1835-Q reçu** (revue MC21-QSNG : levée). Assemblage `5a1d5a5` fusionné.
+- 2026-10-01T18:40Z : passage 16 (compte rendu écrit à cette heure) : MC21-Q-1 (QA-12a : nombre borné, `\b1 objet`), MC21-Q-2 (fin
+  de partie « . » ou « , »), MC21-Q-3 (`avec-trousseau.sh` : jusqu'à 10 essais de `secret-tool store`, 1 s
+  d'intervalle) ; registre précisé. Vérifié sur `5a1d5a5` : suite Q complète avec trousseau, 31 tests conformes dont
+  1 échec attendu (QA-04), durée 198 s, aucun dossier temporaire laissé.
+- 2026-10-01T18:53Z : avant poussée : `npm run verify` vert sur `5a1d5a5` + travaux de Q (2 358 tests unitaires et d'intégration
+  réussis, 30 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `a9cf7c8` (coordination, `docs/` seulement).
+- 2026-10-01T20:16Z : **LIV-20261001-2015-Q reçu** (revue MC23-Q : levée). Assemblage `7d2622cb` fusionné.
+- 2026-10-01T20:20Z : passage 17 (compte rendu écrit à cette heure) : MC23-Q-1 (`avec-trousseau.sh` garde la sortie d'erreur du
+  dernier essai de `secret-tool` et l'affiche à l'abandon ; essai avec un `secret-tool` simulé en échec : message et
+  erreur affichés, code de sortie 1, dossier temporaire retiré). Vérifié sur `7d2622c` : suite Q complète avec
+  trousseau, 31 tests conformes dont 1 échec attendu (QA-04), durée 187 s.
+- 2026-10-01T20:32Z : avant poussée : `npm run verify` vert sur `7d2622c` + travaux de Q, lancé avec HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés vers un dossier temporaire retiré ensuite (2 370 tests unitaires et d'intégration
+  réussis, 34 ignorés ; 95 e2e) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de
+  `657dceb` (coordination, `docs/` seulement).
+- 2026-10-01T21:30Z : **LIV-20261001-2130-Q reçu** (revue MC24-Q : levée). Assemblage `c194e8b1` fusionné.
+- 2026-10-01T21:34Z : passage 18 (compte rendu écrit à cette heure) : MC24-Q-1 (dossier du lanceur à chemin court
+  `/tmp/pos-q-XXXXXX` ; refus avec message si le chemin du socket du trousseau risque d'être coupé) ; MC24-Q-2 (partie
+  interne refusée sans le dossier du lanceur ; `secret-tool.err` dans ce dossier ; essai avec `POS_QA_TROUSSEAU=1`
+  posé : refus, rien écrit à la racine). Vérifié sur `c194e8b` : suite Q complète avec trousseau, 31 tests conformes
+  dont 1 échec attendu (QA-04), 168 s ; aucun dossier ni socket laissé dans `/tmp`.
+- 2026-10-01T21:45Z : avant poussée : `npm run verify` vert sur `c194e8b` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 373 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `4de4d807` (coordination).
+- 2026-10-01T22:24Z : **LIV-20261001-2225-Q reçu** (revue MC25-Q : levée). Assemblage `2ffbfbfc` fusionné.
+- 2026-10-01T22:29Z : passage 19 (compte rendu écrit à cette heure) : MC25-Q-1 (`TMPDIR` redirigé dans le dossier du lanceur) ;
+  MC25-Q-2 (passage interrompu : le lanceur arrête le passage qu'il a lancé, par son numéro, attend sa fin, retire le
+  dossier ; essai : arrêt TERM du groupe du lanceur après 10 s, code 130, aucun `/tmp/pos-q-*` ni processus restant ;
+  un premier essai, sans attente de la fin du passage, laissait le dossier : corrigé). Vérifié sur `2ffbfbfc` : suite Q
+  complète avec trousseau, 31 tests conformes dont 1 échec attendu (QA-04), 176 s.
+- 2026-10-01T22:41Z : avant poussée : `npm run verify` vert sur `2ffbfbf` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 393 tests unitaires et d'intégration réussis, 34 ignorés ; 95 e2e) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41) ; fusion de `6584967` (coordination).
+- 2026-10-01T23:58Z : **LIV-20261001-2355-Q reçu** (revue MC26-Q : levée sous réserves). Assemblage `87765063` fusionné.
+- 2026-10-02T00:06Z : passage 20 (compte rendu écrit à cette heure) : MC26-Q-1 (la partie interne est lancée par `setsid`
+  dans son propre groupe ; le `trap` du lanceur arrête ce groupe par son numéro, attend qu'aucun de ses processus ne vive,
+  `KILL` après 15 s, puis retire le dossier). Un premier essai restait sans effet : le `kill` de dash refuse « -- »
+  (« Illegal number »), le passage continuait jusqu'au bout : corrigé (numéro de groupe négatif sans « -- »). Essais
+  d'interruption (lanceur dans sa propre session, processus relevés par la valeur de `POS_QA_HOME` dans leur
+  environnement, 3 s après l'arrêt) : `SIGINT` au groupe du lanceur (Ctrl+C) pendant le parcours à deux postes, 25 s
+  après le départ (Electron en cours) : code 130 en 2,4 s ; `SIGTERM` au lanceur seul, même parcours : code 130 en 1,8 s ;
+  sans Electron (`--list`, 1,5 s) : `SIGINT` au groupe, code 130 en 1,6 s ; `SIGHUP` au lanceur seul, code 130 en 1,4 s.
+  Dans les quatre cas : aucun `dbus-daemon`, `gnome-keyring-daemon`, `Xvfb` ni autre processus restant, aucun
+  `/tmp/pos-q-*`. Suite Q complète avec trousseau sur `87765063` : « 31 passed (2.4m) », dont 1 échec attendu (QA-04),
+  aucun « Expected to fail, but passed », sortie 0. MC26-Q-2 : noté.
+- 2026-10-02T00:21Z : avant poussée : `npm run verify` vert sur `87765063` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 421 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Un premier `verify` (00:05Z), avec le dossier
+  redirigé sous le dossier de travail de la session (chemin long), s'arrêtait au lancement d'Electron (93 e2e en échec) :
+  rejoué avec un dossier court sous `/tmp`, retiré ensuite.
+- 2026-10-02T01:21Z : **LIV-20261002-0119-Q reçu** (revue MC27-Q : levée). Assemblage `b4ddbcc8` fusionné.
+- 2026-10-02T01:32Z : passage 21 (compte rendu écrit à cette heure, heures désormais tronquées à la minute, MC27-Q-1) :
+  MC27-Q-2 (limite écrite dans l'en-tête du lanceur : un arrêt forcé `kill -9` du lanceur laisse le passage continuer,
+  dossier compris ; commentaire seul, aucun changement de comportement). Avant poussée : `npm run verify` vert sur
+  `b4ddbcc8` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 421 tests unitaires et d'intégration
+  réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T02:19Z : **LIV-20261002-0217-Q reçu** (revue MC28-Q : levée). Assemblage `6e3e7a9b` fusionné.
+- 2026-10-02T02:46Z : passage 22 (compte rendu écrit à cette heure) : MC28-Q-1 (`arbitrerTout` reçoit le nombre de conflits ouverts
+  lu par l'API et attend que l'écran affiche ce nombre de cartes avant de compter ; `QA-07 garde` vérifie d'abord le
+  refus sur B et un seul conflit ouvert, puis que l'écran en arbitre exactement 1). Essai répété sur `6e3e7a9b` : parcours
+  à deux postes avec trousseau 5 fois de suite (02:20Z à 02:24Z), « 13 passed » à chaque fois, sortie 0 ; puis
+  `-g "QA-07 garde" --repeat-each=10` : « 10 passed (46.3s) ». MC28-Q-2 (facultatif, fait) : le lanceur écrit au départ,
+  sur la sortie d'erreur, « Passage : groupe <numéro>, dossier <chemin> » et le remède d'un arrêt forcé. Suite Q
+  complète avec trousseau : « 31 passed (2.4m) » dont 1 échec attendu (QA-04), sortie 0 ; aucun `/tmp/pos-q-*` restant.
+  Avant poussée (02:28Z à 02:38Z) : `npm run verify` vert sur `6e3e7a9b` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T03:11Z : **LIV-20261002-0310-Q reçu** (revue MC29-Q : levée, aucune relance ; MC29-Q-1 et MC29-Q-2 notés). Assemblage `c29515d3` fusionné.
+- 2026-10-02T03:21Z : avant poussée (03:12Z à 03:21Z) : `npm run verify` vert sur `c29515d3` + travaux de Q, HOME, XDG_*,
+  TMPDIR et `npm_config_cache` redirigés (2 422 tests unitaires et d'intégration réussis, 34 ignorés ; 96 e2e réussis,
+  1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Q reste disponible.
+- 2026-10-02T11:33Z : **LIV-20261002-1135-Q reçu** (lot de contrat K-14, `recordingShares`). Assemblage `270fedef` fusionné.
+- 2026-10-02T11:49Z : passage 23 (compte rendu écrit à cette heure) : balayage des droits (`droits-balayage.spec.ts`) : classe
+  « non livrée (UNSUPPORTED) » limitée à la liste fermée importée du contrat (`RECORDING_SHARE_CAPTURED_METHODS` +
+  `RECORDING_SHARE_READ_METHODS`, aucune liste recopiée) ; toute autre méthode `UNSUPPORTED` reste « autre » et fait
+  échouer le balayage. Rejoué sur `270fedef` (11:34Z, hors `verify`) : « 2 passed (38.4s) » ; compte sans attribution :
+  258 refusées, 16 non livrées (les 16 `recordingShares.*`), 11 non sondées, aucun suspect ; droits mêlés : 187 refusées,
+  42 exécutées (Alpha seulement), 29 autres, 11 non sondées, 16 non livrées, aucune fuite. Mutation (liste privée de son
+  premier élément, remise ensuite) : « 1 failed », `autre (UNSUPPORTED) — recordingShares.setAuthorization`.
+  Avant poussée (11:36Z à 11:48Z) : `npm run verify` vert sur `270fedef` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 486 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T12:03Z : correction de la chronologie du passage 23 : la fusion faite après le `verify` de 11:48Z (assemblage
+  `107c7ce1`, 10 fichiers dont du code d'import) a été poussée sans nouveau `verify` (commit `35f4140e`, fusion
+  poussée à 11:49Z). `verify` rejoué ensuite sur la tête poussée (11:49Z à 12:02Z), mêmes redirections : vert
+  (2 508 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner ». Balayage des droits rejoué sur cette tête : « 2 passed », mêmes classes.
+- 2026-10-02T13:27Z : **LIV-20261002-1330-Q reçu** (revue MC31-Q : levée ; relances MC31-Q-1, MC31-Q-3). Assemblage `2d5ef560` fusionné.
+- 2026-10-02T13:29Z : passage 24 (compte rendu écrit à cette heure) :
+  - **Suite datée (MC31-Q-1, choix réversible de la coordination, R-42), inscrite le 2026-10-02** : à la livraison des
+    gestionnaires `recordingShares.*` par M, Q retire l'exemption « non livrées » de `tests/qualite/droits-balayage.spec.ts`
+    (`NON_LIVREES` supprimée ; toute méthode `UNSUPPORTED` refait échouer le balayage). Rappel écrit aussi au-dessus de
+    `NON_LIVREES` dans le test. État sur `2d5ef560` : gestionnaires non livrés (balayage rejoué : « 2 passed » ; compte
+    sans attribution 260 refusées, 16 non livrées, 11 non sondées ; droits mêlés 187 refusées, 43 exécutées, 30 autres,
+    11 non sondées, 16 non livrées, aucune fuite).
+  - **Correction (MC31-Q-3)** de l'entrée de 12:03Z : la fusion poussée à 11:49Z sans nouveau `verify` est le commit de
+    fusion **`bbe2a5c`** (fusion de `107c7ce1` dans Q) ; `35f4140e`, cité à tort, est son parent (commit propre du passage 23).
+- 2026-10-02T13:38Z : avant poussée (13:29Z à 13:38Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `2d5ef560` + travaux de Q (tête poussée, aucune fusion ensuite), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
+  (2 525 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner » (CH-41).
+- 2026-10-02T16:26Z : **LIV-20261002-1700-Q reçu** (gestionnaires `recordingShares.*` de M intégrés ; appliquer MC31-Q-1). Assemblage `c90a02bf` fusionné.
+- 2026-10-02T17:23Z : **LIV-20261002-1800-Q reçu** (revue MC35-Q : levée sous réserves ; relance MC35-Q-1). Assemblage `64b33c0a` fusionné.
+- 2026-10-02T17:24Z : **entrée du passage 25, écrite à cette heure (MC35-Q-1)**. Elle manquait : dans la commande du
+  passage 25, le contrôle « tête de coordination déjà fusionnée » (`git merge-base --is-ancestor`) a échoué (la tête
+  avait avancé à `13bfa7fa`) et, chaîné par `&&`, a empêché l'écriture de cette entrée ; le commit `b112a60` est parti sans
+  elle, et mon compte rendu l'a dite consignée à tort. Résultats du passage 25, relevés à leur heure dans la sortie des
+  commandes (non consignés alors) :
+  - Changement : exemption « non livrées » retirée de `tests/qualite/droits-balayage.spec.ts` (`NON_LIVREES` et son
+    import supprimés) ; toute méthode `UNSUPPORTED` est « autre » et fait échouer le balayage du compte sans attribution.
+  - Balayage rejoué sur `c90a02bf`, 16:27Z (`sh tests/qualite/avec-trousseau.sh droits-balayage`) : « 2 passed (29.0s) ».
+    Compte sans attribution : 276 refusées, 11 non sondées, aucun suspect ; **les 16 `recordingShares.*` : 16 refusées**.
+    Responsable d'Alpha seulement (objets de Beta) : 198 refusées, 47 exécutées, 31 autres, 11 non sondées, aucune fuite,
+    aucune écriture hors Alpha ; **les 16 `recordingShares.*` : 11 refusées, 4 exécutées** (lectures `authorization`,
+    `grants`, `list`, `received`, sur Alpha permis), **1 « autre (VALIDATION) »** (`requestGrant`) ; aucune
+    `UNSUPPORTED` dans les deux balayages.
+  - Avant la poussée de 16:37Z : `npm run typecheck` sans erreur, `npm run verify` vert de 16:27Z à 16:36Z sur `c90a02bf` +
+    travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 569 tests unitaires et d'intégration réussis,
+    34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` à 16:36Z : 0 bloquant, 42 « à examiner ».
+    La fusion de `13bfa7fa` (seul `docs/coordination/LIVRAISONS.md`) a ensuite été poussée sans nouveau `verify`.
+  - Correction de méthode : le contrôle de la tête est désormais fait seul, avant l'écriture, et son échec arrête tout.
+- 2026-10-02T17:33Z : avant poussée : balayage rejoué sur `64b33c0a` (17:24Z) : « 2 passed (14.2s) », mêmes classes
+  (compte sans attribution : 276 refusées, 11 non sondées, les 16 `recordingShares.*` refusées ; responsable d'Alpha :
+  198 refusées, 47 exécutées, 31 autres, 11 non sondées ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) »).
+  `npm run typecheck` sans erreur ; `npm run verify` vert de 17:24Z à 17:33Z sur `64b33c0a` + travaux de Q, HOME, XDG_*,
+  TMPDIR et `npm_config_cache` redirigés (2 585 tests unitaires et d'intégration réussis, 34 ignorés ; 97 e2e réussis,
+  1 ignoré) ; `check-overlaps --chantier Q` à 17:33Z : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule
+  ensuite : `af86ecda` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-02T17:34Z : correction : l'entrée précédente, datée « 17:34Z », a été écrite à 17:33Z (commit `5a9e5896` à 17:33:58Z) ; heure à lire 17:33Z.
+- 2026-10-03T17:41Z : **LIV-20261003-1739-Q reçu** (revue MC36-Q : levée ; relance MC36-P-5, MC36-Q-1 ; balayage à rejouer). Assemblage `255e0d99` fusionné.
+- 2026-10-03T17:56Z : passage 26 (compte rendu écrit à cette heure) :
+  - **MC36-P-5** : `launchAvecCoffre` (`tests/qualite/aides.ts`) arrête et attend Electron quand son propre démarrage
+    échoue (délai de 30 s, arrêt de l'application, échec de `connectOverCDP` ou de la page) avant de propager l'erreur ;
+    `close` réutilise le même arrêt (sans attente si le processus est déjà sorti). Les quatre appelants à deux postes
+    (`equipeDeuxPostes`, `equipe-deux-instances`, `point-sur-ce-poste`, `roles-projet-equipe`) ferment le premier poste
+    si le second ne démarre pas. Essai temporaire (spec retirée ensuite) : `connectOverCDP` remplacé par un échec simulé :
+    rejet propagé, aucun processus du bac à sable vivant 2 s après (« 1 passed »). **Limite** : la même mutation sans
+    l'arrêt ajouté donne aussi 0 processus après 2 s (Electron, encore vivant aussitôt après le rejet, sort de lui-même sur
+    ce chemin, cause non établie) : l'essai ne discrimine pas ; le chemin du délai de 30 s n'est pas reproduit.
+  - **MC36-Q-1** : l'heure de l'entrée « avant poussée » du 2026-10-02 est corrigée dans son titre même (17:33Z) ; la
+    ligne de correction est gardée en trace.
+  - Balayage des droits rejoué sur `255e0d99` (dans la suite Q complète, 17:43Z à 17:46Z) : compte sans attribution 276
+    refusées, 11 non sondées, aucun suspect, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées,
+    47 exécutées, 31 autres, 11 non sondées, aucune fuite ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) » ;
+    aucune `UNSUPPORTED`. Classes inchangées malgré le code ajouté par K et M.
+  - Suite Q complète avec trousseau : « 31 passed (2.3m) », dont 1 échec attendu (QA-04), sortie 0, aucun `/tmp/pos-q-*`.
+  - Avant poussée (17:46Z à 17:56Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `255e0d99` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 621 tests unitaires et d'intégration réussis, 34 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 17:56Z : `255e0d99`, déjà fusionnée.
+- 2026-10-03T19:35Z : **LIV-20261003-1935-Q reçu** (revue MC38-Q : levée ; MC38-Q-1 à Q-4 informations ; balayage à rejouer). Assemblage `aacc2244` fusionné.
+- 2026-10-03T19:49Z : passage 27 (compte rendu écrit à cette heure) :
+  - **MC38-Q-1, limite reprise et retirée** : la limite écrite au passage 26 (« la mutation donne aussi 0 processus »)
+    était fausse et venait de ma méthode de relevé (processus repérés par `PROJECT_OS_USER_DATA` dans leur environnement :
+    le relevé a même donné 0 processus au moment de l'échec dans un essai, donc rien à suivre). Relevés désormais par
+    numéro, comme descendants du processus de test : l'essai discrimine.
+  - **MC38-Q-2** : garde versionnée `tests/qualite/demarrage-manque.spec.ts` (hors `verify`, sans trousseau) :
+    `connectOverCDP` remplacé à l'exécution par un échec (sans modifier `aides.ts`), descendants relevés par numéro au
+    moment de l'échec, puis : erreur propagée, processus principal arrêté avant le retour, tous sortis en 5 s au plus.
+    Sur `aacc2244` : 3 passages, « 1 passed » chacun (4, 5, 4 processus relevés). Mutation (`await arreter()` retiré du
+    chemin d'échec, remis ensuite) : 2 passages, « 1 failed » chacun, 3 processus survivants ; aucun Electron, démon ni
+    `/tmp/pos-q-*` restant après les essais.
+  - **MC38-Q-4** : `arreter()` envoie SIGKILL de secours si le processus n'est pas sorti 10 s après SIGTERM.
+  - **MC38-Q-3 et balayage** : rejoué sur `aacc2244` (suite Q complète, 19:37Z à 19:39Z) : compte sans attribution 276
+    refusées, 11 non sondées, aucun suspect, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées,
+    47 exécutées, 31 autres, 11 non sondées, aucune fuite ; les 16 : 11 refusées, 4 exécutées, 1 « autre (VALIDATION) » ;
+    aucune `UNSUPPORTED`. `sync.operationState` est « toujours permise » : écartée du balayage par conception, examinée à
+    la lecture de son texte de catalogue (aucun contenu ni paramètre).
+  - Suite Q complète avec trousseau : « 32 passed (2.2m) » (nouvelle garde comprise), dont 1 échec attendu (QA-04),
+    sortie 0.
+  - Avant poussée (19:39Z à 19:49Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `aacc2244` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 661 tests unitaires et d'intégration réussis, 34 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 19:49Z : `5db53ba0` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
+- 2026-10-03T21:22Z : **LIV-20261003-2120-Q reçu** (revue MC40-Q : levée ; MC40-Q-3 à consigner, MC40-Q-2 différée). Assemblage `0789d891` fusionné.
+- 2026-10-03T21:33Z : passage 28 (compte rendu écrit à cette heure) :
+  - **MC40-Q-3** : la réception de K dans le cycle de synchronisation (K-20 (a)) n'est pas une méthode du pont : elle est
+    hors du balayage des capacités par construction (non sondée par Q). Les dates obligatoires de M sont exercées par le
+    balayage : `recordingShares.setAuthorization` y est sondée avec les deux dates générées depuis le contrat
+    (`params.ts`), et refusée (balayage du passage 27 sur `aacc2244`).
+  - **MC40-Q-2** : relecture à la main de `sync.operationState` sous sa forme `{ createdId }` différée au passage qui suivra
+    l'intégration de K `6835ace`, annoncée par la coordination. MC40-Q-1 : noté.
+  - Avant poussée (21:22Z à 21:32Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `0789d891` + travaux de
+    Q (fiche seule), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 664 tests unitaires et d'intégration réussis,
+    34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
+    contrôlée seule ensuite : `c61860ac` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
+    nouveau `verify`.
+- 2026-10-03T22:15Z : **LIV-20261003-2220-Q reçu** (K `6835ace` intégré ; MC40-Q-2 due). Assemblage `73be4568` fusionné.
+- 2026-10-03T22:26Z : passage 29 (compte rendu écrit à cette heure) : **MC40-Q-2** : `sync.operationState` relue à la main sous sa
+  forme `{ createdId }` sur `73be4568` : contrat (`contracts/api/sync.ts`, union stricte `{ id } | { createdId }`),
+  catalogue (`catalog.ts:506-510`, « toujours permise », lecture : « aucun contenu ni paramètre, aucune donnée d'un
+  projet »). Ce qu'un autre compte du même poste peut lire (MC40-K-4) : l'identifiant de l'opération locale qui a créé
+  l'entité, son état et son dernier refus, pour un identifiant d'entité qu'il connaît déjà ; aucun contenu. Sonde réelle
+  (spec temporaire, retirée ; poste sans point configuré) : Bob, sans droit, reçoit pour l'objet de Camille
+  `{ id, state: "unknown", refusal: null }`, la même forme que pour un identifiant inexistant, et `items.get` du même
+  objet lui est refusé (`FORBIDDEN`). Limite : sans point configuré, aucune opération n'est captée (état `unknown`) ; le cas
+  « en attente » ou « refusée » sur un poste d'équipe n'est pas sondé par Q (relevé par le relecteur de K, Y8). Aucune
+  anomalie retenue : choix antérieur « toujours permise » de K, le journal du poste montrant déjà ces opérations.
+  Avant poussée (22:16Z à 22:25Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `73be4568` + travaux de Q
+  (fiche seule), HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 674 tests unitaires et d'intégration réussis,
+  34 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête
+  contrôlée seule ensuite : `19a0a170` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans
+  nouveau `verify`.
+- 2026-10-04T13:31Z : **LIV-20261004-1335-Q reçu** (recette Windows : RW-Q-1, RW-Q-2). Assemblage `1ad93e86` fusionné.
+- 2026-10-04T13:46Z : passage 30 (compte rendu écrit à cette heure ; recette Windows du propriétaire, corrections d'après le constat,
+  **non rejouées sous Windows**) :
+  - **RW-Q-1** : `sA.root.split('/').pop()` remplacé par `basename(sA.root)` (`node:path`) dans `tests/qualite/aides.ts`
+    (`equipeDeuxPostes`), `equipe-deux-instances.spec.ts` et `roles-projet-equipe.spec.ts`. Preuve de la cause sous Linux
+    avec `path.win32` : pour `C:\Users\x\AppData\Local\Temp\pos-e2e-abc`, l'ancienne expression rend tout le chemin,
+    `win32.basename` rend `pos-e2e-abc`, et `win32.join(racine, '..', nom + '-point')` rend
+    `C:\Users\x\AppData\Local\Temp\pos-e2e-abc-point`. Recherche des autres suppositions POSIX dans `tests/qualite` :
+    plus aucun `split('/')` ; restent `demarrage-manque.spec.ts` (`/proc`, ignoré hors Linux par `test.skip`, choix
+    explicite et non un affaiblissement : le relevé des processus n'existe que là) et `avec-trousseau.sh` (lanceur
+    Linux du trousseau, `sh`, hors Windows par nature) ; `playwright.config.ts` redirige HOME et XDG_* sous `tmpdir()`,
+    sans effet nuisible sous Windows.
+  - **RW-Q-2** : après un redémarrage sur l'espace déjà ouvert, `import-utf16` (QA « LE avec BOM ») et
+    `parcours5-extension` attendent l'aide `espaceRouvert(page)` avant le premier appel à l'API : navigation de l'espace
+    visible (30 s au plus). Signal fiable : `App.tsx` ne rend `WorkspaceLayout`, qui porte cette navigation, que lorsque
+    `workspace.current` (ou l'événement `workspace.changed`) donne un espace ouvert, et garde l'écran de chargement tant
+    que la réouverture du démarrage n'est pas finie (`startup.reopening`). Aucun délai fixe. Les autres relances de la
+    suite partent d'un bac à sable neuf (`sauvegarde-equipe` : `s2`) et ne rouvrent pas d'espace.
+  - Vérifié sous Linux sur `1ad93e86` : suite Q complète avec trousseau (13:33Z à 13:35Z) : « 32 passed (2.4m) », dont 1
+    échec attendu (QA-04), sortie 0. Balayage des droits dans la même suite : compte sans attribution 276 refusées,
+    11 non sondées, les 16 `recordingShares.*` refusées ; responsable d'Alpha 198 refusées, 47 exécutées, 31 autres,
+    11 non sondées ; aucune `UNSUPPORTED`.
+  - **Reste à vérifier sous Windows** (propriétaire) : relance de `equipe-deux-instances`, `propositions-deux-postes` et
+    `roles-projet-equipe` (16 essais : plus de chemin `C:\…\C:\…`), puis de `import-utf16` et `parcours5-extension`
+    (plus de `WORKSPACE_NOT_OPEN` après redémarrage) ; QA-04 reste attendu en échec ; `demarrage-manque` y sera ignoré.
+  - Avant poussée (13:35Z à 13:45Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `1ad93e86` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 733 tests unitaires et d'intégration réussis, 35 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule à 13:45Z : `1ad93e86`, déjà fusionnée.
+- 2026-10-04T14:23Z : **LIV-20261004-1425-Q reçu** (revue MC55-Q : levée sous réserves ; MC55-Q-1, Q-2, Q-5). Assemblage `8008ee9b` fusionné.
+- 2026-10-04T14:37Z : passage 31 (compte rendu écrit à cette heure) :
+  - **MC55-Q-2** : la suite Q du passage 30 (13:33Z à 13:35Z, « 32 passed ») portait bien sur **`1ad93e86` + travaux de
+    Q** (modifications RW-Q-1 et RW-Q-2 présentes dans l'arbre, application reconstruite par `node scripts/build.mjs`
+    avant le passage), non commitées à ce moment, puis commitées sans changement en `6cedd2d`.
+  - **MC55-Q-5** (choix R-42, réversible) : nouvelle aide `arreterProcessus(proc)` dans `tests/qualite/aides.ts`
+    (SIGTERM par numéro, SIGKILL de secours après 10 s, attente de `exit`), partagée par `launchAvecCoffre` et par le point
+    (`startPoint` rend `stop()`) ; les `finally` de `equipeDeuxPostes`, `equipe-deux-instances` et `roles-projet-equipe`
+    attendent `await point?.stop()` au lieu de `point?.proc.kill()`.
+  - **MC55-Q-1, les 16 essais à deux postes, exécution vérifiable** : tête `8008ee9b` + travaux de Q (correction RW-Q-1
+    comprise, plus MC55-Q-5), application reconstruite ; environnement : Linux, trousseau réel (`gnome-keyring-daemon`,
+    `secret-tool`, `dbus-run-session` présents, `/usr/bin`), lanceur de Q ; commande exacte (14:24Z à 14:25Z) :
+    `sh tests/qualite/avec-trousseau.sh equipe-deux-instances roles-projet-equipe propositions-deux-postes` ; sortie 0,
+    « 16 passed (56.1s) », 16 « ✓ », aucun ignoré, aucun « ✘ » : `equipe-deux-instances` (1), `propositions-deux-postes`
+    (13 : parcours principal, QA-07, QA-08 ×4, QA-09, QA-10 ×3, QA-11, QA-12a, QA-12b), `roles-projet-equipe` (2 : dont
+    QA-06). Le chemin du dossier du point passe par `basename` dans ces trois fichiers. Vérification sous Windows : à la
+    prochaine recette du propriétaire.
+  - Suite Q complète avec trousseau (14:25Z à 14:27Z) : « 32 passed (2.1m) », dont 1 échec attendu (QA-04), sortie 0 ;
+    aucun `/tmp/pos-q-*` restant. MC55-Q-3, MC55-Q-4 : notés.
+  - Avant poussée (14:27Z à 14:36Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `8008ee9b` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 738 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `c69f5338` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
+- 2026-10-04T15:29Z : **LIV-20261004-1530-Q reçu** (revue MC56-Q : levée ; MC56-Q-1, MC56-Q-4). Assemblage `c1390ca5` fusionné.
+- 2026-10-04T15:47Z : passage 32 (compte rendu écrit à cette heure) :
+  - **MC56-Q-1** : `startPoint` (`tests/qualite/aides.ts`) arrête et attend le processus du point (`arreterProcessus`)
+    quand il ne démarre pas (délai de 30 s, arrêt), avant de propager l'erreur ; le délai est aussi annulé à l'arrêt du
+    processus. Limite : ce chemin n'est gardé par aucun essai (le point est construit depuis `src/`, non modifiable par Q).
+  - **MC56-Q-4, critère observable sous Windows pour MC55-Q-5** : à la fin d'un passage de la suite qualité qui comprend
+    les essais à deux postes, le message « Dossier temporaire du passage non retiré » (de `scripts/run-e2e.mjs`) **ne doit
+    pas apparaître**. S'il apparaît, identifier le processus qui tient le fichier avant de l'attribuer au point (MC56-Q-3 :
+    auxiliaires de Chromium possibles). Sous Linux, ce passage : 0 occurrence.
+  - **MC56-Q-2** (facultatif, fait) : garde versionnée `tests/qualite/arret-processus.spec.ts` (enfants Node contrôlés, sans
+    application ni trousseau) : A enfant vivant arrêté et attendu ; B enfant déjà sorti, retour en moins de 1 s ; C enfant qui
+    ignore SIGTERM, arrêté par le SIGKILL de secours (sous Linux : signal `SIGKILL`, au moins 9,5 s ; sous Windows, seule la
+    fin est vérifiée, `kill()` n'y étant pas interceptable). « 3 passed (10.8s) ». Mutations de `arreterProcessus`, remises
+    ensuite : garde « déjà sorti » retirée → B en échec ; SIGKILL de secours retiré → C en échec ; attente de la fin retirée →
+    A et C en échec. Un échec laissait l'enfant de C vivant : deux enfants laissés par mes mutations (numéros 948 et 1074)
+    arrêtés par leur numéro (`kill -KILL`), et la spec arrête désormais de force, après chaque essai, les enfants qu'elle a
+    lancés (mutation « secours » rejouée : « 1 failed », aucun enfant restant). MC56-Q-3, MC56-Q-5 : notés.
+  - Suite Q complète avec trousseau sur `c1390ca5` + travaux de Q (15:35Z à 15:37Z) : « 35 passed (2.3m) », dont 1 échec
+    attendu (QA-04), sortie 0.
+  - Avant poussée (15:37Z à 15:46Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `c1390ca5` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 742 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `e028b0b9` (documentation seule : `docs/coordination/LIVRAISONS.md`,
+    `docs/qualite/recette-windows-2026-10-04-suites.md`), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-04T16:14Z : **LIV-20261004-1615-Q reçu** (revue MC57-Q : levée ; MC57-Q-1 à Q-3 facultatives). Assemblage `a020ce17` fusionné.
+- 2026-10-04T16:48Z : passage 33 (compte rendu écrit à cette heure ; relances facultatives MC57) :
+  - **MC57-Q-1** : l'essai A de `tests/qualite/arret-processus.spec.ts` vérifie aussi que l'arrêt ordinaire suffit (moins
+    de 5 s, bien avant le secours de 10 s). Mutation M4 (SIGTERM retiré de `arreterProcessus`) : A en échec.
+  - **MC57-Q-2** : essai D : enfant déjà terminé par un signal (`signalCode` « SIGKILL », `exitCode` nul), retour en moins
+    de 1 s. Mutation M5 (garde réduite à `exitCode`) : D en échec.
+  - **MC57-Q-3** : essai E, chemin de MC56-Q-1 gardé sans toucher `src/` ni `aides.ts` (méthode de la sonde du relecteur) :
+    module chargé par `NODE_OPTIONS=--require` dans le seul processus `point.cjs`, qui écrit son numéro puis bloque avant
+    `main` ; `startPoint` rejette « point non démarré » (30 s), puis le numéro est sondé par le signal 0 (processus absent
+    attendu ; arrêt de force par son numéro si la garde échoue). Mutation M6 (arrêt retiré du `catch` de `startPoint`) :
+    E en échec. Coût : environ 30 s par passage de la suite. Fichier seul : « 5 passed (41.1s) » ; aucune mutation n'a
+    laissé de processus.
+  - **Échec trouvé puis corrigé dans ma garde `demarrage-manque.spec.ts`** : dans la suite complète (16:20Z à 16:23Z,
+    « 1 failed, 36 passed »), elle passait après l'essai E dans le même processus de test et relevait le service esbuild
+    qu'y laisse `startPoint` (fils direct du processus de test, encore vivant), d'où un échec sans rapport avec Electron.
+    Correction : les descendants déjà présents avant le lancement sont écartés du relevé. Vérifié : `arret-processus` et
+    `demarrage-manque` ensemble, un seul processus de test : « 6 passed » ; mutation MC36-P-5 (arrêt retiré du chemin
+    d'échec de `launchAvecCoffre`) : toujours détectée (« 1 failed »).
+  - Suite Q complète avec trousseau sur `a020ce17` + travaux de Q (16:35Z à 16:38Z) : « 37 passed (2.8m) », dont 1 échec
+    attendu (QA-04), sortie 0 ; message « Dossier temporaire du passage non retiré » : 0 occurrence.
+  - **Reste à vérifier sous Windows** : `arret-processus.spec.ts` (A à E) et l'absence du message ci-dessus.
+  - Avant poussée (16:38Z à 16:47Z) : `npm run typecheck` sans erreur ; `npm run verify` vert sur `a020ce17` + travaux de
+    Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 743 tests unitaires et d'intégration réussis, 36 ignorés ;
+    97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée
+    seule ensuite : `9b16d770` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau
+    `verify`.
+- 2026-10-04T18:16Z : **LIV-20261004-1815-Q reçu** (revue MC59-Q : levée ; MC59-Q-1 facultative). Assemblage `5a8826d7` fusionné.
+- 2026-10-04T18:31Z : passage 34 (compte rendu écrit à cette heure) : **MC59-Q-1** (facultatif, fait) : les essais B et D de
+  `tests/qualite/arret-processus.spec.ts` ont un délai de 15 s (`test.setTimeout`) au lieu de 120 s : une garde
+  défaillante, qui attendrait une fin déjà passée, échoue vite et le dit. Mutation M5 (garde réduite à `exitCode`, remise
+  ensuite) : D en échec au bout de 15,0 s (« Test timeout of 15000ms exceeded »), 4 autres réussis. Fichier seul sans
+  mutation : « 5 passed (41.4s) ». Suite Q complète avec trousseau sur `5a8826d7` + travaux de Q (18:18Z à 18:21Z) :
+  « 37 passed (2.9m) », dont 1 échec attendu (QA-04), sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E ; chemin passé par `NODE_OPTIONS` ; `signalCode` de D)
+  et l'absence de ce message. Avant poussée (18:21Z à 18:31Z) : `npm run typecheck` sans erreur ; `npm run verify` vert
+  sur `5a8826d7` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 744 tests unitaires et
+  d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à
+  examiner » (CH-41). Tête contrôlée seule à 18:31Z : `5a8826d7`, déjà fusionnée.
+- 2026-10-04T19:10Z : **LIV-20261004-1910-Q reçu** (revue MC60-Q : levée, aucune relance ; MC60-Q-1 laissée en l'état, choix R-42 : le délai de 15 s suffit à rendre l'échec rapide). Assemblage `f8bdd1e3` fusionné.
+- 2026-10-04T19:21Z : avant poussée (19:11Z à 19:20Z, fiche seule) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `f8bdd1e3` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 750 tests unitaires et d'intégration
+  réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
+  (CH-41). Tête contrôlée seule ensuite : `74d4de5d` (seul `docs/coordination/LIVRAISONS.md` en plus), fusionnée après
+  ce commit, sans nouveau `verify`. Restent à vérifier sous Windows : `arret-processus.spec.ts` (A à E) et l'absence de
+  « Dossier temporaire du passage non retiré ».
+- 2026-10-05T06:55Z : **LIV-20261005-0700-Q reçu** (recette Windows : 17 cas à deux postes réussis ; QA-04 à reprendre par l'écran « Réunion source »). Assemblage `f76fbd98` fusionné.
+- 2026-10-05T07:13Z : passage 35 (compte rendu écrit à cette heure) : **QA-04 clôturée**. Constat de la coordination exact : M avait
+  corrigé l'écran le 2026-09-30 (`cae13ed`, « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
+  `sourceItemId`), et le test de Q ne choisissait jamais la réunion ; Q ne l'avait pas repris à ses intégrations
+  suivantes et a continué d'annoncer « 1 échec attendu (QA-04) » à tort. Correction dans
+  `tests/qualite/parcours3-reunion-assistee.spec.ts` : `preparer()` peut choisir la réunion source à l'écran
+  (« R-1 — Comité du lundi », les notes remplissent le texte envoyé) ; le test devient « QA-04 garde parcours 3 … », sans
+  marque d'échec attendu ; le parcours 3 et le témoin par l'API sont inchangés. Fichier seul, 3 passages : « 3 passed »
+  chacun ; la même garde sans choix de la réunion échoue (« toContainText »). `docs/qualite/ANOMALIES.md` : clôture de
+  QA-04 (commit de M, essai de Q). Suite Q complète avec trousseau sur `f76fbd98` + travaux de Q (06:58Z à 07:01Z) :
+  « 37 passed (3.2m) », **0 échec, 0 échec attendu**, sortie 0, 0 message « Dossier temporaire du passage non retiré ».
+  Il ne reste aucune anomalie ouverte au registre de Q. Avant poussée (07:01Z à 07:13Z) : `npm run typecheck` sans
+  erreur ; `npm run verify` vert sur `f76fbd98` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
+  (2 750 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
+  0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule à 07:13Z : `f76fbd98`, déjà fusionnée.
+- 2026-10-05T08:22Z : **LIV-20261005-0830-Q reçu** (revue MC66-Q : levée sans réserve ; MC66-Q-1 facultative). Assemblage `6730ecd7` fusionné.
+- 2026-10-05T08:35Z : passage 36 (compte rendu écrit à cette heure) : **MC66-Q-1** (facultatif, fait) : `docs/qualite/passage-2026-09-30.md`
+  § 16 annoté : retour des `test.fail()` après la correction de QA-04 fait (`73095d4`) ; recherche d'`anomalie(` et de
+  `test.fail(` dans `tests/qualite/*.spec.ts` : aucune occurrence. Avant poussée (08:23Z à 08:35Z, documentation seule) :
+  `npm run typecheck` sans erreur ; `npm run verify` vert sur `6730ecd7` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 760 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule ensuite : `ec39a26f` (seul
+  `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.

@@ -119,15 +119,40 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    `replaced`, tracer le remplacement dans l'historique du module (l'aide n'écrit aucun historique).
 3. **Si `CONFLICT` quand même** (fichier apparu entre-temps, ou appel sans confirmation) : afficher « Le fichier
    « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
-   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
+   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié) ; ce
+   que le remplacement garde ou perd selon le système : point 6 (MC57-R-3).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 5. **Extension (MC18-VSDX-7)** : option facultative `extension: '.vsdx'` de `prepareExportTarget`, qui complète le nom
    choisi s'il ne porte pas cette extension (la fenêtre GTK ne l'ajoute pas) ; à passer par chaque responsable
    d'export. **Limite** : sans cette option, l'extension n'est pas imposée. Nom complété déjà existant : `CONFLICT`
    (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
    corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
-6. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
+6. **Droits au remplacement, Windows et POSIX (MC55-R-3, MC58-R-3, limites)** : sous Windows, seul l'attribut lecture
+   seule est garanti (fichier protégé jamais remplacé ; sous POSIX, la garde vérifie seulement le bit d'écriture du
+   propriétaire, `0o200`, et non le droit d'écriture du processus, MC60-R-2, MC61-R-1) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
+   caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows. Limites voisines (MC56-R-2) :
+   sous Windows, un fichier protégé seulement par une ACL (sans l'attribut lecture seule) n'est pas vu comme protégé
+   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon le droit de suppression (« Supprimer » sur le fichier, ou « Supprimer les sous-dossiers et les fichiers » sur le dossier, MC57-R-1, MC58-R-1), sans message dédié ; fichier gardé ouvert par un autre programme (comme Excel) : hypothèse, le remplacement échoue avec un message générique (MC58-R-4, MC60-R-1 ; message réel à relever en recette, étape F12) ; sous POSIX, seul
+   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire, groupe, attributs étendus et liens physiques de l'ancien fichier sont perdus (MC57-R-2) ; pour un lien physique, l'autre nom garde l'ancien contenu (MC58-R-2).
+7. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
+
+## Commandes de mesure du portefeuille (RW-R-2 ; MC55-R-1, MC56-R-4)
+
+Linux ou macOS (une ligne) :
+
+```sh
+PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false
+```
+
+PowerShell (une ligne ; variables retirées à la fin) :
+
+```powershell
+$env:PORTFOLIO_BENCH="1"; $env:PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500"; npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false; Remove-Item Env:PORTFOLIO_BENCH, Env:PORTFOLIO_BENCH_SIZES
+```
+
+La garde de l'invalidation (MC55-R-2) ne tourne qu'avec `PORTFOLIO_BENCH=1` (MC56-R-1) ; le test permanent « synthèse
+gardée tant que la base ne change pas » du même fichier couvre l'invalidation dans `npm run verify`.
 
 ## K-15 — décision d'une proposition prise au point, enregistrée par le noyau (écrite, révision 3)
 
@@ -384,6 +409,25 @@ dans son fichier. Choix réversibles, à revoir.
 - Réponse en vigueur : option (b), LIV-20261001-1330-R : entrée **CH-44** du registre, placée avant CH-19 (méthodes
   K-15 de `proposals.ts`, `recordedAs` de `session.ts`).
 - Historique des réponses : LIV-20261001-1330-R, option (b).
+
+### R-11 — Banc `portfolio-perf.test.ts` de F : mesures du cache (RW-R-2)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-04T13:31Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « RW-R-2 vise `tests/integration/portfolio-perf.test.ts`, attribué à F (`UC21.performance`) et non au
+  chantier R (fiche : « le banc de F reste inchangé »). La coordination autorise-t-elle R à modifier ce fichier, ou
+  s'en tient-elle au banc de R (`portfolio-bench.test.ts`, mesure « RW-R-2 » ajoutée) ? »
+- Contexte : choix réversible, à revoir : la mesure séparée (premier calcul après une vraie écriture, appels répétés,
+  seuil de 200 ms) est faite dans le banc de R, fichier attribué ; le banc de F n'est pas modifié.
+- Options : (a) s'en tenir au banc de R (recommandé : pas de second banc pour la même mesure) ; (b) R modifie aussi
+  `portfolio-perf.test.ts` (même mesure séparée) ; (c) F le modifie.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : option (a), LIV-20261004-1425-R (choix R-42 de la coordination) : la mesure séparée reste dans
+  `portfolio-bench.test.ts` ; le banc de F (chantier clos) n'est pas modifié.
+- Historique des réponses : LIV-20261004-1425-R, option (a).
 
 ## Journal
 
@@ -740,3 +784,97 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   choix réversible, à revoir). R-4 (décalage des valeurs après un identifiant invalide, MPX), R-7 : notés.
 - 2026-10-01T17:02Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2353 passed | 30 skipped (2383) ; e2e 95 passed (5.9m) ; chevauchements statiques : aucun).
 - 2026-10-01T17:02Z — **check-overlaps après poussée** sur la tête distante `5aec0e4` (fusion de la coordination `6ee17da`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T18:35Z — **LIV-20261001-1835-R reçu** (relance `3f9f10c` intégrée, verdict : levée) ; assemblage `5a1d5a5` (avance rapide).
+- 2026-10-01T18:36Z — **MC21-R-2** : tests C2 (en-tête et 4 000 lignes en CR seul, « Tardive » juste après la coupe :
+  **refusé**) et C1b (CSV tout en CR seul, 7 000 lignes vides : **accepté**, 4 000 créées) ajoutés à
+  `imports-bornes-csv.test.ts` ; mutations (toute coupe lue comme fin vide ; aucune fin vide reconnue) **détectées**.
+  MC21-R-1 (guillemet jamais refermé après la coupe refusé, sens prudent), R-3, R-4 : notés.
+- 2026-10-01T18:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2359 passed | 30 skipped (2389) ; e2e 95 passed (6.1m) ; chevauchements statiques : aucun).
+- 2026-10-01T18:46Z — **check-overlaps après poussée** sur la tête distante `2c4e1e6` (fusion de la coordination `24147a3`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T19:21Z — **LIV-20261001-1920-R reçu** (relance MC21 intégrée, verdict : levée) ; assemblage `9f3af10` (avance rapide).
+- 2026-10-01T19:22Z — **MC22-R-1** : C2 complété (5 000 lignes vides en LF après « Tardive ») et commentaire corrigé ;
+  mutation RR1 (ancienne règle `csvBlankTail` de `4964b6e` remise) : **détectée à l'attente de C2** (ligne 135 :
+  « Tardive » perdue, aperçu sans problème), et non plus seulement par C1b.
+- 2026-10-01T19:31Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés (Tests  2362 passed | 34 skipped (2396) ; e2e 95 passed (5.7m) ; chevauchements statiques : aucun).
+- 2026-10-01T19:32Z — **check-overlaps après poussée** sur la tête distante `0c285f2` (fusion de la coordination `156efa7`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T20:16Z — **LIV-20261001-2015-R reçu** (relance MC22 intégrée, verdict : levée ; aucune relance) ; assemblage `7d2622c` (avance rapide) ; disponible.
+- 2026-10-01T20:31Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG, `npm_config_cache` et TMPDIR redirigés (Tests  2370 passed | 34 skipped (2404) ; e2e 95 passed (5.7m) ; chevauchements statiques : aucun). Premier passage (20:22Z) avec TMPDIR sous le dossier de la session : sortie 1, e2e 92 en échec au lancement d'Electron (« Socket path too long » : chemin de `SingletonSocket` au-delà de la limite), Vitest réussi ; TMPDIR court `/tmp/claude-0/rt` ensuite (choix réversible, à revoir).
+- 2026-10-01T20:31Z — **check-overlaps après poussée** sur la tête distante `2abc9f5` (fusion de la coordination `657dceb`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T21:31Z — **LIV-20261001-2130-R reçu** (accusé intégré, verdict : levée ; aucune relance) ; assemblage `c194e8b` (avance rapide) ; MC24-R-2 appliqué : TMPDIR court hors du dossier de la session pour les parcours Electron, retiré après chaque `verify` ; disponible.
+- 2026-10-01T21:39Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2373 passed | 34 skipped (2407) ; e2e 95 passed (5.2m) ; chevauchements statiques : aucun).
+- 2026-10-01T21:39Z — **check-overlaps après poussée** sur la tête distante `d2aa046` (fusion de la coordination `4de4d80`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T22:24Z — **LIV-20261001-2225-R reçu** (accusé intégré, verdict : levée ; aucune relance) ; assemblage `2ffbfbf` (avance rapide) ; disponible.
+- 2026-10-01T22:32Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2393 passed | 34 skipped (2427) ; e2e 95 passed (5.1m) ; chevauchements statiques : aucun).
+- 2026-10-01T22:32Z — **check-overlaps après poussée** sur la tête distante `1b7a7a0` (fusion de la coordination `6584967`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-01T23:58Z — **LIV-20261001-2355-R reçu** (accusé intégré, verdict : levée ; aucune relance ; MC18-R-3 fait par la coordination, libellé de `reset_from_point` repris de la section K-15) ; assemblage `149bafb` (avance rapide) ; disponible.
+- 2026-10-02T00:10Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2421 passed | 34 skipped (2455) ; e2e 96 passed (6.9m) ; chevauchements statiques : aucun).
+- 2026-10-02T00:10Z — **check-overlaps après poussée** sur la tête distante `b7bf00e` (fusion de la coordination `8776506`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-02T01:22Z — **LIV-20261002-0119-R reçu** (accusé intégré, verdict : levée ; aucune relance ; MC27-L-1 noté : `imports-planning-bornes.test.ts` « MC15-R-2 … sous Electron » au-delà de 20 s sous charge chez L, à garder en vue) ; assemblage `b4ddbcc` (avance rapide) ; disponible.
+- 2026-10-02T01:34Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2421 passed | 34 skipped (2455), dont `imports-planning-bornes.test.ts` dans son délai ; e2e 96 passed (6.8m) ; chevauchements statiques : aucun).
+- 2026-10-02T01:34Z — **check-overlaps après poussée** sur la tête distante `fd1131c` (fusion de la coordination `eebb251`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-02T02:20Z — **LIV-20261002-0217-R reçu** (accusé intégré, verdict : levée ; aucune relance ; MC28-R-1 noté) ; assemblage `6e3e7a9` (avance rapide) ; disponible.
+- 2026-10-02T02:31Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2422 passed | 34 skipped (2456) ; e2e 96 passed (6.7m) ; chevauchements statiques : aucun).
+- 2026-10-02T02:32Z — **check-overlaps après poussée** sur la tête distante `171eddd` (fusion de la coordination `232cec8`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-02T03:12Z — **LIV-20261002-0310-R reçu** (accusé intégré, verdict : levée ; aucune relance ; MC29-R-1 noté) ; assemblage `c29515d` (avance rapide) ; disponible.
+- 2026-10-02T03:23Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2422 passed | 34 skipped (2456) ; e2e 96 passed (6.7m) ; chevauchements statiques : aucun).
+- 2026-10-02T03:24Z — **check-overlaps après poussée** sur la tête distante `cef4748` (fusion de la coordination `cb19102`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T13:31Z — **LIV-20261004-1335-R reçu** (recette Windows du propriétaire, RW-R-1, RW-R-2) ; assemblage `83e6c36` fusionné.
+- 2026-10-04T13:36Z — **RW-R-1** (`tests/unit/save-dialog-export-target.test.ts`, « remplacement confirmé ») : sous POSIX,
+  assertion inchangée (`0o600`) ; sous `win32`, le test compare le mode rapporté après le remplacement à celui rapporté
+  avant (`chmod 0o600` laisse sous NTFS un fichier inscriptible, rapporté `0o666`) et vérifie qu'il reste inscriptible :
+  c'est ce que Windows garde (attribut lecture seule) ; un fichier en lecture seule n'est jamais remplacé (test « fichier
+  protégé en écriture », inchangé). Aucun test sauté ni affaibli sous POSIX ; Linux : 11 réussis. **Non vérifié sous
+  Windows** (à rejouer par le propriétaire : `npx vitest run tests/unit/save-dialog-export-target.test.ts`).
+  **RW-R-2** : mesure séparée ajoutée au banc de R (`tests/integration/portfolio-bench.test.ts`, « RW-R-2 »,
+  désactivée par défaut, sans assertion stricte) : « après modification » = une vraie écriture par l'API
+  (`items.update`, hors chronométrage) avant chacune des 7 mesures ; « répété » = base inchangée après échauffement.
+  Le banc de F (`portfolio-perf.test.ts`) n'est pas modifié (fichier de F : demande R-11, choix réversible, à revoir).
+  Linux (Node, cette machine), médianes en ms, « après modification / répété » :
+
+  | Appel | 500 obj. | 3 000 | 12 000 | 30 000 |
+  |---|---:|---:|---:|---:|
+  | `portfolio.overview` | 12,2 / 0,3 | 49,1 / 0,8 | **219,2** / 2,7 | **516,8** / 6,4 |
+  | `portfolio.dependencies` (ensemble) | 3,9 / 6,5 | 23,5 / 22,1 | 96,8 / 111,5 | **247,4 / 305,0** |
+  | `portfolio.dependencies` (1 projet) | 2,5 / 2,4 | 13,8 / 12,4 | 39,3 / 43,5 | 96,9 / 91,4 |
+  | `portfolio.targets` (recherche) | 3,6 / 3,3 | 20,8 / 18,1 | 110,7 / 94,9 | **258,8** / 194,8 |
+  | `portfolio.workload` (semaine) | 9,5 / 8,7 | 43,5 / 49,1 | 174,9 / 183,3 | **438,4 / 433,1** |
+  | `portfolio.workload` (mois) | 6,9 / 7,0 | 33,1 / 30,3 | 125,1 / 131,3 | **335,0 / 321,6** |
+
+  Au-delà de 200 ms (médiane) : `portfolio.overview` après modification **dès 12 000 objets** (30 × 400) ; à 30 000
+  objets (60 × 500), aussi `dependencies` (ensemble), `targets` (après modification) et `workload` (semaine, mois),
+  **cache ou non** : seul `overview` garde un résultat, les autres recalculent à chaque appel. Résultat : le seuil de
+  200 ms d'UC-21 n'est **pas tenu** à 30 000 objets pour le premier calcul (ni pour les appels répétés de quatre
+  appels) ; les médianes répétées de `overview` (0,3 à 6,4 ms) ne mesurent que la copie de la synthèse gardée.
+  Mesure Windows : non faite (propriétaire). Optimisation : non faite ce tour (non demandée ; à décider).
+- 2026-10-04T13:46Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2733 passed | 36 skipped (2769) ; e2e 97 passed (5.8m) ; chevauchements statiques : aucun). Mesure RW-R-2 : `PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2"`, sortie 0 (13:33Z à 13:35Z).
+- 2026-10-04T13:46Z — **check-overlaps après poussée** sur la tête distante `cf0a0b17` (fusion de la coordination `1ad93e86`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T14:23Z — **LIV-20261004-1425-R reçu** (moment C MC55 : intégré, levée sous réserves) ; assemblage `8008ee9` fusionné ; R-11 répondue (a).
+- 2026-10-04T14:25Z — **MC55-R-1** : la commande de mesure consignée à 13:46Z n'affichait pas les tableaux sous
+  Vitest 5 ; commande exacte (vérifiée ici, tableaux affichés) : `PORTFOLIO_BENCH=1
+  PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500" npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2"
+  --disableConsoleIntercept --silent=false` (les mesures de 13:33Z à 13:35Z ont été faites avec `--silent=false
+  --reporter=verbose`) ; sous PowerShell : `$env:PORTFOLIO_BENCH="1"; $env:PORTFOLIO_BENCH_SIZES="5x100,12x250,30x400,60x500";
+  npx vitest run tests/integration/portfolio-bench.test.ts -t "RW-R-2" --disableConsoleIntercept --silent=false` ;
+  en-tête du banc corrigé (et `-t` pour ne générer qu'un jeu par taille, MC55-R-5). **MC55-R-3** : limite écrite (note
+  d'usage, point 6, et en-tête de `export-target.ts`). **MC55-R-2** (facultatif, fait) : garde non temporelle dans la
+  mesure « après modification » de `overview` (la synthèse rendue montre la dernière écriture) ; mutation (synthèse
+  jamais invalidée dans le service) **détectée**. **MC55-R-6** (facultatif, fait) : le test « fichier protégé » vérifie
+  que la protection reste posée après le refus. MC55-R-4 (bascule au-dessus de 200 ms dépendante du poste ; `workload`
+  semaine près du seuil dès 12 000 objets : un ordre de grandeur) : noté.
+- 2026-10-04T14:35Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2738 passed | 36 skipped (2774) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T14:35Z — **check-overlaps après poussée** sur la tête distante `7d39218a` (fusion de la coordination `c69f5338`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T15:29Z — **LIV-20261004-1530-R reçu** (moment C MC56 : intégré, levée) ; assemblage `c1390ca` (avance rapide). Facultatifs faits : MC56-R-4 (commandes de mesure d'une seule ligne, section « Commandes de mesure du portefeuille » ; forme PowerShell qui retire ses variables), MC56-R-2 (limites voisines écrites, note d'usage point 6) ; MC56-R-1 noté (même section).
+- 2026-10-04T15:39Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2742 passed | 36 skipped (2778) ; e2e 97 passed (5.7m) ; chevauchements statiques : aucun).
+- 2026-10-04T15:39Z — **check-overlaps après poussée** sur la tête distante `256813ef` (fusion de la coordination `e028b0b9`, documentation seule) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T16:14Z — **LIV-20261004-1615-R reçu** (moment C MC57 : intégré, levée) ; assemblage `a020ce1` fusionné. Facultatifs faits : MC57-R-1 (droit de suppression), MC57-R-2 (groupe, liens physiques), MC57-R-3 (renvois depuis la note d'usage, point 3, et l'en-tête d'`export-target.ts`).
+- 2026-10-04T16:25Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2743 passed | 36 skipped (2779) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T16:25Z — **check-overlaps après poussée** sur la tête distante `341847b0` (fusion de la coordination `9b16d770`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T17:38Z — **LIV-20261004-1745-R reçu** (moment C MC58 : intégré, levée) ; assemblage `1dead8e` fusionné. Facultatifs faits (fiche, note d'usage point 6) : MC58-R-1 (nom du droit côté dossier), MC58-R-2 (autre nom d'un lien physique), MC58-R-3 (titre du point 6), MC58-R-4 (fichier ouvert sous Windows : message générique, à relever en recette).
+- 2026-10-04T17:48Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2744 passed | 36 skipped (2780) ; e2e 97 passed (5.5m) ; chevauchements statiques : aucun).
+- 2026-10-04T17:48Z — **check-overlaps après poussée** sur la tête distante `181ea3f6` (fusion de la coordination `4924d118`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T19:11Z — **LIV-20261004-1910-R reçu** (moment C MC60 : intégré, levée) ; assemblage `74d4de5` (avance rapide). Facultatifs faits (note d'usage point 6) : MC60-R-1 (fichier gardé ouvert : hypothèse), MC60-R-2 (garde POSIX sur le bit `0o200`).
+- 2026-10-04T19:22Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T19:22Z — **check-overlaps après poussée** sur la tête distante `3d0c985a` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T20:05Z — **LIV-20261004-2005-R reçu** (moment C MC61 : intégré, levée) ; assemblage `587bf80` fusionné. Facultatif fait : MC61-R-1 (garde POSIX : bit `0o200` du propriétaire seulement, pas le droit d'écriture du processus ; note d'usage point 6).
+- 2026-10-04T20:14Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.6m) ; chevauchements statiques : aucun).
+- 2026-10-04T20:15Z — **check-overlaps après poussée** sur la tête distante `71f4bf02` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).

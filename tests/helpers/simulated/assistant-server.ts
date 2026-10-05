@@ -220,6 +220,11 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     return send(res, 200, { candidates: noText ? [] : [{ content: { role: 'model', parts: [{ text: answer }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 34 }, modelVersion: model });
   });
 
+  // Aucune fermeture d'une connexion inactive par le serveur (MC27-M-1, demande K-18) : sous la charge de `npm run verify`,
+  // la boucle d'événements peut être retardée de plus de 5 s (délai par défaut) entre deux appels, et le client reprenait
+  // la connexion que le serveur fermait au même moment (« ECONNRESET »). Le client ferme lui-même ses connexions
+  // inactives ; `close()` ferme toutes les connexions.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {

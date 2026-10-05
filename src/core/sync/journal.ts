@@ -73,7 +73,8 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
   stopped: 'poste arrêté pendant l’appel',
   'old-node': 'saisie sous un autre nœud (poste réinscrit, ou copie de cet espace dans un autre dossier) : jamais renvoyée en silence',
   'too-large': 'opération trop volumineuse pour un envoi au point',
-  'not-registered': 'poste non inscrit au point au moment de l’écriture',
+  // Revue MC30-K-3 : aussi les opérations écrites pendant l'inscription puis gardées à la sortie de l'équipe (`sync.leave`).
+  'not-registered': 'poste non inscrit au point (à l’écriture, ou sorti de l’équipe avant l’envoi)',
   'in-point-state': 'déjà dans l’état initial du point (inscription concordante) : rien à renvoyer',
 };
 

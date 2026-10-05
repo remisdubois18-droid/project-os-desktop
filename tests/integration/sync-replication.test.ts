@@ -335,7 +335,7 @@ describe('coffre illisible après l’inscription (ADR-K6 point 2, K-11 (b))', (
     vault.unreadable = true;
     await a.call('workspace.close');
     await a.call('workspace.open', { directory: dirA });
-    expect(await a.call('sync.node')).toEqual({ state: 'unreadable', node: null, since: null });
+    expect(await a.call('sync.node')).toEqual({ state: 'unreadable', node: null, since: null, tokenAccountId: null });
     const run = await a.call('sync.syncNow');
     expect(run.ok).toBe(false);
     expect(run.message).toMatch(/Coffre du poste illisible/);

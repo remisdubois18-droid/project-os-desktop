@@ -34,10 +34,18 @@ export interface ServiceOperation {
 
 /** Rejeu d'une opération captée (réservé au module `sync`) : auteur, heure et identifiants imposés, dans l'ordre. */
 export interface ReplayState {
+  /** Compte auteur : celui dont les droits décident du rejeu (`session.actor`) et des colonnes d'auteur du contenu. */
   readonly actor: Actor;
+  /**
+   * Auteur inscrit à l'historique (`events`), s'il est distinct du compte auteur (EC-56, `ReplayRequest.actorId`) ;
+   * absent : `actor`.
+   */
+  readonly historyActor?: Actor;
   readonly imposedIds: readonly string[];
   /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu (revue P31-7) ; sinon l'heure du poste. */
   readonly at: string | null;
+  /** Source du rejeu (`ReplayRequest.source`, K14L-4) : `'point'`, `'received'` ou `null` si elle n'est pas dite. */
+  readonly source?: 'point' | 'received' | null;
   /** Rang du prochain identifiant imposé. */
   next: number;
   /** Vrai dès qu'un identifiant a manqué (même si l'erreur a été rattrapée) : le rejeu finit en `CONFLICT` (P31-10). */

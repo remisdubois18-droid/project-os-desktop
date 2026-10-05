@@ -29,6 +29,8 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 Paquets transitifs de développement à licence non permissive (signalés par `npm run licenses`) : `lightningcss`
 (MPL-2.0), `truncate-utf8-bytes` (WTFPL) — non distribués.
 
+Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du projet libvisio (MPL-2.0, révision `49fb9d3a`), sous `tests/fixtures/formats/tiers/libvisio/` avec `COPYING.MPL` et `PROVENANCE.md` ; décisions R-44 et R-45 ; revue de licence `docs/formats/ECHANTILLONS_TIERS.md` ; absents du paquet construit (vérifié, test `formats-tiers`).
+
 ## Règles d'adoption d'un nouveau composant
 
 1. Fonction réelle et nécessité (éviter une dépendance pour quelques lignes de code).

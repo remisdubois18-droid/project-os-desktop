@@ -510,8 +510,11 @@ export class ConnectorService {
     if (!verdict.allowed) {
       // Feuille trop grande pour être réécrite (MC20-M-2) : application par politique refusée, inscrite à l'historique.
       const sheet = full.sheet?.file?.workbook;
-      if (stored?.mode === 'policy' && sheet?.blankTail && analysis.problems.includes(truncatedSheetProblem(sheet.sheet))) {
-        this.recordFailure(full, newId(), `Synchronisation refusée : ${truncatedSheetProblem(sheet.sheet)}`, null, this.howOf(r, 'policy'));
+      if (stored?.mode === 'policy' && sheet?.blankTail && analysis.problems.includes(truncatedSheetProblem(sheet))) {
+        // Un seul refus inscrit par état du fichier (MC21-M-4) : un nouvel appel sur le même fichier ne répète pas la trace.
+        const cause = `Synchronisation refusée : ${truncatedSheetProblem(sheet)}`;
+        const last = this.lastSync(r.id);
+        if (!(last?.outcome === 'failed' && last.error === cause && last.file_before === full.fileSha)) this.recordFailure(full, newId(), cause, null, this.howOf(r, 'policy'));
       }
       return { applied: false, reasons: verdict.reasons, analysis, sync: null };
     }
@@ -960,7 +963,7 @@ export class ConnectorService {
       let encodingNote: string | null = null;
       if (file?.workbook?.blankTail && rows.some((r) => r.fileOp)) {
         // Feuille coupée à fin vide (MC20-M-2) : réécriture refusée, présentée dans le plan (lignes affichées).
-        fileProblems.push(truncatedSheetProblem(file.workbook.sheet));
+        fileProblems.push(truncatedSheetProblem(file.workbook));
       } else if (file && rows.some((r) => r.fileOp)) {
         // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6). Un objet créé est rendu
         // tel que le noyau le créera (valeurs par défaut, statut, phase ; NOUVEAU-J2-2).

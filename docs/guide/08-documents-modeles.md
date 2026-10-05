@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
@@ -13,7 +13,8 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Divergence entre document et données — UC-28 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
-| Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit |
+| Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
+| Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
 | Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
 > Les méthodes fournies n’ont **pas de type « Document »** (choix laissé à l’utilisateur). Pour gérer des documents,
@@ -48,9 +49,15 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, **Bibliothèque générique** : trois modèles neutres, sans appartenance. **Aperçu**, puis
-**Ajouter à mes modèles** ; **Copier…**, **Associer** à une méthode, **Dissocier**, **Archiver** et **Restaurer** sont
-possibles. Rien n’est retiré automatiquement.
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : trois modèles neutres, sans
+appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
+de la liste à « Tous les modèles » ou « Sans rattachement » (badge « Bibliothèque générique » qui rappelle son
+origine), sans association ; vous pouvez ensuite l’**Associer** à une méthode, la
+**Dissocier**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
+
+**Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
+métadonnées identifiantes (ce qui ne la rend pas anonyme) et **ne s’associe pas** à une méthode : copiez-la pour
+l’associer. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.
 
 ![Copie associée à une méthode](images/d05-bibliotheque.webp)
 
@@ -66,11 +73,11 @@ Une valeur absente n’est **jamais inventée** : elle est signalée dans le com
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). **Consulter la version 1** ouvre une ancienne version en lecture seule. Les
+**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une ancienne version en lecture seule. Les
 versions ne sont jamais remplacées.
 
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
-> (recette `VERIFICATION_WINDOWS.md`, section 2).
+> (recette `VERIFICATION_WINDOWS.md`, sections 2 et 10).
 
 ## Divergences
 

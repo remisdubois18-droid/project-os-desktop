@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Import CSV (UTF-8, Windows-1252 ; séparateur détecté) et XLSX à feuille simple | Vérifié sous Linux (e2e `imports.spec.ts`) |
 | Import CSV en UTF-16 | UTF-16 avec marque d’ordre (BOM, « Texte Unicode » d’Excel), petit- ou gros-boutiste : lu ; UTF-16 sans marque : lu quand son motif d’octets est net ; motif ambigu : refusé, avec le conseil d’enregistrer en CSV UTF-8. Prouvé par des tests unitaires et d’intégration (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`), **pas par un parcours e2e**. La limite affichée par l’écran « Formats pris en charge » est corrigée (QA-03, `f8de8b3`) |
@@ -10,14 +10,14 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Mise à jour d’un projet existant, rapprochement, annulation d’un lot | Vérifié sous Linux |
 | Import de documents existants d’un dossier | Vérifié sous Linux |
 | Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
-| Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; **limite** (MC19-R-1) : un classeur de moins de 5 000 lignes de données, mais mis en forme jusqu’à plus de 10 000 lignes, est encore refusé |
+| Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; depuis le moment C MC21 (limite MC19-R-1 levée), un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser le fichier avec un message exact, jamais perdue en silence |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « formats du lot R6 intégrés (Linux) » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
 ## Importer un tableau de suivi
 
 1. Menu **Import** : « Importer un projet déjà commencé ».
 2. Choisissez **Nouveau projet** (nom et méthode) ou un **Projet** existant.
-3. **Parcourir…** (fichier CSV ou XLSX), **Type d’objet à importer** (action, décision…), **Analyser le fichier**.
+3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet, voir le tableau), **Type d’objet à importer** (action, décision…), **Analyser le fichier**.
 4. **Correspondances** : l’encodage et le séparateur détectés sont affichés. Chaque colonne a une destination
    proposée, modifiable. Une valeur inconnue de la méthode (par exemple un statut « Suspendue ») doit être associée à
    une valeur existante. Pour un classeur, choisissez la **Feuille du classeur**.
@@ -56,7 +56,8 @@ les créations et mises à jour du lot.
 
 ## Importer des documents existants
 
-Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Les fichiers temporaires (par exemple
+Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Ce bouton n’apparaît que si la méthode du
+projet a un type de document (les méthodes fournies n’en ont pas : voir le [chapitre 8](08-documents-modeles.md)). Les fichiers temporaires (par exemple
 `~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)

@@ -88,6 +88,14 @@ inexact).
 - **Preuve** : `tests/qualite/parcours3-reunion-assistee.spec.ts`, tests « QA-04 … » et « témoin QA-04 … ».
 - **Responsable selon le registre** : `UC41.assistants-ia` → M.
 - **Gravité** : mineure (l'action est créée et visible dans toutes les vues ; seul le lien à la réunion manque).
+- **Clôture (2026-10-05, assemblage `f76fbd98`, correction de M `cae13ed`, « Chantier M : QA-04, réunion source dans
+  l'onglet « Assistants » (sourceItemId), e2e », du 2026-09-30)** : l'onglet « Assistants » offre « Réunion source
+  (facultatif) » et transmet `sourceItemId`. Le test de Q, marqué jusqu'ici en échec attendu, ne choisissait jamais la
+  réunion à l'écran (constat de la coordination, LIV-20261005-0700-Q ; Q n'avait pas repris la correction de M à ses
+  intégrations suivantes, constat de Q) : il la choisit désormais (« R-1 — Comité du lundi », les notes remplissent le
+  texte envoyé), et R-1 montre l'action validée parmi les éléments qu'elle a produits. Test « QA-04 garde parcours 3 … »
+  réussi 3 fois sur 3 sous Linux ; la même garde sans choix de la réunion source échoue (« toContainText »), ce qui
+  confirme qu'elle exerce bien le choix fait à l'écran. Marque d'échec attendu retirée ; garde de non-régression.
 
 ## QA-05 — Fichier UTF-16 refusé, mais l'écran affiche l'encodage détecté et des lignes de la lecture refusée (UC-06)
 
@@ -336,8 +344,8 @@ inexact).
 - **Clôture (2026-10-01, assemblage `20825d9`, LK14 de K)** :
   - **QA-12a** : X reste « en_cours » sur B et « a_faire » au point (limite acceptée, MC18-Q-1), et **chaque compte
     rendu suivant de B le dit** : « 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non
-    réalignable ici). ». Le test exige cette phrase entière, parenthèse comprise (MC19-Q-2 ; expression régulière élargie à
-    toute la phrase le 2026-10-01, MC20-Q-1).
+    réalignable ici). ». Le test exige cette phrase entière, parenthèse comprise, avec le nombre borné (« 1 », jamais « 11 ») et
+    suivie de « . » ou « , » (MC19-Q-2 ; MC20-Q-1 ; MC21-Q-1 et MC21-Q-2, le 2026-10-01).
   - **QA-12b** : à la synchronisation, B dit « 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en
     attente sur ce poste. » ; proposition « pending » sur A et sur B.
   - Marques retirées ; tests renommés « garde ». **QA-12 close.**
