@@ -462,7 +462,7 @@ Format du protocole `docs/coordination/README.md`.
   de vérification en **badge court** (règle 6), le détail (`statusLabel`) seulement en infobulle jusqu'à Aide › État de
   vérification (second temps, après l'Aide de U). Badge retenu (choix réversible, à revoir) : « Non vérifié sous
   Windows » — le point de ce poste est un vrai point exercé par les essais, pas un serveur simulé ; la recette Windows du
-  2026-10-04 a constaté localement création, arrêt et redémarrage, mais ni l'arrêt propre, ni deux postes en H15:18ZPS, ni
+  2026-10-04 a constaté localement création, arrêt et redémarrage, mais ni l'arrêt propre, ni deux postes en HTTPS, ni
   l'installation chez un exploitant. « Conçu » si l'état devenait `designed`. Libellés des boutons inchangés. Mentions
   « Point de synchronisation sur ce poste » remplacées dans les commentaires, `cli.ts`, le contrat (commentaire seul) et
   `hosting.spec.ts` ; e2e : titre exact, badge visible, détail absent de l'écran. Commande et journal : `node
@@ -472,6 +472,10 @@ Format du protocole `docs/coordination/README.md`.
   verify` **vert** (260 fichiers réussis, 1 ignoré ; 2 781 réussis, 36 ignorés ; e2e 101 réussis) ;
   `check-overlaps --chantier O` (branche de U comprise) : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement
   trouvé ».
+- 2026-10-05 16:26Z : **LIV-20261005-1630-O reçu** (MC73 : intégré dans `0ab185e`, levée). Fusion de `0ab185e`. MC73-O-1 : « H15:18ZPS » rétabli en « HTTPS » (entrée de 15:18Z : mon script remplaçait le repère d'heure « TT » aussi dans « HTTPS » ; repère changé, aucune autre entrée touchée, recherche faite). MC73-O-2 : commentaire ajouté (libellé « Vérifié » jamais rendu, exigé par le type). MC73-O-3 : information, conforme à U-4 (détail en infobulle jusqu'à l'Aide).
+  Vérifié à 16:40Z (`date -u`) sur `0ab185e` + O (`b5ba605`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 827 réussis, 36 ignorés ; e2e 102 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
