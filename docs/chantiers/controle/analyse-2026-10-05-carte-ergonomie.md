@@ -2,6 +2,7 @@
 
 - Publication : carte rendue le 2026-10-05 (vers 09:30Z) par un agent de cartographie en lecture seule (tête `e88f533`), recopiée par la coordination sans modification de fond (l'agent n'avait pas le droit d'écrire).
 - **Antérieure aux décisions R-51** : sa proposition « préférences sur le poste, ni synchronisées ni sauvegardées » (points 11 et contrat 2) est **remplacée** par R-51 (« me suit partout » : préférences rattachées au compte, dans l'espace). Les questions de son §4 (points 1 à 3 et 6) ont été posées au propriétaire et tranchées par R-51.
+- **Calendrier remplacé** : « U intègre son lot Réunions avant L4 » (résumé point 8, §2) est devenu, après la revue du moment A (NOUVEAU-UA-2), « visé avant L4 ; K n'attend pas U pour L0 à L6 ; seul L7 attend les changements d'écran de U ».
 - Fiche issue de cette carte : `../U-ergonomie.md` ; revue indépendante du moment A : `revues/2026-10-05-moment-A-U.md`.
 
 > Rapport d'un agent de cartographie en lecture seule (tête `e88f533`), recopié par la coordination depuis son message
