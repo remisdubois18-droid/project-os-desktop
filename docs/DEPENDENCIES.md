@@ -45,10 +45,15 @@ Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du proj
 
 ## Candidats notés pour les vagues suivantes (non adoptés, à évaluer)
 
+Inventaire complet du 2026-10-05 (décision R-52) : `docs/chantiers/controle/analyse-2026-10-05-inventaire-bibliotheques.md`
+(licences vérifiées sur le registre npm ; reprises proposées, code maison à garder, licences à faire décider par le
+propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « high »), `expr-eval` (faille « critical »),
+`exceljs` (aucune publication depuis 2023-10-19).
+
 | Besoin | Candidats | Point d'attention |
 |---|---|---|
 | Documents DOCX (UC-23..28) | **Aucune dépendance adoptée** : utilitaire ZIP partagé + analyseur XML maîtrisé (chantier D) ; candidats écartés : docxtemplater (modules payants), `docx`, JSZip | Formats à arbitrer (A4) : autres formats par adaptateur `DocumentFormatAdapter` |
 | Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Licence incompatible avec une distribution fermée : ouvrir d'abord avec l'éditeur du poste |
 | Transcription locale (UC-31) | whisper.cpp (MIT) + modèles Whisper (MIT) | Taille des modèles, confidentialité (A6) |
-| Diagramme de Gantt avancé | frappe-gantt (MIT), dhtmlx-gantt (GPL/commercial) | Vue planning actuelle sans dépendance |
+| Diagramme de Gantt avancé | SVAR React Gantt (MIT ; édition PRO payante), frappe-gantt (MIT), dhtmlx-gantt (MIT depuis la 10.x, « Community Edition » ; édition PRO payante ; export par un service en ligne à ne pas utiliser) — inventaire du 2026-10-05 | Vue planning actuelle sans dépendance ; besoin à décider (U4) |
 | Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |
