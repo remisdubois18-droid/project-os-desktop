@@ -708,3 +708,9 @@
   `npm_config_cache` redirigés (2 760 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
   `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule ensuite : `ec39a26f` (seul
   `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
+- 2026-10-05T10:41Z : **LIV-20261005-1015-Q reçu** (information : nouveau chantier U, ergonomie, transfert CH-48 ; fichiers attribués à Q inchangés ; parcours e2e de Q modifiés seulement par autorisation bornée (moment B) ; essais exploratoires de la personnalisation à prévoir après intégration du lot U3). Assemblage `4b345144` fusionné.
+- 2026-10-05T10:57Z : avant poussée (10:42Z à 10:57Z, fiche seule) : `npm run typecheck` sans erreur ; `npm run verify` vert sur
+  `4b345144` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés (2 762 tests unitaires et d'intégration
+  réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
+  (CH-41). Tête contrôlée seule ensuite : `13ab78e6` (documentation seule en plus), fusionnée après ce commit, sans
+  nouveau `verify`.
