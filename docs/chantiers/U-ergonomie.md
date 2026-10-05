@@ -475,6 +475,20 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
 - Historique des réponses : aucune
 
+### U-14 — Aide › État de vérification : import du guide depuis `docs/guide/` (contrôle des frontières, coordination)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base aca002c — 2026-10-05T15:10Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle d'ajouter à `scripts/check-boundaries.mjs` une exception nominative permettant à `src/renderer/features/help/**` (U) d'importer `docs/guide/*.md?raw` (lecture du texte à la construction, REP-20261005-1230-U, U-9 (b)), ou préfère-t-elle une copie de `docs/guide/etats.md` dans `src/` produite par `scripts/build.mjs` ? »
+- Contexte : U-9 (b) retenue (import `?raw` à la construction, aucune méthode nouvelle). Le contrôle des frontières refuse un import hors de `src/` (« la couche renderer ne peut pas importer « .. » »). Le lecteur Markdown sans bibliothèque est prêt (`features/help/markdown.tsx`) ; l'écran d'Aide dit aujourd'hui que l'état de vérification n'est pas encore affiché (limite, jamais un faux état).
+- Options : (a) exception nominative dans `check-boundaries.mjs` ; (b) copie produite par `scripts/build.mjs` dans un fichier ignoré par git sous `src/renderer/features/help/` ; (c) autre.
+- Bloqué : affichage d'Aide › État de vérification.
+- Peut continuer : tout le reste de U3.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 ### 2026-10-05T10:43Z — LIV-20261005-LANCE-U reçu
@@ -607,6 +621,50 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   e2e : 100 réussis, 1 ignoré, en 6,1 min). Non vérifié sous Windows.
 - Reste à faire : **U3** (autorisé : contrat `ui.*`, résolveur, gestionnaires, menu, « Mon travail », Aide, tableaux de
   bord, garde de sortie ; déclaration `replication` après accord de K), puis U5, U4, U6, T.
+
+### 2026-10-05T15:10Z — U3 : personnalisation construite (menu, « Mon travail », tableaux de bord, Aide, Réunions)
+
+- Fait (fichiers de U ; conditions de REP-20261005-1415-U) :
+  - **contrat** `src/core/contracts/api/ui.ts` (huit méthodes, portée construite sur `METHOD_KEY_PATTERN`, MC71-UC-13) ;
+    **documents et résolveur** `src/core/ui/` (`layout.ts`, `templates.ts` : « Essentiel » et « Complet »,
+    `resolve.ts`, `dashboard.ts` : identifiants `view:<vue>#<rang>`, surcouche gardée, adaptée, signalée) ;
+  - **module** `src/backend/modules/ui/` : migration `ui.0001_preferences` (quatre tables dont
+    `ui_station_preferences`, MC71-UC-2 ; fait `installed_at`, aucune lecture de `projects`, MC71-UC-5), gestionnaires
+    (garde de poste par `sync.node` pour un appel direct seulement, jamais au rejeu, MC71-UC-1, UC-3, fonction
+    `writeTarget` essayée) ; **aucune déclaration `replication`** (accord écrit de K attendu, MC71-UC-4) : les
+    préférences ne sont donc pas encore synchronisées entre postes ;
+  - **menu rangé** (`shell/WorkspaceLayout.tsx`, `shell/menu/**`) : groupes du modèle, « Autres rubriques »,
+    masquage par défaut des rubriques refusées (capacité témoin ; `partial` affichée ; « Membres et rôles » jamais
+    masquée car elle porte « Choisir mon compte ») ; « Toutes les rubriques » (recherche, raison, « Ouvrir »,
+    « Remettre dans mon menu ») et « Aide » toujours en bas ; « Personnaliser le menu » (modèles, groupes, retrait,
+    écran d'arrivée, retour au modèle, publication d'un modèle d'équipe si le droit est acquis) ;
+  - **garde de sortie** `NavigationApi.setLeaveGuard` (MC71-UA-5), consultée à chaque changement d'écran et au
+    nouveau clic ; le Studio s'y branchera (coordination) ;
+  - **« Mon travail »** (`features/my-work/`), écran d'arrivée : retards et décisions par `computeCockpit`, réunions de
+    la semaine par `meetings.list`, propositions par `proposals.list`, par projet, droits lus une fois par projet sans
+    trace ; « Nouveau projet », état vide « Aucun projet pour l'instant », panneaux d'espace des extensions ; encarts
+    personnalisables ;
+  - **entrée « Réunions »** (`features/meetings/AllMeetingsPage.tsx`, lot U5 avancé) : réunions de tous les projets
+    actifs lisibles, périodes, recherche ; ouvre la réunion dans son projet ;
+  - **tableau de bord personnalisable** (`CockpitView.tsx`) : surcouche par méthode, bandeau à la mise à jour de
+    méthode, « Revenir à la méthode » ;
+  - **Aide** (`features/help/`) : « Pour commencer » ; « État de vérification » **non affiché** tant que l'import du
+    guide n'est pas permis par le contrôle des frontières (demande U-14).
+- **Choix réversible de U (R-42)** : modèle par défaut **« Complet » partout** tant que le propriétaire n'a pas choisi
+  (ADR-U1 §6.1) : toutes les rubriques restent dans le menu ; les e2e des autres chantiers ne changent pas.
+- **Limites** : en espace d'équipe, tant que K n'a pas inscrit les précisions d'accès de `ui.*` au catalogue, un compte
+  qui n'a pas toutes les capacités voit le modèle par défaut et ne peut pas enregistrer de disposition (aucun appel
+  refusé n'est fait, la raison est dite) ; préférences non synchronisées (pas de déclaration) ; mesure à 30 projets de
+  « Mon travail » non faite ; Windows non vérifié.
+- Essais : `tests/unit/ui-documents.test.ts`, `tests/integration/ui-preferences.test.ts`,
+  `tests/unit-web/ux-cles-reservees.test.ts`, `tests/e2e/ux-personnalisation.spec.ts` (nouveaux) ;
+  `ux-droits-sans-trace.spec.ts` (arrivée sur « Mon travail »).
+- Captures : `docs/ergonomie/2026-10-05-u3/`.
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 260 fichiers d'essais, 2800 essais réussis, 36 ignorés ;
+  e2e : 101 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
+- Reste à faire : accord de K et déclaration de réplication ; précisions d'accès `ui.*` (K) ; Aide › État de
+  vérification (U-14) ; questions au propriétaire (modèle par défaut, repli des panneaux) ; mesure à 30 projets ; U4,
+  U5 (Portefeuille, Documents, Méthodes), U6, T.
 
 ## Compte rendu
 

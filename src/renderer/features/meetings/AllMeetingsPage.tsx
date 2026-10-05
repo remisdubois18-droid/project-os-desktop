@@ -1,0 +1,155 @@
+/**
+ * Entrée « Réunions » du menu (chantier U, lots U3 et U5 ; R-50 Q8) : toutes les réunions des projets actifs que le
+ * compte peut lire, à venir et passées. Données : API existantes seulement (`projects.list`, puis `meetings.list` par
+ * projet, REP-20261005-1230-U, U-10 (c)), appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2) ;
+ * aucun calcul refait : date, état et compte rendu viennent du module des réunions. Un projet non lisible est compté,
+ * sans rien afficher de lui. Ouvrir une réunion mène à l'onglet « Réunions » de son projet, réunion choisie.
+ */
+import { useMemo, useState } from 'react';
+import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { ProjectSummary } from '../../../core/contracts/entities';
+import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { callIfAllowed } from '../../components/permissions';
+import { plural } from '../../components/text';
+import { useNavigation } from '../../shell/navigation';
+import { requestMeeting } from '../../shell/menu/meeting-request';
+
+type Period = 'week' | 'upcoming' | 'past' | 'all';
+
+const PERIODS: [Period, string][] = [
+  ['week', 'Cette semaine'],
+  ['upcoming', 'À venir'],
+  ['past', 'Passées'],
+  ['all', 'Toutes'],
+];
+
+const CATEGORY_LABELS = { todo: 'À venir', active: 'En cours', done: 'Tenue', cancelled: 'Annulée' } as const;
+
+interface Row {
+  project: ProjectSummary;
+  meeting: MeetingSummary;
+}
+
+/** Réunions de chaque projet actif lisible ; un refus ou une erreur sur un projet n'empêche pas les autres. */
+async function loadAll(): Promise<{ rows: Row[]; refused: number }> {
+  const projects = await call('projects.list', { status: ['active'] });
+  const results = await Promise.all(
+    projects.map(async (project) => {
+      try {
+        const meetings = await callIfAllowed('meetings.list', { projectId: project.id }, project.id);
+        return { project, meetings: meetings ?? [], refused: meetings === null };
+      } catch {
+        return { project, meetings: [] as MeetingSummary[], refused: true };
+      }
+    }),
+  );
+  return {
+    rows: results.flatMap((r) => r.meetings.map((meeting) => ({ project: r.project, meeting }))),
+    refused: results.filter((r) => r.refused).length,
+  };
+}
+
+export function AllMeetingsPage() {
+  const { navigate } = useNavigation();
+  const data = useQuery(loadAll, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item' || x.entityKind.startsWith('access_')));
+  const [period, setPeriod] = useState<Period>('week');
+  const [query, setQuery] = useState('');
+  const today = toIsoDate(new Date());
+  const weekEnd = addDays(today, 6);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('fr');
+    return (data.data?.rows ?? [])
+      .filter(({ meeting: m }) => {
+        if (period === 'week') return !!m.date && m.date >= today && m.date <= weekEnd;
+        if (period === 'upcoming') return !m.date || m.date >= today;
+        if (period === 'past') return !!m.date && m.date < today;
+        return true;
+      })
+      .filter(({ project, meeting: m }) => !q || `${m.item.ref} ${m.item.title} ${project.name}`.toLocaleLowerCase('fr').includes(q))
+      .sort((a, b) => {
+        const da = a.meeting.date ?? '9999-12-31';
+        const db = b.meeting.date ?? '9999-12-31';
+        if (da !== db) return period === 'past' ? (da < db ? 1 : -1) : da < db ? -1 : 1;
+        return a.project.name.localeCompare(b.project.name, 'fr');
+      });
+  }, [data.data, period, query, today, weekEnd]);
+
+  const open = (r: Row) => {
+    requestMeeting(r.project.id, r.meeting.item.id);
+    navigate({ kind: 'project', projectId: r.project.id, tab: 'tab:meetings' });
+  };
+
+  return (
+    <div className="page meetings-all">
+      <header className="page-header">
+        <div>
+          <h1>Réunions</h1>
+          <p className="muted">Les réunions de vos projets actifs. Pour planifier une réunion, ouvrez l’onglet « Réunions » de son projet.</p>
+        </div>
+      </header>
+      <div className="view-toolbar" role="group" aria-label="Période">
+        {PERIODS.map(([key, label]) => (
+          <button key={key} type="button" className={period === key ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'} aria-pressed={period === key} onClick={() => setPeriod(key)}>
+            {label}
+          </button>
+        ))}
+        <label className="sr-only" htmlFor="meetings-all-search">
+          Rechercher une réunion
+        </label>
+        <input id="meetings-all-search" type="search" placeholder="Rechercher par titre, référence ou projet" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {data.data && <span className="muted small">{plural(rows.length, 'réunion', 'réunions', 'Aucune réunion')}</span>}
+      </div>
+      <ErrorBanner error={data.error} />
+      {data.loading && !data.data && <Spinner />}
+      {data.data && data.data.refused > 0 && (
+        <p className="muted small" role="status">
+          {plural(data.data.refused, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} (droits ou erreur) : leurs réunions ne sont pas listées.
+        </p>
+      )}
+      {data.data && rows.length === 0 && (
+        <EmptyState title={period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
+          {data.data.rows.length === 0 ? 'Aucun de vos projets actifs n’a encore de réunion.' : 'Essayez une autre période ou une autre recherche.'}
+        </EmptyState>
+      )}
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="table meetings-all-table" data-testid="meetings-all">
+            <caption className="sr-only">Réunions de vos projets</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Réunion</th>
+                <th scope="col">Projet</th>
+                <th scope="col">État</th>
+                <th scope="col">Compte rendu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.meeting.item.id} data-item-ref={r.meeting.item.ref} data-project={r.project.name}>
+                  <td>{r.meeting.date ? formatDateFr(r.meeting.date) : 'Sans date'}</td>
+                  <td>
+                    <button type="button" className="link-button" onClick={() => open(r)}>
+                      <span className="ref">{r.meeting.item.ref}</span> {r.meeting.item.title}
+                    </button>
+                    <span className="muted small"> · {r.meeting.meetingTypeLabel}</span>
+                    {r.meeting.pendingProposals > 0 && (
+                      <span className="small"> · {plural(r.meeting.pendingProposals, 'proposition en attente', 'propositions en attente')}</span>
+                    )}
+                  </td>
+                  <td>{r.project.name}</td>
+                  <td>{r.meeting.category ? <Badge tone={r.meeting.category === 'done' ? 'success' : r.meeting.category === 'cancelled' ? 'warning' : 'neutral'}>{CATEGORY_LABELS[r.meeting.category]}</Badge> : '—'}</td>
+                  <td>{r.meeting.minutesVersion !== null ? `Publié (version ${r.meeting.minutesVersion})` : <span className="muted">Non publié</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
