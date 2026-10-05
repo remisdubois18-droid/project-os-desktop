@@ -176,6 +176,10 @@ const INTEGRATED: Record<string, string> = {
   'sync.0009_point_certificate': 'c20c3a56999ef4d8da9dfd8abb8d0973ee789241bc8a1258702fa89076b40e87',
   // Moment C MC38 (2026-10-03, K) : contenus partagés côté poste (dépôts, premières attentes des copies, derniers essais de la file).
   'sync.0010_shared_contents': '289a5ecaafad9b107b20bd4e62f9c0eee9564b4488f17d52ca81fc5e4dd69fc0',
+  // Moment C MC73 (2026-10-05, U, lot U3) : préférences d'interface par compte, modèles d'équipe, fait du module et
+  // préférences gardées sur le poste ; aucune lecture de table (empreinte « lectures » identique). Limites écrites au gel :
+  // `ui_meta` propre au poste (MC72-U-2) ; une colonne de compte refusée par K se corrigerait par `ui.0002`, jamais ici.
+  'ui.0001_preferences': '3c852880c04e4d0329a7145f46ca3648822d263e6e5669023234f20b2032f899',
 };
 
 /**
@@ -201,6 +205,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
   'recordings.0005_old_excerpts': '5001f06c8e264554edec6737ecbc10134243f03a90eaaadb8b6340b84b670abc',
   'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
+  // Moment C MC73 : la valeur du fait (`installed_at`, heure du poste) est un paramètre, invisible dans l'empreinte du SQL.
+  'ui.0001_preferences': '9e9ec9087fe437b70fa3cbbac536f55c2aa07b33b6155b7126609cc784b31893',
 };
 
 describe('migrations livrées figées', () => {

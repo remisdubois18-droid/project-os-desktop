@@ -79,6 +79,9 @@ export const ACTION_LABELS: Record<string, string> = {
   actions_extracted: 'Actions extraites',
   // Partage des transcriptions : écart avec le point appliqué au rejeu reçu (demande M-17, MC38-M-1).
   gap: 'Écart avec le point',
+  // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
+  'ui.template.published': 'Modèle d’équipe publié',
+  'ui.template.retired': 'Modèle d’équipe retiré',
 };
 
 /**
