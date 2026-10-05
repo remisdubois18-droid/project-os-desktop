@@ -17,6 +17,9 @@ import { useToast } from '../../components/toast';
 import { moduleSummary, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
+import { ATTENDANCE_LABELS } from '../../components/attendance';
+import { callIfAllowed, isAllowed } from '../../components/permissions';
+import { plural } from '../../components/text';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -114,6 +117,11 @@ export function ItemEditor({
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
     [item?.id, item?.rev],
   );
+  // Droit d'enregistrer, lu sans trace (MC69-U-4) : un compte qui peut changer le statut sans pouvoir modifier
+  // (préréglage « Valideur ») change le statut de la version enregistrée, sans tentative d'enregistrement refusée.
+  const canUpdate = useQuery(() => (target.mode === 'edit' ? isAllowed('items.update', projectId) : Promise.resolve(true)), [projectId, target.mode], (n) =>
+    n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data ?? false;
   const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
@@ -128,9 +136,13 @@ export function ItemEditor({
     );
   }
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
+  // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
+  const dirty = target.mode === 'edit' && (title !== null || values !== null || phase !== undefined);
+  const saveFirst = dirty && canUpdate;
+
+  /** Enregistre la saisie ; rend l'élément enregistré, ou `null` (erreur affichée). La fiche reste ouverte. */
+  const persist = async (): Promise<Item | null> => {
     setError(null);
     try {
       let saved: Item;
@@ -139,7 +151,7 @@ export function ItemEditor({
         saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phase !== undefined ? { phase } : {}) });
         toast.success(`Création enregistrée : ${saved.ref}`);
       } else {
-        if (!item) return;
+        if (!item) return null;
         const patch: Record<string, FieldValue> = {};
         for (const f of type.fields.filter((x) => !x.formula)) {
           const before = item.fields[f.key] ?? null;
@@ -151,19 +163,30 @@ export function ItemEditor({
       }
       setTitle(null);
       setValues(null);
+      setPhase(undefined);
       onSaved?.(saved);
-      onClose();
+      return saved;
     } catch (err) {
       const apiErr = toApiError(err);
       setError(apiErr);
       if (apiErr.code === 'CONFLICT') existing.reload();
+      return null;
+    }
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!currentTitle.trim()) return;
+    setBusy(true);
+    try {
+      if (await persist()) onClose();
     } finally {
       setBusy(false);
     }
   };
 
-  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false) => {
-    if (!item) return;
+  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false, base: Item | null = item) => {
+    if (!base) return;
     if ((opt.commentRequired || derogation) && withComment === undefined) {
       setPendingTransition({ option: opt, derogation });
       setComment('');
@@ -173,8 +196,8 @@ export function ItemEditor({
     setError(null);
     try {
       const r = await call('items.transition', {
-        id: item.id,
-        rev: item.rev,
+        id: base.id,
+        rev: base.rev,
         to: opt.to,
         ...(withComment && !derogation ? { comment: withComment } : {}),
         ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
@@ -188,13 +211,38 @@ export function ItemEditor({
     }
   };
 
+  /** Bouton de statut avec une saisie non enregistrée : enregistrer, relire les conditions, puis changer le statut. */
+  const saveThenTransition = async (opt: TransitionOption, derogation = false) => {
+    if (!currentTitle.trim()) return;
+    setBusy(true);
+    let saved: Item | null = null;
+    let fresh: TransitionOption | undefined;
+    try {
+      saved = await persist();
+      if (!saved) return;
+      fresh = (await call('items.availableTransitions', { id: saved.id })).find((o) => o.to === opt.to);
+      transitions.reload();
+    } catch (err) {
+      setError(toApiError(err));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (!fresh) return;
+    if (!fresh.allowed && !derogation) {
+      toast.error(`« ${opt.label} » reste impossible`, fresh.reasons);
+      return;
+    }
+    await doTransition(fresh, undefined, derogation, saved);
+  };
+
   const remove = async () => {
     if (!item) return;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
     const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
-    const warning = incoming > 0 ? `\n\nAttention : ${incoming} élément(s) en dépendent ; la dépendance sera signalée en conflit.` : '';
+    const warning = incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '';
     if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? L’élément restera visible dans l’historique.${warning}`)) return;
     try {
       await call('items.delete', { id: item.id, rev: item.rev });
@@ -287,13 +335,28 @@ export function ItemEditor({
               <section>
                 <h3>Statut</h3>
                 <StateBadge workflow={workflow} state={item.state} />
+                {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
+                  <p className="muted small" data-testid="transition-dirty-hint">
+                    {canUpdate
+                      ? 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.'
+                      : 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.'}
+                  </p>
+                )}
                 {!item.deletedAt && (
                   <div className="transitions">
                     {transitions.data?.map((t) => (
                       <div key={t.to} className="transition">
-                        <Button size="sm" disabled={busy || !t.allowed} onClick={() => void doTransition(t)} aria-describedby={t.allowed ? undefined : `why-${t.to}`}>
+                        <Button
+                          size="sm"
+                          disabled={busy || (!t.allowed && !saveFirst)}
+                          onClick={() => void (saveFirst ? saveThenTransition(t) : doTransition(t))}
+                          aria-describedby={t.allowed ? undefined : `why-${t.to}`}
+                        >
                           {t.label}
                         </Button>
+                        {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur la version enregistrée (R2,
+                            MC69-U-4) : elles restent affichées, avec cette mention, et sont relues après l'enregistrement. */}
+                        {!t.allowed && dirty && <p className="small muted reasons-note">Selon la version enregistrée :</p>}
                         {!t.allowed && (
                           <ul id={`why-${t.to}`} className="reasons">
                             {t.reasons.map((r, i) => (
@@ -302,7 +365,7 @@ export function ItemEditor({
                           </ul>
                         )}
                         {!t.allowed && t.derogable && (
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void doTransition(t, undefined, true)}>
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
                             Déroger…
                           </Button>
                         )}
@@ -339,6 +402,7 @@ export function ItemEditor({
                 )}
               </section>
             )}
+            {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             <section>
               <h3>Provenance</h3>
               <p className="small">
@@ -403,5 +467,35 @@ export function ItemEditor({
         )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * R3 (chantier U, constat 11 de l'audit) : participants saisis dans l'onglet « Tenue », **affichés** dans la fiche de la
+ * réunion, sans écrire le champ « Participants » de la méthode (une seule source : la tenue). Lecture par
+ * `meetings.get` ; rien n'est affiché si la réunion n'a pas de tenue ou si la lecture est refusée.
+ */
+function HeldParticipants({ meetingId, projectId }: { meetingId: string; projectId: string }) {
+  // Appel seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  const detail = useQuery(
+    () => callIfAllowed('meetings.get', { meetingId }, projectId),
+    [meetingId, projectId],
+    (n) => n.some((x) => x.entityId === meetingId || x.entityKind.startsWith('meeting')),
+  );
+  const participants = detail.data?.participants ?? [];
+  if (participants.length === 0) return null;
+  return (
+    <section data-testid="held-participants">
+      <h3>Participants de la tenue</h3>
+      <ul className="small plain-list">
+        {participants.map((p) => (
+          <li key={p.id}>
+            {p.name}
+            {p.role ? ` (${p.role})` : ''} — {ATTENDANCE_LABELS[p.attendance]}
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">Saisis dans l’onglet « Tenue » de la réunion. Le champ « Participants » de la fiche n’est pas modifié.</p>
+    </section>
   );
 }

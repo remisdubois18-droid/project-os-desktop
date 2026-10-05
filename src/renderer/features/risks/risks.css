@@ -12,11 +12,11 @@
 .risks-cell { min-height: 64px; }
 .risks-cell-colored { background: color-mix(in srgb, var(--risks-level-color) 14%, white); border-left: 4px solid var(--risks-level-color); }
 .risks-cell-filled .risks-cell-count { font-weight: 700; }
-.risks-cell-head { font-size: 0.8rem; color: var(--text-2); }
+.risks-cell-head { font-size: 0.86rem; color: var(--text-2); }
 .risks-cell-level { font-weight: 600; }
 .risks-cell-count { font-size: 0.95rem; margin: 2px 0; }
 .risks-cell-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.risks-cell-refs .link-button { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
+.risks-cell-refs .link-button { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.86rem; }
 .risks-under-matrix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .risks-inline-list { list-style: none; display: inline-flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 0 8px; padding: 0; }
 .risks-level { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }

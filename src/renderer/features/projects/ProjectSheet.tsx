@@ -66,7 +66,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
         )}
       />
       <p className="muted small">
-        Méthode {method.name} v{project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
+        Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
       </p>
       {!readOnly && (
         <Button variant="primary" type="submit">
