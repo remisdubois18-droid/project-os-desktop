@@ -33,16 +33,26 @@ $noms = @(
   @{ Nom = $DomaineDns; Marque = '<DOMAINE_ANONYMISE>' },
   @{ Nom = $Domaine; Marque = '<DOMAINE_ANONYMISE>' }
 ) | Where-Object { $_.Nom -and $_.Nom.Length -ge 2 } | Sort-Object { $_.Nom.Length } -Descending
+# Motif d'un nom : un nom de moins de 4 caractères n'est cherché qu'en mot entier, pour ne pas abîmer le texte (revue
+# MC79-CO-4) ; un nom plus long l'est partout.
+function Motif([string]$nom) {
+  $echappe = [regex]::Escape($nom)
+  if ($nom.Length -lt 4) { return '(?<![A-Za-z0-9])' + $echappe + '(?![A-Za-z0-9])' }
+  return $echappe
+}
 foreach ($n in $noms) {
-  $texte = [regex]::Replace($texte, [regex]::Escape($n.Nom), $n.Marque, $ignorer)
+  $texte = [regex]::Replace($texte, (Motif $n.Nom), $n.Marque, $ignorer)
 }
 Set-Content -LiteralPath $Copie -Value $texte -Encoding UTF8 -NoNewline
-if ($Compte -and (Select-String -LiteralPath $Copie -SimpleMatch -Pattern $Compte -Quiet)) {
+# Contrôle sur le texte sans les marques : un nom contenu dans une marque (« DOMAINE », « IN ») ne bloque pas la
+# publication à tort (revue MC79-CO-3).
+$controle = [regex]::Replace($texte, '<(COMPTE|POSTE|DOMAINE)_ANONYMISE>', ' ')
+if ($Compte -and [regex]::IsMatch($controle, (Motif $Compte), $ignorer)) {
   Write-Host "Nom du compte encore présent dans $Copie : rapport non publiable."
   exit 2
 }
 foreach ($n in $noms) {
-  if (Select-String -LiteralPath $Copie -SimpleMatch -Pattern $n.Nom -Quiet) {
+  if ([regex]::IsMatch($controle, (Motif $n.Nom), $ignorer)) {
     Write-Host "Nom du poste ou du domaine encore présent dans $Copie : rapport non publiable."
     exit 2
   }

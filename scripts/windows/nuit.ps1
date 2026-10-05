@@ -25,7 +25,7 @@ $anonyme = Join-Path $env:TEMP 'pos-verification-anonyme.txt'
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt $anonyme
 $masque = ($LASTEXITCODE -eq 0)
 if (-not $masque) {
-  Set-Content -Path $anonyme -Encoding UTF8 -Value "Recette Windows nocturne $date sur $commit : rapport gardé sur le poste (absent, ou masquage du nom du compte en échec). Rien d'autre n'est publié."
+  Set-Content -Path $anonyme -Encoding UTF8 -Value "Recette Windows nocturne $date sur $commit : rapport gardé sur le poste (absent, ou masquage du nom du compte, du poste ou du domaine en échec). Rien d'autre n'est publié."
 }
 $dossier = Join-Path $env:TEMP 'pos-rapports'
 if (Test-Path $dossier) { Remove-Item -Recurse -Force $dossier }

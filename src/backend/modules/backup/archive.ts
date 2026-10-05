@@ -103,10 +103,13 @@ function quickCheck(db: Db): void {
 const errMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const errCode = (e: unknown) => (e as NodeJS.ErrnoException | undefined)?.code;
 
-/** Refus du système rendus par SQLite (instantané `VACUUM INTO`, base de la copie), expliqués (revue MC78-CO-2). */
+/**
+ * Refus du système rendus par SQLite (instantané `VACUUM INTO`, base de la copie), expliqués (revue MC78-CO-2). Pas
+ * `SQLITE_READONLY` : ici, les connexions en lecture seule sont celles du logiciel, une écriture refusée serait un défaut
+ * (revue MC79-CO-1).
+ */
 const SQLITE_REASONS: Readonly<Record<string, string>> = {
   SQLITE_CANTOPEN: 'Fichier impossible à créer ou à ouvrir à cet emplacement (chemin trop long, droits insuffisants ou support retiré ?).',
-  SQLITE_READONLY: 'Fichier ou support en lecture seule.',
   SQLITE_FULL: fsErrorMessage('ENOSPC') ?? '',
   SQLITE_IOERR: fsErrorMessage('EIO') ?? '',
 };
@@ -117,7 +120,8 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
   const known = fsErrorMessage(errCode(e));
   if (known) return new PosError('VALIDATION', `${action} : ${known}`, { ...details, code: errCode(e), message: errMessage(e) });
   const sqlite = sqliteSystemCode(e);
-  if (sqlite) return new PosError('VALIDATION', `${action} : ${SQLITE_REASONS[sqlite]}`, { ...details, code: sqlite, message: errMessage(e) });
+  const reason = sqlite ? SQLITE_REASONS[sqlite] : undefined;
+  if (sqlite && reason) return new PosError('VALIDATION', `${action} : ${reason}`, { ...details, code: sqlite, message: errMessage(e) });
   return new PosError('INTERNAL', `${action} : ${errMessage(e)}`, details);
 }
 

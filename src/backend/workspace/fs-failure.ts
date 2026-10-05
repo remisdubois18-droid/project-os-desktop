@@ -19,6 +19,7 @@ export const LONG_WORKSPACE_PATH = 200;
  * `SQLITE_NOTADB`) n'en fait pas partie.
  */
 const SQLITE_SYSTEM: Readonly<Record<number, string>> = { 8: 'SQLITE_READONLY', 10: 'SQLITE_IOERR', 13: 'SQLITE_FULL', 14: 'SQLITE_CANTOPEN' };
+const SQLITE_IOERR_NOMEM = 3082;
 
 /** Code du système (`ENAMETOOLONG`…), y compris celui porté par une `SystemError` de Node (`ERR_FS_EISDIR` → `EISDIR`). */
 function systemCode(e: unknown): string | null {
@@ -41,7 +42,34 @@ function componentTooLong(directory: string): boolean {
 export function sqliteSystemCode(e: unknown): string | null {
   const x = e as { code?: unknown; errcode?: unknown } | null;
   if (x?.code !== 'ERR_SQLITE_ERROR' || typeof x.errcode !== 'number') return null;
+  // Manque de mémoire (SQLITE_IOERR_NOMEM) : pas une faute du support (revue MC79-CO-7).
+  if (x.errcode === SQLITE_IOERR_NOMEM) return null;
   return SQLITE_SYSTEM[x.errcode & 0xff] ?? null;
+}
+
+/** Cause système d'un échec : code retenu, code d'origine et phrase d'explication ; `null` pour une autre erreur. */
+export interface SystemFailure {
+  code: string;
+  reported: string;
+  reason: string;
+}
+
+/**
+ * Explication d'un échec du système sur le dossier d'un espace, sans préfixe (réutilisée par la sauvegarde préalable à
+ * une mise à jour, revue MC79-CO-9). `withLength` : citer la longueur d'un chemin long dans la phrase.
+ */
+export function systemFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert', withLength = true): SystemFailure | null {
+  if (PosError.is(e)) return null;
+  const reported = systemCode(e) ?? sqliteSystemCode(e);
+  if (!reported) return null;
+  // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
+  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
+  const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
+  const long =
+    withLength && directory.length > LONG_WORKSPACE_PATH
+      ? ` Le chemin du dossier est long (${directory.length} caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court.`
+      : '';
+  return { code, reported, reason: reason(code, verb, long).trim() };
 }
 
 /**
@@ -49,24 +77,14 @@ export function sqliteSystemCode(e: unknown): string | null {
  * « ouvert ». Le chemin et la cause d'origine restent dans les détails (journal, aide au diagnostic).
  */
 export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert'): unknown {
-  if (PosError.is(e)) return e;
-  const reported = systemCode(e) ?? sqliteSystemCode(e);
-  if (!reported) return e;
-  // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
-  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
-  const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
-  const length = directory.length;
-  const cause = e instanceof Error ? e.message : String(e);
-  const long =
-    length > LONG_WORKSPACE_PATH
-      ? ` Le chemin du dossier est long (${length} caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court.`
-      : '';
-  return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier.${reason(code, verb, long)}`, {
+  const failure = systemFailure(e, directory, verb);
+  if (!failure) return e;
+  return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier. ${failure.reason}`, {
     directory,
-    length,
-    code,
-    ...(code !== reported ? { systemCode: reported } : {}),
-    message: cause,
+    length: directory.length,
+    code: failure.code,
+    ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}),
+    message: e instanceof Error ? e.message : String(e),
   });
 }
 
