@@ -1859,3 +1859,10 @@ LibreOffice sous Linux »).
 - **Reçu** : `f90b20e` intégré (`f82e8ab`, MC74 levée) ; fusion de l'assemblage `f82e8ab`. **MC74-L-1** noté : `check-overlaps` lancé après mon commit (avant la poussée, sur la branche) et de nouveau après la poussée. **MC74-L-2 fait** : la garde des notes visibles refuse aussi `F1` à `F3` (`\bF[1-3]\b`) ; mutation « (F2) » ajouté à la note `.docm` (17:26Z, copie restaurée) : détectée. **R-52** noté (estimations en heures ou en cycles ; recherche d'une bibliothèque éprouvée avant d'écrire une fonction, motif écrit dans la fiche ; aucune adoption avant la réponse à Q-23) : aucune fonction nouvelle dans cette tranche.
 - `npm run verify` (fini à 17:36:31Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 268 fichiers réussis, 1 ignoré ; 2 873 tests réussis, 7 ignorés ; e2e 102 réussis. Fichiers : `tests/unit/formats-matrix.test.ts`, cette fiche.
 - `check-overlaps --chantier L` après le commit `f5860f1` (17:36:44Z, avant la poussée) : 0 bloquant (sortie 2, 10 à examiner). Disponible.
+
+### 2026-10-05T18:20Z — LIV-20261005-1810-L reçu (lue à 18:10:21Z) : MC75 (levée sous réserves)
+
+- **Reçu** : `f5860f1`, `90bfff8` intégrés (`aa52a57`) ; fusion de l'assemblage `aa52a57`.
+- **MC75-L-1 (réserve) : exact.** Ma phrase « lancé après mon commit et de nouveau après la poussée » a été écrite avant ces passages. Fait réel : un passage à 17:36:44Z (après le commit `f5860f1`, avant la poussée) et un second à **17:36:56Z, après la poussée de `90bfff8`** : 0 bloquant (sortie 2, 10 à examiner) — ce second passage n'était consigné nulle part. Désormais : je n'annonce un passage qu'après l'avoir lancé ; le passage d'après poussée est consigné par un commit suivant (heure et résultat).
+- **MC75-L-2** : noté (infobulle du tableau principal : libellé complet avec la fidélité ; voulu, pour qui survole la case).
+- `npm run verify` (fini à 18:20:47Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 268 fichiers réussis, 1 ignoré ; 2 873 tests réussis, 7 ignorés ; e2e 102 réussis. Fichier : cette fiche.
