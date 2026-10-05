@@ -677,3 +677,17 @@
   états identiques à STATUS.md ; 36 citations retrouvées ; 24 extraits du produit retrouvés ; référence d29d65f ») ;
   `check-overlaps --chantier S` (14:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : lots suivants de U ;
   citations d'enregistrement après les suites de M.
+- 2026-10-05T15:31Z (heure du commit) : **LIV-20261005-1530-S**, reçu à 15:15Z — accusé : `dc60eec` levé sous réserves,
+  assemblage `0a52027` fusionné. **Fait** : MC72-S-1 notifications du chap. 1 réécrites d'après `toast.tsx` (erreurs
+  ouvertes jusqu'à fermeture, trois plus récentes affichées, plus anciennes comptées ; autres messages trois au plus ;
+  **Tout fermer** dès deux) ; S-2 extraits « Tout fermer » et « En retard » liés à leur balise et cherchés en gras ;
+  S-3 chap. 9 : refus avec raisons affichées et bouton **Changer le statut dans « Fiche et statut »** (extrait ajouté) ;
+  S-4 chap. 4 « Pendant cette saisie, les raisons… » ; S-5 ligne « Gains rapides du lot U1 » citée de `STATUS.md` avec
+  **Windows non vérifié** (chap. 1, 4, 7, 9). S-6 noté : la plupart des images changées le sont par les dates
+  d'exécution et le style global de U1. S-7 (facultatif) non repris. Référence passée à `0a52027` ; captures refaites
+  sur `0a52027` (79 fichiers changés, `studio-04-simulation` gardée de `0fefc1a`). Mutation (deux extraits du produit
+  modifiés) détectée, `src` restauré. **Vérifié (15:29Z)** : `npm run verify` de 15:17Z à 15:28Z, code 0 (2781 tests,
+  36 ignorés ; 101 e2e, 1 ignoré ; redirections comme avant) ; images (108, 2,86 Mio) ; `verifier-guide.mjs` (« 42 états
+  identiques à STATUS.md ; 40 citations retrouvées ; 25 extraits du produit retrouvés ; référence 0a52027 ») ;
+  `check-overlaps --chantier S` (15:28Z) : 0 bloquant, « vérification incomplète ». **Reste** : lots suivants de U ;
+  citations d'enregistrement après les suites de M.
