@@ -338,6 +338,11 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await nav(page, 'Mise en place de l’équipe');
   await page.getByRole('tab', { name: 'Rejoindre une équipe' }).click();
   const join_ = page.getByRole('region', { name: 'Rejoindre une équipe' });
+  // Affichage de la section : aucun focus posé d'office (MC73-P-1) ; il reste sur l'onglet choisi, une fois les effets passés.
+  await expect(join_.getByLabel('Adresse du point à rejoindre')).toBeVisible();
+  await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))');
+  await expect(join_.getByLabel('Adresse du point à rejoindre')).not.toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Rejoindre une équipe' })).toBeFocused();
   await join_.getByLabel('Adresse du point à rejoindre').fill(`http://127.0.0.1:${port}`);
   await join_.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
   await join_.getByLabel('Jeton de votre compte').fill('court');
