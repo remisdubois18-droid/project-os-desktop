@@ -114,7 +114,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     >
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
-        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement. La disposition de l’espace individuel n’y est pas reprise.</p>
       )}
       <section aria-labelledby="menu-templates-h">
         <h3 id="menu-templates-h">Partir d’un modèle</h3>
@@ -199,6 +199,12 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
         <section aria-labelledby="menu-team-h">
           <h3 id="menu-team-h">Proposer ce menu à l’équipe</h3>
           <p className="muted small">Le modèle d’équipe est proposé à chacun, jamais imposé : chacun l’adopte puis le modifie.</p>
+          {/* Limites écrites (MC73-UA-6, UA-9) : pas encore de synchronisation des modèles ; espace individuel. */}
+          <p className="muted small" data-testid="menu-team-limit">
+            {prefs.team
+              ? 'Pour l’instant, il n’est proposé que sur ce poste : les modèles d’équipe ne sont pas encore synchronisés entre les postes.'
+              : 'Cet espace est individuel : le modèle est gardé dans l’espace et sera proposé si l’espace passe en équipe, sur ce poste.'}
+          </p>
           <FormField label="Nom du modèle d’équipe" htmlFor="menu-team-name">
             <input id="menu-team-name" value={teamName} maxLength={80} onChange={(e) => setTeamName(e.target.value)} />
           </FormField>

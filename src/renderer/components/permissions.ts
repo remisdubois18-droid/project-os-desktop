@@ -36,3 +36,23 @@ export async function callIfAllowed<M extends ApiMethod>(method: M, params: ApiP
   if (!(await isAllowed(method, projectId))) return null;
   return (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
 }
+
+/**
+ * Lecteur des droits du compte courant pour une même liste de méthodes, projet par projet (MC73-UB-7) : une lecture
+ * de l'espace d'abord ; une méthode accordée pour l'espace entier (rôle de portée espace, sans condition) l'est dans
+ * chaque projet, sans autre appel. `access.myPermissions` n'est relu par projet que si une méthode de la liste reste
+ * à établir. Hors équipe : tout permis, aucun appel. Mêmes limites que `permissionFor` (`partial` traité comme refus).
+ * Réservé aux méthodes dont la portée est le projet (pas `anyScope`).
+ */
+export async function projectRightsReader(methods: readonly string[]): Promise<(projectId: string) => Promise<(method: string) => boolean>> {
+  const status = await call('access.status');
+  if (!status.team) return async () => () => true;
+  const granted = (mine: ApiResult<'access.myPermissions'>) =>
+    new Set(mine.capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
+  const workspace = granted(await call('access.myPermissions', {}));
+  if (methods.every((m) => workspace.has(m))) return async () => (m) => workspace.has(m);
+  return async (projectId) => {
+    const own = granted(await call('access.myPermissions', { projectId }));
+    return (m) => workspace.has(m) || own.has(m);
+  };
+}

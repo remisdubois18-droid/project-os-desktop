@@ -32,7 +32,8 @@ export const uiParams = {
   'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('essentiel'), z.literal('complet'), z.literal('local'), teamTemplateRef]) }),
   /** Modèles proposés : fournis et d'équipe non retirés ; fait servant au modèle par défaut. */
   'ui.listTemplates': noParams,
-  /** Disposition gardée sur ce poste seulement (poste synchronisé avec un autre compte, ADR-U1 §4.3) ; jamais envoyée. */
+  /** Disposition gardée sur ce poste seulement (poste synchronisé avec un autre compte, ADR-U1 §4.3) : table propre au
+   * poste, jamais envoyée, vidée à `sync.join` ; refusée quand ce poste enregistre dans l'espace. */
   'ui.setStationPreferences': z.strictObject({ scope: uiScopeSchema, data: UiDocumentSchema }),
   /** Publie ou met à jour un modèle d'équipe (capacité d'administration, ADR-U1 §6.2). */
   'ui.publishTeamTemplate': z.strictObject({ id: idSchema.optional(), rev: revSchema.optional(), name: uiLabel, data: UiTemplateDataSchema }),
