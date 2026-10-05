@@ -196,8 +196,8 @@ describe('calcul de la matrice (formats:matrice)', () => {
 
 describe('matrice commitée et corpus reproductible (formats:matrice)', () => {
   it('textes visibles de l’écran sans identifiant technique (demande U-4, MC73-L-3) : noms et notes ; précisions techniques à part', () => {
-    // Codes de lot, d'écart, de décision ou de revue (« FMT-4 », « EC-31 », « R-44 », « MC73-L-2 »), chantier, chemin du dépôt.
-    const technical = /\b[A-Z]{1,4}\d*-\d|chantier [A-Z]\b|`|docs\//u;
+    // Codes de lot, d'écart, de décision ou de revue (« FMT-4 », « EC-31 », « R-44 », « MC73-L-2 »), niveau de fidélité (« F1 » à « F3 », MC74-L-2), chantier, chemin du dépôt.
+    const technical = /\b[A-Z]{1,4}\d*-\d|\bF[1-3]\b|chantier [A-Z]\b|`|docs\//u;
     for (const f of FORMAT_INVENTORY) {
       expect(f.label, f.key).not.toMatch(technical);
       if (f.note) expect(f.note, f.key).not.toMatch(technical);
