@@ -23,8 +23,9 @@ import { recordingsParams, type RecordingsApi } from './recordings';
 import { packsParams, type PacksApi } from './packs';
 import { hostingParams, type HostingApi } from './hosting';
 import { recordingSharesParams, type RecordingSharesApi } from './recordingShares';
+import { uiParams, type UiApi } from './ui';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -54,10 +55,11 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   hosting: hostingParams,
   // Squelette du lot de contrat K-14 (coordination, 2026-10-02), puis chantier M ; gestionnaires : module `recordings`.
   recordingShares: recordingSharesParams,
+  ui: uiParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi };

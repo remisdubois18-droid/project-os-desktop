@@ -42,10 +42,13 @@ function vivant(pid: number): boolean {
 test('démarrage manqué après le lancement d’Electron : erreur propagée, processus de l’application arrêtés', async () => {
   test.skip(process.platform !== 'linux', 'relevé des processus par /proc');
   const s = sandbox();
+  // Descendants déjà présents avant le lancement (par exemple le service esbuild laissé par `startPoint` d'un essai
+  // précédent du même processus de test) : ils ne sont pas de cette application et sont écartés du relevé.
+  const deja = new Set(descendants(process.pid));
   const origine = chromium.connectOverCDP;
   let releves: number[] = [];
   chromium.connectOverCDP = (async () => {
-    releves = descendants(process.pid);
+    releves = descendants(process.pid).filter((pid) => !deja.has(pid));
     throw new Error('échec simulé de connectOverCDP');
   }) as typeof chromium.connectOverCDP;
   try {

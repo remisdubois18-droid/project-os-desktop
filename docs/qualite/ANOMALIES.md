@@ -88,6 +88,14 @@ inexact).
 - **Preuve** : `tests/qualite/parcours3-reunion-assistee.spec.ts`, tests « QA-04 … » et « témoin QA-04 … ».
 - **Responsable selon le registre** : `UC41.assistants-ia` → M.
 - **Gravité** : mineure (l'action est créée et visible dans toutes les vues ; seul le lien à la réunion manque).
+- **Clôture (2026-10-05, assemblage `f76fbd98`, correction de M `cae13ed`, « Chantier M : QA-04, réunion source dans
+  l'onglet « Assistants » (sourceItemId), e2e », du 2026-09-30)** : l'onglet « Assistants » offre « Réunion source
+  (facultatif) » et transmet `sourceItemId`. Le test de Q, marqué jusqu'ici en échec attendu, ne choisissait jamais la
+  réunion à l'écran (constat de la coordination, LIV-20261005-0700-Q ; Q n'avait pas repris la correction de M à ses
+  intégrations suivantes, constat de Q) : il la choisit désormais (« R-1 — Comité du lundi », les notes remplissent le
+  texte envoyé), et R-1 montre l'action validée parmi les éléments qu'elle a produits. Test « QA-04 garde parcours 3 … »
+  réussi 3 fois sur 3 sous Linux ; la même garde sans choix de la réunion source échoue (« toContainText »), ce qui
+  confirme qu'elle exerce bien le choix fait à l'écran. Marque d'échec attendu retirée ; garde de non-régression.
 
 ## QA-05 — Fichier UTF-16 refusé, mais l'écran affiche l'encodage détecté et des lignes de la lecture refusée (UC-06)
 
