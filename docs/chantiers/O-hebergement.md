@@ -468,6 +468,10 @@ Format du protocole `docs/coordination/README.md`.
   `hosting.spec.ts` ; e2e : titre exact, badge visible, détail absent de l'écran. Commande et journal : `node
   scripts/build.mjs && node scripts/run-e2e.mjs tests/e2e/hosting.spec.ts` (15:17:44Z, environnement redirigé) →
   « ✓ point sur ce poste : création, jeton affiché une seule fois, … (26.5s) », 1 passed ; `npx tsc --noEmit` vert.
+  Vérifié à 15:32Z (`date -u`) sur `0a52027` + O (`c8b21a3`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (260 fichiers réussis, 1 ignoré ; 2 781 réussis, 36 ignorés ; e2e 101 réussis) ;
+  `check-overlaps --chantier O` (branche de U comprise) : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement
+  trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
