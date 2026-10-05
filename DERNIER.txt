@@ -1,12 +1,6 @@
-Recette Windows 2026-10-05
-Révision 755e5bf3e2058c116f634cc6a5e236ed10998d15 — version 0.8.0 — N07=17
-Phase 0 : OK=4, ÉCART=1, BLOQUÉ=0, HUMAIN=1, NON FAIT=0
-Phase 1 : OK=8, ÉCART=1, BLOQUÉ=0, HUMAIN=0, NON FAIT=0
-Phase 2 : OK=3, ÉCART=2, BLOQUÉ=0, HUMAIN=0, NON FAIT=0
-Phase 3 : OK=98, ÉCART=2, BLOQUÉ=8, HUMAIN=18, NON FAIT=3
-Phase 4 : OK=7, ÉCART=1, BLOQUÉ=0, HUMAIN=2, NON FAIT=3
-Total : OK=120, ÉCART=7, BLOQUÉ=8, HUMAIN=21, NON FAIT=6
-Tests unitaires : 2 667 réussis, 9 échoués, 69 ignorés ; e2e : 97 réussis, 1 ignoré sur sources, paquet et application installée.
-Qualité : 35 réussites ordinaires, 1 défaut QA04 attendu, 1 ignoré ; seuil portefeuille dépassé ; CSVjournal codes internes.
-Nuit : BLOQUÉ — nom du compte dans le rapport de nuit.
-Rapport : rapports/2026-10-05-755e5bf3-recette-agent.md
+Reprise Windows 2026-10-05, révision eef4ffcf7403ee294eb2a1f2214b54d1a3cc7fcb
+Unitaires : 2769 réussis, 1 échec, 69 ignorés. E2E sources/paquet/installée : 102 réussis, 1 ignoré chacun. Qualité : 36 réussis, 1 ignoré.
+Écarts : erreur interne ouverture 238 caractères ; attente ENAMETOOLONG/ENOENT ; préfixes différents RW2-K-4.
+Contrôles visuels et micro : HUMAIN — non fait sans réponse propriétaire.
+Rapport : rapports/2026-10-05-eef4ffcf-reprise.md
+{"Corrections du 2026-10-05 revérifiées":{"OK":8,"ÉCART":2,"BLOQUÉ":0,"HUMAIN":0,"NON FAIT":0},"Partie 1 — Vérifications automatiques":{"OK":10,"ÉCART":2,"BLOQUÉ":0,"HUMAIN":0,"NON FAIT":0},"Partie 1 — W2, messages exacts et traces laissées":{"OK":6,"ÉCART":1,"BLOQUÉ":0,"HUMAIN":0,"NON FAIT":0},"Partie 2 — B1 à B12, C1 à C5, F1 à F11":{"OK":16,"ÉCART":0,"BLOQUÉ":0,"HUMAIN":12,"NON FAIT":0},"Partie 2 — Contrôles réservés au propriétaire":{"OK":0,"ÉCART":0,"BLOQUÉ":0,"HUMAIN":5,"NON FAIT":4},"Recette de nuit":{"OK":0,"ÉCART":0,"BLOQUÉ":0,"HUMAIN":0,"NON FAIT":2}}

@@ -1,0 +1,199 @@
+
+Running 37 tests using 1 worker
+
+node : (node:15624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+Au caractère C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\continuer-ve
+rification.ps1:18 : 19
++ ... 'qualite' { node scripts/run-e2e.mjs --config tests/qualite/playwrigh ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:15624) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\qualite\arret-processus.spec.ts:33:5 › A : enfant vivant arrêté puis attendu (48ms)
+  ok  2 tests\qualite\arret-processus.spec.ts:42:5 › B : enfant déjà sorti : retour immédiat (111ms)
+  ok  3 tests\qualite\arret-processus.spec.ts:53:5 › C : enfant qui ignore SIGTERM : arrêté par le SIGKILL de secours (44ms)
+  ok  4 tests\qualite\arret-processus.spec.ts:67:5 › D : enfant déjà terminé par un signal : retour immédiat (46ms)
+  ok  5 tests\qualite\arret-processus.spec.ts:91:5 › E : point qui ne démarre pas : startPoint rejette après avoir arrêté son processus (30.2s)
+  -   6 tests\qualite\demarrage-manque.spec.ts:42:5 › démarrage manqué après le lancement d’Electron : erreur propagée, processus de l’application arrêtés
+balayage-droits : {"refusée":284,"non sondé (…)":11}
+  ok  7 tests\qualite\droits-balayage.spec.ts:74:5 › compte sans attribution : toute capacité non « toujours permise » est refusée avant exécution (6.1s)
+balayage-droits-meles : {"refusée":206,"EXÉCUTÉE":47,"autre (…)":31,"non sondé (…)":11}
+  écriture exécutée — documents.syncExternal — {"projectId":"01a10d50-0555-71f5-a22c-efc89eb1b532"}
+  écriture exécutée — finance.setCapacity — {"projectId":"01a10d50-0555-71f5-a22c-efc89eb1b532","resource":"x","capacity":1}
+  ok  8 tests\qualite\droits-balayage.spec.ts:101:5 › responsable d’Alpha seulement : paramètres mêlant Alpha et un objet de Beta (34.6s)
+Bouton « + Action » proposé à un observateur : true
+Titre modifiable par un observateur dans la fiche : false
+  ok  9 tests\qualite\droits-interface.spec.ts:9:5 › observateur : actions d’écriture proposées ou non, refus expliqué, rien d’écrit (1.8s)
+Synchronisation A (écran) : 1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).
+Synchronisation B (écran) : 0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).
+Concurrence : {
+ "c1": {
+  "ok": true,
+  "message": "1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).",
+  "sent": 1,
+  "refused": 0,
+  "received": 0,
+  "receivedFailed": 0,
+  "waiting": 0,
+  "lastSeq": 3
+ },
+ "c2": {
+  "ok": true,
+  "message": "0 opération(s) envoyée(s), 1 refusée(s) par le point, 1 reçue(s) et appliquée(s).",
+  "sent": 0,
+  "refused": 1,
+  "received": 1,
+  "receivedFailed": 0,
+  "waiting": 0,
+  "lastSeq": 3
+ },
+ "c3": {
+  "ok": true,
+  "message": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).",
+  "sent": 0,
+  "refused": 0,
+  "received": 0,
+  "receivedFailed": 0,
+  "waiting": 0,
+  "lastSeq": 3
+ },
+ "titleA": "Titre de Camille (A)",
+ "titleB": "Titre de Camille (A)",
+ "conflictsB": [
+  {
+   "id": "01a10d50-a2ee-7b0b-beee-fc5860392fe7",
+   "opId": "01a10d50-a27b-7a7e-8f71-a7c11dda05b9",
+   "kind": "same-field",
+   "kindLabel": "même champ modifié sur deux postes",
+   "message": "Conflit : title modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.",
+   "entityKind": "item",
+   "entityId": "01a10d50-9e4b-7f97-87ae-e49e77400184",
+   "projectId": "01a10d50-9504-7cf1-b908-f2c80800293c",
+   "fields": [
+    {
+     "key": "title",
+     "base": "Action de Camille",
+     "mine": "Titre de Lou (B)",
+     "theirs": "Titre de Camille (A)"
+    }
+   ],
+   "detectedAt": "2026-10-05T18:25:50.830Z",
+   "state": "open",
+   "resolution": null,
+   "resolvedBy": null,
+   "resolvedAt": null,
+   "choices": [
+    "mine",
+    "theirs",
+    "manual",
+    "acknowledge"
+   ]
+  }
+ ]
+}
+  ok 10 tests\qualite\equipe-deux-instances.spec.ts:36:5 › deux instances et un point réel : inscription, envoi, réception, concurrence, droits, révocation (5.6s)
+Source MPX : planning-us.mpx (planification MPX, table « Tâches ») — 3 ligne(s) de données (en-tête ligne 5) — projet « Planning US » (nouveau, créé à l’import) — Action
+
+Table du fichier de planification
+Tâches
+Ressources
+Tâches ou ressources ; aucun calendrier n’est appliqué.
+Encodage
+Automatique (Windows-1252)
+UTF-8
+Windows-1252
+Détecté : Windows-1252
+Empreinte SHA-256 du fichier : a00db41a925f5721…
+Colonne Durée : Durée	5d · 5d · 0d	
+Destination de la colonne « Durée »
+— Ne pas importer —
+Titre *
+Référence (rapprochement)
+Statut
+Description
+Responsable
+Priorité
+Début
+Échéance
+Aperçu : Aperçu ligne par ligne
+Ligne	Titre	Résultat	Décision	Rapprochement	Valeurs converties	Détails
+6	Étude préalable	À créer	
+Décision pour la ligne 6
+Créer (proposé)
+Ignorer
+	aucun	
+Début16/10/2026
+Échéance22/10/2026
+	
+
+7	Recette « finale »	À créer	
+Décision pour la ligne 7
+Créer (proposé)
+Ignorer
+	aucun	
+Début02/11/2026
+Échéance06/11/2026
+	
+
+8	Mise en service	À créer	
+Décision pour la ligne 8
+Créer (proposé)
+Ignorer
+	aucun	
+Début09/11/2026
+Échéance09/11/2026
+	
+Synthèse : 3 à créer
+0 à mettre à jour
+0 inchangée
+0 ignorée
+0 en erreur
+Dates importées : {"Étude préalable":["2026-10-16","2026-10-22"],"Recette « finale »":["2026-11-02","2026-11-06"],"Mise en service":["2026-11-09","2026-11-09"]}
+  ok 11 tests\qualite\import-mpx.spec.ts:25:5 › planification MPX : « ; », mois/jour/année, séparateur « . », date ambiguë, jalon : aperçu, import, dates exactes (1.1s)
+  ok 12 tests\qualite\import-utf16.spec.ts:39:5 › UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détecté, accents conservés, import et relance (1.7s)
+  ok 13 tests\qualite\import-utf16.spec.ts:70:5 › QA-01 UTF-16 BE avec BOM : reconnu, ou refusé avec une explication (jamais importé en silence) (951ms)
+  ok 14 tests\qualite\import-utf16.spec.ts:84:5 › QA-02 UTF-16 LE sans BOM : reconnu, ou refusé avec une explication (jamais importé en silence) (947ms)
+QA-05 obtenu : {"source":"suivi-cyrillique.txt — aucune ligne lue (voir le problème signalé) — projet « Reprise QA-05 » (nouveau, créé à l’import) — Action\n\nEncodage\nAutomatique (—)\nUTF-8\nWindows-1252\nSéparateur\nAutomatique (—)\nPoint-virgule\nVirgule\nTabulation\nEmpreinte SHA-256 du fichier : a9f46833010379a6…","alertes":["L’import ne peut pas être exécuté en l’état :\nCe fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui n’est pas du texte. Il n’est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur."]}
+  ok 15 tests\qualite\import-utf16.spec.ts:109:5 › QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne montre que le refus (980ms)
+  ok 16 tests\qualite\import-utf16.spec.ts:128:5 › QA-03 écran des formats : la limite affichée pour l’import CSV est cohérente avec l’import UTF-16 accepté (914ms)
+  ok 17 tests\qualite\parcours3-reunion-assistee.spec.ts:71:5 › parcours 3 : réunion notée, assistant local, validation humaine, même action dans les vues (1.6s)
+  ok 18 tests\qualite\parcours3-reunion-assistee.spec.ts:94:5 › QA-04 garde parcours 3 : réunion source choisie à l’écran, l’action validée figure parmi les éléments produits par la réunion (1.6s)
+  ok 19 tests\qualite\parcours3-reunion-assistee.spec.ts:112:5 › témoin QA-04 : envoi par l’API avec la réunion comme source → élément produit par la réunion (1.6s)
+  ok 20 tests\qualite\parcours5-extension.spec.ts:19:5 › parcours 5 : connexion installée, maître explicite par champ respecté, retrait sans perte, relance (2.1s)
+Point de A : {"available":true,"reason":null,"state":"running","stateLabel":"en marche","point":{"pointId":"01a10d50-e181-76ac-bf81-a1ccb70df4d7","directory":"C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\temp\\pos-e2e-run-RTWMJW\\pos-e2e-6XM1TC\\point","host":"127.0.0.1","port":53457,"url":"http://127.0.0.1:53457","tls":false,"certificateSha256":null,"createdAt":"2026-10-05T18:26:06.850Z","createdBy":"Camille"},"bootstrapToken":"present","startedAt":"2026-10-05T18:26:06.917Z","lastError":null,"status":"simulated","statusLabel":"testé (tests automatisés du dépôt) ; Windows et installation chez un exploitant : non vérifiés"}
+B pendant l’arrêt : {"ok":false,"message":"Point injoignable : Serveur injoignable.","sent":0,"refused":0,"received":0,"receivedFailed":0,"waiting":0,"lastSeq":1}
+  ok 21 tests\qualite\point-sur-ce-poste.spec.ts:20:5 › point hébergé par l’application de A : création par l’écran, deux postes, arrêt sans perte, redémarrage à la même adresse (3.2s)
+Modification proposée après le refus : {"s3":{"ok":true,"message":"1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).","sent":1,"refused":0,"received":0,"receivedFailed":0,"waiting":0,"lastSeq":7},"r3":{"ok":true,"message":"0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).","sent":0,"refused":0,"received":1,"receivedFailed":0,"waiting":0,"lastSeq":7},"acc3":"acceptée","s3a":{"ok":true,"message":"1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).","sent":1,"refused":0,"received":0,"receivedFailed":0,"waiting":0,"lastSeq":8},"r3b":{"ok":true,"message":"0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).","sent":0,"refused":0,"received":1,"receivedFailed":0,"waiting":0,"lastSeq":8}}
+Changement d’état proposé après le refus : {"acc4":"acceptée","s4":{"ok":true,"message":"2 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).","sent":2,"refused":0,"received":0,"receivedFailed":0,"waiting":0,"lastSeq":10},"r4":{"ok":true,"message":"0 opération(s) envoyée(s), 0 refusée(s) par le point, 2 reçue(s) et appliquée(s).","sent":0,"refused":0,"received":2,"receivedFailed":0,"waiting":0,"lastSeq":10}}
+  ok 22 tests\qualite\propositions-deux-postes.spec.ts:60:5 › proposition acceptée sur A pendant une modification locale sur B : conflit présenté, arbitré, convergence ; propositions (création, modification, changement d’état) après le refus (5.0s)
+QA-07 état : {"a":"accepted","b":"accepted","divergences":[]}
+  ok 23 tests\qualite\propositions-deux-postes.spec.ts:121:5 › QA-07 garde : proposition acceptée sur A : son état sur B rejoint celui du point (4.1s)
+  ok 24 tests\qualite\propositions-deux-postes.spec.ts:152:7 › QA-08 garde : un conflit pour le titre ; « mine » (4.1s)
+  ok 25 tests\qualite\propositions-deux-postes.spec.ts:152:7 › QA-08 garde : un conflit pour le titre ; « theirs » (4.1s)
+  ok 26 tests\qualite\propositions-deux-postes.spec.ts:152:7 › QA-08 garde : un conflit pour le titre ; « manual » (4.1s)
+  ok 27 tests\qualite\propositions-deux-postes.spec.ts:152:7 › QA-08 garde : un conflit pour le titre ; « acknowledge » (4.0s)
+QA-09 conflits : [{"kind":"same-field","fields":[{"key":"title","base":"Titre initial","mine":"Version de Lou","theirs":"Version de Camille"}]}]
+  ok 28 tests\qualite\propositions-deux-postes.spec.ts:186:5 › QA-09 garde : même proposition acceptée hors ligne sur deux postes aux valeurs différentes : conflit du titre, puis convergence (4.2s)
+QA-10 RJ2t état : {"a":"a_faire","b":"a_faire","faits":["transition-invalid:theirs"],"statutB":"rejected"}
+  ok 29 tests\qualite\propositions-deux-postes.spec.ts:217:5 › QA-10 garde RJ2t : transition rejetée sur A, acceptée hors ligne sur B : l’état de l’objet converge après arbitrage (4.3s)
+QA-10 RJ2c état : {"a":[],"b":[],"faits":["deleted-modified:theirs"],"ouvertsB":0}
+  ok 30 tests\qualite\propositions-deux-postes.spec.ts:240:5 › QA-10 garde RJ2c : création rejetée sur A, acceptée hors ligne sur B : l’objet créé sur B seul est présenté ou retiré (4.0s)
+QA-10 T3e comptes rendus de B : {"avant":"0 opération(s) envoyée(s), 1 refusée(s) par le point, 1 reçue(s) et appliquée(s), 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste.","apres":"0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s)."}
+QA-10 T3e état : {"a":["01a10d51-8b1e-7662-b6b8-95ddfd7729c1:Créée deux fois ?"],"b":["01a10d51-8b1e-7662-b6b8-95ddfd7729c1:Créée deux fois ?"],"faits":["reference:acknowledge","deleted-modified:theirs"]}
+  ok 31 tests\qualite\propositions-deux-postes.spec.ts:260:5 › QA-10 garde T3e : création acceptée hors ligne sur A et sur B : un seul objet, le même sur les deux postes (4.1s)
+QA-11 état : {"run":{"ok":true,"message":"0 opération(s) envoyée(s), 1 refusée(s) par le point, 2 reçue(s) et appliquée(s), 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste.","sent":0,"refused":1,"received":2,"receivedFailed":0,"waiting":0,"lastSeq":3},"refus":{"id":"01a10d51-9bff-7a30-9b15-b4176d261371","method":"proposals.accept","state":"refused","stateLabel":"refusée par le point (conservée ici, non synchronisée)","reason":null,"reasonLabel":null,"accountName":"Lou","at":"2026-10-05T18:26:54.595Z","transactions":1,"error":{"code":"FORBIDDEN","message":"Opération refusée : le compte « Lou » n’a pas la permission « Accepter une proposition » (proposals.accept) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace."},"pointSeq":null,"originAt":null,"resendable":false},"conflits":[{"kind":"right-removed","message":"Opération refusée : le compte « Lou » n’a pas la permission « Accepter une proposition » (proposals.accept) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace."},{"kind":"deleted-modified","message":"Opération refusée : le compte « Lou » n’a pas la permission « Accepter une proposition » (proposals.accept) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace."}],"statutA":"pending"}
+  ok 32 tests\qualite\propositions-deux-postes.spec.ts:286:5 › QA-11 garde : droit retiré pendant une acceptation hors ligne : refus présenté comme droit retiré (FORBIDDEN), pas comme décision déjà prise (4.3s)
+QA-12 état : {"etatA":"a_faire","etatB":"en_cours","propA":"pending","propB":"pending","ouvertsB":0,"messages":["0 opération(s) envoyée(s), 1 refusée(s) par le point, 2 reçue(s) et appliquée(s), 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste.","0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici).","0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)."],"arbitrages":["transition-invalid : theirs refusé (Le workflow ne permet pas de revenir ici au statut du point (« À faire ») : prenez acte (le statut de ce poste y reste, non synchronisé). Le passage de « En cours » à « À faire » n’est pas prévu par le workflow.) ; acknowledge"]}
+  ok 33 tests\qualite\propositions-deux-postes.spec.ts:377:5 › QA-12a garde : transition devenue impossible au point : l’état de X converge, ou l’écart de statut reste dit à chaque synchronisation (4.4s)
+QA-12 état : {"etatA":"a_faire","etatB":"en_cours","propA":"pending","propB":"pending","ouvertsB":0,"messages":["0 opération(s) envoyée(s), 1 refusée(s) par le point, 2 reçue(s) et appliquée(s), 1 proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste.","0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici).","0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)."],"arbitrages":["transition-invalid : theirs refusé (Le workflow ne permet pas de revenir ici au statut du point (« À faire ») : prenez acte (le statut de ce poste y reste, non synchronisé). Le passage de « En cours » à « À faire » n’est pas prévu par le workflow.) ; acknowledge"]}
+  ok 34 tests\qualite\propositions-deux-postes.spec.ts:386:5 › QA-12b garde : transition devenue impossible au point : le statut de la proposition sur B rejoint celui du point (4.4s)
+Rôle A → B : {"runA":{"ok":true,"message":"1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).","sent":1,"refused":0,"received":0,"receivedFailed":0,"waiting":0,"lastSeq":1},"runB":{"ok":true,"message":"0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).","sent":0,"refused":0,"received":1,"receivedFailed":0,"waiting":0,"lastSeq":1}}
+  ok 35 tests\qualite\roles-projet-equipe.spec.ts:78:5 › rôles de projet : attribution faite sur un poste (administrateur), reçue et affichée sur l’autre (4.3s)
+Trace sur A : {"seq":22,"id":"01a10d51-e101-72d4-8657-a4ac6c9cba7c","at":"2026-10-05T18:27:12.061Z","actorId":"01a10d51-d650-79b1-80c2-312dcb1bf9df","actorName":"Lou","projectId":"01a10d51-d608-74b9-b556-1d4edf95f110","entityKind":"project","entityId":"01a10d51-d608-74b9-b556-1d4edf95f110","action":"role_assigned","changes":[{"field":"roles.chef","before":null,"after":"Lou Martin"}],"data":{"roleKey":"chef","summary":"Rôle « Chef de projet » attribué à Lou Martin"},"correlationId":null}
+  ok 36 tests\qualite\roles-projet-equipe.spec.ts:100:5 › QA-06 rôles de projet : un responsable du projet attribue un rôle (écran), l’autre poste le reçoit ; observateur refusé (4.3s)
+Compte courant après restauration sur un poste neuf : null
+  ok 37 tests\qualite\sauvegarde-equipe.spec.ts:49:5 › espace d’équipe riche : sauvegarde, restauration à l’identique et comme copie sur une installation neuve (2.5s)
+
+  1 skipped
+  36 passed (2.7m)

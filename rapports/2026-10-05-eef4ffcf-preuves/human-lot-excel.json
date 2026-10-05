@@ -1,0 +1,62 @@
+[
+    {
+        "file":  "Généré Classeur recette.xlsx",
+        "opened":  true,
+        "humanRequired":  true,
+        "B1":  "Recette Word",
+        "B2":  "[Valeur absente : Document — Rédacteur]",
+        "B3":  2,
+        "formulaB3":  "=1+1",
+        "A2":  "Rédacteur",
+        "C2":  null,
+        "formulaD2":  ""
+    },
+    {
+        "file":  "suivi-essai.xlsx",
+        "opened":  true,
+        "humanRequired":  true,
+        "B1":  "Titre",
+        "B2":  "Première action",
+        "B3":  null,
+        "formulaB3":  "",
+        "A2":  "A-1",
+        "C2":  "En cours",
+        "formulaD2":  "=1+1"
+    },
+    {
+        "file":  "actions.xlsx",
+        "opened":  true,
+        "humanRequired":  true,
+        "B1":  "Titre",
+        "B2":  "Première action",
+        "B3":  null,
+        "formulaB3":  "",
+        "A2":  "A-1",
+        "C2":  "En cours",
+        "formulaD2":  ""
+    },
+    {
+        "file":  "actions.ods",
+        "opened":  true,
+        "humanRequired":  true,
+        "B1":  "Titre",
+        "B2":  "Première action",
+        "B3":  null,
+        "formulaB3":  "",
+        "A2":  "A-1",
+        "C2":  "En cours",
+        "formulaD2":  ""
+    },
+    {
+        "file":  "journal.csv",
+        "opened":  true,
+        "humanRequired":  true,
+        "B1":  "Date (UTC)",
+        "B2":  "2026-10-05T18:35:39.738Z",
+        "B3":  "2026-10-05T18:35:39.678Z",
+        "formulaB3":  "2026-10-05T18:35:39.678Z",
+        "A2":  56,
+        "C2":  "Agent recette",
+        "formulaD2":  "Recette Word"
+    }
+]

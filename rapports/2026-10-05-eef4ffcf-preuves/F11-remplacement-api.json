@@ -1,0 +1,15 @@
+{
+  "id": "F11-technique",
+  "status": "OK",
+  "result": {
+    "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\reprise-windows-2026-10-05-eef4ffcf\\fichiers\\actions.xlsx",
+    "format": "xlsx",
+    "columns": 6,
+    "rows": 1,
+    "truncated": 0,
+    "sha256": "750f4f01c3df742a08ccbf11dd287fe60ee3ea2ee534faafa28b3e6f16f1964f",
+    "replaced": true
+  },
+  "nativeConfirmation": "HUMAIN - non fait",
+  "mode": "Remplacement réel via API publique; dialogue natif affiché puis fermé sans décision du propriétaire"
+}

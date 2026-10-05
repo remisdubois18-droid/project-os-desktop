@@ -1,0 +1,35 @@
+[
+  {
+    "id": "W2-interface-333",
+    "status": "OK",
+    "message": "L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Le chemin du dossier est long (333 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court.",
+    "length": 333,
+    "capture": "W2-333-refus.png"
+  },
+  {
+    "id": "W2-ouvrir-238-contrôle-neuf",
+    "status": "ÉCART",
+    "response": {
+      "ok": false,
+      "error": {
+        "code": "INTERNAL",
+        "message": "Erreur interne inattendue. L’opération n’a pas été enregistrée.",
+        "details": {
+          "message": "unable to open database file"
+        }
+      }
+    },
+    "length": 238,
+    "freshCopy": true,
+    "freshProfile": true
+  },
+  {
+    "id": "M6",
+    "status": "OK",
+    "header": "N°;Date (UTC);Auteur;Projet;Genre;Type d’objet;Élément;Action;Changements;Données;Identifiant de l’élément;Code de l’action",
+    "rows": 56,
+    "frenchLabel": "Clé enregistrée",
+    "internalCode": "key_set",
+    "mode": "Export réel application installée"
+  }
+]

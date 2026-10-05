@@ -1,0 +1,7 @@
+[
+  {
+    "id": "F11",
+    "status": "BLOQUÉ",
+    "error": "page.evaluate: Target page, context or browser has been closed\n    at api (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\confirmation-export.mjs:7:24)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\confirmation-export.mjs:11:21"
+  }
+]

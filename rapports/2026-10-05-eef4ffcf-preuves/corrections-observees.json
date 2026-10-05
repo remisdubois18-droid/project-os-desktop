@@ -1,0 +1,38 @@
+{
+  "lastCopy2Files": [
+    "enregistrés.",
+    "ｅｎｒｅｇｉｓｔｒéｓ"
+  ],
+  "trailingDotKeptDistinct": true,
+  "substitutions": [
+    {
+      "id": "MC51-K-6",
+      "observed": true,
+      "outcome": "refused",
+      "code": "EPERM"
+    },
+    {
+      "id": "MC52-K-4-M4",
+      "observed": true,
+      "outcome": "accepted",
+      "code": null
+    },
+    {
+      "id": "MC52-K-4-M5",
+      "observed": true,
+      "outcome": "refused",
+      "code": "EPERM"
+    },
+    {
+      "id": "MC54-L-1",
+      "observed": true,
+      "outcome": "refused",
+      "code": "EPERM"
+    }
+  ],
+  "nativeModes": {
+    "writable": "666",
+    "readOnly": "444"
+  },
+  "observation": "Préchargement extérieur passif; tests et produit inchangés; son échec initial de chemin de module a été corrigé dans le pilote seulement"
+}
