@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T18:31Z — `check-overlaps --chantier N` après la poussée de `d5fef29` (MC75-K-1)
+- Lancé à 18:21:49Z, après la poussée de `d5fef29` (18:21:42Z) ; assemblage lu : `aa52a57` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 18:31:44Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
+
 ### 2026-10-05T18:21Z — LIV-20261005-1810-N reçu (`aa52a57` fusionnée ; MC75 levée sous réserves ; MC75-N-1, MC75-K-1)
 - Lu à 18:11Z (notification de 18:10Z). Détail : « Suites de la revue MC75 » en fin de fiche.
 
