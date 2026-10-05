@@ -9953,3 +9953,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-05T09:12Z — LIV-20261005-0915-K reçu (lu à 09:12Z ; MC67 : `b1ffdae` intégré, levée sans réserve, MC66-K-1 levée ; mineurs MC67-K-1, K-2 ; réponses du propriétaire à R-48 (Q-1 à Q-20) : ADR-K11 v4, cohérence Q-3/Q-14, Q-3/Q-13, Q-7, plan de lots ; assemblage `841b386` fusionné)
