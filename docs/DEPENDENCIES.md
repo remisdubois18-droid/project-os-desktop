@@ -33,6 +33,9 @@ Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du proj
 
 ## Règles d'adoption d'un nouveau composant
 
+0. **Reprise d'abord** (décision R-52 du propriétaire, 2026-10-05) : avant d'écrire une fonction qu'une bibliothèque
+   éprouvée fait déjà, chercher une bibliothèque compatible et écrire pourquoi elle est reprise ou non ; les règles 1 à 4
+   restent la grille de choix. Inventaire du 2026-10-05 : présenté au propriétaire avant toute adoption.
 1. Fonction réelle et nécessité (éviter une dépendance pour quelques lignes de code).
 2. Licence du code **et** des données/modèles distribués ; permissive tant que le modèle de licence du produit n'est
    pas arbitré (point A3). Copyleft fort (GPL/AGPL) exclu des composants distribués sans décision explicite.

@@ -69,6 +69,13 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
    il le demande. Toute modification des fichiers d'un chantier actif est annoncée dans le journal de sa fiche ; toute
    demande qui vise les fichiers d'un autre chantier est recopiée par la coordination dans la fiche du destinataire
    et livrée à sa session. Avant d'affirmer qu'une fonction manque, chercher aussi dans les branches non intégrées.
+14. **Durées réelles** (décision R-52 du propriétaire, 2026-10-05) : toute estimation se donne en heures ou en
+   cycles (un cycle = un aller-retour chantier → relecture → intégration), jamais en jours ou semaines de développeur
+   humain ; une estimation reprise d'un document plus ancien est convertie ou signalée comme telle.
+15. **Reprise d'abord** (R-52) : avant d'écrire une fonction qu'une bibliothèque éprouvée fait déjà, chercher une
+   bibliothèque compatible (licence permissive, hors ligne, revue selon `docs/DEPENDENCIES.md`) et écrire dans la fiche
+   pourquoi elle est reprise ou non. L'adoption d'un composant distribué passe par une demande au coordinateur (revue de
+   licence) ; une licence MPL, LGPL ou à double licence, ou des données ou modèles distribués, vont au propriétaire.
 
 ## Suites données aux demandes (2026-09-26)
 

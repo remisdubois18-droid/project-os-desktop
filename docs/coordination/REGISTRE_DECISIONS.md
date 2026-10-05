@@ -765,6 +765,11 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 - **Suite** : chantier U (ergonomie), fiche `../chantiers/U-ergonomie.md`, moment A du 2026-10-05.
 - **Limite dite au propriétaire (2026-10-05, vers 12:30Z, compte rendu du moment C MC69)** : sur un poste partagé, la disposition d'une personne ne la suit que si son compte est celui qui synchronise ce poste (règle de remise de l'ADR-K11 v5 §4, MC69-K-6 ; choix réversible de la coordination). Rappel MC71-UC-8.
 
+### R-52 — Durées réelles, reprise de bibliothèques existantes, rythme des moments C — **confirmé**
+- **Question du propriétaire (2026-10-05, vers 16:35Z)** : pourquoi certaines fonctionnalités notent « deux semaines de code », alors qu'il était prévu de reprendre des outils déjà codés par d'autres. Réponse de la coordination : les semaines viennent des estimations de l'audit d'ergonomie (développeur humain, hypothèses) ; la durée réelle vient des allers-retours de relecture et des décisions en attente ; D-06 reste en vigueur dans les limites de D-16 (licence propriétaire : GPL et AGPL exclues), mais des blocs ont été écrits à la main alors que des bibliothèques permissives existent. Rapport : `reponses/REP-20261005-1650-R-52.md`.
+- **Décision du propriétaire (vers 16:45Z)** : « Oui, Oui, je veux » : (1) estimations en durée réelle ; (2) inventaire de ce qui peut être repris d'une bibliothèque compatible, présenté avec la licence de chaque bibliothèque ; (3) relecture dès qu'un chantier pousse, au lieu d'attendre la minute 47.
+- **Suite** : règles 14 et 15 des chantiers (`../chantiers/README.md`) et règle 0 de `../DEPENDENCIES.md` ; inventaire demandé à un analyste indépendant ; guetteur des poussées dans la session de coordination (regroupement de cinq à quinze minutes, un seul `verify` par intégration), routine horaire gardée en secours.
+
 ## Choix réversibles, à revoir (R-42)
 
 | Date | Choix | Auteur | Où |
