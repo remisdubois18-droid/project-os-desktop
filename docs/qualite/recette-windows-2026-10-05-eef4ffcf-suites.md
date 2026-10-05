@@ -65,10 +65,13 @@ Repris du rapport, sans changement :
 - Correctifs `86a4085` et `79853b7` relus par un relecteur indépendant (**levée sous réserves**), puis intégrés
   (fusion `4dd0f6c`) après `npm run verify` vert sur l'assemblage : 2846 tests réussis, 36 ignorés ; 102 e2e réussis,
   1 ignoré (moment C MC78, `docs/chantiers/controle/revues/2026-10-05-moment-C-MC78.md`).
-- Réserves de la relecture, prises par la coordination dans le correctif suivant : base en lecture seule ou disque
-  plein, encore « Erreur interne » (MC78-CO-1) ; refus du système pendant la sauvegarde préalable à une mise à jour de
-  l'espace, encore « Erreur interne » ; sous Windows, un espace créé entre environ 198 et 234 caractères pourrait
-  échouer ainsi à sa première mise à jour [H] (MC78-CO-2).
+- Réserves de la relecture : base en lecture seule ou disque plein, encore « Erreur interne » (MC78-CO-1) ; refus du
+  système pendant la sauvegarde préalable à une mise à jour de l'espace, encore « Erreur interne » ; sous Windows, un
+  espace créé entre environ 198 et 234 caractères pourrait échouer ainsi à sa première mise à jour [H] (MC78-CO-2).
+  **Corrigées** (`530a949`, `dc2e708`, `87771ec`), relues par deux relecteurs (levées sous réserves mineures), intégrées
+  (fusion `5ea7d98`) après `npm run verify` : 2850 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré (moment C MC79,
+  `docs/chantiers/controle/revues/2026-10-05-moment-C-MC79.md`). Le rapport de nuit cite aussi les causes (`TypeError`…)
+  et masque le nom DNS du poste et les domaines.
 - La prochaine nuit (02:00, heure de Paris) prendra l'assemblage le plus récent : son rapport dira si les essais
   unitaires passent sous Windows et, sinon, lesquels échouent.
 - EC-60 reste ouvert jusqu'à la revérification W2 sous Windows.
