@@ -26,7 +26,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | Q — Qualité | [Q-qualite.md](Q-qualite.md) | `claude/chantier-q-qualite` | `session_01AnCeahGEKvboAU4veQxuVu` | transversal (chasse aux anomalies) | **actif**, lancé le 2026-09-30 vers 15:14Z (moment A de la vague 7, R-39) |
 | R — Noyau | [R-noyau.md](R-noyau.md) | `claude/chantier-r-noyau` | `session_01MUAzh9LVXDpAG2nCfeyxFh` | UC-06, UC-09, UC-19, UC-21, UC-25, UC-27 ; transversal | **actif**, lancé le 2026-09-30 vers 15:14Z (moment A de la vague 7, R-39, R-41) |
 | S — Guide utilisateur | [S-guide.md](S-guide.md) | `claude/chantier-s-guide` | `session_01GrbmQ9AFKx78FWs2V9C3GX` | transversal (documentation) | **actif**, lancé le 2026-09-30 vers 15:14Z (moment A de la vague 7, R-39) |
-| U — Ergonomie | [U-ergonomie.md](U-ergonomie.md) | `claude/chantier-u-ergonomie` | — | transversal (ergonomie de tous les écrans, R-50, R-51) | **prévu** (moment A du 2026-10-05 ; transfert CH-48, pré-câblage P-U1 ; non lancé) |
+| U — Ergonomie | [U-ergonomie.md](U-ergonomie.md) | `claude/chantier-u-ergonomie` | `session_01WbM7LBBHw2vnKr7Ap5gqPh` | transversal (ergonomie de tous les écrans, R-50, R-51) | **actif**, lancé le 2026-10-05 à 10:42:47Z (moment A du 2026-10-05 ; transfert CH-48, pré-câblage P-U1 ; base `4b34514`) |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | `session_01DicSTsgHcvBZyier39WbgU` | contrats, noyau, écrans du noyau, méthodes fournies, intégration, suivi ; UC-09 (exécution), UC-14, UC-15, UC-19, UC-20, UC-22 ; Studio depuis la clôture de G (CTRL-10) ; registre des responsabilités | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
