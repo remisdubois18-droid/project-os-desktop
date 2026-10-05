@@ -27,7 +27,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'dotx', extensions: ['.dotx'], label: 'Modèle Word', family: 'text', origin: 'Microsoft', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .docx' },
   { key: 'odt', extensions: ['.odt'], label: 'Texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)] },
   { key: 'ott', extensions: ['.ott'], label: 'Modèle de texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .odt' },
-  { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées (EC-31)' },
+  { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées' },
   { key: 'doc', extensions: ['.doc', '.dot'], label: 'Word 97-2003 (binaire)', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion (convertisseur facultatif)' },
   { key: 'rtf', extensions: ['.rtf'], label: 'Texte enrichi', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)] },
   { key: 'fodt', extensions: ['.fodt'], label: 'Texte ODF à plat', family: 'text', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)] },
@@ -102,7 +102,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
   { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
-  { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; des lecteurs libres existent hors JavaScript, par exemple libone), donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; formats d’échange à évaluer' },
+  { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format) ; formats d’échange à évaluer' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },
 ];
 
