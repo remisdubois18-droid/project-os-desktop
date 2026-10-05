@@ -722,7 +722,7 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 
 ### R-50 — Ergonomie et design — **demande confirmée** (audit maintenant)
 - **Demande du propriétaire (2026-10-04, peu avant 23:30Z)** : « il va falloir voir pour la partie design et utilisation si tout le reste est terminé car c'est pas intuitif pour le moment » ; précision : « Audit maintenant ». Rapport : `reponses/REP-20261004-2330-R-50.md`.
-- **Suite** : audit d'ergonomie en lecture seule par la coordination, puis plan de refonte présenté au propriétaire avant tout chantier de construction.
+- **Suite** : audit d'ergonomie en lecture seule fait par un auditeur indépendant (2026-10-05) et publié : `docs/ergonomie/2026-10-05-audit/AUDIT.md` (48 constats : 6 bloquants pour un débutant, 29 gênants, 13 cosmétiques ; propositions R1 à R12, M1 à M7, L1 à L3 ; 10 questions au propriétaire). Aucun chantier de construction avant les choix du propriétaire.
 
 ## Choix réversibles, à revoir (R-42)
 
