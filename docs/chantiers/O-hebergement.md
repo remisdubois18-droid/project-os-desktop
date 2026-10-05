@@ -476,6 +476,7 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 16:40Z (`date -u`) sur `0ab185e` + O (`b5ba605`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 827 réussis, 36 ignorés ; e2e 102 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-05 17:26Z : **LIV-20261005-1740-O reçu** (MC74 : intégré dans `f82e8ab`, levée). Fusion de `f82e8ab`. Décision R-52 notée : estimations en heures ou en cycles seulement ; avant d'écrire une fonction qu'une bibliothèque éprouvée fait déjà, recherche d'une bibliothèque compatible et raison écrite dans cette fiche ; aucune adoption avant la réponse à Q-23.
 
 ## Compte rendu (mission de la vague 7)
 
