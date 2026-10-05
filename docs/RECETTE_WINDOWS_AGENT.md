@@ -515,7 +515,7 @@ Windows ou deux PC.
 
 | # | Où | Action | Résultat attendu |
 |---|---|---|---|
-| K1 | B (accueil) | « Rejoindre une équipe depuis ce poste » ; tout vide → « Rejoindre l’équipe » | « Paramètres refusés » : « Jeton : au moins 24 caractères, tel qu’il a été remis. » et « Dossier où placer l’espace rejoint : obligatoire. » |
+| K1 | B (accueil) | « Rejoindre une équipe depuis ce poste » : cliquer d’abord « Rejoindre une équipe… » (le formulaire est replié à l’accueil) ; puis tout vide → « Rejoindre l’équipe » | « Paramètres refusés » : « Jeton : au moins 24 caractères, tel qu’il a été remis. » et « Dossier où placer l’espace rejoint : obligatoire. » |
 | K2 | B | Adresse `http://serveur.exemple`, jeton de 24 caractères, dossier quelconque | « HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (http seulement vers localhost, 127.x.x.x ou [::1]). » |
 | K3 | B | Adresse `http://127.0.0.1:9` | « Point injoignable : … » |
 | K4 | B | Jeton révoqué de Bob (J12) | « Le point refuse de fournir son état (HTTP …). » |
