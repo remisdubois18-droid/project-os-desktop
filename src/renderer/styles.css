@@ -398,7 +398,6 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .timeline-row .timeline-label-col .overdue-tag { flex: none; }
 .timeline-row .timeline-label-col .link-button { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* MC71-UA-2 : une étiquette du calendrier ne déborde jamais de la case du jour (titre coupé par l'ellipse). */
-.calendar-grid td { min-width: 0; }
 .calendar-items { grid-template-columns: minmax(0, 1fr); }
 .calendar-items > li { min-width: 0; overflow: hidden; }
 .toasts-more { align-self: flex-end; margin: 0; font-size: 0.86rem; color: var(--text-2); background: var(--surface); border-radius: 999px; padding: 2px 10px; box-shadow: var(--shadow); }

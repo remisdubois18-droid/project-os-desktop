@@ -35,6 +35,7 @@ export const uiMigrations: Migration[] = [
           retired_at TEXT,
           retired_reason TEXT
         );
+        -- Propre au poste (MC72-U-2) : chaque poste écrit sa propre heure d'installation ; jamais répliquée.
         CREATE TABLE ui_meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL

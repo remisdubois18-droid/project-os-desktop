@@ -1,9 +1,9 @@
 /**
- * Chantier U, lot U3 (R-50 Q2, Q3 ; R-51 ; ADR-U1 v3), sur l'application réelle : « Mon travail » à l'arrivée (retards,
+ * Chantier U, lot U3 (R-50 Q2, Q3 ; R-51 ; ADR-U1 v3), sur l'application réelle : « Mon travail » (retards,
  * décisions, réunions de la semaine) ; menu rangé par groupes (« Complet » par défaut) ; « Toutes les rubriques » et
  * « Aide » toujours en bas ; modèle « Essentiel » (rubriques retirées du menu mais dans « Toutes les rubriques ») ;
  * rubrique retirée puis remise ; retour au modèle ; « Mon travail » personnalisé ; tableau de bord personnalisé ;
- * disposition gardée après relance ; entrée « Réunions » vers la réunion choisie. Captures : `test-results/screens/u3-*`.
+ * disposition gardée après relance, avec l'écran d'arrivée choisi ; entrée « Réunions » vers la réunion choisie. Captures : `test-results/screens/u3-*`.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -21,7 +21,9 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // Arrivée sur « Mon travail », vide ; menu rangé par groupes ; bas fixe.
+  // Sans disposition enregistrée, arrivée provisoire sur « Projets » (demande U-15) ; « Mon travail » en tête du menu.
+  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
+  await entry(page, 'Mon travail').click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
   await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Réglages' })).toBeVisible();
@@ -91,6 +93,7 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
   await dialog.locator('li[data-entry="journal"]').getByLabel('Retirer du menu').check();
   await dialog.locator('fieldset[data-group="reglages"]').getByLabel('Nom du groupe').fill('Outils');
+  await dialog.locator('#menu-landing').selectOption({ label: 'Mon travail' });
   await shot(page, 'u3-05-personnaliser-le-menu', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Enregistrer le menu' }).click();
   await expect(dialog).toBeHidden();

@@ -489,6 +489,20 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### U-15 — « Mon travail » à l'arrivée par défaut : essais d'autres chantiers qui attendent « Projets »
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 0a52027 — 2026-10-05T15:40Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle, au moment B du lot T (ou plus tôt), de faire remplacer dans `tests/e2e/extensions-panels-droit.spec.ts` (N, ligne 31) l'attente du titre « Projets » juste après « Créer l'espace » par une attente indépendante de l'écran d'arrivée (par exemple le bouton « Projets » du menu), pour que U passe l'écran d'arrivée par défaut à « Mon travail » (R-50 Q2) ? »
+- Contexte : U3 construit « Mon travail » ; les modèles fournis y arrivent. Cet essai de N, arrivé avec l'assemblage `0a52027` après la construction de U3, attend « Projets » à l'arrivée ; U ne modifie pas le fichier de N. En attendant, sans disposition enregistrée, l'arrivée reste « Projets » (`DEFAULT_LANDING`, choix réversible de U) ; « Mon travail » est la première entrée du menu et l'arrivée de toute disposition adoptée.
+- Options : (a) ajustement de l'essai de N maintenant ; (b) au moment B du lot T ; (c) garder « Projets » à l'arrivée par défaut (contraire à R-50 Q2, à présenter au propriétaire).
+- Bloqué : l'arrivée par défaut sur « Mon travail ».
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 ### 2026-10-05T10:43Z — LIV-20261005-LANCE-U reçu
@@ -587,7 +601,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 - Lu à 14:18Z : `b8bbc9e` **intégré** dans l'assemblage `d29d65f` (fusion `e108028`) ; parties A et B levées sous
   réserves ; ADR-U1 v2 recevable sous réserves ; réponses REP-20261005-1415-U à U-11, U-12, U-13 (statuts passés à
-  « répondue ») ; **construction de U3 autorisée** aux conditions de la réponse. Assemblage `d29d65f` fusionné.
+  « répondue ») ; **construction de U3 autorisée** aux conditions de la réponse. Assemblage fusionné par avance rapide jusqu'à `0c34137` (successeur de `d29d65f`, qui le contient ; précision MC72).
 - Corrections (fichiers de U) :
   - **MC71-UA-1** : planning : colonne en flex, pastille `flex: none`, bouton avec l'ellipse ; essai : marque et `.ref`
     de l'élément en retard au titre long entièrement visibles dans la colonne ;
@@ -665,6 +679,30 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Reste à faire : accord de K et déclaration de réplication ; précisions d'accès `ui.*` (K) ; Aide › État de
   vérification (U-14) ; questions au propriétaire (modèle par défaut, repli des panneaux) ; mesure à 30 projets ; U4,
   U5 (Portefeuille, Documents, Méthodes), U6, T.
+
+### 2026-10-05T15:15Z — LIV-20261005-1530-U reçu (moment C MC72)
+
+- Lu à 15:15Z : `aca002c` levée sous réserves, intégré dans `0a52027` ; charte présentée au propriétaire (Q-22, rien à
+  appliquer avant sa réponse) ; transmissions U-4 et guide du ton faites. Assemblage `0a52027` fusionné.
+- Corrections (fichiers de U) :
+  - **MC72-U-1** : essai du planning : le bouton (référence et titre) doit tenir dans la colonne ;
+  - **MC72-U-2** : `ui_meta` **propre au poste** (ADR-U1 §3.3, §4.1, §6.1, §10 ; commentaire de la migration) : aucun
+    écart de concordance ; poste qui rejoint : fait absent, défaut d'un espace existant ;
+  - **MC72-U-3** : projet à phases « Gamma » lu par Carole sans `phases.overview` ; **rouge vérifié** sans la garde ;
+  - **MC72-U-4** : règle « enregistrer d'abord » et texte d'aide extraits (`saveBeforeTransition`,
+    `dirtyTransitionHint`), essai `tests/unit-web/ux-fiche-statut.test.ts` (refus certain, `partial`, droit inconnu) ;
+  - **MC72-U-5** : sans droit de lecture, les encarts « Propositions à valider », « Dernières modifications » et
+    l'historique de la fiche le disent (« Votre compte ne lit pas … ») au lieu de « Aucune … » ;
+  - **MC72-U-6** : longueur de la portée bornée (90) ; règle CSS sans effet retirée ; commentaire de la règle des
+    pluriels aligné ;
+  - **MC72-R-5** : « Sans objet » seul (libellé visible et raison sans redite) ; `portfolio.spec.ts` aligné ;
+  - **MC72-R-6** : `components/text.ts` réexporte le pluriel du noyau (une seule règle) ;
+  - champ **`PortfolioTotal.exclusion`** affiché hors du repli « Comment est-ce calculé ? » (dès que R le remplit).
+- Écart trouvé par `npm run verify` après la fusion : `extensions-panels-droit.spec.ts` (N, nouveau) attend « Projets »
+  à l'arrivée. **Arrivée par défaut provisoirement « Projets »** sans disposition enregistrée (`DEFAULT_LANDING`, choix
+  réversible de U) ; « Mon travail » reste la première entrée et l'arrivée des modèles adoptés ; demande **U-15**.
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 264 fichiers d'essais, 2807 essais réussis, 36 ignorés ;
+  e2e : 102 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
 
 ## Compte rendu
 

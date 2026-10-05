@@ -27,8 +27,9 @@ import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
-  // Écran d'arrivée : « Mon travail » (R-50 Q2), ou celui choisi par la personne (disposition du menu).
-  const [route, setRoute] = useState<Route>({ kind: 'my-work' });
+  // Écran d'arrivée : celui de la disposition du compte (« Mon travail » dans les modèles fournis, R-50 Q2) ; sans
+  // disposition enregistrée, « Projets » provisoirement (`DEFAULT_LANDING`, demande U-15).
+  const [route, setRoute] = useState<Route>({ kind: 'projects' });
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
   const [reselected, setReselected] = useState(0);
   // Garde de sortie de l'écran courant (MC71-UA-5) : consultée avant tout changement d'écran et au nouveau clic.
@@ -62,7 +63,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (landingApplied.current || prefs.loading) return;
     landingApplied.current = true;
     const landing = prefs.menu.landing;
-    if (landing && landing !== SHELL_KEYS.myWork && available.some((e) => e.key === landing)) setRoute(routeOf(landing));
+    if (landing && landing !== SHELL_KEYS.projects && available.some((e) => e.key === landing)) setRoute(routeOf(landing));
   }, [prefs.loading, prefs.menu.landing, available]);
   const profile = useQuery(() => call('profile.get'), []);
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours

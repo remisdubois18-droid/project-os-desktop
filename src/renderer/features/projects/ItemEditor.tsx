@@ -61,6 +61,22 @@ function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method
   }
 }
 
+/**
+ * Bouton de statut avec une saisie non enregistrée (R2, MC69-U-4, MC71-UB-3, UB-4) : enregistrer d'abord, sauf si le
+ * compte ne peut **certainement** pas enregistrer (`no`) ; droit inconnu (chargement, erreur) ou « selon l'élément »
+ * (`partial`) : comportement ordinaire.
+ */
+export function saveBeforeTransition(dirty: boolean, right: Permission | undefined): boolean {
+  return dirty && right !== 'no';
+}
+
+/** Texte affiché au-dessus des boutons de statut pendant une saisie non enregistrée. */
+export function dirtyTransitionHint(right: Permission | undefined): string {
+  if (right === 'no') return 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.';
+  if (right === 'partial') return 'Vos modifications ne sont pas encore enregistrées. Selon l’élément, votre compte peut ou non les enregistrer : un bouton de statut essaie de les enregistrer d’abord.';
+  return 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.';
+}
+
 export function ItemEditor({
   target,
   method,
@@ -125,7 +141,6 @@ export function ItemEditor({
     [projectId, target.mode],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   ).data;
-  const canUpdate = updateRight !== 'no';
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const history = useQuery(() => (item ? callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
@@ -144,7 +159,7 @@ export function ItemEditor({
   // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
   // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
   const dirty = target.mode === 'edit' && (title !== null || values !== null || phase !== undefined);
-  const saveFirst = dirty && canUpdate;
+  const saveFirst = saveBeforeTransition(dirty, updateRight);
 
   /** Enregistre la saisie ; rend l'élément enregistré, ou `null` (erreur affichée). La fiche reste ouverte. */
   const persist = async (): Promise<Item | null> => {
@@ -342,11 +357,7 @@ export function ItemEditor({
                 <StateBadge workflow={workflow} state={item.state} />
                 {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
-                    {updateRight === 'no'
-                      ? 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.'
-                      : updateRight === 'partial'
-                        ? 'Vos modifications ne sont pas encore enregistrées. Selon l’élément, votre compte peut ou non les enregistrer : un bouton de statut essaie de les enregistrer d’abord.'
-                        : 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.'}
+                    {dirtyTransitionHint(updateRight)}
                   </p>
                 )}
                 {!item.deletedAt && (
@@ -459,6 +470,7 @@ export function ItemEditor({
             </section>
             <section>
               <h3>Historique</h3>
+              {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
               <ol className="history-list">
                 {history.data?.map((ev) => (
                   <li key={ev.id}>
