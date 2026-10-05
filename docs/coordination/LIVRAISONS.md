@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-1915-N — Moment C MC77 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC77.md` (un relecteur indépendant) : N `eab7d04` (MC76-UB-2) **levé sous réserves** (MC77-N-1) ; fiche N `3404b5d` ajoutée (MC77-N-2 levée). Aucun bloquant.
+- Intégration poussée : fusions jusqu'à `b17e025`, revue `4b6add2` (`npm run verify` de 19:11Z à 19:23Z sur `a0c1a64` : 2844 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
+- Livraison : un déclencheur créé à 19:23:35Z, tiré à 19:23:38Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé. Demande portée : MC77-N-1 (« bibliothèque des packs » à `plan.ts:150`, assertion, phrase de la fiche) ; pas d'accusé séparé.
+
 ### LIV-20261005-1840-N, -U — Moment C MC76 (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC76.md` (deux relecteurs indépendants) : G `2724090`, M `bfe084a`, N `d5fef29`, U `40d86ad` **levés** ; accusés L `619fb5a`, S `f549ea3` conformes ; fiches seules M `0b596de`, N `c38dab1`, G `63ce3ea` ajoutées par la coordination. Aucun bloquant, aucune réserve ; réserves MC75-UA-1, L-1, N-1 levées. Textes : `scratchpad/gen/mc76/liv/*.txt` de la session de coordination.
 - Intégration poussée : fusions jusqu'à `28bd26b`, revue `003bbab` (`npm run verify` de 18:36Z à 18:48Z sur `cb7b0d6` : 2844 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0 ; `63ce3ea` ajouté ensuite, fiche seule). Aucune migration nouvelle.
