@@ -2392,6 +2392,12 @@ compte réel, R-26) :
 ### 2026-10-04T05:16Z — moment C MC48
 - **LIV-20261004-0520-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `e4eb614`.
 
+### 2026-10-05T10:42Z — transfert CH-48 (chantier U)
+- **LIV-20261005-1015-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `4b34514`. Pris acte : fichiers
+  partagés (`styles.css`, `components/**`, `shell/navigation.tsx`…) tenus par U, exports par ajouts seulement ; demandes
+  sur ces fichiers par la coordination ; panneaux de réunion de M inchangés, toujours par `meetingPanels`, accords R-31
+  jamais masqués. Fichiers attribués à M inchangés.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
