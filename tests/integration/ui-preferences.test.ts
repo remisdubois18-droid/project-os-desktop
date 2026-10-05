@@ -6,6 +6,8 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { SqliteDb } from '../../src/backend/db/sqlite';
+import { DB_FILE } from '../../src/backend/workspace/layout';
 import { providedMenu } from '../../src/core/ui/templates';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -79,5 +81,85 @@ describe('préférences d’interface (module ui)', () => {
     const after = await app.call('ui.getPreferences');
     expect(after.entries[0]!.data).toMatchObject({ groups: [{ label: 'Individuel' }] });
     expect(after.localAvailable).toBe(false);
+  });
+});
+
+/**
+ * Garde-fous du serveur (MC73-UA-1, UA-2, UA-9) : chacun de ces essais échoue si le garde-fou est retiré.
+ */
+describe('préférences d’interface : garde-fous', () => {
+  const big = () => ({ ...menu('X'), groups: Array.from({ length: 40 }, (_, i) => ({ key: `g${i}`, label: 'É'.repeat(80), entries: Array.from({ length: 200 }, (__, j) => `rubrique.${i}.${j}`) })) });
+
+  it('document de plus de 64 Kio refusé', async () => {
+    await expect(app.call('ui.setPreferences', { scope: 'menu', data: big() })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('64 Kio') });
+  });
+
+  it('tables propres au poste déclarées : vidées par le retrait de `sync.join` ; aucune méthode `ui.*` captée', async () => {
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    const { stationDataOf } = await import('../../src/backend/modules/sync/station');
+    expect(stationDataOf(BACKEND_MODULES).tables).toEqual(expect.arrayContaining(['ui_station_preferences', 'ui_meta']));
+    const ui = BACKEND_MODULES.find((m) => m.id === 'ui')!;
+    expect(ui.replication).toEqual({ stationTables: ['ui_station_preferences', 'ui_meta'], uncapturedMethods: ['ui.*'] });
+  });
+
+  it('espace d’équipe à deux comptes : chacun lit et efface sa seule disposition', async () => {
+    const owner = await app.call('access.enableTeam', { confirm: true });
+    const role = await app.call('access.createRole', { name: 'Préférences', permissions: [{ grant: { kind: 'group', group: 'default' }, scope: { kind: 'workspace' } }] });
+    const bea = await app.call('access.createAccount', { name: 'Béa' });
+    await app.call('access.assign', { accountId: bea.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('ui.setPreferences', { scope: 'menu', data: menu('Propriétaire') });
+    await app.call('access.selectAccount', { accountId: bea.id });
+    expect((await app.call('ui.getPreferences')).entries).toEqual([]);
+    await app.call('ui.setPreferences', { scope: 'menu', data: menu('Béa') });
+    await app.call('ui.resetPreferences', { scope: 'menu' });
+    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
+    const got = await app.call('ui.getPreferences');
+    expect(got.entries[0]!.data).toMatchObject({ groups: [{ label: 'Propriétaire' }] });
+  });
+});
+
+describe('préférences d’interface : poste synchronisé avec un autre compte (§4.3)', () => {
+  it('appel direct : écriture dans l’espace refusée ; la ligne du poste prime sur celle de l’espace', async () => {
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    // Disposition du compte enregistrée dans l'espace depuis un poste non inscrit.
+    await app.call('access.enableTeam', { confirm: true });
+    await app.call('ui.setPreferences', { scope: 'menu', data: menu('Espace') });
+    await app.call('workspace.close');
+    // Même espace, même compte, sur un poste inscrit dont le jeton appartient à un autre compte (`sync.node` surchargé).
+    const modules = BACKEND_MODULES.map((m) =>
+      m.id === 'sync'
+        ? { ...m, createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({ ...m.createHandlers!(ctx), 'sync.node': () => ({ state: 'registered', node: 'n1', since: null, tokenAccountId: 'compte-d-une-autre-personne' }) }) }
+        : m,
+    );
+    const station = env.makeApp({ modules });
+    await station.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
+    expect((await station.call('ui.getPreferences')).writesTo).toBe('station');
+    await expect(station.call('ui.setPreferences', { scope: 'menu', data: menu('Refusé') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await station.call('ui.setStationPreferences', { scope: 'menu', data: menu('Poste') });
+    const got = await station.call('ui.getPreferences');
+    expect(got.entries).toHaveLength(1);
+    expect(got.entries[0]).toMatchObject({ savedOn: 'station', data: { groups: [{ label: 'Poste' }] } });
+
+    // Copie de l'espace (comme l'état initial reçu par `sync.join`) : le retrait générique des données propres au poste
+    // vide `ui_station_preferences` et `ui_meta` ; la disposition de l'espace reste (MC73-UA-1).
+    const archive = join(env.root, 'etat-initial.zip');
+    const copy = join(env.root, 'copie');
+    await station.call('backup.create', { destination: archive });
+    await station.call('backup.restore', { path: archive, directory: copy });
+    const { removeStationData } = await import('../../src/backend/modules/sync/station');
+    const before = new SqliteDb(join(copy, DB_FILE));
+    expect(before.get<{ n: number }>('SELECT count(*) AS n FROM ui_station_preferences')!.n).toBe(1);
+    expect(before.get<{ n: number }>('SELECT count(*) AS n FROM ui_meta')!.n).toBe(1);
+    before.close();
+    expect(removeStationData(copy, BACKEND_MODULES).tables).toMatchObject({ ui_station_preferences: 1, ui_meta: 1 });
+    const db = new SqliteDb(join(copy, DB_FILE));
+    expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_station_preferences')!.n).toBe(0);
+    expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_meta')!.n).toBe(0);
+    expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_preferences')!.n).toBe(1);
+    db.close();
+  });
+
+  it('une écriture « poste » est refusée quand ce poste enregistre dans l’espace (MC73-UA-9)', async () => {
+    await expect(app.call('ui.setStationPreferences', { scope: 'menu', data: menu('Inutile') })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

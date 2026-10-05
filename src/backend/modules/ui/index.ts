@@ -2,8 +2,10 @@
  * Module backend « ui » — responsable : Chantier U — Ergonomie (décisions R-50, R-51 ; étude `docs/ergonomie/ADR-U1.md`).
  * Migrations : identifiants `ui.NNNN_nom`. Méthodes d'API : `ui.*` (contrat : src/core/contracts/api/ui.ts).
  * Préférences d'interface rattachées au compte, stockées dans l'espace ; jamais d'écriture dans les tables ni les
- * fichiers d'un autre module. **Aucune déclaration de capture ni de réplication** tant que K n'a pas donné son accord
- * écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) : les méthodes ne sont donc pas captées (préférences non synchronisées).
+ * fichiers d'un autre module. **Déclaration limitée** (MC73-UA-1, choix réversible de la coordination) : tables propres
+ * au poste (`ui_station_preferences`, `ui_meta`, vidées à `sync.join`) et aucune méthode captée ; **aucune table
+ * répliquée** tant que K n'a pas donné son accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) : préférences et modèles
+ * d'équipe ne sont donc pas encore synchronisés entre postes.
  */
 import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
@@ -57,6 +59,7 @@ export const uiMigrations: Migration[] = [
 export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
+  replication: { stationTables: ['ui_station_preferences', 'ui_meta'], uncapturedMethods: ['ui.*'] },
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     return {
