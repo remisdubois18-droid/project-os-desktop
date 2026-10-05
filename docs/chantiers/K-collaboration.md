@@ -10644,3 +10644,5 @@ ou (b) lui remettre le compte rendu et le brouillon tels quels, titres compris (
 (documentation seule).
 
 **Fichiers** : cette fiche seulement (entrée au journal ; renvoi et titre mis à jour dans « ADR proposées »).
+
+**Contrôle des chevauchements (version 5)** : `node scripts/controle/check-overlaps.mjs --chantier K` (10:43:32Z, après `1fbc444`) : **0 bloquant** ; « vérification incomplète » (branches sans base commune). `npm run verify` non requis : seule cette fiche est modifiée.
