@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T19:46Z — `check-overlaps --chantier N` après la poussée de `8751bd9` (MC77)
+- Lancé à 19:35:39Z, après la poussée de `8751bd9` (19:35:30Z) ; assemblage lu : `4b6add2` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 19:45:51Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
+
 ### 2026-10-05T19:35Z — LIV-20261005-1915-N reçu (`4b6add2` fusionnée ; MC77 levée sous réserves ; MC77-N-1)
 - Lu à 19:24Z (notification de 19:23Z). Détail : « Suites de la revue MC77 » en fin de fiche. Poussée tenant lieu d'accusé.
 
