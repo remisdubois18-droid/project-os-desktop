@@ -202,6 +202,8 @@ test('W2 — deux profils : point sur A (127.0.0.1), B rejoint depuis l’accuei
     await expect(pa.getByTestId('team-station-state')).toContainText('Inscription : poste inscrit');
 
     const rej = pb.getByRole('region', { name: 'Rejoindre une équipe' });
+    // Formulaire replié à l'accueil (mode compact, demande U-5 du chantier U, intégré au moment C MC72).
+    await rej.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
     await rej.getByLabel('Adresse du point à rejoindre').fill(url);
     await rej.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
     await rej.getByLabel('Jeton de votre compte').fill(tokLou);
