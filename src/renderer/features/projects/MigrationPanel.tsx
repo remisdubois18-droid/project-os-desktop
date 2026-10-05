@@ -10,6 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -71,7 +72,7 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
       {p && (
         <div className="migration-plan">
           <p>
-            Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({p.itemCount} élément(s)). Rien n’est modifié
+            Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({plural(p.itemCount, 'élément', 'éléments')}). Rien n’est modifié
             tant que vous ne confirmez pas ; un retour arrière reste possible tant que le projet n’a pas été modifié.
           </p>
           {p.blocking.length > 0 && <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />}
@@ -155,7 +156,7 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
               {p.stateMappings.map((m) => (
                 <FormField
                   key={`${m.typeKey}-${m.fromState}`}
-                  label={`${typeLabel(m.typeKey)} — « ${m.fromLabel} » (${m.itemCount} élément(s)) devient :`}
+                  label={`${typeLabel(m.typeKey)} — « ${m.fromLabel} » (${plural(m.itemCount, 'élément', 'éléments')}) devient :`}
                   htmlFor={`map-${m.typeKey}-${m.fromState}`}
                   required
                 >
@@ -199,7 +200,7 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
               </ul>
               <label className="checkbox">
                 <input type="checkbox" checked={acceptLoss} onChange={(e) => setAcceptLoss(e.target.checked)} />
-                J’accepte le retrait de ces {p.dataLoss.length} valeur(s) (elles restent consultables dans l’historique)
+                J’accepte le retrait de {p.dataLoss.length > 1 ? `ces ${p.dataLoss.length} valeurs` : 'cette valeur'} (elles restent consultables dans l’historique)
               </label>
             </>
           )}

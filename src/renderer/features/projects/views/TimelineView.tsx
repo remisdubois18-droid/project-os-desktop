@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { addDays, dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory } from '../../../../core/domain/method-model';
+import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { dateOf, refNumber } from './common';
 
@@ -11,6 +12,8 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const today = toIsoDate(new Date());
+  // Retard : règle du noyau (R1).
+  const late = overdueIds(def, ctx.items, today);
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
   const rows = useMemo(
@@ -80,14 +83,15 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                     <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                       <span className="ref">{item.ref}</span> {item.title}
                     </button>
+                    {late.has(item.id) && <OverdueTag compact />}
                   </div>
                   <div className="timeline-track" style={{ width }}>
                     <button
                       type="button"
-                      className={`timeline-bar cat-${cat}`}
+                      className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}`}
                       style={{ left, width: Math.max(w, 8) }}
                       title={`${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}`}
-                      aria-label={`${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}`}
+                      aria-label={`${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}`}
                       onClick={() => ctx.openItem(item.id)}
                     >
                       {w > 60 ? item.title : ''}

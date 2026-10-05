@@ -8,6 +8,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { LevelTag } from './RisksTab';
+import { plural } from '../../components/text';
 
 const MAX = 5;
 
@@ -54,7 +55,7 @@ export function RisksCockpitCard({ ctx }: { ctx: ProjectContext }) {
           </ul>
           <p className="small muted">
             {atTop > 0 ? `${atTop} au niveau le plus élevé. ` : ''}
-            {unrated > 0 ? `${unrated} risque(s) sans cotation complète.` : ''}
+            {unrated > 0 ? `${plural(unrated, 'risque sans cotation complète', 'risques sans cotation complète')}.` : ''}
           </p>
         </>
       )}

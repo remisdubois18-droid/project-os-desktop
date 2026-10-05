@@ -5,6 +5,8 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
+import { overdueIds } from '../../../components/overdue';
+import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
 import { dateOf, typeColor } from './common';
 
@@ -17,6 +19,8 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const now = new Date();
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const today = toIsoDate(now);
+  // Retard : règle du noyau (R1).
+  const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
 
   const { byDate, undated } = useMemo(() => {
     const map = new Map<string, Item[]>();
@@ -62,7 +66,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             </span>
           ))}
         </span>
-        {undated > 0 && <span className="muted small">{undated} élément(s) sans date non affiché(s)</span>}
+        {undated > 0 && <span className="muted small">{plural(undated, 'élément sans date non affiché', 'éléments sans date non affichés')}</span>}
       </div>
       <table className="calendar-grid">
         <thead>
@@ -91,17 +95,18 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                           <li key={i.id} data-item-ref={i.ref}>
                             <button
                               type="button"
-                              className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}`}
+                              className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
                               style={{ borderLeftColor: typeColor(def, i.typeKey) }}
                               onClick={() => ctx.openItem(i.id)}
-                              title={`${i.ref} — ${i.title}`}
+                              title={`${i.ref} — ${i.title}${late.has(i.id) ? ' (en retard)' : ''}`}
                             >
                               <span className="ref">{i.ref}</span> {i.title}
+                              {late.has(i.id) && <span className="overdue-word"> en retard</span>}
                             </button>
                           </li>
                         );
                       })}
-                      {list.length > MAX_PER_DAY && <li className="small muted">+{list.length - MAX_PER_DAY} autre(s)</li>}
+                      {list.length > MAX_PER_DAY && <li className="small muted">+{plural(list.length - MAX_PER_DAY, 'autre', 'autres')}</li>}
                     </ul>
                   </td>
                 );

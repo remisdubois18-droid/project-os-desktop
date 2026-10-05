@@ -1,0 +1,102 @@
+/**
+ * Chantier U, U1 (gains rapides R1, R8, R9, R10, R11) : fonctions de l'interface sans rendu dynamique.
+ * - R10 : une seule `plural()` pour l'interface ;
+ * - R1 : retard repris de la règle du noyau (`computeCockpit`), jamais recalculé ;
+ * - R9 : erreurs conservées, au plus trois notifications passagères ;
+ * - R8 : menu rendu fermé, bouton annoncé comme menu ;
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { simpleMethod } from '../../src/core/methods/builtin';
+import { MenuButton } from '../../src/renderer/components/Menu';
+import { OverdueTag, overdueIds } from '../../src/renderer/components/overdue';
+import { plural } from '../../src/renderer/components/text';
+import { addToast, MAX_TRANSIENT_TOASTS, type Toast } from '../../src/renderer/components/toast';
+
+let n = 0;
+function item(typeKey: string, state: string | null, fields: Item['fields'] = {}, extra: Partial<Item> = {}): Item {
+  n++;
+  return {
+    id: `id-${n}`,
+    projectId: 'p',
+    typeKey,
+    ref: `X-${n}`,
+    title: `${typeKey} ${n}`,
+    state,
+    fields,
+    origin: { kind: 'manual' },
+    createdAt: '',
+    createdBy: '',
+    updatedAt: '',
+    updatedBy: '',
+    rev: 1,
+    deletedAt: null,
+    phase: null,
+    ...extra,
+  };
+}
+
+describe('plural (R10)', () => {
+  it('accorde selon le nombre et accepte un texte pour zéro', () => {
+    expect(plural(1, 'élément', 'éléments')).toBe('1 élément');
+    expect(plural(3, 'élément', 'éléments')).toBe('3 éléments');
+    expect(plural(0, 'élément', 'éléments')).toBe('0 élément');
+    expect(plural(0, 'élément', 'éléments', 'Aucun élément')).toBe('Aucun élément');
+  });
+});
+
+describe('retard visible (R1)', () => {
+  const today = '2026-10-10';
+  const items = [
+    item('action', 'a_faire', { echeance: '2026-10-05' }), // en retard
+    item('action', 'en_cours', { echeance: '2026-10-12' }),
+    item('action', 'terminee', { echeance: '2026-10-01' }), // terminée : pas en retard
+    item('action', 'annulee', { echeance: '2026-09-01' }),
+    item('action', 'a_faire', { echeance: '2026-09-30' }, { deletedAt: '2026-10-02' }),
+  ];
+
+  it('reprend exactement la liste « en retard » du noyau', () => {
+    const fromCore = computeCockpit(simpleMethod, items, today).overdue.map((e) => e.id);
+    expect([...overdueIds(simpleMethod, items, today)]).toEqual(fromCore);
+    expect(fromCore).toEqual([items[0]!.id]);
+  });
+
+  it('la pastille écrit le mot, pas seulement une couleur', () => {
+    const html = renderToStaticMarkup(createElement(OverdueTag));
+    expect(html).toContain('En retard');
+    expect(html).toContain('data-overdue="true"');
+  });
+});
+
+describe('notifications (R9)', () => {
+  const t = (id: number, tone: Toast['tone']): Toast => ({ id, tone, title: `n${id}` });
+
+  it('garde au plus trois notifications passagères, les plus récentes', () => {
+    let all: Toast[] = [];
+    for (let i = 1; i <= 5; i++) all = addToast(all, t(i, 'success'));
+    expect(all.map((x) => x.id)).toEqual([3, 4, 5]);
+    expect(all).toHaveLength(MAX_TRANSIENT_TOASTS);
+  });
+
+  it('ne retire jamais une erreur', () => {
+    let all: Toast[] = [t(1, 'error'), t(2, 'error')];
+    for (let i = 3; i <= 8; i++) all = addToast(all, t(i, 'info'));
+    expect(all.filter((x) => x.tone === 'error').map((x) => x.id)).toEqual([1, 2]);
+    expect(all.filter((x) => x.tone !== 'error')).toHaveLength(MAX_TRANSIENT_TOASTS);
+  });
+});
+
+describe('menu déroulant (R8)', () => {
+  it('rendu fermé, bouton annoncé comme menu, avec un texte visible', () => {
+    const html = renderToStaticMarkup(
+      createElement(MenuButton, { label: 'Autre… ▾', ariaLabel: 'Créer un autre type d’élément', entries: [{ key: 'a', label: 'A', onSelect: () => {} }] }),
+    );
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('Autre…');
+    expect(html).not.toContain('role="menu"');
+  });
+});

@@ -12,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { plural } from '../../components/text';
 
 const MAX_REFS_IN_CELL = 4;
 
@@ -76,7 +77,7 @@ function Matrix({ reg, matrix, rowsById, ctx }: { reg: RiskRegister; matrix: Ris
                         <span className="risks-cell-level">{c.level ? c.level.label : 'Non classé'}</span>
                         {c.score !== null && <span className="small muted"> · {c.score}</span>}
                       </div>
-                      <div className="risks-cell-count" aria-label={`${n} risque(s) : ${i.label} et ${p.label}`}>
+                      <div className="risks-cell-count" aria-label={`${plural(n, 'risque', 'risques')} : ${i.label} et ${p.label}`}>
                         {n === 0 ? '—' : `${n} risque${n > 1 ? 's' : ''}`}
                       </div>
                       {refs.length > 0 && (
