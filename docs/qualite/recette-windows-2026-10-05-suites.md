@@ -77,10 +77,10 @@ l'agent de recette, §0.3 seul, à la demande du propriétaire.
 
 | N° | État au 2026-10-05 vers 07:00Z |
 |---|---|
-| RW2-K-1 à K-4 | Livrés à K (LIV-20261005-0700-K). |
-| QA-04 | Produit corrigé par M le 2026-09-30. Livré à Q (LIV-20261005-0700-Q) : test et `ANOMALIES.md`. |
+| RW2-K-1 à K-4 | Corrigés par K (`8b257a4`), revues MC66-K et MC66-K-windows levées sous réserves, intégrés `6dc8f4a`. Réserve MC66-K-1 (borne des composants selon le système) livrée à K. À revérifier sous Windows. |
+| QA-04 | **Close** : produit corrigé par M (`cae13ed`), essai de Q `73095d4` (réunion choisie à l'écran), revue MC66-Q levée, intégré `6dc8f4a`. |
 | P2-2 | Aucune livraison : limite déjà consignée par R (lot R4). |
-| M6, W2 | Coordination : EC-59 et EC-60. |
+| M6, W2 | Corrigés sous Linux par la coordination (EC-59 ; EC-60 en partie), intégrés `6dc8f4a`. À revérifier sous Windows. |
 | L2 | Scénario corrigé par la coordination. |
 | Nuit | Scripts corrigés par la coordination. À reprendre sous Windows (§0.3). |
 
