@@ -788,7 +788,10 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   (proposition). UA-3, L-2 : aucune action.
 - Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 268 fichiers d'essais, 2844 essais
   réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 7,6 min). Non vérifié sous Windows.
-- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
+- Contrôle des chevauchements après la poussée de `1bc53bc` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  18:26Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations (fichiers attribués à U
+  sous des responsabilités de la coordination, connus) ; « aucun chevauchement trouvé ». Premier passage incomplet
+  (dépôt superficiel, branches non récupérées) : relancé après `git fetch --all --unshallow`.
 
 ## Compte rendu
 
