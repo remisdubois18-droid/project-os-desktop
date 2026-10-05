@@ -1828,3 +1828,7 @@ LibreOffice sous Linux »).
 ### 2026-10-03T21:31Z — LIV-20261003-2120-L reçu (lue à 21:22:10Z)
 
 - **LIV-20261003-2120-L reçu** (lue à 21:22:10Z) : `72aa305` intégré (`0789d89`, MC40 levée) ; MC40-L-1 corrigé par la coordination ; MC40-L-2 (dossiers `tmp-prive-*` retirés par l'`afterAll` de chaque fichier) noté ; aucune relance. Fusion de l'assemblage `0789d89`. `npm run verify` (fini à 21:31:23Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 693 tests réussis, 5 ignorés ; e2e 97 réussis. `check-overlaps --chantier L` (21:31:26Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible.
+
+### 2026-10-05T10:41Z — LIV-20261005-1015-L reçu (lue à 10:41Z)
+
+- **LIV-20261005-1015-L reçu** (transfert CH-48, chantier U, R-50, R-51) : noté — mes fichiers attribués inchangés ; `components/**`, `shell/navigation.tsx` et `styles.css` importés tels quels (exports de U par ajouts seulement) ; toute demande sur les fichiers de U par la coordination ; cahier d'écran de `features/documents/**` attendu au moment B (réalisation par L avec les composants de U) ; textes R5 (`FormatsPage.tsx`) en demande plus tard. Aucune poussée (consigne de la livraison). Disponible.
