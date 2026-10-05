@@ -27,6 +27,15 @@ Retrait : `Unregister-ScheduledTask ProjectOS-Recette`.
 **Autorisée par le propriétaire le 2026-10-04 (R-49)** : remplacement répété de l'installation et publication des rapports.
 Mise en place par l'agent de la prochaine recette, avec contrôle préalable du nom du compte dans le rapport publié
 (`docs/RECETTE_WINDOWS_AGENT.md` §0.3).
+**Confidentialité (2026-10-05)** : la recette du 2026-10-05 a bloqué la mise en place, car le rapport brut contenait le
+nom du compte (chemin du rapport). Depuis :
+- `verifier-windows.ps1` écrit les chemins du profil sous la forme `%USERPROFILE%` ;
+- `nuit.ps1` ne publie qu'une copie masquée par `anonymiser.ps1` (dossier de profil, nom du compte et nom du poste) ;
+- si le nom du compte subsiste, seul un avis « BLOQUÉ (masquage) » est publié ;
+- le commit publié porte l'identité neutre « Recette Windows », jamais celle configurée sur le poste.
+
+Vérifié sous Linux avec PowerShell 7.4 sur des données fictives, dépôt et branche de rapports locaux. Pas encore sous
+Windows PowerShell 5.1.
 
 ## Limites
 
