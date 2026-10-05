@@ -4,6 +4,7 @@
  * refusée de la base SQLite sont traduites ; toute autre erreur reste telle quelle (un défaut du logiciel reste
  * `INTERNAL`, sans être déguisé en faute de l'utilisateur).
  */
+import { posix, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fsErrorMessage } from '../../core/backup/errors';
 
@@ -20,6 +21,16 @@ function systemCode(e: unknown): string | null {
   return null;
 }
 
+/**
+ * Un nom de dossier du chemin dépasse la borne du système (255 caractères sous Windows, 255 octets ailleurs) ? Même règle
+ * que `pathComponentTooLong` du magasin des contenus (K), que la frontière du magasin interdit d'importer ici.
+ */
+function componentTooLong(directory: string): boolean {
+  const windows = process.platform === 'win32';
+  const parts = windows ? win32.resolve(directory).split(/[\\/]+/) : posix.resolve(directory).split('/');
+  return parts.some((c) => (windows ? c.length : Buffer.byteLength(c, 'utf8')) > 255);
+}
+
 function sqliteCantOpen(e: unknown): boolean {
   const x = e as { code?: unknown; errcode?: unknown } | null;
   return x?.code === 'ERR_SQLITE_ERROR' && typeof x.errcode === 'number' && (x.errcode & 0xff) === SQLITE_CANTOPEN;
@@ -31,9 +42,13 @@ function sqliteCantOpen(e: unknown): boolean {
  */
 export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert'): unknown {
   if (PosError.is(e)) return e;
-  const code = systemCode(e);
+  const reported = systemCode(e);
   const cantOpen = sqliteCantOpen(e);
-  if (!code && !cantOpen) return e;
+  if (!reported && !cantOpen) return e;
+  // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
+  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
+  const original = reported ?? 'SQLITE_CANTOPEN';
+  const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
   const length = directory.length;
   const cause = e instanceof Error ? e.message : String(e);
   const long =
@@ -49,7 +64,8 @@ export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: '
   return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier.${reason}`, {
     directory,
     length,
-    ...(code ? { code } : { code: 'SQLITE_CANTOPEN' }),
+    code: code ?? original,
+    ...(code && code !== original ? { systemCode: original } : {}),
     message: cause,
   });
 }
