@@ -83,7 +83,7 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Au 2026-10-05 vers 15:10Z : **Q-22 en attente** (charte neutre du chantier U : option A ou B, nom affiché « Project OS », icônes dans le menu ; captures `docs/ergonomie/2026-10-05-charte/` ; texte dans `REGISTRE_DECISIONS.md` § R-50) ; **Q-21 toujours en attente** (R-48 : compte rendu remis à un invité ; coût de (a) : 2 à 3 cycles), avec la confirmation sur le brouillon partagé.
+Au 2026-10-05 vers 17:15Z : **Q-23 en attente** (inventaire des bibliothèques à reprendre, R-52 ; `REGISTRE_DECISIONS.md` § R-52) ; puis, au 2026-10-05 vers 15:10Z : **Q-22 en attente** (charte neutre du chantier U : option A ou B, nom affiché « Project OS », icônes dans le menu ; captures `docs/ergonomie/2026-10-05-charte/` ; texte dans `REGISTRE_DECISIONS.md` § R-50) ; **Q-21 toujours en attente** (R-48 : compte rendu remis à un invité ; coût de (a) : 2 à 3 cycles), avec la confirmation sur le brouillon partagé.
 
 Au 2026-10-05 vers 10:20Z : **R-51 répondue** (personnalisation : « me suit partout », modèle d'équipe proposé jamais imposé, rubriques interdites masquées par défaut, tout dans le même lot ; rapport `REP-20261005-0945-R-51`) ; **Q-21 en attente** (R-48 : compte rendu remis à un invité, titres des points de l'ordre du jour remplacés ou non par l'intitulé neutre ; texte et options dans `REGISTRE_DECISIONS.md` § R-48), avec une confirmation sur le brouillon partagé (MC68-K-5).
 
