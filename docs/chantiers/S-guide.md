@@ -717,3 +717,5 @@
   redirections comme avant) ; `verifier-guide.mjs` inchangé (référence 0a52027). `check-overlaps --chantier S` est
   lancé après la poussée ; heure et résultat ajoutés à la ligne suivante. **Reste** : décrire U3 (un cycle) ; citations
   d'enregistrement.
+  Après la poussée de `60e7b3f` : `check-overlaps --chantier S` à 18:21Z (18:21:18), 0 bloquant nouveau, 0 bloquant
+  connu, « vérification incomplète ».
