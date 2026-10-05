@@ -157,6 +157,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    l'accueil, P-2). Nom par défaut du dossier : « Espace d'équipe » dans le dossier choisi.
 6. **Sauvegarde** : nom proposé `<espace>-avant-equipe-<date>.posbackup` ; filtre de fichier recopié (une ligne) faute
    de pouvoir importer `features/backup` (frontières).
+7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
+   l'émission ; message selon la valeur `revoked` rendue.
 8. **Accueil** (MC11-P-2) : `welcomeActions: [{ key: 'team-join', order: 10 }]` rend `JoinWizard where="welcome"` ;
    texte sans la phrase sur l'espace ouvert. Libellé « Dossier où placer l'espace rejoint » : ne contient pas
    « Dossier de l'espace » de l'accueil (sélecteurs e2e par sous-chaîne, 78 usages). Un échec de `sync.join` est aussi
@@ -167,17 +169,16 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
    réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
    `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
-12. **Mode compact à l'accueil** (demande U-5, constat 17 de l'audit d'ergonomie) : avec `where="welcome"`, seul un
-   bouton « Rejoindre une équipe… » (`aria-expanded`) est affiché au premier lancement ; il déplie le formulaire inchangé
-   (mêmes libellés). La section de l'espace reste dépliée.
+10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
 11. **Épinglage** (O-3, MC36-P-1) : champ facultatif « Empreinte du certificat du point » dans « Rejoindre une équipe »,
    normalisé par `normalizeCertificateSha256` et refusé avec `CERTIFICATE_SHA256_INVALID_MESSAGE` (`src/core/sync/fingerprint.ts`,
    K, importés) ; transmis à `sync.join` (`certificateSha256`). Champ propre à P (le `CertificateField` de K est dans
    `features/sync`, non importable par les frontières) : réemploi possible si K et la coordination le déplacent vers un
    emplacement partagé (choix réversible, à revoir).
-10. **Bornes** (MC10-P-7) : messages construits à partir du refus de zod (`minimum`, `maximum`), aucun nombre recopié.
-7. **Révocation** (P-1) : bouton « Révoquer… » par compte, fenêtre de confirmation, même jeton d'amorçage que
-   l'émission ; message selon la valeur `revoked` rendue.
+12. **Mode compact à l'accueil** (demande U-5, constat 17 de l'audit d'ergonomie) : avec `where="welcome"`, seul un
+   bouton « Rejoindre une équipe… » (`aria-expanded`) est affiché au premier lancement ; il déplie le formulaire inchangé
+   (mêmes libellés). La section de l'espace reste dépliée.
+   Focus sur « Adresse du point à rejoindre » au dépliage (MC72-P-1).
 
 ## Journal
 
@@ -523,3 +524,11 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `POS_P_COFFRE=1` : 1 réussi ; `npm run check` terminé à 14:25Z : vert (2 773 tests réussis, 36 ignorés) ;
   `npm run test:e2e` terminé à 14:32Z : 99 réussis, 1 ignoré ; `check-overlaps --chantier P` à 14:32Z : 0 bloquant
   (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés). **Reste** : recette Windows.
+- 2026-10-05T15:28Z : **LIV-20261005-1530-P reçu** (lu à 15:15Z ; déclencheur à 15:15:02Z) ; assemblage `0a52027c` fusionné.
+  **Fait** : MC72-P-1 — au dépliage par la personne (« Rejoindre une équipe… »), le focus passe au champ « Adresse du
+  point à rejoindre » (jamais à l'affichage de la section) ; l'e2e l'exige (`toBeFocused()`). MC72-P-3 — points de
+  l'ADR-P1 remis dans l'ordre (1 à 12). MC72-P-2 : fait par la coordination.
+  **Vérifié** : mutation « focus retiré » détectée (ligne 382, `toBeFocused`), fichier restauré ; `npm run check` terminé
+  à 15:21Z : vert (2 781 tests réussis, 36 ignorés) ; `npm run test:e2e` terminé à 15:28Z : 101 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 15:28Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
+  **Reste** : recette Windows.

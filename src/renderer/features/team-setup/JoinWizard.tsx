@@ -4,7 +4,7 @@
  * inscrit ce poste. Paramètres validés par le schéma du contrat ; le contrôle du dossier reste celui de `sync.join`.
  * Intégration subordonnée à la correction LK6-1 de K (fiche P).
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -20,6 +20,12 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   /** Mode compact à l'accueil (demande U-5, constat 17 de l'audit d'ergonomie) : un bouton déplie le formulaire. */
   const [open, setOpen] = useState(where !== 'welcome');
+  /** Dépliage par la personne : le focus passe au premier champ (MC72-P-1), jamais à l'affichage de la section. */
+  const [unfolded, setUnfolded] = useState(false);
+  const urlInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (unfolded) urlInput.current?.focus();
+  }, [unfolded]);
   const [url, setUrl] = useState('');
   const [profile, setProfile] = useState<SyncHostingProfile>('serveur-local');
   const [token, setToken] = useState('');
@@ -68,7 +74,10 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
         <h2>Rejoindre une équipe depuis ce poste</h2>
         <p className="small">Vous avez reçu une adresse et un jeton ? Rejoignez l’espace de votre équipe sur ce poste.</p>
         <div>
-          <Button aria-expanded={false} onClick={() => setOpen(true)}>
+          <Button aria-expanded={false} onClick={() => {
+              setOpen(true);
+              setUnfolded(true);
+            }}>
             Rejoindre une équipe…
           </Button>
         </div>
@@ -95,7 +104,7 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
         </ul>
       )}
       <FormField label="Adresse du point à rejoindre" htmlFor={`${id}-url`} hint="Communiquée par l’administrateur de l’équipe (https hors de ce poste).">
-        <input id={`${id}-url`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://serveur.exemple" />
+        <input ref={urlInput} id={`${id}-url`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://serveur.exemple" />
       </FormField>
       <FormField label="Profil d’hébergement du point à rejoindre" htmlFor={`${id}-profile`}>
         <select id={`${id}-profile`} value={profile} onChange={(e) => setProfile(e.target.value as SyncHostingProfile)}>
