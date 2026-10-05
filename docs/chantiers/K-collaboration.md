@@ -1417,12 +1417,12 @@ permissions que l'API ; parcours `tests/e2e/sync-move-leave.spec.ts`. Linux seul
   la réponse du point (`left`, MC11-K-4) : « nœud détaché au point » seulement si le point l'a détaché ; sinon « le
   point n'avait pas ce nœud attribué à ce compte ». Un compte ne détache jamais le nœud d'un autre compte.
 
-### ADR-K11 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, **non appliquée** ; en attente de l'accord du propriétaire)
+### ADR-K11 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, **non appliquée** ; réponses du propriétaire reçues le 2026-10-05, Q-21 ouverte ; aucun lot avant le moment A)
 
-Étude au journal : **version 4**, entrée « 2026-10-05T09:19Z — ADR-K11, version 4 », limitée aux réponses du propriétaire
-(Q-1 à Q-20, 2026-10-05 vers 09:00Z) ; elle remplace la version 3 (« 2026-10-05T02:16Z », présentée au propriétaire), elle-même
-après les versions 1 (non recevable, MC63) et 2 (MC64). Une question nouvelle (Q-21, §F.1). Numéro choisi parce qu'ADR-K9 et
-ADR-K10 sont déjà pris (C-3).
+Étude au journal : **version 4** (« 2026-10-05T09:19Z »), limitée aux réponses du propriétaire (Q-1 à Q-20), **modifiée par
+la version 5** (« 2026-10-05T10:43Z » : mécanisme de Q-21 (a), responsables des écrans et chemin critique, chiffrage entier,
+portée « par compte », Q-17, termes). Versions 1 à 3 au journal pour la trace. Question ouverte : Q-21. Numéro choisi parce
+qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
 
 ## Journal
 
@@ -10500,3 +10500,147 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-05T10:42Z — LIV-20261005-1015-K reçu (lu à 10:41Z ; MC68 : `2530af9` intégré, levée sous réserves, code levé sans réserve ; version 5 courte de l'étude à écrire : MC68-K-1 à K-4, K-6, K-7 ; chantier U lancé, frontière notée ; aucun lot avant le moment A ; assemblage fusionné)
+
+### 2026-10-05T10:43Z — ADR-K11, version 5 (courte) — Réplication partielle par projet et réunions partagées (R-48), réponses du propriétaire reçues le 2026-10-05 (étude de conception, LIV-20261005-1015-K ; **non appliquée** : aucun lot avant le moment A de la construction)
+
+**Statut** : documentation seule. Cette version **modifie** la version 4 (« 2026-10-05T09:19Z ») sur les seuls points
+ci-dessous ; tout le reste de la v4 vaut tel quel. Constats traités : MC68-K-1 (§1), K-2 (§3), K-3 (§2), K-4 (§4), K-6
+(§5), K-7 (§6) ; MC68-K-5 est présenté par la coordination. Légende de la v4 ; vérifié à `4b34514` (assemblage
+fusionné).
+
+#### 1. Q-21 : mécanisme de l'option (a) ; (b) vaut aussi pour le brouillon (MC68-K-1)
+
+**Fait [V]** : le brouillon est un texte libre par section ; `saveMinutesDraft` remplace le texte de chaque section
+(`meetings/service.ts:903-925`) ; à la génération, chaque point donne une **ligne d'en-tête** non indentée :
+« `n. intitulé` » dans « ordre du jour » et « faits », « `- intitulé` » dans « points incertains » ; ses notes suivent,
+**indentées** de trois espaces (`core/meetings/minutes.ts:70-78`, `:99-103`, fonction `indent`).
+
+**Mécanisme de (a)** [P, R-42], appliqué par le point à la construction de la copie de l'invité, pour le brouillon et
+pour chaque version publiée :
+1. seules les sections de nature « ordre du jour », « faits » et « points incertains » sont lues ;
+2. dans ces sections, seule une **ligne d'en-tête** (non indentée, de la forme générée) est remplacée par l'intitulé
+   neutre, et seulement si son intitulé est :
+   - l'intitulé **actuel** d'un point de cette réunion qui vise un élément, ou
+   - commence par « `référence —` » d'un élément visé par un point de cette réunion (forme par défaut, `service.ts:497`,
+     gardée si l'élément a été renommé depuis) ;
+3. jamais les notes (lignes indentées), jamais une autre section, jamais le texte des membres du projet : leur compte
+   rendu publié et son empreinte sont inchangés ; la copie de l'invité est signalée « version pour invité ».
+
+**Limites de (a)** (à dire avec la question) :
+- un intitulé **retapé ou modifié à la main** dans le brouillon n'est pas retrouvé : il reste lisible, comme un titre
+  cité dans une note ;
+- un point **retiré de l'ordre du jour après la publication** n'est plus relié à son élément : son en-tête reste lisible
+  dans les versions déjà publiées ;
+- une ligne de note écrite sans retrait et identique à un en-tête serait remplacée (cas rare, sans perte : la version
+  des membres est intacte).
+
+**Coût de (a) revu** : **+2 à 3 cycles** (au lieu de +1 à 2) : formes générées par nature de section, versions publiées
+et brouillon, intitulés renommés, essais des limites ci-dessus.
+
+**(b)** : l'invité reçoit le compte rendu publié **et** le brouillon tels quels, titres compris ; l'intitulé neutre ne
+vaut que pour l'ordre du jour. Coût nul.
+
+#### 2. Responsables des écrans et chemin critique (MC68-K-3)
+
+Colonne du tableau « Fichiers d'écran » de la v4 (§G) remplacée par le registre actuel (CH-48, CH-40) :
+
+| Fichier | Responsable au registre | Changement demandé par R-48 |
+|---|---|---|
+| `src/renderer/features/meetings/SessionPanel.tsx` | **U** (CH-48) | participant « membre de l'équipe » ou « nom libre » ; mention « invité (lecture) » |
+| `src/renderer/features/meetings/MeetingView.tsx` | **U** (CH-48) | lecture seule d'une copie de réunion ; « version pour invité » si Q-21 (a) |
+| `src/renderer/features/meetings/MeetingsTab.tsx` | **U** (CH-48) | « Réunions où je suis invité » |
+| `src/renderer/features/meetings/MinutesPanel.tsx` | **U** (CH-48) | « brouillon partagé » ; rechargement après un refus de révision |
+| `src/renderer/features/projects/ItemEditor.tsx` | **U** (CH-48) | extrémité de remplacement (titre, état), non ouvrable |
+| `src/renderer/features/portfolio/DependenciesTab.tsx` | **U** (CH-48) | idem |
+| écrans du projet listés dans la fiche de U | **U** (CH-48) ; **R** garde `ProjectHistory.tsx`, `BaselinesTab.tsx`, `PhasesTab.tsx` (CH-40) | projet en copie partielle (C-7) |
+| écran « Mon travail » (à créer) | **U** | réunions où l'on est invité |
+
+**Phrase commune** (reprise de la fiche de U) : « U vise à refaire les écrans des réunions avant L4 ; après L4 (L5 pour
+`ItemEditor` et `DependenciesTab`), U réalise les changements du §G tant que CH-48 est actif ; si U tarde, la
+coordination les confie à un autre responsable par un moment B ; L7 vient après ces changements. »
+
+**Ce que K fournit** : la méthode d'API et la donnée (L4, L5, C-7) ; aucun fichier d'écran de U. **K n'attend pas U
+pour L0 à L6.**
+
+**Chemin critique corrigé** : L0 → L1 → L2 → (L4 après le préalable C5 ; L5) → **changements d'écran de U** → L7. L3,
+L5 et L6 avancent en parallèle une fois L0 figé.
+
+**Essais partagés avec U** (rappel de la livraison) : `tests/unit-web/portfolio-extremite-masquee.test.ts` passe à U et
+lit `src/core/access/masking.ts` (K) : tout changement des libellés masqués en L5 (Q-13) est annoncé par la
+coordination, U adapte l'essai dans le même cycle ; `tests/unit-web/sync-page-empreinte.test.ts` reste à K et doit
+rester vert sans modification.
+
+#### 3. Chiffrage complet (MC68-K-2)
+
+**C-7, rangé et chiffré** [H] :
+- option **(A)** (préférence de K) : les méthodes de lecture du noyau (`projects.get`, `items.get`, `items.list`)
+  lisent les copies partielles ; fichiers du noyau (COORD) et port de lecture des copies (K) ; lot **L5** ; **+2 à 3
+  cycles** ; écrans de projet inchangés, sauf la mention « lecture seule » (U) ;
+- option **(B)** : écran de lecture séparé ; lot **L4** côté API (+1) ; l'écran est à U (hors chiffrage de K).
+
+**Changements d'écran du §G** : **non comptés** dans le chiffrage de K ; ils sont au chiffrage de U. Ordre de grandeur
+[H] pour U : 2 à 4 cycles une fois L4 et L5 livrés.
+
+**Portée « par compte »** (§4) : +0 à 1 cycle en L0 et L1.
+
+**Fourchette de K, entière** :
+
+| Cas | Cycles |
+|---|---|
+| lots L0 à L7 et préalable C5 (v4) | 36 à 61 |
+| + portée « par compte » | 36 à 62 |
+| + C-7 option (A) | **38 à 65** |
+| + Q-21 option (a) | **40 à 68** |
+
+Sommes : 36 + 0 + 2 + 2 = 40 ; 61 + 1 + 3 + 3 = 68. Avec Q-21 (b) : 38 à 65. La v4 annonçait « 63 avec Q-21 (a) » ;
+ce chiffre est remplacé : il ne comptait ni C-7, ni la portée par compte, et (a) était sous-estimée.
+
+**Hors chiffrage, dit** : écrans de U (ci-dessus) ; relevé des modifications au point [H] ; coût des règles au point
+pour les copies partielles [H] ; responsable du module des réunions (C-1).
+
+#### 4. Portée « par compte » dans L0 (MC68-K-4)
+
+Le chantier U attend une portée « par compte » pour les préférences d'interface (R-51 : la disposition d'une personne
+la suit d'un poste à l'autre ; `U-ergonomie.md:63-66`). [P] **Ajoutée au contrat L0** comme quatrième portée de table
+répliquée, avec les portées espace, projet et lien :
+- **déclaration** : une table répliquée de portée « compte » nomme sa colonne de compte (identifiant du compte de
+  l'espace) ;
+- **remise** : une opération qui écrit une ligne de compte X n'est remise qu'aux postes dont le **compte qui
+  synchronise** est X (Q-4), et toujours gardée au point ; l'état initial et l'état réduit ne contiennent que les lignes
+  du compte du poste ;
+- **poste partagé** (Q-4) : seules les préférences du compte qui synchronise arrivent ; un changement de ce compte sur le
+  poste est un changement de portée (réalignement, §B de la v4) ;
+- **droits** : les écritures de portée compte ne visent que le compte courant (contrôle du module `ui`, ADR-U1) ; un
+  **modèle d'équipe** publié reste de portée espace ;
+- **conflits entre deux postes** du même compte : règles de C4 (ADR-K9) ; leur forme exacte est à l'ADR-U1, relue par K
+  avant toute déclaration de capture ou de réplication du module `ui` ;
+- **essai L0/L1** : la ligne de préférence d'un compte n'est jamais remise au poste d'un autre compte, ni dans l'état
+  initial.
+
+#### 5. Q-17 : refus de lancement (MC68-K-6)
+
+Ajouté aux **choix réversibles (R-42)**, n° 13 : « le point refuse de se lancer sous un compte du système qui a ouvert un
+espace d'équipe de la même équipe ; sinon confirmation explicite que la machine ou le compte est réservé ». Alternative
+présentée au moment A : une **simple mention** à l'écran d'hébergement (O), sans refus. Le choix revient au moment A ;
+L6 coûte 1 à 3 cycles avec le refus, 1 à 2 sans.
+
+#### 6. Termes et conditions (MC68-K-7)
+
+- **Q-9** : la construction en parallèle vaut « si les chantiers ne se gênent pas, vérifié par la coordination »
+  (réponse du propriétaire) ; la frontière du §2 et le contrôle des chevauchements du moment A en sont la vérification.
+- **« cycles »** remplace « moments C » dans tout texte destiné au propriétaire, dont Q-21.
+- **Titre de l'ADR** mis à jour dans « ADR proposées » : réponses reçues le 2026-10-05 ; seule Q-21 reste ouverte.
+
+**Q-21, formulation pour le propriétaire** (termes simples) : « Le compte rendu d'une réunion recopie les intitulés de
+l'ordre du jour, donc le titre des éléments du projet. Pour un invité, faut-il : (a) remplacer, dans le compte rendu et
+le brouillon qu'il reçoit, les en-têtes des points repris d'un élément par l'intitulé neutre (un titre retapé ou
+modifié à la main reste lisible, comme dans les notes ; les membres gardent le compte rendu publié ; 2 à 3 cycles) ;
+ou (b) lui remettre le compte rendu et le brouillon tels quels, titres compris (aucun coût) ? »
+
+**Vérifié pour cette version** : relecture de `meetings/service.ts:903-925`, `core/meetings/minutes.ts:70-78`,
+`:99-103`, du registre (CH-48, CH-40) et de `docs/chantiers/U-ergonomie.md:60-70` à `4b34514`. Aucun essai
+(documentation seule).
+
+**Fichiers** : cette fiche seulement (entrée au journal ; renvoi et titre mis à jour dans « ADR proposées »).
