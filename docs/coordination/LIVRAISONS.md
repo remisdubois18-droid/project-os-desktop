@@ -1332,6 +1332,16 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-0915-K — Moment C MC67 et choix du propriétaire sur R-48 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC67-K-Q.md`, K (`b1ffdae`) et Q (`b791469`) **levés**, aucun bloquant ni réserve ; MC66-K-1 levée. Intégration poussée : `841b386` (`npm run verify` de 09:01Z à 09:11Z sur `00bb010` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
+- Déclencheur créé à 09:12:20Z (texte stocké sans perte), tiré une fois à 09:12:23Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident. Pas de livraison à Q (levé, rien à faire).
+- Demandes portées à K :
+  - mineurs MC67-K-1 (découpe selon le système) et K-2 (message épinglé) ;
+  - R-48 (`reponses/REP-20261005-0900-R-48-choix.md`) : version 4 de l'étude ADR-K11, limitée aux réponses retenues, avec les réserves MC65-K-1 à K-4 et le chiffrage de Q-3, Q-7 et Q-11 ;
+  - trois points de cohérence (Q-3 et Q-14, Q-3 et Q-13, Q-7) ;
+  - plan de lots pour le moment A, avec une frontière nette avec le lot d'ergonomie (fichiers d'écran signalés).
+  Documentation seule, aucune construction avant le moment A.
+
 ### LIV-20261005-0830-K, -Q — Moment C MC66 (journal réduit, R-42)
 - Revues : `revues/2026-10-05-moment-C-MC66-{K,K-windows,Q,COORD}.md`, aucun bloquant :
   - K (`9e9fa8d`) : levée sous réserves (MC66-K-1, borne des composants selon le système, avant le premier consommateur de `ctx.files`), et levée sous réserve de la recette Windows pour les branches win32 ;
