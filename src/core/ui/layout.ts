@@ -14,7 +14,7 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.string().regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */

@@ -23,10 +23,12 @@ export function SourceLink({ projectId, tab, label, title, children, testId }: {
   );
 }
 
+/** Indicateur sans objet pour la méthode du projet : un seul mot, « Sans objet » (guide du ton ; MC72-R-5). */
 export function NotApplicable({ reason }: { reason: string }) {
+  const detail = reason.replace(/^\s*(Sans objet|Non applicable)\s*:\s*/i, '');
   return (
-    <span className="portfolio-na" title={reason}>
-      Non applicable<span className="sr-only"> : {reason}</span>
+    <span className="portfolio-na" title={detail}>
+      Sans objet<span className="sr-only"> : {detail}</span>
     </span>
   );
 }

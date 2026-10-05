@@ -205,6 +205,8 @@ export function IndicatorsPanel({ data }: { data: PortfolioOverview }) {
             <div key={t.key} className="portfolio-total" data-total={t.key}>
               <h3>{t.label}</h3>
               <p className="portfolio-total-value">{t.value}</p>
+              {/* Projets exclus de la synthèse : toujours visibles, hors du repli (MC69-U-5, contrat `exclusion`). */}
+              {t.exclusion && <p className="small portfolio-exclusion">{t.exclusion}</p>}
               {/* R6 (chantier U, constat 24) : la règle de calcul reste lisible, repliée sous la valeur. */}
               <details className="muted small portfolio-rule">
                 <summary>Comment est-ce calculé ?</summary>

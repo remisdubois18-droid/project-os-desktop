@@ -134,7 +134,7 @@ CREATE TABLE ui_team_templates (       -- portée « espace »
   published_by TEXT NOT NULL, published_by_name TEXT NOT NULL, published_at TEXT NOT NULL,
   retired_at TEXT, retired_reason TEXT
 );
-CREATE TABLE ui_meta (                 -- faits du module ; une ligne écrite par la migration : ('installed_at', heure)
+CREATE TABLE ui_meta (                 -- propre au poste (`stationTables`, MC72-U-2) ; ('installed_at', heure du poste)
   key TEXT PRIMARY KEY, value TEXT NOT NULL
 );
 CREATE TABLE ui_station_preferences (  -- propre au poste (`stationTables`), jamais captée ni envoyée (§4.3)
@@ -206,7 +206,8 @@ La règle de K v5 est reprise telle quelle :
 - une opération qui écrit une ligne du compte X n'est **remise qu'aux postes dont le compte qui synchronise est X**, et
   toujours gardée au point ; l'état initial et l'état réduit ne contiennent que les lignes du compte du poste ;
 - `ui_team_templates` est de portée « espace » ;
-- `ui_meta` : portée « espace » (même valeur partout).
+- `ui_meta` : **propre au poste** (MC72-U-2) : chaque poste écrit sa propre heure d'installation ; jamais répliquée, donc
+  aucun écart de concordance.
 
 **Limite écrite, dite au propriétaire** le 2026-10-05 vers 12:30Z (compte rendu de la coordination, consigné sous R-51 ; MC71-UC-8) : sur un **poste partagé**, la disposition d'une personne
 qui n'est pas le compte qui synchronise ce poste ne la suit pas sur ce poste ; elle y voit le modèle par défaut ou sa
@@ -290,9 +291,9 @@ relance ; ailleurs, la garde §4.3 envoie déjà la disposition dans la table du
 - **Marqueur (MC71-UC-5)** : la migration `ui.0001` n'enregistre qu'un **fait** : `ui_meta('installed_at', heure de la
   migration)`. Le code compare ce fait à `WorkspaceInfo.createdAt` (lecture publique, `workspace.current`) : un espace
   créé plus d'une minute avant l'installation du module « existait avant » ; le défaut en est déduit selon la réponse du
-  propriétaire (réversible, aucune nouvelle migration). La migration ne lit aucune table du noyau. **Limite écrite** :
-  `ui_meta` est écrite hors d'un appel, donc sans capture ; chaque poste qui applique la migration écrit sa propre
-  heure ; un poste qui rejoint l'équipe reçoit celle de l'état initial du point.
+  propriétaire (réversible, aucune nouvelle migration). La migration ne lit aucune table du noyau. **`ui_meta` est propre
+  au poste** (MC72-U-2) : elle n'est ni capturée ni répliquée ; un poste qui rejoint l'équipe n'a pas ce fait (table
+  vidée à `sync.join`) et `existedBeforeUi` vaut `null` : le défaut appliqué est alors celui d'un espace existant.
 - Les essais e2e démarrent en « Complet » (variable lue par le processus principal, décidée au moment B du lot T,
   REP U-3).
 - Contenu proposé (libellés actuels des rubriques gardés, aucun renommage) :
@@ -461,8 +462,8 @@ MC71-UC-15) et deux capacités `admin` :
 
 ```ts
 replication: {
-  replicatedTables: ['ui_preferences', 'ui_team_templates', 'ui_meta'],
-  stationTables: ['ui_station_preferences'],
+  replicatedTables: ['ui_preferences', 'ui_team_templates'],
+  stationTables: ['ui_station_preferences', 'ui_meta'],
   uncapturedMethods: ['ui.setStationPreferences'],
 }
 ```
