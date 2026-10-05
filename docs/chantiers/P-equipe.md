@@ -167,6 +167,9 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
    avertissement sur l'historique du presse-papiers conservé (MC17-P8-5). Décision d'effacer à la fermeture tenue par un
    réducteur pur (`trackCopy`, `clearsOnClose` dans `copy-messages.ts`, MC20-P-1) et déroulé copie / fermeture dans
    `TokenCopyFlow` (sans React, shell injecté ; l'écran n'appelle que `copy` et `close`, MC21-P-1).
+12. **Mode compact à l'accueil** (demande U-5, constat 17 de l'audit d'ergonomie) : avec `where="welcome"`, seul un
+   bouton « Rejoindre une équipe… » (`aria-expanded`) est affiché au premier lancement ; il déplie le formulaire inchangé
+   (mêmes libellés). La section de l'espace reste dépliée.
 11. **Épinglage** (O-3, MC36-P-1) : champ facultatif « Empreinte du certificat du point » dans « Rejoindre une équipe »,
    normalisé par `normalizeCertificateSha256` et refusé avec `CERTIFICATE_SHA256_INVALID_MESSAGE` (`src/core/sync/fingerprint.ts`,
    K, importés) ; transmis à `sync.join` (`certificateSha256`). Champ propre à P (le `CertificateField` de K est dans
@@ -509,3 +512,14 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   Poussée finalement faite (crochet de fin de tour) après fusion de l'assemblage (`9ace63d7`) : `npm run check` terminé à
   10:47Z : vert (2 762 tests réussis, 36 ignorés) ; `npm run test:e2e` terminé à 10:54Z : 97 réussis, 1 ignoré ;
   `check-overlaps --chantier P` à 10:55Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
+- 2026-10-05T14:32Z : **LIV-20261005-1430-P reçu** (lu à 14:18Z ; déclencheur à 14:18:22Z) ; assemblage `d29d65f8` fusionné.
+  **Fait** (demande U-5, ADR-P1 point 12) : mode compact de `JoinWizard` pour `where="welcome"` — titre, une phrase
+  (« Vous avez reçu une adresse et un jeton ? Rejoignez l'espace de votre équipe sur ce poste. », guide du ton de U) et
+  le bouton « Rejoindre une équipe… », qui déplie le formulaire actuel (mêmes libellés). `team-setup.spec.ts` : à l'accueil,
+  champ « Adresse du point à rejoindre » absent et bouton `aria-expanded="false"` avant le dépliage (seconde instance),
+  dépliage aussi pour la troisième (point HTTPS). Libellés des parcours J et K de la recette : le formulaire garde ses
+  libellés ; à l'accueil, un clic sur « Rejoindre une équipe… » est désormais nécessaire avant de le remplir.
+  **Vérifié** : capture de l'accueil replié contrôlée ; parcours sans trousseau : 1 réussi ; avec trousseau réel et
+  `POS_P_COFFRE=1` : 1 réussi ; `npm run check` terminé à 14:25Z : vert (2 773 tests réussis, 36 ignorés) ;
+  `npm run test:e2e` terminé à 14:32Z : 99 réussis, 1 ignoré ; `check-overlaps --chantier P` à 14:32Z : 0 bloquant
+  (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés). **Reste** : recette Windows.

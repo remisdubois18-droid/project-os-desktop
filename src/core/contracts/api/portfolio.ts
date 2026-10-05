@@ -129,6 +129,11 @@ export interface PortfolioTotal {
   value: string;
   /** Règle de calcul : projets retenus, objets retenus, exclusions. */
   rule: string;
+  /**
+   * Projets exclus de cette synthèse (indicateur sans objet pour leur méthode), phrase affichée hors du repli de la
+   * règle ; absent si aucun (U-6, ajout seul demandé par LIV-20261005-1430-R).
+   */
+  exclusion?: string;
   /** Projets qui contribuent à la valeur (pour remonter aux sources). */
   projectIds: Id[];
 }

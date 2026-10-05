@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a5b43a0`) |
+| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
 |---|---|
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
@@ -13,7 +13,9 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
 Menu **Portefeuille**, onglet **Indicateurs** : une ligne par projet (méthode, phase, prochain jalon et date
 dépassée, budget, dépendances…). Les projets peuvent suivre des méthodes différentes : un indicateur sans objet est
-marqué « Non applicable », avec l’explication. Chaque synthèse affiche sa règle de calcul. **Chaque valeur ouvre le
+marqué « Non applicable », avec l’explication. Le tableau des projets vient en premier, puis les synthèses ; la règle
+de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des projets, la carte d’un
+projet indique le nombre d’éléments en retard, si votre compte peut lire le portefeuille. **Chaque valeur ouvre le
 projet source** sur le bon onglet.
 
 ![Portefeuille](images/f02-portefeuille.webp)
