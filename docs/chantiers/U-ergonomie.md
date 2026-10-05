@@ -36,7 +36,7 @@
 - Les rubriques qu'une personne n'a pas le droit d'utiliser sont **masquées par défaut**, toujours accessibles dans
   « Toutes les rubriques » avec le refus expliqué. Masquer n'est pas une protection : les droits restent contrôlés par
   le noyau (R-51).
-- **Jamais masqués** :
+- **Jamais masqués** (liste proposée par la coordination [P], d'après R-51 ; confirmée avec l'ADR-U1) :
   - compte, « Choisir mon compte », « Changer d'espace », Aide, « Toutes les rubriques » ;
   - bandeaux (verrou, lecteur réseau, ouverture, saisie récupérée, conflits de synchronisation), « Aucun compte
     choisi » ;
@@ -60,7 +60,8 @@
 ### U0 — Contrats et étude, d'abord (documentation et contrat seul)
 
 1. **ADR-U1 — Personnalisation**. Étude de conception, relue par la coordination avant toute construction de U3 :
-   - stockage des préférences : par espace et par compte, dans l'espace, pour qu'elles suivent la personne (R-51) ;
+   - stockage des préférences : par espace et par compte, dans l'espace, pour qu'elles suivent la personne (R-51 ;
+     lieu de stockage : interprétation de la coordination [H]) ;
    - synchronisation : aujourd'hui tout l'espace est copié sur les postes de l'équipe ; demain, portée « par compte »
      demandée à K dans le lot de contrat de R-48 ;
    - conflits entre deux postes ;
@@ -95,9 +96,10 @@
 - **R8** : menu « ▾ » (Échap, clic ailleurs).
 - **R9** : notifications d'erreur conservées.
 - **R10** : pluriels, mot doublé, tailles, focus, dans les fichiers de U seulement. **Une seule** `plural()` exportée
-  dans `components/` ; U retire sa copie de `features/backup/common.tsx` ; les copies de
-  `features/projects/content-review.tsx` (coordination) et de `src/core/portfolio/indicators.ts` (R) sont reprises
-  sur demande.
+  pour l'interface, dans `components/` ; U retire sa copie de `features/backup/common.tsx` ; la copie de
+  `features/projects/content-review.tsx` (coordination) est reprise sur demande. Le noyau n'importe pas l'interface :
+  la copie de `src/core/portfolio/indicators.ts` (R) ne peut rejoindre qu'une fonction du noyau
+  (`src/core/domain/text.ts`, R, CH-40), sur demande.
 - **R11** : tableau de bord vide guidé.
 - **R12** : retour au catalogue des méthodes, par `shell/WorkspaceLayout.tsx` (fichier de U) ; un changement de
   `features/studio/StudioPage.tsx` (coordination) passe par une demande, jusqu'au moment B du Studio (U5).
@@ -145,7 +147,7 @@
 
 - **Réunions** : écran transversal (toutes les réunions, tous projets, mêmes règles de données que « Mon travail ») et
   écran d'une réunion. Ce lot ne dépend ni de U3 ni de U4 : il peut suivre U1 et U2. U vise à l'intégrer avant le
-  lot L4 de K, mais **K n'attend jamais U** (frontière ci-dessous).
+  lot L4 de K, mais **K n'attend pas U pour L0 à L6** (frontière ci-dessous).
 - **Portefeuille**.
 - **Documents** : cahier d'écran de U ; réalisation par L avec les composants de U, sur demande de la coordination (part
   de L inscrite au registre par un moment B). U ne modifie pas `features/documents/**`.
@@ -197,8 +199,10 @@
   U les réalise à l'écran.
 - Un panneau propre à K ou à M passe par le point d'extension `meetingPanels` de la coordination, dans **leurs**
   dossiers.
-- **K n'attend jamais U** : le lot L4 (serveur, contrat, données) avance sans U. U vise à intégrer la refonte des
-  écrans des réunions avant L4 ; sinon, les changements de R-48 se font sur l'écran tel qu'il est alors.
+- **K n'attend pas U pour les lots L0 à L6** : le lot L4 (serveur, contrat, données) avance sans U. U vise à intégrer
+  la refonte des écrans des réunions avant L4 ; sinon, les changements de R-48 se font sur l'écran tel qu'il est alors.
+  Seul L7 (preuve de bout en bout) attend les changements d'écran de U ; si U tarde, la coordination les confie à un
+  autre responsable par un moment B.
 - **Changements d'écran demandés par R-48** (étude ADR-K11 v4, §G, tableau « Fichiers d'écran que R-48 doit modifier
   hors des écrans de K ») : U en est le **seul responsable** pendant sa mission (CH-48), et les réalise **après** que
   K, ou le responsable du lot L4, a livré la méthode d'API et la donnée (L4 pour les réunions, L5 pour les extrémités
@@ -206,9 +210,13 @@
   « membre de l'équipe » ou « nom libre », mention « invité (lecture) »), `MeetingView.tsx` (copie d'une réunion en
   lecture seule pour l'invité), `MeetingsTab.tsx` (« Réunions où je suis invité »), `MinutesPanel.tsx` (brouillon
   partagé avec les participants), `ItemEditor.tsx` et `portfolio/DependenciesTab.tsx` (extrémité de remplacement :
-  titre et état, non ouvrable), écrans du projet (copie partielle en lecture seule), « Mon travail » (réunions où l'on
+  titre et état, non ouvrable), écrans du projet dans les fichiers de U (copie partielle en lecture seule ; les autres
+  fichiers de `features/projects/` par demande à leur responsable), « Mon travail » (réunions où l'on
   est invité). Ordre : l'écran refait par U d'abord quand il est prêt, les ajouts de R-48 ensuite ; L7 (preuve de bout en bout avec
   un invité) vient après ces changements.
+- **Essai partagé avec K** : `tests/unit-web/portfolio-extremite-masquee.test.ts` (à U) lit `src/core/access/masking.ts`
+  (K). Quand K change les libellés masqués (L5, Q-13 : titre et état), K prévient par la coordination et U adapte
+  l'essai dans le même cycle.
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -222,7 +230,7 @@
 - `tests/unit/ui-*.test.ts`, `tests/unit-web/ux-*.test.ts`, `tests/integration/ui-*.test.ts`, `tests/e2e/ux-*.spec.ts`
 - `tests/unit-web/welcome-actions.test.ts`, `tests/unit-web/portfolio-extremite-masquee.test.ts`
 - `tests/e2e/meetings.spec.ts`, `tests/e2e/portfolio.spec.ts`, `tests/e2e/risks.spec.ts`, `tests/e2e/finance.spec.ts`, `tests/e2e/cockpit.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts`
-- `docs/ergonomie/**`, `docs/chantiers/U-ergonomie.md`
+- `docs/ergonomie/**` (sans modifier l'audit publié `docs/ergonomie/2026-10-05-audit/**`), `docs/chantiers/U-ergonomie.md`
 
 Registre : transfert CH-48 (fichiers de la coordination et des chantiers clos A, C, E, F confiés à U pour la durée de
 sa mission) ; lignes `ERGO.*`.
@@ -234,7 +242,7 @@ seulement après la relecture de l'ADR-U1 par la coordination et K (la portée �
 
 **Composants communs** (`src/renderer/components/**`, `src/renderer/shell/navigation.tsx`,
 `src/renderer/styles.css`) : une cinquantaine d'écrans d'autres chantiers et le Studio les importent. Règle :
-- exports gardés compatibles (`Button`, `Modal`, `TabGroups`, `FieldInput`, `useToast` avec `show` et `push`, `Route`,
+- exports gardés compatibles (`Button`, `Modal`, `TabGroups`, `FieldInput`, `useToast` avec `success`, `error` et `info`, `Route`,
   `useNavigation`, classes CSS employées ailleurs), **par ajouts seulement** ;
 - un changement cassant (renommage, retrait, sens changé) passe par un moment B annoncé par la coordination, avec les
   chantiers touchés ;
@@ -243,7 +251,7 @@ seulement après la relecture de l'ADR-U1 par la coordination et K (la portée �
 
 **Libellés des genres du Journal** (`KIND_LABELS` de `features/history/JournalPage.tsx`) : les demandes de K, M et G
 passent par la coordination, qui les transmet à U ; leur déplacement dans `src/core/journal/` est une suite de la
-coordination (MC68-UA-12).
+coordination (revue du moment A, NOUVEAU-UA-12).
 
 ## Fichiers non attribués à U (lecture seule, demande au coordinateur pour tout changement)
 
@@ -280,7 +288,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - R6 (reformulation des règles du portefeuille, R) ; R12 si `StudioPage.tsx` doit changer (coordination) ;
 - Aide : copie du guide dans le paquet et menu natif (coordination), contenu (S) ;
 - Documents : cahier d'écran à remettre à L par la coordination ;
-- `plural()` : reprise des copies de la coordination et de R ;
+- `plural()` : reprise de la copie de la coordination ; fonction du noyau éventuelle chez R ;
 - toute requête « tous projets » pour « Mon travail » et l'écran des réunions.
 
 ## Journal
