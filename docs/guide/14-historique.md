@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-37. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
+| Fonction | État (source : `STATUS.md`, commit `4b34514`) |
 |---|---|
 | Journal en ajout seul, filtres, détail avant/après, export CSV, contrôle d’intégrité | Vérifié sous Linux (e2e `resilience.spec.ts`) |
 | Historique d’un projet | Vérifié sous Linux (e2e `tranche1.spec.ts` et suivants) |
@@ -22,6 +22,9 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
 - **Exporter en CSV…** enregistre la sélection affichée.
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis
   l’application. Le contrôle d’intégrité est affiché (« Intégrité vérifiée »).
+
+Depuis le 2026-10-05 (`STATUS.md`, UC-37 : « export CSV du journal avec les libellés de l’écran (colonne Action) et le
+code interne en dernière colonne »), le fichier CSV reprend les mots de l’écran.
 
 > **Limite** : une personne qui accède directement au fichier de l’espace, hors de l’application, peut encore
 > l’altérer. Le contrôle le détecte dans les cas prévus, mais ce n’est pas une preuve cryptographique.
