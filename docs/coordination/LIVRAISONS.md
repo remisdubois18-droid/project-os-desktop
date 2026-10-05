@@ -1333,6 +1333,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC78 — coordination (EC-60 suite, recette de nuit) et N, aucune livraison (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC78.md` (deux relecteurs indépendants) : coordination `coord-ec60b` (`86a4085` EC-60 : ouverture dont la première écriture est refusée expliquée, nom de dossier de plus de 255 rendu `ENAMETOOLONG` ; `79853b7` : rapport de la recette de nuit qui nomme les essais en échec) **levée sous réserves** (MC78-CO-1, CO-2) ; N `8751bd9` (MC77-N-1) **levé**, fiche `df5d912` ajoutée sans relecture séparée (MC78-N-1 levée). Aucun bloquant. `check-overlaps --chantier N` : 0 bloquant.
+- Origine : reprise de recette Windows sur `eef4ffcf` et premier essai de nuit (`claude/recette-windows` `16f5f25`) ; tri `docs/qualite/recette-windows-2026-10-05-eef4ffcf-suites.md`.
+- Intégration poussée : fusions `4dd0f6c` (coordination) et `1190d3b` (N) (`npm run verify` de 19:54Z à 20:06Z sur l'arbre identique `0d5524d` : 2846 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0).
+- Aucune livraison : N n'a rien à faire ; la proposition MC78-CO-4 part avec la prochaine livraison à K. Réserves MC78-CO-1, CO-2 et mineurs CO-3, CO-5, CO-6 : correctif suivant de la coordination.
+
 ### LIV-20261005-1915-N — Moment C MC77 (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC77.md` (un relecteur indépendant) : N `eab7d04` (MC76-UB-2) **levé sous réserves** (MC77-N-1) ; fiche N `3404b5d` ajoutée (MC77-N-2 levée). Aucun bloquant.
 - Intégration poussée : fusions jusqu'à `b17e025`, revue `4b6add2` (`npm run verify` de 19:11Z à 19:23Z sur `a0c1a64` : 2844 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
