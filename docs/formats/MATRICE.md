@@ -23,7 +23,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Modèle Word — un modèle produit un document .docx | `.dotx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
 | Texte ODF | `.odt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
 | Modèle de texte ODF — un modèle produit un document .odt | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Document ou modèle Word avec macros — macros jamais exécutées, signalées (EC-31) | `.docm`, `.dotm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
+| Document ou modèle Word avec macros — macros jamais exécutées, signalées | `.docm`, `.dotm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | à faire (cible F2) | FMT-5 |
 | Texte enrichi | `.rtf` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-5 |
 | Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
@@ -114,7 +114,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Bloc-notes — lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; des lecteurs libres existent hors JavaScript, par exemple libone), donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; formats d’échange à évaluer | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Bloc-notes — lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format) ; formats d’échange à évaluer | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
 
 ## Publication (produit à part)
 
