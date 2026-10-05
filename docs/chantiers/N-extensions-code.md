@@ -965,7 +965,13 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
-### 2026-10-04T17:50Z — LIV-20261004-1745-N reçu (`1dead8e` fusionnée ; MC58 levée ; MC58-N-1 : commande sur une ligne)
+### 2026-10-05T10:53Z — LIV-20261005-1015-N reçu (`4b34514` fusionnée ; chantier U, CH-48, R-50, R-51 : information ; fichiers de N inchangés ; `extensions-panel.test.ts` et le harnais d'interface restent à N, sans modification)
+- Vérifié : `npm run verify` fini à 10:52:36Z, sortie 0 (2762 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (10:53:21Z) ; `check-overlaps --chantier N` (10:53:33Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
+### 2026-10-04T19:22Z — LIV-20261004-1910-N reçu (`74d4de5` fusionnée ; MC60 levée, aucune relance)
+- Vérifié : `npm run verify` fini à 19:21:04Z, sortie 0 (2750 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (19:21:49Z) ; `check-overlaps --chantier N` (19:21:59Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés. Tête fusionnée de l'accusé précédent corrigée (`4924d11`).
+
+### 2026-10-04T17:50Z — LIV-20261004-1745-N reçu (`4924d11` fusionnée, qui contient `1dead8e` ; MC58 levée ; MC58-N-1 : commande sur une ligne)
 - Vérifié : `npm run verify` fini à 17:49:06Z, sortie 0 (2744 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (17:49:51Z) ; `check-overlaps --chantier N` (17:50:01Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
 ### 2026-10-04T16:24Z — LIV-20261004-1615-N reçu (`a020ce1` fusionnée ; MC57 levée ; MC57-N-1)
