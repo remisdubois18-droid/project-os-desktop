@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import fs, { chmodSync, chownSync, existsSync, lchownSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, pathComponentTooLong, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -1225,6 +1225,16 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       expect(componentTooLong(component, 'darwin'), `darwin ${component.length}`).toBe(linux);
       expect(componentTooLong(component, 'win32'), `win32 ${component.length}`).toBe(win32);
     }
+    // MC67-K-1 : chemin découpé selon le système ; `\` est un caractère du nom hors Windows.
+    const backslashed = 'a'.repeat(200) + '\\' + 'a'.repeat(100);
+    expect(pathComponentTooLong(`/espaces/${backslashed}`, 'linux')).toBe(true);
+    expect(pathComponentTooLong(`C:\\espaces\\${backslashed}`, 'win32')).toBe(false);
+    expect(pathComponentTooLong(`C:\\espaces/${'a'.repeat(256)}`, 'win32')).toBe(true);
+    expect(pathComponentTooLong(`/espaces/${'a'.repeat(255)}/x`, 'linux')).toBe(false);
+    // MC67-K-2 : texte du message épinglé (règle de chaque système, remède).
+    expect(COMPONENT_TOO_LONG_MESSAGE).toBe(
+      'un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom.',
+    );
   });
 
   // MC66-K-3 : dossier parent absent avant le composant long : sans la borne, le système rendrait « absent » (`has` faux,
@@ -1248,6 +1258,10 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     expect(() => at('x'.repeat(256)).has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
     if (process.platform === 'win32') expect(at('é'.repeat(128)).has(ref)).toBe(false);
     else expect(() => at('é'.repeat(128)).has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    // MC67-K-1 : contre-oblique dans un composant : un seul nom de 301 octets hors Windows (refusé), deux sous Windows.
+    const backslashed = at('a'.repeat(200) + '\\' + 'a'.repeat(100));
+    if (process.platform === 'win32') expect(backslashed.has(ref)).toBe(false);
+    else expect(() => backslashed.has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
     expect(existsSync(join(env.root, 'absent'))).toBe(false);
   });
 
