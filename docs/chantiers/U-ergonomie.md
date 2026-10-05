@@ -712,7 +712,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Vérifié : `npm run verify` vert (chevauchements : aucun ; 264 fichiers d'essais, 2807 essais réussis, 36 ignorés ;
   e2e : 102 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
 
-### 2026-10-05T16:26Z — LIV-20261005-1630-U reçu (moment C MC73)
+### 2026-10-05T16:55Z — relance MC73 poussée (`7c1a9ed`) ; LIV-20261005-1630-U reçu à 16:26Z (heure corrigée, MC74)
 
 - Lu à 16:26Z : U3 (`176fcfc`, `fa2c769`) intégré dans `0ab185e`, levée sous réserves ; migration `ui.0001_preferences`
   figée (tout changement de schéma par `ui.0002`) ; réponses REP-20261005-1630-U (U-14 (a) faite par la coordination,
@@ -758,6 +758,24 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   mesure le justifie) ; Windows non vérifié.
 - Vérifié : `npm run verify` vert (chevauchements : aucun ; 268 fichiers d'essais, 2841 essais réussis, 36 ignorés ;
   e2e : 102 réussis, 1 ignoré, en 6,2 min). Non vérifié sous Windows.
+
+### 2026-10-05T17:38Z — LIV-20261005-1740-U reçu (moment C MC74) : bascule de l'arrivée sur « Mon travail »
+
+- Lu à 17:25Z : `7c1a9ed` levé sans réserve, intégré dans `f82e8ab` ; assemblage `f82e8ab` fusionné.
+- **U-15** : correction de N (`10dd4d6`) intégrée → `DEFAULT_LANDING` = « Mon travail » (R-50 Q2) ;
+  `ux-personnalisation.spec.ts` et `ux-droits-sans-trace.spec.ts` attendent « Mon travail » à l'arrivée ; capture
+  `u3-01` reprise.
+- **MC74-UC-2** : règle « même écran » (même entrée du cadre, même rubrique ou même projet) écrite au commentaire de
+  `setLeaveGuard` (`shell/navigation.tsx`). UC-1 : rien à faire (e2e de la coordination avec le Studio). UC-3 : noté
+  pour plus tard (source unique des documents d'un modèle dans `src/core/ui/`).
+- **MC74-G-1** : glossaire : « bibliothèque » jamais pour un pack, admis pour la collection des packs (proposition).
+- **R-52** : estimations en heures ou en cycles. Bibliothèques : le lecteur Markdown de l'Aide (`features/help/markdown.tsx`,
+  U-14) est écrit sans bibliothèque ; une bibliothèque éprouvée existe (par exemple `marked`, licence MIT, hors ligne),
+  non reprise : aucune adoption avant la réponse du propriétaire à Q-23 ; le lecteur actuel ne couvre que le sous-ensemble
+  du guide (titres, paragraphes, listes, tableaux, gras, code, liens en texte) et n'interprète aucun HTML. À revoir
+  avec l'inventaire de Q-23.
+- Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 268 fichiers d'essais, 2844 essais
+  réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,7 min). Non vérifié sous Windows.
 
 ## Compte rendu
 
