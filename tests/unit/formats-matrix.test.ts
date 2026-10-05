@@ -15,7 +15,7 @@ import { ADAPTERS } from '../../src/backend/modules/documents/adapters';
 import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
 import { DOCUMENTS_FORMATS } from '../../src/core/formats/documents';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
-import { buildMatrix, cellLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
+import { buildMatrix, cellLabel, cellShortLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
 import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type FormatOperation, type InventoryFormat } from '../../src/core/formats/types';
 import { buildCorpusFile, CORPUS, CORPUS_DIR, corpusContent } from '../fixtures/formats/corpus';
 
@@ -148,6 +148,13 @@ describe('calcul de la matrice (formats:matrice)', () => {
     expect(cellLabel(docs!.cells.preview)).toBe('non testé (F1 visé)');
     expect(cellLabel(docs!.cells.generate)).toBe('à faire (cible F3)');
     expect(cellLabel(docs!.cells.export)).toBe('sans objet');
+    // Libellés courts de l'écran (demande U-4) : aucun code de fidélité.
+    expect(cellShortLabel(docs!.cells.import)).toBe('pris en charge');
+    expect(cellShortLabel(docs!.cells.preview)).toBe('non testé');
+    expect(cellShortLabel(docs!.cells.generate)).toBe('à faire');
+    expect(cellShortLabel(docs!.cells.export)).toBe('sans objet');
+    expect(cellShortLabel({ ...docs!.cells.import, converter: true })).toBe('pris en charge avec convertisseur');
+    for (const r of buildMatrix()) for (const op of FORMAT_OPERATIONS) expect(cellShortLabel(r.cells[op])).not.toMatch(/F\d/u);
     expect(cellLabel(conn!.cells.import)).toBe('non déclaré par son module (cible F2)');
     expect(declarationProblems(inv, decl)).toEqual(['x/documents : preview couvert sans preuve']);
   });
