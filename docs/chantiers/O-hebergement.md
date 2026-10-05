@@ -454,6 +454,9 @@ Format du protocole `docs/coordination/README.md`.
   verify` **vert** (2 743 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
 - 2026-10-05 10:42Z : **LIV-20261005-1015-O reçu** (information CH-48 : chantier U tient `styles.css`, `components/**`, `shell/navigation.tsx`… ; fichiers d'O inchangés ; imports gardés ; toute demande par la coordination ; titre et état courts de « Point sur ce poste » : demande à venir).
+  Vérifié à 10:53Z (`date -u`) sur `4b34514` + O (`8fe9655`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 762 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
