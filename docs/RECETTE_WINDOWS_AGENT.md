@@ -100,6 +100,22 @@ publication automatique des rapports sur la branche `claude/recette-windows`.
 7. **Ajoute au rapport** une section « Recette de nuit » : verdict de chaque point ci-dessus, heure du premier essai,
    commit publié.
 
+### 0.4 À revérifier à la prochaine recette complète (corrections du 2026-10-05, révision `6dc8f4a` ou plus récente)
+
+Corrigés sous Linux après la recette du 2026-10-05 (`755e5bf3`), jamais vérifiés sous Windows. Pour chacun : `OK` ou
+`ÉCART` avec le message exact, dans une section « Corrections du 2026-10-05 revérifiées » en tête du rapport.
+
+| N° | Où le voir | Attendu maintenant |
+|---|---|---|
+| RW2-K-1 | Phase 1, `tests/integration/sync-historique-poste.test.ts` (MC50-C-1) | Réussi. Relève le contenu réel de `copie-2/files` dans la sortie, et si `enregistrés.` (point final) a été gardé comme dossier distinct |
+| RW2-K-2 | Phase 1, `tests/integration/sync-magasin-espace.test.ts` (attentes de mode) | Réussi : sous Windows, `0o444` pour un fichier en lecture seule, sinon `0o666` |
+| RW2-K-3 | Même fichier, essais MC51-K-6, MC52-K-4, MC54-L-1 | Réussis. Relève si le renommage du dossier pendant la copie a été refusé par Windows (`EPERM`) ou accepté |
+| RW2-K-4 | Même fichier, MC53-K-4 | Réussi : composant de 300 caractères refusé partout avec le même message |
+| Essais jamais exécutés sous Windows | Même fichier : crochets de MC50-K-3, segment de 255 octets de MC50-K-5, suite de MC48-K-1 (ils s'arrêtaient au premier échec) | Réussis, ou message exact |
+| QA-04 | Phase 2, suite qualité, `parcours3-reunion-assistee.spec.ts` | Réussi, sans marque « échec attendu » |
+| M6 (EC-59) | Phase 3, M6 | Colonne « Action » en français ; dernière colonne « Code de l'action » avec les codes internes |
+| W2 (EC-60) | Phase 4, W2 | Relève la valeur de `LongPathsEnabled` (`Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled`, lecture seule). Puis crée un espace à environ 238, 250 et 333 caractères : message « L'espace n'a pas pu être créé dans ce dossier… », jamais « Erreur interne inattendue » ; relève les dossiers laissés après un refus. Ouvre aussi un espace déplacé à 238, 250 et 333 caractères, et restaure une sauvegarde dans un dossier de plus de 260 caractères : note le message exact |
+
 Tu es un agent de vérification qui travaille sur le PC Windows du propriétaire de l'application de bureau
 **Project OS** (Electron, TypeScript ; dépôt GitHub privé `remisdubois18-droid/project-os-desktop`). Le propriétaire
 t'a confié cette mission ; il n'est pas développeur. Ton travail : **exécuter réellement** toutes les vérifications
