@@ -1,0 +1,23 @@
+﻿Vérification Project OS sur Windows — 2026-10-05 21:13:16
+Système : Microsoft Windows 10 Famille 10.0.19045
+Node : v24.21.0 · npm : 11.19.0
+Révision : f8f649db (recette-locale)
+
+=== Installation des dépendances (npm ci) ===
+-> OK (15 s)
+
+=== Contrôle des types ===
+-> OK (5 s)
+
+=== Frontières d'architecture ===
+-> OK (1 s)
+
+=== Tests unitaires et d'intégration ===
+-> ÉCHEC : code de sortie 1
+
+=== Résumé ===
+OK     Installation des dépendances (npm ci) (15 s)
+OK     Contrôle des types (5 s)
+OK     Frontières d'architecture (1 s)
+ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
+Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
