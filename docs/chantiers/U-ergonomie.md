@@ -306,6 +306,11 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Peut continuer : U1 (gains rapides), U2 (socle visuel, charte proposée), U5 (lot Réunions), U6 (proposition documentaire).
 - Réponse en vigueur : REP-20261005-1230-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1230-U)
 - Historique des réponses : aucune
+- Complément (2026-10-05T16:26Z, MC73-UA-5, pour la demande à K déjà faite sous MC71-UC-15) : sans précision au
+  catalogue, les huit méthodes `ui.*` suivent la règle par défaut (`catalog.ts`) : permises par leur nom, par le groupe
+  `default` ou par « toutes les capacités », jamais par une nature. Constat du relecteur (E3, MC73) : un compte qui a le
+  groupe `default` publie un modèle d'équipe ; un compte qui a la nature `admin` est refusé. La publication n'est donc
+  pas liée aujourd'hui à la nature `admin` voulue par l'ADR-U1 §10.
 
 ### U-2 — Clés réservées du shell et point d'extension des encarts de « Mon travail » (`features/types.ts`, `registry.ts`)
 - Statut : répondue
@@ -476,7 +481,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Historique des réponses : aucune
 
 ### U-14 — Aide › État de vérification : import du guide depuis `docs/guide/` (contrôle des frontières, coordination)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base aca002c — 2026-10-05T15:10Z
@@ -486,11 +491,11 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : (a) exception nominative dans `check-boundaries.mjs` ; (b) copie produite par `scripts/build.mjs` dans un fichier ignoré par git sous `src/renderer/features/help/` ; (c) autre.
 - Bloqué : affichage d'Aide › État de vérification.
 - Peut continuer : tout le reste de U3.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261005-1630-U (choix réversible de la coordination, R-42 ; LIV-20261005-1630-U) : (a), exception faite (`979e760`) ; affichage branché à la relance MC73
 - Historique des réponses : aucune
 
 ### U-15 — « Mon travail » à l'arrivée par défaut : essais d'autres chantiers qui attendent « Projets »
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 0a52027 — 2026-10-05T15:40Z
@@ -500,7 +505,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : (a) ajustement de l'essai de N maintenant ; (b) au moment B du lot T ; (c) garder « Projets » à l'arrivée par défaut (contraire à R-50 Q2, à présenter au propriétaire).
 - Bloqué : l'arrivée par défaut sur « Mon travail ».
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261005-1630-U (choix réversible de la coordination, R-42 ; LIV-20261005-1630-U) : (a), livraison à N ; U passe `DEFAULT_LANDING` à « Mon travail » dans le lot qui suit l'intégration de la correction de N
 - Historique des réponses : aucune
 
 ## Journal
@@ -666,9 +671,12 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
     guide n'est pas permis par le contrôle des frontières (demande U-14).
 - **Choix réversible de U (R-42)** : modèle par défaut **« Complet » partout** tant que le propriétaire n'a pas choisi
   (ADR-U1 §6.1) : toutes les rubriques restent dans le menu ; les e2e des autres chantiers ne changent pas.
-- **Limites** : en espace d'équipe, tant que K n'a pas inscrit les précisions d'accès de `ui.*` au catalogue, un compte
-  qui n'a pas toutes les capacités voit le modèle par défaut et ne peut pas enregistrer de disposition (aucun appel
-  refusé n'est fait, la raison est dite) ; préférences non synchronisées (pas de déclaration) ; mesure à 30 projets de
+- **Limites** (récrites à la relance MC73, MC73-UA-5, UA-6) : en espace d'équipe, tant que K n'a pas inscrit les
+  précisions d'accès de `ui.*` au catalogue, les méthodes `ui.*` suivent la règle par défaut : permises par leur nom,
+  par le groupe `default` ou par « toutes les capacités » (publication d'un modèle d'équipe comprise), jamais par une
+  nature ; un compte sans l'une de ces permissions voit le modèle par défaut et ne peut pas enregistrer de disposition
+  (aucun appel refusé n'est fait, la raison est dite) ; préférences **et modèles d'équipe** non synchronisés (pas de
+  déclaration répliquée : un modèle publié n'est proposé que sur le poste qui l'a publié) ; mesure à 30 projets de
   « Mon travail » non faite ; Windows non vérifié.
 - Essais : `tests/unit/ui-documents.test.ts`, `tests/integration/ui-preferences.test.ts`,
   `tests/unit-web/ux-cles-reservees.test.ts`, `tests/e2e/ux-personnalisation.spec.ts` (nouveaux) ;
@@ -703,6 +711,53 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   réversible de U) ; « Mon travail » reste la première entrée et l'arrivée des modèles adoptés ; demande **U-15**.
 - Vérifié : `npm run verify` vert (chevauchements : aucun ; 264 fichiers d'essais, 2807 essais réussis, 36 ignorés ;
   e2e : 102 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
+
+### 2026-10-05T16:26Z — LIV-20261005-1630-U reçu (moment C MC73)
+
+- Lu à 16:26Z : U3 (`176fcfc`, `fa2c769`) intégré dans `0ab185e`, levée sous réserves ; migration `ui.0001_preferences`
+  figée (tout changement de schéma par `ui.0002`) ; réponses REP-20261005-1630-U (U-14 (a) faite par la coordination,
+  `979e760` ; U-15 (a) livrée à N). Assemblage `0ab185e` fusionné. Entrée manquante relevée par la relecture : les
+  corrections MC72 ont été poussées par `fa2c769` à 15:42Z (sans entrée à cette heure).
+- Réserves :
+  - **MC73-UA-1** : déclaration limitée `replication: { stationTables: ['ui_station_preferences', 'ui_meta'],
+    uncapturedMethods: ['ui.*'] }` (`ui/index.ts`) ; essai : tables listées par `stationDataOf`, vidées par le retrait
+    générique de `sync.join` sur une copie de l'espace, ligne de l'espace gardée (**rouge vérifié** sans la
+    déclaration) ; contrat (`ui.ts`), ADR §3.3, §4, §6.1 alignés ;
+  - **MC73-UA-2** : essais des quatre garde-fous (garde de l'appel direct, clé du compte à deux comptes, 64 Kio, ligne
+    du poste prioritaire) ; chaque mutation M1, M4, M5, M6 **détectée** ;
+  - **MC73-UB-1** : la garde n'est retirée que si l'écran change (`sameScreen`, `leaveDecision` dans
+    `shell/menu/model.ts`) ; un écran retire sa garde à son démontage ; essai `tests/unit-web/ux-garde-sortie.test.ts` ;
+  - **MC73-UB-2** : `ux-droits-sans-trace.spec.ts` : Bob et Carole ouvrent « Mon travail », « Réunions », « Toutes les
+    rubriques » ; « Membres et rôles » visible ; refus témoin provoqué ; liste des refus **fermée** (`toEqual` du seul
+    témoin).
+- Mineurs : UA-3, UA-7, UA-8, UB-9 (ADR : essai du rejeu avec la déclaration ; « poste non inscrit, avec ou sans
+  point » et cas du renvoi ; §4.2 « U3 sans déclaration répliquée jusqu'à l'accord de K » ; §10 recopié du contrat ;
+  limite des clés de méthode de plus de 80 caractères, dite à l'écran au lieu d'une erreur) ; UA-4 (poste d'un autre
+  compte : adoption d'un modèle fourni ou d'équipe écrite sur le poste, reprise de l'espace individuel non proposée,
+  « Revenir au modèle » écrit le document par défaut sur le poste ; **sans essai automatique** : un poste inscrit
+  au jeton d'un autre compte n'est pas exerçable en e2e, seul le serveur est essayé) ; UA-5, UA-6 (limites récrites dans l'entrée U3 ;
+  complément sous U-1 pour K ; limite des modèles d'équipe dite dans « Personnaliser le menu » et l'Aide) ; UA-9
+  (`ui.setStationPreferences` refusé en `VALIDATION` quand ce poste enregistre dans l'espace ; publication en espace
+  individuel dite à l'écran) ; UA-10 (`ui_template` : « Modèle d'équipe » dans les genres du Journal, fichier attribué
+  à U par la revue) ; UB-3, UB-4 (textes « projets que votre compte ne peut pas lire en entier », accord singulier ou
+  pluriel, erreur séparée du refus) ; UB-5 (en-tête et badge de l'Aide) ; UB-6 (sélecteur `.cockpit-start` retiré) ;
+  UB-7 (droits lus une fois pour l'espace, par projet seulement si besoin, `projectRightsReader` dans
+  `components/permissions.ts`, ajout ; « Mon travail » relu seulement pour projets, éléments, liens, réunions,
+  propositions, droits, espace, méthodes) ; UB-8 (repli « Encart d'un module ») ; UB-10 (ligne d'exclusion du
+  portefeuille essayée dans `ux-gains-rapides.spec.ts`) ; UB-11 (premier écran = `DEFAULT_LANDING` ; arrivée
+  personnelle non appliquée si la personne a déjà changé d'écran) ; P-2 (`FormField` relie l'aide ou l'erreur par
+  `aria-describedby`, ajout compatible). UA-11 (renommages facultatifs) : non faits, homonymes sans lien.
+- **U-14** : Aide › État de vérification affiche `docs/guide/etats.md` tel quel (import `?raw`, lecteur Markdown sans
+  bibliothèque, listes numérotées ajoutées) ; essai `tests/unit-web/ux-aide-etats.test.ts` : chaque ligne des tableaux
+  et chaque phrase du fichier, à l'identique (**rouge vérifié** avec une mention modifiée) ; capture
+  `docs/ergonomie/2026-10-05-u3/captures/u3-07-aide-etat-verification.png`.
+- **U-15** : `DEFAULT_LANDING` reste « Projets » : la correction de N n'est pas encore dans un assemblage ; bascule dans
+  le lot qui suit son intégration.
+- Limites : coût de « Mon travail » à 30 projets non mesuré dans l'application (réduction des appels faite ; mesure de
+  la relecture : 152 appels avant) ; `access.myPermissions` rend tout le catalogue (lecture ciblée à demander à K si la
+  mesure le justifie) ; Windows non vérifié.
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 268 fichiers d'essais, 2841 essais réussis, 36 ignorés ;
+  e2e : 102 réussis, 1 ignoré, en 6,2 min). Non vérifié sous Windows.
 
 ## Compte rendu
 

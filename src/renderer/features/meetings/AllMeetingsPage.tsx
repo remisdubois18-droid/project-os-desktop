@@ -12,7 +12,7 @@ import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { callIfAllowed } from '../../components/permissions';
+import { projectRightsReader } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
@@ -34,21 +34,25 @@ interface Row {
 }
 
 /** Réunions de chaque projet actif lisible ; un refus ou une erreur sur un projet n'empêche pas les autres. */
-async function loadAll(): Promise<{ rows: Row[]; refused: number }> {
+async function loadAll(): Promise<{ rows: Row[]; refused: number; failed: number }> {
+  // Droits lus une fois pour l'espace, puis par projet seulement si besoin (MC73-UB-7).
+  const rightsFor = await projectRightsReader(['meetings.list']);
   const projects = await call('projects.list', { status: ['active'] });
   const results = await Promise.all(
     projects.map(async (project) => {
       try {
-        const meetings = await callIfAllowed('meetings.list', { projectId: project.id }, project.id);
-        return { project, meetings: meetings ?? [], refused: meetings === null };
+        if (!(await rightsFor(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
+        const meetings = await call('meetings.list', { projectId: project.id });
+        return { project, meetings, refused: false, failed: false };
       } catch {
-        return { project, meetings: [] as MeetingSummary[], refused: true };
+        return { project, meetings: [] as MeetingSummary[], refused: false, failed: true };
       }
     }),
   );
   return {
     rows: results.flatMap((r) => r.meetings.map((meeting) => ({ project: r.project, meeting }))),
     refused: results.filter((r) => r.refused).length,
+    failed: results.filter((r) => r.failed).length,
   };
 }
 
@@ -107,12 +111,25 @@ export function AllMeetingsPage() {
       {data.loading && !data.data && <Spinner />}
       {data.data && data.data.refused > 0 && (
         <p className="muted small" role="status">
-          {plural(data.data.refused, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} (droits ou erreur) : leurs réunions ne sont pas listées.
+          {plural(
+            data.data.refused,
+            'projet que votre compte ne peut pas lire en entier : ses réunions ne sont pas listées.',
+            'projets que votre compte ne peut pas lire en entier : leurs réunions ne sont pas listées.',
+          )}
+        </p>
+      )}
+      {data.data && data.data.failed > 0 && (
+        <p className="muted small" role="status">
+          {plural(data.data.failed, 'projet n’a pas pu être lu (erreur) : ses réunions ne sont pas listées.', 'projets n’ont pas pu être lus (erreur) : leurs réunions ne sont pas listées.')}
         </p>
       )}
       {data.data && rows.length === 0 && (
         <EmptyState title={period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
-          {data.data.rows.length === 0 ? 'Aucun de vos projets actifs n’a encore de réunion.' : 'Essayez une autre période ou une autre recherche.'}
+          {data.data.refused + data.data.failed > 0
+            ? 'Aucune réunion dans les projets que votre compte peut lire.'
+            : data.data.rows.length === 0
+              ? 'Aucun de vos projets actifs n’a encore de réunion.'
+              : 'Essayez une autre période ou une autre recherche.'}
         </EmptyState>
       )}
       {rows.length > 0 && (

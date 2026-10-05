@@ -1,5 +1,5 @@
 /**
- * Lecture simple du Markdown du guide (chantier U, lot U3 ; REP-20261005-1230-U, U-9 (b)) : titres, paragraphes, listes,
+ * Lecture simple du Markdown du guide (chantier U, lot U3 ; REP-20261005-1230-U, U-9 (b)) : titres, paragraphes, listes (à puces ou numérotées),
  * tableaux, gras, code, liens (affichés comme texte : les chapitres du guide ne sont pas dans l'application). Aucune
  * bibliothèque ajoutée (pas de revue de licence nécessaire) ; aucun HTML du document n'est interprété.
  */
@@ -22,6 +22,8 @@ function inline(text: string, key: string): ReactNode[] {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
+
+const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
 
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
@@ -75,20 +77,29 @@ export function Markdown({ source }: { source: string }) {
       );
       continue;
     }
-    if (/^\s*[-*]\s+/.test(line)) {
+    const bullet = LIST_ITEM.exec(line);
+    if (bullet) {
+      // Liste à puces ou numérotée ; une ligne en retrait qui suit un point le continue.
+      const ordered = /\d/.test(bullet[1]!);
       const items: string[] = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i]!)) items.push(lines[i++]!.replace(/^\s*[-*]\s+/, ''));
+      while (i < lines.length) {
+        const m = LIST_ITEM.exec(lines[i]!);
+        if (m && /\d/.test(m[1]!) === ordered) items.push(lines[i++]!.slice(m[0].length));
+        else if (items.length && /^\s+\S/.test(lines[i]!) && !LIST_ITEM.exec(lines[i]!)) items[items.length - 1] += ` ${lines[i++]!.trim()}`;
+        else break;
+      }
+      const List = ordered ? 'ol' : 'ul';
       blocks.push(
-        <ul key={k}>
+        <List key={k}>
           {items.map((t, j) => (
             <li key={j}>{inline(t, `${k}l${j}`)}</li>
           ))}
-        </ul>,
+        </List>,
       );
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i]!.trim() && !/^(#{1,4})\s/.test(lines[i]!) && !lines[i]!.trim().startsWith('|') && !/^\s*[-*]\s+/.test(lines[i]!)) para.push(lines[i++]!);
+    while (i < lines.length && lines[i]!.trim() && !/^(#{1,4})\s/.test(lines[i]!) && !lines[i]!.trim().startsWith('|') && !LIST_ITEM.test(lines[i]!)) para.push(lines[i++]!);
     blocks.push(<p key={k}>{inline(para.join(' '), k)}</p>);
   }
   return <div className="markdown">{blocks}</div>;
