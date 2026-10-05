@@ -15,7 +15,9 @@
 //   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC, et
 //   refusée si le bloc ne cite aucun UC ;
 //   « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et non fermée est
-//   signalée (MC33-S-4, MC34-S-1, MC35-S-1).
+//   signalée (MC33-S-4, MC34-S-1, MC35-S-1) ;
+// - quelques messages du produit cités par le guide sont retrouvés dans le chapitre et dans leur fichier source
+//   (MC42-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -37,7 +39,12 @@ function ancres(fichier) {
     if (ligne.startsWith('```')) code = !code;
     const t = !code && /^#{1,6}\s+(.*)$/.exec(ligne);
     if (!t) continue;
-    const base = t[1].trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
+    // Texte du titre tel que GitHub le rend : sans « # » fermants, liens réduits à leur texte, sans emphase (MC41-S-3).
+    const rendu = t[1]
+      .replace(/\s+#+\s*$/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__|\*|_|`)(.+?)\1/g, '$2');
+    const base = rendu.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
     const n = vus.get(base) ?? 0;
     vus.set(base, n + 1);
     ids.add(n ? `${base}-${n}` : base);
@@ -51,8 +58,14 @@ for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
     const [cible, ancre] = m[1].split('#');
     if (/^[a-z]+:/i.test(m[1])) continue;
     const chemin = cible ? resolve(guide, cible) : join(guide, nom);
-    if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md') && !ancres(chemin).has(decodeURIComponent(ancre))) {
-      erreurs.push(`${nom} : ancre introuvable « ${m[1]} »`);
+    if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md')) {
+      let lue = null;
+      try {
+        lue = decodeURIComponent(ancre);
+      } catch {
+        erreurs.push(`${nom} : ancre mal encodée « ${m[1]} »`);
+      }
+      if (lue !== null && !ancres(chemin).has(lue)) erreurs.push(`${nom} : ancre introuvable « ${m[1]} »`);
     }
     if (!cible) continue;
     if (!existsSync(chemin)) erreurs.push(`${nom} : lien introuvable « ${m[1]} »`);
@@ -185,17 +198,60 @@ for (const nom of readdirSync(guide).filter((f) => /^\d\d-.*\.md$/.test(f))) {
 }
 if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md reconnue');
 
+// Citations de messages du produit (MC42-S-4) : chaque extrait doit figurer dans le chapitre et dans le fichier source
+// (blancs et apostrophes normalisés). Une citation modifiée d'un côté ou de l'autre fait échouer le contrôle.
+const citationsCode = [
+  // [chapitre, fichier source, extrait, repère facultatif : l'extrait est cherché dans la seule déclaration qui suit
+  // ce repère, jusqu'à la fin de l'instruction (MC43-S-2)]
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Certificat du point non reconnu (', 'function untrustedCertificateMessage'],
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé.', 'function untrustedCertificateMessage'],
+  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste', 'PIN_MISMATCH_JOIN_MESSAGE ='],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/CertificateField.tsx', 'Empreinte du certificat du point (facultatif)'],
+  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Empreinte du certificat du point (facultatif)'],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'sans empreinte épinglée, l’identité du point est publique'],
+  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'Aucune empreinte à la nouvelle adresse'],
+  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="none">Sans rattachement', null, 'Sans rattachement'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<FormField label="Afficher" htmlFor="documents-filter"', null, 'Afficher'],
+  // Destination « Bibliothèque générique de l’espace » du dialogue Copier… (MC46-S-1, extrait retiré à tort par 25db282).
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplateView.tsx', "setTarget('library')} /> Bibliothèque générique de l’espace", null, '**Copier…** propose aussi la destination « Bibliothèque générique de l’espace »'],
+  // Bouton du pied de l'aperçu d'un modèle fourni.
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],
+];
+/** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
+function portee(texte, repere) {
+  if (!repere) return texte;
+  const i = texte.indexOf(repere);
+  if (i < 0) return '';
+  const fin = texte.slice(i).search(/;\s*\n|\n\}/);
+  return fin < 0 ? texte.slice(i) : texte.slice(i, i + fin + 1);
+}
+// Cinquième élément facultatif : texte cherché dans le chapitre quand l'extrait du code est plus précis (balise d'une
+// option, d'un champ : MC45-S-3), pour ne pas valider un libellé présent ailleurs dans le même fichier ; il porte aussi
+// le contexte de la phrase du guide quand deux phrases citent le même libellé (MC47-S-1).
+for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
+  const dans = (fichier, rep, cherche) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(cherche));
+  if (!dans(join(guide, chapitre), null, texteGuide ?? extrait)) erreurs.push(`${chapitre} : citation du produit absente : « ${texteGuide ?? extrait} »`);
+  if (!dans(join(racine, source), repere, extrait)) {
+    erreurs.push(`${source}${repere ? ` (${repere})` : ''} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
+  }
+}
+
 // Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
 const formes = [
   [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, commit `([0-9a-f]{7,40})`\)/g],
   [/^README\.md$/, /`docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
   [/^etats\.md$/, /Source : `docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
 ];
-// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur.
+// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur. Le point 9
+// des contradictions S-1 cite un commit historique (`09cba6d`), qui n'est pas la référence : il n'est pas contrôlé ici.
 const secondaires = [
   /États recopiés au commit `([0-9a-f]{7,40})`/g,
   /recopiés depuis `STATUS\.md` \(aujourd’hui à `([0-9a-f]{7,40})`\)/g,
-  /antérieur à l’état vérifié au commit `([0-9a-f]{7,40})`/g,
 ];
 const references = new Map();
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
@@ -245,5 +301,5 @@ if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; référence ${[...references.keys()][0]}).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; ${citationsCode.length} extraits du produit retrouvés ; référence ${[...references.keys()][0]}).`);
 }

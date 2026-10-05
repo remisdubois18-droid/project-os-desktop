@@ -46,7 +46,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { SqliteDb, type Db } from '../../db/sqlite';
-import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
+import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
 
@@ -444,20 +444,27 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
   const actual: BackupEntry[] = [];
   let wsManifestRaw: Buffer | null = null;
   let done = 0;
+  // `files/` en 0o755 avant toute entrée, quel que soit l'ordre de l'archive (revue MC52-CO-1) : sous un umask permissif,
+  // une entrée ordinaire rangée avant le magasin (`files/-x`, `files/.DS_Store`…) le créerait inscriptible par tous, et le
+  // magasin des contenus refuserait alors toutes ses opérations.
+  if (opts.extractTo) mkdirSync(join(opts.extractTo, FILES_DIR), { recursive: true, mode: 0o755 });
   for (const entry of content) {
     throwIfAborted(ctl);
     const hash = createHash('sha256');
     let target: string | null = null;
+    // Magasin des contenus (C5) : dossier en 0o700 et contenus en 0o400, comme le magasin de K les crée, quel que soit
+    // l'umask (revue MC51-K-10) ; tout autre fichier suit l'umask du poste.
+    const inStore = !!opts.extractTo && entry.name.startsWith(`${CONTENTS_DIR}/`);
     if (opts.extractTo) {
       target = join(opts.extractTo, ...entry.name.split('/'));
       // Le manifeste de l'espace est écrit sous un nom provisoire : renommé en tout dernier.
       if (entry.name === WORKSPACE_MANIFEST_ENTRY) target += PARTIAL_SUFFIX;
-      mkdirSync(dirname(target), { recursive: true });
+      mkdirSync(dirname(target), inStore ? { recursive: true, mode: 0o700 } : { recursive: true });
     } else if (entry.name === DB_ENTRY) {
       target = dbPath;
     }
     const keep = entry.name === WORKSPACE_MANIFEST_ENTRY ? ([] as Buffer[]) : null;
-    const fh = target ? await openAsync(target, 'wx') : null;
+    const fh = target ? await openAsync(target, 'wx', inStore ? 0o400 : 0o666) : null;
     try {
       await reader.readEntry(
         entry,
@@ -655,7 +662,7 @@ export async function restoreArchive(
       workspace = makeCopy(staging, path, manifest, copy);
       throwIfAborted(ctl);
     }
-    mkdirSync(join(staging, 'files'), { recursive: true });
+    mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
     rmSync(join(staging, MARKER_FILE), { force: true });
     // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
     await renameWithRetry(join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX), join(staging, WORKSPACE_MANIFEST_ENTRY));
