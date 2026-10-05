@@ -1,5 +1,5 @@
 /** Cadre de l'espace ouvert : menu latéral (projets, sections des modules) et contenu. */
-import { Fragment, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -13,11 +13,10 @@ import { NavigationContext, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [route, setRoute] = useState<Route>({ kind: 'projects' });
-  // R12 (chantier U, constat 20 de l'audit) : un clic sur la rubrique déjà ouverte la ramène à son écran de départ
-  // (catalogue des méthodes…), comme un changement de rubrique le fait déjà.
-  const [visit, setVisit] = useState(0);
+  // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
+  const [reselected, setReselected] = useState(0);
   const openSection = (key: string) => {
-    if (route.kind === 'section' && route.key === key) setVisit((v) => v + 1);
+    if (route.kind === 'section' && route.key === key) setReselected((n) => n + 1);
     else setRoute({ kind: 'section', key });
   };
   const sections = useMemo(() => workspaceSections(), []);
@@ -56,7 +55,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     }
   };
 
-  const nav = { route, navigate: setRoute };
+  const nav = { route, navigate: setRoute, reselected };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
 
   return (
@@ -154,7 +153,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {workspace.networkShare && <NetworkShareNotice />}
           {route.kind === 'projects' && <ProjectsPage />}
           {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
-          {route.kind === 'section' && current && <Fragment key={`${current.key}:${visit}`}>{current.render()}</Fragment>}
+          {route.kind === 'section' && current && current.render()}
         </div>
       </div>
     </NavigationContext.Provider>

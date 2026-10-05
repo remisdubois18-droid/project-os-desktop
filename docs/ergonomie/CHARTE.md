@@ -1,6 +1,6 @@
 # Charte neutre — proposition (U2)
 
-- Chantier U — Ergonomie, version 1, 2026-10-05.
+- Chantier U — Ergonomie, version 2, 2026-10-05 (précisions MC69-UA-18).
 - **Statut : proposition, non appliquée.** Décision R-50 Q7 du propriétaire : « Charte neutre à proposer ». La
   coordination la présente au propriétaire avant toute application. Les **jetons techniques** (espacements, tailles,
   couleurs de la barre latérale nommées) peuvent être ajoutés à `styles.css` sans changer l'apparence ; ils ne changent
@@ -29,14 +29,15 @@ couleurs des feuilles de modules sont écrites en dur).
 | `--text-2` | #4a5465 | texte secondaire | 7,6 : 1 sur blanc |
 | `--muted` | #5f6b7c | aides, dates | 5,0 : 1 sur `--bg`, 5,4 : 1 sur blanc |
 | `--primary` | #1f5fd1 | boutons principaux, liens | 5,8 : 1 (texte blanc sur bleu) |
-| `--danger` / `--danger-soft` | #b42318 / #fdecea | erreurs, retard | 5,8 : 1 |
-| `--warning` / `--warning-soft` | #9a5b00 / #fff4e0 | avertissements | 5,0 : 1 |
-| `--success` / `--success-soft` | #17703a / #e6f4ea | succès | 5,4 : 1 |
-| `--info` / `--info-soft` | #1d4ed8 / #e7eefc | information | 5,8 : 1 |
+| `--danger` / `--danger-soft` | #b42318 / #fdecea | erreurs, retard | 5,75 : 1 sur son fond clair ; 6,57 : 1 sur blanc |
+| `--warning` / `--warning-soft` | #9a5b00 / #fff4e0 | avertissements | 4,98 : 1 sur son fond clair ; 5,43 : 1 sur blanc |
+| `--success` / `--success-soft` | #17703a / #e6f4ea | succès | 5,41 : 1 sur son fond clair ; 6,15 : 1 sur blanc |
+| `--info` / `--info-soft` | #1d4ed8 / #e7eefc | information | 5,75 : 1 sur son fond clair ; 6,70 : 1 sur blanc |
 | `--sidebar-bg` (nouveau nom) | #1d2533 | fond de la barre latérale | — |
-| `--sidebar-text` (nouveau nom) | #c3cad6 | entrées de la barre | 9,3 : 1 |
+| `--sidebar-text` (nouveau nom) | #e6e9ef | entrées principales de la barre | 12,65 : 1 |
+| `--sidebar-subtext` (nouveau nom) | #c3cad6 | sous-entrées (projets) | 9,3 : 1 |
 | `--sidebar-muted` (nouveau nom) | #9aa6b8 | libellés de groupe | 6,2 : 1 |
-| `--sidebar-focus` (**changé**) | #9cc0ff | contour de focus sur la barre | 8,4 : 1 (au lieu de 2,65 : 1, constat 45 ; appliqué dès U1) |
+| `--sidebar-focus` (**changé**) | #9cc0ff | contour de focus sur la barre | 8,35 : 1 (au lieu de 2,65 : 1, constat 45 ; appliqué dès U1 au titre de R10, gain rapide accepté en Q0) |
 
 **Variante à présenter** (option B, plus sobre) : barre latérale claire (#ffffff, texte #1f2937, 14,7 : 1) et bleu
 principal plus foncé #2b5797 (7,2 : 1). Elle change l'aspect général ; à montrer avec captures avant choix.

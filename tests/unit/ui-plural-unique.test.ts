@@ -1,33 +1,70 @@
 /**
- * Chantier U, R10 (revue du moment A, NOUVEAU-UA-5) : une seule `plural()` pour l'interface
- * (`src/renderer/components/text.ts`) ; aucun fichier de U n'en garde une copie locale.
+ * Chantier U, R10 (revue du moment A, NOUVEAU-UA-5 ; moment C MC69-U-8) : une seule `plural()` pour l'interface
+ * (`src/renderer/components/text.ts`). Pour chaque fichier d'interface attribué à U (fiche, « Fichiers attribués »),
+ * listé un par un : aucune copie locale de `plural()` et aucun pluriel « (s) » dans les textes, sauf exceptions
+ * motivées.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+/** Dossiers entièrement attribués à U. */
 const U_DIRS = [
   'src/renderer/components',
-  'src/renderer/shell',
+  'src/renderer/shell/menu',
   'src/renderer/features/meetings',
   'src/renderer/features/portfolio',
   'src/renderer/features/risks',
   'src/renderer/features/finance',
   'src/renderer/features/history',
   'src/renderer/features/backup',
-  'src/renderer/features/projects/views',
+  'src/renderer/features/my-work',
+  'src/renderer/features/help',
 ];
 
+/** Fichiers attribués à U un par un (hors dossiers ci-dessus). */
+const U_FILES = [
+  'src/renderer/shell/WorkspaceLayout.tsx',
+  'src/renderer/shell/navigation.tsx',
+  'src/renderer/shell/Welcome.tsx',
+  'src/renderer/shell/welcome-actions.tsx',
+  ...['ProjectPage', 'ProjectsPage', 'CockpitView', 'ItemEditor', 'ProjectSheet', 'FormSections', 'NewProjectWizard', 'StateBadge', 'ClosurePanel', 'MigrationPanel', 'ProposalsTab'].map(
+    (f) => `src/renderer/features/projects/${f}.tsx`,
+  ),
+  ...['CalendarView', 'KanbanView', 'ListView', 'TimelineView'].map((f) => `src/renderer/features/projects/views/${f}.tsx`),
+];
+
+/**
+ * Pluriels « (s) » gardés, avec leur motif : texte attendu tel quel par un essai d'un autre responsable.
+ * `portfolio-export-vsdx.spec.ts` (coordination) attend « 2 élément(s), 1 dépendance(s) ».
+ */
+const KEPT: Record<string, number> = { 'src/renderer/features/portfolio/ExportDependenciesAction.tsx': 2 };
+
 function files(dir: string): string[] {
+  if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     return statSync(path).isDirectory() ? files(path) : /\.tsx?$/.test(name) ? [path] : [];
   });
 }
 
-describe('plural unique (R10)', () => {
+const all = [...U_DIRS.flatMap(files), ...U_FILES];
+
+describe('plural unique et pluriels accordés (R10)', () => {
+  it('les fichiers listés existent', () => {
+    expect(U_FILES.filter((f) => !existsSync(f))).toEqual([]);
+  });
+
   it('aucune copie locale de plural() dans les fichiers de U', () => {
-    const copies = U_DIRS.flatMap(files).filter((f) => !f.endsWith('components/text.ts') && /(const|function)\s+plural\b/.test(readFileSync(f, 'utf8')));
+    const copies = all.filter((f) => !f.endsWith('components/text.ts') && /(const|function)\s+plural\b/.test(readFileSync(f, 'utf8')));
     expect(copies).toEqual([]);
+  });
+
+  it('aucun « (s) » dans les textes des fichiers de U, hors exceptions motivées', () => {
+    const found = all
+      .map((f) => [f, (readFileSync(f, 'utf8').match(/\p{Ll}\(s\)(?![;)])/gu) ?? []).length] as const)
+      .filter(([f, n]) => n > (KEPT[f.replaceAll('\\', '/')] ?? 0))
+      .map(([f, n]) => `${f} : ${n}`);
+    expect(found).toEqual([]);
   });
 });

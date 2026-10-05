@@ -80,10 +80,11 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
               return (
                 <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
                   <div className="timeline-label-col">
+                    {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
+                    {late.has(item.id) && <OverdueTag compact />}
                     <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                       <span className="ref">{item.ref}</span> {item.title}
                     </button>
-                    {late.has(item.id) && <OverdueTag compact />}
                   </div>
                   <div className="timeline-track" style={{ width }}>
                     <button

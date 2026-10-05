@@ -1,6 +1,6 @@
 # Glossaire de l'interface — un mot par notion
 
-- Chantier U — Ergonomie, version 1, 2026-10-05.
+- Chantier U — Ergonomie, version 2, 2026-10-05 (corrections MC69-UA-15, UA-16).
 - Statut : **proposition** de libellés de référence pour l'interface (R-50 Q6, constats 23 et 34 de l'audit). U
   l'applique dans ses fichiers ; les autres écrans changent par demande à leur responsable ; les libellés des méthodes
   figées ne changent qu'avec une nouvelle version de méthode (coordination). Aucun terme n'est une règle métier.
@@ -15,8 +15,8 @@
 | Disposition de départ du menu et de « Mon travail » | **modèle** (« Essentiel », « Complet », modèle d'équipe) | template, mode | « mode » seulement dans la phrase « deux modes, Essentiel et Complet » de l'Aide |
 | Modèle de document (Word, tableur) | **modèle de document** | gabarit | toujours avec « de document » pour le distinguer du modèle d'interface |
 | Entrée du menu de gauche | **rubrique** | section, onglet | |
-| Entrée sous l'en-tête d'un projet | **onglet** | vue (sauf vues de la méthode) | |
-| Façon d'afficher une liste (Liste, Kanban, Planning, Calendrier) | **affichage** | vue | « vue » reste pour les vues définies par la méthode |
+| Entrée sous l'en-tête d'un projet | **onglet** | — | un onglet peut afficher une vue de la méthode |
+| Liste, Kanban, Planning, Calendrier… définis par la méthode | **vue** | affichage | ce sont des vues de la méthode (`views[]`) ; « type d'affichage » désigne seulement leur genre (`kind` : liste, kanban, planning, calendrier) |
 | Encart du tableau de bord ou de « Mon travail » | **encart** | carte, widget | |
 | Échéance passée d'un élément ouvert | **en retard** | dépassé, overdue | toujours le mot, pas seulement la couleur |
 | Personne qui utilise un espace d'équipe | **compte** | utilisateur, profil | « profil » : nom du poste en espace individuel (« Modifier mon nom ») |
@@ -27,3 +27,12 @@
 | Trace des actions | **historique** (d'un projet), **journal** (de l'espace) | log, audit | |
 | Copie de sauvegarde de l'espace | **sauvegarde** | backup, export complet | « .posbackup » seulement dans « Détails techniques » |
 | État de vérification d'une fonction | **état de vérification** | statut de recette, couverture | Aide › État de vérification |
+
+## Écarts connus, par responsable (MC69-UA-16)
+
+| Écart | Où | Responsable | Suite |
+|---|---|---|---|
+| « Objet » comme genre du Journal | `features/history/JournalPage.tsx` (`KIND_LABELS`) | U | à reprendre par U avec le lot U5 (« Élément ») |
+| groupes « Objets » et « Studio (packs de méthodes) » du catalogue des droits | `src/core/access/catalog.ts` | K | demande à la coordination (transmission du guide du ton) |
+| « Type d'objet à importer », « Types d'objets » | `features/imports/**`, Studio | R, coordination | même demande |
+| « Studio » dans les textes (« À enrichir dans le Studio ») | Studio, packs | coordination, G | même demande |

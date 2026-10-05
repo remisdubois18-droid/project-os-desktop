@@ -1,6 +1,6 @@
 # Guide du ton — textes de l'interface
 
-- Chantier U — Ergonomie, version 1, 2026-10-05.
+- Chantier U — Ergonomie, version 2, 2026-10-05 (corrections MC69-UA-17).
 - Statut : **règles d'écriture appliquées par U dans ses fichiers** (décision R-50 Q6 du propriétaire : « Vouvoiement,
   phrases courtes, exemples neutres »). Pour les écrans des autres chantiers, ces règles sont transmises par la
   coordination ; chaque responsable les applique dans ses fichiers.
@@ -17,8 +17,10 @@
 5. **Aucun identifiant technique à l'écran** : ni `builtin.*`, ni code de lot (« FMT-1 », « C3 »), ni « chantier X »,
    ni numéro de décision (« R-31 »), ni nom de trait (« trait « milestone » »). Ils vont dans un bloc replié
    « Détails techniques » ou dans Aide › État de vérification (R-50 Q4).
-6. **États de vérification** : à l'écran, un badge court là où la fonction s'active (R-26 : « Non vérifié », « À tester
-   avec votre service ») ; le détail (« testé sur serveur simulé », recette) dans Aide › État de vérification.
+6. **États de vérification** : à l'écran, un badge court là où la fonction s'active (R-26), avec **trois états
+   distincts, jamais confondus** : « Conçu » (rien n'est fonctionnel), « Testé sur serveur simulé », « Non vérifié sous
+   Windows » ; le détail (recette, conditions) dans Aide › État de vérification. Rien de « conçu » n'est affiché comme
+   fonctionnel.
 7. **Pluriels accordés** : « 1 élément », « 3 éléments », « aucun élément » ; jamais « élément(s) ». Fonction unique
    `plural()` de `src/renderer/components/text.ts`.
 8. **Un mot par notion** (glossaire). Un même bouton garde le même mot partout.
@@ -39,7 +41,7 @@
 | À éviter | Préférer |
 |---|---|
 | « 0 élément(s) » | « Aucun élément » |
-| « Méthode Méthode simple v1.3.0 » | « Méthode simple » (version dans « Détails techniques ») |
+| « Méthode Méthode simple v1.3.0 » | « Méthode simple » partout ; la version n'apparaît qu'aux endroits où elle sert : fiche du projet (« Méthode : Méthode simple, version 1.3.0 »), migration, Méthodes |
 | « Non applicable : la méthode ne définit ni phases ni type de jalon (trait « milestone »). » | « Sans objet : la méthode n'a pas de jalons. » |
 | « testé sur serveur simulé ; recette (non faite) » | badge « À tester avec votre service » + détail dans l'Aide |
 | « Enregistrer » à côté de « Enregistrer la décision » | « Enregistrer les modifications » à côté de « Enregistrer la décision » |

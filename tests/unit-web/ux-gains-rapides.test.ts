@@ -14,7 +14,7 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 import { MenuButton } from '../../src/renderer/components/Menu';
 import { OverdueTag, overdueIds } from '../../src/renderer/components/overdue';
 import { plural } from '../../src/renderer/components/text';
-import { addToast, MAX_TRANSIENT_TOASTS, type Toast } from '../../src/renderer/components/toast';
+import { addToast, MAX_SHOWN_ERRORS, MAX_TRANSIENT_TOASTS, ToastList, type Toast } from '../../src/renderer/components/toast';
 
 let n = 0;
 function item(typeKey: string, state: string | null, fields: Item['fields'] = {}, extra: Partial<Item> = {}): Item {
@@ -86,6 +86,29 @@ describe('notifications (R9)', () => {
     for (let i = 3; i <= 8; i++) all = addToast(all, t(i, 'info'));
     expect(all.filter((x) => x.tone === 'error').map((x) => x.id)).toEqual([1, 2]);
     expect(all.filter((x) => x.tone !== 'error')).toHaveLength(MAX_TRANSIENT_TOASTS);
+  });
+});
+
+describe('affichage des notifications (R9, MC69-U-7)', () => {
+  const t = (id: number, tone: Toast['tone']): Toast => ({ id, tone, title: `notification ${id}` });
+  const render = (toasts: Toast[]) => renderToStaticMarkup(createElement(ToastList, { toasts, onClose: () => {}, onClear: () => {} }));
+
+  it('une seule notification : ni « Tout fermer » ni compteur', () => {
+    const html = render([t(1, 'success')]);
+    expect(html).toContain('notification 1');
+    expect(html).not.toContain('Tout fermer');
+    expect(html).not.toContain('toasts-more');
+  });
+
+  it('erreurs au-delà de la limite : les plus récentes affichées, les autres comptées, « Tout fermer »', () => {
+    const errors = Array.from({ length: MAX_SHOWN_ERRORS + 2 }, (_, i) => t(i + 1, 'error'));
+    const html = render(errors);
+    expect(html).toContain('Tout fermer');
+    expect(html).toContain('2 erreurs plus anciennes, non affichées');
+    expect(html).not.toContain('notification 1<');
+    expect(html).not.toContain('notification 2<');
+    expect(html).toContain(`notification ${MAX_SHOWN_ERRORS + 2}`);
+    expect(html.match(/role="alert"/g)).toHaveLength(MAX_SHOWN_ERRORS);
   });
 });
 

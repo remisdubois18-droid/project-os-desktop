@@ -4,6 +4,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { ModulePanels } from './module-panels';
@@ -16,9 +17,9 @@ export function ProjectsPage() {
   const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all'>('active');
   const projects = useQuery(() => call('projects.list', filter === 'all' ? {} : { status: [filter] }), [filter]);
   const [creating, setCreating] = useState(false);
-  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; sans droit de lecture du portefeuille,
-  // les cartes restent sans mention (aucun calcul refait à l'écran).
-  const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
+  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview`, appelé seulement si le droit est acquis
+  // (lecture sans trace, MC69-U-2) ; sinon les cartes restent sans mention (aucun calcul refait à l'écran).
+  const overview = useQuery(() => callIfAllowed('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
   const overdueByProject = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);

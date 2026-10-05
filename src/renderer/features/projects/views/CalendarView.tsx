@@ -100,8 +100,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                               onClick={() => ctx.openItem(i.id)}
                               title={`${i.ref} — ${i.title}${late.has(i.id) ? ' (en retard)' : ''}`}
                             >
+                              {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
+                              {late.has(i.id) && <span className="overdue-word" data-overdue="true">En retard </span>}
                               <span className="ref">{i.ref}</span> {i.title}
-                              {late.has(i.id) && <span className="overdue-word"> en retard</span>}
                             </button>
                           </li>
                         );
