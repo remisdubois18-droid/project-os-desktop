@@ -9584,3 +9584,5 @@ Q-16 « retirées ») :
 **Fichiers** : cette fiche seulement (entrée ajoutée au journal ; renvoi mis à jour dans « ADR proposées »).
 
 **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --chantier K` (02:16:47Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-05T03:10Z — LIV-20261005-0310-K reçu (lu à 03:10Z ; MC65 : ADR-K11 v3 recevable sous réserves, intégrée comme proposition dans `902f5ef` et présentée au propriétaire ; aucune relance : attente de ses réponses ; MC65-K-1 à K-6 à reprendre en tête des lots L0 à L2 après ses réponses ; C-3 accepté ; assemblage fusionné ; `check-overlaps --chantier K` 03:10:50Z : 0 bloquant)
