@@ -58,6 +58,7 @@ vérifié ».
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
 - K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - U-6, U-8 (LIV-20261005-1430-R) : `src/core/contracts/api/portfolio.ts` (ajout seul du champ facultatif `exclusion` de `PortfolioTotal` ; registre : demande R-12)
+- R-12 (b), REP-20261005-1500-R, autorisation bornée : `tests/unit/portfolio.test.ts` (attentes l. 150 et 153 seulement) et `tests/integration/portfolio.test.ts` (attente l. 53 seulement), fichiers de la coordination
 - `docs/chantiers/R-noyau.md`
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
