@@ -15,8 +15,8 @@
  * - **jeton d'amorçage** (jeton du premier administrateur du point, `POS_SYNC_TOKEN`) : produit par ce module, gardé
  *   dans le coffre du poste (clé `hosting/…`) pour relancer le point (coffre sans chiffrement : en mémoire seulement,
  *   jamais écrit en clair), **rendu une seule fois** par
- *   `hosting.createLocal` ou `hosting.renewBootstrapToken`, et affiché une seule fois par l'écran « Point de
- *   synchronisation sur ce poste » (module d'interface `hosting`). Il sert à `sync.issueAccountToken` (K). Jamais dans
+ *   `hosting.createLocal` ou `hosting.renewBootstrapToken`, et affiché une seule fois par l'écran « Point sur
+ *   ce poste » (module d'interface `hosting`). Il sert à `sync.issueAccountToken` (K). Jamais dans
  *   l'espace, la sauvegarde, l'export, le journal ni l'état ;
  * - **mise en place de l'équipe** (chantier P) : l'assistant renvoie vers l'écran de ce module pour démarrer un point
  *   sur ce poste ; il n'a pas de second bouton « Démarrer » ni ne reçoit le jeton d'amorçage par une autre voie ;
