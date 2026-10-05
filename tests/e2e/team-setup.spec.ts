@@ -374,6 +374,10 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Seconde instance arrêtée même si une attente échoue (MC35-P-2).
   try {
     const welcome = second.page.getByRole('region', { name: 'Rejoindre une équipe' });
+    // Mode compact à l'accueil (U-5) : seul le bouton est visible au premier lancement ; il déplie le formulaire.
+    await expect(welcome.getByLabel('Adresse du point à rejoindre')).toHaveCount(0);
+    await expect(welcome.getByRole('button', { name: 'Rejoindre une équipe…' })).toHaveAttribute('aria-expanded', 'false');
+    await welcome.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
     await expect(second.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
     await expect(welcome).not.toContainText('L’espace ouvert actuellement est fermé');
     await welcome.getByLabel('Adresse du point à rejoindre').fill(`http://127.0.0.1:${port}`);
@@ -445,6 +449,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   const third = await launch(s3);
   try {
     const pinJoin = third.page.getByRole('region', { name: 'Rejoindre une équipe' });
+    await pinJoin.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
     await pinJoin.getByLabel('Adresse du point à rejoindre').fill(`https://127.0.0.1:${httpsPort}`);
     await pinJoin.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
     await pinJoin.getByLabel('Jeton de votre compte').fill(bobHttpsToken);
