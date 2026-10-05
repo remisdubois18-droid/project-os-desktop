@@ -83,6 +83,8 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
+Au 2026-10-05 vers 09:00Z : **choix R-48 (Q-1 à Q-20) et R-50 (Q0 à Q10) répondus** (rapports `REP-20261005-0900-R-48-choix`, `-R-50-choix`) ; aucune question ouverte.
+
 Au 2026-10-04 vers 23:50Z : **R-47 et R-48 répondues** (R-47 : « a » pour le moment ; R-48 : lecteurs du projet et invités, copie sur tous les postes refusée, option (b) à étudier par K ; rapports `REP-20261004-2330-R-47`, `-R-48`) ; **R-49** (recette de nuit autorisée) et **R-50** (audit d'ergonomie maintenant) consignées ; aucune question en attente.
 
 Au 2026-10-02 vers 14:20Z : **R-48 en attente** (données personnelles, non bloquante ; texte et options dans `REGISTRE_DECISIONS.md`) : réunions d'un espace d'équipe copiées (titre, date) sur tous les postes, masquées à l'écran aux non-lecteurs ; accepter la limite (recommandé) ou demander une réplication partielle par projet. Complément vers 16:30Z (MC34-M-1) : l'identifiant d'un enregistrement partagé, copié sur tous les postes, porte son heure de création (même limite, même décision).
