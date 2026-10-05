@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-0215-K — Moment C MC64, étude R-48 version 2 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC64-K-etude-R48-v2.md`, **recevable sous réserves** : bloquants MC63-K-1 et K-4 levés sur le fond ; réserves MC64-K-1 à K-5 et K-7, mineurs K-6, K-8, K-9. Étude ADR-K11 version 2 (`3d7d026`) intégrée comme proposition.
+- Intégration poussée : `7bd9b46` (`npm run verify` de 02:02Z à 02:12Z sur `918bbed` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; documentation seule).
+- Déclencheur créé à 02:12:53Z (texte stocké sans perte), tiré une fois à 02:12:55Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
+- Demande portée : corriger MC64-K-2, K-3, K-4, K-5, K-7 avant présentation au propriétaire ; écrire MC64-K-1, K-6, K-8, K-9 ; relecture des lignes corrigées ensuite.
+
 ### LIV-20261005-0120-K — Moment C MC63, étude R-48 à reprendre (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC63-K-etude-R48.md`, **non recevable** : bloquants MC63-K-1 (rejeu sur un poste partiel) et MC63-K-4 (« réunion seule » pour l'invité), réserves K-2 à K-10, mineurs K-11 à K-14. Étude ADR-K11 (`f2b515e`) non intégrée, non présentée au propriétaire. Revue poussée : `d62bc16`.
 - Déclencheur créé à 01:01:43Z (texte stocké sans perte), tiré une fois à 01:01:46Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucun incident.
