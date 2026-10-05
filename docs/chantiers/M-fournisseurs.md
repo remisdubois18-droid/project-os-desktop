@@ -2414,6 +2414,10 @@ compte réel, R-26) :
   `f82e8ab`. Revue `revues/2026-10-05-moment-C-MC74.md`, partie A et suites, lue. Décision R-52 (règles 14 et 15)
   prise en compte.
 
+### 2026-10-05T18:21Z — moment C MC75
+- **LIV-20261005-1810-M reçu** (lu à 18:10Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `aa52a57`. Revue `revues/2026-10-05-moment-C-MC75.md`, partie B et suites, lue.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3550,3 +3554,20 @@ Revue : levée ; trois informations.
   **2 844 tests réussis**, 36 ignorés (le cas ajouté est dans un essai existant) ; e2e **102 réussis**, 1 ignoré.
   `check-overlaps --chantier M` (17:35Z) : **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil
   « vérification incomplète » (chantiers sans base commune avec l'assemblage). Typecheck conforme.
+
+## Moment C MC75 (LIV-20261005-1810-M, 2026-10-05) — compte rendu
+
+Revue : levée ; un mineur, deux informations.
+
+- **MC75-M-1** (mineur) : l'ordre des références entre plusieurs parenthèses est gardé. Plutôt que le préfixe par
+  passe proposé (qui donnerait encore `R-1, R-3, R-2, R-4` pour « a (x, R-1, R-2) b (y, R-3, R-4) »), toute la liste
+  finale d'une parenthèse est capturée en une passe puis découpée (seconde forme proposée par la revue) : plus de
+  boucle. Cas ajoutés : deux parenthèses à une référence (`R-1, R-2`) et à deux références (`R-1` à `R-4` dans
+  l'ordre). Mutations détectées : ordre inversé (`unshift`), une seule référence par parenthèse (1 échec chacune).
+  Affichage des catalogues inchangé (essai des catalogues vert).
+- **MC75-M-2** (information, suite faite) : heure de début de `verify` notée à la seconde, après le dernier changement
+  de code (restauration de la dernière mutation à 18:11Z, avant le début).
+- MC75-M-3 : aucune action (référence en tête ou au milieu d'une parenthèse ordinaire : aucun texte actuel).
+- **Vérifié** : `npm run verify` (**18:11:15Z** → 18:20:58Z, dossier temporaire court redirigé, retiré ensuite) →
+  **code 0** ; **2 844 tests réussis**, 36 ignorés (cas ajoutés dans un essai existant) ; e2e **102 réussis**,
+  1 ignoré. Typecheck conforme. `check-overlaps` : lancé après la poussée (ligne suivante).
