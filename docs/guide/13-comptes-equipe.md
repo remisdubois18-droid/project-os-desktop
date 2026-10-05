@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `aacc224`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
@@ -80,8 +80,14 @@ démarrage de l’application.
 > non vérifié ») : [Rejoindre une équipe](#mettre-en-place-léquipe), [Point de synchronisation](#point-de-synchronisation)
 > et [Point déménagé](#point-déménagé-à-une-nouvelle-adresse--windows-non-vérifié).
 >
-> Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : l’adresse s’enregistre, mais tout
-> échange échoue (« Point injoignable »).
+> Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : le message dit « Certificat du point
+> non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom.
+> Rien n’a été envoyé. … ». Dans **Rejoindre une équipe**, rien n’est fait. Dans le formulaire d’adresse de **Point de
+> synchronisation**, et à l’étape 3 de **Mise en place de l’équipe** (qui n’a pas de champ d’empreinte : saisissez alors
+> l’empreinte dans **Point de synchronisation**), l’adresse s’enregistre, mais les échanges avec le point sont refusés de
+> la même façon (par exemple l’émission des jetons à l’étape 4). Au déménagement (**Point déménagé**), sans empreinte,
+> vers un point à certificat non reconnu, le message est le même (« Certificat du point non reconnu (…) : … ») et
+> l’adresse n’est pas changée.
 
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
@@ -113,25 +119,31 @@ est **Rejoindre l’équipe**.
 ![Rejoindre : refus d’un dossier non vide](images/team-setup-03-rejoindre.webp)
 
 Dans le parcours e2e (`team-setup.spec.ts`, point local en HTTPS à certificat autosigné), une empreinte illisible est
-refusée, la jonction sans empreinte échoue, et avec l’empreinte l’espace d’équipe est téléchargé et ouvert. Le poste
-n’est pas inscrit ensuite (coffre indisponible en test) et une notification « Point injoignable » apparaît aussi : la
-synchronisation après la jonction **n’est pas prouvée**. Windows non vérifié.
+refusée, la jonction sans empreinte puis avec une mauvaise empreinte échoue, et avec la bonne empreinte l’espace
+d’équipe est téléchargé et ouvert. Sur la
+capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Certificat
+du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n’a été envoyé. … » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
+poste… ») et celle du coffre du poste, indisponible. Le poste n’est pas inscrit : la synchronisation après la
+jonction **n’est pas prouvée**. Windows non vérifié.
 
 ![Rejoint par HTTPS avec l’empreinte : espace ouvert, poste non inscrit faute de coffre](images/team-setup-05-rejoint-https-epingle.webp)
 
 Avec un jeton valide, l’espace d’équipe est téléchargé depuis le point, restauré et ouvert. Dans l’environnement de
 test, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
-l’application le dit (notifications « Rejoindre une équipe »). Aucun compte n’étant choisi sur ce poste, les
-opérations sont refusées tant que vous n’avez pas choisi votre compte dans **Membres et rôles**.
+l’application le dit. Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
+compte dans **Membres et rôles**. Sur la capture, Bob a choisi son compte dans **Membres et rôles** ; les
+notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse de fournir son état (HTTP 403) »),
+celle du coffre indisponible, puis « Compte courant : Bob ».
 
-![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre](images/team-setup-04-rejoint-depuis-accueil.webp)
+![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre, compte Bob choisi](images/team-setup-04-rejoint-depuis-accueil.webp)
 
 ### Point de synchronisation
 
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée sur serveur simulé ; un essai sur un point réel de ce poste existe, hors
+`npm run verify`, et ne vaut pas vérification (UC-42, ligne de détail de l’état).
 
 Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
 point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la

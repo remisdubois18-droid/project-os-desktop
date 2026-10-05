@@ -291,7 +291,12 @@ export interface RecordingShare {
   id: string;
   masked: boolean;
   authorAccountId: string;
-  state: SharedContentState;
+  /**
+   * État de la ligne répliquée ; `refused_at_point` (lecture `list` seulement, poste d'origine, MC44-M-4 (b)) : la
+   * publication locale a été refusée par le point ; la ligne reste `active` ici (rien ne l'annule localement), mais elle
+   * n'est jamais montrée comme telle, et aucune action n'est proposée.
+   */
+  state: SharedContentState | 'refused_at_point';
   stateAt: string;
   stateByAccountId: string;
   createdAt: string;

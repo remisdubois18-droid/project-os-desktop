@@ -6,11 +6,15 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { anomalie, api, createWorkspace, launch, nav, sandbox, type Sandbox } from './aides';
+import { api, createWorkspace, launch, nav, sandbox, type Sandbox } from './aides';
 
 const NOTES = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
 
-async function preparer(s: Sandbox, server: SimulatedAssistantServer): Promise<{ app: ElectronApplication; page: Page; projectId: string }> {
+async function preparer(
+  s: Sandbox,
+  server: SimulatedAssistantServer,
+  opts: { reunionSource?: boolean } = {},
+): Promise<{ app: ElectronApplication; page: Page; projectId: string }> {
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace parcours 3', 'Camille Test');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Réunion assistée', methodKey: 'builtin.simple' });
@@ -49,7 +53,13 @@ async function preparer(s: Sandbox, server: SimulatedAssistantServer): Promise<{
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
   await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
-  await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
+  if (opts.reunionSource) {
+    // Réunion source choisie à l'écran (correction de QA-04 par M, `cae13ed`) : ses notes remplissent le texte envoyé.
+    await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
+    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
+  } else {
+    await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
+  }
   await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
   await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
   await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toBeVisible();
@@ -78,14 +88,14 @@ test('parcours 3 : réunion notée, assistant local, validation humaine, même a
   }
 });
 
-// QA-04 : l'assistant « Réunion — actions » ne se lance pas depuis une réunion ; l'action validée n'est pas reliée à la
-// réunion (le contrat `providers.run` prévoit `sourceItemId`, « ex. la réunion », que l'interface ne transmet jamais).
-test('QA-04 parcours 3 : l’action validée depuis l’assistant figure parmi les éléments produits par la réunion', async () => {
-  anomalie('QA-04', 'action issue de l’assistant sans lien avec la réunion dont les notes ont été envoyées');
+// QA-04 (corrigée par M, `cae13ed` : « Réunion source (facultatif) » dans l'onglet « Assistants », qui transmet
+// `sourceItemId` ; marque d'échec attendu retirée, garde de non-régression) : la réunion R-1 est choisie à l'écran ;
+// l'action validée figure parmi les éléments produits par la réunion.
+test('QA-04 garde parcours 3 : réunion source choisie à l’écran, l’action validée figure parmi les éléments produits par la réunion', async () => {
   const server = await startSimulatedAssistantServer();
   const s = sandbox();
   try {
-    const { app, page } = await preparer(s, server);
+    const { app, page } = await preparer(s, server, { reunionSource: true });
     await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -98,7 +108,7 @@ test('QA-04 parcours 3 : l’action validée depuis l’assistant figure parmi l
 });
 
 // Témoin de QA-04 : le même envoi par l'API, avec `sourceItemId` = la réunion, relie bien l'action validée à la réunion.
-// Le service le permet ; seul l'écran « Assistants » ne le transmet pas.
+// Le service le permet (vérifié avant la correction de l'écran par M ; gardé comme témoin de l'API).
 test('témoin QA-04 : envoi par l’API avec la réunion comme source → élément produit par la réunion', async () => {
   const server = await startSimulatedAssistantServer();
   const s = sandbox();

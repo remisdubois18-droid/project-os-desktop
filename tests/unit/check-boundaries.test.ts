@@ -55,3 +55,23 @@ describe('frontières : exception nominative audit.ts → sync/station.ts', () =
     expect(r.status).toBe(1);
   });
 });
+
+describe('frontières : magasin des contenus construit par backend-app.ts seul (revues MC48-K-13, MC51-BR-2)', () => {
+  const STORE = { 'src/backend/content-store/store.ts': "import { join } from 'node:path';\nexport class WorkspaceContentStore { p = join('a'); }\n" };
+  it.each([
+    ['backend-app.ts', 'src/backend/app/backend-app.ts', "import { WorkspaceContentStore } from '../content-store/store';\n"],
+    ['un fichier du magasin lui-même', 'src/backend/content-store/autre.ts', "import { WorkspaceContentStore } from './store';\n"],
+  ])('%s : accepté', (_label, path, text) => {
+    expect(check({ ...STORE, [path]: text }).status).toBe(0);
+  });
+
+  it.each([
+    ['un module backend', 'src/backend/modules/sync/x.ts', "import { WorkspaceContentStore } from '../../content-store/store';\n"],
+    ['un autre fichier de backend/app', 'src/backend/app/autre.ts', "import { WorkspaceContentStore } from '../content-store/store';\n"],
+    ['la couche main', 'src/main/x.ts', "import { WorkspaceContentStore } from '../backend/content-store/store';\n"],
+  ])('%s : refusé', (_label, path, text) => {
+    const r = check({ ...STORE, [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/seul backend\/app\/backend-app\.ts construit le magasin des contenus/);
+  });
+});

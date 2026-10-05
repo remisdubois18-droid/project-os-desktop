@@ -44,11 +44,21 @@ describe('destination d’un export (EC-51)', () => {
   it('remplacement confirmé : atomique, droits gardés, aucun temporaire laissé', () => {
     writeFileSync(join(out, 'a.csv'), 'ancien');
     chmodSync(join(out, 'a.csv'), 0o600);
+    // Droits tels que le système les rapporte avant le remplacement : sous Windows (NTFS), Node ne voit que l'attribut
+    // lecture seule ; `chmod 0o600` y laisse un fichier inscriptible, rapporté `0o666` (RW-R-1, recette du 2026-10-04).
+    const before = statSync(join(out, 'a.csv')).mode & 0o777;
     const target = prepareExportTarget(join(out, 'a.csv'), opts(true));
     expect(target.replacing).toBe(true);
     expect(writeExportFile(target, 'nouveau', 'échec')).toMatchObject({ size: 7, replaced: true });
     expect(readFileSync(join(out, 'a.csv'), 'utf8')).toBe('nouveau');
-    expect(statSync(join(out, 'a.csv')).mode & 0o777).toBe(0o600);
+    if (process.platform === 'win32') {
+      // Ce que Windows garde réellement : l'état de l'attribut lecture seule (ici absent, fichier inscriptible) ; un
+      // fichier en lecture seule n'est jamais remplacé (test « fichier protégé en écriture »).
+      expect(statSync(join(out, 'a.csv')).mode & 0o777).toBe(before);
+      expect(before & 0o200).toBe(0o200);
+    } else {
+      expect(statSync(join(out, 'a.csv')).mode & 0o777).toBe(0o600);
+    }
     expect(readdirSync(out)).toEqual(['a.csv']);
   });
 
@@ -67,6 +77,8 @@ describe('destination d’un export (EC-51)', () => {
     writeFileSync(join(root, 'source.bin'), 'x');
     await expect(copyExportFile(join(root, 'source.bin'), target, 'échec')).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(join(out, 'p.csv'), 'utf8')).toBe('protégé');
+    // MC55-R-6 : la protection reste posée après le refus (attribut lecture seule sous Windows).
+    expect(statSync(join(out, 'p.csv')).mode & 0o200).toBe(0);
     expect(readdirSync(out)).toEqual(['p.csv']);
   });
 
