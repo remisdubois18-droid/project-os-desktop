@@ -166,8 +166,12 @@ export class UiService {
 
   async setStationPreferences(scope: string, data: UiDocument): Promise<UiResults['ui.setStationPreferences']> {
     const json = this.checkDocument(scope, data);
-    const { key } = await this.account();
+    const { team, key } = await this.account();
     const k = this.requireKey(key);
+    // Une ligne du poste ne sert que si l'espace refuse l'écriture de ce compte sur ce poste (MC73-UA-9).
+    if ((await this.target(team, k)) === 'workspace') {
+      throw new PosError('VALIDATION', 'Sur ce poste, votre disposition s’enregistre dans l’espace : utilisez l’enregistrement ordinaire.');
+    }
     const now = this.s.now();
     this.s.db.run(
       `INSERT INTO ui_station_preferences (account_key, scope, data, updated_at) VALUES (?, ?, ?, ?)

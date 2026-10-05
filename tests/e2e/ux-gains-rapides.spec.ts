@@ -3,7 +3,7 @@
  * R4 méthode simple présélectionnée et champs de la fiche visibles ; R11 tableau de bord vide guidé ; R10 mot doublé
  * retiré ; R1 retard visible (liste, Kanban, planning, carte du projet) ; R8 menu « Autre… » fermé par Échap et clic
  * ailleurs ; R2 décision enregistrée sans fermer la fiche ; R3 « Marquer la réunion comme tenue » et participants de la
- * tenue affichés dans la fiche ; R12 : clic sur la rubrique ouverte sans perte de saisie (MC69-U-1). Captures « après » : `test-results/screens/u1-*`.
+ * tenue affichés dans la fiche ; R12 : clic sur la rubrique ouverte sans perte de saisie (MC69-U-1) ; ligne d'exclusion du portefeuille (MC73-UB-10). Captures « après » : `test-results/screens/u1-*`.
  */
 import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
@@ -153,6 +153,11 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await expect(page.locator('.project-card [data-overdue="true"]')).toContainText('1 élément en retard');
   await shot(page, 'u1-r1-carte-projet', { hideNotifications: true });
+
+  // Portefeuille (MC73-UB-10) : le projet de méthode simple (sans risques) est compté comme exclu d'une synthèse, et
+  // la ligne reste visible hors du repli « Comment est-ce calculé ? ».
+  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' }).first()).toBeVisible();
 
   // R12 (revue MC69-U-1) : un clic sur la rubrique ouverte ne recharge rien ; une saisie non enregistrée est gardée.
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();

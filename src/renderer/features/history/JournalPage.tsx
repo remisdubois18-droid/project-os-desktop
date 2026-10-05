@@ -51,6 +51,8 @@ const KIND_LABELS: Record<string, string> = {
   recording_share_gap: 'Écart avec le point',
   // Packs d'éléments (mission 2 du chantier G, demande 4).
   element_pack: 'Pack d’éléments',
+  // Modèles de disposition partagés avec l'équipe (chantier U, lot U3 ; MC73-UA-10).
+  ui_template: 'Modèle d’équipe',
 };
 
 function fieldLabel(field: string): string {

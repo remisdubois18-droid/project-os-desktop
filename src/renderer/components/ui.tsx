@@ -1,5 +1,5 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -75,16 +75,28 @@ export function FormField({
   children: ReactNode;
   htmlFor: string;
 }) {
+  // L'aide ou l'erreur est reliée au champ (`aria-describedby`) quand l'enfant est le champ lui-même (MC73-P-2) ;
+  // une description déjà donnée par l'appelant est gardée en tête.
+  const describedBy = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
+  let field = children;
+  if (describedBy && isValidElement<{ id?: string; 'aria-describedby'?: string }>(children) && children.props.id === htmlFor) {
+    const own = children.props['aria-describedby'];
+    field = cloneElement(children, { 'aria-describedby': own ? `${own} ${describedBy}` : describedBy });
+  }
   return (
     <div className={`form-field ${error ? 'has-error' : ''}`}>
       <label htmlFor={htmlFor}>
         {label}
         {required && <span className="required" aria-hidden="true"> *</span>}
       </label>
-      {children}
-      {hint && !error && <div className="hint">{hint}</div>}
+      {field}
+      {hint && !error && (
+        <div className="hint" id={`${htmlFor}-hint`}>
+          {hint}
+        </div>
+      )}
       {error && (
-        <div className="field-error" role="alert">
+        <div className="field-error" role="alert" id={`${htmlFor}-error`}>
           {error}
         </div>
       )}

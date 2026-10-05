@@ -14,7 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
-import type { DashboardOverlay } from '../../../core/ui/layout';
+import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
 import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -123,10 +123,12 @@ const BUILTIN_LABELS: Record<DashboardBuiltinCard, string> = {
   activite: 'Dernières modifications',
 };
 const MODULE_CARD_LABELS: Record<string, string> = { risks: 'Risques principaux', finance: 'Budget', documents: 'Documents' };
+/** Libellé neutre d'un encart de module sans libellé connu : jamais sa clé technique (MC73-UB-8). */
+export const moduleCardLabel = (key: string): string => MODULE_CARD_LABELS[key] ?? 'Encart d’un module';
 
 function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
   if (card.kind === 'builtin') return BUILTIN_LABELS[card.key];
-  if (card.kind === 'module') return MODULE_CARD_LABELS[card.key] ?? card.key;
+  if (card.kind === 'module') return moduleCardLabel(card.key);
   return card.label ?? ctx.method.definition.views.find((v) => v.key === card.view)?.label ?? card.view;
 }
 
@@ -153,6 +155,8 @@ function DashboardPersonalization({
   const initial = [...applied.shown, ...applied.hidden].map((id) => ({ id, hidden: applied.hidden.includes(id) }));
   const [list, setList] = useState(initial);
   const scope = `dashboard:${ctx.method.key}`;
+  // Portée bornée à 90 caractères : une clé de méthode de plus de 80 caractères n'a pas de surcouche (MC73-UB-9).
+  const scopeValid = uiScopeSchema.safeParse(scope).success;
   const label = (id: string) => cards.find((c) => c.id === id)?.label ?? id;
   const save = async (next: DashboardOverlay) => {
     try {
@@ -189,9 +193,15 @@ function DashboardPersonalization({
         </div>
       )}
       <div className="cockpit-personal-bar">
-        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
-          Personnaliser le tableau de bord
-        </Button>
+        {scopeValid ? (
+          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
+            Personnaliser le tableau de bord
+          </Button>
+        ) : (
+          <p className="muted small" data-testid="dashboard-not-customizable">
+            Le tableau de bord de cette méthode ne peut pas être personnalisé : le nom interne de la méthode est trop long.
+          </p>
+        )}
       </div>
       {open && (
         <section className="my-work-customize" aria-labelledby="dashboard-customize-h" data-testid="dashboard-customize">
@@ -226,7 +236,7 @@ function DashboardPersonalization({
               disabled={!prefs.canSave || !overlay}
               onClick={() =>
                 void prefs
-                  .reset(scope)
+                  .reset(scope, build(cards.map((c) => ({ id: c.id, hidden: false }))))
                   .then(() => setOpen(false))
                   .catch((e: Error) => toast.error('Impossible de revenir à la méthode', [e.message]))
               }
@@ -444,7 +454,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           label: BUILTIN_LABELS[k],
           render: builtin[k],
         })),
-        ...moduleCards.map((c) => ({ id: `module:${c.key}`, label: MODULE_CARD_LABELS[c.key] ?? c.key, render: () => c.render(ctx) })),
+        ...moduleCards.map((c) => ({ id: `module:${c.key}`, label: moduleCardLabel(c.key), render: () => c.render(ctx) })),
         ...(['alertes', 'propositions', 'activite'] as const).map((k) => ({ id: `builtin:${k}`, label: BUILTIN_LABELS[k], render: builtin[k] })),
       ];
   const overlay = prefs?.dashboard(ctx.method.key) ?? null;

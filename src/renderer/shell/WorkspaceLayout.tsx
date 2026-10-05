@@ -21,22 +21,29 @@ import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
 import { MenuCustomizer } from './menu/MenuCustomizer';
-import { keyOfRoute, routeOf, SHELL_ENTRIES } from './menu/model';
+import { keyOfRoute, leaveDecision, routeOf, SHELL_ENTRIES } from './menu/model';
 import { useMenuRights } from './menu/rights';
-import { PreferencesContext, usePreferences } from './menu/usePreferences';
+import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte (« Mon travail » dans les modèles fournis, R-50 Q2) ; sans
-  // disposition enregistrée, « Projets » provisoirement (`DEFAULT_LANDING`, demande U-15).
-  const [route, setRoute] = useState<Route>({ kind: 'projects' });
+  // disposition enregistrée, « Projets » provisoirement (`DEFAULT_LANDING`, demande U-15). Le premier écran monté est
+  // celui de `DEFAULT_LANDING` (MC73-UB-11).
+  const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
+  // Vrai dès que la personne (ou un écran) a changé d'écran : l'arrivée personnelle n'est alors plus appliquée.
+  const navigated = useRef(false);
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
   const [reselected, setReselected] = useState(0);
   // Garde de sortie de l'écran courant (MC71-UA-5) : consultée avant tout changement d'écran et au nouveau clic.
   const leaveGuard = useRef<LeaveGuard | null>(null);
   const go = (next: Route) => {
-    if (leaveGuard.current && !leaveGuard.current()) return;
-    leaveGuard.current = null;
+    // Même écran (nouveau clic sur une entrée du cadre, autre onglet du même projet) : rien ne se quitte, la garde reste
+    // en place (MC73-UB-1). Un écran retire sa garde lui-même à son démontage (`setLeaveGuard(null)`).
+    const d = leaveDecision(route, next, leaveGuard.current);
+    if (!d.go) return;
+    if (d.clearGuard) leaveGuard.current = null;
+    navigated.current = true;
     setRoute(next);
   };
   const openEntry = (key: string) => {
@@ -57,13 +64,15 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     [sections],
   );
   const menu = resolveMenu(prefs.menu, available, rights.right);
-  // Écran d'arrivée personnel, appliqué une fois quand la disposition est lue.
+  // Écran d'arrivée personnel, appliqué une fois quand la disposition est lue, sauf si la personne a déjà changé
+  // d'écran entre-temps (MC73-UB-11 : son choix n'est jamais remplacé).
   const landingApplied = useRef(false);
   useEffect(() => {
     if (landingApplied.current || prefs.loading) return;
     landingApplied.current = true;
     const landing = prefs.menu.landing;
-    if (landing && landing !== SHELL_KEYS.projects && available.some((e) => e.key === landing)) setRoute(routeOf(landing));
+    if (navigated.current || !landing || landing === DEFAULT_LANDING || !available.some((e) => e.key === landing)) return;
+    setRoute(routeOf(landing));
   }, [prefs.loading, prefs.menu.landing, available]);
   const profile = useQuery(() => call('profile.get'), []);
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
