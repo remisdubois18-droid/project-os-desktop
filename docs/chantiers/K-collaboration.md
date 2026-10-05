@@ -8682,3 +8682,5 @@ Alternative : la coordination, qui entretient le module depuis la clôture de C.
 essai exécuté : il n'y a ni code ni migration.
 
 **Fichiers** : cette fiche seulement.
+
+### 2026-10-05T01:02Z — LIV-20261005-0120-K reçu (lu à 01:02Z ; MC63 : étude ADR-K11 non recevable, non intégrée ; bloquants MC63-K-1, K-4 ; réserves K-2, K-3, K-5 à K-10 ; mineurs K-11 à K-14 ; étude à reprendre, documentation seule ; assemblage fusionné)
