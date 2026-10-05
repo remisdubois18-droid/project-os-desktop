@@ -532,3 +532,10 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   à 15:21Z : vert (2 781 tests réussis, 36 ignorés) ; `npm run test:e2e` terminé à 15:28Z : 101 réussis, 1 ignoré ;
   `check-overlaps --chantier P` à 15:28Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
   **Reste** : recette Windows.
+- 2026-10-05T16:42Z : **LIV-20261005-1630-P reçu** (lu à 16:27Z ; déclencheur à 16:26:24Z) ; assemblage `1172911e` fusionné. MC73 :
+  `b8c7f34` levé, noté. MC73-P-1 : `team-setup.spec.ts` vérifie qu'à l'affichage de l'onglet « Rejoindre une équipe »
+  le champ « Adresse du point à rejoindre » n'a pas le focus (il reste sur l'onglet), après deux images et 50 ms.
+  MC73-P-2 : noté (fichier de U). **Vérifié** : mutation « focus au montage » détectée (ligne 344,
+  `not.toBeFocused`), fichier restauré ; `npm run check` terminé à 16:35Z : vert (2 827 réussis, 36 ignorés) ;
+  `npm run test:e2e` terminé à 16:41Z : 102 réussis, 1 ignoré ; `check-overlaps --chantier P` à 16:41Z : 0 bloquant
+  (verdict « incomplète » : chantiers A à E sans base commune dans ce clone). Environnement redirigé. **Reste** : recette Windows.
