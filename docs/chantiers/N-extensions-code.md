@@ -965,6 +965,8 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T14:32Z — LIV-20261005-1430-N reçu (`d29d65f` fusionnée ; MC71-UB-7, U-12 : refus `extensions.panels` au Journal)
+
 ### 2026-10-05T10:53Z — LIV-20261005-1015-N reçu (`4b34514` fusionnée ; chantier U, CH-48, R-50, R-51 : information ; fichiers de N inchangés ; `extensions-panel.test.ts` et le harnais d'interface restent à N, sans modification)
 - Vérifié : `npm run verify` fini à 10:52:36Z, sortie 0 (2762 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (10:53:21Z) ; `check-overlaps --chantier N` (10:53:33Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
@@ -2311,6 +2313,24 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   parcours non root `extensions-host.spec.ts` 2 réussis (16:24:41Z) ; `check-overlaps --chantier N` (16:24:44Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache` redirigés,
   `TMPDIR` dédié `/tmp/pn-XXXX` retiré après le passage.
+
+### Suites de MC71-UB-7 (LIV-20261005-1430-N, demande U-12) — 2026-10-05
+
+- **Constat** : en espace d'équipe, un compte limité à un projet qui ouvre « Projets » faisait inscrire au Journal un
+  refus `extensions.panels` (`ExtensionPanels.tsx` appelait la méthode sans lire le droit ; défaut antérieur à U).
+- **Correction** (choix réversible de la coordination, R-42) : `ExtensionPanels` passe par `callIfAllowed`
+  (`src/renderer/components/permissions.ts`, fichier de U, importé sans modification) : droit lu sans trace
+  (`access.status`, `access.myPermissions`) avant l'appel, pour le projet du panneau s'il y en a un ; sans le droit
+  (décision « partielle » comprise), aucun appel et rien d'affiché. Le panneau n'est jamais masqué par l'hôte quand le
+  droit est acquis ; mode individuel inchangé (appel direct).
+- **Essai** `tests/e2e/extensions-panels-droit.spec.ts` (nouveau) : espace d'équipe, compte « Bob » responsable d'Alpha
+  seulement ; écran « Projets », écran d'Alpha, de nouveau « Projets » ; aucun refus `extensions.panels` inscrit depuis
+  le choix de Bob ; le propriétaire appelle toujours la méthode. **Rouge d'abord** sur le code d'avant (« Received
+  array: ["extensions.panels"] »), vert après la correction ; `extensions-applied.spec.ts` et
+  `extensions-apply.spec.ts` toujours verts.
+- **Vérifié** : `npm run verify` fini à 14:31:31Z, sortie 0 (2773 réussis, 36 ignorés ; 100 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (14:32:17Z) ; `check-overlaps --chantier N` (14:32:28Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
