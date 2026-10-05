@@ -18,7 +18,7 @@ import { moduleSummary, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
-import { callIfAllowed, isAllowed } from '../../components/permissions';
+import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -119,10 +119,15 @@ export function ItemEditor({
   );
   // Droit d'enregistrer, lu sans trace (MC69-U-4) : un compte qui peut changer le statut sans pouvoir modifier
   // (préréglage « Valideur ») change le statut de la version enregistrée, sans tentative d'enregistrement refusée.
-  const canUpdate = useQuery(() => (target.mode === 'edit' ? isAllowed('items.update', projectId) : Promise.resolve(true)), [projectId, target.mode], (n) =>
-    n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data ?? false;
-  const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
+  // Droit inconnu (chargement, erreur) ou « selon l'élément » : comportement ordinaire, enregistrer d'abord (MC71-UB-3, UB-4).
+  const updateRight = useQuery(
+    () => (target.mode === 'edit' ? permissionFor('items.update', projectId) : Promise.resolve<Permission>('yes')),
+    [projectId, target.mode],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data;
+  const canUpdate = updateRight !== 'no';
+  // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  const history = useQuery(() => (item ? callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const referenceOptions = (refType: string | undefined) =>
@@ -337,9 +342,11 @@ export function ItemEditor({
                 <StateBadge workflow={workflow} state={item.state} />
                 {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
-                    {canUpdate
-                      ? 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.'
-                      : 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.'}
+                    {updateRight === 'no'
+                      ? 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.'
+                      : updateRight === 'partial'
+                        ? 'Vos modifications ne sont pas encore enregistrées. Selon l’élément, votre compte peut ou non les enregistrer : un bouton de statut essaie de les enregistrer d’abord.'
+                        : 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.'}
                   </p>
                 )}
                 {!item.deletedAt && (

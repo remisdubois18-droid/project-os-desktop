@@ -40,6 +40,16 @@ const U_FILES = [
  */
 const KEPT: Record<string, number> = { 'src/renderer/features/portfolio/ExportDependenciesAction.tsx': 2 };
 
+/**
+ * « (s) » collé à une lettre minuscule (« élément(s) », « retard (élément(s)) »), sauf un appel de code d'une variable
+ * nommée `s` (« new Set(s) », « .has(s) ») : exclusion limitée aux appels `\w(s)` suivis de `;`, `,` ou d'une parenthèse
+ * fermante **sans** espace ni lettre avant le mot (MC71-UB-5).
+ */
+const PLURAL_IN_TEXT = /(?<![.\w])(?!(?:Set|has|add|delete|get|push|includes|map|filter|find)\(s\))[\p{L}]*\p{Ll}\(s\)/gu;
+
+/** Lignes de garde : pluriels « (s) » qui doivent être trouvés, et appels de code qui ne doivent pas l'être. */
+export const PLURAL_SAMPLES = { found: ['0 élément(s)', 'retard (élément(s))', '`${n} risque(s) ouvert(s)`'], ignored: ['const n = new Set(s);', 'x.has(s)', 'list.filter((s) => s)'] };
+
 function files(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
@@ -51,6 +61,16 @@ function files(dir: string): string[] {
 const all = [...U_DIRS.flatMap(files), ...U_FILES];
 
 describe('plural unique et pluriels accordés (R10)', () => {
+  it('la règle de recherche trouve les pluriels « (s) » et ignore les appels de code', () => {
+    for (const text of PLURAL_SAMPLES.found) expect(text.match(PLURAL_IN_TEXT)?.length ?? 0, text).toBeGreaterThan(0);
+    for (const text of PLURAL_SAMPLES.ignored) expect(text.match(PLURAL_IN_TEXT), text).toBeNull();
+  });
+
+  it('aucun pluriel écrit à la main (« > 1 ? \'s\' ») dans les fichiers de U', () => {
+    const found = all.filter((f) => />\s*1\s*\?\s*'s'/.test(readFileSync(f, 'utf8')));
+    expect(found).toEqual([]);
+  });
+
   it('les fichiers listés existent', () => {
     expect(U_FILES.filter((f) => !existsSync(f))).toEqual([]);
   });
@@ -62,7 +82,7 @@ describe('plural unique et pluriels accordés (R10)', () => {
 
   it('aucun « (s) » dans les textes des fichiers de U, hors exceptions motivées', () => {
     const found = all
-      .map((f) => [f, (readFileSync(f, 'utf8').match(/\p{Ll}\(s\)(?![;)])/gu) ?? []).length] as const)
+      .map((f) => [f, (readFileSync(f, 'utf8').match(PLURAL_IN_TEXT) ?? []).length] as const)
       .filter(([f, n]) => n > (KEPT[f.replaceAll('\\', '/')] ?? 0))
       .map(([f, n]) => `${f} : ${n}`);
     expect(found).toEqual([]);
