@@ -10646,3 +10646,5 @@ ou (b) lui remettre le compte rendu et le brouillon tels quels, titres compris (
 **Fichiers** : cette fiche seulement (entrée au journal ; renvoi et titre mis à jour dans « ADR proposées »).
 
 **Contrôle des chevauchements (version 5)** : `node scripts/controle/check-overlaps.mjs --chantier K` (10:43:32Z, après `1fbc444`) : **0 bloquant** ; « vérification incomplète » (branches sans base commune). `npm run verify` non requis : seule cette fiche est modifiée.
+
+### 2026-10-05T12:29Z — LIV-20261005-1230-K reçu (lu à 12:28Z ; MC69 : `11e790a` intégré, levée sous réserves ; MC69-K-2 à K-5, K-7 pour la prochaine version de l'étude ou le moment A ; MC69-UA-1, UA-2, UA-3, UA-5, UA-8 et K-6 au lot L0, au moment A ; Q-21 posée au propriétaire ; aucun lot avant le moment A ; assemblage `a5b43a0` fusionné ; `check-overlaps --chantier K` 12:28:59Z : 0 bloquant)
