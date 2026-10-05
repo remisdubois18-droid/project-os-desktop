@@ -45,12 +45,21 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
-    await expect(page.locator('[data-provider="transcription-local"]')).toContainText('conçu');
+    // Badges courts (guide du ton, règle 6 ; demande U-4) : « Conçu », « Testé sur serveur simulé ».
+    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Conçu');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button')).toHaveCount(0);
-    await expect(page.locator('tr[data-provider="openai"]')).toContainText('testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="webdav"]')).toContainText('testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="caldav"]')).toContainText('testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="carddav"]')).toContainText('conçu');
+    await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('Testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('Testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="carddav"] .badge')).toHaveText('Conçu');
+    // Protocole et références de décision (« R-31 ») seulement dans « Détails techniques », replié.
+    await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' })).toHaveCount(2);
+    await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' }).first()).toBeHidden();
+    await expect(page.getByRole('columnheader', { name: 'Protocole' })).toHaveCount(0);
+    await expect(page.locator('[data-provider="transcription-local"]')).not.toContainText('R-31');
+    const details = page.locator('[data-technical-details]').last();
+    await details.locator('summary').click();
+    await expect(details).toContainText('R-31');
     await shot(page, 'm01-fournisseurs');
 
     // 2. Réglage d'Ollama (local) vers le serveur simulé ; test sans modèle : liste lue, modèle à choisir.
