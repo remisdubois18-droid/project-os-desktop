@@ -31,7 +31,12 @@ export interface NavigationApi {
    * (MC71-UA-3).
    */
   reselected?: number;
-  /** Pose (ou retire, `null`) la garde de sortie de l'écran courant ; facultatif pour les contextes de test. */
+  /**
+   * Pose (ou retire, `null`) la garde de sortie de l'écran courant ; facultatif pour les contextes de test. La garde est
+   * consultée à chaque changement d'écran et au nouveau clic sur la rubrique ouverte. « Même écran » = même entrée du
+   * cadre, même rubrique ou même projet (autre onglet ou élément compris) : la navigation se fait sans consulter ni
+   * retirer la garde (`sameScreen`, MC73-UB-1, MC74-UC-2). Un écran retire sa garde à son démontage.
+   */
   setLeaveGuard?(guard: LeaveGuard | null): void;
 }
 

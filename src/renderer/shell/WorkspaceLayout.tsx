@@ -27,9 +27,8 @@ import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/useP
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
-  // Écran d'arrivée : celui de la disposition du compte (« Mon travail » dans les modèles fournis, R-50 Q2) ; sans
-  // disposition enregistrée, « Projets » provisoirement (`DEFAULT_LANDING`, demande U-15). Le premier écran monté est
-  // celui de `DEFAULT_LANDING` (MC73-UB-11).
+  // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
+  // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
   const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
   // Vrai dès que la personne (ou un écran) a changé d'écran : l'arrivée personnelle n'est alors plus appliquée.
   const navigated = useRef(false);
