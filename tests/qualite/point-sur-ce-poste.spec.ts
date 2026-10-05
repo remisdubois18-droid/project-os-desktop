@@ -22,7 +22,10 @@ test('point hébergé par l’application de A : création par l’écran, deux 
   const sA = sandbox();
   const sB = sandbox();
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;

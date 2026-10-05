@@ -14,7 +14,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
 
 /** « Synchroniser maintenant » depuis l'écran du point ; rend le message affiché. */
@@ -37,11 +37,14 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
   test.setTimeout(300_000);
   const sA = sandbox();
   const sB = sandbox();
-  const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
+  const pointDir = join(sA.root, '..', `${basename(sA.root)}-point`);
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;
@@ -158,6 +161,6 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 });

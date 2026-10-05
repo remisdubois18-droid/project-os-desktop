@@ -129,4 +129,179 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0003_author_account',
+    description: 'Enregistrements et transcriptions : compte auteur (ADK9-4) ; anciennes lignes selon la règle prudente de la coordination',
+    up(db) {
+      db.exec(`
+        ALTER TABLE recordings ADD COLUMN created_by_account_id TEXT;
+        ALTER TABLE recording_transcripts ADD COLUMN created_by_account_id TEXT;
+      `);
+      // Anciennes lignes (point (f) de la fiche M, règle prudente de la coordination, choix réversible, à revoir) :
+      // - créée avant le passage en équipe de ce poste (ou poste jamais passé en équipe) → compte dont l'identifiant est
+      //   celui du profil du poste (premier compte au passage en équipe) ;
+      // - créée en mode équipe → compte dont le nom est unique et identique au nom d'auteur, au moment de la migration ;
+      // - sinon `NULL` : « auteur inconnu » (partage impossible ; arrêt et suppression par le responsable seulement).
+      const has = (table: string) => !!db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+      const setting = (key: string) => (has('access_settings') ? (db.get<{ value: string }>('SELECT value FROM access_settings WHERE key = ?', key)?.value ?? null) : null);
+      const enabledAt = setting('enabled_at');
+      const single = (rows: { id: string }[]) => (rows.length === 1 ? rows[0]!.id : null);
+      // Profil du poste : celui du compte choisi au passage en équipe ; poste jamais passé en équipe : profil unique.
+      const profileId = has('access_local_choices') && db.all('SELECT 1 FROM access_local_choices').length
+        ? single(db.all<{ id: string }>('SELECT DISTINCT profile_id AS id FROM access_local_choices'))
+        : has('actors')
+          ? single(db.all<{ id: string }>('SELECT id FROM actors'))
+          : null;
+      const accounts = has('access_accounts') ? db.all<{ id: string; name: string }>('SELECT id, name FROM access_accounts') : [];
+      const byName = (name: string) => {
+        const key = name.trim().toLocaleLowerCase('fr');
+        return single(accounts.filter((a) => a.name.trim().toLocaleLowerCase('fr') === key));
+      };
+      for (const table of ['recordings', 'recording_transcripts']) {
+        for (const r of db.all<{ id: string; created_at: string; created_by: string }>(`SELECT id, created_at, created_by FROM ${table}`)) {
+          const account = enabledAt === null || r.created_at < enabledAt ? profileId : byName(r.created_by);
+          if (account !== null) db.run(`UPDATE ${table} SET created_by_account_id = ? WHERE id = ?`, account, r.id);
+        }
+      }
+    },
+  },
+  {
+    id: 'recordings.0004_excerpts',
+    description: 'Citations des actions extraites d’une transcription, propres au poste dans tous les modes (Q3, ADK9-6)',
+    up(db) {
+      db.exec(`
+        -- Passage de la transcription qui justifie une proposition extraite : jamais dans proposals (répliquée).
+        CREATE TABLE recording_excerpts (
+          proposal_id TEXT PRIMARY KEY,
+          excerpt TEXT NOT NULL,
+          recording_id TEXT REFERENCES recordings(id),
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX recording_excerpts_recording ON recording_excerpts (recording_id);
+      `);
+    },
+  },
+  {
+    id: 'recordings.0005_old_excerpts',
+    description: 'Citations anciennes des propositions extraites d’un enregistrement copiées dans recording_excerpts (K14V-1), proposals inchangée',
+    up(db) {
+      // Préalable au remplacement par la coordination (docs/CONTRACTS.md §9.1 point 13) : la citation ancienne, écrite
+      // dans `proposals.source_excerpt` avant `recordings.0004_excerpts` (« Assistant « … » (…) — « citation » »), est
+      // copiée dans `recording_excerpts` ; **aucune écriture dans `proposals`**. Rejouable sans effet (`INSERT OR IGNORE`,
+      // clé : la proposition). Propositions concernées : celles des extractions d'une transcription.
+      const has = (table: string) => !!db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+      if (!has('proposals')) return;
+      // Transcription vidée par la conservation (R-31, `deleted_at` posé) : ses citations ne sont pas copiées (MC31-M-2,
+      // option (a) de la coordination ; docs/CONTRACTS.md §9.1 point 13).
+      const extractions = db.all<{ proposal_ids: string; recording_id: string | null }>(
+        'SELECT e.proposal_ids, t.recording_id FROM recording_extractions e JOIN recording_transcripts t ON t.id = e.transcript_id WHERE t.deleted_at IS NULL',
+      );
+      for (const e of extractions) {
+        let ids: unknown;
+        try {
+          ids = JSON.parse(e.proposal_ids);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(ids)) continue;
+        for (const id of ids) {
+          if (typeof id !== 'string') continue;
+          const p = db.get<{ source_excerpt: string | null; created_at: string }>('SELECT source_excerpt, created_at FROM proposals WHERE id = ?', id);
+          const excerpt = p?.source_excerpt ? /^Assistant « [\s\S]*? — « ([\s\S]*) »$/.exec(p.source_excerpt)?.[1] : undefined;
+          if (!excerpt) continue;
+          db.run('INSERT OR IGNORE INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', id, excerpt, e.recording_id, p!.created_at);
+        }
+      }
+    },
+  },
+  {
+    id: 'recordings.0006_shares',
+    description: 'Partage des transcriptions (lot K-14, ADR-K8 r4) : partages, autorisations et demandes répliqués ; contenus et file propres au poste',
+    up(db) {
+      // Colonnes imposées : docs/CONTRACTS.md §9 et `SharedContentDeclaration` (src/backend/modules/types.ts).
+      // Tables répliquées : aucun texte issu de l'enregistrement ni titre de réunion (K14-12, K14L-5 : aucune colonne
+      // qui corresponde à title|text|excerpt|transcript|summary), aucune clé étrangère vers une table propre au poste
+      // (`recording_id` n'en est pas une : l'enregistrement reste sur le poste d'origine). Ni date de la réunion ni date
+      // de l'enregistrement (R-46 D, MC31-M-1) : portée invoquée `covering_scope`, calculée à l'origine, et référence de
+      // l'autorisation en vigueur à l'origine `authorization_ref` (MC32-M-1 : le point refuse un partage fait sous une
+      // autorisation retirée ou remplacée). Aucune contrainte `CHECK` à liste de valeurs dans une table répliquée
+      // (`docs/CONTRACTS.md` §9.1 point 1 ; MC31-M-7, MC32-M-4, MC33-M-3) : `kind`, `covering_scope` et les deux `state`
+      // sont validés par le contrat à l'entrée et au rejeu ; une valeur nouvelle n'exige pas de reconstruire une table
+      // répliquée. Demande : identifiant de la réunion seul (`meeting_id`, MC32-M-2), ni titre ni date.
+      // Identifiants créés par les gestionnaires et imposés au rejeu (K14-13).
+      db.exec(`
+        -- Partages (sharesTable, répliquée) : une ligne par appel de publish.
+        CREATE TABLE recording_shares (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          kind TEXT NOT NULL,
+          author_account_id TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL CHECK (size > 0),
+          state TEXT NOT NULL,
+          state_at TEXT NOT NULL,
+          state_by_account_id TEXT NOT NULL,
+          retention_due_at TEXT,
+          retention_auto INTEGER NOT NULL DEFAULT 0 CHECK (retention_auto IN (0, 1)),
+          recording_id TEXT NOT NULL,
+          version INTEGER NOT NULL CHECK (version >= 1),
+          covering_scope TEXT NOT NULL,
+          authorization_ref TEXT NOT NULL,
+          retention_days INTEGER,
+          retention_justification TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX recording_shares_project ON recording_shares (project_id, state);
+        CREATE INDEX recording_shares_recording ON recording_shares (recording_id);
+        CREATE INDEX recording_shares_sha ON recording_shares (sha256, project_id);
+        -- Autorisations du responsable (Q1, répliquée) : une ligne par réglage ; la plus récente est en vigueur.
+        CREATE TABLE recording_share_authorizations (
+          id TEXT PRIMARY KEY,
+          future_active INTEGER NOT NULL CHECK (future_active IN (0, 1)),
+          future_since TEXT,
+          past_active INTEGER NOT NULL CHECK (past_active IN (0, 1)),
+          past_since TEXT,
+          set_at TEXT NOT NULL,
+          set_by_account_id TEXT NOT NULL
+        );
+        -- Demandes pour un enregistrement choisi (répliquée) : identifiant de la réunion seul, ni titre ni date.
+        CREATE TABLE recording_share_grants (
+          id TEXT PRIMARY KEY,
+          recording_id TEXT NOT NULL,
+          meeting_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          requested_by_account_id TEXT NOT NULL,
+          requested_at TEXT NOT NULL,
+          state TEXT NOT NULL,
+          decided_by_account_id TEXT,
+          decided_at TEXT
+        );
+        CREATE INDEX recording_share_grants_recording ON recording_share_grants (recording_id, state);
+        -- Contenus (contentTable, propre au poste) : published écrites par M dans publish ; received par sync seul.
+        CREATE TABLE recording_share_contents (
+          share_id TEXT NOT NULL,
+          direction TEXT NOT NULL CHECK (direction IN ('published', 'received')),
+          account_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          content BLOB,
+          state TEXT NOT NULL CHECK (state IN ('pending', 'held', 'masked', 'stopped', 'consent_withdrawn', 'expired')),
+          received_at TEXT,
+          notice TEXT,
+          PRIMARY KEY (share_id, direction, account_id)
+        );
+        -- File (outboxTable, propre au poste) : appels nés hors d'un appel, exécutés par sync sous le compte attendu.
+        CREATE TABLE recording_share_outbox (
+          id TEXT PRIMARY KEY,
+          method TEXT NOT NULL,
+          params TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          account_name TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

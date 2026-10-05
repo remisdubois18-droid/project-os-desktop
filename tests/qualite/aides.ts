@@ -5,7 +5,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, type Sandbox } from '../e2e/app';
 
@@ -54,6 +54,15 @@ export function nav(page: Page) {
 }
 
 /**
+ * Attend, après un redémarrage sur un espace déjà ouvert, que l'interface affiche l'espace rouvert (navigation de
+ * l'espace, rendue seulement quand `workspace.current` est ouvert) avant tout appel à l'API (RW-Q-2 : sous Windows,
+ * appel trop tôt, `WORKSPACE_NOT_OPEN`). Signal de l'interface, jamais un délai fixe.
+ */
+export async function espaceRouvert(page: Page): Promise<void> {
+  await expect(nav(page)).toBeVisible({ timeout: 30_000 });
+}
+
+/**
  * Marque un test qui prouve une anomalie (`test.fail()`). `QA_PREUVE=1` le lance sans cette marque, pour lire l'échec
  * réel (preuve rejouable) : `QA_PREUVE=1 node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts -g QA-01`.
  */
@@ -66,6 +75,19 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
   await app.evaluate(({ dialog }, p) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, path);
+}
+
+/**
+ * Arrêt d'un processus lancé par Q, par son numéro : SIGTERM, puis SIGKILL de secours après 10 s (MC38-Q-4), et attente
+ * de sa fin (MC55-Q-5 : sous Windows, un processus encore vivant peut tenir ses fichiers quand le dossier est retiré).
+ */
+export async function arreterProcessus(proc: ChildProcess): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const fin = new Promise((r) => proc.once('exit', r));
+  proc.kill();
+  const secours = setTimeout(() => proc.kill('SIGKILL'), 10_000);
+  await fin;
+  clearTimeout(secours);
 }
 
 /**
@@ -82,30 +104,43 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const ws = await new Promise<string>((res, rej) => {
-    let err = '';
-    const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
-    proc.stderr!.on('data', (b: Buffer) => {
-      err += b.toString();
-      const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
-      if (m) {
+  const arreter = () => arreterProcessus(proc);
+  // Démarrage manqué (délai, arrêt, échec de `connectOverCDP` ou de la page) : Electron est arrêté et attendu avant de
+  // propager l'erreur (MC36-P-5), sinon le processus lancé ici survivrait au test.
+  let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
+  let page: Page;
+  try {
+    const ws = await new Promise<string>((res, rej) => {
+      let err = '';
+      const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
+      proc.stderr!.on('data', (b: Buffer) => {
+        err += b.toString();
+        const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+        if (m) {
+          clearTimeout(t);
+          res(m[1]!);
+        }
+      });
+      proc.on('exit', (code) => {
         clearTimeout(t);
-        res(m[1]!);
-      }
+        rej(new Error(`application arrêtée (${code}) : ${err}`));
+      });
     });
-    proc.on('exit', (code) => rej(new Error(`application arrêtée (${code}) : ${err}`)));
-  });
-  const browser = await chromium.connectOverCDP(ws);
-  const context = browser.contexts()[0]!;
-  const page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
-  page.on('pageerror', (e) => console.error('[renderer error]', e));
-  await page.waitForLoadState('domcontentloaded');
+    browser = await chromium.connectOverCDP(ws);
+    const context = browser.contexts()[0]!;
+    page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
+    page.on('pageerror', (e) => console.error('[renderer error]', e));
+    await page.waitForLoadState('domcontentloaded');
+  } catch (e) {
+    await browser?.close().catch(() => undefined);
+    await arreter();
+    throw e;
+  }
   return {
     page,
     close: async () => {
-      await browser.close().catch(() => undefined);
-      proc.kill();
-      await new Promise((r) => proc.once('exit', r)).catch(() => undefined);
+      await browser!.close().catch(() => undefined);
+      await arreter();
     },
   };
 }
@@ -117,7 +152,7 @@ export const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
  * Point de synchronisation réel : construit par esbuild depuis `src/backend/sync-server/main.ts` (sources jamais
  * modifiées), lancé en processus séparé sur la boucle locale, dossier `dir`, état initial = archive de sauvegarde.
  */
-export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[] }> {
+export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[]; stop: () => Promise<void> }> {
   const entry = join(dir, 'point.cjs');
   await build({
     entryPoints: [resolve('src/backend/sync-server/main.ts')],
@@ -134,20 +169,31 @@ export async function startPoint(dir: string, archive: string): Promise<{ proc: 
     env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: '0', POS_SYNC_DATA: join(dir, 'donnees'), POS_SYNC_ARCHIVE: archive },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const port = await new Promise<number>((res, rej) => {
-    const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
-    proc.stdout!.on('data', (b: Buffer) => {
-      log.push(b.toString());
-      const m = /LISTENING (\d+)/.exec(log.join(''));
-      if (m) {
+  // Point non démarré (délai de 30 s, arrêt) : le processus lancé ici est arrêté et attendu avant de propager l'erreur
+  // (MC56-Q-1), sinon il survivrait au test (l'appelant n'en reçoit jamais le numéro).
+  let port: number;
+  try {
+    port = await new Promise<number>((res, rej) => {
+      const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
+      proc.stdout!.on('data', (b: Buffer) => {
+        log.push(b.toString());
+        const m = /LISTENING (\d+)/.exec(log.join(''));
+        if (m) {
+          clearTimeout(t);
+          res(Number(m[1]));
+        }
+      });
+      proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
+      proc.on('exit', (code) => {
         clearTimeout(t);
-        res(Number(m[1]));
-      }
+        rej(new Error(`point arrêté (${code}) : ${log.join('')}`));
+      });
     });
-    proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
-    proc.on('exit', (code) => rej(new Error(`point arrêté (${code}) : ${log.join('')}`)));
-  });
-  return { proc, url: `http://127.0.0.1:${port}`, log };
+  } catch (e) {
+    await arreterProcessus(proc);
+    throw e;
+  }
+  return { proc, url: `http://127.0.0.1:${port}`, log, stop: () => arreterProcessus(proc) };
 }
 
 
@@ -172,12 +218,16 @@ export async function equipeDeuxPostes(
 ): Promise<void> {
   const sA = sandbox();
   const sB = sandbox();
-  const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
+  const pointDir = join(sA.root, '..', `${basename(sA.root)}-point`);
   const { mkdirSync } = await import('node:fs');
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  // Second démarrage manqué : le premier poste est fermé avant de propager l'erreur (MC36-P-5).
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;
@@ -208,6 +258,6 @@ export async function equipeDeuxPostes(
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 }

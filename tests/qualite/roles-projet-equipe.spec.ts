@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint } from './aides';
@@ -33,11 +33,14 @@ const role = (o: Overview, key: string) => o.roles?.find((r) => r.key === key);
 async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string }; lou: { id: string }; obs: { id: string } }) => Promise<void>): Promise<void> {
   const sA = sandbox();
   const sB = sandbox();
-  const pointDir = join(sA.root, '..', `${sA.root.split('/').pop()}-point`);
+  const pointDir = join(sA.root, '..', `${basename(sA.root)}-point`);
   mkdirSync(pointDir, { recursive: true });
   let point: Awaited<ReturnType<typeof startPoint>> | null = null;
   const A = await launchAvecCoffre(sA);
-  const B = await launchAvecCoffre(sB);
+  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
+    await A.close();
+    throw e;
+  });
   try {
     const pa = A.page;
     const pb = B.page;
@@ -68,7 +71,7 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
   } finally {
     await A.close();
     await B.close();
-    point?.proc.kill();
+    await point?.stop();
   }
 }
 

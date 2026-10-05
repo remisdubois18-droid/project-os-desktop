@@ -2,13 +2,14 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C5 et C7 (d)(e) : protocole seul ; partage des enregistrements non codé) » ; **pas prouvé de bout en bout pour l’utilisateur** : « Rejoindre » réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
-| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 « intégré » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
-| Assistant « Mise en place de l’équipe », jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) « intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran du partage (API seulement) ; dépôt, réception des copies et exécuteur de file de K intégrés (MC38), file encore jamais remplie par M dans le produit (MC37-KF-7) ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
+| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
+| Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
+| Point déménagé à une nouvelle adresse, sortie de ce poste de l’équipe (UC-42, C7 (d) et (e), chantier K) | `STATUS.md` : « écrans intégrés au moment C MC30 », parcours e2e sur point réel (e2e `sync-move-leave.spec.ts`, poste sans coffre) ; UC-42 reste « en développement » ; **Windows non vérifié** |
 
 ## Mode individuel (par défaut)
 
@@ -36,6 +37,8 @@ Ensuite :
   **Attribuer**.
 
 **Choisir mon compte** puis **Utiliser ce compte** change le compte courant, affiché dans le cadre de l’application.
+Depuis le moment C MC26 (`STATUS.md`, UC-36), la liste des projets de la barre latérale est relue au changement de
+compte ou de droits ; après **Quitter ce compte**, elle se vide.
 
 ## Refus et aperçu des permissions
 
@@ -71,6 +74,21 @@ jeton**. Par défaut, le point écoute seulement sur ce poste (« Joignable depu
 **Sauvegarder** (archive du dossier du point) sont disponibles. Le point n’est pas relancé automatiquement au
 démarrage de l’application.
 
+> **Point à certificat autosigné** (`docs/exploitation/POINT_SYNCHRONISATION.md`, §6) : l’empreinte du certificat du
+> point se saisit dans trois écrans (`STATUS.md`, UC-42 : « écrans de saisie intégrés au moment C MC36 (configuration
+> et déménagement) et au moment C MC38 (« Rejoindre une équipe », P `9302753`, fonction de normalisation de K) ; Windows
+> non vérifié ») : [Rejoindre une équipe](#mettre-en-place-léquipe), [Point de synchronisation](#point-de-synchronisation)
+> et [Point déménagé](#point-déménagé-à-une-nouvelle-adresse--windows-non-vérifié).
+>
+> Sans empreinte saisie, un poste ne joint pas un point à certificat autosigné : le message dit « Certificat du point
+> non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom.
+> Rien n’a été envoyé. … ». Dans **Rejoindre une équipe**, rien n’est fait. Dans le formulaire d’adresse de **Point de
+> synchronisation**, et à l’étape 3 de **Mise en place de l’équipe** (qui n’a pas de champ d’empreinte : saisissez alors
+> l’empreinte dans **Point de synchronisation**), l’adresse s’enregistre, mais les échanges avec le point sont refusés de
+> la même façon (par exemple l’émission des jetons à l’étape 4). Au déménagement (**Point déménagé**), sans empreinte,
+> vers un point à certificat non reconnu, le message est le même (« Certificat du point non reconnu (…) : … ») et
+> l’adresse n’est pas changée.
+
 ![Point créé : jeton affiché une fois](images/hosting-01-jeton.webp)
 
 ![Point relancé à la même adresse](images/hosting-02-en-marche.webp)
@@ -83,7 +101,7 @@ Section **Mise en place de l’équipe** : un assistant en étapes.
 2. Ouvrir **Membres et rôles** pour passer en espace d’équipe et créer les comptes.
 3. Enregistrer l’**adresse du point** (HTTPS exigé hors de ce poste) ; un lien mène à **Point sur ce poste**.
 4. Émettre le **jeton de chaque compte** (affiché une seule fois ; bouton **Copier le jeton** : le jeton est effacé du
-   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
+   presse-papiers après 60 s, à la fermeture du panneau ou de l’application, s’il s’y trouve encore ; copié au clavier (Ctrl+C), il n’est pas effacé par l’application), et le **révoquer** si besoin : le point le refuse ensuite. L’écran prévient qu’une fois
    copié, le jeton passe par le presse-papiers du système : son historique peut le garder, et sa synchronisation entre
    appareils, si elle est activée, l’envoyer hors de ce poste.
 
@@ -91,24 +109,99 @@ Section **Mise en place de l’équipe** : un assistant en étapes.
 
 ![Jeton d’un compte, affiché une seule fois](images/team-setup-02-jeton.webp)
 
-**Rejoindre une équipe** demande l’adresse du point, le jeton du compte et un dossier vide. Il est proposé dans
-l’assistant (onglet **Rejoindre une équipe**) et sur l’**accueil**, sans espace ouvert. Les refus sont expliqués
-(jeton trop court ou révoqué, dossier non vide).
+**Rejoindre une équipe** demande l’adresse du point, le jeton du compte, un dossier vide et, si le point a un
+certificat autosigné ou d’une autorité interne, l’**Empreinte du certificat du point (facultatif)** donnée par
+l’administrateur du point (64 caractères hexadécimaux, deux-points et espaces admis ; une saisie illisible est refusée
+avec un message, sans rien envoyer). Il est proposé dans l’assistant (onglet **Rejoindre une équipe**) et sur
+l’**accueil**, sans espace ouvert. Les refus sont expliqués (jeton trop court ou révoqué, dossier non vide). Le bouton
+est **Rejoindre l’équipe**.
 
 ![Rejoindre : refus d’un dossier non vide](images/team-setup-03-rejoindre.webp)
 
+Dans le parcours e2e (`team-setup.spec.ts`, point local en HTTPS à certificat autosigné), une empreinte illisible est
+refusée, la jonction sans empreinte puis avec une mauvaise empreinte échoue, et avec la bonne empreinte l’espace
+d’équipe est téléchargé et ouvert. Sur la
+capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Certificat
+du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n’a été envoyé. … » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
+poste… ») et celle du coffre du poste, indisponible. Le poste n’est pas inscrit : la synchronisation après la
+jonction **n’est pas prouvée**. Windows non vérifié.
+
+![Rejoint par HTTPS avec l’empreinte : espace ouvert, poste non inscrit faute de coffre](images/team-setup-05-rejoint-https-epingle.webp)
+
 Avec un jeton valide, l’espace d’équipe est téléchargé depuis le point, restauré et ouvert. Dans l’environnement de
 test, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
-l’application le dit (notifications « Rejoindre une équipe »). Aucun compte n’étant choisi sur ce poste, les
-opérations sont refusées tant que vous n’avez pas choisi votre compte dans **Membres et rôles**.
+l’application le dit. Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
+compte dans **Membres et rôles**. Sur la capture, Bob a choisi son compte dans **Membres et rôles** ; les
+notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse de fournir son état (HTTP 403) »),
+celle du coffre indisponible, puis « Compte courant : Bob ».
 
-![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre](images/team-setup-04-rejoint-depuis-accueil.webp)
+![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre, compte Bob choisi](images/team-setup-04-rejoint-depuis-accueil.webp)
 
 ### Point de synchronisation
 
 La section **Point de synchronisation** montre l’état de la synchronisation de ce poste. En espace individuel, elle
 indique « rien n’est activé ». En espace d’équipe, elle montre l’adresse et le profil d’hébergement du point, le jeton
 de ce poste (gardé dans le coffre du poste) et le journal des opérations de ce poste. La réplication (entités du noyau et
-droits de l’équipe) est testée seulement sur serveur simulé.
+droits de l’équipe) est testée sur serveur simulé ; un essai sur un point réel de ce poste existe, hors
+`npm run verify`, et ne vaut pas vérification (UC-42, ligne de détail de l’état).
+
+Depuis le moment C MC25 (`STATUS.md`, UC-42), quand le
+point refuse une modification parce qu’une condition n’est pas remplie (par exemple un champ exigé par le cycle de la
+méthode), le refus dit les faits et rien n’est renvoyé ; les messages citent les libellés des statuts.
+
+#### Empreinte du certificat du point — Windows non vérifié
+
+Dans la configuration du point, le champ **Empreinte du certificat du point (facultatif)** sert à un point dont le
+certificat est autosigné ou vient d’une autorité interne. Saisissez l’empreinte SHA-256 donnée par l’administrateur du
+point (64 caractères hexadécimaux, deux-points et espaces admis) ; une saisie illisible est signalée sous le champ et
+rien n’est envoyé. Le jeton n’est alors envoyé qu’à un point qui présente ce certificat ; **ni l’autorité, ni le nom,
+ni les dates du certificat ne sont contrôlés**. Champ vide : validation habituelle du certificat (ou empreinte déjà
+épinglée gardée). Une empreinte épinglée est affichée (« Empreinte épinglée pour cette adresse ») avec le bouton
+**Retirer l’empreinte**. Un certificat expiré dont l’empreinte est la bonne reste accepté ; au renouvellement du
+certificat, l’empreinte change et la nouvelle est à saisir sur **chaque** poste (§6 de
+`docs/exploitation/POINT_SYNCHRONISATION.md`). La capture ci-dessous montre le champ vide ; aucune ne montre encore une empreinte saisie.
 
 ![Point de synchronisation (configuration seulement)](images/sync-01-configuration.webp)
+
+### Point déménagé à une nouvelle adresse — Windows non vérifié
+
+En espace d’équipe, la section **Point de synchronisation** contient le cadre **Point déménagé à une nouvelle
+adresse**, pour le cas où le point de l’équipe change de serveur ou de nom. Il est réservé aux comptes qui ont la
+permission « Suivre le point déménagé à une nouvelle adresse » ; sinon l’écran le dit (« Réservé aux comptes qui ont
+la permission … : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe. »).
+
+1. Saisissez la **Nouvelle adresse du point** (adresse `https`, `http` seulement vers ce poste lui-même) et, si
+   besoin, le **Profil d’hébergement à la nouvelle adresse** (« inchangé » par défaut) et l’**Empreinte du certificat
+   du point (facultatif)**. Champ vide : l’empreinte déjà épinglée est attendue à la nouvelle adresse, sauf si vous
+   cochez **Aucune empreinte à la nouvelle adresse** (épinglage retiré ; validation habituelle du certificat).
+2. **Suivre le point à cette adresse** : avant tout envoi du jeton, l’application lit l’identité du point à la
+   nouvelle adresse (jusqu’à 10 s).
+   - Si c’est **un autre point**, rien n’est changé et aucun jeton n’y est envoyé ; pour rejoindre ce point, l’écran
+     renvoie à l’assistant « Rejoindre une équipe ».
+
+![Autre point : déménagement refusé](images/sync-move-01-refus.webp)
+
+   - Si c’est **le même point**, « Adresse changée : … » : la file d’envoi est conservée, sans réinscription.
+
+![Même point : adresse changée](images/sync-move-02-accepte.webp)
+
+> L’écran le rappelle : sans empreinte épinglée, l’identité du point est publique. Elle protège d’une erreur
+> d’adresse, pas d’un serveur hostile qui la recopierait ; vérifiez l’adresse avant de valider. Avec une empreinte,
+> l’identité est lue sur la connexion épinglée : un serveur sans le certificat du point est refusé.
+
+### Sortie de ce poste de l’équipe — Windows non vérifié
+
+Le cadre **Sortie de ce poste de l’équipe** (permission « Faire quitter l’équipe à ce poste ») arrête la
+synchronisation de ce poste avec le point. **Faire quitter l’équipe à ce poste…** ouvre une confirmation qui liste les
+conséquences avant d’agir : le nœud de ce poste est détaché au point, le jeton et l’adresse du point sont effacés sur ce
+poste, les opérations non encore envoyées sont gardées ici et présentées au journal, les copies de contenus partagés
+par l’équipe (transcriptions) reçues sur ce poste en sont retirées, aucune autre donnée de l’espace n’est effacée, et
+le retour au mode individuel reste possible.
+
+![Confirmation de la sortie](images/sync-leave-01-confirmation.webp)
+
+**Quitter l’équipe** : « Ce poste a quitté l’équipe », avec le nombre d’opérations non envoyées gardées ici ; l’état
+du poste est affiché, et le retour au mode individuel se fait dans **Membres et rôles**. Dans le parcours e2e (poste
+sans coffre), le nœud du poste est illisible : le message le dit (« non détaché au point »).
+
+![Résultat de la sortie](images/sync-leave-02-resultat.webp)
