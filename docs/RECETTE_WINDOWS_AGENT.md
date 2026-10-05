@@ -110,11 +110,23 @@ Corrigés sous Linux après la recette du 2026-10-05 (`755e5bf3`), jamais vérif
 | RW2-K-1 | Phase 1, `tests/integration/sync-historique-poste.test.ts` (MC50-C-1) | Réussi. Relève le contenu réel de `copie-2/files` dans la sortie, et si `enregistrés.` (point final) a été gardé comme dossier distinct |
 | RW2-K-2 | Phase 1, `tests/integration/sync-magasin-espace.test.ts` (attentes de mode) | Réussi : sous Windows, `0o444` pour un fichier en lecture seule, sinon `0o666` |
 | RW2-K-3 | Même fichier, essais MC51-K-6, MC52-K-4, MC54-L-1 | Réussis. Relève si le renommage du dossier pendant la copie a été refusé par Windows (`EPERM`) ou accepté |
-| RW2-K-4 | Même fichier, MC53-K-4 | Réussi : composant de 300 caractères refusé partout avec le même message |
+| RW2-K-4 | Même fichier, MC53-K-4 | Réussi : composant de 300 caractères refusé partout (VALIDATION) avec le même motif « un nom de dossier du chemin de l'espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom. » ; le préfixe nomme l'opération (Lecture, Nettoyage, Dépôt, Écriture) : ce n'est pas un écart (attente précisée après la reprise sur `eef4ffcf`) |
 | Essais jamais exécutés sous Windows | Même fichier : crochets de MC50-K-3, segment de 255 octets de MC50-K-5, suite de MC48-K-1 (ils s'arrêtaient au premier échec) | Réussis, ou message exact |
 | QA-04 | Phase 2, suite qualité, `parcours3-reunion-assistee.spec.ts` | Réussi, sans marque « échec attendu » |
 | M6 (EC-59) | Phase 3, M6 | Colonne « Action » en français ; dernière colonne « Code de l'action » avec les codes internes |
 | W2 (EC-60) | Phase 4, W2 | Relève la valeur de `LongPathsEnabled` (`Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled`, lecture seule). Puis crée un espace à environ 238, 250 et 333 caractères : message « L'espace n'a pas pu être créé dans ce dossier… », jamais « Erreur interne inattendue » ; relève les dossiers laissés après un refus. Ouvre aussi un espace déplacé à 238, 250 et 333 caractères, et restaure une sauvegarde dans un dossier de plus de 260 caractères : note le message exact |
+
+### 0.5 À revérifier après la reprise du 2026-10-05 sur `eef4ffcf` (moment C MC78, révision qui le contient ou plus récente)
+
+Corrigés sous Linux, jamais vérifiés sous Windows. Tri de la reprise : `docs/qualite/recette-windows-2026-10-05-eef4ffcf-suites.md`.
+Même forme de compte rendu que §0.4 (`OK` ou `ÉCART` avec le message exact).
+
+| N° | Où le voir | Attendu maintenant |
+|---|---|---|
+| W2-ouvrir-238 (EC-60) | Phase 4, W2 : ouvrir un espace déplacé dans un dossier d'environ 238 caractères | Jamais « Erreur interne inattendue ». Message « L'espace n'a pas pu être ouvert dans ce dossier. La base de données de l'espace n'a pas pu être ouverte à cet emplacement. Le chemin du dossier est long (… caractères) : … ». Relève ensuite si l'espace se rouvre après l'avoir ramené à un chemin court (verrou libéré) |
+| Essai `workspace-chemin-long` | Phase 1, `tests/integration/workspace-chemin-long.test.ts` | Réussi (l'essai de la ligne 26 attendait `ENAMETOOLONG`, Windows rendait `ENOENT`) ; l'essai du journal par lien symbolique est ignoré sous Windows |
+| W2-migration-210 (MC78-CO-2) | Phase 4, W2 : un espace créé par l'ancienne version installée (0.7.0 si elle est encore disponible, sinon un espace d'essai auquel il manque une migration, comme H1) puis déplacé dans un dossier d'environ 210 caractères, ouvert avec la nouvelle version | Relève le message exact de l'ouverture (mise à jour avec sauvegarde de sécurité). « Erreur interne inattendue » est un `ÉCART` connu, en cours de correction ; ne change aucun réglage |
+| Rapport de nuit | `rapports/<date>-<révision>.txt` publié par la nuit, si une étape d'essais échoue | Une ligne « Essais en échec (extrait, N lignes ; …) » suivie des noms des essais en échec et de leur cause ; aucun nom de compte ni de poste |
 
 Tu es un agent de vérification qui travaille sur le PC Windows du propriétaire de l'application de bureau
 **Project OS** (Electron, TypeScript ; dépôt GitHub privé `remisdubois18-droid/project-os-desktop`). Le propriétaire
