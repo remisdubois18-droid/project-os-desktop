@@ -9764,3 +9764,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+### 2026-10-05T08:22Z — LIV-20261005-0830-K reçu (lu à 08:23Z ; MC66 : `9e9fa8d` intégré, levée sous réserves ; MC66-K-1 borne selon le système, K-2 à K-4 fiche, KW-1, KW-2, KW-6/K-7 ; assemblage `6730ecd` fusionné)
