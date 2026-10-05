@@ -8,6 +8,7 @@ import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, Provider
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { badgeText, splitTechnical } from './technical';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
   return (
@@ -140,7 +141,8 @@ export function ProviderDialog({
     >
       <div className="providers-dialog">
         <p className="muted small">
-          {descriptor.statusLabel} · {descriptor.compatibility}
+          <Badge tone={descriptor.status === 'designed' ? 'neutral' : descriptor.status === 'verified' ? 'success' : 'info'}>{badgeText(descriptor.statusLabel)}</Badge>{' '}
+          {splitTechnical(descriptor.compatibility).visible}
         </p>
         <ErrorBanner error={error} />
         <FormField label="Nom" htmlFor={`${uid}-label`}>

@@ -4,6 +4,8 @@
  * l'espace : réglage, clé dans le coffre du poste, test de connexion, activation après accord explicite sur les
  * données envoyées et leur destination. Catalogue des connecteurs d'outils (configurés dans « Connecteurs »).
  * Tout est facultatif : le produit est complet sans aucun fournisseur.
+ * Textes selon le guide du ton (demande U-4, premier temps) : état en badge court là où la fonction s'active, protocole
+ * et références de décision dans un bloc replié « Détails techniques ».
  */
 import { useId, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
@@ -11,13 +13,50 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
+import { badgeText, splitTechnical } from './technical';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
   return (
     <Badge tone={tone} title={status === 'simulated' ? 'Exercé par un test automatisé contre un serveur simulé ; compatibilité réelle à vérifier.' : undefined}>
-      {label}
+      {badgeText(label)}
     </Badge>
+  );
+}
+
+/** Texte de compatibilité sans références de décision ; elles vont dans « Détails techniques ». */
+function Compat({ text }: { text: string }) {
+  return <div className="small muted">{splitTechnical(text).visible}</div>;
+}
+
+/** Bloc replié « Détails techniques » d'une section : protocole et références de décision par fournisseur. */
+function TechnicalDetails({ providers }: { providers: ProviderCatalogEntry[] }) {
+  const rows = providers
+    .map((p) => ({ p, refs: [...splitTechnical(p.compatibility).refs, ...splitTechnical(p.notActivatableReason ?? '').refs] }))
+    .filter(({ p, refs }) => p.protocol || refs.length > 0);
+  if (rows.length === 0) return null;
+  return (
+    <details className="providers-details" data-technical-details>
+      <summary>Détails techniques</summary>
+      <table className="table providers-table">
+        <thead>
+          <tr>
+            <th>Fournisseur</th>
+            <th>Protocole</th>
+            <th>Références</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ p, refs }) => (
+            <tr key={p.id}>
+              <td>{p.label}</td>
+              <td>{p.protocol}</td>
+              <td>{refs.join(', ')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }
 
@@ -98,10 +137,13 @@ export function ProvidersPage() {
         <div>
           <h1>Fournisseurs</h1>
           <p className="muted">
-            Assistants, transcription et connecteurs d’outils sont <strong>facultatifs</strong> et <strong>désactivés par défaut</strong> : Project OS fonctionne entièrement sans eux. Un
-            fournisseur seulement « conçu » n’est jamais activable ; « testé sur serveur simulé » signifie qu’un test automatisé l’exerce sans compte réel — sa compatibilité avec le
-            service réel reste à vérifier.
+            Assistants, transcription et connecteurs d’outils sont <strong>facultatifs</strong> et <strong>désactivés par défaut</strong>. Project OS fonctionne entièrement sans eux.
           </p>
+          <details className="providers-details small">
+            <summary>En savoir plus</summary>
+            <p>Un fournisseur « Conçu » n’est jamais activable.</p>
+            <p>« Testé sur serveur simulé » : un test automatisé l’exerce sans compte réel. Sa compatibilité avec le service réel reste à vérifier.</p>
+          </details>
         </div>
       </header>
       <ErrorBanner error={error ?? catalog.error ?? configs.error} />
@@ -189,7 +231,6 @@ export function ProvidersPage() {
           <thead>
             <tr>
               <th>Fournisseur</th>
-              <th>Protocole</th>
               <th>Exécution</th>
               <th>État</th>
               <th />
@@ -200,15 +241,14 @@ export function ProvidersPage() {
               <tr key={p.id} data-provider={p.id}>
                 <td>
                   <strong>{p.label}</strong>
-                  <div className="small muted">{p.compatibility}</div>
+                  <Compat text={p.compatibility} />
                 </td>
-                <td>{p.protocol}</td>
                 <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
                 <td>
                   <StatusBadge status={p.status} label={p.statusLabel} />
                 </td>
                 <td>
-                  <Button size="sm" disabled={!p.activatable} title={p.notActivatableReason ?? undefined} onClick={() => setEditing({ descriptor: p, config: null })}>
+                  <Button size="sm" disabled={!p.activatable} title={p.notActivatableReason ? splitTechnical(p.notActivatableReason).visible : undefined} onClick={() => setEditing({ descriptor: p, config: null })}>
                     Configurer…
                   </Button>
                 </td>
@@ -216,6 +256,7 @@ export function ProvidersPage() {
             ))}
           </tbody>
         </table>
+        <TechnicalDetails providers={assistants} />
       </section>
 
       <section className="card" aria-labelledby="providers-transcription">
@@ -233,12 +274,13 @@ export function ProvidersPage() {
                   Configurer…
                 </Button>
               ) : (
-                <span className="small">{p.notActivatableReason}</span>
+                <span className="small">{splitTechnical(p.notActivatableReason ?? '').visible}</span>
               )}
-              <div className="small muted">{p.compatibility}</div>
+              <Compat text={p.compatibility} />
             </li>
           ))}
         </ul>
+        <TechnicalDetails providers={transcription} />
       </section>
 
       <section className="card" aria-labelledby="providers-connectors">
