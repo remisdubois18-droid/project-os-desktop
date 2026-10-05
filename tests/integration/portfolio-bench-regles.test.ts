@@ -55,6 +55,13 @@ describe('règles du portefeuille (U-6)', () => {
     expect(blank.risks).toEqual({ applicable: false, reason: 'Sans objet : la méthode n’a pas de registre des risques.' });
   }, 120_000);
 
+  it('MC73-R-1 : exclusion au pluriel accordée (« à leur méthode »)', async () => {
+    // Six projets, méthodes en alternance : deux en méthode vierge (sans décisions ni risques).
+    await buildPortfolioBench(app, 6, 3);
+    const o = await app.call('portfolio.overview', { today: BENCH_TODAY });
+    expect(o.totals.find((t) => t.key === 'risks')!.exclusion).toBe('2 projets sont exclus (indicateur non applicable à leur méthode).');
+  }, 120_000);
+
   it('raisons « avancement » et « retards » sans objet : méthode sans éléments suivis (MC72-R-7)', async () => {
     const data = await buildPortfolioBench(app, 3, 5);
     const s = app.requireSession();

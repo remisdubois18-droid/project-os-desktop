@@ -190,7 +190,8 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const notApplicable = (k: 'overdue' | 'blocked' | 'pendingDecisions' | 'risks' | 'budget' | 'progress') => rows.length - applicable(k).length;
   // Projets exclus d'une synthèse (indicateur sans objet pour leur méthode) : champ séparé `exclusion`, affiché hors du
   // repli de la règle (U-6, MC69-U-5), et plus dans la règle (R-12, réponse REP-20261005-1500-R).
-  const exclusionText = (n: number) => (n ? `${plural(n, 'projet est exclu', 'projets sont exclus')} (indicateur non applicable à sa méthode).` : '');
+  const exclusionText = (n: number) =>
+    n ? `${plural(n, 'projet est exclu', 'projets sont exclus')} (indicateur non applicable à ${n > 1 ? 'leur' : 'sa'} méthode).` : '';
   const exclusion = (n: number): { exclusion?: string } => (n ? { exclusion: exclusionText(n) } : {});
 
   totals.push({ key: 'projects', label: 'Projets', value: String(rows.length), rule: 'Projets retenus par le filtre.', projectIds: rows.map((r) => r.projectId) });
