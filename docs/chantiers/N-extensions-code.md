@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T18:21Z — LIV-20261005-1810-N reçu (`aa52a57` fusionnée ; MC75 levée sous réserves ; MC75-N-1, MC75-K-1)
+- Lu à 18:11Z (notification de 18:10Z). Détail : « Suites de la revue MC75 » en fin de fiche.
+
 ### 2026-10-05T17:36Z — LIV-20261005-1740-N reçu (`f82e8ab` fusionnée ; MC74 levée ; MC74-N-1, N-2 ; R-52)
 - Lu à 17:25Z (notification de 17:24Z). Détail : « Suites de la revue MC74 » en fin de fiche.
 
@@ -2405,22 +2408,21 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **MC74-N-2** : commande exacte du passage avec coffre (Linux, poste de test ; jamais une dépendance du produit) :
   1. Paquets d'essai (une fois) : `apt-get install -y gnome-keyring libsecret-tools` (`dbus-run-session` fourni par
      `dbus`).
-  2. Script `trousseau.sh` (dans un dossier de travail temporaire, hors du dépôt) :
+  2. Depuis la racine du dépôt, après `npm run build` : un seul bloc, à copier tel quel (MC75-N-1 : le script est
+     écrit dans le dossier temporaire `D`, court car le démon du trousseau coupe le chemin de son socket, et lancé par
+     son chemin complet ; le dossier est retiré ensuite) :
 
      ```
+     D=$(mktemp -d /tmp/pk-XXXX); mkdir -p "$D/.config" "$D/.cache" "$D/.local/share" "$D/.local/state" "$D/run" "$D/tmp" "$D/.npm"; chmod 700 "$D/run"
+     cat > "$D/trousseau.sh" <<'FIN'
      set -e
      printf 'motdepasse-jetable' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
      printf 'valeur-jetable' | secret-tool store --label='essai N' service pos-essai-n compte essai
      XDG_CURRENT_DESKTOP=GNOME POS_P_COFFRE=1 node scripts/run-e2e.mjs tests/e2e/extensions-panels-droit.spec.ts
-     ```
-  3. Lancement depuis la racine du dépôt, après `npm run build`, avec un dossier court (le démon du trousseau coupe le
-     chemin de son socket) retiré ensuite :
-
-     ```
-     H=$(mktemp -d /tmp/pk-XXXX); mkdir -p $H/.config $H/.cache $H/.local/share $H/.local/state $H/run $H/tmp $H/.npm; chmod 700 $H/run
-     HOME=$H XDG_CONFIG_HOME=$H/.config XDG_CACHE_HOME=$H/.cache XDG_DATA_HOME=$H/.local/share XDG_STATE_HOME=$H/.local/state \
-       XDG_RUNTIME_DIR=$H/run TMPDIR=$H/tmp npm_config_cache=$H/.npm dbus-run-session -- sh trousseau.sh
-     rm -rf $H
+     FIN
+     HOME="$D" XDG_CONFIG_HOME="$D/.config" XDG_CACHE_HOME="$D/.cache" XDG_DATA_HOME="$D/.local/share" XDG_STATE_HOME="$D/.local/state" \
+       XDG_RUNTIME_DIR="$D/run" TMPDIR="$D/tmp" npm_config_cache="$D/.npm" dbus-run-session -- sh "$D/trousseau.sh"; echo "sortie $?"
+     rm -rf "$D"
      ```
   Attendu : 1 réussi (panneau servi et affiché au propriétaire en espace d'équipe). Sans trousseau, `POS_P_COFFRE=1`
   échoue strictement (aucun repli).
@@ -2431,6 +2433,19 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 17:35:29Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (17:36:14Z) ; `check-overlaps --chantier N` (17:36:18Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
+### Suites de la revue MC75 (LIV-20261005-1810-N) — 2026-10-05
+
+- **MC75-N-1** : commande du passage avec coffre (« Suites de la revue MC74 », MC74-N-2, étape 2) réécrite en **un seul
+  bloc** : le script est écrit dans le dossier temporaire `D` et lancé par son chemin complet (`sh "$D/trousseau.sh"`).
+  **Vérifié** : bloc extrait de la fiche par programme et exécuté tel quel depuis la racine, après `npm run build` :
+  1 réussi, « sortie 0 », dossier `D` retiré (aucun `/tmp/pk-*` restant).
+- **MC75-K-1** : `check-overlaps --chantier N` désormais lancé **après** la poussée (l'outil lit `origin/<branche>`) ;
+  heure et résultat consignés dans le commit suivant de la fiche.
+- **Vérifié** : `npm run verify` fini à 18:20:49Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (18:21:34Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
+  `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` : après la poussée (MC75-K-1), voir l'entrée
+  suivante du journal.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
