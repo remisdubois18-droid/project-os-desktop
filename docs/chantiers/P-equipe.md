@@ -506,3 +506,6 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   essai `welcome-actions.test.ts`) ; fichiers de P inchangés. Proposition R7 (mode compact de `JoinWizard` à l'accueil,
   e2e de l'accueil) : rien à faire avant la demande de la coordination ; `team-setup.spec.ts` reste à P. Aucun changement
   de code ; accusé non poussé (consigne), commité localement.
+  Poussée finalement faite (crochet de fin de tour) après fusion de l'assemblage (`9ace63d7`) : `npm run check` terminé à
+  10:47Z : vert (2 762 tests réussis, 36 ignorés) ; `npm run test:e2e` terminé à 10:54Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 10:55Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
