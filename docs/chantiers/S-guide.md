@@ -634,3 +634,17 @@
   identiques à STATUS.md ; 30 citations retrouvées ; 16 extraits du produit retrouvés ; référence e4eb614 ») ;
   `check-overlaps --chantier S` (05:28Z) : 0 bloquant, « vérification incomplète ». **Reste** : citations
   d'enregistrement après les suites de M.
+- 2026-10-05T10:55Z (heure du commit) : **LIV-20261005-1015-S**, reçu à 10:41Z — accusé : nouveau chantier U (ergonomie, transfert
+  CH-48, R-50, R-51) noté ; fichiers de S inchangés ; U transmettra, par la coordination, la liste des écrans changés
+  après chaque lot visible, et S refera ces captures ; `docs/guide/etats.md` alimentera l'écran Aide › État de
+  vérification (R-50 Q4) : S garde ce fichier à jour comme jusqu'ici ; menu personnalisable, modèles « Essentiel » et
+  « Complet », écran « Mon travail » : à décrire seulement après leur intégration. Assemblage `4b34514` fusionné (232
+  commits ; aucun état UC changé ; `verifier-guide.mjs` déjà à 0 avant toute modification). Mises à jour d'après
+  `STATUS.md` : `README.md` et chapitre 1 — recette Windows complète par un agent faite le 2026-10-04 sur `54f961c`
+  (citation de UC-01 ; Word, Excel, micro réel restent au propriétaire) ; chapitre 14 — export CSV du journal avec les
+  libellés de l'écran (EC-59, citation de UC-37) ; `README.md` : captures de `79cee3d`, à refaire d'après la liste de U.
+  Référence des états passée à `4b34514`, copie datée du 2026-10-05. **Vérifié (10:54Z)** : `npm run verify` de 10:43Z
+  à 10:54Z, code 0 (2762 tests, 36 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` (sortie : « 42
+  états identiques à STATUS.md ; 31 citations retrouvées ; 16 extraits du produit retrouvés ; référence 4b34514 ») ;
+  `check-overlaps --chantier S` (10:54Z) : 0 bloquant, « vérification incomplète ». **Reste** : captures après les lots
+  de U ; citations d'enregistrement après les suites de M.
