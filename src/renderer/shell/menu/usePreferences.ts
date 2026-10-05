@@ -21,12 +21,10 @@ import { callIfAllowed, isAllowed } from '../../components/permissions';
 export const DEFAULT_TEMPLATE: ProvidedTemplate = 'complet';
 
 /**
- * Écran d'arrivée **sans disposition enregistrée** : « Projets », provisoirement (choix réversible de U, R-42 ; demande
- * U-15). R-50 Q2 veut « Mon travail » à l'ouverture : c'est l'arrivée des modèles fournis dès qu'une disposition est
- * enregistrée ou adoptée ; le défaut passe à « Mon travail » au moment B du lot T, avec l'ajustement des essais des
- * autres chantiers qui attendent « Projets » à l'arrivée (`extensions-panels-droit.spec.ts`, N).
+ * Écran d'arrivée **sans disposition enregistrée** : « Mon travail » (choix du propriétaire, R-50 Q2), depuis
+ * l'intégration de la correction de N (`10dd4d6`, REP-20261005-1630-U, U-15 ; MC74). Une disposition choisit le sien.
  */
-export const DEFAULT_LANDING = 'shell:projects';
+export const DEFAULT_LANDING = 'shell:my-work';
 
 export interface Preferences {
   loading: boolean;
