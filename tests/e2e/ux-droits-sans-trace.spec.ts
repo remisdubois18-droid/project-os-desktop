@@ -29,7 +29,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
 
   // Préparation par l'API (données fictives) : deux projets, une réunion dans Alpha, un compte « Bob » responsable d'Alpha.
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
@@ -49,6 +49,9 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
     ],
   });
   await api(page, 'access.assign', { accountId: carole.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
+  // Projet à phases lu par Carole, sans droit `phases.overview` (garde de la lecture des phases, MC72-U-3).
+  const gamma = await api<{ id: string }>(page, 'projects.create', { name: 'Gamma', methodKey: 'builtin.phases', fields: {} });
+  await api(page, 'access.assign', { accountId: carole.id, roleId: lecture.id, scope: { kind: 'project', projectId: gamma.id } });
   const dana = await api<{ id: string }>(page, 'access.createAccount', { name: 'Dana' });
   const valideur = await api<{ id: string }>(page, 'access.createRole', { name: 'Valideur d’Alpha', fromPreset: 'valideur' });
   await api(page, 'access.assign', { accountId: dana.id, roleId: valideur.id, scope: { kind: 'project', projectId: alpha.id } });
@@ -78,6 +81,9 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await expect(dialog.getByRole('heading', { name: /Comité de suivi/ })).toBeVisible();
   await expect(dialog.getByTestId('held-participants')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await page.locator('.sidebar-sub').getByRole('button', { name: 'Gamma' }).click();
+  await expect(page.getByRole('heading', { name: /Gamma/ })).toBeVisible();
+  await expect(page.locator('[data-cockpit="activite"]')).toContainText('Votre compte ne lit pas l’historique de ce projet.');
 
   // Dana (Valideur) : titre modifié, puis « Enregistrer la décision » : statut changé, saisie gardée, aucune tentative
   // d'enregistrement refusée.

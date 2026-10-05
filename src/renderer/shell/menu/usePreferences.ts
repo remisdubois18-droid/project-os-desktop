@@ -18,6 +18,14 @@ import { callIfAllowed, isAllowed } from '../../components/permissions';
  */
 export const DEFAULT_TEMPLATE: ProvidedTemplate = 'complet';
 
+/**
+ * Écran d'arrivée **sans disposition enregistrée** : « Projets », provisoirement (choix réversible de U, R-42 ; demande
+ * U-15). R-50 Q2 veut « Mon travail » à l'ouverture : c'est l'arrivée des modèles fournis dès qu'une disposition est
+ * enregistrée ou adoptée ; le défaut passe à « Mon travail » au moment B du lot T, avec l'ajustement des essais des
+ * autres chantiers qui attendent « Projets » à l'arrivée (`extensions-panels-droit.spec.ts`, N).
+ */
+export const DEFAULT_LANDING = 'shell:projects';
+
 export interface Preferences {
   loading: boolean;
   /** Vrai si la personne peut enregistrer sa disposition (droit acquis et compte choisi). */
@@ -53,7 +61,7 @@ export function usePreferences(): Preferences {
   const team = q.data?.team ?? false;
   const prefs = q.data?.prefs ?? null;
   const entry = (scope: string) => prefs?.entries.find((e) => e.scope === scope)?.data;
-  const menu = (entry('menu') as MenuLayout | undefined) ?? providedMenu(DEFAULT_TEMPLATE, { team });
+  const menu = (entry('menu') as MenuLayout | undefined) ?? { ...providedMenu(DEFAULT_TEMPLATE, { team }), landing: DEFAULT_LANDING };
   const home = (entry('home') as HomeLayout | undefined) ?? providedHome(DEFAULT_TEMPLATE);
   const canSave = !!prefs && prefs.accountKey !== null;
   const cannotSaveReason = !q.data

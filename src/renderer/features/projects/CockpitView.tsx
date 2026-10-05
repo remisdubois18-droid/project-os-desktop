@@ -392,7 +392,9 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         ) : (
-          <p className="muted small">Aucune proposition en attente de validation.</p>
+          <p className="muted small">
+            {pending.data === null ? 'Votre compte ne lit pas les propositions de ce projet.' : 'Aucune proposition en attente de validation.'}
+          </p>
         )}
       </DashboardCard>
     ),
@@ -415,7 +417,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         ) : (
-          <p className="muted small">Aucune activité.</p>
+          <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : 'Aucune activité.'}</p>
         )}
       </DashboardCard>
     ),

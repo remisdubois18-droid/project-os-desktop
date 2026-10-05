@@ -96,7 +96,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   const infra = page.locator('tr[data-project="Infrastructure"]');
   const mess = page.locator('tr[data-project="Messagerie"]');
   await expect(infra).toContainText('Méthode simple');
-  await expect(infra.locator('td').nth(1)).toContainText('Non applicable'); // pas de phases dans la méthode simple
+  await expect(infra.locator('td').nth(1)).toContainText('Sans objet'); // pas de phases dans la méthode simple
   await expect(mess.locator('[data-portfolio-link="phase"]')).toContainText('(1/3)');
   await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText(`(${formatDateFr(pastEnd)})`);
   await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText('Date dépassée');
