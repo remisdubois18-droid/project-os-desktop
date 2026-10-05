@@ -10,6 +10,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
 import { MeetingView } from './MeetingView';
+import { plural } from '../../components/text';
 
 function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
@@ -101,7 +102,7 @@ function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: Pr
         </span>
         <span className="meetings-row-meta small">
           {m.date ? formatDateFr(m.date) : 'Sans date'} · {m.meetingTypeLabel}
-          {m.pendingProposals > 0 && ` · ${m.pendingProposals} proposition(s) en attente`}
+          {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
         <StateBadge workflow={findWorkflow(ctx.method.definition, m.item.typeKey)} state={m.item.state} />

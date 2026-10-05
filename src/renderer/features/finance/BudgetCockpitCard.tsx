@@ -8,6 +8,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
+import { plural } from '../../components/text';
 
 const MAX_ALERTS = 4;
 
@@ -64,7 +65,7 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
               )}
             </li>
           ))}
-          {alerts.length > MAX_ALERTS && <li className="small muted">… et {alerts.length - MAX_ALERTS} autre(s)</li>}
+          {alerts.length > MAX_ALERTS && <li className="small muted">… et {plural(alerts.length - MAX_ALERTS, 'autre', 'autres')}</li>}
         </ul>
       )}
       <Button size="sm" variant="ghost" onClick={() => ctx.showTab('finance')}>

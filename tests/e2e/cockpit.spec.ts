@@ -58,7 +58,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await expect(page.locator('[data-cockpit="decisions"]')).toContainText('D-1');
   await expect(page.locator('[data-cockpit="prochaine-reunion"]')).toContainText('R-1');
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('ne définit pas de jalons');
-  await expect(page.locator('[data-cockpit="avancement"]')).toContainText('0 terminé(s) sur 3');
+  await expect(page.locator('[data-cockpit="avancement"]')).toContainText('0 terminé sur 3');
   await shot(page, '09-cockpit');
 
   // Terminer A-1 : il quitte les retards et l'avancement progresse.
@@ -66,7 +66,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('Aucun élément en retard.');
-  await expect(page.locator('[data-cockpit="avancement"]')).toContainText('1 terminé(s) sur 3');
+  await expect(page.locator('[data-cockpit="avancement"]')).toContainText('1 terminé sur 3');
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-3');
   await app.close();
 });

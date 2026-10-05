@@ -1,8 +1,10 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
@@ -14,6 +16,14 @@ export function ProjectsPage() {
   const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all'>('active');
   const projects = useQuery(() => call('projects.list', filter === 'all' ? {} : { status: [filter] }), [filter]);
   const [creating, setCreating] = useState(false);
+  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; sans droit de lecture du portefeuille,
+  // les cartes restent sans mention (aucun calcul refait à l'écran).
+  const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
+  const overdueByProject = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);
+    return map;
+  }, [overview.data]);
 
   return (
     <div className="page">
@@ -58,6 +68,7 @@ export function ProjectsPage() {
       <ul className="project-grid">
         {projects.data?.map((p) => {
           const open = p.counts.todo + p.counts.active;
+          const late = overdueByProject.get(p.id) ?? 0;
           return (
             <li key={p.id}>
               <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>
@@ -73,6 +84,14 @@ export function ProjectsPage() {
                 </span>
                 <span className="project-card-counts">
                   {open} en cours ou à faire · {p.counts.done} terminé{p.counts.done > 1 ? 's' : ''}
+                  {late > 0 && (
+                    <>
+                      {' · '}
+                      <span className="overdue-count" data-overdue="true">
+                        {plural(late, 'élément en retard', 'éléments en retard')}
+                      </span>
+                    </>
+                  )}
                 </span>
                 <span className="muted small">Modifié le {formatDateTime(p.updatedAt)}</span>
               </button>
