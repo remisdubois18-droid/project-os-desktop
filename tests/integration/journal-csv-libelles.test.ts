@@ -63,7 +63,7 @@ function parseCsv(text: string): string[][] {
 }
 
 describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () => {
-  it('colonne Action en français, code d’origine en dernière colonne, chaque ligne complète', async () => {
+  it('colonne Action en français, code d’origine en dernière colonne, chaque ligne complète (formats:csv:export)', async () => {
     await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'Espace exporté' });
     const p = await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Rédiger la note' });

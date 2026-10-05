@@ -187,6 +187,10 @@ export class WorkspaceManager {
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
       } catch (e) {
         if (PosError.is(e)) throw e;
+        // Base impossible à ouvrir par le système (chemin trop long, accès refusé) : expliqué (EC-60, revue MC66-CO-1) ;
+        // une base lue mais endommagée reste `WORKSPACE_INVALID`.
+        const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');
+        if (explained !== e) throw explained;
         throw new PosError('WORKSPACE_INVALID', 'La base de données de l’espace est endommagée ou illisible.', {
           directory,
           message: e instanceof Error ? e.message : String(e),

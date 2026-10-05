@@ -539,7 +539,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 | M3 | Projet amont → « Historique » | « Dépendance entrante » : « Un élément <…> dépend désormais de <…> » |
 | M4 | « Méthodes » → copier « Méthode par phases » → brouillon → onglet « Phases » → rôles « Chef de projet » et « Sponsor » (« Ajouter le rôle ») ; « Rôle pilote de la phase 1 » = Chef de projet, « Rôle décideur du jalon de la phase 1 » = Sponsor ; enregistrer, publier | Version publiée |
 | M5 | Projet sur cette méthode → « Phases et jalons » → « Rôles du projet » → « Personne du rôle « Sponsor » » = « Dominique Durand » → « Enregistrer » | « Rôle « Sponsor » attribué à Dominique Durand » ; « Décideur attendu du jalon : Sponsor (Dominique Durand) … » ; « Pilote : Chef de projet (non attribué). » |
-| M6 | « Journal » → « Exporter en CSV… » ; ouvrir dans Excel | Libellés lisibles (« Reprise de l’espace », « Restauration comme copie », « Clé enregistrée », « Capture démarrée »…) ; accents corrects ; séparateur « ; » |
+| M6 | « Journal » → « Exporter en CSV… » ; ouvrir dans Excel | Colonne « Action » : libellés lisibles (« Reprise de l’espace », « Restauration comme copie », « Clé enregistrée », « Capture démarrée »…) ; dernière colonne « Code de l’action » : codes internes (`key_set`…), attendus là depuis EC-59 ; accents corrects ; séparateur « ; » |
 
 ### N. Sections d'aperçu
 

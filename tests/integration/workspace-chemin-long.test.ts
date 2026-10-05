@@ -3,11 +3,11 @@
  * (chemin trop long, parent qui est un fichier, base impossible à ouvrir) est refusé avec une explication, jamais par
  * « Erreur interne inattendue », et rien n'est laissé derrière. Un défaut du logiciel reste une erreur interne.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { LOCK_FILE } from '../../src/backend/workspace/layout';
+import { DB_FILE, LOCK_FILE } from '../../src/backend/workspace/layout';
 import { LONG_WORKSPACE_PATH, explainWorkspaceFsFailure } from '../../src/backend/workspace/fs-failure';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -28,7 +28,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       message: expect.stringMatching(/^L’espace n’a pas pu être créé dans ce dossier\. Chemin trop long pour le système\. Choisissez un emplacement plus proche/),
       details: expect.objectContaining({ code: 'ENAMETOOLONG', length: dir.length }),
     });
-    expect(existsSync(join(parent, 'x'.repeat(10)))).toBe(false);
+    expect(readdirSync(parent)).toEqual([]);
     app.dispose();
   });
 
@@ -76,6 +76,26 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(long.message).toContain('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.');
     expect(long.message).toContain(`Le chemin du dossier est long (${longDir.length} caractères)`);
     expect(long.details).toMatchObject({ code: 'SQLITE_CANTOPEN', length: longDir.length, message: 'unable to open database file' });
+  });
+
+  it('ouverture : base impossible à ouvrir par le système (un dossier à sa place) : refus expliqué, pas « endommagée »', async () => {
+    const app = env.makeApp();
+    const dir = await app.call('workspace.suggestDirectory', { name: 'Base' });
+    await app.call('workspace.create', { directory: dir, name: 'Base' });
+    app.dispose();
+    rmSync(join(dir, DB_FILE), { force: true });
+    mkdirSync(join(dir, DB_FILE));
+    const app2 = env.makeApp();
+    await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.'),
+    });
+    app2.dispose();
+  });
+
+  it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas', () => {
+    const isdir = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 526 });
+    expect(PosError.is(explainWorkspaceFsFailure(isdir, '/x', 'ouvert'))).toBe(true);
   });
 
   it('code du système connu sur un chemin long : message du code et longueur ; inconnu : code cité', () => {
