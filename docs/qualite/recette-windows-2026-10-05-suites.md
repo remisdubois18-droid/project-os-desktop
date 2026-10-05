@@ -77,7 +77,7 @@ l'agent de recette, §0.3 seul, à la demande du propriétaire.
 
 | N° | État au 2026-10-05 vers 07:00Z |
 |---|---|
-| RW2-K-1 à K-4 | Corrigés par K (`8b257a4`), revues MC66-K et MC66-K-windows levées sous réserves, intégrés `6dc8f4a`. Réserve MC66-K-1 (borne des composants selon le système) livrée à K. À revérifier sous Windows. |
+| RW2-K-1 à K-4 | Corrigés par K (`8b257a4`), revues MC66-K et MC66-K-windows levées sous réserves, intégrés `6dc8f4a`. Réserve MC66-K-1 levée par K (`cbf87b3`, intégré `00bb010`, revue MC67) : borne en unités UTF-16 sous Windows, en octets UTF-8 ailleurs. À revérifier sous Windows. |
 | QA-04 | **Close** : produit corrigé par M (`cae13ed`), essai de Q `73095d4` (réunion choisie à l'écran), revue MC66-Q levée, intégré `6dc8f4a`. |
 | P2-2 | Aucune livraison : limite déjà consignée par R (lot R4). |
 | M6, W2 | Corrigés sous Linux par la coordination (EC-59 ; EC-60 en partie), intégrés `6dc8f4a`. À revérifier sous Windows. |
