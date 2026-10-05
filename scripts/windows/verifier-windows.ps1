@@ -65,7 +65,7 @@ function Etape([string]$nom, [scriptblock]$bloc) {
 
 # Étape d'essais (recette de nuit du 2026-10-05 : un échec sans détail) : sortie complète gardée sur le poste dans
 # verification-windows-<nom>.log, jamais publiée ; en cas d'échec, les lignes qui nomment les essais en échec et leur
-# cause sont recopiées au rapport (au plus 60), qui n'est publié que masqué (anonymiser.ps1). `cmd /c … 2>&1` : la
+# cause sont recopiées au rapport (au plus 56), qui n'est publié que masqué (anonymiser.ps1). `cmd /c … 2>&1` : la
 # sortie d'erreur de l'outil ne devient pas une erreur PowerShell (ErrorActionPreference = Stop).
 function Essais([string]$nom, [string]$commande) {
   $journal = Join-Path $racine "verification-windows-$nom.log"
@@ -76,8 +76,12 @@ function Essais([string]$nom, [string]$commande) {
   $code = $LASTEXITCODE
   if ($code -ne 0) {
     $echap = [string][char]27
-    $motif = '^\s*(FAIL\s|×\s|\d+\) |AssertionError|Error: |[-+]? ?Expected|[-+]? ?Received|Test Files\s|Tests\s+\d|\d+ (failed|flaky))'
-    $lignes = @(Get-Content -LiteralPath $journal | ForEach-Object { $_ -replace ($echap + '\[[0-9;]*m'), '' } | Where-Object { $_ -match $motif } | Select-Object -First 60)
+    # Séquences de terminal retirées ; essais en échec et causes (au plus 50), puis le résumé final, toujours gardé
+    # (revue MC78-CO-5).
+    $propres = @(Get-Content -LiteralPath $journal | ForEach-Object { $_ -replace ($echap + '\[[0-9;?]*[A-Za-z]'), '' })
+    $motif = '^\s*(FAIL\s|×\s|\d+\) |[A-Za-z]*Error:|[-+]? ?Expected|[-+]? ?Received)'
+    $resume = '^\s*(Test Files\s|Tests\s+\d|\d+ (failed|flaky|passed|skipped)\b)'
+    $lignes = @($propres | Where-Object { $_ -match $motif } | Select-Object -First 50) + @($propres | Where-Object { $_ -match $resume } | Select-Object -Last 6)
     Ecrire "Essais en échec (extrait, $($lignes.Count) lignes ; sortie complète gardée sur le poste : verification-windows-$nom.log) :"
     foreach ($ligne in $lignes) { Ecrire (SansProfil $ligne) }
   }
