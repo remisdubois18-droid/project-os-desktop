@@ -677,7 +677,7 @@
   états identiques à STATUS.md ; 36 citations retrouvées ; 24 extraits du produit retrouvés ; référence d29d65f ») ;
   `check-overlaps --chantier S` (14:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : lots suivants de U ;
   citations d'enregistrement après les suites de M.
-- 2026-10-05T15:31Z (heure du commit) : **LIV-20261005-1530-S**, reçu à 15:15Z — accusé : `dc60eec` levé sous réserves,
+- 2026-10-05T15:29Z (heure du commit `8fd3641`) : **LIV-20261005-1530-S**, reçu à 15:15Z — accusé : `dc60eec` levé sous réserves,
   assemblage `0a52027` fusionné. **Fait** : MC72-S-1 notifications du chap. 1 réécrites d'après `toast.tsx` (erreurs
   ouvertes jusqu'à fermeture, trois plus récentes affichées, plus anciennes comptées ; autres messages trois au plus ;
   **Tout fermer** dès deux) ; S-2 extraits « Tout fermer » et « En retard » liés à leur balise et cherchés en gras ;
