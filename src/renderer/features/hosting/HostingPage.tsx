@@ -29,6 +29,7 @@ const TONES: Record<HostingLocalStatus['state'], string> = {
 const VERIFICATION_BADGE: Record<HostingLocalStatus['status'], string> = {
   designed: 'Conçu',
   simulated: 'Non vérifié sous Windows',
+  // Jamais rendu par `hosting.localStatus` (aucune recette consignée, MC73-O-2) ; exigé par le type `ProviderStatus`.
   verified: 'Vérifié',
 };
 
