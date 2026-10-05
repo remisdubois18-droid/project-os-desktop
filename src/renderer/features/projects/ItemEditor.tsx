@@ -18,6 +18,7 @@ import { moduleSummary, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
+import { callIfAllowed, isAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -116,6 +117,11 @@ export function ItemEditor({
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
     [item?.id, item?.rev],
   );
+  // Droit d'enregistrer, lu sans trace (MC69-U-4) : un compte qui peut changer le statut sans pouvoir modifier
+  // (préréglage « Valideur ») change le statut de la version enregistrée, sans tentative d'enregistrement refusée.
+  const canUpdate = useQuery(() => (target.mode === 'edit' ? isAllowed('items.update', projectId) : Promise.resolve(true)), [projectId, target.mode], (n) =>
+    n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data ?? false;
   const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
@@ -133,6 +139,7 @@ export function ItemEditor({
   // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
   // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
   const dirty = target.mode === 'edit' && (title !== null || values !== null || phase !== undefined);
+  const saveFirst = dirty && canUpdate;
 
   /** Enregistre la saisie ; rend l'élément enregistré, ou `null` (erreur affichée). La fiche reste ouverte. */
   const persist = async (): Promise<Item | null> => {
@@ -330,7 +337,9 @@ export function ItemEditor({
                 <StateBadge workflow={workflow} state={item.state} />
                 {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
-                    Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.
+                    {canUpdate
+                      ? 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.'
+                      : 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.'}
                   </p>
                 )}
                 {!item.deletedAt && (
@@ -339,15 +348,16 @@ export function ItemEditor({
                       <div key={t.to} className="transition">
                         <Button
                           size="sm"
-                          disabled={busy || (!t.allowed && !dirty)}
-                          onClick={() => void (dirty ? saveThenTransition(t) : doTransition(t))}
-                          aria-describedby={t.allowed || dirty ? undefined : `why-${t.to}`}
+                          disabled={busy || (!t.allowed && !saveFirst)}
+                          onClick={() => void (saveFirst ? saveThenTransition(t) : doTransition(t))}
+                          aria-describedby={t.allowed ? undefined : `why-${t.to}`}
                         >
                           {t.label}
                         </Button>
-                        {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur l'élément enregistré : elles sont
-                            relues après l'enregistrement fait par le bouton (R2). */}
-                        {!t.allowed && !dirty && (
+                        {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur la version enregistrée (R2,
+                            MC69-U-4) : elles restent affichées, avec cette mention, et sont relues après l'enregistrement. */}
+                        {!t.allowed && dirty && <p className="small muted reasons-note">Selon la version enregistrée :</p>}
+                        {!t.allowed && (
                           <ul id={`why-${t.to}`} className="reasons">
                             {t.reasons.map((r, i) => (
                               <li key={i}>{r}</li>
@@ -355,7 +365,7 @@ export function ItemEditor({
                           </ul>
                         )}
                         {!t.allowed && t.derogable && (
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (dirty ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
                             Déroger…
                           </Button>
                         )}
@@ -392,7 +402,7 @@ export function ItemEditor({
                 )}
               </section>
             )}
-            {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} />}
+            {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             <section>
               <h3>Provenance</h3>
               <p className="small">
@@ -465,8 +475,13 @@ export function ItemEditor({
  * réunion, sans écrire le champ « Participants » de la méthode (une seule source : la tenue). Lecture par
  * `meetings.get` ; rien n'est affiché si la réunion n'a pas de tenue ou si la lecture est refusée.
  */
-function HeldParticipants({ meetingId }: { meetingId: string }) {
-  const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], (n) => n.some((x) => x.entityId === meetingId || x.entityKind.startsWith('meeting')));
+function HeldParticipants({ meetingId, projectId }: { meetingId: string; projectId: string }) {
+  // Appel seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  const detail = useQuery(
+    () => callIfAllowed('meetings.get', { meetingId }, projectId),
+    [meetingId, projectId],
+    (n) => n.some((x) => x.entityId === meetingId || x.entityKind.startsWith('meeting')),
+  );
   const participants = detail.data?.participants ?? [];
   if (participants.length === 0) return null;
   return (

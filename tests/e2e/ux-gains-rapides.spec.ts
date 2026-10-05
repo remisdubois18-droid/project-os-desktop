@@ -3,12 +3,22 @@
  * R4 méthode simple présélectionnée et champs de la fiche visibles ; R11 tableau de bord vide guidé ; R10 mot doublé
  * retiré ; R1 retard visible (liste, Kanban, planning, carte du projet) ; R8 menu « Autre… » fermé par Échap et clic
  * ailleurs ; R2 décision enregistrée sans fermer la fiche ; R3 « Marquer la réunion comme tenue » et participants de la
- * tenue affichés dans la fiche ; R12 retour au catalogue des méthodes. Captures « après » : `test-results/screens/u1-*`.
+ * tenue affichés dans la fiche ; R12 : clic sur la rubrique ouverte sans perte de saisie (MC69-U-1). Captures « après » : `test-results/screens/u1-*`.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
+
+/** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
+async function expectInside(inner: Locator, outer: Locator): Promise<void> {
+  await expect(inner).toBeVisible();
+  const a = await inner.boundingBox();
+  const b = await outer.boundingBox();
+  expect(a && b).toBeTruthy();
+  expect(a!.x).toBeGreaterThanOrEqual(b!.x - 1);
+  expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x + b!.width + 1);
+}
 
 test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tableau de bord vide, méthodes', async () => {
   const s = sandbox();
@@ -42,7 +52,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
-  await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
+  // Titre long : la marque « En retard » ne doit jamais être coupée (MC69-U-3).
+  await dialog.getByLabel('Titre').fill('Relancer le fournisseur pour la livraison des postes de travail du service informatique');
   await dialog.getByLabel('Échéance').fill(addDays(today, -3));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -65,6 +76,11 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r1-kanban', { hideNotifications: true });
   await page.getByRole('tab', { name: 'Planning' }).click();
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('En retard');
+  await expectInside(page.locator('.timeline-row[data-item-ref="A-1"] [data-overdue="true"]'), page.locator('.timeline-row[data-item-ref="A-1"] .timeline-label-col'));
+  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  if (addDays(today, -3).slice(0, 7) !== today.slice(0, 7)) await page.getByRole('button', { name: 'Mois précédent' }).click();
+  const chip = page.locator('.calendar-items li[data-item-ref="A-1"] .calendar-chip');
+  await expectInside(chip.locator('[data-overdue="true"]'), chip);
 
   // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
   const more = page.getByRole('button', { name: 'Créer un autre type d’élément' });
@@ -91,7 +107,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByLabel('Décideur').fill('Alex Durand');
   await dialog.getByLabel('Date de décision').fill(today);
   await expect(dialog.getByTestId('transition-dirty-hint')).toBeVisible();
-  await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeHidden();
+  await expect(dialog.getByText('Selon la version enregistrée :')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeEnabled();
   await shot(page, 'u1-r2-decision-saisie', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
@@ -123,6 +139,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(markHeld).toBeHidden();
   await r1.getByRole('button', { name: 'Fiche et statut' }).click();
   await expect(dialog.getByTestId('held-participants')).toContainText('Alex Durand');
+  await expect(dialog.getByLabel('Participants', { exact: true })).toHaveValue('');
   await shot(page, 'u1-r3-fiche-participants', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
@@ -131,12 +148,15 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.locator('.project-card [data-overdue="true"]')).toContainText('1 élément en retard');
   await shot(page, 'u1-r1-carte-projet', { hideNotifications: true });
 
-  // R12 : un clic sur « Méthodes » pendant la consultation d'une méthode ramène au catalogue.
+  // R12 (revue MC69-U-1) : un clic sur la rubrique ouverte ne recharge rien ; une saisie non enregistrée est gardée.
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: 'Consulter « Méthode simple » v1.3.0' }).click();
-  await expect(page.getByRole('button', { name: 'Retour au catalogue' })).toBeVisible();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
+  await page.getByLabel('Nom de la méthode').fill('Méthode de démonstration');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retour au catalogue' })).toBeHidden();
+  await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await app.close();
 });
