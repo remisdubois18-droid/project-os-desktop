@@ -2401,6 +2401,10 @@ compte réel, R-26) :
   **code 0** ; **2 762 tests réussis**, 36 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M`
   (10:52Z) : **0 bloquant**.
 
+### 2026-10-05T15:15Z — textes d'écran des fournisseurs (demande U-4)
+- **LIV-20261005-1530-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0a52027`. Guide du ton
+  (`docs/ergonomie/TON.md`) et REP-20261005-1230-U (U-4, option (c), premier temps) lus.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3466,3 +3470,35 @@ test changé : fiche seulement.
   **2 692 tests réussis**, 34 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M` (05:26Z) :
   **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers A à H et CTRL
   sans base commune avec l'assemblage, comme aux moments précédents).
+
+## Demande U-4, premier temps (LIV-20261005-1530-M, 2026-10-05) — compte rendu
+
+Écran « Fournisseurs » selon le guide du ton (règles 2, 5 et 6). Choix réversibles (R-42), à revoir avec l'Aide ›
+État de vérification (second temps).
+
+- **Badge court** là où la fonction s'active : « Conçu », « Testé sur serveur simulé » (majuscule ajoutée à l'écran ;
+  libellés du module inchangés, donc le texte de K, `sync/service.ts`, et ses essais ne bougent pas). Même badge dans
+  le dialogue de réglage d'un fournisseur.
+- **« Détails techniques »** (bloc replié, assistants et transcription) : protocole et références de décision. La
+  colonne « Protocole » quitte le tableau visible ; « (R-31) » quitte les textes de compatibilité et les raisons de non
+  activation (fonction `splitTechnical`, `features/providers/technical.ts` ; parenthèses ordinaires gardées).
+- En-tête réduit à deux phrases ; l'explication des états passe dans « En savoir plus ».
+- Non fait ici (second temps, après l'Aide) : la mention de recette « Compatibilité … à vérifier lors d'une recette
+  avec un compte réel (non faite) » reste dans les textes de compatibilité. Point ouvert : l'état des connecteurs
+  fichiers « testé (tests automatisés du dépôt) » n'est pas un des trois états de la règle 6 (à trancher avec l'Aide,
+  par la coordination). `MailPanel.tsx` et `ConnectionForm.tsx` (« testés sur serveur simulé » dans le texte) : non
+  touchés, demandés plus tard (LIV-20261005-1015-M).
+- Essais : `tests/unit/providers-textes.test.ts` (4 : références retirées et gardées, parenthèses ordinaires et
+  typographie gardées, aucun « R-n » visible dans le catalogue, trois badges distincts) ; `tests/e2e/providers.spec.ts`
+  aligné (badges exacts, colonne « Protocole » cachée tant que le bloc est replié, « R-31 » absent de la ligne visible et
+  présent dans « Détails techniques ») ; `tests/e2e/recordings.spec.ts` aligné (badges « Conçu » et « Testé sur
+  serveur simulé » de la transcription).
+- Premier `npm run verify` (15:18Z → 15:28Z) : **code 1**, 2 e2e en échec : `recordings.spec.ts` attendait encore
+  « testé sur serveur simulé » en minuscule ; `providers.spec.ts` cherchait l'en-tête « Protocole » par son rôle, absent
+  de l'arbre d'accessibilité tant que le bloc est replié (l'essai lit maintenant le `th` du bloc, caché, et vérifie
+  qu'aucun en-tête « Protocole » n'est visible). Les deux essais relancés seuls : 3 réussis.
+- **Vérifié** : `npm run verify` (15:29Z → 15:39Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 785 tests réussis**, 36 ignorés ; e2e **101 réussis**, 1 ignoré. `check-overlaps --chantier M` (15:39Z) :
+  **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers sans base
+  commune avec l'assemblage, comme aux moments précédents ; ce verdict valait aussi à 10:52Z, non écrit alors).
+  Typecheck et frontières conformes.
