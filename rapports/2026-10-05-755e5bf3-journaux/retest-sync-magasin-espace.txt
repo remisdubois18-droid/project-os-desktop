@@ -1,0 +1,226 @@
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot
+
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > stage : rangé par empreinte, lecture seule, même référence la seconde fois ; absent, trop gros, nom non portable 57ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > référence invalide refusée avant tout accès au disque 3ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > materialize : copie vérifiée, lecture seule, remplacement ; contenu altéré : rien d’écrit ; aucun temporaire laissé 61ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > materialize : chemins refusés (magasin, alias, normalisation, poste, non portable, hors de files/, lien) 18ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-7, K-10 : temporaires retirés par `cleanTemporaries()` seulement, jamais un contenu ; le constructeur ne touche pas au disque 22ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-5, K-6, K-9, K-11 : nom affiché conforme au contrat ; rangé altéré réparé ; chemin relatif refusé ; dépôts concurrents 109ms
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-1 à K-3, K-8, K-10, K-12, K-14 : liens, voisin `files-x`, cible lien ou dossier, segment occupé, longueur, message 39ms
+   → expected 438 to be 384 // Object.is equality
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-8 : erreurs du système de fichiers rendues au contrat, jamais brutes 1ms
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-1 : temporaire remplacé par un lien pendant la copie : refus, mode et contenu du fichier extérieur intacts 65ms
+   → expected 438 to be 384 // Object.is equality
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-2, MC50-K-2 : `files/` ou un parent inscriptible par tous (sans bit collant) : refus ; groupe admis (autre compte : test « (root) ») 0ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-C-1, C-5, C-10, K-3, K-7 : alias des dossiers propres au poste et du magasin, nom court, octets, `files` fichier, message échappé 18ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-5 : `files/` lien, nettoyage d’un magasin lien, lien rangé à l’empreinte, contrôle d’après le renommage 58ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-1, K-2 : sous-dossiers traversés ou créés et magasin contrôlés ; parent par un lien admis ; umask 000 sans dossier 777 0ms
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-3, K-4 : temporaire remplacé par un lien dur ; lien posé à la cible après le renommage ; homonyme jamais retiré ; dépôt sous `files/` lien 87ms
+   → expected 438 to be 384 // Object.is equality
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-5, K-6, C-3, CO-3 : message échappé et tronqué ; modes ; FIFO non bloquante ; segment de 255 octets ; noms affichés 15ms
+   → expected 292 to be 256 // Object.is equality
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-3 (M1, M2, M3, M6), K-4 : lien posé dans un dossier 777 ; chemin réel par un dossier 777 ; lectures et nettoyage contrôlés ; rien de créé avant le contrôle 0ms
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-6 : magasin remplacé pendant le dépôt 77ms
+   → EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-tJD7K7\espace\files\.contents' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-tJD7K7\dehors\magasin'
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-8, MC52-K-2 : socket : « n’est pas un fichier », quel que soit la longueur de TMPDIR
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-C-1 : déclaration en majuscules et forme décomposée 15ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-2, MC50-K-1 (root) : `files/` ou un sous-dossier traversé d’un autre compte : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-1, MC52-K-1, K-5 (root) : lien d’un autre compte, dans le chemin donné ou caché derrière un lien (cible absolue, relative, chaîne) : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M1, root) : liens de root admis, cible relative ou absolue, pour un utilisateur ordinaire (getuid simulé)
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-3 : espace désigné par un lien sans cible : absent, jamais un ENOENT brut
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-5, C-1 : lecture refusée « accès refusé » ; `files/.contents` lien vers un magasin extérieur : lectures refusées
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M4) : magasin remplacé juste après le renommage du dépôt (crochet) : contenu retiré, refus 26ms
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M5) : parent du magasin (`files/`) remplacé par un lien pendant la copie : chemin réel comparé, refus 27ms
+   → EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-S12omg\espace\files' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-S12omg\dehors\files-deplace'
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M8) : `files/` rendu inscriptible par tous juste après sa création (crochet) : second contrôle, refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-1 (root) : espace absent remplacé par le dossier d’un autre compte pendant les lectures : 0 lecture admise
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-1, L-4 : espace absent : rien de lu ni de créé ; `files/` absent : créé par le chemin réel de la marche
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-2 : cible de lien hors UTF-8 (`caf\xe9`) : refus « nom de lien illisible », jamais « absent »
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-K-2, L-3 : marche exacte contre `realpathSync.native` (`..` physique après un lien) ; garde M5 effective ; 40 liens admis, 41 refusés
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-3, MC54-L-3 (hors root) : lien du compte courant derrière un lien de root, vu d’un autre compte : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-3 (root) : lien de l’uid 4321 admis par une marche pour 4321, refusé par défaut
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-K-4 : composant de plus de 255 octets : `PosError`, jamais une erreur Node brute 4ms
+   → Cannot read properties of null (reading 'name')
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-1 : noms du disque différents des noms donnés (macOS simulé) : dépôt et écriture admis
+ × tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-1 : magasin remplacé par un autre **vrai** dossier pendant la copie (même chemin) : identité changée, refus 30ms
+   → EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-bmuxql\espace\files\.contents' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-bmuxql\dehors\magasin-deplace'
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-K-1, L-2 (root) : `files/` d’un autre compte basculé dans un espace 1777 : 0 lecture admise
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-5 : fichier ordinaire à la place du dossier de l’espace : dit tel quel
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC55-K-2 : dossier remplacé par un vrai dossier après le renommage : « laissé dans le dossier déplacé », fichier intact 39ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC55-K-3, K-4, MC56-K-4, MC57-K-3 : marche éteinte : espace absent, fichier, lien vers un fichier ou boucle à sa place, usage ordinaire
+npx.cmd : 
+Au caractère 
+C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\executer-etapes.ps1:21 : 
+115
++ ... e-poste')){ & npx.cmd vitest run "tests/integration/$recetteNom.test. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-1 à 
+K-3, K-8, K-10, K-12, K-14 : liens, voisin `files-x`, cible lien ou dossier, segment occupé, longueur, message
+AssertionError: expected 438 to be 384 // Object.is equality
+
+- Expected
++ Received
+
+- 384
++ 438
+
+ ❯ tests/integration/sync-magasin-espace.test.ts:210:43
+    208|     symlinkSync(secret, join(ws, 'files', 'cible.txt'));
+    209|     await expect(store.materialize(ref, 'files/cible.txt')).rejects.to…
+    210|     expect(statSync(secret).mode & 0o777).toBe(0o600);
+       |                                           ^
+    211|     expect(readFileSync(secret, 'utf8')).toBe('secret');
+    212|     // Cible qui est un dossier ; segment occupé par un fichier (K-8 :…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-1 : 
+temporaire remplacé par un lien pendant la copie : refus, mode et contenu du fichier extérieur intacts
+AssertionError: expected 438 to be 384 // Object.is equality
+
+- Expected
++ Received
+
+- 384
++ 438
+
+ ❯ tests/integration/sync-magasin-espace.test.ts:315:44
+    313|     expect(a.swapped).toBe(true);
+    314|     await expect(a.result).rejects.toMatchObject({ code: 'VALIDATION',…
+    315|     expect(statSync(victimA).mode & 0o777).toBe(0o600);
+       |                                            ^
+    316|     expect(readFileSync(victimA, 'utf8')).toBe('privé A');
+    317|     // Écriture dans `files/`.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-3, 
+K-4 : temporaire remplacé par un lien dur ; lien posé à la cible après le renommage ; homonyme jamais retiré ; dépôt 
+sous `files/` lien
+AssertionError: expected 438 to be 384 // Object.is equality
+
+- Expected
++ Received
+
+- 384
++ 438
+
+ ❯ tests/integration/sync-magasin-espace.test.ts:503:43
+    501|     expect(swapped).toBe(true);
+    502|     await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', …
+    503|     expect(statSync(victim).mode & 0o777).toBe(0o600);
+       |                                           ^
+    504|     expect(readFileSync(victim, 'utf8')).toBe('privé');
+    505|     const file = join(src, 'a.txt');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-5, 
+K-6, C-3, CO-3 : message échappé et tronqué ; modes ; FIFO non bloquante ; segment de 255 octets ; noms affichés
+AssertionError: expected 292 to be 256 // Object.is equality
+
+- Expected
++ Received
+
+- 256
++ 292
+
+ ❯ tests/integration/sync-magasin-espace.test.ts:573:54
+    571|     const ref = await store.stage(file);
+    572|     // K-6 : rangé en 400 ; sortie en 644, ou 444 en lecture seule.
+    573|     expect(statSync(store.pathOf(ref)).mode & 0o777).toBe(0o400);
+       |                                                      ^
+    574|     await store.materialize(ref, 'files/sortie.txt');
+    575|     expect(statSync(join(ws, 'files', 'sortie.txt')).mode & 0o777).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-6 : 
+magasin remplacé pendant le dépôt
+Error: EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\wo
+rk\recette-2026-10-05\temp\pos-test-tJD7K7\espace\files\.contents' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-
+pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-tJD7K7\dehors\magasin'
+ ❯ tests/integration/sync-magasin-espace.test.ts:670:9
+    668|     while (!done && !swapped) {
+    669|       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
+    670|         renameSync(dir, join(outside, 'magasin'));
+       |         ^
+    671|         symlinkSync(join(outside, 'magasin'), dir, 'dir');
+    672|         swapped = true;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -4048, code: 'EPERM', syscall: 'rename', path: 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\fi
+les-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-tJD7K7\espace\files\.contents', dest: 'C:\Users\<COMPTE_ANONYMISE>\D
+ocuments\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-tJD7K7\dehors\magasin' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 
+(M5) : parent du magasin (`files/`) remplacé par un lien pendant la copie : chemin réel comparé, refus
+Error: EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\wo
+rk\recette-2026-10-05\temp\pos-test-S12omg\espace\files' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-
+the-user-tu\work\recette-2026-10-05\temp\pos-test-S12omg\dehors\files-deplace'
+ ❯ tests/integration/sync-magasin-espace.test.ts:911:9
+    909|       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
+    910|         // Le magasin reste un vrai dossier (pas un lien) ; seul son c…
+    911|         renameSync(join(ws, 'files'), join(outside, 'files-deplace'));
+       |         ^
+    912|         symlinkSync(join(outside, 'files-deplace'), join(ws, 'files'),…
+    913|         swapped = true;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -4048, code: 'EPERM', syscall: 'rename', path: 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\fi
+les-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-S12omg\espace\files', dest: 'C:\Users\<COMPTE_ANONYMISE>\Documents\C
+odex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-S12omg\dehors\files-deplace' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-K-4 : 
+composant de plus de 255 octets : `PosError`, jamais une erreur Node brute
+TypeError: Cannot read properties of null (reading 'name')
+ ❯ isPos tests/integration/sync-magasin-espace.test.ts:1145:60
+    1143|     const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
+    1144|     const s = new WorkspaceContentStore(join(env.root, 'x'.repeat(300)…
+    1145|     const isPos = (e: unknown) => (e as { name?: string }).name === 'P…
+       |                                                            ^
+    1146|     for (const [n, op] of [['has', () => s.has(ref)], ['pathOf', () =>…
+    1147|       let caught: unknown = null;
+ ❯ tests/integration/sync-magasin-espace.test.ts:1153:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-1 : 
+magasin remplacé par un autre **vrai** dossier pendant la copie (même chemin) : identité changée, refus
+Error: EPERM: operation not permitted, rename 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\wo
+rk\recette-2026-10-05\temp\pos-test-bmuxql\espace\files\.contents' -> 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-
+pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-bmuxql\dehors\magasin-deplace'
+ ❯ tests/integration/sync-magasin-espace.test.ts:1197:9
+    1195|     while (!done && !swapped) {
+    1196|       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
+    1197|         renameSync(dir, join(outside, 'magasin-deplace'));
+       |         ^
+    1198|         mkdirSync(dir, { mode: 0o700 });
+    1199|         swapped = true;
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 15 passed | 17 skipped (40)
+   Start at  01:44:51
+   Duration  5.55s (transform 71%, tests 14%, import 14%)
+
+  Transform  transforming modules took 3.80s · 71% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+JSON report written to C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/outputs/recette-windows-2026-10-05-755e5bf3/journaux/retest-sync-magasin-espace.json
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -4048, code: 'EPERM', syscall: 'rename', path: 'C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\fi
+les-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-bmuxql\espace\files\.contents', dest: 'C:\Users\<COMPTE_ANONYMISE>\D
+ocuments\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\temp\pos-test-bmuxql\dehors\magasin-depla
+ce' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+

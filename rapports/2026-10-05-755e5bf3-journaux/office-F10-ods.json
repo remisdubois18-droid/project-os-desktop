@@ -1,0 +1,32 @@
+{
+    "mode":  "excel",
+    "path":  "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.ods",
+    "debut":  "2026-10-05T02:23:42.1319575+02:00",
+    "native":  true,
+    "aucuneReparation":  "Jugement humain requis",
+    "name":  "actions-recette-finale.ods",
+    "values":  [
+                   "Réf.",
+                   "Titre",
+                   "Statut",
+                   "Responsable",
+                   "Priorité",
+                   "Échéance",
+                   "A-1",
+                   "Première action",
+                   "En cours",
+                   null,
+                   "Normale",
+                   "05/10/2026"
+               ],
+    "B1":  "Titre",
+    "B2":  "Première action",
+    "B3":  null,
+    "B3Formula":  "",
+    "A2":  "A-1",
+    "C2":  "En cours",
+    "D2Formula":  "",
+    "headerBold":  null,
+    "columnABold":  null,
+    "fin":  "2026-10-05T02:23:43.7501532+02:00"
+}

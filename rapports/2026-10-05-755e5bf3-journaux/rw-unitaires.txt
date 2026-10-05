@@ -1,0 +1,151 @@
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot
+
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > nouveau fichier : créé ; nom existant sans confirmation : refusé, fichier intact 13ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > remplacement confirmé : atomique, droits gardés, aucun temporaire laissé 12ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > fichier apparu après le contrôle sans confirmation : rien n’est remplacé 5ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > fichier protégé en écriture : jamais remplacé, même confirmé 18ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > jamais dans l’espace ouvert, même par un lien ; chemin relatif, dossier absent, dossier cible refusés 7ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > copie en flux : création puis remplacement confirmé, empreinte rendue 24ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > échec au milieu du remplacement : l’ancien fichier reste intact, aucun temporaire laissé 6ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > deux remplacements simultanés : fichier final complet (l’un ou l’autre, jamais mélangé), aucun temporaire 34ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > MC18-L-8 : un fichier de la personne nommé « <cible>.project-os-tmp » n’est jamais supprimé par un remplacement 21ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > MC18-VSDX-7 : extension attendue ajoutée quand elle manque ; MC18-VSDX-8 : lien pendant refusé au message propre 20ms
+ ✓ tests/unit/save-dialog-export-target.test.ts > destination d’un export (EC-51) > R-7 : sans remplacement confirmé, une entrée apparue au dernier moment n’est jamais remplacée 10ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > contenu construit : point.js, point-admin.js, package.json (Node >= 22.13) 76ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > données propres au poste (K-12, EC-52, LK3-7) > archive avec audio et transcription : rien au point, rien sur le poste qui rejoint ; le poste d’origine garde tout 975ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > données propres au poste (K-12, EC-52, LK3-7) > LK3-7 : écarts de références d’un poste jamais transmis par l’état du point au poste qui rejoint 577ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > lancé seul (conteneur, systemd, service) : verrou, sauvegarde refusée en marche, arrêt forcé puis redémarrage à la même adresse, arrêt par demande, sauvegarde et restauration par point-admin 5613ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > réception bornée (LK3-1) > E21 : 90 opérations volumineuses (plus de 16 Mio au total) : A reçoit tout, par réponses bornées 8308ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > réception bornée (LK3-1) > borne réglée petite : une opération plus grande que la borne passe seule ; le poste redemande tant que le numéro avance 1562ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > horloge du poste en avance (LK3-2) > opération gardée « à envoyer », sans trace au point, décalage présenté ; horloge corrigée puis renvoi : appliquée 922ms
+npx.cmd : stderr | tests/integration/sync-relance-lk3.test.ts > erreur interne du rejeu (LK3-8) > panne passagère au 
+point : rien d’enregistré, 500, opération gardée à envoyer ; nouvel essai appliqué
+Au caractère 
+C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\executer-etapes.ps1:20 : 
+19
++ ... nitaires' { & npx.cmd vitest run tests/integration/sync-relance-lk3.t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (stderr | tests/... essai appliqué:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[api] items.create Error: panne simulée
+    at SqliteDb.run (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/db/sqlite.ts:80:30)
+    at C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot/src/backend/
+modules/core/items.ts:167:17
+    at C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot/src/backend/
+workspace/session.ts:227:21
+    at SqliteDb.transaction (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10
+-05/depot/src/backend/db/sqlite.ts:108:22)
+    at WorkspaceSession.tx (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-
+05/depot/src/backend/workspace/session.ts:225:30)
+    at ItemService.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-0
+5/depot/src/backend/modules/core/items.ts:144:19)
+    at items.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/modules/core/handlers.ts:68:38)
+    at ApiDispatcher.execute (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-1
+0-05/depot/src/backend/api/dispatcher.ts:254:21)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at ApiDispatcher.dispatch (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-
+10-05/depot/src/backend/api/dispatcher.ts:207:22) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1811,
+  errstr: 'constraint failed'
+}
+
+stderr | tests/integration/sync-relance-lk3.test.ts > erreur interne du rejeu (LK3-8) > panne passagère au point : 
+rien d’enregistré, 500, opération gardée à envoyer ; nouvel essai appliqué
+[api] items.create Error: panne simulée
+    at SqliteDb.run (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/db/sqlite.ts:80:30)
+    at C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot/src/backend/
+modules/core/items.ts:167:17
+    at C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot/src/backend/
+workspace/session.ts:227:21
+    at SqliteDb.transaction (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10
+-05/depot/src/backend/db/sqlite.ts:108:22)
+    at WorkspaceSession.tx (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-
+05/depot/src/backend/workspace/session.ts:225:30)
+    at ItemService.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-0
+5/depot/src/backend/modules/core/items.ts:144:19)
+    at items.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/modules/core/handlers.ts:68:38)
+    at ApiDispatcher.execute (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-1
+0-05/depot/src/backend/api/dispatcher.ts:254:21)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at ApiDispatcher.dispatch (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-
+10-05/depot/src/backend/api/dispatcher.ts:207:22) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1811,
+  errstr: 'constraint failed'
+}
+
+ ✓ tests/integration/sync-relance-lk3.test.ts > erreur interne du rejeu (LK3-8) > panne passagère au point : rien d’enregistré, 500, opération gardée à envoyer ; nouvel essai appliqué 814ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > concordance du poste d’origine (LK3-3, LK3-4) > E24 : un export des données après l’archive ne fait pas refuser l’inscription 673ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > concordance du poste d’origine (LK3-3, LK3-4) > E19 : écritures après l’archive : inscription refusée (tables nommées) ; nouvelle archive, nouveau point : écritures closes, non renvoyables 705ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L8 : un écart de référence est aussi détecté à la réception (objet de l’autre poste) 909ms
+stderr | tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L11 : la réception est écrite dans la 
+transaction du rejeu : sans trace de réception, pas d’objet
+[api] items.create Error: panne simulée
+    at SqliteDb.run (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/db/sqlite.ts:80:30)
+    at SyncService.receiveInReplay (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-
+2026-10-05/depot/src/backend/modules/sync/service.ts:938:15)
+    at SyncService.journalTransaction (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recet
+te-2026-10-05/depot/src/backend/modules/sync/service.ts:835:12)
+    at Object.onTransaction (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10
+-05/depot/src/backend/modules/sync/index.ts:264:29)
+    at C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot/src/backend/
+workspace/session.ts:235:18
+    at SqliteDb.transaction (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10
+-05/depot/src/backend/db/sqlite.ts:108:22)
+    at WorkspaceSession.tx (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-
+05/depot/src/backend/workspace/session.ts:225:30)
+    at ItemService.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-0
+5/depot/src/backend/modules/core/items.ts:144:19)
+    at items.create (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depo
+t/src/backend/modules/core/handlers.ts:68:38)
+    at ApiDispatcher.execute (C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-1
+0-05/depot/src/backend/api/dispatcher.ts:254:21) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1811,
+  errstr: 'constraint failed'
+}
+
+ ✓ tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L11 : la réception est écrite dans la transaction du rejeu : sans trace de réception, pas d’objet 1033ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand) 6624ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > K9 : l’autorité refuse elle-même l’inscription d’un compte désactivé (sans la garde du serveur) 368ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6) > arrêt entre la restauration et le retrait : au démarrage suivant, le point recommence et ne sert aucun audio 494ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6) > échec du retrait (clé étrangère, M6) : aucun espace au point, rien de servi ; démarrage suivant réussi 509ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6) > LK4-4 : dossier propre au poste d’une autre casse (`files/Recordings`) retiré aussi 456ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > inscription (LK4-3, LK4-8) > LK4-3 : rejoindre de nouveau le même espace réussit (inscription confirmée par `sync.join`) 624ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > inscription (LK4-3, LK4-8) > LK4-8 : compte choisi autre que le titulaire du jeton : refus avant toute attribution de nœud 543ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > robustesse de la réception (LK4-5, LK4-6) > LK4-5 : connexion fermée par le point au moment de la réutilisation : une reprise de la lecture, réussie 656ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > robustesse de la réception (LK4-5, LK4-6) > LK4-6 : point défectueux (`last` toujours devant) : réception interrompue par la borne, « à reprendre » 1160ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > battement : point en marche au-delà de STALE_MS toujours verrouillé ; arrêt par demande portant le nonce, pas un autre (MC11-O-3) 22393ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > heure ramenée (LK4-7) et lots gardés (LK4-9 : M11, M14) > LK4-7 : heure d’origine gardée après application ; heure ramenée au plus à celle de l’opération suivante 635ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > heure ramenée (LK4-7) et lots gardés (LK4-9 : M11, M14) > M11 (E10) : lot direct « +10 min puis à l’heure » : les deux gardées, rien au point 546ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > script de certificat autosigné et empreinte de point-admin : identiques à openssl 1454ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > heure ramenée (LK4-7) et lots gardés (LK4-9 : M11, M14) > M14 : plus de 200 opérations, une gardée dans le premier lot : les lots suivants attendent aussi 3610ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > messages de transport (LK4-9 : M23) > message exact selon la cause, jeton masqué 1ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b) > E5a : envoi traité par le point puis coupé : une reprise, aucun doublon appliqué 767ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b) > E5b : inscription coupée après traitement : jamais reprise (un seul nœud attribué), message exact 427ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b) > E5c : émission d’un jeton coupée : jamais reprise 373ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b) > E5d : lecture coupée deux fois : exactement deux appels, puis message ; la synchronisation suivante reçoit tout 953ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > reprise unique des requêtes idempotentes (LK5-3 : E5a à E5e ; Q10, Q11, Q12b) > E5e : adresse `localhost` (transport `node:http`, `ECONNRESET`) : une reprise, reçue 758ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > deux copies du même espace sur un poste (LK5-1, LK6-1 : E9, E9f) > E9 : chaque copie garde son nœud ; l’opération de B part sous son propre nœud après le `sync.join` de B2 969ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > deux copies du même espace sur un poste (LK5-1, LK6-1 : E9, E9f) > E9f : seconde copie rejointe avec le jeton d’un autre compte : la première garde son jeton et son compte ; `forget` ne touche que sa copie 852ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > deux copies du même espace sur un poste (LK5-1, LK6-1 : E9, E9f) > copie d’un espace inscrit dans un autre dossier (copie de fichiers) : ni jeton ni nœud repris ; opérations « ancien nœud » 643ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > contrat seul de la vague 7 (C4, C6 (d), C7 (d)) > `sync.conflicts` publié ; empreinte de certificat refusée pour une adresse sans HTTPS (épinglage livré, O-3) ; identité du point stable 597ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > messages annoncés (revue MC10-K, mineurs : LK6-b2, LK6-4) > LK6-b2 : une synchronisation qui passe des opérations « autre nœud » le dit, avec le libellé exact 629ms
+ ✓ tests/integration/sync-relance-lk3.test.ts > messages annoncés (revue MC10-K, mineurs : LK6-b2, LK6-4) > LK6-4 : inscription impossible à la fin de `sync.join` : l’espace rejoint est ouvert et le message le dit 574ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > build-point.mjs : règle fermée, essais dans un dépôt factice uniquement (MC10-O-8 à MC17-O-5) 10447ms
+ ✓ tests/integration/point-package.test.ts > entrée empaquetée du point > exemples de deploy/point : seulement des variables lues par le point, entrée point.js 5ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  01:49:38
+   Duration  44.96s (tests 90%, transform 8%, import 2%)
+
+JSON report written to C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/outputs/recette-windows-2026-10-05-755e5bf3/journaux/rw-unitaires.json

@@ -1,0 +1,12 @@
+{
+    "debut":  "2026-10-05T02:49:55.7133945+02:00",
+    "mode":  "Désinstallation/réinstallation silencieuses réelles ; écran Paramètres non piloté",
+    "uninstallDeletesAppData":  false,
+    "beforeFiles":  34,
+    "uninstallLauncherExit":  0,
+    "exeAbsentAfterUninstall":  true,
+    "spaceFilesIntact":  true,
+    "installExit":  0,
+    "asarSHA256":  "96F8B0F5B70FA973998E593F5EE74BF90ADA0272CFA1EFE378A5A8B4D0E96283",
+    "fin":  "2026-10-05T02:50:06.6642900+02:00"
+}

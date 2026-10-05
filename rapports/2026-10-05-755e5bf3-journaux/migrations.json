@@ -1,0 +1,22 @@
+{
+  "N07": 17,
+  "ajoutees": [
+    "id: 'connectors.0003_messagerie'",
+    "id: 'core.0009_project_roles'",
+    "id: 'extensions.0005_station_grants'",
+    "id: 'extensions.0006_station_data'",
+    "id: 'hosting.0001_point_du_poste'",
+    "id: 'packs.0002_source'",
+    "id: 'recordings.0003_author_account'",
+    "id: 'recordings.0004_excerpts'",
+    "id: 'recordings.0005_old_excerpts'",
+    "id: 'recordings.0006_shares'",
+    "id: 'sync.0004_origin_at'",
+    "id: 'sync.0005_conflicts'",
+    "id: 'sync.0006_conflict_memory'",
+    "id: 'sync.0007_received_entities'",
+    "id: 'sync.0008_station_event_ranges'",
+    "id: 'sync.0009_point_certificate'",
+    "id: 'sync.0010_shared_contents'"
+  ]
+}

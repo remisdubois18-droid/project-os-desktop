@@ -1,0 +1,144 @@
+[
+  {
+    "id": "B7-B9",
+    "status": "OK",
+    "detail": {
+      "versions": 2,
+      "text": "DOC-1 Modèle recette\nEn rédaction\nDocument\nVersion 2\nModèle « Modèle recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv2\tModifiée hors application\t05/10/2026 02:23\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 02:10\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 2)\n\n1 écart(s) détecté(s) par rapport à la génération v1. Aucune correction n’est faite automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les données.\n\nEmplacement\tNature de l’écart\tDans le document\tDonnée de référence\tÀ la génération\tProvenance\t\nActions\n\nProjet — Nom\tModifiée dans le document\tRecette Word modifiée\tRecette Word\tRecette Word\tNom du projet « Recette Word »\t\nReporter dans la donnée",
+      "divergence": {
+        "documentId": "01a10965-f0e3-73f0-b083-0093da1f6be5",
+        "versionId": "01a10971-c14a-7142-9236-f75e27ee3ac0",
+        "version": 2,
+        "baseVersion": 1,
+        "divergences": [
+          {
+            "key": "projet",
+            "slot": "projet",
+            "rowKey": null,
+            "column": null,
+            "label": "Projet — Nom",
+            "source": "project.name",
+            "kind": "document_changed",
+            "provenance": "Nom du projet « Recette Word »",
+            "itemId": null,
+            "documentValue": "Recette Word modifiée",
+            "referenceValue": "Recette Word",
+            "generatedValue": "Recette Word",
+            "applicable": true,
+            "notApplicableReason": null
+          }
+        ],
+        "unavailable": null
+      },
+      "unchangedProject": true,
+      "version1ReadOnly": true,
+      "nativeWord": "v1-DOC-1 Modèle recette.docx"
+    }
+  },
+  {
+    "id": "F12",
+    "status": "OK",
+    "detail": {
+      "message": "page.evaluate: Error: INTERNAL: Le fichier de la vue n’a pas pu être écrit à cet emplacement.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:74)\n    at async <anonymous>:337:30",
+      "unchanged": true,
+      "nativeExcel": true
+    }
+  },
+  {
+    "id": "G4",
+    "status": "OK",
+    "detail": {
+      "options": [
+        "Autre",
+        "Actions"
+      ],
+      "selected": "Actions",
+      "preview": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n3. Aperçu (rien n’est encore enregistré)\n2 à créer\n0 à mettre à jour\n0 inchangée\n0 ignorée\n0 en erreur\nAfficher\nToutes les lignes\nEn erreur\nÀ créer\nÀ mettre à jour\nIgnorées\nAperçu ligne par ligne\nLigne\tTitre\tRésultat\tDécision\tRapprochement\tValeurs converties\tDétails\n2\tPréparer l'état des lieux\tÀ créer\t\nDécision pour la ligne 2\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableZoé Garçon\nÉchéance15/10/2026\n\t\n\n3\tRéunir le comité\tÀ créer\t\nDécision pour la ligne 3\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableAnaïs Lefèvre\nÉchéance30/10/2026\n\t\n\nConfirmer enregistre 2 ligne(s) dans le projet « Import final G4 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\n\nRetour aux correspondances\nImporter 2 ligne(s)",
+      "imported": 2,
+      "nativeWorkbook": true
+    }
+  },
+  {
+    "id": "E1",
+    "status": "OK",
+    "detail": {
+      "meetingId": "01a10980-0303-76a4-9bb3-6703b52f5352",
+      "ref": "R-1",
+      "startDisabled": true,
+      "microNeverOpened": true,
+      "text": "Enregistrement\n\nAucun accord d’enregistrement en vigueur L’accord se donne après la notice aux participants, dans la section « Enregistrements ».\n\nDémarrer l’enregistrement\nLe micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste."
+    }
+  },
+  {
+    "id": "E2-E4",
+    "status": "OK",
+    "detail": {
+      "defaults": "Enregistrements\n\nFacultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et aucune durée de conservation n’est réglée par défaut. Les actions tirées d’une transcription sont des propositions à valider.\n\nRéglages\nAucune durée de conservation n’est réglée par défaut : sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.\nAppliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.\nL’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.\nTant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.\nL’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.\nEn mode équipe, les accords, les enregistrements, les transcriptions et les règles appartiennent à l’espace (partagés entre les postes) ; les clés des moteurs restent dans le coffre de chaque poste.\nNotice aux participants\n\nRédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.\n\nFinalité\nResponsable\nDestinataires (dont un moteur de transcription externe, s’il est utilisé)\nÀ qui s’adresser\nAutres informations\nEnregistrer la notice\nConservation — Audio des enregistrements\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nConservation — Transcriptions\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nChoisir une réunion\nProjet\n— Choisir —\nImport final G4\nImport final G3\nImport final G2\nImport final G1\nRecette Word\nEssai\nRéunion\n— Choisir —",
+      "text": "Enregistrements\n\nFacultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et aucune durée de conservation n’est réglée par défaut. Les actions tirées d’une transcription sont des propositions à valider.\n\nRéglages\nAucune durée de conservation n’est réglée par défaut : sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.\nAppliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.\nL’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.\nTant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.\nL’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.\nEn mode équipe, les accords, les enregistrements, les transcriptions et les règles appartiennent à l’espace (partagés entre les postes) ; les clés des moteurs restent dans le coffre de chaque poste.\nNotice aux participants\n\nRédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.\n\nFinalité\nResponsable\nDestinataires (dont un moteur de transcription externe, s’il est utilisé)\nÀ qui s’adresser\nAutres informations\nEnregistrer la notice\nConservation — Audio des enregistrements\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nConservation — Transcriptions\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nChoisir une réunion\nProjet\n— Choisir —\nImport final G4\nImport final G3\nImport final G2\nImport final G1\nRecette Word\nEssai\nRéunion\n— Choisir —\nR-1 — Réunion enregistrée\nRéunion « Réunion enregistrée »\nAccord d’enregistrement\nFinalité\nEssai de recette\nResponsable\nAgent recette fictif\nDestinataires\nÉquipe fictive de recette\nÀ qui s’adresser\nAgent recette fictif\n\nParticipants : aucun inscrit.\n\nAucun accord d’enregistrement en vigueur\n\nLes participants ont reçu l’information ci-dessus\nAccorder l’enregistrement\nRefuser\nAudio\n\nImportez un fichier audio existant (.wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac), 500 Mo au plus ; la capture du micro se fait depuis la réunion (panneau « Enregistrement »).\n\nImporter un fichier audio…\n\nAucun enregistrement.\n\nHistorique des accords (0)",
+      "grantDisabledWithoutCheckbox": true,
+      "realRecording": "BLOQUÉ faute de microphone confirmé et accord réel, aucune capture lancée"
+    }
+  },
+  {
+    "id": "L1-L4",
+    "status": "OK",
+    "detail": {
+      "inspected": "Installer une extension\n×\n\nUne extension apporte des méthodes et des modèles de documents ; une extension à code s’exécute seulement dans un environnement isolé, avec les permissions que vous lui accordez. Le fichier est d’abord inspecté sans rien modifier ; rien n’est installé avant votre confirmation, et aucune méthode ni aucun modèle existant n’est remplacé.\n\nFichier de l’extension\nParcourir…\nFichier .posext (archive) reçu ou créé depuis un autre espace.\nLecture d’un projet (exemple) v1.0.0\n\nIdentifiant exemple.lecture · Nouvelle extension · éditeur : Éditeur de test · licence : CC-BY-4.0 · empreinte du fichier vérifiée\n\nExtension de démonstration : une méthode et, le cas échéant, des modèles génériques.\n\nCompatibilité : Project OS 0.0.0 ou plus récent\nPermissions demandées : data.read\nSignature : Signée par « Éditeur de démonstration » — clé 894B 323C 7BC0 8D22 8681 83A2 C749 9556 AAA0 D2A6 C1B4 87CA 5B6A 8017 68BD C149 (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)\nCode : un fichier (code/main.js), exécuté seulement dans un environnement isolé par le système et vérifié ; sans lui, l’exécution échoue, sans repli\nInformation : Signée par « Éditeur de démonstration » (clé 894B 323C 7BC0 8D22 8681 83A2 C749 9556 AAA0 D2A6 C1B4 87CA 5B6A 8017 68BD C149) : identité de la clé et intégrité vérifiées. Le nom est déclaré par l’éditeur.\nInformation : Cette extension exécute du code (code/main.js). Il ne s’exécute que dans un environnement isolé par le système et vérifié ; sans lui, l’exécution échoue, sans repli. Il n’obtient que les permissions accordées explicitement.\nAccord explicite\n Accorder « Lire des données » (data.read)\nLire des données dans la portée choisie : tout l’espace, un projet (fiche et objets), un type d’objet ou un objet. Aucune écriture.\nAnnuler\nInstaller l’extension",
+      "policy": "Code de l’extension\n\nFichier code/main.js, exécuté seulement dans un environnement isolé par le système et vérifié avant chaque exécution ; lecture seule, par les seules permissions accordées ; chaque appel est tracé.\n\nAucun environnement isolé vérifié sur ce poste : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.\nPermissions accordées\nPermissions accordées\nPermission\tPortée\tAccord\t\ndata.read\tles objets de type « action » du projet « Essai »\t05/10/2026 02:39 par Agent recette\nAccord de l’espace\n\tRetirer\nExécuter\nProjet transmis au code\nAucun\nImport final G4\nImport final G3\nImport final G2\nImport final G1\nRecette Word\nEssai\nExécuter\nActivité\n\nAucune exécution.",
+      "refusal": "Échec explicite : Exécution impossible : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.",
+      "activity": {
+        "runs": [
+          {
+            "id": "01a10980-0550-78f9-9389-b90064f5e42b",
+            "extensionId": "exemple.lecture",
+            "version": "1.0.0",
+            "startedAt": "2026-10-05T00:39:07.344Z",
+            "startedBy": "Agent recette",
+            "trigger": "manual",
+            "endedAt": "2026-10-05T00:39:07.350Z",
+            "outcome": "isolation_unavailable",
+            "message": "Exécution impossible : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.",
+            "calls": 0,
+            "refused": 0,
+            "isolation": null,
+            "appliedWrites": null
+          }
+        ],
+        "calls": []
+      },
+      "noCodeExecuted": true
+    }
+  },
+  {
+    "id": "L5",
+    "status": "OK",
+    "detail": {
+      "added": 1,
+      "text": "Extensions\n\nDes méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier. Une extension à code ne s’exécute que dans un environnement isolé et vérifié, avec les seules permissions accordées ; le logiciel fonctionne entièrement sans extension.\n\nCréer une extension…\nInstaller une extension…\nExtensions de l’espace\nExtension\tVersion\tÉtat\tCapacités\tPermissions\tCompatibilité\t\nLecture d’un projet (exemple)\nÉditeur de test\nCode isolé\n\t1.0.0\tActive\taucune contribution\tdata.read\tProject OS 0.0.0+\tDétails\nSuivi léger (exemple)\nÉditeur de test\n\t1.0.0\tActive\t1 méthode(s)\taucune\tProject OS 0.0.0+\tDétails\nLecture d’un projet (exemple) v1.0.0 Active\nDésactiver…\nDésinstaller…\n\nExtension de démonstration : une méthode et, le cas échéant, des modèles génériques.\n\nIdentifiant exemple.lecture · éditeur : Éditeur de test · licence : CC-BY-4.0\nCompatibilité : Project OS 0.0.0 ou plus récent · permissions : data.read\nInstallée le 05/10/2026 02:39 par Agent recette · version 1.0.0 installée le 05/10/2026 02:39 · versions installées : 1.0.0\nSignature : Signée par « Éditeur de démonstration » — clé 894B 323C 7BC0 8D22 8681 83A2 C749 9556 AAA0 D2A6 C1B4 87CA 5B6A 8017 68BD C149 (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)\nCode de l’extension\n\nFichier code/main.js, exécuté seulement dans un environnement isolé par le système et vérifié avant chaque exécution ; lecture seule, par les seules permissions accordées ; chaque appel est tracé.\n\nAucun environnement isolé vérifié sur ce poste : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.\nPermissions accordées\nPermissions accordées\nPermission\tPortée\tAccord\t\ndata.read\tles objets de type « action » du projet « Essai »\t05/10/2026 02:39 par Agent recette\nAccord de l’espace\n\tRetirer\nExécuter\nProjet transmis au code\nAucun\nImport final G4\nImport final G3\nImport final G2\nImport final G1\nRecette Word\nEssai\nExécuter\nÉchec explicite : Exécution impossible : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.\nActivité\nDébut\tIssue\tAppels\tDétail\n05/10/2026 02:39 par Agent recette\tRefusée : aucun environnement isolé vérifié\t0 accepté(s), 0 refusé(s)\tExécution impossible : Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.\nPolitique de signature de l’espace",
+      "mode": "API publique, extension fictive de contenu non signée acceptée explicitement"
+    }
+  },
+  {
+    "id": "M1-M3",
+    "status": "ÉCART",
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText(/Graphe exporté/)\nExpected: visible\nError: strict mode violation: getByText(/Graphe exporté/) resolved to 2 elements:\n    1) <strong>Graphe exporté : 2 élément(s), 1 dépendance(s) — …</strong> aka getByText('Graphe exporté : 2 élément(s').first()\n    2) <strong>Graphe exporté : 2 élément(s), 1 dépendance(s) — …</strong> aka getByText('Graphe exporté : 2 élément(s').nth(1)\n\nCall log:\n  - Expect \"toBeVisible\" getByText(/Graphe exporté/) with timeout 5000ms\n  - waiting for getByText(/Graphe exporté/)\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBeVisible (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\addons-installes.mjs:20:968\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\addons-installes.mjs:7:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/addons-installes.mjs:20:2"
+  },
+  {
+    "id": "M4-M5",
+    "status": "OK",
+    "detail": {
+      "published": true,
+      "text": "Pilote : Chef de projet (non attribué). Décideur attendu du jalon : Sponsor (Dominique Durand) ; une décision prise par une autre personne reste possible et est tracée.",
+      "history": "Dérogations uniquement\nDate\tAuteur\tÉlément\tAction\tDétail\n05/10/2026 02:39\tAgent recette\tProjet\trôle de projet (attribution ou retrait)\tRôle « Sponsor » attribué à Dominique Durand\n05/10/2026 02:39\tAgent recette\tProjet\tcréation\tCréation du projet"
+    }
+  },
+  {
+    "id": "W4",
+    "status": "OK",
+    "detail": {
+      "validArchive": true,
+      "message": "page.evaluate: Error: VALIDATION: Cette sauvegarde contient un fichier dont le nom est réservé par Windows (files/pieces/nul.txt) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte et restaurable sur un poste macOS ou Linux ; ne renommez pas ces fichiers à la main : l’espace y fait référence.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:74)\n    at async <anonymous>:337:30",
+      "nothingWritten": true
+    }
+  }
+]
