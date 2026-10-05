@@ -1332,6 +1332,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-0700-K, -Q — Recette Windows du propriétaire du 2026-10-05 (journal réduit, R-42)
+- Origine : rapport de l'agent de recette sur le poste du propriétaire (Windows 10 Famille, `755e5bf3`, 0.8.0), publié sur `claude/recette-windows` (`733be7a`, `0fc58b7`) et remis aussi en archive (contenu identique). Tri : `docs/qualite/recette-windows-2026-10-05-suites.md` (`913cf9b`, `af2f968`). Rien n'a été rejoué sous Windows par la coordination.
+- Assemblage poussé : `af2f968` (`npm run verify` de 06:43Z à 06:53Z sur `913cf9b` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `af2f968` n'ajoute que la documentation). Scripts de nuit corrigés par la coordination (masquage du rapport publié, identité neutre).
+- Demandes portées : K (RW2-K-1 casse NTFS dans `sync-historique-poste`, RW2-K-2 modes POSIX, RW2-K-3 `EPERM` au renommage d'un dossier ouvert, RW2-K-4 composant de 300 caractères sans `PosError` dans `sync-magasin-espace`) ; Q (QA-04 : faire choisir la réunion source par l'essai, produit déjà corrigé par M `cae13ed`, mettre à jour `ANOMALIES.md`). Pas de livraison à R (limite du portefeuille déjà consignée par R, lot R4) ni à N (L2 : produit conforme, scénario corrigé).
+- Déclencheurs créés à 06:55:17Z (K) et 06:55:18Z (Q), textes stockés sans perte, tirés une fois à 06:55:21Z et 06:55:22Z, tous deux `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+
 ### LIV-20261005-0310-K — Moment C MC65, étude R-48 version 3 présentée au propriétaire (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC65-K-etude-R48-v3.md`, **recevable sous réserves** (MC65-K-1 réserve, K-2 à K-6 mineurs). Étude ADR-K11 version 3 consolidée (`522259a`) intégrée comme proposition et présentée au propriétaire.
 - Intégration poussée : `902f5ef` (`npm run verify` de 03:00Z à 03:10Z sur `eeafce1` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; documentation seule).
