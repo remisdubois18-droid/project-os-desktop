@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T19:12Z — `check-overlaps --chantier N` après la poussée de `eab7d04` (MC76)
+- Lancé à 19:01:40Z, après la poussée de `eab7d04` (19:01:33Z) ; assemblage lu : `003bbab` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 19:11:53Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
+
 ### 2026-10-05T19:01Z — LIV-20261005-1840-N reçu (`003bbab` fusionnée ; MC76 levée ; MC76-UB-2)
 - Lu à 18:49Z (notification de 18:48Z). Détail : « Suites de la revue MC76 » en fin de fiche. Poussée tenant lieu d'accusé.
 
