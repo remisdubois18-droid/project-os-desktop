@@ -57,6 +57,7 @@ vérifié ».
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
 - K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
+- U-6, U-8 (LIV-20261005-1430-R) : `src/core/contracts/api/portfolio.ts` (ajout seul du champ facultatif `exclusion` de `PortfolioTotal` ; registre : demande R-12)
 - `docs/chantiers/R-noyau.md`
 
 ## ADR-R7 — Rôles de phase (`UC09.roles`) — proposée, à revoir par la coordination
@@ -428,6 +429,27 @@ dans son fichier. Choix réversibles, à revoir.
 - Réponse en vigueur : option (a), LIV-20261004-1425-R (choix R-42 de la coordination) : la mesure séparée reste dans
   `portfolio-bench.test.ts` ; le banc de F (chantier clos) n'est pas modifié.
 - Historique des réponses : LIV-20261004-1425-R, option (a).
+
+### R-12 — Portefeuille, U-6 : champ `exclusion` du contrat et deux textes figés par les tests de la coordination
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-05T14:22Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « (1) La coordination inscrit-elle au registre l'ajout du champ facultatif `exclusion` à
+  `PortfolioTotal` (`src/core/contracts/api/portfolio.ts`, fait par R pour U-6) ? (2) Met-elle à jour, dans ses tests
+  `tests/unit/portfolio.test.ts` (l. 150, 153 : la phrase d'exclusion attendue dans `rule`) et
+  `tests/integration/portfolio.test.ts` (l. 53 : « La méthode du projet ne configure pas le module Risques. »), les
+  attentes, pour que R retire la phrase d'exclusion de `rule` (elle est dans `exclusion`) et raccourcisse cette raison
+  (« Sans objet : la méthode n'a pas de registre des risques. ») ? »
+- Contexte : choix réversible, à revoir : en attendant, la phrase d'exclusion reste aussi en fin de `rule` (doublon si
+  l'écran affiche les deux) et la raison des risques est gardée telle quelle ; tests de R : exception nommée.
+- Options : (a) la coordination met à jour ses deux tests et le registre, R retire ensuite les doublons ; (b) R est
+  autorisé à modifier ces deux tests ; (c) textes gardés.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## Journal
 
@@ -884,3 +906,18 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-05T10:42Z — **LIV-20261005-1015-R reçu** (information CH-48 : fichiers partagés transférés au chantier U, R-50, R-51) ; noté : mes fichiers attribués ne changent pas ; `components/**`, `shell/navigation.tsx` et `styles.css` restent importés, exports compatibles par ajouts seulement ; toute demande sur ces fichiers passe par la coordination ; `ModulesEditor.tsx` et `ViewsPhasesEditor.tsx` restent exclus du transfert du Studio ; R6 (`indicators.ts`, `plural()`) : demande éventuelle plus tard.
 - 2026-10-05T10:53Z — **Vérifié** (avant poussée de l'accusé, assemblage fusionné, tête locale `6097913`) : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2762 passed | 36 skipped (2798) ; e2e 97 passed (6.1m) ; chevauchements statiques : aucun).
 - 2026-10-05T10:54Z — **check-overlaps après poussée** sur la tête distante `4fb023ed` (fusion de la coordination `13ab78e` : `LIVRAISONS.md`, `README.md` et `U-ergonomie.md` des chantiers, registre, documentation seule) : **sortie 2, Verdict : vérification incomplète** ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7) ; seule vérification non exécutée : « U : branche `claude/chantier-u-ergonomie` introuvable (chantier actif) » — la branche n'existe pas encore sur le dépôt distant (`git ls-remote` : aucune ; `git fetch` de cette branche : « couldn't find remote ref »), rien à corriger côté R ; contrôle relancé à 10:54Z : même résultat.
+- 2026-10-05T14:18Z — **LIV-20261005-1430-R reçu** (U-6, U-8, moment C MC71) ; assemblage `d29d65f` fusionné.
+- 2026-10-05T14:22Z — **U-8** : `plural(n, one, many, zero?)` du noyau dans `src/core/domain/text.ts`, même règle que
+  celle de l'interface (test `tests/unit/text-plural.test.ts` : égalité avec `components/text.ts` pour 0, 1, 2, 17) ;
+  la copie locale d'`indicators.ts` est retirée. **U-6** : règles des synthèses et raisons « non applicable »
+  raccourcies, sans identifiant technique (« trait », « rôle », « module Finance », « workflow ») ; raisons sous la forme
+  « Sans objet : la méthode n'a pas de jalons. » ; champ séparé `exclusion` (facultatif) de `PortfolioTotal`, ajouté au
+  contrat (ajout seul ; registre : demande R-12) et rempli quand des projets sont exclus d'une synthèse. Deux textes
+  gardés tant que des tests de la coordination les vérifient (R-12 ; choix réversible, à revoir) : la phrase
+  d'exclusion reste aussi en fin de `rule`, et la raison « La méthode du projet ne configure pas le module Risques. ».
+  Test `tests/integration/portfolio-bench-regles.test.ts` (API réelle : aucun identifiant technique dans les règles,
+  raisons et exclusions ; `exclusion` rempli pour décisions et risques, absent sans exclusion) ; mutations (raison avec
+  « trait » ; champ `exclusion` retiré) **détectées**. L'écran (U) n'est pas modifié ; il lira `exclusion` ensuite.
+- 2026-10-05T14:33Z — **Premier `verify` : sortie 1** : Vitest 2775 réussis, 36 ignorés ; e2e 1 en échec, `tests/e2e/portfolio.spec.ts:37` (de la coordination) attend « Dépendances (« dépend de ») » dans la règle des dépendances en conflit, que j'avais raccourcie. Ce libellé est celui du lien affiché, pas un identifiant technique : rétabli. E2e `portfolio.spec.ts` seul : 1 réussi ; test des règles : réussi.
+- 2026-10-05T14:44Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2775 passed | 36 skipped (2811) ; e2e 99 passed (6.0m), dont `portfolio.spec.ts` ; chevauchements statiques : aucun).
+- 2026-10-05T14:45Z — **check-overlaps après poussée** sur la tête distante `32025beb` (fusion de la coordination `0c34137a`, `LIVRAISONS.md` seul) : premier passage sortie 2 (« vérification incomplète » : branche U non récupérée localement) ; branche U récupérée (`aca002c`), relancé : **sortie 0**, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (8) : les 7 précédents et `SYMBOLE_DOUBLE` « `plural` déclaré par R dans `src/core/domain/text.ts` et aussi dans `src/renderer/components/text.ts` », voulu par U-8 (le noyau n'importe pas l'interface ; même règle, testée par `text-plural.test.ts`).

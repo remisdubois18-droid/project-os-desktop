@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a5b43a0`) |
+| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
 |---|---|
 | Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
@@ -46,10 +46,13 @@ l’espace apparaît dans le menu latéral. L’espace est détaillé au [chapit
 L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe** à partir d’un point de
 synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en bout).
 
+Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste affichée jusqu’à ce que
+vous la fermiez ; trois notifications au plus sont visibles à la fois, et **Tout fermer** les ferme ensemble.
+
 ## Créer un premier projet
 
 1. **Nouveau projet**.
-2. Choisissez une méthode. Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
+2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
    - **Méthode simple** : actions, décisions, réunions, sans phase imposée ;
    - **Méthode par phases** : phases Cadrage → Réalisation → Clôture, livrables et jalons ;
    - **Méthode vierge** : aucune phase imposée, à compléter.
@@ -59,8 +62,12 @@ synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prou
 ![Choix de la méthode](images/02-choix-methode.webp)
 
 3. **Continuer**, puis **Nom du projet** : le nom seul suffit.
-4. Facultatif : **Paramètres avancés** (code du projet, objectif, version de la méthode…).
+4. Facultatif : **Description** et les champs de la fiche du projet prévus par la méthode (par exemple objectif,
+   responsable, dates), affichés directement ; **Paramètres avancés** ne garde que le **Code du projet** et la
+   **Version de la méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
    exemple « Méthode simple · v1.3.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+   Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
+   une réunion, compléter la fiche du projet.
 
 La suite : [projets, actions et vues](04-projets-vues.md).
