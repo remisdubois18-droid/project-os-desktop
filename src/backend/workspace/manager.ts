@@ -10,6 +10,7 @@ import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
+import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { isNetworkDirectory } from './network';
 import {
@@ -103,6 +104,14 @@ export class WorkspaceManager {
 
   create(directoryInput: string, name: string, actor: Actor): WorkspaceSession {
     const directory = resolve(directoryInput);
+    try {
+      return this.createIn(directory, name, actor);
+    } catch (e) {
+      throw explainWorkspaceFsFailure(e, directory, 'créé');
+    }
+  }
+
+  private createIn(directory: string, name: string, actor: Actor): WorkspaceSession {
     const paths = workspacePaths(directory);
     let createdDir = false;
     if (existsSync(directory)) {
@@ -159,11 +168,17 @@ export class WorkspaceManager {
   async open(directoryInput: string, actor: Actor, opts: OpenOptions = {}): Promise<WorkspaceSession> {
     const directory = resolve(directoryInput);
     const paths = workspacePaths(directory);
-    const manifest = readManifest(directory);
-    const lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
-      user: actor.name,
-      ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
-    });
+    let manifest: ReturnType<typeof readManifest>;
+    let lock: WorkspaceLock;
+    try {
+      manifest = readManifest(directory);
+      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
+        user: actor.name,
+        ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
+      });
+    } catch (e) {
+      throw explainWorkspaceFsFailure(e, directory, 'ouvert');
+    }
     let db: Db | null = null;
     try {
       try {
