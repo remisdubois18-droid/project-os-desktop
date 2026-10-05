@@ -255,7 +255,9 @@ export class WorkspaceManager {
     } catch (e) {
       db?.close();
       lock.release();
-      throw e;
+      // Base lisible mais première écriture refusée par le système (journal SQLite au-delà de la borne d'un chemin
+      // Windows, recette du 2026-10-05 sur eef4ffcf, W2 à 238 caractères) : expliqué, jamais une erreur interne.
+      throw explainWorkspaceFsFailure(e, directory, 'ouvert');
     }
   }
 }
