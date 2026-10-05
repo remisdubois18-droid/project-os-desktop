@@ -1332,6 +1332,17 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-0830-K, -Q — Moment C MC66 (journal réduit, R-42)
+- Revues : `revues/2026-10-05-moment-C-MC66-{K,K-windows,Q,COORD}.md`, aucun bloquant :
+  - K (`9e9fa8d`) : levée sous réserves (MC66-K-1, borne des composants selon le système, avant le premier consommateur de `ctx.files`), et levée sous réserve de la recette Windows pour les branches win32 ;
+  - Q (`73095d4`, QA-04 close) : levée ;
+  - branche de la coordination `coord-ec59` (EC-59, EC-60) : levée sous réserves, MC66-CO-1 corrigée par `296e627` avant l'intégration.
+- Intégration poussée : `6730ecd` (`npm run verify` de 08:10Z à 08:20Z sur `6dc8f4a`, sans relecteur en parallèle : 2760 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `6730ecd` n'ajoute que la documentation).
+- Déclencheurs créés à 08:22:26Z (K) et 08:22:27Z (Q), textes stockés sans perte, tirés une fois à 08:22:30Z et 08:22:31Z, tous deux `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimés. Aucun incident.
+- Demandes portées :
+  - K : MC66-K-1 (borne en unités UTF-16 sous win32, octets UTF-8 ailleurs, essai qui l'épingle) ; fiche (K-2 à K-4) ; `bigint: true` (KW-2) ; commentaire du point final (KW-1) ; diagnostic de `trySwap` (KW-6, K-7).
+  - Q : aucune relance, MC66-Q-1 facultatif.
+
 ### LIV-20261005-0700-K, -Q — Recette Windows du propriétaire du 2026-10-05 (journal réduit, R-42)
 - Origine : rapport de l'agent de recette sur le poste du propriétaire (Windows 10 Famille, `755e5bf3`, 0.8.0), publié sur `claude/recette-windows` (`733be7a`, `0fc58b7`) et remis aussi en archive (contenu identique). Tri : `docs/qualite/recette-windows-2026-10-05-suites.md` (`913cf9b`, `af2f968`). Rien n'a été rejoué sous Windows par la coordination.
 - Assemblage poussé : `af2f968` (`npm run verify` de 06:43Z à 06:53Z sur `913cf9b` : 2750 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0 ; `af2f968` n'ajoute que la documentation). Scripts de nuit corrigés par la coordination (masquage du rapport publié, identité neutre).
