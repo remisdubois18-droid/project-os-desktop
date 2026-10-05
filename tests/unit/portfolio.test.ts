@@ -147,10 +147,10 @@ describe('indicateurs par projet', () => {
     const get = (k: string) => totals.find((t) => t.key === k)!;
     expect(get('projects').value).toBe('2');
     expect(get('progress').value).toBe('50 %');
-    expect(get('risks').rule).toContain('1 projet est exclu');
+    expect(get('risks').exclusion).toBe('1 projet est exclu (indicateur non applicable à sa méthode).');
     expect(get('budget:€').value).toContain('prévu 500 €');
     expect(get('budget:€').projectIds).toEqual([a.id]);
-    expect(get('pendingDecisions').rule).toContain('non applicable');
+    expect(get('pendingDecisions').exclusion).toContain('non applicable');
   });
 });
 
