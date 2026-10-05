@@ -12,9 +12,10 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { DashboardCard, formatDateTime } from '../../components/ui';
-import { cockpitCards } from '../registry';
+import { cockpitCards, projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { plural } from '../../components/text';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -36,7 +37,7 @@ function EntryList({ entries, ctx, empty, dateLabel, max = 6 }: { entries: Cockp
       {entries.slice(0, max).map((e) => (
         <EntryLine key={e.id} e={e} ctx={ctx} {...(dateLabel ? { dateLabel } : {})} />
       ))}
-      {entries.length > max && <li className="small muted">… et {entries.length - max} autre(s)</li>}
+      {entries.length > max && <li className="small muted">… et {plural(entries.length - max, 'autre', 'autres')}</li>}
     </ul>
   );
 }
@@ -54,12 +55,54 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
   return (
     <DashboardCard title={card.label ?? view.label} count={list.total} testId={`vue-${index + 1}-${view.key}`}>
       <EntryList entries={list.entries} ctx={ctx} empty="Aucun élément concerné." max={limit} />
-      {list.total > list.entries.length && <p className="small muted">… et {list.total - list.entries.length} autre(s)</p>}
+      {list.total > list.entries.length && <p className="small muted">… et {plural(list.total - list.entries.length, 'autre', 'autres')}</p>}
       <button type="button" className="link-button small" onClick={() => ctx.showView(view.key)}>
         Ouvrir la vue « {view.label} »
       </button>
     </DashboardCard>
   );
+}
+
+/**
+ * R11 (chantier U, constat 18 de l'audit) : projet actif sans aucun élément. Dit par quoi commencer, avec les types de
+ * la méthode du projet (aucun libellé inventé) ; disparaît dès le premier élément.
+ */
+function GettingStarted({ ctx }: { ctx: ProjectContext }) {
+  const def = ctx.method.definition;
+  const action = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes.find((t) => !t.traits.includes('meeting'));
+  const meeting = def.objectTypes.find((t) => t.traits.includes('meeting'));
+  const meetingsTab = cockpitTabAvailable(ctx, 'meetings');
+  if (ctx.items.length > 0 || ctx.project.status !== 'active') return null;
+  return (
+    <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
+      <h2 id="cockpit-start-h">Commencez par</h2>
+      <ul>
+        {action && (
+          <li>
+            <button type="button" className="link-button" onClick={() => ctx.createItem(action.key)}>
+              ajouter un élément « {action.label} »
+            </button>
+          </li>
+        )}
+        {meeting && (
+          <li>
+            <button type="button" className="link-button" onClick={() => (meetingsTab ? ctx.showTab('meetings') : ctx.createItem(meeting.key))}>
+              planifier une réunion
+            </button>
+          </li>
+        )}
+        <li>
+          <button type="button" className="link-button" onClick={() => ctx.showTab('sheet')}>
+            compléter la fiche du projet
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function cockpitTabAvailable(ctx: ProjectContext, key: string): boolean {
+  return projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
 }
 
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
@@ -90,8 +133,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
                   <div className="cockpit-progress-head">
                     <strong>{p.label}</strong>
                     <span className="small muted">
-                      {p.done} terminé(s) sur {p.total - p.cancelled}
-                      {p.cancelled > 0 ? ` · ${p.cancelled} annulé(s)` : ''}
+                      {p.done} {p.done > 1 ? 'terminés' : 'terminé'} sur {p.total - p.cancelled}
+                      {p.cancelled > 0 ? ` · ${plural(p.cancelled, 'annulé', 'annulés')}` : ''}
                     </span>
                   </div>
                   <div className="progress" role="progressbar" aria-label={`Avancement : ${p.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
@@ -143,7 +186,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
               ) : (
                 <span className="muted"> — date non planifiée</span>
               )}
-              {' '}: {phases.data.checks.filter((c) => c.ok).length} prérequis rempli(s) sur {phases.data.checks.length}.
+              {' '}: {plural(phases.data.checks.filter((c) => c.ok).length, 'prérequis rempli', 'prérequis remplis')} sur {phases.data.checks.length}.
             </p>
           ) : (
             <p className="muted small">Toutes les phases sont passées : le projet peut être clôturé.</p>
@@ -250,6 +293,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
     };
     return (
       <div className="cockpit cockpit-composed" data-dashboard="composed">
+        <GettingStarted ctx={ctx} />
         <div className="cockpit-grid">
           {composed.cards.map((card, i) => (
             <Fragment key={`${i}-${card.kind}`}>{renderCard(card, i)}</Fragment>
@@ -261,6 +305,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="cockpit">
+      <GettingStarted ctx={ctx} />
       {builtin.avancement()}
 
       <div className="cockpit-grid">

@@ -14,6 +14,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from './AlertList';
 import { useRunner } from './common';
+import { plural } from '../../components/text';
 
 function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectContext; onClose: () => void }) {
   const p = mp.proposal;
@@ -161,13 +162,13 @@ function PendingCard({ mp, detail, ctx }: { mp: MeetingProposal; detail: Meeting
       {confirming && (
         <div className="comment-box" role="group" aria-label="Confirmation de l’acceptation">
           <p className="small">
-            {mp.alerts.length} alerte(s) signalée(s) ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
+            {plural(mp.alerts.length, 'alerte signalée', 'alertes signalées')} ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
           </p>
           <Button
             size="sm"
             variant="primary"
             disabled={busy}
-            onClick={() => void run(() => call('meetings.acceptProposal', { id: p.id, note: `Acceptée après vérification de ${mp.alerts.length} alerte(s)` }), (r) => `Proposition acceptée : ${r.item.ref}`)}
+            onClick={() => void run(() => call('meetings.acceptProposal', { id: p.id, note: `Acceptée après vérification de ${plural(mp.alerts.length, 'alerte', 'alertes')}` }), (r) => `Proposition acceptée : ${r.item.ref}`)}
           >
             J’ai vérifié : accepter
           </Button>

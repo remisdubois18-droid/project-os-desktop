@@ -1,7 +1,8 @@
 /** Réunion sélectionnée : en-tête et étapes (préparation, tenue, propositions, compte rendu). */
 import { Fragment, useState } from 'react';
+import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, Tabs } from '../../components/ui';
@@ -16,6 +17,46 @@ import { SessionPanel } from './SessionPanel';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 
+/**
+ * R3 (chantier U, constat 12 de l'audit) : compte rendu publié mais réunion encore à venir ou en cours. Propose le
+ * passage à un état « terminé » du workflow de la réunion par la transition ordinaire (`items.transition`, mêmes
+ * conditions et même historique que depuis la fiche) ; un commentaire exigé, un refus ou plusieurs états « terminé »
+ * renvoient à « Fiche et statut ». Rien n'est fait sans le clic de la personne.
+ */
+function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectContext }) {
+  const workflow = findWorkflow(ctx.method.definition, m.typeKey);
+  const options = useQuery(() => (workflow ? call('items.availableTransitions', { id: m.id }) : Promise.resolve([])), [m.id, m.rev]);
+  const { run, error, busy } = useRunner();
+  if (!workflow) return null;
+  const toDone = (options.data ?? []).filter((o) => findState(workflow, o.to)?.category === 'done');
+  if (toDone.length === 0) return null;
+  const direct = toDone.length === 1 && toDone[0]!.allowed && !toDone[0]!.commentRequired ? toDone[0]! : null;
+  const target = findState(workflow, toDone[0]!.to)?.label ?? toDone[0]!.label;
+  return (
+    <div className="banner meetings-banner-info" role="status" data-testid="mark-held">
+      <strong>Le compte rendu est publié.</strong> La réunion est encore « {findState(workflow, m.state)?.label ?? m.state} ».{' '}
+      {direct ? (
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          onClick={() => void run(() => call('items.transition', { id: m.id, rev: m.rev, to: direct.to }), `${m.ref} : ${target}`)}
+        >
+          Marquer la réunion comme tenue
+        </Button>
+      ) : (
+        <>
+          {toDone.length === 1 && !toDone[0]!.allowed && toDone[0]!.reasons.length > 0 && <span className="small">{toDone[0]!.reasons.join(' ')} </span>}
+          <Button size="sm" onClick={() => ctx.openItem(m.id)}>
+            Changer le statut dans « Fiche et statut »
+          </Button>
+        </>
+      )}
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
 export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: ProjectContext }) {
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], concernsProject(ctx.project.id));
   const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
@@ -29,6 +70,7 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
   const types = config.data?.config.meetingTypes ?? [d.meetingType];
   const panels = meetingPanels();
+  const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
 
   return (
     <article className="meetings-meeting" data-meeting-ref={m.ref}>
@@ -77,6 +119,7 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
           ))}
         </section>
       )}
+      {suggestHeld && step !== 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       {d.category === 'done' && (
         <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
           <strong>Réunion tenue.</strong> L’ordre du jour est figé. Participants, notes, pièces jointes, propositions et compte rendu restent
@@ -106,6 +149,8 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
         {step === 'session' && <SessionPanel detail={d} ctx={ctx} />}
         {step === 'review' && <ReviewPanel detail={d} ctx={ctx} />}
         {step === 'minutes' && <MinutesPanel detail={d} />}
+        {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
+        {suggestHeld && step === 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       </div>
     </article>
   );

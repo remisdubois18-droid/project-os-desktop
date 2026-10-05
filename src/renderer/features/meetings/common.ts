@@ -5,12 +5,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/me
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
-export const ATTENDANCE_LABELS = {
-  unknown: 'Non renseignée',
-  present: 'Présent',
-  excused: 'Excusé',
-  absent: 'Absent',
-} as const;
+export { ATTENDANCE_LABELS } from '../../components/attendance';
 
 export { ALERT_LABELS } from '../../../core/meetings/similarity';
 

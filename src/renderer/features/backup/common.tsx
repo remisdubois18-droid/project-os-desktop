@@ -5,6 +5,7 @@ import type { BackupSummary } from '../../../core/backup/format';
 import { formatBytesFr } from '../../../core/backup/errors';
 import { call } from '../../api/client';
 import { Button, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 
@@ -18,8 +19,6 @@ export function defaultBackupName(workspaceName: string, ext = 'posbackup', labe
   const safe = workspaceName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Espace';
   return `${safe} - ${label} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}h${pad(d.getMinutes())}.${ext}`;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 export function SummaryLine({ summary }: { summary: BackupSummary }) {
   return (

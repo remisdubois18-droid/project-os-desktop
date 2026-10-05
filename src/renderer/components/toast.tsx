@@ -1,7 +1,12 @@
-/** Notifications éphémères (succès, erreurs) annoncées aux technologies d'assistance. */
+/**
+ * Notifications (succès, informations, erreurs) annoncées aux technologies d'assistance.
+ * R9 (chantier U, constat 14 de l'audit) : une erreur reste affichée jusqu'à ce qu'on la ferme (jamais masquée,
+ * R-51) ; succès et informations disparaissent seuls et trois au plus restent à l'écran (les plus anciens partent
+ * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
+ */
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
-interface Toast {
+export interface Toast {
   id: number;
   tone: 'success' | 'error' | 'info';
   title: string;
@@ -16,13 +21,24 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 let counter = 0;
+/** Succès et informations affichés en même temps, au plus. */
+export const MAX_TRANSIENT_TOASTS = 3;
+const TRANSIENT_DELAY_MS = 3500;
+
+/** Ajoute une notification et applique la limite des notifications passagères (les erreurs ne sont jamais retirées). */
+export function addToast(all: Toast[], next: Toast): Toast[] {
+  const list = [...all, next];
+  const transient = list.filter((t) => t.tone !== 'error');
+  const drop = new Set(transient.slice(0, Math.max(0, transient.length - MAX_TRANSIENT_TOASTS)).map((t) => t.id));
+  return drop.size === 0 ? list : list.filter((t) => !drop.has(t.id));
+}
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const push = useCallback((t: Omit<Toast, 'id'>) => {
     const id = ++counter;
-    setToasts((all) => [...all, { ...t, id }]);
-    setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), t.tone === 'error' ? 8000 : 3500);
+    setToasts((all) => addToast(all, { ...t, id }));
+    if (t.tone !== 'error') setTimeout(() => setToasts((all) => all.filter((x) => x.id !== id)), TRANSIENT_DELAY_MS);
   }, []);
   const api: ToastApi = {
     success: (title) => push({ tone: 'success', title }),
@@ -33,6 +49,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div className="toasts" aria-live="polite">
+        {toasts.length > 1 && (
+          <button type="button" className="toasts-clear" onClick={() => setToasts([])}>
+            Tout fermer
+          </button>
+        )}
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
             <strong>{t.title}</strong>

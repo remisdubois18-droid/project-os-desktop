@@ -9,6 +9,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
+import { MenuButton } from '../../components/Menu';
+import { plural } from '../../components/text';
 import { projectTabs } from '../registry';
 import type { ProjectContext, ProjectTabGroup } from '../types';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
@@ -25,6 +27,9 @@ import { ListView } from './views/ListView';
 import { TimelineView } from './views/TimelineView';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+
+/** Onglets de l'écran du projet, hors modules, accessibles par `ProjectContext.showTab`. */
+const SCREEN_TABS: ReadonlySet<string> = new Set(['sheet', 'history']);
 
 function renderView(view: ViewDef, ctx: ProjectContext) {
   switch (view.kind) {
@@ -62,7 +67,6 @@ export function ProjectPage({
   const proposals = useQuery(() => call('proposals.list', { projectId }), [projectId], concerns);
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
-  const [createMenu, setCreateMenu] = useState(false);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
 
@@ -76,7 +80,8 @@ export function ProjectPage({
             moduleData: detail.data.moduleData,
             openItem: (id) => setEditor({ mode: 'edit', itemId: id }),
             createItem: (typeKey, preset) => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }),
-            showTab: (tabKey) => setTab(`tab:${tabKey}`),
+            // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
+            showTab: (tabKey) => setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`),
             showView: (viewKey) => setTab(`view:${viewKey}`),
           }
         : null,
@@ -143,7 +148,7 @@ export function ProjectPage({
               {ctx.method.name} · v{project.methodVersion}
             </Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small">{ctx.items.length} élément(s)</span>
+            <span className="muted small">{plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           </div>
         </div>
         {project.status === 'active' && primaryType && (
@@ -152,29 +157,11 @@ export function ProjectPage({
               + {primaryType.label}
             </Button>
             {creatable.length > 1 && (
-              <div className="menu-anchor">
-                <Button aria-haspopup="menu" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)} aria-label="Créer un autre type d’élément">
-                  ▾
-                </Button>
-                {createMenu && (
-                  <ul className="menu" role="menu">
-                    {creatable.map((t) => (
-                      <li key={t.key} role="none">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setCreateMenu(false);
-                            ctx.createItem(t.key);
-                          }}
-                        >
-                          {t.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <MenuButton
+                label="Autre… ▾"
+                ariaLabel="Créer un autre type d’élément"
+                entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => ctx.createItem(t.key) }))}
+              />
             )}
           </div>
         )}

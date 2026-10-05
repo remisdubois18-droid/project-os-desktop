@@ -4,7 +4,7 @@
 - **UC** : transversal (ergonomie de tous les écrans ; aucune fonction métier nouvelle)
 - **Écrans prioritaires** (R-50 Q8) : réunions, portefeuille, documents (avec L), méthodes (Studio) ; décisions R-50,
   R-51 (et R-26, R-31, R-16 pour ce qui ne doit jamais être masqué)
-- **État** : prévu (moment A du 2026-10-05)
+- **État** : actif, lancé le 2026-10-05 à 10:43Z (LIV-20261005-LANCE-U) ; moment A du 2026-10-05
 - **Dépend de** (lecture seule) :
   - contrats d'interface de la coordination : `src/renderer/features/types.ts`, `src/renderer/features/registry.ts`,
     `src/renderer/App.tsx` ;
@@ -440,6 +440,51 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Lus : `CLAUDE.md`, `docs/chantiers/README.md`, cette fiche, `docs/coordination/README.md`, l'audit, REP R-50 (choix)
   et R-51, revue du moment A et sa vérification de levée, carte d'entrée, ADR-K11 v4 §G de K.
 - Reste à faire : U0 (ADR-U1, ton, glossaire, demandes), puis U1.
+
+### 2026-10-05T11:20Z — U0 poussé (`abcb05f`)
+
+- Fait : étude **ADR-U1** (`docs/ergonomie/ADR-U1.md`, proposée, non appliquée) ; guide du ton (`TON.md`) ; glossaire
+  (`GLOSSAIRE.md`) ; demandes **U-1 à U-10** (relecture de l'ADR et précisions d'accès `ui.*` à K ; clés réservées et
+  encarts de « Mon travail » ; harnais e2e ; R5 ; R7 ; R6 ; R4 ; `plural()` ; Aide ; lecture « tous projets »).
+- Vérifié : `npm run check` vert (255 fichiers d'essais, 2762 essais réussis, 36 ignorés ; contrôle des chevauchements :
+  aucun) ; e2e non lancés pour cette étape documentaire seule.
+- Choix réversibles (R-42) écrits dans l'ADR-U1 : préférences dans l'espace par compte (clé `local` en espace
+  individuel), une ligne par portée, dernière écriture gagne pour les préférences personnelles, modèles fournis dans le
+  code, surcouche des tableaux de bord par clé de méthode.
+- Aucune méthode `ui.*`, aucune migration, aucune déclaration de capture : attente de la relecture (U-1).
+
+### 2026-10-05T12:00Z — U1 gains rapides (R1 à R4, R6, R8 à R12)
+
+- Fait (fichiers de U seulement) :
+  - R1 : `components/overdue.tsx` (règle du noyau `computeCockpit`, aucune seconde règle) ; pastille « En retard » dans
+    `ListView`, `KanbanView`, `TimelineView`, mot « en retard » dans `CalendarView` ; carte du projet
+    (`ProjectsPage.tsx`) par `portfolio.overview` ;
+  - R2 : `ItemEditor.tsx` : un bouton de statut avec saisie non enregistrée enregistre, relit les conditions, puis
+    change le statut sans fermer la fiche ; libellé « Enregistrer la décision » inchangé ;
+  - R3 : `MeetingView.tsx` : « Marquer la réunion comme tenue » après publication (transition ordinaire) ;
+    `ItemEditor.tsx` : participants de la tenue affichés dans la fiche, champ « Participants » non écrit ; libellés de
+    présence déplacés dans `components/attendance.ts` (source unique, réexportée par `meetings/common.ts`) ;
+  - R4 : `NewProjectWizard.tsx` : méthode simple présélectionnée (constante locale en attendant U-7), champs de la fiche
+    hors des paramètres avancés ;
+  - R6 : `IndicatorsPanel.tsx` : tableau d'abord, règles repliées ;
+  - R8 : `components/Menu.tsx`, utilisé par `ProjectPage.tsx` ;
+  - R9 : `components/toast.tsx` : erreurs conservées, trois notifications passagères au plus, « Tout fermer »
+    (interface `useToast` inchangée) ;
+  - R10 : `components/text.ts` (`plural()` unique ; copie de `backup/common.tsx` retirée) ; pluriels accordés dans les
+    fichiers de U ; « Méthode : … , version … » ; texte ≥ 12 px dans `styles.css` ; focus clair sur la barre ;
+  - R11 : `CockpitView.tsx` « Commencez par » ; `ProjectPage.tsx` : `showTab('sheet' | 'history')` accepté ;
+  - R12 : `WorkspaceLayout.tsx` : un clic sur la rubrique ouverte la ramène à son départ.
+- Essais : `tests/unit-web/ux-gains-rapides.test.ts`, `tests/unit/ui-plural-unique.test.ts`,
+  `tests/e2e/ux-gains-rapides.spec.ts` (nouveaux) ; attentes de pluriels mises à jour dans `cockpit.spec.ts` et
+  `portfolio.spec.ts` (fichiers de U).
+- Captures avant et après : `docs/ergonomie/2026-10-05-u1/` (Linux ; non vérifié sous Windows).
+- Proposition de charte neutre (U2, document) : `docs/ergonomie/CHARTE.md`, à présenter au propriétaire par la
+  coordination.
+- Vérifié : `npm run verify` vert (typage, frontières, chevauchements : aucun ; 257 fichiers d'essais, 2769 essais
+  réussis, 36 ignorés ; e2e : 98 réussis en 8,0 min). Un premier passage avait échoué sur `lint:boundaries` (import
+  `projects` → `meetings`), corrigé par `components/attendance.ts`.
+- Reste à faire : U5 (rubrique « Réunions » transversale, préparée), U2 (jetons après validation de la charte), U3
+  après la relecture de l'ADR-U1 (U-1), U4, U6, T.
 
 ## Compte rendu
 

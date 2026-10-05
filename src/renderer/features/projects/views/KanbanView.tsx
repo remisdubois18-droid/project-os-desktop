@@ -13,6 +13,7 @@ import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
+import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { dateOf, refNumber, roleOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
@@ -34,6 +35,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   if (!workflow) return <p className="muted">Cette vue nécessite un workflow.</p>;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
+  // Retard : règle du noyau (R1).
+  const late = overdueIds(def, ctx.items);
 
   const move = async (item: Item, to: string, withComment?: string) => {
     if (item.state === to) return;
@@ -124,7 +127,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 return (
                   <li
                     key={i.id}
-                    className={`kanban-card ${dragging === i.id ? 'dragging' : ''}`}
+                    className={`kanban-card ${dragging === i.id ? 'dragging' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
                     draggable
                     data-item-ref={i.ref}
                     onDragStart={(e) => {
@@ -141,6 +144,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                     <div className="kanban-card-meta small muted">
                       {assignee ? <span>{String(assignee)}</span> : null}
                       {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
+                      {late.has(i.id) ? <OverdueTag compact /> : null}
                       {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
                       {computedDefs.map((c) => (
                         <ModuleCellView key={c.key} cell={computed.data?.[c.key]?.[i.id]} column={c.key} />
