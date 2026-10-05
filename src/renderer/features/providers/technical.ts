@@ -6,12 +6,17 @@
  */
 
 const DECISION_REF = /\s*\(((?:[A-Z]{1,3}\d?-\d+(?:\s*[,;]\s*)?)+)\)/g;
+/** Référence placée en fin d'une parenthèse ordinaire : « (avec les comptes, R-21) » → « (avec les comptes) ». */
+const TRAILING_REF = /\s*[,;]\s*([A-Z]{1,3}\d?-\d+)(?=\))/g;
 
 /** Texte visible sans les références de décision entre parenthèses, et ces références, dans l'ordre, sans doublon. */
 export function splitTechnical(text: string): { visible: string; refs: string[] } {
   const refs: string[] = [];
   const visible = text.replace(DECISION_REF, (_m, inner: string) => {
     for (const r of inner.split(/\s*[,;]\s*/)) if (r && !refs.includes(r)) refs.push(r);
+    return '';
+  }).replace(TRAILING_REF, (_m, r: string) => {
+    if (!refs.includes(r)) refs.push(r);
     return '';
   });
   // Seul l'espace qui précède la référence est retiré : la typographie du reste (espace avant « ; ») est gardée.
