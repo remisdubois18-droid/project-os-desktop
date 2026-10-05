@@ -12,13 +12,20 @@ const TRAILING_REF = /\s*[,;]\s*([A-Z]{1,3}\d?-\d+)(?=\))/g;
 /** Texte visible sans les références de décision entre parenthèses, et ces références, dans l'ordre, sans doublon. */
 export function splitTechnical(text: string): { visible: string; refs: string[] } {
   const refs: string[] = [];
-  const visible = text.replace(DECISION_REF, (_m, inner: string) => {
+  let visible = text.replace(DECISION_REF, (_m, inner: string) => {
     for (const r of inner.split(/\s*[,;]\s*/)) if (r && !refs.includes(r)) refs.push(r);
     return '';
-  }).replace(TRAILING_REF, (_m, r: string) => {
-    if (!refs.includes(r)) refs.push(r);
-    return '';
   });
+  // Répété jusqu'à stabilité : « (avec les comptes, R-21, R-22) » perd ses deux références (MC74-M-2).
+  const trailing: string[] = [];
+  for (let prev = ''; prev !== visible; ) {
+    prev = visible;
+    visible = visible.replace(TRAILING_REF, (_m, r: string) => {
+      trailing.unshift(r);
+      return '';
+    });
+  }
+  for (const r of trailing) if (!refs.includes(r)) refs.push(r);
   // Seul l'espace qui précède la référence est retiré : la typographie du reste (espace avant « ; ») est gardée.
   return { visible: visible.trim(), refs };
 }

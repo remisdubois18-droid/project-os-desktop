@@ -24,6 +24,7 @@ describe('textes d’écran des fournisseurs', () => {
 
   it('retire une référence placée en fin de parenthèse ordinaire (MC73-M-1)', () => {
     expect(splitTechnical('personnes, ressources (avec les comptes, R-21)')).toEqual({ visible: 'personnes, ressources (avec les comptes)', refs: ['R-21'] });
+    expect(splitTechnical('personnes (avec les comptes, R-21, R-22)')).toEqual({ visible: 'personnes (avec les comptes)', refs: ['R-21', 'R-22'] });
   });
 
   it('aucun texte des catalogues ne montre une référence de décision à l’écran', () => {
