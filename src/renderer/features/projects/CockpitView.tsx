@@ -16,6 +16,7 @@ import { cockpitCards, projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
+import { callIfAllowed } from '../../components/permissions';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -109,11 +110,12 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
-  const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
-  const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
+  // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  const pending = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id], concerns);
+  const recent = useQuery(() => callIfAllowed('history.list', { projectId: ctx.project.id, limit: 8 }, ctx.project.id), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const hasPhases = ctx.method.definition.phases.length > 0;
-  const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
+  const phases = useQuery(() => (hasPhases ? callIfAllowed('phases.overview', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;

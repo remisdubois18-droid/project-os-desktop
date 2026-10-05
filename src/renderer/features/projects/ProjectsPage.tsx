@@ -52,6 +52,11 @@ export function ProjectsPage() {
         ))}
       </div>
       <ErrorBanner error={projects.error} />
+      {overview.error && (
+        <p className="muted small" role="status" data-testid="overdue-unavailable">
+          Les retards par projet n’ont pas pu être lus : {overview.error.message}
+        </p>
+      )}
       {projects.loading && !projects.data && <Spinner />}
       {projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
       {projects.data && projects.data.length === 0 && filter === 'active' && (
@@ -84,7 +89,7 @@ export function ProjectsPage() {
                   {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
                 </span>
                 <span className="project-card-counts">
-                  {open} en cours ou à faire · {p.counts.done} terminé{p.counts.done > 1 ? 's' : ''}
+                  {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
                   {late > 0 && (
                     <>
                       {' · '}
