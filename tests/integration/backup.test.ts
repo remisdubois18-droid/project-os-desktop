@@ -3,7 +3,7 @@
  * Backend réel sur SQLite temporaire ; la « nouvelle installation » est une application avec un autre
  * dossier de réglages (autre profil local).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -221,6 +221,63 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     // Nom vide refusé par le contrat ; échec de copie : rien ne subsiste.
     await expect(app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c3'), copy: { name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(r, 'copies', 'c3'))).toBe(false);
+  });
+
+  it.skipIf(process.platform === 'win32')('restaure le magasin des contenus avec ses modes : dossier 700, contenus 400 (revue MC51-K-10)', async () => {
+    const r = root();
+    const app = makeApp(r, 'poste');
+    const source = join(r, 'espaces', 'source');
+    await app.call('workspace.create', { directory: source, name: 'Magasin' });
+    const store = join(source, 'files', '.contents');
+    mkdirSync(store, { recursive: true, mode: 0o700 });
+    const sha = 'b'.repeat(64);
+    writeFileSync(join(store, sha), 'contenu rangé', { mode: 0o400 });
+    writeFileSync(join(source, 'files', 'note.txt'), 'note');
+    const archive = join(r, 'sorties', 'magasin.posbackup');
+    mkdirSync(join(r, 'sorties'), { recursive: true });
+    await app.call('backup.create', { destination: archive });
+    await app.call('workspace.close', {});
+    const target = join(r, 'restauration', 'magasin');
+    await app.call('backup.restore', { path: archive, directory: target });
+    expect(statSync(join(target, 'files', '.contents')).mode & 0o777).toBe(0o700);
+    expect(statSync(join(target, 'files', '.contents', sha)).mode & 0o777).toBe(0o400);
+    expect(readFileSync(join(target, 'files', '.contents', sha), 'utf8')).toBe('contenu rangé');
+    // Les autres fichiers suivent l'umask du poste : jamais en lecture seule.
+    expect(statSync(join(target, 'files', 'note.txt')).mode & 0o200).toBe(0o200);
+  });
+
+  it.skipIf(process.platform === 'win32')('restaure `files/` en 0o755 sous un umask permissif, quel que soit l’ordre des entrées (revue MC52-CO-1)', async () => {
+    // `files/-tot.txt` et `files/.DS_Store` précèdent `files/.contents/…` dans l'archive (ordre des codes) : sans création
+    // préalable, `files/` naîtrait de la branche ordinaire, en 0o777 sous umask 000, et le magasin refuserait tout.
+    const previous = process.umask(0o000);
+    try {
+      const r = root();
+      const app = makeApp(r, 'poste');
+      const avec = join(r, 'espaces', 'avec');
+      await app.call('workspace.create', { directory: avec, name: 'Avec magasin' });
+      mkdirSync(join(avec, 'files', '.contents'), { recursive: true, mode: 0o700 });
+      writeFileSync(join(avec, 'files', '.contents', 'c'.repeat(64)), 'contenu rangé', { mode: 0o400 });
+      writeFileSync(join(avec, 'files', '-tot.txt'), 'avant le magasin');
+      writeFileSync(join(avec, 'files', '.DS_Store'), 'Finder');
+      mkdirSync(join(r, 'sorties'), { recursive: true });
+      await app.call('backup.create', { destination: join(r, 'sorties', 'avec.posbackup') });
+      await app.call('workspace.close', {});
+      const sans = join(r, 'espaces', 'sans');
+      await app.call('workspace.create', { directory: sans, name: 'Sans magasin' });
+      writeFileSync(join(sans, 'files', '-tot.txt'), 'aucun contenu rangé');
+      await app.call('backup.create', { destination: join(r, 'sorties', 'sans.posbackup') });
+      await app.call('workspace.close', {});
+      for (const name of ['avec', 'sans']) {
+        const target = join(r, 'restauration', name);
+        await app.call('backup.restore', { path: join(r, 'sorties', `${name}.posbackup`), directory: target });
+        expect(statSync(join(target, 'files')).mode & 0o777).toBe(0o755);
+        // Les fichiers ordinaires suivent toujours l'umask du poste.
+        expect(statSync(join(target, 'files', '-tot.txt')).mode & 0o777).toBe(0o666);
+      }
+      expect(statSync(join(r, 'restauration', 'avec', 'files', '.contents')).mode & 0o777).toBe(0o700);
+    } finally {
+      process.umask(previous);
+    }
   });
 
   it('restaure dans un dossier vide existant ; refuse un dossier non vide, un fichier ou l’espace ouvert', async () => {
