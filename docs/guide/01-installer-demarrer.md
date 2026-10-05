@@ -2,12 +2,13 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
+| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
 |---|---|
 | Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
+| Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
 
@@ -46,8 +47,9 @@ l’espace apparaît dans le menu latéral. L’espace est détaillé au [chapit
 L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe** à partir d’un point de
 synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en bout).
 
-Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste affichée jusqu’à ce que
-vous la fermiez ; trois notifications au plus sont visibles à la fois, et **Tout fermer** les ferme ensemble.
+Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
+vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
+disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout fermer** les ferme ensemble.
 
 ## Créer un premier projet
 

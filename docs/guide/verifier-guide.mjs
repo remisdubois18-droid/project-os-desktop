@@ -223,13 +223,14 @@ const citationsCode = [
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'onClick={() => void add(open.key)}> Ajouter à mes modèles', null, 'Ajouter à mes modèles'],
   // Lot U1 du chantier U (MC71) : libellés visibles décrits par le guide.
   ['01-installer-demarrer.md', 'src/renderer/features/projects/CockpitView.tsx', '<h2 id="cockpit-start-h">Commencez par</h2>', null, '**Commencez par**'],
-  ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'Tout fermer'],
+  ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={onClear}> Tout fermer', null, '**Tout fermer**'],
   ['01-installer-demarrer.md', 'src/renderer/features/projects/NewProjectWizard.tsx', '<FormField label="Description" htmlFor="np-desc"', null, '**Description**'],
   ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label="Autre… ▾"', null, '**Autre… ▾**'],
   ['04-projets-vues.md', 'src/renderer/features/projects/ItemEditor.tsx', 'Selon la version enregistrée :'],
-  ['04-projets-vues.md', 'src/renderer/components/overdue.tsx', 'En retard'],
+  ['04-projets-vues.md', 'src/renderer/components/overdue.tsx', 'data-overdue="true"> En retard', null, '**En retard**'],
   ['07-portefeuille.md', 'src/renderer/features/portfolio/IndicatorsPanel.tsx', '<summary>Comment est-ce calculé ?</summary>', null, 'Comment est-ce calculé ?'],
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Marquer la réunion comme tenue'],
+  ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Changer le statut dans « Fiche et statut »'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
