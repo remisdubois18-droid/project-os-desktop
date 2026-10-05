@@ -22,7 +22,7 @@ function usePacks() {
 function PackPicker({ id, value, onChange, filter }: { id: string; value: string; onChange: (v: string) => void; filter: (p: { counts: PackDetail['counts'] }) => boolean }) {
   const packs = usePacks();
   const list = (packs.data ?? []).filter(filter);
-  if (packs.data && list.length === 0) return <p className="muted small">Aucun pack d’éléments adapté dans la bibliothèque de l’espace (section « Packs d’éléments »).</p>;
+  if (packs.data && list.length === 0) return <p className="muted small">Aucun pack d’éléments adapté dans la bibliothèque de l’espace (rubrique « Packs d’éléments »).</p>;
   return (
     <div className="studio-label">
       <label htmlFor={id}>Pack d’éléments</label>
