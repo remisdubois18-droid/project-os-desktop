@@ -364,6 +364,18 @@ function workspaceOffError(workspace: string): PosError | null {
   }
 }
 
+/**
+ * Composants du chemin de l'espace bornés à 255 octets UTF-8 sur **tous** les systèmes (recette Windows RW2-K-4, même
+ * règle que les segments de `materialize`) : sous Linux, le système refuse au-delà (`ENAMETOOLONG`) ; sous Windows,
+ * NTFS compte 255 unités UTF-16 et un nom plus long n'est pas toujours refusé (une lecture rendait « absent »). Le refus
+ * est donc décidé ici, avant tout accès au disque, et rendu par `fsError` comme sous Linux (« nom ou chemin trop long
+ * pour le système »). Limite écrite : sous Windows, un nom non ASCII de 128 à 255 caractères, admis par NTFS, est refusé.
+ */
+function requireComponentLengths(path: string): void {
+  const parts = resolve(path).split(/[\\/]+/);
+  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 255)) throw Object.assign(new Error('Composant du chemin au-delà de 255 octets.'), { code: 'ENAMETOOLONG' });
+}
+
 function removeQuietly(path: string): void {
   try {
     rmSync(path, { force: true, recursive: true });
@@ -400,6 +412,7 @@ export class WorkspaceContentStore implements FilesPort {
    */
   cleanTemporaries(): number {
     try {
+      requireComponentLengths(this.root);
       // Marche d'abord (revue MC53-K-6 : une boucle de liens rend `VALIDATION`, comme les autres opérations).
       const walk = requireTrustedAncestry(this.root);
       if (workspaceMissing(walk)) return 0;
@@ -482,6 +495,7 @@ export class WorkspaceContentStore implements FilesPort {
     }
     let tmp: string | null = null;
     try {
+      requireComponentLengths(this.root);
       const st = fstatSync(src);
       if (!st.isFile()) throw new PosError('VALIDATION', `${shown(name)} n’est pas un fichier.`);
       if (limit !== null && st.size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (${st.size} octets, ${limit} au plus) : rien n’est copié.`);
@@ -542,6 +556,7 @@ export class WorkspaceContentStore implements FilesPort {
   private located(r: FileRef, purpose: Purpose): { path: string | null; workspace: PosError | null; walk: Walk | null } {
     const path = this.contentPath(r.sha256);
     try {
+      requireComponentLengths(this.root);
       const walk = requireTrustedAncestry(this.root, purpose);
       if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk), walk };
       // Sous Windows (marche éteinte), l'espace absent, ou un fichier à sa place, est dit tel (revues MC54-L-5, MC55-K-4).
