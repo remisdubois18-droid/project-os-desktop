@@ -431,7 +431,7 @@ dans son fichier. Choix réversibles, à revoir.
 - Historique des réponses : LIV-20261004-1425-R, option (a).
 
 ### R-12 — Portefeuille, U-6 : champ `exclusion` du contrat et deux textes figés par les tests de la coordination
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-05T14:22Z
@@ -448,6 +448,30 @@ dans son fichier. Choix réversibles, à revoir.
   autorisé à modifier ces deux tests ; (c) textes gardés.
 - Bloqué : rien.
 - Peut continuer : tout.
+- Réponse en vigueur : REP-20261005-1500-R (LIV-20261005-1530-R, choix réversible R-42) : (1) ajout de `exclusion?`
+  ratifié après coup, inscrit dans `CONTRACTS.md`, le contrat reste à la coordination (un prochain besoin de contrat
+  passe d'abord par une demande, MC72-R-2) ; (2) option (b), autorisation bornée à trois attentes, faite le
+  2026-10-05 (journal).
+- Historique des réponses : REP-20261005-1500-R.
+
+### R-13 — Guide du ton dans les écrans d'import : libellés figés par des tests de la coordination
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-05T15:17Z
+- Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
+- Question exacte : « Pour appliquer `docs/ergonomie/TON.md` et `GLOSSAIRE.md` à mes écrans d'import
+  (`features/imports/**` : « Type d'objet à importer » → « Type d'élément à importer » ; « créé(s) », « ligne(s) »,
+  « document(s) », « objet(s) » → `plural()`), la coordination met-elle à jour, ou m'autorise-t-elle à mettre à jour,
+  les attentes de ses tests qui citent ces libellés : `tests/e2e/imports.spec.ts` (l. 63, 107, 109, 141, 144, 154,
+  193, 194, 220, 221, 267, 268, 290) ? (Le résumé d'historique « Import de … : 4 créé(s) » vient du service d'import,
+  mon fichier aussi.) »
+- Contexte : choix réversible, à revoir : sans cette mise à jour, `npm run verify` échouerait ; libellés gardés. Mes
+  propres essais (`tests/e2e/imports-formats-extra.spec.ts`, l. 63-64) seront mis à jour dans la même poussée.
+- Options : (a) autorisation bornée à ces attentes, R fait tout dans une poussée ; (b) la coordination met ses tests à
+  jour après ma poussée ; (c) libellés gardés.
+- Bloqué : le ton des écrans d'import.
+- Peut continuer : tout le reste.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
@@ -921,3 +945,18 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-05T14:33Z — **Premier `verify` : sortie 1** : Vitest 2775 réussis, 36 ignorés ; e2e 1 en échec, `tests/e2e/portfolio.spec.ts:37` (de la coordination) attend « Dépendances (« dépend de ») » dans la règle des dépendances en conflit, que j'avais raccourcie. Ce libellé est celui du lien affiché, pas un identifiant technique : rétabli. E2e `portfolio.spec.ts` seul : 1 réussi ; test des règles : réussi.
 - 2026-10-05T14:44Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2775 passed | 36 skipped (2811) ; e2e 99 passed (6.0m), dont `portfolio.spec.ts` ; chevauchements statiques : aucun).
 - 2026-10-05T14:45Z — **check-overlaps après poussée** sur la tête distante `32025beb` (fusion de la coordination `0c34137a`, `LIVRAISONS.md` seul) : premier passage sortie 2 (« vérification incomplète » : branche U non récupérée localement) ; branche U récupérée (`aca002c`), relancé : **sortie 0**, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (8) : les 7 précédents et `SYMBOLE_DOUBLE` « `plural` déclaré par R dans `src/core/domain/text.ts` et aussi dans `src/renderer/components/text.ts` », voulu par U-8 (le noyau n'importe pas l'interface ; même règle, testée par `text-plural.test.ts`).
+- 2026-10-05T15:15Z — **LIV-20261005-1530-R reçu** (moment C MC72 : levée sous réserves ; R-12 répondue) ; assemblage `0a52027` fusionné.
+- 2026-10-05T15:17Z — **R-12 (b), MC72-R-1** : phrase d'exclusion retirée de `rule` (seulement dans `exclusion`) ;
+  raison des risques raccourcie (« Sans objet : la méthode n'a pas de registre des risques. »). Attentes modifiées
+  (autorisation bornée, aucune autre ligne touchée) : `tests/unit/portfolio.test.ts` l. 150 (`rule` contient « 1 projet
+  est exclu » → `exclusion` égal à « 1 projet est exclu (indicateur non applicable à sa méthode). ») et l. 153 (`rule`
+  contient « non applicable » → `exclusion` contient « non applicable ») ; `tests/integration/portfolio.test.ts` l. 53
+  (raison « La méthode du projet ne configure pas le module Risques. » → « Sans objet : la méthode n'a pas de registre
+  des risques. »). **MC72-R-3** : « La configuration du budget ou de la charge de la méthode est invalide. » ;
+  **R-4** : « Somme des budgets (lignes non annulées) des N projets en € » ; **R-8** : ligne vide en trop retirée ;
+  **R-7** : essai complété (exclusion du budget, aucune phrase d'exclusion dans les règles, raison des risques, raisons
+  d'avancement et de retards par une méthode dérivée sans éléments suivis) ; mutations M2 (`exclusion` du budget
+  retiré) et M3 (ancien texte des retards) **détectées**. **MC72-R-2** noté (prochain besoin de contrat : demande
+  d'abord). **Point 4 (ton, glossaire)** : textes de règles déjà conformes ; écrans d'import : demande R-13 (des tests
+  de la coordination figent les libellés).
+- 2026-10-05T15:27Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2782 passed | 36 skipped (2818) ; e2e 101 passed (6.2m) ; chevauchements statiques : aucun).

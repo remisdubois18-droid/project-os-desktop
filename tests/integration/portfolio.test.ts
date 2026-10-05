@@ -50,7 +50,7 @@ describe('indicateurs du portefeuille', () => {
     expect(inf.phase.applicable).toBe(false);
     expect(mes.phase).toMatchObject({ applicable: true, value: { key: 'cadrage', position: 1, count: 3 } });
     expect(mes.nextMilestone).toMatchObject({ applicable: true, value: { source: 'phase' } });
-    expect(vie.risks).toMatchObject({ applicable: false, reason: 'La méthode du projet ne configure pas le module Risques.' });
+    expect(vie.risks).toMatchObject({ applicable: false, reason: 'Sans objet : la méthode n’a pas de registre des risques.' });
     expect(vie.budget.applicable).toBe(false);
     expect(inf.risks).toMatchObject({ applicable: true, value: { open: 0 } });
     expect(inf.lastActivity?.summary).toBe('Création du projet');
