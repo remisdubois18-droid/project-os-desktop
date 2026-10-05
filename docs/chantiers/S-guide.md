@@ -658,3 +658,22 @@
   identiques à STATUS.md ; 31 citations retrouvées ; 16 extraits du produit retrouvés ; référence a5b43a0 ») ;
   `check-overlaps --chantier S` (12:39Z) : 0 bloquant, « vérification incomplète ». **Reste** : captures et textes après
   les lots de U ; citations d'enregistrement après les suites de M.
+- 2026-10-05T14:32Z (heure du commit) : **LIV-20261005-1430-S**, reçu à 14:18Z — accusé : lot U1 du chantier U intégré dans `d29d65f`
+  (revue MC71), fusionné ; aucun état UC changé. **Fait** (d'après `docs/ergonomie/2026-10-05-u1/README.md` et le code) :
+  chap. 1 — « Méthode simple » présélectionnée, **Description** et champs de la fiche visibles, **Paramètres avancés**
+  réduits au **Code du projet** et à la **Version de la méthode** (MC69-S-2), **Commencez par** sur un projet vide,
+  notifications (erreurs gardées, trois au plus, **Tout fermer**) ; chap. 4 — bouton **Autre… ▾**, pastille **En retard**
+  (liste, Kanban, planning) et mot « En retard » (calendrier), boutons de statut pendant une saisie non enregistrée
+  (« Selon la version enregistrée : ») ; chap. 7 — tableau des projets avant les synthèses, règles sous « Comment est-ce
+  calculé ? », nombre d'éléments en retard sur la carte d'un projet ; chap. 9 — **Marquer la réunion comme tenue**.
+  « Windows non vérifié » inchangé partout. Captures refaites sur `d29d65f` (107 images changées ; relues :
+  `02-choix-methode`, `03-liste` avec **Autre… ▾**, `f02-portefeuille` ; `studio-04-simulation` encore transitoire,
+  version de `0fefc1a` remise) ; `README.md` dit les captures de `d29d65f`. Contrôle : 8 extraits du lot U1 ajoutés
+  (24 extraits) ; mutation (« Autre… ▾ » renommé) détectée, `src` restauré. MC70 (facultatif) : S-1 « la mesure de la
+  transcription » remise dans la phrase du sommaire ; S-2 contrôle des citations étendu à `README.md` (36 citations ;
+  phrase des recettes séparée de celle sur « Windows non vérifié ») ; S-3 première recette datée du 2026-10-04.
+  Référence des états passée à `d29d65f`. **Vérifié (14:31Z)** : `npm run verify` de 14:20Z à 14:31Z, code 0 (2773
+  tests, 36 ignorés ; 99 e2e ; redirections comme avant) ; images (108, 2,86 Mio) ; `verifier-guide.mjs` (sortie : « 42
+  états identiques à STATUS.md ; 36 citations retrouvées ; 24 extraits du produit retrouvés ; référence d29d65f ») ;
+  `check-overlaps --chantier S` (14:32Z) : 0 bloquant, « vérification incomplète ». **Reste** : lots suivants de U ;
+  citations d'enregistrement après les suites de M.
