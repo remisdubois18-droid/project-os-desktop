@@ -378,6 +378,8 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await expect(welcome.getByLabel('Adresse du point à rejoindre')).toHaveCount(0);
     await expect(welcome.getByRole('button', { name: 'Rejoindre une équipe…' })).toHaveAttribute('aria-expanded', 'false');
     await welcome.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
+    // Au dépliage, le focus passe au premier champ du formulaire (MC72-P-1).
+    await expect(welcome.getByLabel('Adresse du point à rejoindre')).toBeFocused();
     await expect(second.page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
     await expect(welcome).not.toContainText('L’espace ouvert actuellement est fermé');
     await welcome.getByLabel('Adresse du point à rejoindre').fill(`http://127.0.0.1:${port}`);
