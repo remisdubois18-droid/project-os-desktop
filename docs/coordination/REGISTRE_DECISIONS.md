@@ -725,6 +725,12 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   - Serveur : une machine ou un compte réservés à cet usage (Q-17).
   - Construction **en parallèle** de l'ergonomie, après contrôle des chevauchements (Q-9).
   - Coût estimé [H] : 33 à 54 cycles, plus Q-3, Q-7 et Q-11 non chiffrés. Suite : moment A de la construction avec K.
+- **Question Q-21 — en attente du propriétaire** (étude ADR-K11 v4 de K, intégrée au moment C MC68 ; formulation corrigée par la coordination, revue MC68-K-1). Le compte rendu d'une réunion reprend, en tête de chaque point, le titre de l'élément du projet inscrit à l'ordre du jour. Vous avez choisi un intitulé neutre pour l'invité (Q-3) et le compte rendu entier (Q-14). Pour l'invité :
+  - **(a)** remplacer aussi ces titres d'en-tête par l'intitulé neutre, dans le compte rendu et le brouillon qu'il reçoit (les membres du projet gardent le compte rendu tel quel ; l'invité reçoit une copie signalée comme adaptée ; 1 à 2 cycles de plus, peut-être davantage) ;
+  - **(b)** lui remettre le compte rendu et le brouillon tels quels, titres compris (l'intitulé neutre ne vaut que pour l'ordre du jour ; aucun coût).
+
+  Dans les deux cas, un titre que quelqu'un tape ou modifie à la main dans le texte (notes, compte rendu) reste lisible par l'invité.
+- **Confirmation demandée avec Q-21** (revue MC68-K-5) : le brouillon du compte rendu, partagé « avec les autres participants, invités compris » (Q-7), serait aussi visible des lecteurs du projet qui ne participent pas à la réunion (ils voient déjà le compte rendu publié). Précision sans question : un lecteur limité par une règle (« seulement mes éléments ») reçoit une copie partielle du projet en lecture seule (conséquence de Q-10 (ii)).
 
 ### R-49 — Recette Windows de nuit — **confirmé** (autorisée)
 - **Décision du propriétaire (2026-10-04, peu avant 23:30Z)** : « recette de nuit je valide » : remplacement répété de l'installation de Project OS chaque nuit et publication automatique des rapports sur `claude/recette-windows`. Rapport : `reponses/REP-20261004-2330-R-49.md`.
@@ -749,11 +755,11 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
 ### R-51 — Personnalisation de l'interface : portée, équipe, droits, ordre — **confirmé**
 - **Questions de la coordination (2026-10-05, vers 09:40Z)**, posées pendant le moment A du lot d'ergonomie (quatre choix qui reviennent au propriétaire). Rapport : `reponses/REP-20261005-0945-R-51.md`.
 - **Décisions du propriétaire** :
-  - **Portée : « Me suit partout »** : la disposition d'une personne (menu, « Mon travail », tableaux de bord) est copiée par le serveur d'équipe sur ses autres postes ; en espace individuel, elle reste dans l'espace et dans ses sauvegardes.
+  - **Portée : « Me suit partout »** : la disposition d'une personne (menu, « Mon travail », tableaux de bord) est copiée par le serveur d'équipe sur ses autres postes.
   - **Équipe : « Proposer, jamais imposer »** : un responsable peut publier un modèle d'équipe ; chacun l'adopte puis le modifie pour lui.
   - **Droits : « Masquées par défaut »** : une rubrique qu'une personne ne peut pas utiliser est absente de son menu, toujours accessible dans « Toutes les rubriques » avec le refus expliqué ; masquer n'est pas une protection, les droits restent contrôlés par le noyau.
   - **Ordre : « Tout dans le même lot »** : menu, « Mon travail » et tableaux de bord des projets ensemble (l'option conseillée, « Mon travail d'abord », n'est pas retenue).
-- **Ce qu'en tire la coordination [H]** : préférences rattachées au compte, stockées dans l'espace ; tant que la réplication partielle de R-48 n'est pas construite, tout l'espace est copié sur tous les postes de l'équipe, et la disposition d'une personne y est présente sans être affichée aux autres (à dire dans le guide). Portée « par compte » demandée à K dans le lot de contrat de R-48 (L0). Étude ADR-U1 du chantier U relue avant toute construction de la personnalisation ; coût non chiffré à ce jour.
+- **Ce qu'en tire la coordination [H]** : préférences rattachées au compte, stockées dans l'espace ; en espace individuel, elles restent dans l'espace et dans ses sauvegardes ; tant que la réplication partielle de R-48 n'est pas construite, tout l'espace est copié sur tous les postes de l'équipe, et la disposition d'une personne y est présente sans être affichée aux autres (à dire dans le guide). Portée « par compte » demandée à K dans le lot de contrat de R-48 (L0). Étude ADR-U1 du chantier U relue avant toute construction de la personnalisation ; coût non chiffré à ce jour.
 - **Toujours visibles, même personnalisé** : compte et changement d'espace, Aide, « Toutes les rubriques » ; bandeaux (verrou, lecteur réseau, ouverture, saisie récupérée, conflits) ; refus expliqués, mentions R-26, accords d'enregistrement (R-31) ; avertissements de contenu actif (R-16) et d'irréversibilité ; notifications d'erreur ; panneaux d'extension.
 - **Suite** : chantier U (ergonomie), fiche `../chantiers/U-ergonomie.md`, moment A du 2026-10-05.
 
