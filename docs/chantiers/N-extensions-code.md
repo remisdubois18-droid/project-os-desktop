@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T19:01Z — LIV-20261005-1840-N reçu (`003bbab` fusionnée ; MC76 levée ; MC76-UB-2)
+- Lu à 18:49Z (notification de 18:48Z). Détail : « Suites de la revue MC76 » en fin de fiche. Poussée tenant lieu d'accusé.
+
 ### 2026-10-05T18:31Z — `check-overlaps --chantier N` après la poussée de `d5fef29` (MC75-K-1)
 - Lancé à 18:21:49Z, après la poussée de `d5fef29` (18:21:42Z) ; assemblage lu : `aa52a57` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 18:31:44Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
 
@@ -2449,6 +2452,25 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   parcours non root `extensions-host.spec.ts` 2 réussis (18:21:34Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
   `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` : après la poussée (MC75-K-1), voir l'entrée
   suivante du journal.
+
+### Suites de la revue MC76 (LIV-20261005-1840-N) — 2026-10-05
+
+- **MC76-UB-2** (glossaire `docs/ergonomie/GLOSSAIRE.md` : jamais « bibliothèque » seul) :
+  - `ExtensionsPage.tsx` : « Dans la bibliothèque » (modèle de document) → « Dans la bibliothèque générique » ;
+  - `plan.ts` : pack en conflit → « existe déjà dans la bibliothèque des packs avec un autre contenu » ; modèle
+    identique → « déjà dans la bibliothèque générique de l'espace à l'identique » ; modèle ajouté → « ajouté à la
+    bibliothèque générique de l'espace (sans association, … ) » (le « générique » entre parenthèses est remonté dans le
+    nom de la collection).
+  - Essais qui gardent ces textes : `tests/e2e/extensions.spec.ts` (« bibliothèque générique de l'espace », « Dans la
+    bibliothèque générique »), `tests/unit/extensions.test.ts` (modèle ajouté, modèle identique),
+    `tests/integration/extensions-packs.test.ts` (pack en conflit, assertion ajoutée). **Contre-épreuve** : anciens
+    textes remis → 3 échecs (unitaire et intégration) et l'e2e en échec ; nouveaux textes → verts.
+  - Restent, hors écran : commentaires de code et en-têtes d'essais (« la bibliothèque de l'espace ») ; aucun texte
+    affiché.
+- **Vérifié** : `npm run verify` fini à 19:00:38Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (19:01:23Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
+  `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` lancé après la poussée (résultat au passage
+  suivant de la fiche et dans le compte rendu).
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
