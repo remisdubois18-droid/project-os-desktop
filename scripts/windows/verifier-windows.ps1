@@ -63,6 +63,27 @@ function Etape([string]$nom, [scriptblock]$bloc) {
   }
 }
 
+# Étape d'essais (recette de nuit du 2026-10-05 : un échec sans détail) : sortie complète gardée sur le poste dans
+# verification-windows-<nom>.log, jamais publiée ; en cas d'échec, les lignes qui nomment les essais en échec et leur
+# cause sont recopiées au rapport (au plus 60), qui n'est publié que masqué (anonymiser.ps1). `cmd /c … 2>&1` : la
+# sortie d'erreur de l'outil ne devient pas une erreur PowerShell (ErrorActionPreference = Stop).
+function Essais([string]$nom, [string]$commande) {
+  $journal = Join-Path $racine "verification-windows-$nom.log"
+  $encodage = [Console]::OutputEncoding
+  try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+  try { cmd /c "$commande 2>&1" | Tee-Object -FilePath $journal | Out-Host }
+  finally { try { [Console]::OutputEncoding = $encodage } catch { } }
+  $code = $LASTEXITCODE
+  if ($code -ne 0) {
+    $echap = [string][char]27
+    $motif = '^\s*(FAIL\s|×\s|\d+\) |AssertionError|Error: |[-+]? ?Expected|[-+]? ?Received|Test Files\s|Tests\s+\d|\d+ (failed|flaky))'
+    $lignes = @(Get-Content -LiteralPath $journal | ForEach-Object { $_ -replace ($echap + '\[[0-9;]*m'), '' } | Where-Object { $_ -match $motif } | Select-Object -First 60)
+    Ecrire "Essais en échec (extrait, $($lignes.Count) lignes ; sortie complète gardée sur le poste : verification-windows-$nom.log) :"
+    foreach ($ligne in $lignes) { Ecrire (SansProfil $ligne) }
+  }
+  $global:LASTEXITCODE = $code
+}
+
 function Resume {
   Ecrire ''
   Ecrire '=== Résumé ==='
@@ -84,8 +105,8 @@ Ecrire "Révision : $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref 
 Etape 'Installation des dépendances (npm ci)' { npm ci --no-audit --no-fund }
 Etape 'Contrôle des types' { npm run typecheck }
 Etape 'Frontières d''architecture' { npm run lint:boundaries }
-Etape 'Tests unitaires et d''intégration' { npm test }
-Etape 'Parcours de bout en bout (sources)' { npm run test:e2e }
+Etape 'Tests unitaires et d''intégration' { Essais 'unitaires' 'npm test' }
+Etape 'Parcours de bout en bout (sources)' { Essais 'e2e-sources' 'npm run test:e2e' }
 
 if (-not $SansInstallateur) {
   Etape 'Construction de l''installateur' { npm run dist:win }
@@ -103,7 +124,7 @@ if (-not $SansInstallateur) {
   }
   Etape 'Parcours de bout en bout (application installée)' {
     $env:PROJECT_OS_E2E_EXECUTABLE = $script:exe.FullName
-    try { node scripts/run-e2e.mjs } finally { Remove-Item Env:PROJECT_OS_E2E_EXECUTABLE -ErrorAction SilentlyContinue }
+    try { Essais 'e2e-installee' 'node scripts/run-e2e.mjs' } finally { Remove-Item Env:PROJECT_OS_E2E_EXECUTABLE -ErrorAction SilentlyContinue }
   }
 }
 
