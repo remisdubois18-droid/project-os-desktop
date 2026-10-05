@@ -1333,6 +1333,19 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261005-1430-U, -K, -N, -P, -R, -S — Moment C MC71 (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC71-U.md` (trois relecteurs indépendants) : U `b8bbc9e` (relance de LIV-20261005-1230-U, avec U0 `abcb05f` et U1 `3019e60`) ; partie A (R12, navigation, marques de retard) **levée sous réserves** (MC69-U-1 levé) ; partie B (droits sans trace, fiche, notifications, pluriels) **levée sous réserves** (MC69-U-2 levé pour `portfolio.overview`) ; partie C : ADR-U1 v2 **recevable sous réserves**, TON, GLOSSAIRE, CHARTE **levée sous réserves**. Aucun bloquant. Réponses aux demandes U-11 à U-13 : `reponses/REP-20261005-1415-U.md`. Écart EC-61 ouvert. Textes : `scratchpad/gen/mc71/liv/*.txt` de la session de coordination.
+- Intégration poussée : fusion `e108028` et documents `d29d65f` (`npm run verify` de 14:05Z à 14:17Z sur `e108028` : 2773 tests réussis, 36 ignorés ; 99 e2e réussis, 1 ignoré ; sortie 0). `check-overlaps` sur l'assemblage complet : 0 bloquant.
+- Livraisons : six déclencheurs créés de 14:18:09Z à 14:18:13Z, tirés une fois chacun de 14:18:18Z à 14:18:24Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les six, puis supprimés. Aucun incident.
+- Demandes portées :
+  - U : réserves MC71-UA-1 (planning) et MC71-UB-1 (essai `meetings.get`), mineurs ; réponses U-11 à U-13 ; garde de sortie dans `NavigationApi` demandée ; construction de U3 autorisée aux conditions de REP-20261005-1415-U ; captures de l'option B de la charte pour la présenter au propriétaire ;
+  - K : liste fermée de questions de l'ADR-U1 v2 (MC71-UC-2, UC-4, UC-6, UC-7, UC-9, UC-11, UC-15, UC-16), notification sans événement option A ;
+  - N : refus `extensions.panels` inscrit au Journal (U-12, MC71-UB-7), lecture du droit sans trace avant l'appel ;
+  - P : mode compact de « Rejoindre une équipe » à l'accueil (U-5) ;
+  - R : règles du portefeuille sans identifiant technique et champ des projets exclus (U-6), pluriel du noyau (U-8) ;
+  - S : écrans et textes changés par U1 (MC69-S-2) et points facultatifs MC70-S-1 à S-3.
+  U-4 (textes d'écran chez K, L, M, N, O) retenu jusqu'à la correction de MC71-UC-14.
+
 ### Moment C MC70 — S et accusé de K intégrés, aucune livraison (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC70-S-K.md`, S `b7c09af` (MC69-S-1 : seconde recette Windows par un agent citée dans le guide, référence `a5b43a0`) **levé** et accusé K `cfa8a62` **levé**, aucun bloquant ni réserve. `check-overlaps --chantier S` et `--chantier K` : 0 bloquant.
 - Intégration poussée : fusions `5a95690` (K) et `78365dc` (S) (`npm run verify` de 12:54Z à 13:05Z sur `78365dc` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
