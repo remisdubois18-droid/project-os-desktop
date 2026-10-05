@@ -291,9 +291,155 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - `plural()` : reprise de la copie de la coordination ; fonction du noyau éventuelle chez R ;
 - toute requête « tous projets » pour « Mon travail » et l'écran des réunions.
 
+### U-1 — Relecture de l'ADR-U1 et précisions d'accès des méthodes `ui.*` (K)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination et K relisent-ils l'ADR-U1 (`docs/ergonomie/ADR-U1.md`), et K accepte-t-il d'inscrire au catalogue (`src/core/access/catalog.ts`) les précisions du §10 : `ui.getPreferences`, `ui.setPreferences`, `ui.resetPreferences`, `ui.listTemplates` toujours permises (préférences du compte courant, modèles de présentation), `ui.publishTeamTemplate` et `ui.retireTeamTemplate` sous une permission explicite « Publier un modèle d'équipe » (groupe « Espace et poste », préréglage administrateur de l'espace) ; et d'ajouter une portée « compte » pour `ui_preferences` au lot L0 de R-48 ? »
+- Contexte : R-51 : préférences rattachées au compte, dans l'espace, copiées par le serveur d'équipe ; modèle d'équipe proposé, jamais imposé. Fiche U0 : aucune méthode `ui.*`, migration ni déclaration de capture avant la relecture. Points ouverts de l'ADR §12 (dernière écriture gagne pour les préférences personnelles au rejeu ; modèle par défaut ; surcouche par méthode).
+- Options : (a) ADR acceptée telle quelle ; (b) acceptée avec corrections (lesquelles) ; (c) autre stockage (motif).
+- Bloqué : U3 (contrat `ui.*`, module, menu personnalisable, « Mon travail » personnalisable, tableaux de bord) et la déclaration de réplication.
+- Peut continuer : U1 (gains rapides), U2 (socle visuel, charte proposée), U5 (lot Réunions), U6 (proposition documentaire).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-2 — Clés réservées du shell et point d'extension des encarts de « Mon travail » (`features/types.ts`, `registry.ts`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle d'ajouter au contrat `src/renderer/features/types.ts`, par ajouts seulement : (1) les clés réservées `shell:my-work`, `shell:projects`, `shell:meetings`, `shell:all`, `shell:help`, qu'aucun module ne peut prendre comme `WorkspaceSection.key` (essai qui le vérifie) ; (2) un point d'extension facultatif `myWorkCards?: MyWorkCard[]` sur `FeatureModule` (forme proposée : `{ key: string; order: number; render(ctx: { openItem(projectId: string, itemId: string): void }): ReactNode }`, contexte minimal comme `ModulePanelContext`) avec la fonction `myWorkCards()` dans `registry.ts` ? »
+- Contexte : Fiche U3 : modèle de menu tenu par U, indexé par les clés de rubrique, entrées propres au shell (Mon travail, Projets, Réunions, Toutes les rubriques, Aide) ; une clé inconnue va dans « Autres rubriques ». Les routes (`shell/navigation.tsx`) sont à U et s'ajoutent sans changer le contrat.
+- Options : (a) les deux ajouts ; (b) clés réservées seulement, encarts de modules plus tard ; (c) autre forme.
+- Bloqué : Menu groupé (U3-b) et encarts de modules sur « Mon travail » (U3-c).
+- Peut continuer : « Mon travail » avec les encarts propres à U ; tout U1, U2, U5.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-3 — Harnais e2e : `openSection` et modèle par défaut des essais (`tests/e2e/app.ts`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle d'ajouter au harnais `tests/e2e/app.ts` : (1) une aide `openSection(page, label)` qui ouvre une rubrique par son libellé, en dépliant son groupe ou en passant par « Toutes les rubriques » si elle n'est pas dans le menu ; (2) une option de lancement `modele?: 'complet' | 'essentiel'`, `'complet'` par défaut, transmise par une variable d'environnement (par exemple `PROJECT_OS_UI_MODEL`) lue par l'interface pour un espace sans disposition enregistrée ? »
+- Contexte : Carte d'entrée (point 12, contrat 5) : 97 parcours e2e cliquent les rubriques par leur libellé ; démarrer en « Complet » garde les libellés et les entrées visibles. Fiche T : lignes de navigation des e2e des autres chantiers par autorisation bornée au moment B du lot T.
+- Options : (a) les deux ajouts maintenant (sans effet tant que le menu n'a pas changé) ; (b) au moment B du lot T ; (c) autre mécanisme (variable lue par le processus principal).
+- Bloqué : Intégration du menu groupé (U3-b) sans casser les e2e.
+- Peut continuer : Tout le reste ; U3-b se construit derrière le modèle « Complet » qui garde toutes les rubriques visibles.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-4 — R5 — textes d'écran sans identifiants techniques, chez leurs responsables
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination transmet-elle aux responsables les textes proposés ci-dessous (R5 de l'audit : identifiants techniques et mentions de vérification déplacés dans un bloc replié « Détails techniques » ou dans Aide › État de vérification, badge court gardé là où la fonction s'active, R-26) ? »
+- Contexte : Textes proposés (guide du ton `docs/ergonomie/TON.md`) : Studio (coordination, `features/studio/StudioPage.tsx`, `MethodViewer.tsx`) : sous le nom de la méthode, retirer « builtin.* » de la ligne visible et l'afficher dans « Détails techniques » ; anciennes versions repliées sous « Versions précédentes (n) ». Fournisseurs (M, `ProvidersPage.tsx`) : badge « À tester avec votre service » au lieu de « testé sur serveur simulé … recette (non faite) », colonne « Protocole » et « (R-31) » dans « Détails techniques ». Formats (L, `FormatsPage.tsx`, `core/formats/matrix.ts`) : colonnes « Module » et « Lot », pastilles « couvert F3 » dans « Détails techniques » ; phrase « 39 format(s) pris en charge sur 34 inventoriés » à reformuler (« 39 formats pris en charge »). Synchronisation (K, `SyncPage.tsx`) : « État : testé sur serveur simulé : entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) » → badge « Non vérifié sous Windows » + détail dans l'Aide. Point sur ce poste (O, `HostingPage.tsx`) : titre identique au menu (« Point sur ce poste ») ; état de test dans l'Aide. Extensions (N) : mentions de vérification dans l'Aide, panneaux toujours affichés. Journal (U, fait par U dans `history/**`).
+- Options : (a) transmission telle quelle ; (b) transmission après la page Aide › État de vérification (U3) ; (c) autre.
+- Bloqué : Rien chez U (les textes de U sont repris dans ses fichiers).
+- Peut continuer : Tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-5 — R7 — accueil : « Rejoindre une équipe » replié (chantier P, `JoinWizard`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination demande-t-elle à P un mode compact de `features/team-setup/JoinWizard.tsx` (prop `where="welcome"` existante ; proposition : un seul bouton « Rejoindre une équipe… » qui déplie le formulaire actuel, avec les mêmes libellés une fois déplié) et la mise à jour de `team-setup.spec.ts` (P) et `sync-move-leave.spec.ts` (K), qui visent la région ? »
+- Contexte : Audit, constat 17 : le formulaire complet (adresse, empreinte SHA-256, jeton) s'affiche au premier lancement. `shell/Welcome.tsx` et `welcome-actions.tsx` sont à U, mais le formulaire est rendu par P (point d'extension `welcomeActions`). U ne replie pas le panneau d'un autre module depuis l'hôte (panneau d'extension jamais masqué, R-51).
+- Options : (a) mode compact chez P ; (b) repli par l'hôte (U) dans `welcome-actions.tsx`, avec mise à jour des deux e2e par leurs responsables ; (c) rien.
+- Bloqué : R7 seulement.
+- Peut continuer : Tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-6 — R6 — reformulation des règles de calcul du portefeuille (R, `src/core/portfolio/indicators.ts`)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination demande-t-elle à R de raccourcir les textes de règles rendus par `src/core/portfolio/indicators.ts`, sans identifiant technique (« (trait « decision ») », « trait « milestone » », « selon le module Finance »), par exemple : « Éléments terminés sur éléments non annulés, tous projets ; même règle que le tableau de bord de chaque projet. » et « Sans objet : la méthode n'a pas de jalons. » ? »
+- Contexte : U replie ces règles à l'écran (« Comment est-ce calculé ? ») dans `features/portfolio/IndicatorsPanel.tsx` (fichier de U) ; le texte lui-même est calculé par le noyau (R, CH-40).
+- Options : (a) reformulation par R ; (b) textes gardés, seulement repliés.
+- Bloqué : Rien chez U.
+- Peut continuer : Repli des règles (fait par U).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-7 — R4 — méthode recommandée pour un premier projet (`method-choices.ts`, coordination)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle d'ajouter à `features/projects/method-choices.ts` une fonction `recommendedMethod(choices)` (la méthode simple fournie si elle est publiée, sinon la première), utilisée par l'assistant « Nouveau projet » (U) et par l'import (R) ? »
+- Contexte : Audit, constat 15 : « Méthode par phases » est présélectionnée (tri par nom) alors que « Méthode simple » se présente « Pour démarrer vite ». En attendant, U présélectionne la méthode simple fournie dans `NewProjectWizard.tsx` (choix réversible, une ligne) ; elle rejoindra la fonction partagée dès qu'elle existe, pour qu'il n'y ait qu'une règle.
+- Options : (a) fonction partagée ; (b) laisser la présélection dans l'assistant seulement.
+- Bloqué : Rien.
+- Peut continuer : Tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-8 — `plural()` : une seule fonction pour l'interface (coordination) et une fonction du noyau (R)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination reprend-elle la copie de `plural()` de `features/projects/content-review.tsx` en important `plural` de `src/renderer/components/text.ts` (U), et demande-t-elle à R une fonction du noyau dans `src/core/domain/text.ts` pour la copie de `src/core/portfolio/indicators.ts` ? »
+- Contexte : Revue du moment A, NOUVEAU-UA-5 et UB-3 : trois copies identiques ; une seule `plural()` exportée pour l'interface, dans `components/` (U, ajout) ; U retire sa copie de `features/backup/common.tsx` ; le noyau n'importe pas l'interface.
+- Options : (a) les deux reprises ; (b) celle de la coordination seulement.
+- Bloqué : Rien.
+- Peut continuer : Tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-9 — Aide intégrée : copie du guide dans le paquet et menu natif « Aide » (coordination), contenu (S)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle de copier `docs/guide/**` (dont `etats.md`) dans le paquet (`scripts/build.mjs`, `electron-builder.yml`) à un emplacement lisible par l'interface, et d'ajouter au menu natif « Aide » (`src/main/main.ts`) une entrée « Guide d'utilisation » qui ouvre la rubrique Aide de l'interface ; et S garde-t-il le contenu de `docs/guide/etats.md` comme source d'Aide › État de vérification ? »
+- Contexte : R-50 Q4 : mentions de vérification regroupées dans Aide › État de vérification. Fiche U3 : affichage par U (`features/help/**`), contenu par S, paquet et menu natif par la coordination.
+- Options : (a) copie dans le paquet et lecture par une méthode du noyau (`app.guide`, coordination) ; (b) guide importé dans le paquet de l'interface au moment de la construction (Vite, `?raw`), sans méthode nouvelle ; (c) autre.
+- Bloqué : Aide › Guide et État de vérification (U3).
+- Peut continuer : Tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-10 — « Mon travail » et écran Réunions : lecture « tous projets »
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T11:20Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « Une requête « tous projets » est-elle souhaitée pour « Mon travail » et l'écran transversal des réunions, ou U lit-il les API par projet existantes (`portfolio.overview` pour les retards et décisions, `items.list` et `meetings.list` par projet actif, `proposals.list` par projet) ? »
+- Contexte : Fiche U3 et U5 : API existantes et calcul du noyau seulement ; une requête « tous projets » se demande à son responsable (coordination pour le noyau, responsable du module des réunions pour `meetings.*`). Coût mesuré à faire : N projets → jusqu'à 3N appels à l'ouverture.
+- Options : (a) API par projet (aucun contrat changé ; U mesure le temps d'ouverture avec 30 projets fictifs) ; (b) `items.listAcross` (noyau) et `meetings.listAcross` (réunions), filtrés par les droits ; (c) (a) d'abord, (b) si la mesure dépasse une seconde.
+- Bloqué : Rien : U commence par (a).
+- Peut continuer : Tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
-(à compléter par le chantier)
+### 2026-10-05T10:43Z — LIV-20261005-LANCE-U reçu
+
+- Message de lancement reçu (lu à 10:43Z). Branche `claude/chantier-u-ergonomie` créée depuis
+  `origin/claude/cool-curie-c6snmd`, commit `4b34514` (base vérifiée par la coordination : `npm run verify`).
+- Lus : `CLAUDE.md`, `docs/chantiers/README.md`, cette fiche, `docs/coordination/README.md`, l'audit, REP R-50 (choix)
+  et R-51, revue du moment A et sa vérification de levée, carte d'entrée, ADR-K11 v4 §G de K.
+- Reste à faire : U0 (ADR-U1, ton, glossaire, demandes), puis U1.
 
 ## Compte rendu
 
