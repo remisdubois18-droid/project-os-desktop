@@ -1,0 +1,12 @@
+{
+  "Edition": "Microsoft Windows 10 Famille",
+  "Build": "19045",
+  "Architecture": "64 bits",
+  "Language": "fr-FR",
+  "Processor": "AMD Ryzen 7 5800X 8-Core Processor             ",
+  "MemoryBytes": 34282344448,
+  "FreeBytes": 488776650752,
+  "Node": "v24.21.0",
+  "Npm": "11.19.0",
+  "Git": "git version 2.55.0.windows.3"
+}

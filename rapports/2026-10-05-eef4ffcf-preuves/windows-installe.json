@@ -1,0 +1,11 @@
+[
+  {
+    "id": "B8",
+    "status": "OK",
+    "detail": {
+      "savedWhileWordOpen": true,
+      "versions": 3,
+      "text": "DOC-1 Modèle recette\nEn rédaction\nDocument\nVersion 3\nModèle « Modèle recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv3\tModifiée hors application\t05/10/2026 20:42\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv2\tModifiée hors application\t05/10/2026 20:42\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 3)\n\n1 écart(s) détecté(s) par rapport à la génération v1. Aucune correction n’est faite automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les données.\n\nEmplacement\tNature de l’écart\tDans le document\tDonnée de référence\tÀ la génération\tProvenance\t\nActions\n\nProjet — Nom\tModifiée dans le document\tRecette Word modifiée ouverte\tRecette Word\tRecette Word\tNom du projet « Recette Word »\t\nReporter dans la donnée"
+    }
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "proprietaire": {
+    "date": "2026-10-05T19:58:08.2618557+02:00",
+    "sauvegarde": "Non, pas encore.",
+    "disponibilite": "Oui, je suis disponible.",
+    "installationAutorisee": false,
+    "source": "Réponses explicites du propriétaire au début de la reprise"
+  },
+  "authorization": "je te laisse faire toi même les sauvegardes tu es en capacité de le faire",
+  "completed": true,
+  "registeredSpaces": 1,
+  "archivesInspected": true,
+  "restorationOpened": true,
+  "originalsUnchanged": true,
+  "privateFilesExcludedFromPublication": true
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "H1-progression",
+    "status": "OK",
+    "phase": "Sauvegarde de sécurité avant mise à jour…",
+    "percent": "0 %",
+    "humanVerdict": "HUMAIN - non fait"
+  },
+  {
+    "id": "H1-ouverture",
+    "status": "OK",
+    "opened": true
+  }
+]

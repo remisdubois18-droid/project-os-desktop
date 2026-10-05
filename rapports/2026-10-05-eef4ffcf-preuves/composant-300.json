@@ -1,0 +1,35 @@
+{
+  "uniform": false,
+  "rows": [
+    {
+      "operation": "has",
+      "name": "PosError",
+      "code": "VALIDATION",
+      "message": "Lecture du magasin des contenus : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom."
+    },
+    {
+      "operation": "pathOf",
+      "name": "PosError",
+      "code": "VALIDATION",
+      "message": "Lecture du magasin des contenus : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom."
+    },
+    {
+      "operation": "cleanTemporaries",
+      "name": "PosError",
+      "code": "VALIDATION",
+      "message": "Nettoyage du magasin des contenus : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom."
+    },
+    {
+      "operation": "stage",
+      "name": "PosError",
+      "code": "VALIDATION",
+      "message": "Dépôt de \"source.txt\" : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom."
+    },
+    {
+      "operation": "materialize",
+      "name": "PosError",
+      "code": "VALIDATION",
+      "message": "Écriture du fichier : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom."
+    }
+  ]
+}

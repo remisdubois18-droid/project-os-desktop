@@ -1,0 +1,16 @@
+{
+  "pagesObserved": [
+    "Choix pour qui installer",
+    "Juste pour moi",
+    "Installation utilisateur existante",
+    "Choix du dossier",
+    "Installer"
+  ],
+  "expectedDirectoryObserved": true,
+  "closedWithoutInteractiveInstallation": true,
+  "processAbsent": true,
+  "screenshotAvailable": false,
+  "screenshotError": "FrameArrived timed out: timed out waiting on channel",
+  "humanReply": "Aucune reponse recue a ce stade",
+  "observed": "2026-10-05T20:33:24.3513668+02:00"
+}

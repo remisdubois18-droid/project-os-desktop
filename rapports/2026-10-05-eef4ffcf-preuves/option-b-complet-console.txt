@@ -1,0 +1,133 @@
+Système : Microsoft Windows 10 Famille 10.0.19045
+Node : v24.21.0 · npm : 11.19.0
+Révision : eef4ffcf (claude/cool-curie-c6snmd)
+
+=== Installation des dépendances (npm ci) ===
+powershell.exe : npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. 
+Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more 
+comprehensive and powerful.
+Au caractère 
+C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\executer-complet.ps1:16 
+: 1
++ & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\win ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn deprec...e and powerful.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm warn deprecated rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security 
+vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be 
+purchased (at exorbitant rates) by contacting <ADRESSE_ANONYMISEE>
+npm warn deprecated boolean@3.2.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for 
+more info.
+
+added 330 packages in 8s
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   electron-winstaller@5.4.0 (install: node ./script/select-7z-arch.js)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+-> OK (9 s)
+
+=== Contrôle des types ===
+
+> project-os-desktop@0.8.0 typecheck
+> tsc -p tsconfig.node.json && tsc -p tsconfig.web.json
+
+-> OK (5 s)
+
+=== Frontières d'architecture ===
+
+> project-os-desktop@0.8.0 lint:boundaries
+> node scripts/check-boundaries.mjs
+
+Frontières d’architecture : conformes.
+-> OK (1 s)
+
+=== Tests unitaires et d'intégration ===
+
+> project-os-desktop@0.8.0 test
+> vitest run
+
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/reprise-2026-10-05/depot
+
+(node:27016) Warning: Closing file descriptor 11 on garbage collection
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27016) [DEP0137] DeprecationWarning: Closing a FileHandle object on garbage collection is deprecated. Please 
+close FileHandle objects explicitly using FileHandle.prototype.close(). In the future, an error will be thrown if a 
+file descriptor is closed during garbage collection.
+(node:27016) Warning: Closing file descriptor 5 on garbage collection
+(node:27016) Warning: Closing file descriptor 4 on garbage collection
+(node:27016) Warning: Closing file descriptor 12 on garbage collection
+(node:27016) Warning: Closing file descriptor 6 on garbage collection
+(node:27016) Warning: Closing file descriptor 7 on garbage collection
+(node:27016) Warning: Closing file descriptor 8 on garbage collection
+(node:27016) Warning: Closing file descriptor 10 on garbage collection
+(node:27016) Warning: Closing file descriptor 9 on garbage collection
+(node:33760) [DEP0123] DeprecationWarning: Setting the TLS ServerName to an IP address is not permitted by RFC 6066. 
+This will be ignored in a future version.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ tests/integration/workspace-chemin-long.test.ts (8 tests | 1 failed) 411ms
+   ❯ EC-60 : création et ouverture d’un espace refusées par le système, expliquées (8)
+     × nom de dossier trop long pour le système : refus expliqué, aucun dossier créé 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le 
+système, expliquées > nom de dossier trop long pour le système : refus expliqué, aucun dossier créé
+AssertionError: expected PosError: L’espace n’a pas pu être créé d… { …(2) } to match object { code: 'VALIDATION', 
+…(2) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
++ PosError {
+    "code": "VALIDATION",
+    "details": {
+-     "code": "ENAMETOOLONG",
++     "code": "ENOENT",
++     "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-
+05\\temp\\pos-test-ueyHBl\\parent\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\Espace",
+      "length": 429,
++     "message": "ENOENT: no such file or directory, mkdir 'C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-paste
+d-by-the-user-tu\\work\\reprise-2026-10-05\\temp\\pos-test-ueyHBl\\parent\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxx\\Espace'",
+    },
+-   "message": StringMatching /^L’espace n’a pas pu être créé dans ce dossier\. Chemin trop long pour le système\. 
+Choisissez un emplacement plus proche/,
+  }
+
+ ❯ tests/integration/workspace-chemin-long.test.ts:26:81
+     24|     mkdirSync(parent);
+     25|     const dir = join(parent, 'x'.repeat(300), 'Espace');
+     26|     await expect(app.call('workspace.create', { directory: dir, name: …
+       |                                                                                 ^
+     27|       code: 'VALIDATION',
+     28|       message: expect.stringMatching(/^L’espace n’a pas pu être créé d…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 264 passed | 4 skipped (269)
+      Tests  1 failed | 2769 passed | 69 skipped (2839)
+   Start at  20:11:05
+   Duration  369.02s (tests 91%, import 7%, transform 1%)
+
+    Isolate  269 workers spawned · ~154ms startup each (spawn + environment, per file)
+             at least ~10.22s faster with isolate: false — reuses workers across files instead of one per file
+
+-> ÉCHEC : code de sortie 1
+
+=== Résumé ===
+OK     Installation des dépendances (npm ci) (9 s)
+OK     Contrôle des types (5 s)
+OK     Frontières d'architecture (1 s)
+ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
+Rapport : %USERPROFILE%\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot\verification-windows.txt
