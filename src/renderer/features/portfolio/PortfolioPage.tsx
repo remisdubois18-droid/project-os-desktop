@@ -11,6 +11,7 @@ import { IndicatorsPanel } from './IndicatorsPanel';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 import { WorkloadPanel } from './WorkloadPanel';
+import { plural } from '../../components/text';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload';
 
@@ -23,7 +24,7 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   return (
     <div className="portfolio-panel">
       <p className="portfolio-summary" data-portfolio="conflits">
-        {d.edges.length} dépendance(s), dont <strong>{d.conflictCount} en conflit</strong>.
+        {plural(d.edges.length, 'dépendance', 'dépendances')}, dont <strong>{d.conflictCount} en conflit</strong>.
       </p>
       {d.edges.length === 0 ? (
         <p className="muted">Aucune dépendance. Ajoutez-en depuis l’onglet « Dépendances » d’un projet.</p>

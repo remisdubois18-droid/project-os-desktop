@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
+import { plural } from '../../components/text';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
@@ -120,7 +121,8 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
     <div className="portfolio portfolio-tab">
       <ErrorBanner error={error} title="Dépendance non retirée." />
       <p className="portfolio-summary" data-portfolio="conflits-projet">
-        {outgoing.length} dépendance(s) de ce projet, dont <strong>{conflicts} en conflit</strong> ; {incoming.length} élément(s) d’autres projets dépendent de ce projet.
+        {plural(outgoing.length, 'dépendance', 'dépendances')} de ce projet, dont <strong>{conflicts} en conflit</strong> ;{' '}
+        {incoming.length === 0 ? 'aucun élément d’un autre projet ne dépend de ce projet.' : `${plural(incoming.length, 'élément d’un autre projet dépend', 'éléments d’autres projets dépendent')} de ce projet.`}
       </p>
       <ExportDependenciesAction today={today} projectId={pid} fileName={`Dépendances ${ctx.project.name}`} disabled={q.data.edges.length === 0} />
       {declaresDates(ctx) ? null : (

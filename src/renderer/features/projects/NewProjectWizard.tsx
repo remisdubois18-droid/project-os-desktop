@@ -12,6 +12,9 @@ import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components
 import { useExtensionOrigins } from './extension-origins';
 import { latestPublishedMethods } from './method-choices';
 
+/** Méthode proposée par défaut pour un nouveau projet (R4). */
+const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
+
 function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
   if (!record) return null;
   const d = record.definition;
@@ -45,7 +48,10 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
 
   const choices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
   const origins = useExtensionOrigins();
-  const selectedKey = methodKey ?? choices[0]?.key ?? null;
+  // R4 (chantier U, constat 15) : la méthode simple fournie est proposée d'abord (« Pour démarrer vite ») ; choix
+  // réversible en attendant une règle partagée dans `method-choices.ts` (demande U-7).
+  const recommended = choices.find((c) => c.origin === 'builtin' && c.key === RECOMMENDED_FIRST_METHOD) ?? choices[0];
+  const selectedKey = methodKey ?? recommended?.key ?? null;
   const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
   const selectedVersion = version ?? versions[0]?.version ?? null;
   const record = useQuery(
@@ -71,8 +77,8 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
       onCreated(p.id);
     } catch (err) {
       setError(toApiError(err));
-      // Une erreur sur un champ avancé ouvre la section pour la montrer.
-      if (toApiError(err).issues.some((i) => i.path?.startsWith('fields.'))) setAdvanced(true);
+      // Une erreur sur un champ avancé (code du projet) ouvre la section pour la montrer.
+      if (toApiError(err).issues.some((i) => i.path === 'code')) setAdvanced(true);
     } finally {
       setBusy(false);
     }
@@ -141,6 +147,16 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')}>
             <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
           </FormField>
+          {/* R4 (chantier U, constat 16) : champs de la fiche projet (objectif, responsable, dates…) et description
+              visibles ; seuls le code et la version de la méthode restent dans « Paramètres avancés ». */}
+          <FormField label="Description" htmlFor="np-desc">
+            <textarea id="np-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </FormField>
+          {record.data?.definition.projectFields.map((f) => (
+            <FormField key={f.key} label={f.label} htmlFor={`np-f-${f.key}`} required={f.required} hint={f.description} error={fieldIssues.get(`fields.${f.key}`)}>
+              <FieldInput def={f} id={`np-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
+            </FormField>
+          ))}
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
             {advanced ? '▾' : '▸'} Paramètres avancés
           </button>
@@ -159,14 +175,6 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
                 </select>
               </FormField>
             </div>
-            <FormField label="Description" htmlFor="np-desc">
-              <textarea id="np-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
-            </FormField>
-            {record.data?.definition.projectFields.map((f) => (
-              <FormField key={f.key} label={f.label} htmlFor={`np-f-${f.key}`} required={f.required} hint={f.description} error={fieldIssues.get(`fields.${f.key}`)}>
-                <FieldInput def={f} id={`np-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
-              </FormField>
-            ))}
           </div>
         </form>
       )}

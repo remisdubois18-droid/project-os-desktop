@@ -9,6 +9,7 @@ import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
+import { plural } from '../../components/text';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
@@ -89,7 +90,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
       <ErrorBanner error={error} />
       {recovered && editable && (
         <RecoveredBanner
-          what={`corrections du compte rendu (${Object.keys(recovered.bodies).length} section(s))`}
+          what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
           copy={recovered.copy}
           onRestore={() => {
             setBodies({ ...bodies, ...recovered.bodies });

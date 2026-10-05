@@ -10,6 +10,8 @@ import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumn, viewColumnKeys, viewRows, type ViewTableOptions } from '../../../../core/domain/view-table';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
+import { OverdueTag, overdueIds } from '../../../components/overdue';
+import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
@@ -33,6 +35,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const options: ViewTableOptions = useMemo(() => ({ query, hideClosed, sort }), [query, hideClosed, sort]);
 
   const rows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
+  // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
+  const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
+  const lateColumn = columns.includes('state') ? 'state' : 'title';
 
   const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
 
@@ -47,7 +52,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
           Masquer les éléments terminés ou annulés
         </label>
-        <span className="muted small">{rows.length} élément(s)</span>
+        <span className="muted small">{plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
         <ViewActions view={view} ctx={ctx} options={options} />
       </div>
       {computed.error && <ErrorBanner error={computed.error} />}
@@ -73,7 +78,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               {rows.map((i) => {
                 const type = findType(def, i.typeKey);
                 return (
-                  <tr key={i.id} data-item-ref={i.ref}>
+                  <tr key={i.id} data-item-ref={i.ref} className={late.has(i.id) ? 'is-overdue' : undefined}>
                     {columns.map((c) => (
                       <td key={c}>
                         {c === 'ref' && <span className="ref">{i.ref}</span>}
@@ -83,6 +88,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                           </button>
                         )}
                         {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
+                        {c === lateColumn && late.has(i.id) && <> <OverdueTag compact /></>}
                         {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
                         {isModuleColumn(c) && <ModuleCellView cell={cells?.[c]?.[i.id]} column={c} />}
                         {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && !isModuleColumn(c) && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
