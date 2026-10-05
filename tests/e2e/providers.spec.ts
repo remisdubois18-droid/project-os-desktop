@@ -53,13 +53,17 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="carddav"] .badge')).toHaveText('Conçu');
     // Protocole et références de décision (« R-31 ») seulement dans « Détails techniques », replié.
-    await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' })).toHaveCount(2);
+    await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' })).toHaveCount(1); // assistants seulement : ni la transcription ni les connecteurs n'ont de protocole déclaré
     await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' }).first()).toBeHidden();
     await expect(page.getByRole('columnheader', { name: 'Protocole' })).toHaveCount(0);
     await expect(page.locator('[data-provider="transcription-local"]')).not.toContainText('R-31');
-    const details = page.locator('[data-technical-details]').last();
+    await expect(page.locator('tr[data-connector-catalog="carddav"]')).not.toContainText('R-21');
+    const details = page.locator('section[aria-labelledby="providers-transcription"] [data-technical-details]');
     await details.locator('summary').click();
     await expect(details).toContainText('R-31');
+    const connectorDetails = page.locator('section[aria-labelledby="providers-connectors"] [data-technical-details]');
+    await connectorDetails.locator('summary').click();
+    await expect(connectorDetails).toContainText('R-21');
     await shot(page, 'm01-fournisseurs');
 
     // 2. Réglage d'Ollama (local) vers le serveur simulé ; test sans modèle : liste lue, modèle à choisir.

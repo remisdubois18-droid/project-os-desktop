@@ -24,25 +24,30 @@ export function StatusBadge({ status, label }: { status: string; label: string }
   );
 }
 
+function techItem(p: ProviderCatalogEntry) {
+  return { id: p.id, label: p.label, protocol: p.protocol, texts: [p.compatibility, p.notActivatableReason ?? ''] };
+}
+
 /** Texte de compatibilité sans références de décision ; elles vont dans « Détails techniques ». */
 function Compat({ text }: { text: string }) {
   return <div className="small muted">{splitTechnical(text).visible}</div>;
 }
 
-/** Bloc replié « Détails techniques » d'une section : protocole et références de décision par fournisseur. */
-function TechnicalDetails({ providers }: { providers: ProviderCatalogEntry[] }) {
-  const rows = providers
-    .map((p) => ({ p, refs: [...splitTechnical(p.compatibility).refs, ...splitTechnical(p.notActivatableReason ?? '').refs] }))
+/** Bloc replié « Détails techniques » d'une section : protocole et références de décision par élément. */
+function TechnicalDetails({ items, first = 'Fournisseur' }: { items: { id: string; label: string; protocol?: string | null; texts: string[] }[]; first?: string }) {
+  const rows = items
+    .map((p) => ({ p, refs: [...new Set(p.texts.flatMap((t) => splitTechnical(t).refs))] }))
     .filter(({ p, refs }) => p.protocol || refs.length > 0);
   if (rows.length === 0) return null;
+  const withProtocol = rows.some(({ p }) => p.protocol);
   return (
     <details className="providers-details" data-technical-details>
       <summary>Détails techniques</summary>
       <table className="table providers-table">
         <thead>
           <tr>
-            <th>Fournisseur</th>
-            <th>Protocole</th>
+            <th>{first}</th>
+            {withProtocol && <th>Protocole</th>}
             <th>Références</th>
           </tr>
         </thead>
@@ -50,7 +55,7 @@ function TechnicalDetails({ providers }: { providers: ProviderCatalogEntry[] }) 
           {rows.map(({ p, refs }) => (
             <tr key={p.id}>
               <td>{p.label}</td>
-              <td>{p.protocol}</td>
+              {withProtocol && <td>{p.protocol}</td>}
               <td>{refs.join(', ')}</td>
             </tr>
           ))}
@@ -256,7 +261,7 @@ export function ProvidersPage() {
             ))}
           </tbody>
         </table>
-        <TechnicalDetails providers={assistants} />
+        <TechnicalDetails items={assistants.map(techItem)} />
       </section>
 
       <section className="card" aria-labelledby="providers-transcription">
@@ -280,7 +285,7 @@ export function ProvidersPage() {
             </li>
           ))}
         </ul>
-        <TechnicalDetails providers={transcription} />
+        <TechnicalDetails items={transcription.map(techItem)} />
       </section>
 
       <section className="card" aria-labelledby="providers-connectors">
@@ -303,7 +308,7 @@ export function ProvidersPage() {
                   <div className="small muted">{c.standard}</div>
                 </td>
                 <td>{c.family}</td>
-                <td className="small">{c.capabilities.join(', ')}</td>
+                <td className="small">{c.capabilities.map((x) => splitTechnical(x).visible).join(', ')}</td>
                 <td>
                   <StatusBadge status={c.status} label={c.statusLabel} />
                 </td>
@@ -311,6 +316,7 @@ export function ProvidersPage() {
             ))}
           </tbody>
         </table>
+        <TechnicalDetails first="Connecteur" items={(connectors.data ?? []).map((c) => ({ id: c.id, label: c.label, texts: c.capabilities }))} />
       </section>
 
       {editing && catalog.data && (
