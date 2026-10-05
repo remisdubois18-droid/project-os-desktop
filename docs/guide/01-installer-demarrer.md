@@ -2,9 +2,9 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `4b34514`) |
+| Fonction | État (source : `STATUS.md`, commit `a5b43a0`) |
 |---|---|
-| Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recette complète par un agent faite le 2026-10-04, voir le [sommaire](README.md) ; Word, Excel et micro réel restent au propriétaire) |
+| Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
@@ -27,7 +27,8 @@ la taille de l’installateur) avec un script `assembler-installateur.cmd`.
 > l’option B, elle, a été exécutée une fois par le propriétaire (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
 > La recette Windows de la version 0.8.0 est décrite dans [`RECETTE_WINDOWS_AGENT.md`](../RECETTE_WINDOWS_AGENT.md) :
 > elle est exécutée par un agent sur le PC du propriétaire, qui constate et signale ; rien n’est validé par lui. Elle a
-> été faite le 2026-10-04 (installation silencieuse réussie ; résultat résumé dans le [sommaire](README.md)).
+> été faite le 2026-10-04, puis de nouveau le 2026-10-05 (installation silencieuse réussie les deux fois ; résultats
+> résumés dans le [sommaire](README.md)).
 > Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
 > [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
 > version.
