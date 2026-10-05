@@ -8,5 +8,6 @@ playwright-report/
 .tmp/
 coverage/
 verification-windows.txt
+verification-windows-*.log
 __pycache__/
 *.pyc
