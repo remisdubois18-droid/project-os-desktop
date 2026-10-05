@@ -27,6 +27,7 @@ import { ListView } from './views/ListView';
 import { TimelineView } from './views/TimelineView';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { callIfAllowed } from '../../components/permissions';
 
 /** Onglets de l'écran du projet, hors modules, accessibles par `ProjectContext.showTab`. */
 const SCREEN_TABS: ReadonlySet<string> = new Set(['sheet', 'history']);
@@ -59,12 +60,13 @@ export function ProjectPage({
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
   const phases = useQuery(
-    () => (detail.data && detail.data.method.definition.phases.length > 0 ? call('phases.overview', { projectId }) : Promise.resolve(null)),
+    () => (detail.data && detail.data.method.definition.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)),
     [projectId, detail.data?.method.key, detail.data?.method.version],
     concerns,
   );
   // Propositions du projet (P3-6) : l'onglet « Propositions » n'apparaît que s'il y en a.
-  const proposals = useQuery(() => call('proposals.list', { projectId }), [projectId], concerns);
+  // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  const proposals = useQuery(() => callIfAllowed('proposals.list', { projectId }, projectId), [projectId], concerns);
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);

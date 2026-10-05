@@ -76,11 +76,15 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r1-kanban', { hideNotifications: true });
   await page.getByRole('tab', { name: 'Planning' }).click();
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('En retard');
-  await expectInside(page.locator('.timeline-row[data-item-ref="A-1"] [data-overdue="true"]'), page.locator('.timeline-row[data-item-ref="A-1"] .timeline-label-col'));
+  // Planning : marque, référence et début du titre lisibles dans la colonne (MC71-UA-1).
+  const label = page.locator('.timeline-row[data-item-ref="A-1"] .timeline-label-col');
+  await expectInside(label.locator('[data-overdue="true"]'), label);
+  await expectInside(label.locator('.ref'), label);
   await page.getByRole('tab', { name: 'Calendrier' }).click();
   if (addDays(today, -3).slice(0, 7) !== today.slice(0, 7)) await page.getByRole('button', { name: 'Mois précédent' }).click();
-  const chip = page.locator('.calendar-items li[data-item-ref="A-1"] .calendar-chip');
-  await expectInside(chip.locator('[data-overdue="true"]'), chip);
+  // Calendrier : la marque est dans la case du jour, pas seulement dans l'étiquette (MC71-UA-2).
+  const day = page.locator(`.calendar-grid td[data-date="${addDays(today, -3)}"]`);
+  await expectInside(day.locator('li[data-item-ref="A-1"] [data-overdue="true"]'), day);
 
   // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
   const more = page.getByRole('button', { name: 'Créer un autre type d’élément' });

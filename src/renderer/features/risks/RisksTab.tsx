@@ -78,7 +78,7 @@ function Matrix({ reg, matrix, rowsById, ctx }: { reg: RiskRegister; matrix: Ris
                         {c.score !== null && <span className="small muted"> · {c.score}</span>}
                       </div>
                       <div className="risks-cell-count" aria-label={`${plural(n, 'risque', 'risques')} : ${i.label} et ${p.label}`}>
-                        {n === 0 ? '—' : `${n} risque${n > 1 ? 's' : ''}`}
+                        {n === 0 ? '—' : plural(n, 'risque', 'risques')}
                       </div>
                       {refs.length > 0 && (
                         <ul className="risks-cell-refs">
