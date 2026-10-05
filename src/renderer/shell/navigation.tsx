@@ -13,7 +13,9 @@ export interface NavigationApi {
   /**
    * Nombre de clics sur l'entrée du menu de la rubrique déjà ouverte (R12 du chantier U ; ajout, facultatif). Une
    * rubrique peut le suivre pour revenir à son écran de départ **en gardant ses propres confirmations** (saisie non
-   * enregistrée) ; le cadre de l'espace ne recharge jamais la rubrique (revue MC69-U-1).
+   * enregistrée) ; le cadre de l'espace ne recharge jamais la rubrique (revue MC69-U-1). Compteur unique de l'espace,
+   * jamais remis à zéro : une rubrique compare la valeur courante à celle lue **à son montage** et ignore celle-ci
+   * (MC71-UA-3).
    */
   reselected?: number;
 }
