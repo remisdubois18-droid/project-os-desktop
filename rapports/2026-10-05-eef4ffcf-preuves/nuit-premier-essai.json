@@ -1,0 +1,92 @@
+{
+  "rows": [
+    [
+      "Nuit-0",
+      "Publication initiale",
+      "Rapport avant la nuit",
+      "Commit 373872e7067f13f6a8ae8b4705d0f965f98ac282 publié sur claude/recette-windows",
+      "OK",
+      "Rapport et preuves anonymisés"
+    ],
+    [
+      "Nuit-1",
+      "Copie masquée de la phase 1",
+      "Code 0 ; compte et poste absents",
+      "Code 0 ; compte présent dans copie : False ; poste présent : False. Brut conservé localement.",
+      "OK",
+      "nuit-controle.json"
+    ],
+    [
+      "Nuit-2",
+      "Clone dédié",
+      "Clone autonome de coordination",
+      "Clone neuf ProjectOS-nuit ; révision f8f649db3d36f8f13d60321348ad60023d120676",
+      "OK",
+      "nuit-controle.json"
+    ],
+    [
+      "Nuit-3",
+      "Droits de publication",
+      "Sans mot de passe",
+      "Push dry-run réussi, aucune saisie de secret",
+      "OK",
+      "nuit-controle.json"
+    ],
+    [
+      "Nuit-4",
+      "Installation de tâche",
+      "02:00 ; réveil ; limite 3 h",
+      "WakeToRun=True ; limite PT3H ; prochaine exécution 2026-10-06T02:00:00.0000000+02:00",
+      "OK",
+      "nuit-controle.json"
+    ],
+    [
+      "Nuit-5a",
+      "Premier essai réel",
+      "Fin de tâche observée",
+      "Lancement 2026-10-05T21:13:07.9516585+02:00 ; fin observée 2026-10-05T21:27:52.1032363+02:00 ; LastTaskResult=1 ; révision f8f649db3d36f8f13d60321348ad60023d120676. Le rapport du script indique un échec des tests unitaires, donc arrêt avant E2E et installation nocturnes. Le script ne conserve pas la sortie détaillée de ces tests.",
+      "ÉCART",
+      "nuit-suivi.json ; nuit-verification.txt"
+    ],
+    [
+      "Nuit-5b",
+      "Publication automatique",
+      "Commit nocturne et DERNIER modifié",
+      "Commit ce2e0147504bbba49e9b653ebdfd5e124e1c197c ; sujet « Recette Windows nocturne 2026-10-05-2127 sur f8f649db : ÉCHEC » ; DERNIER changé : true ; fichiers rapports/2026-10-05-2127-f8f649db.txt.",
+      "OK",
+      "nuit-premier-essai.json"
+    ],
+    [
+      "Nuit-5c",
+      "Confidentialité publiée",
+      "Compte/poste/email absents ; auteur neutre",
+      "Compte présent=false ; poste présent=false ; adresse réelle présente=false ; auteur neutre=true ; copie de rapport vérifiée=true.",
+      "OK",
+      "nuit-premier-essai.json"
+    ],
+    [
+      "Nuit-6",
+      "Conditions de fonctionnement",
+      "Expliquées sans changer alimentation",
+      "Session ouverte, PC allumé ou en veille, minuteurs de réveil à autoriser par le propriétaire ; sauvegarde avant première ouverture personnelle après nouvelle version ; retrait possible.",
+      "OK",
+      "Section Recette de nuit du rapport"
+    ]
+  ],
+  "firstRunStarted": "2026-10-05T21:13:07.9516585+02:00",
+  "lastTaskResult": 1,
+  "nightRevision": "f8f649db3d36f8f13d60321348ad60023d120676",
+  "publishedCommit": "ce2e0147504bbba49e9b653ebdfd5e124e1c197c",
+  "subject": "Recette Windows nocturne 2026-10-05-2127 sur f8f649db : ÉCHEC",
+  "author": "Recette Windows <recette-windows@invalid>",
+  "privacyPassed": true,
+  "accountPresent": false,
+  "hostPresent": false,
+  "realEmailPresent": false,
+  "reportPrivacy": true,
+  "reportFiles": [
+    "rapports/2026-10-05-2127-f8f649db.txt"
+  ],
+  "dedicatedClone": true,
+  "disabledForPrivacy": false
+}
