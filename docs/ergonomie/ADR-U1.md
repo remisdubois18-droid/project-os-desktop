@@ -1,12 +1,15 @@
 # ADR-U1 — Personnalisation de l'interface : préférences par compte, modèles, masquage selon les droits
 
 - Chantier U — Ergonomie (session `session_01WbM7LBBHw2vnKr7Ap5gqPh`), branche `claude/chantier-u-ergonomie`.
-- **Version 2**, 2026-10-05 : réécrite sur les réserves du moment C MC69 (`docs/chantiers/controle/revues/2026-10-05-moment-C-MC69-U.md`,
+- **Version 3 (courte)**, 2026-10-05 : réserves du moment C MC71 (`docs/chantiers/controle/revues/2026-10-05-moment-C-MC71-U.md`,
+  partie C, MC71-UC-1 à UC-15) et réponse REP-20261005-1415-U ; tableau au §0 bis. **Construction de U3 autorisée**
+  aux conditions de cette réponse (déclaration `replication` après accord écrit de K sur §4.1 à §5).
+- Version 2, 2026-10-05 : réécrite sur les réserves du moment C MC69 (`docs/chantiers/controle/revues/2026-10-05-moment-C-MC69-U.md`,
   MC69-UA-1 à UA-20) et la réponse REP-20261005-1230-U ; alignée sur l'ADR-K11 **version 5**, §4 (portée « par
   compte »). Version 1 : `abcb05f` (même fichier, historique git).
-- **Statut : étude de conception proposée, non appliquée.** Aucune méthode `ui.*`, aucune migration, aucune
-  déclaration de capture ou de réplication n'est écrite avant la relecture de cette version par la coordination et par
-  K (fiche U, U0 ; REP-20261005-1230-U, U-1).
+- **Statut : étude de conception recevable sous réserves (MC71).** Contrat, documents, gestionnaires, écrans et essais
+  peuvent être construits ; migration `ui.0001` figée seulement avec §3.3 et §6.1 de cette version ; déclaration
+  `replication` seulement après l'accord écrit de K sur §4.1 à §5 (à défaut, la coordination tranche).
 - Sources : décisions R-50 (`REP-20261005-0900-R-50-choix.md`) et R-51 (`REP-20261005-0945-R-51.md`) ; fiche
   `docs/chantiers/U-ergonomie.md` ; revues du moment A et du moment C MC69 ; ADR-K11 v5 (`docs/chantiers/K-collaboration.md`,
   §4 de la v5) ; code lu sur l'assemblage `a5b43a0` (chemins cités).
@@ -36,6 +39,25 @@ ouvert, avec son répondant.
 | UA-14 contrat | schémas propres au module, résultat typé par portée, portée liée au format, adoption atomique | §10 |
 | UA-15, UA-16 vocabulaire | « vue » partout, « encart » partout (`GLOSSAIRE.md` v2) | toute l'étude |
 | UA-17 à UA-20 | traités dans `TON.md`, `CHARTE.md` et la fiche | — |
+
+## 0 bis. Changements de la version 3
+
+| Réserve MC71 | Changement | Section |
+|---|---|---|
+| UC-1 garde de poste et rejeu | garde seulement pour un appel direct (`callInfo().replayed === false`), jamais au rejeu ; essai d'intégration | §4.3 |
+| UC-2 table propre au poste | schéma, règle de lecture, sort à `sync.join` et au réalignement | §3.3, §4.3 |
+| UC-3, UC-9 condition exacte | lue par `sync.node` (`always`, sans trace) : écriture dans l'espace si individuel, ou d'équipe sans point, ou `state === 'registered'` et `tokenAccountId === actor.id` | §4.3 |
+| UC-4 accord de K | déclaration `replication` après accord écrit de K | statut, §10 |
+| UC-5 marqueur du défaut | la migration enregistre un **fait** (`installed_at`) ; le code déduit le défaut ; aucune lecture de `projects` | §3.3, §6.1 |
+| UC-6 concordance | L0 ou au plus tard L1, à confirmer et chiffrer par K ; limite jusque-là, poste d'origine seulement | §4.4 |
+| UC-7 déclaration au L0 | U modifie `ui/index.ts` au L0, à la demande de K, dans le même cycle | §4.2 |
+| UC-8 poste partagé | limite dite au propriétaire le 2026-10-05 vers 12:30Z (compte rendu de la coordination, R-51) | §4.1 |
+| UC-10 notification | option A retenue (REP U-13) : notice avec `action: 'ui.preferences.changed'`, aussi au rejeu reçu | §4.4 |
+| UC-11 ligne `local` | ses deux effets (avant L1 : offerte sur tout poste ; après L1 : disparaît du poste d'origine au réalignement) ; confirmation demandée à K | §3.2, §8 bis |
+| UC-12 nature `admin` | phrase corrigée | §6.2 |
+| UC-13 portée | construite sur `METHOD_KEY_PATTERN` | §10 |
+| UC-15 six méthodes `always` | portées à K | §10 |
+| U-13 (3) export | limite écrite, écart général EC-61 (coordination) | §8 bis |
 
 ## 1. Ce qui est décidé et ce que l'étude doit régler
 
@@ -90,7 +112,7 @@ les sauvegardes [H]. Ni `settings.json` (propre au poste, schéma figé), ni `lo
 | Équipe, compte choisi | identifiant du compte (`session.actor.id`) | la disposition suit le compte (§4 pour la remise aux postes) |
 | Équipe, aucun compte choisi | aucune : modèle par défaut affiché, rien n'est enregistré, écriture refusée localement (« Choisissez votre compte pour enregistrer votre disposition. ») | rien n'appartient à personne ; aucun appel refusé n'est inscrit |
 | Individuel | clé fixe `local` | un espace individuel n'a qu'une personne ; l'identifiant du profil change d'un poste à l'autre |
-| Passage individuel → équipe | la ligne `local` reste dans l'espace ; elle n'est **pas** remise par la portée « compte » (elle n'appartient à aucun compte, MC69-UA-1). « Personnaliser » propose une fois, à chaque compte qui n'a pas de disposition : « Reprendre la disposition de l'espace individuel » ; l'action copie le document `local` dans la ligne du compte (écriture ordinaire du compte courant) | aucune écriture à la lecture ; aucune ligne sans compte à répliquer ; rien n'est retiré |
+| Passage individuel → équipe | la ligne `local` reste dans l'espace. « Personnaliser » propose une fois, à chaque compte qui n'a pas de disposition : « Reprendre la disposition de l'espace individuel » ; l'action copie le document `local` dans la ligne du compte (écriture ordinaire du compte courant). **Effets (MC71-UC-11)** : avant L1 (portée espace), la ligne `local` est copiée sur tous les postes, donc l'offre est faite à tout compte, sur tout poste ; après L1, `local` ne désigne aucun compte : elle n'est remise à aucun poste et reste gardée au point (confirmation demandée à K), et elle disparaît du poste d'origine au premier réalignement | aucune écriture à la lecture ; rien n'est retiré |
 
 La clé n'est **jamais** un paramètre d'appel : le gestionnaire la déduit de la session. Aucune méthode ne lit ni
 n'écrit la disposition d'un autre compte.
@@ -112,10 +134,22 @@ CREATE TABLE ui_team_templates (       -- portée « espace »
   published_by TEXT NOT NULL, published_by_name TEXT NOT NULL, published_at TEXT NOT NULL,
   retired_at TEXT, retired_reason TEXT
 );
-CREATE TABLE ui_meta (                 -- table propre au module, une ligne : modèle par défaut de l'espace (§6.1)
+CREATE TABLE ui_meta (                 -- faits du module ; une ligne écrite par la migration : ('installed_at', heure)
   key TEXT PRIMARY KEY, value TEXT NOT NULL
 );
+CREATE TABLE ui_station_preferences (  -- propre au poste (`stationTables`), jamais captée ni envoyée (§4.3)
+  account_key TEXT NOT NULL,           -- un poste partagé sert plusieurs comptes
+  scope       TEXT NOT NULL,
+  data        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (account_key, scope)
+);
 ```
+
+**Lecture espace ou poste** (MC71-UC-2) : sur un poste où l'écriture dans l'espace est refusée à ce compte (§4.3), la
+ligne du poste prime ; sinon, la ligne de l'espace. `ui.getPreferences` dit d'où vient chaque portée (`savedOn`).
+**Limite écrite** : la disposition gardée sur le poste se perd à `sync.join` (les tables propres au poste sont vidées,
+`types.ts`) et au réalignement, sauf report demandé à K (lot L2).
 
 Une ligne par portée : deux postes qui changent l'un le menu et l'autre « Mon travail » ne se gênent pas (§5).
 
@@ -174,7 +208,7 @@ La règle de K v5 est reprise telle quelle :
 - `ui_team_templates` est de portée « espace » ;
 - `ui_meta` : portée « espace » (même valeur partout).
 
-**Limite écrite, dite au propriétaire [C]** (suite MC69-K-6) : sur un **poste partagé**, la disposition d'une personne
+**Limite écrite, dite au propriétaire** le 2026-10-05 vers 12:30Z (compte rendu de la coordination, consigné sous R-51 ; MC71-UC-8) : sur un **poste partagé**, la disposition d'une personne
 qui n'est pas le compte qui synchronise ce poste ne la suit pas sur ce poste ; elle y voit le modèle par défaut ou sa
 disposition locale à ce poste (§4.3). Un changement du compte qui synchronise le poste est un changement de portée
 (réalignement, §B de l'ADR-K11 v4).
@@ -187,42 +221,47 @@ Choix de la coordination, fidèle à ce qui a été dit au propriétaire avec R-
 U3 avec la portée de l'espace** (la disposition suit la personne ; elle est présente sur les autres postes sans y être
 affichée) ; elles **passent à la portée « compte » au lot L0** de K ; le **retrait des copies devenues hors portée**
 suit le réalignement de K (lots L1, L2). K le confirme au moment A de R-48. Conséquence pour U : la déclaration de U3
-porte la portée espace ; un changement de déclaration au moment de L0, sans migration de données (les lignes restent
-les mêmes), relève du lot L0.
+porte la portée espace ; au lot L0, **U modifie sa déclaration** (`src/backend/modules/ui/index.ts`, fichier de U) à la
+demande de K et dans le même cycle, sans migration de données ; K ajoute `ui/index.ts (U)` à la liste des déclarations
+du L0 (MC71-UC-7).
 
-### 4.3 Poste dont le jeton appartient à un autre compte (MC69-UA-2)
+### 4.3 Poste dont le jeton appartient à un autre compte (MC69-UA-2, MC71-UC-1, UC-3, UC-9)
 
 Le point refuse une opération dont l'auteur n'est pas le titulaire du jeton du poste. Pour qu'aucune opération
-refusée n'entre dans la file :
-- **avant** d'envoyer `ui.setPreferences`, l'interface vérifie que l'espace est d'équipe et synchronisé et que le compte
-  courant est le compte qui synchronise ce poste (lecture sans trace : état de la synchronisation, méthode de K) ;
-- si ce n'est pas le cas, rien n'est enregistré dans l'espace ; la personne voit « Votre disposition ne peut être
-  enregistrée que sur un poste synchronisé avec votre compte. Elle est gardée sur ce poste seulement. » et la
-  disposition est gardée dans une **table propre au poste** `ui_station_preferences` (déclarée dans `stationTables`,
-  méthode `ui.setStationPreferences` déclarée dans `uncapturedMethods`), jamais envoyée ;
-- le gestionnaire refuse aussi `ui.setPreferences` dans ce cas (`FORBIDDEN` expliqué), pour qu'un appel direct ne
-  produise pas d'opération refusée par le point.
+refusée n'entre dans la file, le gestionnaire lit `sync.node` (`always`, sans trace ; `state`, `tokenAccountId`) par
+`ctx.app.call('sync.node')` et choisit, **pour un appel direct seulement** (`session.callInfo().replayed === false`) :
+- **écriture dans l'espace** (`ui_preferences`) si l'espace est individuel, ou d'équipe **sans point configuré**, ou si
+  `state === 'registered'` et `tokenAccountId === actor.id` ;
+- **sinon** (dont le titulaire non confirmé, `tokenAccountId === null`) : `ui.setPreferences` est refusé
+  (`FORBIDDEN` expliqué : « Votre disposition ne peut être enregistrée que sur un poste synchronisé avec votre compte.
+  Elle est gardée sur ce poste seulement. ») et l'interface enregistre par `ui.setStationPreferences`
+  (`ui_station_preferences`, `stationTables`, méthode dans `uncapturedMethods`), jamais envoyée.
 
-[O] À confirmer par K : la méthode de lecture du compte qui synchronise le poste (existante ou à ajouter au catalogue
-en `always`).
+**Au rejeu** (au point ou sur un poste qui reçoit l'opération d'un autre compte), **aucune garde de poste** : le
+gestionnaire écrit la ligne du compte auteur. Essai d'intégration : une opération `ui.setPreferences` du compte X
+rejouée sur un poste dont le compte est Y s'applique sans échec ; un appel direct de X sur ce poste est refusé et ne
+produit aucune opération.
 
 ### 4.4 Notification sans événement et concordance (MC69-UA-3) — choix pour la coordination et K
 
 (i) **Rafraîchissement** : une préférence enregistrée sans événement n'émet aucune notification ; l'écran ne se
 rafraîchit pas à la réception d'une opération venue d'un autre poste.
-- **Option A (recommandée)** : ajout au contrat de session (coordination, TECH.capture-operations) d'une notification
-  sans événement (`session.notify([{ entityKind: 'ui_preference', entityId: scope, projectId: null }])`), émise par
-  le gestionnaire et au rejeu. Le Journal reste lisible.
+- **Option A (retenue par la coordination, REP-20261005-1415-U)** : ajout au contrat de session (coordination, au
+  moment de U3) d'une notification sans événement
+  (`session.notify([{ entityKind: 'ui_preference', entityId: scope, action: 'ui.preferences.changed', projectId: null }])`,
+  `action` obligatoire, MC71-UC-10), émise par le gestionnaire, **aussi au rejeu reçu** (le gestionnaire y est
+  rejoué). Le Journal reste lisible.
 - **Option B** : un événement de genre `ui_preference` à chaque écriture, rangé par défaut hors de l'affichage du
   Journal (filtre de U dans `JournalPage.tsx`) ; plus simple, mais le Journal grossit et l'historique est répliqué.
 - La notification « Votre disposition du menu a été modifiée sur un autre poste » dépend de l'option retenue (A : à la
   notification reçue au rejeu ; B : à l'événement).
 
 (ii) **Concordance** : un changement de disposition entre l'état initial et l'inscription au point fait refuser
-l'inscription (empreinte différente de `ui_preferences`). Demande à K (L0) : traiter les tables de portée « compte »
-par portée dans la concordance (ne comparer que les lignes du compte du poste), ou les exclure de la comparaison de
-l'inscription. En attendant L0 (portée espace, §4.2), la limite est écrite : modifier sa disposition pendant
-l'inscription d'un poste peut faire refuser cette inscription, qu'on relance.
+l'inscription (empreinte différente de `ui_preferences`). Demande à K : la concordance par portée (ne comparer que
+les lignes du compte du poste pour les tables de portée « compte ») **avance au L0, ou au plus tard au L1**, une part du
+L2 de K, à confirmer et chiffrer par K au moment A (MC71-UC-6). Jusqu'à cette livraison, limite écrite, **pour le seul
+poste d'origine** : modifier sa disposition pendant l'inscription de ce poste peut faire refuser l'inscription, qu'on
+relance ; ailleurs, la garde §4.3 envoie déjà la disposition dans la table du poste.
 
 ### 4.5 Journal
 
@@ -248,9 +287,12 @@ l'inscription d'un poste peut faire refuser cette inscription, qu'on relance.
 - **Modèle par défaut (question au propriétaire, présentée avec U3, MC69-UA-11)** : la réponse à Q1 ne désigne aucun
   défaut. Proposition : « Essentiel » pour un nouvel espace, « Complet » pour un espace qui existait avant la mise à
   jour (personne ne perd ses repères) ; autre choix possible : « Complet » partout.
-- **Marqueur** : la migration `ui.0001` écrit dans `ui_meta` la ligne `default_model`, `complet` si l'espace contient
-  déjà au moins un projet au moment où la migration s'applique (lecture seule de la table `projects` du noyau, tolérée
-  par A-3), `essentiel` sinon. La valeur ne change plus ensuite (ligne répliquée en portée espace).
+- **Marqueur (MC71-UC-5)** : la migration `ui.0001` n'enregistre qu'un **fait** : `ui_meta('installed_at', heure de la
+  migration)`. Le code compare ce fait à `WorkspaceInfo.createdAt` (lecture publique, `workspace.current`) : un espace
+  créé plus d'une minute avant l'installation du module « existait avant » ; le défaut en est déduit selon la réponse du
+  propriétaire (réversible, aucune nouvelle migration). La migration ne lit aucune table du noyau. **Limite écrite** :
+  `ui_meta` est écrite hors d'un appel, donc sans capture ; chaque poste qui applique la migration écrit sa propre
+  heure ; un poste qui rejoint l'équipe reçoit celle de l'état initial du point.
 - Les essais e2e démarrent en « Complet » (variable lue par le processus principal, décidée au moment B du lot T,
   REP U-3).
 - Contenu proposé (libellés actuels des rubriques gardés, aucun renommage) :
@@ -269,7 +311,8 @@ l'inscription d'un poste peut faire refuser cette inscription, qu'on relance.
 
 - Un responsable publie un modèle d'équipe (`ui.publishTeamTemplate`) à partir de sa disposition.
 - **Droit (MC69-UA-5)** : deux capacités, `ui.publishTeamTemplate` et `ui.retireTeamTemplate`, demandées à K en nature
-  **`admin`** (accordées seulement par une permission explicite ou « toutes les capacités ») ; **groupe fixé par K** ;
+  **`admin`** (accordées par leur nom, leur groupe, la nature « administration » ou « toutes les capacités » ; jamais
+  par « toutes les écritures », MC71-UC-12) ; **groupe fixé par K** ;
   **aucun préréglage nouveau** (le préréglage « Administrateur » les a déjà, comme toutes les capacités). Option de
   repli si K préfère : règle par défaut du catalogue (sans précision).
 - Chaque personne voit les modèles d'équipe dans « Personnaliser › Partir d'un modèle ». **Adopter** recopie le modèle
@@ -331,7 +374,7 @@ l'inscription d'un poste peut faire refuser cette inscription, qu'on relance.
 | Retour en espace individuel (`access.disableTeam`) | lignes des comptes gardées, non affichées ; la clé redevient `local` (sa ligne, si elle existe, ou le modèle par défaut) ; « Reprendre la disposition de mon compte » proposé une fois (copie vers `local`) |
 | Compte désactivé (`access.updateAccount { active: false }`) | ligne gardée, plus servie ; réactivation : elle revient |
 | Compte supprimé | sans objet aujourd'hui (aucune suppression de compte dans le contrat d'accès) ; si elle apparaît, ses lignes seront retirées par le même lot |
-| Export (`backup.exportData`) | toutes les tables sont exportées, donc les dispositions de tous les comptes : elles ne contiennent aucune donnée métier (clés de rubrique, ordre, libellés de groupes saisis par chacun). [O] Demande à la coordination : exclure de l'export les lignes `ui_preferences` des autres comptes, ou écrire la limite |
+| Export (`backup.exportData`) et sauvegarde | **limite écrite** (REP-20261005-1415-U, U-13 (3)) : l'export (nature `admin`) et la sauvegarde `.posbackup` reprennent toutes les tables, donc les dispositions de tous les comptes, comme d'autres données propres à chaque compte plus sensibles (historique, opérations, transcriptions) ; aucune exclusion propre à U. Question générale : écart **EC-61** de la coordination |
 | Sauvegarde et restauration | restaurées telles quelles, avec l'espace |
 | Modèle d'équipe retiré | §6.2 |
 
@@ -364,7 +407,8 @@ projets », aucun nom `ui.render` ni `ui.panel`. Schémas propres au module (UA-
 
 ```ts
 const uiLabel = z.string().trim().min(1).max(80);
-const uiScope = z.union([z.literal('menu'), z.literal('home'), z.string().regex(/^dashboard:[a-z0-9_.-]{1,80}$/)]);
+// Portée d'un tableau de bord construite sur le motif des clés de méthode (MC71-UC-13).
+const uiScope = z.union([z.literal('menu'), z.literal('home'), z.string().regex(new RegExp(`^dashboard:${METHOD_KEY_PATTERN.source.replace(/^\^|\$$/g, '')}$`))]);
 const uiDocument = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema]); // §3.4
 
 export const uiParams = {
@@ -403,7 +447,8 @@ export interface UiResults {
 }
 ```
 
-**Précisions d'accès demandées à K** (`src/core/access/catalog.ts`) :
+**Précisions d'accès demandées à K** (`src/core/access/catalog.ts`) : six méthodes toujours permises (et non quatre,
+MC71-UC-15) et deux capacités `admin` :
 
 | Méthode | Nature | Toujours permise | Motif |
 |---|---|---|---|
@@ -437,17 +482,19 @@ les étapes ci-dessous sont l'ordre de travail interne, pas des livraisons sépa
 | — | essais e2e de la personnalisation | `tests/e2e/ux-*` | compris |
 
 Total U : **8 à 14 cycles**. **Travaux d'autres responsables, non chiffrés ici** :
-- K : précisions du catalogue ; portée « compte », concordance par portée et réalignement (lots L0 à L2) ; lecture du
-  compte qui synchronise le poste (§4.3) ; forme des conflits (§5) ;
+- K : précisions du catalogue ; portée « compte », concordance par portée (L0 ou L1) et réalignement (lots L0 à L2) ;
+  confirmation de `sync.node` pour la garde §4.3 (déjà `always`) ; forme des conflits (§5, accord écrit avant la
+  déclaration) ; sort de la valeur `local` (§3.2) ;
 - coordination : notification sans événement (§4.4, option A) ; libellés d'action du Journal (§4.5) ; clés réservées
   et `openSection` (REP U-2, U-3) ; export (§8 bis) ; doublons `view` (option, §3.4).
 
 ## 12. Points ouverts pour la relecture
 
 1. [O, propriétaire, avec U3] modèle par défaut (§6.1) ; repli des `modulePanels` (§9, point 9).
-2. [O, coordination et K] notification sans événement, option A ou B ; concordance (§4.4).
-3. [O, K] lecture du compte qui synchronise le poste ; table propre au poste pour la disposition (§4.3) ; forme des
-   conflits (§5) ; nature `admin` et groupe (§6.2).
-4. [O, coordination] libellés d'action du Journal (§4.5) ; export (§8 bis) ; doublons `view` (§3.4).
+2. [C] notification sans événement : option A (REP-20261005-1415-U) ; [O, K] concordance par portée en L0 ou L1 (§4.4).
+3. [O, K] confirmation de `sync.node` ; report éventuel des lignes propres au poste au réalignement (§3.3) ; forme des
+   conflits, par écrit (§5) ; nature `admin` et groupe (§6.2) ; valeur `local` (§3.2).
+4. [C] libellés d'action du Journal ajoutés par la coordination avec U3 (§4.5) ; export : limite écrite, EC-61 (§8 bis) ;
+   [O, coordination] doublons `view` (§3.4).
 5. [O] surcouche des tableaux de bord par projet, plus tard (§7).
 6. Rien ici n'est une décision métier ; aucun libellé de méthode figée n'est renommé.

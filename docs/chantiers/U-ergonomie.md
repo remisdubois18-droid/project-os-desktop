@@ -342,7 +342,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 4b34514 — 2026-10-05T10:56Z
 - Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
 - Question exacte : « La coordination transmet-elle aux responsables les textes proposés ci-dessous (R5 de l'audit : identifiants techniques et mentions de vérification déplacés dans un bloc replié « Détails techniques » ou dans Aide › État de vérification, badge court gardé là où la fonction s'active, R-26) ? »
-- Contexte : Textes proposés (guide du ton `docs/ergonomie/TON.md`) : Studio (coordination, `features/studio/StudioPage.tsx`, `MethodViewer.tsx`) : sous le nom de la méthode, retirer « builtin.* » de la ligne visible et l'afficher dans « Détails techniques » ; anciennes versions repliées sous « Versions précédentes (n) ». Fournisseurs (M, `ProvidersPage.tsx`) : badge « À tester avec votre service » au lieu de « testé sur serveur simulé … recette (non faite) », colonne « Protocole » et « (R-31) » dans « Détails techniques ». Formats (L, `FormatsPage.tsx`, `core/formats/matrix.ts`) : colonnes « Module » et « Lot », pastilles « couvert F3 » dans « Détails techniques » ; phrase « 39 format(s) pris en charge sur 34 inventoriés » à reformuler (« 39 formats pris en charge »). Synchronisation (K, texte produit par `src/backend/modules/sync/service.ts:433` et affiché par `SyncPage.tsx` ; des essais de K et de M attendent « serveur simulé », à aligner par leurs responsables) : « État : testé sur serveur simulé : entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) » → badge « Non vérifié sous Windows » + détail dans l'Aide. Point sur ce poste (O, `HostingPage.tsx`) : titre identique au menu (« Point sur ce poste ») ; état de test dans l'Aide. Extensions (N) : mentions de vérification dans l'Aide, panneaux toujours affichés. Journal (U, fait par U dans `history/**`).
+- Contexte : Textes proposés (guide du ton `docs/ergonomie/TON.md`) : Studio (coordination, `features/studio/StudioPage.tsx`, `MethodViewer.tsx`) : sous le nom de la méthode, retirer « builtin.* » de la ligne visible et l'afficher dans « Détails techniques » ; anciennes versions repliées sous « Versions précédentes (n) ». Fournisseurs (M, `ProvidersPage.tsx`) : badge « Testé sur serveur simulé » là où la fonction s'active (règle 6 du guide du ton : trois états distincts, « Conçu », « Testé sur serveur simulé », « Non vérifié sous Windows » ; correction MC71-UC-14), détail de la recette dans l'Aide ; colonne « Protocole » et « (R-31) » dans « Détails techniques ». Formats (L, `FormatsPage.tsx`, `core/formats/matrix.ts`) : colonnes « Module » et « Lot », pastilles « couvert F3 » dans « Détails techniques » ; phrase « 39 format(s) pris en charge sur 34 inventoriés » à reformuler (« 39 formats pris en charge »). Synchronisation (K, texte produit par `src/backend/modules/sync/service.ts:433` et affiché par `SyncPage.tsx` ; des essais de K et de M attendent « serveur simulé », à aligner par leurs responsables) : « État : testé sur serveur simulé : entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) » → badge « Testé sur serveur simulé » (état réel de la fonction, règle 6 du guide du ton) ; détail (entités, conflits, fichiers C5) dans l'Aide ; « Non vérifié sous Windows » seulement là où c'est l'état (correction MC71-UC-14). Point sur ce poste (O, `HostingPage.tsx`) : titre identique au menu (« Point sur ce poste ») ; état de test dans l'Aide. Extensions (N) : mentions de vérification dans l'Aide, panneaux toujours affichés. Journal (U, fait par U dans `history/**`).
 - Options : (a) transmission telle quelle ; (b) transmission après la page Aide › État de vérification (U3) ; (c) autre.
 - Bloqué : Rien chez U (les textes de U sont repris dans ses fichiers).
 - Peut continuer : Tout.
@@ -434,7 +434,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Historique des réponses : aucune
 
 ### U-11 — R12 : retour au catalogue des méthodes sans perte (coordination, `features/studio/StudioPage.tsx`)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 56f4eaa — 2026-10-05T12:40Z
@@ -444,11 +444,11 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : (a) le Studio suit `reselected` avec sa confirmation ; (b) rien (le clic reste sans effet).
 - Bloqué : R12 (constat 20) pour le Studio.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
 - Historique des réponses : aucune
 
 ### U-12 — Information : refus `extensions.panels` inscrit au Journal à l'ouverture de l'écran « Projets » par un compte limité (N)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 56f4eaa — 2026-10-05T12:40Z
@@ -458,11 +458,11 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : (a) transmission à N ; (b) rien.
 - Bloqué : rien chez U (l'essai de U ne vérifie que `portfolio.overview` et `meetings.get`).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
 - Historique des réponses : aucune
 
 ### U-13 — Suites de l'ADR-U1 v2 et du glossaire (coordination)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 56f4eaa — 2026-10-05T12:55Z
@@ -472,7 +472,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : pour chaque point, oui ou non (avec motif).
 - Bloqué : U3 (après la relecture de la v2).
 - Peut continuer : U5 (rubrique « Réunions »), U2, U6.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
 - Historique des réponses : aucune
 
 ## Journal
@@ -532,7 +532,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 ### 2026-10-05T12:36Z — LIV-20261005-1230-U reçu (moment C MC69)
 
-- Lu à 12:36Z : U0 levée sous réserves (ADR-U1 recevable sous réserves, version 2 avant U3) ; U1 à corriger avant
+- Assemblage fusionné à 12:28Z (`56f4eaa`, après `a5b43a0` de 12:25Z), message lu à 12:36Z (ordre précisé, MC71-UB-9) : U0 levée sous réserves (ADR-U1 recevable sous réserves, version 2 avant U3) ; U1 à corriger avant
   intégration (MC69-U-1, MC69-U-2) ; réponses REP-20261005-1230-U aux demandes U-1 à U-10 (statuts passés à
   « répondue »). Assemblage `a5b43a0` fusionné (`56f4eaa`) ; ligne « État » : les deux informations gardées.
 - Corrections (fichiers de U) :
@@ -565,9 +565,48 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   (version de méthode, trois badges R-26 distincts), `CHARTE.md` v2 (fonds des contrastes, entrées #e6e9ef) ; demande
   **U-13**. Aucune méthode `ui.*`, migration ni déclaration : relecture de la v2 attendue (U-13).
 - Vérifié : `npm run verify` vert (chevauchements : aucun ; 257 fichiers d'essais, 2773 essais réussis, 36 ignorés ;
-  e2e : 99 réussis en 8,4 min). Non vérifié sous Windows.
+  e2e : 99 réussis, 1 ignoré, en 8,4 min ; précision MC71-UB-9). Non vérifié sous Windows.
 - Reste à faire : U5 (rubrique « Réunions », préparée), U2 (jetons après validation de la charte), U3 après la
   relecture de l'ADR-U1 v2 (U-13), U4, U6, T.
+
+### 2026-10-05T14:18Z — LIV-20261005-1430-U reçu (moment C MC71)
+
+- Lu à 14:18Z : `b8bbc9e` **intégré** dans l'assemblage `d29d65f` (fusion `e108028`) ; parties A et B levées sous
+  réserves ; ADR-U1 v2 recevable sous réserves ; réponses REP-20261005-1415-U à U-11, U-12, U-13 (statuts passés à
+  « répondue ») ; **construction de U3 autorisée** aux conditions de la réponse. Assemblage `d29d65f` fusionné.
+- Corrections (fichiers de U) :
+  - **MC71-UA-1** : planning : colonne en flex, pastille `flex: none`, bouton avec l'ellipse ; essai : marque et `.ref`
+    de l'élément en retard au titre long entièrement visibles dans la colonne ;
+  - **MC71-UB-1** : `ux-droits-sans-trace.spec.ts` : compte « Carole » qui lit le projet et ses éléments sans
+    `meetings.get` ; **rouge vérifié** sans la garde (refus `meetings.get` inscrit), vert avec ;
+  - **MC71-UA-2** : calendrier : étiquettes contenues dans la case du jour (`grid-template-columns: minmax(0, 1fr)`) ;
+    essai contre la case du jour ;
+  - **MC71-UB-2** : essai « Valideur » (compte « Dana ») : statut changé, saisie gardée, aucun refus `items.update` ;
+    **rouge vérifié** avec la mutation `saveFirst = dirty` ;
+  - **MC71-UB-3, UB-4** : `permissionFor` à trois états (`yes`, `no`, `partial` « selon l'élément ») ; limite écrite
+    dans `components/permissions.ts` ; dans la fiche, droit inconnu ou `partial` : comportement ordinaire
+    (enregistrer d'abord), texte « selon l'élément » ; écran Projets : erreur de lecture des retards affichée ;
+  - **MC71-UB-5** : règle de l'essai des pluriels resserrée (échantillons trouvés et ignorés vérifiés) ; quatre
+    pluriels passés à `plural()` (`RisksTab`, `JournalPage` ×2, `ProjectsPage`) ; essai : aucun « > 1 ? 's' » ;
+  - **MC71-UB-6** : `.ref` à 12 px au moins ;
+  - **MC71-UB-8** : `tests/unit-web/ux-permissions.test.ts` (individuel, granted, always, partial, denied, absente,
+    erreur) ;
+  - **MC71-UB-9** : heures de la fusion et « 1 ignoré » précisés ci-dessus ;
+  - **MC71-UA-3** : commentaire de `NavigationApi.reselected` (comparer à la valeur lue au montage) ;
+  - même défaut que MC69-U-2, trouvé par l'essai : `history.list`, `proposals.list` et `phases.overview` appelés
+    sans droit par mes écrans (`ProjectPage`, `CockpitView`, `ItemEditor`) : désormais par `callIfAllowed` ; essai :
+    aucun de ces refus inscrit ;
+  - **MC71-UC-14** : exemple de `TON.md` et textes de U-4 alignés sur la règle 6 (trois états distincts).
+- **Garde de sortie** (MC71-UA-5, demandée à U) : `setLeaveGuard(fn)` dans `NavigationApi`, consultée par
+  `openSection`, `navigate`, les entrées des projets et le nouveau clic ; **placée dans le lot U3** (étape b, menu),
+  construit maintenant ; la coordination y branche ensuite le Studio.
+- **Charte** : captures des options A et B sur quatre écrans (`docs/ergonomie/2026-10-05-charte/`), produites par
+  `tests/e2e/ux-charte-captures.spec.ts` ; rien n'est appliqué à l'application.
+- ADR-U1 **v3** (version courte) : MC71-UC-1 à UC-13 et limite de l'export (§8 bis).
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 258 fichiers d'essais, 2779 essais réussis, 36 ignorés ;
+  e2e : 100 réussis, 1 ignoré, en 6,1 min). Non vérifié sous Windows.
+- Reste à faire : **U3** (autorisé : contrat `ui.*`, résolveur, gestionnaires, menu, « Mon travail », Aide, tableaux de
+  bord, garde de sortie ; déclaration `replication` après accord de K), puis U5, U4, U6, T.
 
 ## Compte rendu
 

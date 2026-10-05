@@ -2,6 +2,8 @@
  * Chantier U — revue MC69-U-2 : en espace d'équipe, un compte limité à un projet ouvre l'écran « Projets » (carte avec
  * les retards, R1) et la fiche d'une réunion (participants de la tenue, R3) **sans** qu'aucun refus ne soit inscrit au
  * Journal : l'interface lit le droit sans trace (`access.myPermissions`) avant `portfolio.overview` et `meetings.get`.
+ * Comptes : « Bob » (responsable d'Alpha, lit tout) ; « Carole » (lit le projet et ses éléments, **sans**
+ * `meetings.get`, MC71-UB-1) ; « Dana » (Valideur : change les statuts sans pouvoir modifier, MC69-U-4, MC71-UB-2).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -20,7 +22,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-test('compte limité à un projet : écran Projets et fiche de réunion sans refus inscrit au Journal', async () => {
+test('comptes limités à un projet : écran Projets, fiche de réunion, Valideur, sans refus inscrit au Journal', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Équipe');
@@ -37,6 +39,19 @@ test('compte limité à un projet : écran Projets et fiche de réunion sans ref
   const bob = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bob' });
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Responsable d’Alpha', fromPreset: 'responsable-projet' });
   await api(page, 'access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
+  await api(page, 'items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Choisir le prestataire', fields: { decideur: 'Alex Durand', date_decision: '2026-10-01' } });
+  const carole = await api<{ id: string }>(page, 'access.createAccount', { name: 'Carole' });
+  const lecture = await api<{ id: string }>(page, 'access.createRole', {
+    name: 'Lecture des projets et des éléments',
+    permissions: [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  await api(page, 'access.assign', { accountId: carole.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
+  const dana = await api<{ id: string }>(page, 'access.createAccount', { name: 'Dana' });
+  const valideur = await api<{ id: string }>(page, 'access.createRole', { name: 'Valideur d’Alpha', fromPreset: 'valideur' });
+  await api(page, 'access.assign', { accountId: dana.id, roleId: valideur.id, scope: { kind: 'project', projectId: alpha.id } });
   const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
   const fromSeq = before[0]?.seq ?? 0;
   await api(page, 'access.selectAccount', { accountId: bob.id });
@@ -54,11 +69,38 @@ test('compte limité à un projet : écran Projets et fiche de réunion sans ref
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Alpha' })).toBeVisible();
 
-  // Retour au compte propriétaire : aucun refus de `portfolio.overview` ni de `meetings.get` inscrit depuis le choix de Bob.
+  // Carole : fiche de la réunion sans droit `meetings.get` (participants de la tenue non lus, aucun refus inscrit).
+  await api(page, 'access.selectAccount', { accountId: carole.id });
+  await expect(page.getByTestId('current-account')).toContainText('Carole');
+  await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
+  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await page.getByRole('button', { name: 'Comité de suivi' }).click();
+  await expect(dialog.getByRole('heading', { name: /Comité de suivi/ })).toBeVisible();
+  await expect(dialog.getByTestId('held-participants')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Dana (Valideur) : titre modifié, puis « Enregistrer la décision » : statut changé, saisie gardée, aucune tentative
+  // d'enregistrement refusée.
+  await api(page, 'access.selectAccount', { accountId: dana.id });
+  await expect(page.getByTestId('current-account')).toContainText('Dana');
+  await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
+  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
+  await dialog.getByLabel('Titre').fill('Choisir le prestataire (modifié)');
+  await expect(dialog.getByTestId('transition-dirty-hint')).toContainText('Votre compte ne peut pas enregistrer ces modifications');
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Choisir le prestataire (modifié)');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Retour au compte propriétaire : aucun refus de `portfolio.overview`, `meetings.get` ni `items.update` inscrit.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   const denials = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
   expect(denials).not.toContain('portfolio.overview');
   expect(denials).not.toContain('meetings.get');
+  expect(denials).not.toContain('items.update');
+  // Lectures facultatives des écrans de U (historique, propositions, phases) : jamais appelées sans le droit.
+  for (const method of ['history.list', 'proposals.list', 'phases.overview']) expect(denials).not.toContain(method);
   await app.close();
 });

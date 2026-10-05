@@ -43,7 +43,7 @@
 | « 0 élément(s) » | « Aucun élément » |
 | « Méthode Méthode simple v1.3.0 » | « Méthode simple » partout ; la version n'apparaît qu'aux endroits où elle sert : fiche du projet (« Méthode : Méthode simple, version 1.3.0 »), migration, Méthodes |
 | « Non applicable : la méthode ne définit ni phases ni type de jalon (trait « milestone »). » | « Sans objet : la méthode n'a pas de jalons. » |
-| « testé sur serveur simulé ; recette (non faite) » | badge « À tester avec votre service » + détail dans l'Aide |
+| « testé sur serveur simulé ; recette (non faite) » au milieu du texte | badge « Testé sur serveur simulé » là où la fonction s'active, et le détail (recette, conditions) dans Aide › État de vérification (règle 6 : trois états distincts, MC71-UC-14) |
 | « Enregistrer » à côté de « Enregistrer la décision » | « Enregistrer les modifications » à côté de « Enregistrer la décision » |
 | « Échéance dépassée » sans marque | « En retard » (texte, couleur et mot, jamais la couleur seule) |
 

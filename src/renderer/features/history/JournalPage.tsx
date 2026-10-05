@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from 
 import { useToast } from '../../components/toast';
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
+import { plural } from '../../components/text';
 
 const PAGE_SIZE = 25;
 
@@ -122,7 +123,7 @@ export function JournalPage() {
       });
       if (!destination) return;
       const r = await call('backup.auditExportCsv', { ...params, destination });
-      toast.success(`Journal exporté : ${r.rows} événement${r.rows > 1 ? 's' : ''}`);
+      toast.success(`Journal exporté : ${plural(r.rows, 'événement', 'événements')}`);
     } catch (e) {
       setError(toApiError(e));
     }
@@ -211,7 +212,7 @@ export function JournalPage() {
       </form>
 
       <p className="muted" aria-live="polite">
-        {page.data ? `${total} événement${total > 1 ? 's' : ''}` : ''}
+        {page.data ? plural(total, 'événement', 'événements') : ''}
       </p>
       {page.loading && !page.data && <Spinner />}
       {page.data && page.data.events.length === 0 && <EmptyState title="Aucun événement ne correspond aux filtres" />}
