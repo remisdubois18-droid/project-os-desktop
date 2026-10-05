@@ -40,8 +40,10 @@ afterEach(async () => {
 /**
  * Recette Windows RW2-K-1 : crée les dossiers un à un sous `dir` et rend, pour chaque entrée réellement créée, le nom
  * demandé qui l'a créée. Un système qui distingue tous les noms (Linux) rend chaque nom tel quel ; un système
- * insensible à la casse ou qui retire le point final (NTFS) fond certains noms dans une entrée déjà créée : ils sont
- * rendus dans `merged`, avec l'entrée qu'ils désignent réellement (même identité de fichier).
+ * insensible à la casse (NTFS) fond certains noms dans une entrée déjà créée : ils sont rendus dans `merged`, avec
+ * l'entrée qu'ils désignent réellement (même identité de fichier). Le point final (`enregistrés.`) peut être gardé
+ * ou retiré selon le chemin de création (préfixe `\\?\` de Node sous Windows, revue MC66-KW-1) : les deux issues sont
+ * admises, la prochaine recette dira laquelle a lieu.
  */
 function createEntries(dir: string, names: string[], withFile = false) {
   const creator = new Map<string, string>();
@@ -54,8 +56,13 @@ function createEntries(dir: string, names: string[], withFile = false) {
     expect(added.length, name).toBeLessThanOrEqual(1);
     if (added.length === 1) creator.set(added[0]!, name);
     else {
-      const ino = statSync(join(dir, name)).ino;
-      const entry = [...before].find((n) => statSync(join(dir, n)).ino === ino);
+      // Identité en `bigint` (revue MC66-KW-2) : sous Windows, l'identifiant de fichier 64 bits dépasse 2^53.
+      const id = (path: string) => statSync(path, { bigint: true });
+      const target = id(join(dir, name));
+      const entry = [...before].find((n) => {
+        const st = id(join(dir, n));
+        return st.ino === target.ino && st.dev === target.dev;
+      });
       expect(entry, name).toBeDefined();
       merged.push({ name, entry: entry! });
     }
@@ -93,8 +100,9 @@ function expectNarrowRemoval(dir: string, created: ReturnType<typeof createEntri
   const expectedRemoved = entries.filter(([, name]) => removedNames.includes(name)).map(([entry]) => entry).sort();
   const expectedKept = entries.filter(([, name]) => keptNames.includes(name)).map(([entry]) => entry).sort();
   // Comparaison étroite conservée : chaque nom fondu le serait aussi par elle (retiré avec un retiré, gardé avec un gardé),
-  // sauf le point final que Windows retire à la création (`enregistrés.` → `enregistrés`) : le système ne peut pas
-  // garder ce dossier à part, l'entrée réelle est jugée par son nom réel.
+  // sauf un nom à point final, si le système le retire à la création (`enregistrés.` → `enregistrés`, issue possible et
+  // non affirmée, revue MC66-KW-1) : le système ne peut alors pas garder ce dossier à part ; l'entrée réelle est jugée
+  // par son nom réel.
   for (const { name, entry } of created.merged) {
     const by = created.creator.get(entry)!;
     if (name.replace(/\.+$/, '') === name) expect(removedNames.includes(name), `${name} → ${entry}`).toBe(removedNames.includes(by));
@@ -260,7 +268,7 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     await o.a.call('backup.create', { destination: archive });
     const copy = join(env.root, 'copie');
     await o.a.call('backup.restore', { path: archive, directory: copy });
-        const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
+    const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
     // MC50-C-1 : retrait étroit (NFC puis casse) : `Recordings`, `recordingſ`, `recordıngs` retirés ; les dossiers que
     // l'utilisateur a pu créer et qu'aucun système de fichiers ne confond avec `recordings` restent.
     const removedNames = ['Recordings', 'recordingſ', 'recordıngs'];
