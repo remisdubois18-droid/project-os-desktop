@@ -159,7 +159,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
                 <td>{KIND_LABELS[c.kind]}</td>
                 <td>
                   {c.method && METHOD_STATUS_LABELS[c.method.status]}
-                  {c.template && (!c.template.exists ? 'Absent de l’espace' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque')}
+                  {c.template && (!c.template.exists ? 'Absent de l’espace' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque générique')}
                   {c.pack && (c.pack.exists ? 'Dans la bibliothèque des packs (reste si l’extension est désactivée ou désinstallée)' : 'Absent de la bibliothèque des packs')}
                   {c.disabledByExtension && <div className="small muted">mis hors service par la désactivation</div>}
                 </td>
