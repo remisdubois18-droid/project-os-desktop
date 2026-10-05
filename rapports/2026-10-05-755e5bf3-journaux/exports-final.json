@@ -1,0 +1,22 @@
+[
+  {
+    "id": "M3",
+    "text": "Dérogations uniquement\nDate\tAuteur\tÉlément\tAction\tDétail\n05/10/2026 02:39\tAgent recette\tDépendance entrante\tcréation\tUn élément du projet « Recette Word » dépend désormais de A-1 « Première action »\n05/10/2026 02:39\tAgent recette\tR-1 « Réunion enregistrée »\tréunion\tRéunion planifiée (Réunion)\n05/10/2026 02:39\tAgent recette\tR-1 « Réunion enregistrée »\tcréation\tcréation\n05/10/2026 02:10\tAgent recette\tMessagerie « Messagerie fictive »\tsecret enregistré\tMot de passe du compte « Messagerie fictive » enregistré dans le coffre du poste (jamais dans l’espace)\n05/10/2026 02:10\tAgent recette\tMessagerie « Messagerie fictive »\tcréation\tCompte de messagerie « Messagerie fictive » (imap.exemple.invalid, boîte « INBOX ») : lecture seule, aucun message lu\n05/10/2026 02:10\tAgent recette\tConnecteur « Classeur essai »\tcréation\tSynchronisation « Classeur essai » (suivi-essai.xlsx) : 0 ligne(s) reportée(s) dans le projet, 1 dans le fichier, 0 conflit(s), 0 en erreur, 0 signalée(s)\n05/10/2026 02:10\tAgent recette\tConnecteur « Classeur essai »\tcréation\tConnexion « Classeur essai » créée (tableur d’échange : suivi-essai.xlsx)\n05/10/2026 02:10\tAgent recette\tConnecteur « Agenda essai »\tcréation\tAgenda « Agenda essai » exporté dans « agenda-essai.ics » : 1 événement(s), 1 changement(s)\n05/10/2026 02:10\tAgent recette\tConnecteur « Agenda essai »\tcréation\tConnexion « Agenda essai » créée (agenda : agenda-essai.ics)\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tchangement de statut\tÀ faire → En cours\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tcréation\tcréation\n05/10/2026 02:10\tAgent recette\tProjet\tcréation\tCréation du projet"
+  },
+  {
+    "id": "F18",
+    "text": "Aperçu du texte — version 1\n×\n\nTexte seul (fidélité F1) : la mise en forme, les images et les pièces jointes ne sont pas montrées.\n\nProjet : Recette Word\n\nRédacteur : [Valeur absente : Document — Rédacteur]\n\nFermer"
+  },
+  {
+    "id": "M1",
+    "proposed": "Dépendances Recette Word.vsdx",
+    "pathLength": 159,
+    "exported": true
+  },
+  {
+    "id": "M2",
+    "proposed": "Dépendances du portefeuille.vsdx",
+    "pathLength": 162,
+    "exported": true
+  }
+]

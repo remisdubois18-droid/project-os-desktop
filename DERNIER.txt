@@ -1,42 +1,12 @@
-﻿Vérification Project OS sur Windows — 2026-09-30 21:30:00
-Système : Microsoft Windows 10 Famille 10.0.19045
-Node : v24.21.0 · npm : 11.19.0
-Révision : 09cba6d (claude/cool-curie-c6snmd)
-
-=== Installation des dépendances (npm ci) ===
--> OK (9 s)
-
-=== Contrôle des types ===
--> OK (3 s)
-
-=== Frontières d'architecture ===
--> OK (1 s)
-
-=== Tests unitaires et d'intégration ===
--> OK (148 s)
-
-=== Parcours de bout en bout (sources) ===
--> OK (422 s)
-
-=== Construction de l'installateur ===
--> OK (80 s)
-
-=== Installation silencieuse (profil utilisateur) ===
-Installateur : Project-OS-Setup-0.7.0.exe (107 Mo)
-Installée : %USERPROFILE%\AppData\Local\Programs\Project OS\Project OS.exe
--> OK (10 s)
-
-=== Parcours de bout en bout (application installée) ===
--> OK (436 s)
-
-=== Résumé ===
-OK     Installation des dépendances (npm ci) (9 s)
-OK     Contrôle des types (3 s)
-OK     Frontières d'architecture (1 s)
-OK     Tests unitaires et d'intégration (148 s)
-OK     Parcours de bout en bout (sources) (422 s)
-OK     Construction de l'installateur (80 s)
-OK     Installation silencieuse (profil utilisateur) (10 s)
-OK     Parcours de bout en bout (application installée) (436 s)
-Rapport : %USERPROFILE%\Documents\Codex\2026-09-30\sur-la-branche-claude-cool-curie\work\project-os-desktop\verification-windows.txt
-Toutes les vérifications ont réussi.
+Recette Windows 2026-10-05
+Révision 755e5bf3e2058c116f634cc6a5e236ed10998d15 — version 0.8.0 — N07=17
+Phase 0 : OK=4, ÉCART=1, BLOQUÉ=0, HUMAIN=1, NON FAIT=0
+Phase 1 : OK=8, ÉCART=1, BLOQUÉ=0, HUMAIN=0, NON FAIT=0
+Phase 2 : OK=3, ÉCART=2, BLOQUÉ=0, HUMAIN=0, NON FAIT=0
+Phase 3 : OK=98, ÉCART=2, BLOQUÉ=8, HUMAIN=18, NON FAIT=3
+Phase 4 : OK=7, ÉCART=1, BLOQUÉ=0, HUMAIN=2, NON FAIT=3
+Total : OK=120, ÉCART=7, BLOQUÉ=8, HUMAIN=21, NON FAIT=6
+Tests unitaires : 2 667 réussis, 9 échoués, 69 ignorés ; e2e : 97 réussis, 1 ignoré sur sources, paquet et application installée.
+Qualité : 35 réussites ordinaires, 1 défaut QA04 attendu, 1 ignoré ; seuil portefeuille dépassé ; CSVjournal codes internes.
+Nuit : contrôle après première publication à faire ; non installée.
+Rapport : rapports/2026-10-05-755e5bf3-recette-agent.md

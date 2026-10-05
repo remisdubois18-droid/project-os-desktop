@@ -1,0 +1,77 @@
+[
+  {
+    "id": "B8",
+    "status": "OK",
+    "detail": {
+      "savedWhileWordOpen": true,
+      "versions": 3,
+      "text": "DOC-1 Modèle recette\nEn rédaction\nDocument\nVersion 3\nModèle « Modèle recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv3\tModifiée hors application\t05/10/2026 02:42\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv2\tModifiée hors application\t05/10/2026 02:23\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 02:10\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 3)\n\n1 écart(s) détecté(s) par rapport à la génération v1. Aucune correction n’est faite automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les données.\n\nEmplacement\tNature de l’écart\tDans le document\tDonnée de référence\tÀ la génération\tProvenance\t\nActions\n\nProjet — Nom\tModifiée dans le document\tRecette Word modifiée ouverte\tRecette Word\tRecette Word\tNom du projet « Recette Word »\t\nReporter dans la donnée"
+    }
+  },
+  {
+    "id": "G7",
+    "status": "ÉCART",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:14:464\n    at async holdWord (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:10:570)\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:7:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:14:2"
+  },
+  {
+    "id": "M1-M3",
+    "status": "OK",
+    "detail": {
+      "exports": [
+        {
+          "which": "projet",
+          "file": "Dépendances Recette Word final.vsdx",
+          "text": "Graphe exporté : 2 élément(s), 1 dépendance(s) — C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Dépendances Recette Word final.vsdx"
+        },
+        {
+          "which": "portefeuille",
+          "file": "Dépendances du portefeuille final.vsdx",
+          "text": "Graphe exporté : 2 élément(s), 1 dépendance(s) — C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Dépendances Recette Word final.vsdx"
+        }
+      ],
+      "history": "Dérogations uniquement\nDate\tAuteur\tÉlément\tAction\tDétail\n05/10/2026 02:39\tAgent recette\tDépendance entrante\tcréation\tUn élément du projet « Recette Word » dépend désormais de A-1 « Première action »\n05/10/2026 02:39\tAgent recette\tR-1 « Réunion enregistrée »\tréunion\tRéunion planifiée (Réunion)\n05/10/2026 02:39\tAgent recette\tR-1 « Réunion enregistrée »\tcréation\tcréation\n05/10/2026 02:10\tAgent recette\tMessagerie « Messagerie fictive »\tsecret enregistré\tMot de passe du compte « Messagerie fictive » enregistré dans le coffre du poste (jamais dans l’espace)\n05/10/2026 02:10\tAgent recette\tMessagerie « Messagerie fictive »\tcréation\tCompte de messagerie « Messagerie fictive » (imap.exemple.invalid, boîte « INBOX ») : lecture seule, aucun message lu\n05/10/2026 02:10\tAgent recette\tConnecteur « Classeur essai »\tcréation\tSynchronisation « Classeur essai » (suivi-essai.xlsx) : 0 ligne(s) reportée(s) dans le projet, 1 dans le fichier, 0 conflit(s), 0 en erreur, 0 signalée(s)\n05/10/2026 02:10\tAgent recette\tConnecteur « Classeur essai »\tcréation\tConnexion « Classeur essai » créée (tableur d’échange : suivi-essai.xlsx)\n05/10/2026 02:10\tAgent recette\tConnecteur « Agenda essai »\tcréation\tAgenda « Agenda essai » exporté dans « agenda-essai.ics » : 1 événement(s), 1 changement(s)\n05/10/2026 02:10\tAgent recette\tConnecteur « Agenda essai »\tcréation\tConnexion « Agenda essai » créée (agenda : agenda-essai.ics)\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tchangement de statut\tÀ faire → En cours\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tcréation\tcréation\n05/10/2026 02:10\tAgent recette\tProjet\tcréation\tCréation du projet",
+      "visio": "HUMAIN"
+    }
+  },
+  {
+    "id": "J6",
+    "status": "ÉCART",
+    "error": "Error: Command failed: powershell.exe -NoProfile -Command $recetteEnfant=Get-CimInstance Win32_Process -Filter \"ProcessId=3492\"; if($recetteEnfant.ParentProcessId -ne 39080 -or $recetteEnfant.CommandLine -notmatch 'dist[\\/]point[\\/]point\\.js' -or $recetteEnfant.Name -ne 'Project OS.exe'){throw 'Processus non reconnu : aucun arrêt'}; [pscustomobject]@{id=$recetteEnfant.ProcessId;parent=$recetteEnfant.ParentProcessId;pointEntryRecognized=$true} | ConvertTo-Json; Stop-Process -Id 3492 -Force\nProcessus non reconnu : aucun arrêt\r\nAu caractère Ligne:1 : 232\r\n+ ... 'Project OS.exe'){throw 'Processus non reconnu : aucun arrêt'}; [pscu ...\r\n+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (Processus non reconnu : aucun arrêt:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : Processus non reconnu : aucun arrêt\r\n \r\n\n    at genericNodeError (node:internal/errors:986:15)\n    at wrappedFn (node:internal/errors:540:14)\n    at ChildProcess.exithandler (node:child_process:417:12)\n    at ChildProcess.emit (node:events:514:28)\n    at maybeClose (node:internal/child_process:1141:16)\n    at ChildProcess._handle.onexit (node:internal/child_process:306:5)"
+  },
+  {
+    "id": "W3-CON",
+    "status": "OK",
+    "detail": {
+      "spaceCreated": true,
+      "reopened": true,
+      "name": "CON",
+      "projectRetained": true
+    }
+  },
+  {
+    "id": "W3-Aux",
+    "status": "OK",
+    "detail": {
+      "spaceCreated": true,
+      "reopened": true,
+      "name": "Aux",
+      "projectRetained": true
+    }
+  },
+  {
+    "id": "W2",
+    "status": "OK",
+    "detail": {
+      "directoryLength": 201,
+      "documentPathLength": 346,
+      "wordOpened": false,
+      "wordError": "Impossible d’appeler une méthode dans une expression Null.\r\nAu caractère \r\nC:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\verifier-office.ps1:31 : \r\n4\r\n+    $recetteDoc.Close(0)\r\n+    ~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : InvalidOperation : (:) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : InvokeMethodOnNull\r\n \r\n",
+      "dataRetained": true
+    }
+  },
+  {
+    "id": "W6-W7",
+    "status": "ÉCART",
+    "error": "electron.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> \"C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe\" \"--inspect=0\" \"--remote-debugging-port=0\" \n<launched> pid=22116\n[pid=22116][out] \n[pid=22116][err] Debugger listening on ws://127.0.0.1:50300/0c98bc84-87a6-4570-be18-8c7907b81271\n[pid=22116][err] For help, see: https://nodejs.org/learn/getting-started/debugging\n[pid=22116][err] Debugger attached.\n[pid=22116][err] \n[pid=22116][err] DevTools listening on ws://127.0.0.1:50302/devtools/browser/215b714e-8179-463f-bc0a-6a12588802de\n[pid=22116][err] [41928:1005/024300.467:ERROR:net\\disk_cache\\cache_util_win.cc:25] Unable to move the cache: Accès refusé. (0x5)\nCall log:\n\u001b[2m  - <launching> \"C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe\" \"--inspect=0\" \"--remote-debugging-port=0\"\u001b[22m\n\u001b[2m  - <launched> pid=22116\u001b[22m\n\u001b[2m  - [pid=22116][out]\u001b[22m\n\u001b[2m  - [pid=22116][err] Debugger listening on ws://127.0.0.1:50300/0c98bc84-87a6-4570-be18-8c7907b81271\u001b[22m\n\u001b[2m  - [pid=22116][err] For help, see: https://nodejs.org/learn/getting-started/debugging\u001b[22m\n\u001b[2m  - <ws connecting> ws://127.0.0.1:50300/0c98bc84-87a6-4570-be18-8c7907b81271\u001b[22m\n\u001b[2m  - <ws connected> ws://127.0.0.1:50300/0c98bc84-87a6-4570-be18-8c7907b81271\u001b[22m\n\u001b[2m  - [pid=22116][err] Debugger attached.\u001b[22m\n\u001b[2m  - [pid=22116][err]\u001b[22m\n\u001b[2m  - [pid=22116][err] DevTools listening on ws://127.0.0.1:50302/devtools/browser/215b714e-8179-463f-bc0a-6a12588802de\u001b[22m\n\u001b[2m  - <ws connecting> ws://127.0.0.1:50302/devtools/browser/215b714e-8179-463f-bc0a-6a12588802de\u001b[22m\n\u001b[2m  - <ws connected> ws://127.0.0.1:50302/devtools/browser/215b714e-8179-463f-bc0a-6a12588802de\u001b[22m\n\u001b[2m  - <ws disconnected> ws://127.0.0.1:50300/0c98bc84-87a6-4570-be18-8c7907b81271 code=1005 reason=\u001b[22m\n\u001b[2m  - [pid=22116][err] [41928:1005/024300.467:ERROR:net\\disk_cache\\cache_util_win.cc:25] Unable to move the cache: Accès refusé. (0x5)\u001b[22m\n\u001b[2m  - <ws disconnected> ws://127.0.0.1:50302/devtools/browser/215b714e-8179-463f-bc0a-6a12588802de code=1006 reason=\u001b[22m\n\u001b[2m  - [pid=22116] <kill>\u001b[22m\n\u001b[2m  - [pid=22116] <will force kill>\u001b[22m\n\u001b[2m  - [pid=22116] taskkill stderr: Erreur�: le processus \"22116\" est introuvable.\u001b[22m\n\u001b[2m  - [pid=22116] <process did exit: exitCode=0, signal=null>\u001b[22m\n\u001b[2m  - [pid=22116] starting temporary directories cleanup\u001b[22m\n\u001b[2m  - [pid=22116] finished temporary directories cleanup\u001b[22m\n\n    at async start (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\windows-installe.mjs:4:37)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:21:1265\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\windows-installe.mjs:7:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/windows-installe.mjs:21:2"
+  }
+]

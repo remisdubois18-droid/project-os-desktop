@@ -1,0 +1,58 @@
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot
+
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > état initial du point : genres retirés par plages, déclencheur recréé, origine intacte, inscription concordante ; jonction : relevé cumulé 756ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > inscription refusée (contenu changé après l’archive) : les lignes de ces genres ne sont ni comptées ni prises pour le dernier événement du point 432ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > MC36-KS-2 : erreur entre la levée et la recréation du déclencheur : tout est annulé, la copie reste protégée 251ms
+ × tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > MC50-C-1, C-2, MC49-C-5 : dossiers propres au poste retirés de la copie par comparaison étroite ; nom court refusé à la déclaration 217ms
+   → expected [ 'Enregistrés', 'Enregistrés' ] to deeply equal [ 'ENREGISTRÉS', 'Enregistrés', …(1) ]
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > aucune ligne de ces genres : aucune plage écrite 197ms
+ ✓ tests/integration/sync-historique-poste.test.ts > MC32-M-7 : historique d’un enregistrement (déclaration réelle de M) absent de l’état initial > `recording/imported` (titre, heure) et consentement : retirés de la copie du point, gardés à l’origine 240ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : magasin des contenus (`CONTENTS_DIR`) > déclaré comme dossier propre au poste (casse, alias de Windows) : refusé, état initial non chargé 572ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : magasin des contenus (`CONTENTS_DIR`) > préparation de l’état initial : seuls les contenus désignés par un fichier géré restent dans la copie ; origine intacte 228ms
+npx.cmd : 
+Au caractère 
+C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\recette-2026-10-05\executer-etapes.ps1:21 : 
+115
++ ... e-poste')){ & npx.cmd vitest run "tests/integration/$recetteNom.test. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages 
+gardées sans contenu > MC50-C-1, C-2, MC49-C-5 : dossiers propres au poste retirés de la copie par comparaison étroite 
+; nom court refusé à la déclaration
+AssertionError: expected [ 'Enregistrés', 'Enregistrés' ] to deeply equal [ 'ENREGISTRÉS', 'Enregistrés', …(1) ]
+
+- Expected
++ Received
+
+  [
+-   "ENREGISTRÉS",
+    "Enregistrés",
+    "Enregistrés",
+  ]
+
+ ❯ tests/integration/sync-historique-poste.test.ts:217:38
+    215|     // MC51-C-1 : déclaration en majuscules et forme décomposée (NFD) …
+    216|     const removed2 = removeStationData(copy2, [...BACKEND_MODULES, tem…
+    217|     expect(removed2.fileDirs.sort()).toEqual(['ENREGISTRÉS', 'Enregist…
+       |                                      ^
+    218|     expect(readdirSync(join(copy2, 'files')).filter((n) => n !== '.con…
+    219|     expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom c…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  01:44:59
+   Duration  7.58s (transform 51%, tests 39%, import 10%)
+
+  Transform  transforming modules took 3.76s · 51% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+JSON report written to C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/outputs/recette-windows-2026-10-05-755e5bf3/journaux/retest-sync-historique-poste.json
