@@ -1,0 +1,110 @@
+{
+  "date": "2026-10-05T01:34:41.7632388+02:00",
+  "windows": "Microsoft Windows 10 Famille",
+  "version": "10.0.19045",
+  "architecture": "64 bits",
+  "cpu": "AMD Ryzen 7 5800X 8-Core Processor             ",
+  "cores": 8,
+  "threads": 16,
+  "visibleMemoryKB": 33478852,
+  "cFreeBytes": 487463677952,
+  "language": "fr-FR",
+  "documents": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents",
+  "node": "v24.21.0",
+  "npm": "11.19.0",
+  "git": "git version 2.55.0.windows.3",
+  "powershell": "7.6.5",
+  "word": "16.0.17932.21000",
+  "excel": "16.0.17932.21000",
+  "powerpoint": "16.0.17932.21000",
+  "edge": "154.0.4258.53",
+  "profilePersonalExists": true,
+  "projectOsProcesses": [],
+  "officeProcesses": [],
+  "microEndpoints": [
+    {
+      "FriendlyName": "Casque (Beoplay H4 Hands-Free AG Audio)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (Steam Streaming Microphone)",
+      "Status": "OK"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (4- Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Casque (OPPO Enco Free2i Hands-Free AG Audio)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (Steam Streaming Speakers)",
+      "Status": "OK"
+    },
+    {
+      "FriendlyName": "Casque (OPPO Enco Free2i Hands-Free AG Audio)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Microphone (Steam Streaming Microphone)",
+      "Status": "OK"
+    },
+    {
+      "FriendlyName": "Casque (Beoplay H4 Stereo)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (3- Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Microphone sur casque (Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Microphone sur casque (3- Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (Beoplay H4)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "ROG PG259QN (NVIDIA High Definition Audio)",
+      "Status": "OK"
+    },
+    {
+      "FriendlyName": "Microphone sur casque (Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Realtek Digital Output (Realtek(R) Audio)",
+      "Status": "OK"
+    },
+    {
+      "FriendlyName": "Casque (OPPO Enco Free2i Stereo)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Microphone sur casque (4- Wireless Controller)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Microphone sur casque (Beoplay H4)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Casque (Beoplay H4 Hands-Free AG Audio)",
+      "Status": "Unknown"
+    },
+    {
+      "FriendlyName": "Haut-parleurs (Wireless Controller)",
+      "Status": "Unknown"
+    }
+  ]
+}

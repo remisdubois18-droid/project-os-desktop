@@ -1,0 +1,161 @@
+[
+  {
+    "file": "integration/backup.test.ts",
+    "count": 2,
+    "names": [
+      "sauvegarde et restauration sur une nouvelle installation (UC-03) restaure le magasin des contenus avec ses modes : dossier 700, contenus 400 (revue MC51-K-10)",
+      "sauvegarde et restauration sur une nouvelle installation (UC-03) restaure `files/` en 0o755 sous un umask permissif, quel que soit l’ordre des entrées (revue MC52-CO-1)"
+    ]
+  },
+  {
+    "file": "integration/formats-libreoffice.test.ts",
+    "count": 25,
+    "names": [
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) texte/note.docx : document produit ouvert par LibreOffice (PDF et .odt), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) texte/note.odt : document produit ouvert par LibreOffice (PDF et .docx), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) texte/note.rtf : document produit ouvert par LibreOffice (PDF et .docx), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) texte/note.fodt : document produit ouvert par LibreOffice (PDF et .docx), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) tableur/note.xlsx : document produit ouvert par LibreOffice (PDF et .ods), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) tableur/note.ods : document produit ouvert par LibreOffice (PDF et .xlsx), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) presentation/note.pptx : document produit ouvert par LibreOffice (PDF et .odp), valeurs relues",
+      "LibreOffice sous Linux : documents produits par Project OS (sens 1) presentation/note.odp : document produit ouvert par LibreOffice (PDF et .pptx), valeurs relues",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) texte/note.odt enregistré en .docx par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) texte/note.docx enregistré en .odt par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) texte/note.docx enregistré en .rtf par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) texte/note.docx enregistré en .fodt par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) tableur/note.ods enregistré en .xlsx par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) tableur/note.xlsx enregistré en .ods par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) presentation/note.odp enregistré en .pptx par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) presentation/note.pptx enregistré en .odp par LibreOffice : inspecté sans erreur, emplacements retrouvés, génération faite",
+      "LibreOffice sous Linux : fichiers écrits par LibreOffice importés par Project OS (sens 2) fichier texte converti en .docx et en .odt par LibreOffice : emplacement retrouvé",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel état « disponible » ; document généré exporté en PDF par l’API ; binaire .doc écrit par LibreOffice importé par conversion réelle",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel dessin .odg et diagramme .vsdx (module Draw) : exportés en PDF par l’API ; .vsdx enregistré en .odg par LibreOffice, texte retrouvé",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel Visio5TextFieldsWithUnits.vsd (Visio 5, fichier d’essai de libvisio, MPL 2.0, R-44) : importé comme pièce, texte lu par LibreOffice Draw puis le lecteur .odg (formats:vsdx:preview)",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel Visio6TextFieldsWithUnits.vsd (Visio 2000, fichier d’essai de libvisio, MPL 2.0, R-44) : importé comme pièce, texte lu par LibreOffice Draw puis le lecteur .odg (formats:vsdx:preview)",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel Visio11TextFieldsWithUnits.vsd (Visio 2003, fichier d’essai de libvisio, MPL 2.0, R-44) : importé comme pièce, texte lu par LibreOffice Draw puis le lecteur .odg (formats:vsdx:preview)",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel aperçu par conversion : dossiers temporaires créés dans le TMPDIR de l’essai, tous supprimés après la lecture (MC20-L-6, MC23-L-4)",
+      "LibreOffice sous Linux : chaîne du produit avec le convertisseur réel graphe des dépendances écrit en .vsdx par Project OS (écrivain pur, L-13) : ouvert par LibreOffice Draw sous Linux, PDF et .odg, textes et liens retrouvés",
+      "LibreOffice sous Linux : aucun réseau avec le profil jetable du produit (MC10-L-3) image liée par HTTP (serveur local) : deux requêtes sans le profil du produit, aucune avec lui"
+    ]
+  },
+  {
+    "file": "integration/hosting-certificat.test.ts",
+    "count": 1,
+    "names": [
+      "point HTTPS à certificat autosigné joint sans empreinte (§6) configuration acceptée (adresse enregistrée) ; émission d’un jeton, jonction et déménagement refusés avec le message cité au §6"
+    ]
+  },
+  {
+    "file": "integration/hosting.test.ts",
+    "count": 1,
+    "names": [
+      "point lancé sur ce poste (`hosting.*`) processus du point : jeton jamais dans la ligne de commande ; variables transmises exactement listées (MC10-O-3)"
+    ]
+  },
+  {
+    "file": "integration/portfolio-bench.test.ts",
+    "count": 2,
+    "names": [
+      "portefeuille : mesure (EC-19) 30 projets × 400 objets",
+      "portefeuille : premier calcul après modification et appels répétés (RW-R-2) 30 projets × 400 objets"
+    ]
+  },
+  {
+    "file": "integration/portfolio-perf.test.ts",
+    "count": 3,
+    "names": [
+      "performance du portefeuille (mesure) 5 projets × 100 objets",
+      "performance du portefeuille (mesure) 12 projets × 250 objets",
+      "performance du portefeuille (mesure) 30 projets × 400 objets"
+    ]
+  },
+  {
+    "file": "integration/sync-contenus-point.test.ts",
+    "count": 1,
+    "names": [
+      "MC41-K-2 : empreinte différente dans le cycle réel certificat du point changé (empreinte épinglée différente) : cycle refusé, copies jamais masquées"
+    ]
+  },
+  {
+    "file": "integration/sync-epinglage.test.ts",
+    "count": 5,
+    "names": [
+      "O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) chaîne feuille + intermédiaire : empreintes de l’intermédiaire et de la racine refusées sans requête ; celle de la feuille acceptée",
+      "O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel",
+      "O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) saisie normalisée (sortie d’OpenSSL), refus au message exact ; retrait sans oublier l’adresse ; empreinte héritée vers http (MC35-K-E5, E8)",
+      "O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) MC36-KE-1, KE-4 : déménagement avec `null` (épinglage retiré, même nœud) ; messages exacts par l’API",
+      "O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée"
+    ]
+  },
+  {
+    "file": "integration/sync-magasin-espace.test.ts",
+    "count": 17,
+    "names": [
+      "C5 : magasin des contenus de l’espace (FilesPort) MC51-K-8, MC52-K-2 : socket : « n’est pas un fichier », quel que soit la longueur de TMPDIR",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC49-K-2, MC50-K-1 (root) : `files/` ou un sous-dossier traversé d’un autre compte : refus",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC51-K-1, MC52-K-1, K-5 (root) : lien d’un autre compte, dans le chemin donné ou caché derrière un lien (cible absolue, relative, chaîne) : refus",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC52-K-4 (M1, root) : liens de root admis, cible relative ou absolue, pour un utilisateur ordinaire (getuid simulé)",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC52-K-3 : espace désigné par un lien sans cible : absent, jamais un ENOENT brut",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC52-K-5, C-1 : lecture refusée « accès refusé » ; `files/.contents` lien vers un magasin extérieur : lectures refusées",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC52-K-4 (M8) : `files/` rendu inscriptible par tous juste après sa création (crochet) : second contrôle, refus",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC53-L-1 (root) : espace absent remplacé par le dossier d’un autre compte pendant les lectures : 0 lecture admise",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC53-L-1, L-4 : espace absent : rien de lu ni de créé ; `files/` absent : créé par le chemin réel de la marche",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC53-L-2 : cible de lien hors UTF-8 (`caf\\xe9`) : refus « nom de lien illisible », jamais « absent »",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC53-K-2, L-3 : marche exacte contre `realpathSync.native` (`..` physique après un lien) ; garde M5 effective ; 40 liens admis, 41 refusés",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC53-L-3, MC54-L-3 (hors root) : lien du compte courant derrière un lien de root, vu d’un autre compte : refus",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC54-L-3 (root) : lien de l’uid 4321 admis par une marche pour 4321, refusé par défaut",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC54-L-1 : noms du disque différents des noms donnés (macOS simulé) : dépôt et écriture admis",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC54-K-1, L-2 (root) : `files/` d’un autre compte basculé dans un espace 1777 : 0 lecture admise",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC54-L-5 : fichier ordinaire à la place du dossier de l’espace : dit tel quel",
+      "C5 : magasin des contenus de l’espace (FilesPort) MC55-K-3, K-4, MC56-K-4, MC57-K-3 : marche éteinte : espace absent, fichier, lien vers un fichier ou boucle à sa place, usage ordinaire"
+    ]
+  },
+  {
+    "file": "integration/sync-review-m2r2.test.ts",
+    "count": 1,
+    "names": [
+      "M2R4-K-2 : hôte d’écoute du point sans TLS ::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)"
+    ]
+  },
+  {
+    "file": "unit/dist-dossier-perime.test.ts",
+    "count": 3,
+    "names": [
+      "MC26-COORD-P-13 : scripts réels, outils factices seuls dans le PATH (POSIX) dist-linux.mjs : dossier périmé supprimé avant electron-builder ; scénario P-3 refusé, construction ordinaire acceptée",
+      "MC26-COORD-P-13 : scripts réels, outils factices seuls dans le PATH (POSIX) dist-win.mjs : dossier périmé supprimé avant Wine et electron-builder ; paquet refusé : installateur et .blockmap retirés",
+      "MC26-COORD-P-13 : scripts réels, outils factices seuls dans le PATH (POSIX) dist-win.mjs : installateur précédent retiré avant electron-builder ; electron-builder écrit l’installateur puis sort en 1 : sortie 1, rien ne reste (PKG-1)"
+    ]
+  },
+  {
+    "file": "unit/formats-conversion.test.ts",
+    "count": 3,
+    "names": [
+      "aperçus fidèles : dossier privé de la session (MC10-L-1) dossier 0700 et fichiers 0600 ; lien préparé sous le nom d’un aperçu retiré, jamais suivi ; dossier remplacé par un lien ou ouvert : refus ; purge",
+      "convertisseur réel du poste un LibreOffice trouvé est « disponible » ou « incomplet », jamais « absent » ; version relevée",
+      "convertisseur réel du poste conversion réelle d’un .docx en PDF"
+    ]
+  },
+  {
+    "file": "unit/formats-plat.test.ts",
+    "count": 3,
+    "names": [
+      "documents à plat écrits par LibreOffice (présent sur la machine) texte/note.odt converti en .fodt par LibreOffice : mêmes emplacements, aperçu et génération faits",
+      "documents à plat écrits par LibreOffice (présent sur la machine) tableur/note.ods converti en .fods par LibreOffice : mêmes emplacements, aperçu et génération faits",
+      "documents à plat écrits par LibreOffice (présent sur la machine) presentation/note.odp converti en .fodp par LibreOffice : mêmes emplacements, aperçu et génération faits"
+    ]
+  },
+  {
+    "file": "unit/formats-robustesse-7.test.ts",
+    "count": 1,
+    "names": [
+      "M2R5-L-3 : modèles plausibles acceptés modèle réel `Candy.otp` (LibreOffice), liste de 2 000 lignes dans le modèle de rendu : aperçu fait"
+    ]
+  },
+  {
+    "file": "unit/migrations-frozen.test.ts",
+    "count": 1,
+    "names": [
+      "migrations livrées figées écrit les empreintes actuelles (préparation d’une diffusion)"
+    ]
+  }
+]

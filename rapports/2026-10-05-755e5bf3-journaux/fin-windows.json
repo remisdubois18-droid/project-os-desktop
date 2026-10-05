@@ -1,0 +1,83 @@
+[
+  {
+    "id": "J6",
+    "status": "ÉCART",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n17496 !== 17340\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/fin-windows.mjs:9:722\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/fin-windows.mjs:6:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/fin-windows.mjs:9:2"
+  },
+  {
+    "id": "G7",
+    "status": "OK",
+    "detail": {
+      "nativeWordOpen": true,
+      "scanned": {
+        "batchId": "01a10986-e454-79dd-88ad-c818706844a1",
+        "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\G7-documents-fictifs",
+        "types": [
+          {
+            "key": "document",
+            "label": "Document"
+          }
+        ],
+        "typeKey": "document",
+        "files": [
+          {
+            "fileName": "~$dele ouvert.docx",
+            "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\G7-documents-fictifs\\~$dele ouvert.docx",
+            "size": 162,
+            "extension": ".docx",
+            "title": "~$dele ouvert",
+            "match": null,
+            "problem": "Fichier temporaire ou caché : non importé."
+          },
+          {
+            "fileName": "Modele ouvert.docx",
+            "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\G7-documents-fictifs\\Modele ouvert.docx",
+            "size": 13134,
+            "extension": ".docx",
+            "title": "Modele ouvert",
+            "match": null,
+            "problem": null
+          }
+        ]
+      },
+      "temporaryExcludedFromImport": true
+    }
+  },
+  {
+    "id": "W6",
+    "status": "OK",
+    "detail": {
+      "rapidRequests": 2,
+      "results": [
+        {
+          "pid": 30936,
+          "code": 0,
+          "signal": null
+        },
+        {
+          "pid": 27056,
+          "code": 0,
+          "signal": null
+        }
+      ],
+      "windows": 1
+    }
+  },
+  {
+    "id": "W7-arret-observe",
+    "status": "OK",
+    "detail": {
+      "pid": 39588,
+      "exit": {
+        "code": null,
+        "signal": "SIGKILL"
+      },
+      "ownProcess": true
+    }
+  },
+  {
+    "id": "W7",
+    "status": "ÉCART",
+    "error": "electron.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> \"C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe\" \"--inspect=0\" \"--remote-debugging-port=0\" \n<launched> pid=27764\n[pid=27764][out] \n[pid=27764][err] Debugger listening on ws://127.0.0.1:50437/c2fd837a-bd0c-416e-8cc3-c656fd8b27b0\n[pid=27764][err] For help, see: https://nodejs.org/learn/getting-started/debugging\n[pid=27764][err] Debugger attached.\n[pid=27764][err] \n[pid=27764][err] DevTools listening on ws://127.0.0.1:50439/devtools/browser/5eccb8bb-8153-4a2f-af37-0a797056dfd5\n[pid=27764][err] [24164:1005/024643.186:ERROR:net\\disk_cache\\cache_util_win.cc:25] Unable to move the cache: Accès refusé. (0x5)\nCall log:\n\u001b[2m  - <launching> \"C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe\" \"--inspect=0\" \"--remote-debugging-port=0\"\u001b[22m\n\u001b[2m  - <launched> pid=27764\u001b[22m\n\u001b[2m  - [pid=27764][out]\u001b[22m\n\u001b[2m  - [pid=27764][err] Debugger listening on ws://127.0.0.1:50437/c2fd837a-bd0c-416e-8cc3-c656fd8b27b0\u001b[22m\n\u001b[2m  - [pid=27764][err] For help, see: https://nodejs.org/learn/getting-started/debugging\u001b[22m\n\u001b[2m  - <ws connecting> ws://127.0.0.1:50437/c2fd837a-bd0c-416e-8cc3-c656fd8b27b0\u001b[22m\n\u001b[2m  - <ws connected> ws://127.0.0.1:50437/c2fd837a-bd0c-416e-8cc3-c656fd8b27b0\u001b[22m\n\u001b[2m  - [pid=27764][err] Debugger attached.\u001b[22m\n\u001b[2m  - [pid=27764][err]\u001b[22m\n\u001b[2m  - [pid=27764][err] DevTools listening on ws://127.0.0.1:50439/devtools/browser/5eccb8bb-8153-4a2f-af37-0a797056dfd5\u001b[22m\n\u001b[2m  - <ws connecting> ws://127.0.0.1:50439/devtools/browser/5eccb8bb-8153-4a2f-af37-0a797056dfd5\u001b[22m\n\u001b[2m  - <ws connected> ws://127.0.0.1:50439/devtools/browser/5eccb8bb-8153-4a2f-af37-0a797056dfd5\u001b[22m\n\u001b[2m  - [pid=27764][err] [24164:1005/024643.186:ERROR:net\\disk_cache\\cache_util_win.cc:25] Unable to move the cache: Accès refusé. (0x5)\u001b[22m\n\u001b[2m  - <ws disconnected> ws://127.0.0.1:50437/c2fd837a-bd0c-416e-8cc3-c656fd8b27b0 code=1005 reason=\u001b[22m\n\u001b[2m  - <ws disconnected> ws://127.0.0.1:50439/devtools/browser/5eccb8bb-8153-4a2f-af37-0a797056dfd5 code=1006 reason=\u001b[22m\n\u001b[2m  - [pid=27764] <kill>\u001b[22m\n\u001b[2m  - [pid=27764] <will force kill>\u001b[22m\n\u001b[2m  - [pid=27764] taskkill stderr: Erreur�: le processus \"27764\" est introuvable.\u001b[22m\n\u001b[2m  - [pid=27764] <process did exit: exitCode=0, signal=null>\u001b[22m\n\u001b[2m  - [pid=27764] starting temporary directories cleanup\u001b[22m\n\u001b[2m  - [pid=27764] finished temporary directories cleanup\u001b[22m\n\n    at async start (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\fin-windows.mjs:3:37)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/fin-windows.mjs:14:462\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\fin-windows.mjs:6:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/fin-windows.mjs:14:2"
+  }
+]

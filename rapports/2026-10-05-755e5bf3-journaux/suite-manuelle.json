@@ -1,0 +1,215 @@
+[
+  {
+    "id": "B7-B9",
+    "status": "ÉCART",
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: locator('.documents-document').first().locator('tr[data-version=\"2\"]')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" locator('.documents-document').first().locator('tr[data-version=\"2\"]') with timeout 5000ms\n  - waiting for locator('.documents-document').first().locator('tr[data-version=\"2\"]')\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBeVisible (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\suite-manuelle.mjs:21:479\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\suite-manuelle.mjs:15:44)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/suite-manuelle.mjs:21:2"
+  },
+  {
+    "id": "F5",
+    "status": "OK",
+    "detail": {
+      "B1After": "Recette Word modifiée",
+      "formula": "=1+1",
+      "sync": [
+        {
+          "documentId": "01a10966-0524-7ddd-a345-0fdf24307e23",
+          "ref": "DOC-4",
+          "version": 2
+        }
+      ],
+      "text": "DOC-4 Classeur recette\nEn rédaction\nDocument\nVersion 2\nModèle « Classeur recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv2\tModifiée hors application\t05/10/2026 02:23\nAgent recette · 9,4 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 02:10\nAgent recette · 7,0 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 2)\n\n1 écart(s) détecté(s) par rapport à la génération v1. Aucune correction n’est faite automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les données.\n\nEmplacement\tNature de l’écart\tDans le document\tDonnée de référence\tÀ la génération\tProvenance\t\nActions\n\nProjet — Nom\tModifiée dans le document\tRecette Word modifiée\tRecette Word\tRecette Word\tNom du projet « Recette Word »\t\nReporter dans la donnée"
+    }
+  },
+  {
+    "id": "F9-F10",
+    "status": "OK",
+    "detail": {
+      "exported": [
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.xlsx",
+          "format": "xlsx",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "5e4e196cf50b1c5c0bfa165e16198dda18d6627f8956af014ecff6272684fe4e",
+          "replaced": false
+        },
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.ods",
+          "format": "ods",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "0a3ad03a09bee30a8c3538e823f816a1ddd577f44e5fac40fb58b9317cfe024f",
+          "replaced": false
+        },
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.csv",
+          "format": "csv",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "f7743e82019f7eefbd2a7347e941c72df07d36ad72cc5df37f79fdf94a4122ce",
+          "replaced": false
+        }
+      ],
+      "nativeOpened": [
+        {
+          "mode": "excel",
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.xlsx",
+          "debut": "2026-10-05T02:23:40.2304603+02:00",
+          "native": true,
+          "aucuneReparation": "Jugement humain requis",
+          "name": "actions-recette-finale.xlsx",
+          "values": [
+            "Réf.",
+            "Titre",
+            "Statut",
+            "Responsable",
+            "Priorité",
+            "Échéance",
+            "A-1",
+            "Première action",
+            "En cours",
+            null,
+            "Normale",
+            "05/10/2026"
+          ],
+          "B1": "Titre",
+          "B2": "Première action",
+          "B3": null,
+          "B3Formula": "",
+          "A2": "A-1",
+          "C2": "En cours",
+          "D2Formula": "",
+          "headerBold": false,
+          "columnABold": false,
+          "fin": "2026-10-05T02:23:41.6850939+02:00"
+        },
+        {
+          "mode": "excel",
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.ods",
+          "debut": "2026-10-05T02:23:42.1319575+02:00",
+          "native": true,
+          "aucuneReparation": "Jugement humain requis",
+          "name": "actions-recette-finale.ods",
+          "values": [
+            "Réf.",
+            "Titre",
+            "Statut",
+            "Responsable",
+            "Priorité",
+            "Échéance",
+            "A-1",
+            "Première action",
+            "En cours",
+            null,
+            "Normale",
+            "05/10/2026"
+          ],
+          "B1": "Titre",
+          "B2": "Première action",
+          "B3": null,
+          "B3Formula": "",
+          "A2": "A-1",
+          "C2": "En cours",
+          "D2Formula": "",
+          "headerBold": null,
+          "columnABold": null,
+          "fin": "2026-10-05T02:23:43.7501532+02:00"
+        },
+        {
+          "mode": "excel",
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions-recette-finale.csv",
+          "debut": "2026-10-05T02:23:44.1811698+02:00",
+          "native": true,
+          "aucuneReparation": "Jugement humain requis",
+          "name": "actions-recette-finale.csv",
+          "values": [
+            "Réf.",
+            "Titre",
+            "Statut",
+            "Responsable",
+            "Priorité",
+            "Échéance",
+            "A-1",
+            "Première action",
+            "En cours",
+            null,
+            "Normale",
+            46300
+          ],
+          "B1": "Titre",
+          "B2": "Première action",
+          "B3": null,
+          "B3Formula": "",
+          "A2": "A-1",
+          "C2": "En cours",
+          "D2Formula": "",
+          "headerBold": false,
+          "columnABold": false,
+          "fin": "2026-10-05T02:23:45.6321845+02:00"
+        }
+      ],
+      "csv": "﻿Réf.;Titre;Statut;Responsable;Priorité;Échéance\r\nA-1;Première action;En cours;;Normale;05/10/2026\r\n",
+      "windowsDialog": "API publique, destination explicite ; réparation/mise en forme HUMAIN"
+    }
+  },
+  {
+    "id": "F12",
+    "status": "ÉCART",
+    "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /ouvert|verrou|utilisé|protégé|refus/i. Input:\n\n'page.evaluate: Error: INTERNAL: Le fichier de la vue n’a pas pu être écrit à cet emplacement.\\n' +\n  '    at eval (eval at evaluate (:311:30), <anonymous>:1:74)\\n' +\n  '    at async <anonymous>:337:30'\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/suite-manuelle.mjs:24:854\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/suite-manuelle.mjs:15:44)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/suite-manuelle.mjs:24:2"
+  },
+  {
+    "id": "G1",
+    "status": "OK",
+    "detail": {
+      "detected": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n2. Correspondances\n\nimport-excel.csv — 2 ligne(s) de données (en-tête ligne 1) — projet « Import final G1 » (nouveau, créé à l’import) — Livrable\n\nEncodage\nAutomatique (Windows-1252)\nUTF-8\nWindows-1252\nDétecté : Windows-1252\nSéparateur\nAutomatique (point-virgule)\nPoint-virgule\nVirgule\nTabulation\nDétecté : point-virgule\nEmpreinte SHA-256 du fichier : 102e5e27e07124f4…\nCorrespondance des colonnes du fichier\nColonne du fichier\tExemples\tDonnée de destination\nTitre\tPréparer l'état des lieux · Réunir le comité\t\nDestination de la colonne « Titre »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nResponsable\tZoé Garçon · Anaïs Lefèvre\t\nDestination de la colonne « Responsable »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nÉchéance\t15/10/2026 · 30/10/2026\t\nDestination de la colonne « Échéance »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\nRetour\nVoir l’aperçu",
+      "preview": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n3. Aperçu (rien n’est encore enregistré)\n2 à créer\n0 à mettre à jour\n0 inchangée\n0 ignorée\n0 en erreur\nAfficher\nToutes les lignes\nEn erreur\nÀ créer\nÀ mettre à jour\nIgnorées\nAperçu ligne par ligne\nLigne\tTitre\tRésultat\tDécision\tRapprochement\tValeurs converties\tDétails\n2\tPréparer l'état des lieux\tÀ créer\t\nDécision pour la ligne 2\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableZoé Garçon\nÉchéance15/10/2026\n\t\n\n3\tRéunir le comité\tÀ créer\t\nDécision pour la ligne 3\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableAnaïs Lefèvre\nÉchéance30/10/2026\n\t\n\nConfirmer enregistre 2 ligne(s) dans le projet « Import final G1 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\n\nRetour aux correspondances\nImporter 2 ligne(s)",
+      "imported": 2,
+      "nativeFile": true,
+      "fileSelection": "simulée"
+    }
+  },
+  {
+    "id": "G2",
+    "status": "OK",
+    "detail": {
+      "detected": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n2. Correspondances\n\nimport-excel-utf8.csv — 2 ligne(s) de données (en-tête ligne 1) — projet « Import final G2 » (nouveau, créé à l’import) — Livrable\n\nEncodage\nAutomatique (UTF-8)\nUTF-8\nWindows-1252\nDétecté : UTF-8 (avec BOM)\nSéparateur\nAutomatique (point-virgule)\nPoint-virgule\nVirgule\nTabulation\nDétecté : point-virgule\nEmpreinte SHA-256 du fichier : d48fd647124204be…\nCorrespondance des colonnes du fichier\nColonne du fichier\tExemples\tDonnée de destination\nTitre\tPréparer l'état des lieux · Réunir le comité\t\nDestination de la colonne « Titre »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nResponsable\tZoé Garçon · Anaïs Lefèvre\t\nDestination de la colonne « Responsable »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nÉchéance\t15/10/2026 · 30/10/2026\t\nDestination de la colonne « Échéance »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\nRetour\nVoir l’aperçu",
+      "preview": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n3. Aperçu (rien n’est encore enregistré)\n2 à créer\n0 à mettre à jour\n0 inchangée\n0 ignorée\n0 en erreur\nAfficher\nToutes les lignes\nEn erreur\nÀ créer\nÀ mettre à jour\nIgnorées\nAperçu ligne par ligne\nLigne\tTitre\tRésultat\tDécision\tRapprochement\tValeurs converties\tDétails\n2\tPréparer l'état des lieux\tÀ créer\t\nDécision pour la ligne 2\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableZoé Garçon\nÉchéance15/10/2026\n\t\n\n3\tRéunir le comité\tÀ créer\t\nDécision pour la ligne 3\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableAnaïs Lefèvre\nÉchéance30/10/2026\n\t\n\nConfirmer enregistre 2 ligne(s) dans le projet « Import final G2 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\n\nRetour aux correspondances\nImporter 2 ligne(s)",
+      "imported": 2,
+      "nativeFile": true,
+      "fileSelection": "simulée"
+    }
+  },
+  {
+    "id": "G3",
+    "status": "OK",
+    "detail": {
+      "detected": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n2. Correspondances\n\nimport-excel-unicode.txt — 2 ligne(s) de données (en-tête ligne 1) — projet « Import final G3 » (nouveau, créé à l’import) — Livrable\n\nEncodage\nAutomatique (UTF-16)\nUTF-8\nWindows-1252\nDétecté : UTF-16 (avec BOM)\nSéparateur\nAutomatique (tabulation)\nPoint-virgule\nVirgule\nTabulation\nDétecté : tabulation\nEmpreinte SHA-256 du fichier : 38165264fdaee43d…\nCorrespondance des colonnes du fichier\nColonne du fichier\tExemples\tDonnée de destination\nTitre\tPréparer l'état des lieux · Réunir le comité\t\nDestination de la colonne « Titre »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nResponsable\tZoé Garçon · Anaïs Lefèvre\t\nDestination de la colonne « Responsable »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\n\nÉchéance\t15/10/2026 · 30/10/2026\t\nDestination de la colonne « Échéance »\n— Ne pas importer —\nTitre *\nRéférence (rapprochement)\nStatut\nPhase\nDescription\nResponsable\nÉchéance\nRetour\nVoir l’aperçu",
+      "preview": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n3. Aperçu (rien n’est encore enregistré)\n2 à créer\n0 à mettre à jour\n0 inchangée\n0 ignorée\n0 en erreur\nAfficher\nToutes les lignes\nEn erreur\nÀ créer\nÀ mettre à jour\nIgnorées\nAperçu ligne par ligne\nLigne\tTitre\tRésultat\tDécision\tRapprochement\tValeurs converties\tDétails\n2\tPréparer l'état des lieux\tÀ créer\t\nDécision pour la ligne 2\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableZoé Garçon\nÉchéance15/10/2026\n\t\n\n3\tRéunir le comité\tÀ créer\t\nDécision pour la ligne 3\nCréer (proposé)\nIgnorer\n\taucun\t\nResponsableAnaïs Lefèvre\nÉchéance30/10/2026\n\t\n\nConfirmer enregistre 2 ligne(s) dans le projet « Import final G3 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\n\nRetour aux correspondances\nImporter 2 ligne(s)",
+      "imported": 2,
+      "nativeFile": true,
+      "fileSelection": "simulée"
+    }
+  },
+  {
+    "id": "G4",
+    "status": "ÉCART",
+    "error": "locator.selectOption: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Feuille du classeur')\u001b[22m\n\u001b[2m    - locator resolved to <select id=\"imports-sheet\">…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - did not find some options\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - did not find some options\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    24 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m       - did not find some options\u001b[22m\n\u001b[2m     - retrying select option action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\suite-manuelle.mjs:25:879\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\suite-manuelle.mjs:15:44)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/suite-manuelle.mjs:25:159"
+  },
+  {
+    "id": "M6",
+    "status": "OK",
+    "detail": {
+      "csvHumanLabels": false,
+      "example": [
+        "29;2026-10-05T00:10:42.320Z;Agent recette;;provider;;Clé de « OpenAI » enregistrée dans le coffre du poste (jamais dans l’espace);key_set;;\"{\"\"ref\"\":\"\"Fournisseur\"\",\"\"summary\"\":\"\"Clé de « OpenAI » enregistrée dans le coffre du poste (jamais dans l’espace)\"\"}\";01a10966-00ab-71bf-b267-31083419dd67\r"
+      ],
+      "separatorSemicolon": true,
+      "nativeOpened": "journal-final.csv",
+      "ui": "Journal\n\nTous les événements de l’espace : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.\n\nExporter en CSV…\n\nIntégrité vérifiée Protections actives : la base refuse toute modification ou suppression d’événement. Numérotation continue : 72 événement(s), sans lacune.\n\nProjet\nTous\nHors projet (espace, méthodes)\nEssai\nImport final G1\nImport final G2\nImport final G3\nRecette Word\nType d’élément\nTous\nconnector\nconnector_sync\nDocument\nModèle de document\nimport\nObjet — Action\nObjet — Document\nObjet — Livrable\nmail_account\nMéthode\nProjet\nprovider\nEspace\nAuteur\nTous\nAgent recette\nDu\nAu\nTexte\nRéinitialiser les filtres\n\n72 événements\n\nN°\tDate\tAuteur\tProjet\tÉlément\tAction\t\nDétail\n\n72\t05/10/2026 02:23\tAgent recette\tImport final G3\tImport · 01a10972-09c6-7bab-ba69-f6a259b66227\tCréation\tDétail\nde l’événement 72\n\n71\t05/10/2026 02:23\tAgent recette\tImport final G3\tObjet · L-2 « Réunir le comité »\tCréation\tDétail\nde l’événement 71\n\n70\t05/10/2026 02:23\tAgent recette\tImport final G3\tObjet · L-1 « Préparer l'état des lieux »\tCréation\tDétail\nde l’événement 70\n\n69\t05/10/2026 02:23\tAgent recette\tImport final G3\tProjet · Import final G3\tCréation\tDétail\nde l’événement 69\n\n68\t05/10/2026 02:23\tAgent recette\tImport final G2\tImport · 01a10972-05ca-7035-8138-0a172a0c2356\tCréation\tDétail\nde l’événement 68\n\n67\t05/10/2026 02:23\tAgent recette\tImport final G2\tObjet · L-2 « Réunir le comité »\tCréation\tDétail\nde l’événement 67\n\n66\t05/10/2026 02:23\tAgent recette\tImport final G2\tObjet · L-1 « Préparer l'état des lieux »\tCréation\tDétail\nde l’événement 66\n\n65\t05/10/2026 02:23\tAgent recette\tImport final G2\tProjet · Import final G2\tCréation\tDétail\nde l’événement 65\n\n64\t05/10/2026 02:23\tAgent recette\tImport final G1\tImport · 01a10972-01d0-7208-873c-42730f9115c1\tCréation\tDétail\nde l’événement 64\n\n63\t05/10/2026 02:23\tAgent recette\tImport final G1\tObjet · L-2 « Réunir le comité »\tCréation\tDétail\nde l’événement 63\n\n62\t05/10/2026 02:23\tAgent recette\tImport final G1\tObjet · L-1 « Préparer l'état des lieux »\tCréation\tDétail\nde l’événement 62\n\n61\t05/10/2026 02:23\tAgent recette\tImport final G1\tProjet · Import final G1\tCréation\tDétail\nde l’événement 61\n\n60\t05/10/2026 02:23\tAgent recette\tRecette Word\tDocument · 01a10966-0524-7ddd-a345-0fdf24307e23\tDocument\tDétail\nde l’événement 60\n\n59\t05/10/2026 02:23\tAgent recette\tRecette Word\tDocument · 01a10965-f0e3-73f0-b083-0093da1f6be5\tDocument\tDétail\nde l’événement 59\n\n58\t05/10/2026 02:10\tAgent recette\tEssai\tmail_account · 01a10966-2ce6-7691-a6b8-f68631cd7f8e\tSecret enregistré\tDétail\nde l’événement 58\n\n57\t05/10/2026 02:10\tAgent recette\tEssai\tmail_account · 01a10966-2ce6-7691-a6b8-f68631cd7f8e\tCréation\tDétail\nde l’événement 57\n\n56\t05/10/2026 02:10\tAgent recette\tRecette Word\tDocument · 01a10966-065c-753e-a39c-4738e2ff2fe1\tDocument\tDétail\nde l’événement 56\n\n55\t05/10/2026 02:10\tAgent recette\tRecette Word\tObjet · DOC-7 « Modèle recette RTF »\tCréation\tDétail\nde l’événement 55\n\n54\t05/10/2026 02:10\tAgent recette\tEspace\tModèle de document · 01a10966-0616-7f4d-bc77-8a8f20ef49bc\tDocument\tDétail\nde l’événement 54\n\n53\t05/10/2026 02:10\tAgent recette\tEspace\tModèle de document · 01a10966-0616-7f4d-bc77-8a8f20ef49bc\tDocument\tDétail\nde l’événement 53\n\n52\t05/10/2026 02:10\tAgent recette\tEspace\tModèle de document · 01a10966-0616-7f4d-bc77-8a8f20ef49bc\tDocument\tDétail\nde l’événement 52\n\n51\t05/10/2026 02:10\tAgent recette\tRecette Word\tDocument · 01a10966-05ec-755b-aafd-fcc29ee61e21\tDocument\tDétail\nde l’événement 51\n\n50\t05/10/2026 02:10\tAgent recette\tRecette Word\tObjet · DOC-6 « Présentation recette »\tCréation\tDétail\nde l’événement 50\n\n49\t05/10/2026 02:10\tAgent recette\tEspace\tModèle de document · 01a10966-05a7-7e53-bd78-a14918eadf32\tDocument\tDétail\nde l’événement 49\n\n48\t05/10/2026 02:10\tAgent recette\tEspace\tModèle de document · 01a10966-05a7-7e53-bd78-a14918eadf32\tDocument\tDétail\nde l’événement 48\nPrécédent\nPage 1 sur 3\nSuivant",
+      "verdictAttendu": "ÉCART : CSV contient key_set au lieu de Clé enregistrée"
+    }
+  }
+]

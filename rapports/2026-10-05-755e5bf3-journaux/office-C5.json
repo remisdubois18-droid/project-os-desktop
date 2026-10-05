@@ -1,0 +1,28 @@
+{
+    "mode":  "excel",
+    "path":  "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\suivi-essai.xlsx",
+    "debut":  "2026-10-05T02:13:41.4070217+02:00",
+    "native":  true,
+    "aucuneReparation":  "Jugement humain requis",
+    "name":  "suivi-essai.xlsx",
+    "values":  [
+                   "Référence",
+                   "Titre",
+                   "Statut",
+                   "Calcul",
+                   "A-1",
+                   "Première action",
+                   "En cours",
+                   2
+               ],
+    "B1":  "Titre",
+    "B2":  "Première action",
+    "B3":  null,
+    "B3Formula":  "",
+    "A2":  "A-1",
+    "C2":  "En cours",
+    "D2Formula":  "=1+1",
+    "headerBold":  true,
+    "columnABold":  null,
+    "fin":  "2026-10-05T02:13:43.4735271+02:00"
+}

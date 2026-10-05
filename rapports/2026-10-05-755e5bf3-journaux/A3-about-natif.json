@@ -1,0 +1,3 @@
+{
+  "tree": "Window: \"À propos de Project OS\", App: Project OS.exe.\n\t0 boîte de dialogue À propos de Project OS Secondary Actions: Raise\n\t\t1 image MainInstructionIcon ID: MainIcon\n\t\t2 Texte Project OS 0.8.0 ID: MainInstruction\n\t\t3 Texte Gestion de projets locale et configurable. Nom de produit provisoire. ID: ContentText\n\t\t4 Bouton OK ID: CommandButton_1\n\t\t5 barre de titre (settable, string) Value: À propos de Project OS\n\t\t\t6 barre de menus Système ID: MenuBar\n\t\t\t\t7 élément de menu Système\n\t\t\t8 Bouton Fermer"
+}

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "J6-identification",
+    "status": "OK",
+    "detail": {
+      "identity": {
+        "pid": 36504,
+        "userData": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\equipe-A\\userData",
+        "isolated": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\equipe-A\\userData",
+        "launchHandlePid": 24624
+      },
+      "info": {
+        "id": 28032,
+        "parent": 36504,
+        "name": "Project OS.exe",
+        "pointEntry": true,
+        "exe": "C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe"
+      }
+    }
+  },
+  {
+    "id": "J6",
+    "status": "OK",
+    "detail": {
+      "identity": {
+        "pid": 36504,
+        "userData": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\equipe-A\\userData",
+        "isolated": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\equipe-A\\userData",
+        "launchHandlePid": 24624
+      },
+      "info": {
+        "id": 28032,
+        "parent": 36504,
+        "name": "Project OS.exe",
+        "pointEntry": true,
+        "exe": "C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS\\Project OS.exe"
+      },
+      "text": "Point de synchronisation sur ce poste\n\nFacultatif : ce poste peut servir de point de synchronisation à l’équipe. Il doit alors rester allumé et joignable ; l’application reste utilisable sans point. Un point installé ailleurs (serveur de l’équipe, exploitant choisi) se décrit dans « Point de synchronisation de l’équipe ».\n\nÉtat du point : arrêté sur une erreur (testé (tests automatisés du dépôt) ; Windows et installation chez un exploitant : non vérifiés)\n\nLe point s’est arrêté de façon inattendue (code 1).\n\nPoint de ce poste\nAdresse à configurer sur les postes\nhttp://127.0.0.1:49662\nDossier\nC:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\Point essai réel\nChiffrement\naucun (ce poste seulement)\nJeton d’amorçage\ndans le coffre de ce poste\nCréé\nle 05/10/2026 02:28 par Agent recette\nDémarrer le pointRenouveler le jeton d’amorçageOublier ce point\nSauvegarder le dossier du point\n\nPoint arrêté. Le dossier est copié tel quel (espace du point, jetons des comptes par empreinte, postes inscrits).\n\nArchive à créer\nChoisir…Sauvegarder\nRestaurer un dossier de point\n\nDans un dossier vide ou absent ; rien n’est démarré. Le dossier restauré se reprend ensuite par « Créer le point sur ce poste ».\n\nArchive\nDossier de destination\nRestaurer",
+      "restarted": true,
+      "sameAddress": true
+    }
+  },
+  {
+    "id": "W7-identification",
+    "status": "OK",
+    "detail": {
+      "pid": 40584,
+      "userData": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\W6-W7\\userData",
+      "isolated": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\W6-W7\\userData",
+      "launchHandlePid": 6092
+    }
+  },
+  {
+    "id": "W7",
+    "status": "OK",
+    "detail": {
+      "identity": {
+        "pid": 40584,
+        "userData": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\W6-W7\\userData",
+        "isolated": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\W6-W7\\userData",
+        "launchHandlePid": 6092
+      },
+      "reopened": true,
+      "itemRetained": true,
+      "journal": {
+        "events": [
+          {
+            "seq": 7,
+            "id": "01a10983-9190-7298-8ba4-2ddef87277ed",
+            "at": "2026-10-05T00:42:59.856Z",
+            "actorId": "01a10983-9079-7530-ada5-0f327e46d8ca",
+            "actorName": "Agent recette",
+            "projectId": null,
+            "entityKind": "workspace",
+            "entityId": "01a10983-9165-7be6-b012-470f677272f6",
+            "action": "created",
+            "changes": [],
+            "data": {
+              "name": "Espace reprise"
+            },
+            "correlationId": null,
+            "subject": "Espace reprise",
+            "projectName": null,
+            "itemTypeKey": null
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  }
+]

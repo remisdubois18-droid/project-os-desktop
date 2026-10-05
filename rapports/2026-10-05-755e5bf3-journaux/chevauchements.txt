@@ -1,0 +1,114 @@
+
+> project-os-desktop@0.8.0 lint:overlaps
+> node scripts/controle/check-overlaps.mjs --statique
+
+# Contrôle des chevauchements
+
+- Registre : docs/chantiers/controle/REGISTRE_RESPONSABILITES.md
+- Assemblage : non déterminé
+- Portée : tous les chantiers
+- Mode : statique (sans git)
+
+## Bloquants nouveaux (0)
+
+Aucun.
+
+## Bloquants déjà connus (registre) (0)
+
+Aucun.
+
+## À examiner par la revue (47)
+
+- [FICHIER_ATTRIBUE_AILLEURS] Responsabilité UC21.export-graphe (ligne 144) : responsabilité de la coordination sur `src/core/formats/vsdx-writer.ts`, fichier attribué à L.
+- [FICHIER_ATTRIBUE_AILLEURS] Responsabilité TECH.precablage-vague7 (ligne 248) : responsabilité de la coordination sur `src/core/contracts/api/hosting.ts`, fichier attribué à O.
+- [FICHIER_ATTRIBUE_AILLEURS] Responsabilité TECH.precablage-vague7 (ligne 248) : responsabilité de la coordination sur `src/backend/modules/hosting/index.ts`, fichier attribué à O.
+- [FICHIER_ATTRIBUE_AILLEURS] Responsabilité TECH.precablage-vague7 (ligne 248) : responsabilité de la coordination sur `src/renderer/features/hosting/index.tsx`, fichier attribué à O.
+- [FICHIER_ATTRIBUE_AILLEURS] Responsabilité TECH.precablage-vague7 (ligne 248) : responsabilité de la coordination sur `src/renderer/features/team-setup/index.tsx`, fichier attribué à P.
+- [UC_PARTAGE] UC-07 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-08 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-09 figure dans les fiches de G, Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-10 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-11 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-12 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-13 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-17 figure dans les fiches de G, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-18 figure dans les fiches de G, Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-36 figure dans les fiches de K, P, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-37 figure dans les fiches de K, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-42 figure dans les fiches de K, O, P, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-06 figure dans les fiches de L, Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-16 figure dans les fiches de L, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-23 figure dans les fiches de L, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-24 figure dans les fiches de L, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-25 figure dans les fiches de L, Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-26 figure dans les fiches de L, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-27 figure dans les fiches de L, Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-28 figure dans les fiches de L, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-40 figure dans les fiches de L, M, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-30 figure dans les fiches de M, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-31 figure dans les fiches de M, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-39 figure dans les fiches de M, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-41 figure dans les fiches de M, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-38 figure dans les fiches de N, Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-01 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-02 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-03 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-04 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-05 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-14 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-15 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-19 figure dans les fiches de Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-20 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-21 figure dans les fiches de Q, R, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-22 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-29 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-32 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-33 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-34 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+- [UC_PARTAGE] UC-35 figure dans les fiches de Q, S sans découpage au registre (une ligne par responsable).
+
+## Informations (31)
+
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC07.modele-objets (ligne 97) : responsabilité de la coordination sur `src/core/domain/method-validation.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC08.vues-studio (ligne 99) : responsabilité de la coordination sur `src/renderer/features/studio/ViewsPhasesEditor.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC09.phases-studio (ligne 105) : responsabilité de la coordination sur `src/renderer/features/studio/ViewsPhasesEditor.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC09.phases-executees (ligne 106) : responsabilité de la coordination sur `src/backend/modules/core/phases.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC12.simulation (ligne 114) : responsabilité de la coordination sur `src/core/studio/simulation.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC12.regle-formulaire (ligne 115) : responsabilité de la coordination sur `src/core/studio/simulation.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC17.blocs-studio (ligne 130) : responsabilité de la coordination sur `src/renderer/features/studio/ModulesEditor.tsx`, fichier attribué à R.
+- [RESPONSABLE_MANQUANT · CH-08] Responsabilité UC18.capacite-reference (ligne 135) : aucun responsable alors que l'état est « abandonné ».
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.changements (ligne 136) : responsabilité de la coordination sur `src/backend/modules/core/baselines.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.changements (ligne 136) : responsabilité de la coordination sur `src/core/domain/baselines.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC20.jalons (ligne 137) : responsabilité de la coordination sur `src/backend/modules/core/phases.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC20.jalons (ligne 137) : responsabilité de la coordination sur `src/renderer/features/projects/PhasesTab.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-44] Responsabilité UC33.propositions-noyau (ligne 163) : responsabilité de la coordination sur `src/backend/modules/core/proposals.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC37.journal-noyau (ligne 168) : responsabilité de la coordination sur `src/backend/modules/core/history.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.jalons-references (ligne 174) : responsabilité de la coordination sur `src/core/domain/baselines.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.jalons-references (ligne 174) : responsabilité de la coordination sur `src/backend/modules/core/baselines.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.jalons-references (ligne 174) : responsabilité de la coordination sur `src/renderer/features/projects/BaselinesTab.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC09.date-suggeree (ligne 203) : responsabilité de la coordination sur `src/backend/modules/core/phases.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC09.date-suggeree (ligne 203) : responsabilité de la coordination sur `src/renderer/features/projects/PhasesTab.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC09.date-suggeree (ligne 203) : responsabilité de la coordination sur `src/renderer/features/studio/ViewsPhasesEditor.tsx`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité UC19.dates-jalons-references (ligne 217) : responsabilité de la coordination sur `src/backend/modules/core/baselines.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité TECH.capture-operations (ligne 222) : responsabilité de la coordination sur `src/backend/workspace/session.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité TECH.capture-operations (ligne 222) : responsabilité de la coordination sur `src/backend/modules/core/**`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-40] Responsabilité TECH.capture-operations (ligne 222) : responsabilité de la coordination sur `src/backend/modules/imports/**`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-44] Responsabilité TECH.propositions-modification (ligne 232) : responsabilité de la coordination sur `src/backend/modules/core/proposals.ts`, fichier attribué à R.
+- [FICHIER_ATTRIBUE_AILLEURS · CH-44] Responsabilité TECH.contrat-k14-c5 (ligne 252) : responsabilité de la coordination sur `src/backend/workspace/session.ts`, fichier attribué à R.
+- [FICHIER_PARTAGE · CH-33] `src/backend/modules/backup/archive.ts` est cité par UC03.sauvegarde (A), UC03.restaurer-copie (COORD).
+- [FICHIER_PARTAGE · CH-08] `src/core/finance/workload.ts` est cité par UC18.charge-projet (E), UC18.capacite-appliquee (COORD), UC18.capacite-unite (COORD).
+- [FICHIER_PARTAGE · CH-33] `src/renderer/features/finance/WorkloadTab.tsx` est cité par UC18.charge-projet (E), UC18.capacite-appliquee (COORD).
+- [FICHIER_PARTAGE · CH-33] `src/renderer/features/portfolio/WorkloadPanel.tsx` est cité par UC21.charge-partagee (F), UC18.capacite-appliquee (COORD).
+- [FICHIER_PARTAGE · CH-33] `src/renderer/features/history/JournalPage.tsx` est cité par UC37.ecran-journal (A), UC03.restaurer-copie (COORD).
+
+## Notes
+
+- Mode statique : registre, fiches et suivi seulement ; branches, fusions à blanc et symboles non contrôlés.
+
+## Limites
+
+- Signes seulement : deux implémentations d'une même fonction sous des noms et des chemins différents ne sont pas détectées ; la revue du comportement et du code reste obligatoire (PROCEDURE.md).
+- Les fiches sont lues sur la branche du chantier si elle les a modifiées, sinon dans l’arbre de travail.
+
+**Verdict : aucun chevauchement trouvé**
+

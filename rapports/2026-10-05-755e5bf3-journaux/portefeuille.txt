@@ -1,0 +1,49 @@
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/depot
+
+
+## RW-R-2 — 5 × 100 = 500 objets, 11 dépendances (7 mesures, ms)
+| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > 200 ms |
+|---|---:|---:|---:|---:|---|
+| portfolio.overview | 17.6 | 26.7 | 0.4 | 0.5 | non |
+| portfolio.dependencies (ensemble) | 7.9 | 8.9 | 8.0 | 8.3 | non |
+| portfolio.dependencies (1 projet) | 5.3 | 5.9 | 5.0 | 5.4 | non |
+| portfolio.targets (recherche) | 6.4 | 7.6 | 6.1 | 6.3 | non |
+| portfolio.workload (semaine) | 10.8 | 14.5 | 10.5 | 10.9 | non |
+| portfolio.workload (mois) | 8.1 | 9.5 | 8.2 | 8.7 | non |
+
+## RW-R-2 — 12 × 250 = 3000 objets, 124 dépendances (7 mesures, ms)
+| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > 200 ms |
+|---|---:|---:|---:|---:|---|
+| portfolio.overview | 56.3 | 63.0 | 1.0 | 1.0 | non |
+| portfolio.dependencies (ensemble) | 26.6 | 28.2 | 26.5 | 29.8 | non |
+| portfolio.dependencies (1 projet) | 15.9 | 16.7 | 15.7 | 15.8 | non |
+| portfolio.targets (recherche) | 22.2 | 25.9 | 21.3 | 22.3 | non |
+| portfolio.workload (semaine) | 40.3 | 42.5 | 39.6 | 43.0 | non |
+| portfolio.workload (mois) | 31.3 | 32.9 | 30.2 | 31.5 | non |
+
+## RW-R-2 — 30 × 400 = 12000 objets, 529 dépendances (7 mesures, ms)
+| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > 200 ms |
+|---|---:|---:|---:|---:|---|
+| portfolio.overview | 204.5 | 218.8 | 2.9 | 7.1 | après modification |
+| portfolio.dependencies (ensemble) | 101.6 | 112.4 | 100.8 | 111.8 | non |
+| portfolio.dependencies (1 projet) | 46.4 | 55.1 | 44.9 | 47.2 | non |
+| portfolio.targets (recherche) | 80.3 | 83.3 | 78.5 | 82.3 | non |
+| portfolio.workload (semaine) | 154.5 | 158.4 | 151.4 | 157.9 | non |
+| portfolio.workload (mois) | 120.7 | 131.3 | 117.9 | 120.2 | non |
+
+## RW-R-2 — 60 × 500 = 30000 objets, 1318 dépendances (7 mesures, ms)
+| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > 200 ms |
+|---|---:|---:|---:|---:|---|
+| portfolio.overview | 491.4 | 522.1 | 6.2 | 6.3 | après modification |
+| portfolio.dependencies (ensemble) | 259.0 | 271.5 | 268.9 | 291.3 | après modification, répété |
+| portfolio.dependencies (1 projet) | 100.8 | 113.8 | 97.3 | 100.3 | non |
+| portfolio.targets (recherche) | 207.7 | 216.4 | 210.4 | 230.3 | après modification, répété |
+| portfolio.workload (semaine) | 371.3 | 383.4 | 369.9 | 398.2 | après modification, répété |
+| portfolio.workload (mois) | 294.8 | 299.4 | 294.5 | 309.4 | après modification, répété |
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 6 skipped (10)
+   Start at  02:14:53
+   Duration  437.94s (tests 99%, transform 1%)
+

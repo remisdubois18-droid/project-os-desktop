@@ -1,0 +1,979 @@
+[
+  {
+    "id": "A3",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.064,
+    "detail": {
+      "info": {
+        "name": "Project OS",
+        "version": "0.8.0",
+        "platform": "win32",
+        "desktop": true
+      },
+      "footer": "Project OS 0.8.0 · fonctionne hors ligne · nom de produit provisoire",
+      "about": "Menu natif non piloté"
+    }
+  },
+  {
+    "id": "A4",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.275,
+    "detail": "Recette 0.8"
+  },
+  {
+    "id": "A5",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.159,
+    "detail": {
+      "id": "01a10965-ea15-7887-863c-b94afb076118",
+      "code": null,
+      "name": "Essai",
+      "description": "",
+      "methodKey": "builtin.simple",
+      "methodVersion": "1.3.0",
+      "status": "active",
+      "fields": {},
+      "currentPhase": null,
+      "createdAt": "2026-10-05T00:10:36.437Z",
+      "createdBy": "Agent recette",
+      "updatedAt": "2026-10-05T00:10:36.437Z",
+      "updatedBy": "Agent recette",
+      "rev": 1,
+      "methodName": "Méthode simple",
+      "counts": {
+        "total": 0,
+        "todo": 0,
+        "active": 0,
+        "done": 0,
+        "cancelled": 0,
+        "none": 0
+      }
+    }
+  },
+  {
+    "id": "A6",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.255,
+    "detail": {
+      "id": "01a10965-eaa1-7108-8109-660cf320b5a3",
+      "projectId": "01a10965-ea15-7887-863c-b94afb076118",
+      "typeKey": "action",
+      "ref": "A-1",
+      "title": "Première action",
+      "state": "en_cours",
+      "fields": {
+        "priorite": "normale",
+        "echeance": "2026-10-05"
+      },
+      "phase": null,
+      "origin": {
+        "kind": "manual"
+      },
+      "createdAt": "2026-10-05T00:10:36.577Z",
+      "createdBy": "Agent recette",
+      "updatedAt": "2026-10-05T00:10:36.670Z",
+      "updatedBy": "Agent recette",
+      "rev": 2,
+      "deletedAt": null
+    }
+  },
+  {
+    "id": "A7",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.879,
+    "detail": "Dérogations uniquement\nDate\tAuteur\tÉlément\tAction\tDétail\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tchangement de statut\tÀ faire → En cours\n05/10/2026 02:10\tAgent recette\tA-1 « Première action »\tcréation\tcréation\n05/10/2026 02:10\tAgent recette\tProjet\tcréation\tCréation du projet"
+  },
+  {
+    "id": "B1",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.051,
+    "detail": {
+      "name": "Méthode simple — exemple documentaire",
+      "key": "exemple.simple_documents",
+      "version": "1.0.0",
+      "mode": "Import API publique, catalogue réel observé"
+    }
+  },
+  {
+    "id": "B3",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.278,
+    "detail": {
+      "dialog": "Importer un modèle de document\n×\nFichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx, .docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp, .rtf, .doc, .dot, .xls, .xlt, .xlsb, .ppt, .pot, .pps) *\nParcourir…\nPlacez des emplacements {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’espace ; l’original n’est jamais modifié.\nNom du modèle *\nDescription\nDestination\nModèle privé (à adapter, à associer maintenant ou plus tard)\nBibliothèque générique de l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)\nMéthode\n— Aucune (associer plus tard) —\nMéthode par phases (1.0.0)\nMéthode simple (1.3.0)\nMéthode simple — exemple documentaire (1.0.0)\nMéthode vierge (1.0.0)\nFacultatif : le modèle est conservé sans association et pourra être associé plus tard.\nType de document\nDocument\nRetirer les métadonnées identifiantes de la copie (auteur, dernier modificateur, société, responsable, modèle d’origine, auteurs des révisions)\n\nRetirer les métadonnées ne rend pas le modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.\n\nLe fichier d’origine n’est jamais modifié ; ce qui a été retiré est indiqué sur la fiche du modèle.\n\nAnnuler\nImporter",
+      "template": "Modèle recette\nDocument · méthode Méthode simple — exemple documentaire\nNon publiée\nCopier…\nDissocier\nArchiver\nVersions du modèle\nVersion\tStatut\tFichier\tImportée\tPubliée\t\nActions\n\nv1\tBrouillon\tModèle recette.docx (10,8 Ko)\t05/10/2026 02:10 — Agent recette\t—\tAfficher Consulter\nÀ vérifier dans ce fichier\nMétadonnées identifiantes retirées de cette copie : Auteur : <COMPTE_ANONYMISE> ; Dernière modification par : <COMPTE_ANONYMISE> ; Modèle d’origine : Normal. Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle.\nCorrespondances (version 1)\n{{projet}}\nValeur\nDonnée pour « projet »\n— Non relié —\nProjet — Nom\nProjet — Code\nProjet — Description\nProjet — Méthode\nProjet — Objectif\nProjet — Responsable du projet\nProjet — Date de début\nProjet — Date de fin prévue\nDocument — Référence\nDocument — Titre\nDocument — Statut\nDocument — Rédacteur\nDocument — Échéance\nDocument — Description\nDate de génération\nAuteur de la génération\nNuméro de version du document\nErreur :\nL’emplacement « projet » n’a pas de correspondance : reliez-le explicitement à une donnée.\n{{redacteur}}\nValeur\nDonnée pour « redacteur »\n— Non relié —\nProjet — Nom\nProjet — Code\nProjet — Description\nProjet — Méthode\nProjet — Objectif\nProjet — Responsable du projet\nProjet — Date de début\nProjet — Date de fin prévue\nDocument — Référence\nDocument — Titre\nDocument — Statut\nDocument — Rédacteur\nDocument — Échéance\nDocument — Description\nDate de génération\nAuteur de la génération\nNuméro de version du document\nErreur :\nL’emplacement « redacteur » n’a pas de correspondance : reliez-le explicitement à une donnée.\nEnregistrer les correspondances\nValidation\n\n2 problème(s) bloquant(s) avec la méthode exemple.simple_documents 1.0.0.\n\nPublier la version 1\nSupprimer ce modèle…\nAperçu\nDonnées de l’aperçu\nDonnées d’exemple (libellés des sources)\nProjet « Essai »\n\nProjet : ‹projet›\n\nRédacteur : ‹redacteur›",
+      "slots": [
+        {
+          "slot": "projet",
+          "kind": "scalar",
+          "columns": [],
+          "occurrences": 1
+        },
+        {
+          "slot": "redacteur",
+          "kind": "scalar",
+          "columns": [],
+          "occurrences": 1
+        }
+      ],
+      "notices": [
+        "Métadonnées identifiantes retirées de cette copie : Auteur : <COMPTE_ANONYMISE> ; Dernière modification par : <COMPTE_ANONYMISE> ; Modèle d’origine : Normal. Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle."
+      ],
+      "dialogueWindows": "sélection de fichier simulée"
+    }
+  },
+  {
+    "id": "B4",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.135,
+    "detail": "Modèle recette\nDocument · méthode Méthode simple — exemple documentaire\nPubliée v1\nCopier…\nArchiver"
+  },
+  {
+    "id": "B5",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.229,
+    "detail": {
+      "ref": "DOC-1",
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10965-f0e3-73f0-b083-0093da1f6be5\\DOC-1 Modèle recette.docx",
+      "versions": 1,
+      "text": "Recette Word\nMéthode simple — exemple documentaire · v1.0.0\n1 élément(s)\n+ Action\n▾\nPILOTAGE\nTableau de bord\nDépendances\nVUES\nActions\nKanban\nPlanning\nCalendrier\nDécisions\nRegistre des réunions\nSUIVI\nRéunions\nDocuments\nPROJET\nFiche projet\nHistorique\nImports\nGénérer un document\nRechercher (titre, statut, texte)\nAfficher les documents archivés\nVérifier les fichiers modifiés\nDOC-1 Modèle recette\nDocument · version 1 · Modèle recette\nEn rédaction\nDOC-1 Modèle recette\nEn rédaction\nDocument\nVersion 1\nModèle « Modèle recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 02:10\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 1)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v1)."
+    }
+  },
+  {
+    "id": "B10",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.09,
+    "detail": "Note (modèle générique)\nSans rattachement\nBibliothèque générique (generique.note v1)\nNon publiée\n\nNote courte : titre, objet, rédaction, contenu. Emplacements neutres à relier aux données de votre choix.\n\nCopier…\nArchiver\nVersions du modèle\nVersion\tStatut\tFichier\tImportée\tPubliée\t\nActions\n\nv1\tBrouillon\tNote (modèle générique).docx (1,2 Ko)\t05/10/2026 02:10 — Agent recette\t—\tAfficher Consulter\nAssociation\n\nCe modèle n’est associé à aucune méthode : il est conservé tel quel. Associez-le quand vous le décidez pour relier ses emplacements aux données, le publier et générer des documents.\n\nMéthode\n— Choisir —\nMéthode par phases (1.0.0)\nMéthode simple (1.3.0)\nMéthode simple — exemple documentaire (1.0.0)\nMéthode vierge (1.0.0)\nAssocier\nValidation\n\nPublication possible après rattachement à une méthode.\n\nPublier la version 1\nSupprimer ce modèle…\nAperçu\nDonnées de l’aperçu\nDonnées d’exemple (libellés des sources)\n\n‹titre›\n\nProjet : ‹projet›\n\nRéférence : ‹reference›\n\nRédaction : ‹redacteur›\n\nDate : ‹date›\n\nObjet\n\n‹objet›\n\nContenu\n\n‹contenu›"
+  },
+  {
+    "id": "B11",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.256,
+    "detail": "Note (modèle générique)\nDocument · méthode Méthode simple — exemple documentaire\nBibliothèque générique (generique.note v1)\nPubliée v1\n\nNote courte : titre, objet, rédaction, contenu. Emplacements neutres à relier aux données de votre choix.\n\nCopier…\nArchiver"
+  },
+  {
+    "id": "B12-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.04,
+    "detail": {
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10965-f2c3-7449-97f0-71554b512ffe\\DOC-2 Note générique recette.docx",
+      "report": {
+        "templateId": "01a10965-f18d-7766-886e-0db7b181b913",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "titre",
+          "projet",
+          "reference",
+          "date"
+        ],
+        "missing": [
+          {
+            "slot": "redacteur",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Rédacteur",
+            "reason": "Donnée non renseignée"
+          },
+          {
+            "slot": "objet",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Description",
+            "reason": "Donnée non renseignée"
+          },
+          {
+            "slot": "contenu",
+            "rowKey": null,
+            "column": null,
+            "label": "Projet — Description",
+            "reason": "Donnée non renseignée"
+          }
+        ],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "preuve": "Génération réelle ; ouverture Office contrôlée séparément"
+    }
+  },
+  {
+    "id": "C1",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.376,
+    "detail": {
+      "calendar": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Project OS//Connecteur agenda//FR\r\nCALSCALE:GREGORIAN\r\nNAME:Essai\r\nX-WR-CALNAME:Essai\r\nBEGIN:VEVENT\r\nUID:01a10965-eaa1-7108-8109-660cf320b5a3@project-os\r\nDTSTAMP:20261005T001039Z\r\nLAST-MODIFIED:20261005T001036Z\r\nSEQUENCE:0\r\nDTSTART;VALUE=DATE:20261005\r\nDTEND;VALUE=DATE:20261006\r\nSUMMARY:A-1 — Première action\r\nDESCRIPTION:Projet : Essai\\nAction (En cours)\\nÉchéance : 05/10/2026\r\nCATEGORIES:Action\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+      "history": [
+        {
+          "id": "01a10965-f401-7095-8964-869e9245d176",
+          "projectId": "01a10965-ea15-7887-863c-b94afb076118",
+          "projectName": "Essai",
+          "kind": "calendar",
+          "label": "Agenda essai",
+          "transport": "file",
+          "filePath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\agenda-essai.ics",
+          "fileName": "agenda-essai.ics",
+          "remote": null,
+          "hasSecret": false,
+          "secretToReEnter": false,
+          "policy": {
+            "mode": "confirm"
+          },
+          "typeKey": null,
+          "typeLabel": null,
+          "spreadsheet": null,
+          "calendar": {
+            "calendarName": "Essai",
+            "include": {
+              "actions": true,
+              "milestones": true,
+              "meetings": true
+            }
+          },
+          "rev": 1,
+          "createdAt": "2026-10-05T00:10:38.979Z",
+          "createdBy": "Agent recette",
+          "updatedAt": "2026-10-05T00:10:38.979Z",
+          "archivedAt": null,
+          "archivedBy": null,
+          "archiveReason": null,
+          "lastSync": {
+            "id": "01a10965-f43a-7ab4-ac35-a8741d71de2a",
+            "at": "2026-10-05T00:10:39.042Z",
+            "by": "Agent recette",
+            "outcome": "applied",
+            "fileOutcome": "rewritten",
+            "error": null,
+            "counts": {
+              "toProject": 0,
+              "toFile": 1,
+              "unchanged": 0,
+              "conflicts": 0,
+              "unresolved": 0,
+              "errors": 0,
+              "signals": 0
+            }
+          },
+          "lastAppliedAt": "2026-10-05T00:10:39.042Z",
+          "linked": 1,
+          "pendingConflicts": 0
+        }
+      ],
+      "dialogueWindows": "destination simulée"
+    }
+  },
+  {
+    "id": "C4",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.112,
+    "detail": {
+      "analysis": {
+        "connection": {
+          "id": "01a10965-f460-7f88-b6f2-9bdb16d5e88d",
+          "projectId": "01a10965-ea15-7887-863c-b94afb076118",
+          "projectName": "Essai",
+          "kind": "spreadsheet",
+          "label": "Classeur essai",
+          "transport": "file",
+          "filePath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\suivi-essai.xlsx",
+          "fileName": "suivi-essai.xlsx",
+          "remote": null,
+          "hasSecret": false,
+          "secretToReEnter": false,
+          "policy": {
+            "mode": "confirm"
+          },
+          "typeKey": "action",
+          "typeLabel": "Action",
+          "spreadsheet": {
+            "typeKey": "action",
+            "idColumn": "Référence",
+            "fields": [
+              {
+                "target": "title",
+                "column": "Titre",
+                "master": "project"
+              },
+              {
+                "target": "state",
+                "column": "Statut",
+                "master": "project"
+              }
+            ],
+            "sheet": "Suivi"
+          },
+          "calendar": null,
+          "rev": 1,
+          "createdAt": "2026-10-05T00:10:39.074Z",
+          "createdBy": "Agent recette",
+          "updatedAt": "2026-10-05T00:10:39.074Z",
+          "archivedAt": null,
+          "archivedBy": null,
+          "archiveReason": null,
+          "lastSync": null,
+          "lastAppliedAt": null,
+          "linked": 0,
+          "pendingConflicts": 0
+        },
+        "first": true,
+        "file": {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\suivi-essai.xlsx",
+          "fileName": "suivi-essai.xlsx",
+          "exists": true,
+          "format": "xlsx",
+          "sheet": "Suivi",
+          "size": 7173,
+          "sha256": "a96a1217fc097704aaf0dbde84987585199ec7d81fe20ee964766d3407ed3b9f",
+          "headers": [
+            "Référence",
+            "Titre",
+            "Statut",
+            "Calcul"
+          ],
+          "dataRows": 1,
+          "changedOutside": false
+        },
+        "rows": [
+          {
+            "id": "item:01a10965-eaa1-7108-8109-660cf320b5a3",
+            "kind": "matched",
+            "line": 2,
+            "itemId": "01a10965-eaa1-7108-8109-660cf320b5a3",
+            "ref": "A-1",
+            "title": "Première action",
+            "status": "update",
+            "changes": [
+              {
+                "target": "state",
+                "label": "Statut",
+                "master": "project",
+                "base": null,
+                "project": "En cours",
+                "file": "À faire",
+                "result": "En cours",
+                "direction": "to_file",
+                "conflictId": null,
+                "resolution": null,
+                "note": "Première synchronisation : Project OS est maître de ce champ."
+              }
+            ],
+            "state": null,
+            "decision": null,
+            "allowed": [],
+            "errors": [],
+            "warnings": [
+              "Première synchronisation : ligne rapprochée de A-1 par sa référence."
+            ],
+            "decisionTaken": false
+          }
+        ],
+        "valueChoices": [
+          {
+            "target": "state",
+            "targetLabel": "Statut",
+            "raw": "À faire",
+            "count": 1,
+            "automatic": "a_faire",
+            "mappedTo": null,
+            "resolved": true,
+            "candidates": [
+              {
+                "key": "a_faire",
+                "label": "À faire"
+              },
+              {
+                "key": "en_cours",
+                "label": "En cours"
+              },
+              {
+                "key": "bloquee",
+                "label": "Bloquée"
+              },
+              {
+                "key": "terminee",
+                "label": "Terminée"
+              },
+              {
+                "key": "annulee",
+                "label": "Annulée"
+              }
+            ]
+          }
+        ],
+        "counts": {
+          "toProject": 0,
+          "toFile": 1,
+          "unchanged": 0,
+          "conflicts": 0,
+          "unresolved": 0,
+          "errors": 0,
+          "signals": 0
+        },
+        "decisionsTaken": 0,
+        "problems": [],
+        "warnings": [],
+        "nothingToDo": false,
+        "fingerprint": "9bab611f3100fe5c65452dc20e081e55e78e1ae2e0b11dc36622ec1957cd32be"
+      },
+      "applied": {
+        "fileOutcome": "rewritten",
+        "id": "01a10965-f487-705a-9bec-e8ecac0e86d3",
+        "connectionId": "01a10965-f460-7f88-b6f2-9bdb16d5e88d",
+        "projectId": "01a10965-ea15-7887-863c-b94afb076118",
+        "at": "2026-10-05T00:10:39.123Z",
+        "by": "Agent recette",
+        "outcome": "applied",
+        "error": null,
+        "fileName": "suivi-essai.xlsx",
+        "fileBefore": "a96a1217fc097704aaf0dbde84987585199ec7d81fe20ee964766d3407ed3b9f",
+        "fileAfter": "f5501a5b84f8828d6d19139f3d9af97f24b814b1270841fd0ef38dc38f9407d4",
+        "previousCopy": "files/connectors/01a10965-f460-7f88-b6f2-9bdb16d5e88d/01a10965-f487-705a-9bec-e8ecac0e86d3/avant-suivi_essai.xlsx",
+        "counts": {
+          "toProject": 0,
+          "toFile": 1,
+          "unchanged": 0,
+          "conflicts": 0,
+          "unresolved": 0,
+          "errors": 0,
+          "signals": 0
+        },
+        "decisionConfirmation": null,
+        "mode": "confirmed",
+        "policy": null,
+        "rows": [
+          {
+            "id": "item:01a10965-eaa1-7108-8109-660cf320b5a3",
+            "kind": "matched",
+            "line": 2,
+            "itemId": "01a10965-eaa1-7108-8109-660cf320b5a3",
+            "ref": "A-1",
+            "title": "Première action",
+            "status": "update",
+            "changes": [
+              {
+                "target": "state",
+                "label": "Statut",
+                "master": "project",
+                "base": null,
+                "project": "En cours",
+                "file": "À faire",
+                "result": "En cours",
+                "direction": "to_file",
+                "conflictId": null,
+                "resolution": null,
+                "note": "Première synchronisation : Project OS est maître de ce champ."
+              }
+            ],
+            "state": null,
+            "decision": null,
+            "allowed": [],
+            "errors": [],
+            "warnings": [
+              "Première synchronisation : ligne rapprochée de A-1 par sa référence."
+            ],
+            "decisionTaken": false
+          }
+        ],
+        "warnings": []
+      },
+      "text": "Connecteurs\n\nÉchangez avec d’autres outils par des fichiers que vous choisissez, sur ce poste ou sur un serveur WebDAV : un tableur d’échange synchronisé dans les deux sens, un agenda exporté. Chaque synchronisation est analysée, puis appliquée après votre confirmation — ou selon une politique que vous définissez, les opérations sensibles restant confirmées.\n\nNouvelle connexion\nConnexions de l’espace\nConnexion\tProjet\tGenre\tFichier\tDernière synchronisation\tActions\nAgenda essai\tEssai\tAgenda (ICS)\tagenda-essai.ics\t\n05/10/2026 02:10 par Agent recette\nAppliquée\n\t\nSynchroniser\nDétail\n\nClasseur essai\nAction\n\tEssai\tTableur d’échange (CSV ou Excel)\tsuivi-essai.xlsx\t\n05/10/2026 02:10 par Agent recette\nAppliquée\n\t\nSynchroniser\nDétail\nConnexion « Classeur essai »\nAnalyser la synchronisation\nModifier\nRetirer…\nProjet\nEssai\nGenre\nTableur d’échange (CSV ou Excel)\nFichier\nC:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\suivi-essai.xlsx\nÉcritures\nconfirmation de chaque synchronisation\nObjets reliés\n1\nCorrespondances (Action) — colonne des références : « Référence »\nColonne du fichier\tChamp\tSystème maître\nTitre\tTitre\tProject OS\nStatut\tStatut\tProject OS\nPolitique d’écriture\nConfirmer chaque synchronisation (par défaut)\nAppliquer selon une politique\nEnregistrer la politique\nHistorique des synchronisations\n05/10/2026 02:10 — Agent recette — « suivi-essai.xlsx » Appliquée\nDétail\n\n0 vers le projet, 1 vers le fichier, 0 conflit(s), 0 en erreur\n\nMessagerie\nNouveau compte de messagerie\n\nIMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Un message devient une proposition à valider ; chaque envoi est montré puis confirmé. Aucun texte de message n’est conservé, hors d’une proposition.\n\nAucun compte de messagerie\n\nAjoutez un compte pour lire une boîte et proposer des actions.",
+      "mode": "Création/analyse/application API publiques ; écran réel et fichier natif Excel"
+    }
+  },
+  {
+    "id": "D1",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 3.062,
+    "detail": "Réglage : OpenAI\n×\n\ntesté sur serveur simulé · Compatibilité avec le service réel à vérifier lors d’une recette avec un compte réel (non faite).\n\nNom\nAdresse du point d’accès\nProposée : https://api.openai.com/v1 (à vérifier)\nModèle\nAucune liste lue : lancez le test de connexion, ou saisissez l’identifiant exact.\nDélai maximal (secondes)\nPar défaut : 60.\nJetons produits au plus\nPar défaut : 2048.\nCoûts et limites\nÀ saisir d’après les conditions du fournisseur ; affiché « inconnu » sinon (jamais estimé par Project OS).\nClé du fournisseur (coffre du poste)\n\nAucune clé Gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.\n\nNouvelle clé\nEnregistrer la clé\nTest de connexion\n\nAppel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’espace).\n\nTester la connexion\nFermer\nEnregistrer le réglage"
+  },
+  {
+    "id": "D2",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.124,
+    "detail": {
+      "hasKey": true,
+      "enabled": false,
+      "aucunTestReseau": true
+    }
+  },
+  {
+    "id": "D3",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.764,
+    "detail": {
+      "hasKey": true,
+      "enabled": false
+    }
+  },
+  {
+    "id": "D4",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0,
+    "detail": {
+      "containsFakeKey": false,
+      "bytes": 263,
+      "mode": "Recherche de texte dans le seul coffre isolé, valeurs non journalisées"
+    }
+  },
+  {
+    "id": "D5",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.038,
+    "detail": {
+      "hasKey": false,
+      "retiree": true
+    }
+  },
+  {
+    "id": "F1-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.121,
+    "detail": {
+      "slots": 2,
+      "slotNames": [
+        "projet",
+        "redacteur"
+      ],
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10966-04b8-7b04-87c4-fb5c9eece2a3\\DOC-3 Modèle recette dotx.docx",
+      "copy": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Généré Modèle recette dotx.docx",
+      "format": ".docx",
+      "report": {
+        "templateId": "01a10966-046f-7580-a520-85486f802122",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "projet"
+        ],
+        "missing": [
+          {
+            "slot": "redacteur",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Rédacteur",
+            "reason": "Donnée non renseignée"
+          }
+        ],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "nativeCreation": true,
+      "nativeOpen": "contrôle Office séparé"
+    }
+  },
+  {
+    "id": "F3-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.096,
+    "detail": {
+      "slots": 2,
+      "slotNames": [
+        "projet",
+        "redacteur"
+      ],
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10966-0524-7ddd-a345-0fdf24307e23\\DOC-4 Classeur recette.xlsx",
+      "copy": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Généré Classeur recette.xlsx",
+      "format": ".xlsx",
+      "report": {
+        "templateId": "01a10966-04e5-700d-94b5-526d87f371f9",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "projet"
+        ],
+        "missing": [
+          {
+            "slot": "redacteur",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Rédacteur",
+            "reason": "Donnée non renseignée"
+          }
+        ],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "nativeCreation": true,
+      "nativeOpen": "contrôle Office séparé"
+    }
+  },
+  {
+    "id": "F6-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.085,
+    "detail": {
+      "slots": 2,
+      "slotNames": [
+        "projet",
+        "redacteur"
+      ],
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10966-0577-70aa-b2ca-5396feae1999\\DOC-5 Modèle recette odt.odt",
+      "copy": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Généré Modèle recette odt.odt",
+      "format": ".odt",
+      "report": {
+        "templateId": "01a10966-0545-77c6-9526-53ef283c88d1",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "projet"
+        ],
+        "missing": [
+          {
+            "slot": "redacteur",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Rédacteur",
+            "reason": "Donnée non renseignée"
+          }
+        ],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "nativeCreation": true,
+      "nativeOpen": "contrôle Office séparé"
+    }
+  },
+  {
+    "id": "F7-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.12,
+    "detail": {
+      "slots": 1,
+      "slotNames": [
+        "projet"
+      ],
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10966-05ec-755b-aafd-fcc29ee61e21\\DOC-6 Présentation recette.pptx",
+      "copy": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Généré Présentation recette.pptx",
+      "format": ".pptx",
+      "report": {
+        "templateId": "01a10966-05a7-7e53-bd78-a14918eadf32",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "projet"
+        ],
+        "missing": [],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "nativeCreation": true,
+      "nativeOpen": "contrôle Office séparé"
+    }
+  },
+  {
+    "id": "F8-generation",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.125,
+    "detail": {
+      "slots": 2,
+      "slotNames": [
+        "projet",
+        "redacteur"
+      ],
+      "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10966-065c-753e-a39c-4738e2ff2fe1\\DOC-7 Modèle recette RTF.rtf",
+      "copy": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\Généré Modèle recette RTF.rtf",
+      "format": ".rtf",
+      "report": {
+        "templateId": "01a10966-0616-7f4d-bc77-8a8f20ef49bc",
+        "templateVersion": 1,
+        "methodVersion": "1.0.0",
+        "filled": [
+          "projet"
+        ],
+        "missing": [
+          {
+            "slot": "redacteur",
+            "rowKey": null,
+            "column": null,
+            "label": "Document — Rédacteur",
+            "reason": "Donnée non renseignée"
+          }
+        ],
+        "issues": [],
+        "lists": [],
+        "notices": []
+      },
+      "nativeCreation": true,
+      "nativeOpen": "contrôle Office séparé"
+    }
+  },
+  {
+    "id": "F9-F10-export",
+    "status": "ÉCART",
+    "seconds": 0.005,
+    "error": "page.evaluate: Error: CONFLICT: Le fichier « actions.xlsx » existe déjà : rien n’a été remplacé. Confirmez le remplacement ou choisissez un autre nom.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:97)\n    at async <anonymous>:337:30\n    at api (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:24:37)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:58:111\n    at step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:25:70)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:58:8"
+  },
+  {
+    "id": "F11",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.021,
+    "detail": {
+      "result": {
+        "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\recette-windows-2026-10-05-755e5bf3\\fichiers\\actions.xlsx",
+        "format": "xlsx",
+        "columns": 6,
+        "rows": 1,
+        "truncated": 0,
+        "sha256": "91699505004e28e2ad0c9a46ef902a4306c1546e8b88719f8cf7bc0951514b10",
+        "replaced": true
+      },
+      "confirmationWindows": "Non pilotée ; overwrite explicite via API publique"
+    }
+  },
+  {
+    "id": "F13",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.016,
+    "detail": {
+      "refuse": true,
+      "fileUnchanged": true,
+      "mode": "Attribut lecture seule Windows posé sur le fichier de recette"
+    }
+  },
+  {
+    "id": "F14",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.004,
+    "detail": "page.evaluate: Error: VALIDATION: Le fichier de la vue exportée doit être situé(e) en dehors du dossier de l’espace ouvert.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:97)\n    at async <anonymous>:337:30"
+  },
+  {
+    "id": "F15-F16-F19",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.234,
+    "detail": {
+      "converter": {
+        "state": "absent",
+        "name": null,
+        "version": null,
+        "path": null,
+        "families": {
+          "text": false,
+          "spreadsheet": false,
+          "presentation": false,
+          "drawing": false
+        },
+        "detail": "Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire."
+      },
+      "legacy": "page.evaluate: Error: UNSUPPORTED: Import de « Modèle ancien.doc » (format binaire ancien, par conversion) : à faire sur ce poste, faute de convertisseur pour les textes. Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:97)\n    at async <anonymous>:337:30",
+      "pdf": "page.evaluate: Error: UNSUPPORTED: Export PDF : à faire sur ce poste, faute de convertisseur pour les textes. Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:97)\n    at async <anonymous>:337:30",
+      "text": "Formats pris en charge\n\nPour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter) et avec quelle fidélité. Un format n’est indiqué « couvert » que si un test automatisé le prouve ; les autres restent visibles, « à faire » ou « non déclaré par son module ». La modification d’un fichier se fait dans l’éditeur de votre poste. L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.\n\nConvertisseur facultatif (export PDF, formats binaires anciens)\n\naucun Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.\n\nLibreOffice, s’il est déjà installé sur ce poste, sert à ces conversions ; il n’est jamais obligatoire ni fourni par Project OS. Les autres fonctions ne dépendent pas de lui.\n\nDétecter de nouveau\n\nFidélité : F1 texte seul · F2 structure conservée · F3 fidèle. 39 format(s) pris en charge sur 34 inventoriés.\n\nFamille\nToutes les familles\nTraitement de texte\nTableur\nPrésentation\nDessin\nFormules\nBase de données\nMessagerie\nAgenda et contacts\nPDF\nPlanification de projet (produit à part)\nDiagrammes (produit à part)\nNotes (produit à part)\nPublication (produit à part)\nÉtat\nTous les formats\nPris en charge (au moins une opération couverte)\nPas encore pris en charge\nTraitement de texte\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nDocument Word\t.docx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\texistant\nModèle Word\nun modèle produit un document .docx\n\t.dotx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-1\nTexte ODF\t.odt\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-1\nModèle de texte ODF\nun modèle produit un document .odt\n\t.ott\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-1\nDocument ou modèle Word avec macros\nmacros jamais exécutées, signalées (EC-31)\n\t.docm, .dotm\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nWord 97-2003 (binaire)\npar conversion (convertisseur facultatif)\n\t.doc, .dot\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tcouvert F2 avec convertisseur\tà faire (cible F2)\tFMT-5\nTexte enrichi\t.rtf\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-5\nTexte ODF à plat\t.fodt\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nXML Word 2003\t.xml\tDocuments\nchantier L\n\tcouvert F1\tcouvert F1\tsans objet\tsans objet\tFMT-6\nDocument Word (.docx) : détail et limites\nModèle Word (.dotx) : détail et limites\nTexte ODF (.odt) : détail et limites\nModèle de texte ODF (.ott) : détail et limites\nDocument ou modèle Word avec macros (.docm, .dotm) : détail et limites\nWord 97-2003 (binaire) (.doc, .dot) : détail et limites\nTexte enrichi (.rtf) : détail et limites\nTexte ODF à plat (.fodt) : détail et limites\nXML Word 2003 (.xml) : détail et limites\nTableur\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nClasseur Excel\t.xlsx\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\tFMT-2\nClasseur Excel\t.xlsx\tConnecteurs\nchantier M\n\tcouvert F2\tsans objet\tsans objet\tcouvert F2\tFMT-2\nClasseur Excel\t.xlsx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur Excel\t.xlsx\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\tFMT-2\nModèle Excel\nun modèle produit un classeur .xlsx\n\t.xltx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur ou modèle Excel avec macros\nmacros jamais exécutées\n\t.xlsm, .xltm\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nClasseur Excel binaire\npar conversion\n\t.xlsb\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tsans objet\tà faire (cible F2)\tFMT-5\nExcel 97-2003 (binaire)\npar conversion\n\t.xls, .xlt\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tcouvert F2 avec convertisseur\tà faire (cible F2)\tFMT-5\nClasseur ODF\t.ods, .ots\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur ODF\t.ods, .ots\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\tFMT-2\nClasseur ODF à plat\t.fods\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nValeurs séparées (CSV)\t.csv\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\texistant\nValeurs séparées (CSV)\t.csv\tConnecteurs\nchantier M\n\tcouvert F2\tsans objet\tsans objet\tcouvert F2\texistant\nValeurs séparées (CSV)\t.csv\tJournal\ncoordination\n\tsans objet\tsans objet\tsans objet\tcouvert F2\texistant\nValeurs séparées (CSV)\t.csv\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\texistant\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nModèle Excel (.xltx) : détail et limites\nClasseur ou modèle Excel avec macros (.xlsm, .xltm) : détail et limites\nClasseur Excel binaire (.xlsb) : détail et limites\nExcel 97-2003 (binaire) (.xls, .xlt) : détail et limites\nClasseur ODF (.ods, .ots) : détail et limites\nClasseur ODF (.ods, .ots) : détail et limites\nClasseur ODF à plat (.fods) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites\nPrésentation\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nPrésentation PowerPoint\t.pptx, .potx, .ppsx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-3\nPrésentation PowerPoint avec macros\nmacros jamais exécutées\n\t.pptm, .potm\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nPowerPoint 97-2003 (binaire)\npar conversion\n\t.ppt, .pot, .pps\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tcouvert F2 avec convertisseur\tà faire (cible F2)\tFMT-5\nPrésentation ODF (et modèle)\t.odp, .otp\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-3\nPrésentation ODF à plat\t.fodp\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nPrésentation PowerPoint (.pptx, .potx, .ppsx) : détail et limites\nPrésentation PowerPoint avec macros (.pptm, .potm) : détail et limites\nPowerPoint 97-2003 (binaire) (.ppt, .pot, .pps) : détail et limites\nPrésentation ODF (et modèle) (.odp, .otp) : détail et limites\nPrésentation ODF à plat (.fodp) : détail et limites\nDessin\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nDessin ODF\t.odg, .otg, .fodg\tDocuments\nchantier L\n\tcouvert F1\tcouvert F1\tsans objet\tà faire (cible F2)\tFMT-6\nDessin ODF (.odg, .otg, .fodg) : détail et limites\nFormules\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nFormule ODF\t.odf\tDocuments\nchantier L\n\tcouvert F1\tcouvert F1\tsans objet\tsans objet\tFMT-6\nFormule ODF (.odf) : détail et limites\nBase de données\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nBase de données ODF\nimport des tables\n\t.odb\tImport de projets\ncoordination\n\tà faire (cible F2)\tsans objet\tsans objet\tsans objet\tFMT-6\nBase de données Access\nimport des tables\n\t.accdb, .mdb\tImport de projets\ncoordination\n\tà faire (cible F2)\tsans objet\tsans objet\tsans objet\tFMT-6\nMessagerie\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nMessage électronique\nimport comme pièce\n\t.msg, .eml\tDocuments\nchantier L\n\tcouvert F1\tcouvert F1\tsans objet\tsans objet\tFMT-6\nMessage électronique (.msg, .eml) : détail et limites\nAgenda et contacts\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nAgenda (iCalendar)\t.ics\tConnecteurs\nchantier M\n\tà faire (cible F2)\tsans objet\tsans objet\tcouvert F2\tFMT-6\nContacts (vCard)\t.vcf\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\tFMT-6\nAgenda (iCalendar) (.ics) : détail et limites\nContacts (vCard) (.vcf) : détail et limites\nPDF\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nPDF\nexport de tout document, prévisualisation fidèle (convertisseur facultatif)\n\t.pdf\tDocuments\nchantier L\n\tsans objet\tcouvert F3 avec convertisseur\tsans objet\tcouvert F3 avec convertisseur\tFMT-4\nPDF (.pdf) : détail et limites\nPlanification de projet (produit à part)\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nPlanification de projet (et XML de projet)\nimport des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)\n\t.mpp, .mpx\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\tFMT-6\nPlanification de projet (et XML de projet)\t.mpp, .mpx\tDocuments\nchantier L\n\tsans objet\tcouvert F1\tsans objet\tcouvert F2\tFMT-6\nPlanification de projet (et XML de projet) (.mpp, .mpx) : détail et limites\nPlanification de projet (et XML de projet) (.mpp, .mpx) : détail et limites\nDiagrammes (produit à part)\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nDiagramme\nimport comme pièce ; export du graphe des dépendances\n\t.vsdx, .vsd\tDocuments\nchantier L\n\tcouvert F1\tcouvert F1\tsans objet\tcouvert F2\tFMT-6\nDiagramme (.vsdx, .vsd) : détail et limites\nNotes (produit à part)\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nBloc-notes\nlecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; des lecteurs libres existent hors JavaScript, par exemple libone), donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; formats d’échange à évaluer\n\t.one\tDocuments\nchantier L\n\tà faire (cible F1)\tà faire (cible F1)\tsans objet\tsans objet\tFMT-6\nPublication (produit à part)\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nPublication\nimport comme pièce, aperçu par conversion, export en PDF\n\t.pub\tDocuments\nchantier L\n\tà faire (cible F1)\tcouvert F3 avec convertisseur\tsans objet\tcouvert F3 avec convertisseur\tFMT-6\nPublication (.pub) : détail et limites"
+    }
+  },
+  {
+    "id": "F18",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.005,
+    "detail": {
+      "version": 1,
+      "fileName": "v1-DOC-1 Modèle recette.docx",
+      "paragraphs": [
+        "Projet : Recette Word",
+        "Rédacteur : [Valeur absente : Document — Rédacteur]"
+      ]
+    }
+  },
+  {
+    "id": "G1",
+    "status": "ÉCART",
+    "seconds": 0.961,
+    "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Préparer l['’]état des lieux/. Input:\n\n'Importer un projet déjà commencé\\n' +\n  '\\n' +\n  'Reprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\\n' +\n  '\\n' +\n  '1\\n' +\n  'Projet et fichier\\n' +\n  '2\\n' +\n  'Correspondances\\n' +\n  '3\\n' +\n  'Aperçu\\n' +\n  '4\\n' +\n  'Compte rendu\\n' +\n  '3. Aperçu (rien n’est encore enregistré)\\n' +\n  '2 à créer\\n' +\n  '0 à mettre à jour\\n' +\n  '0 inchangée\\n' +\n  '0 ignorée\\n' +\n  '0 en erreur\\n' +\n  'Afficher\\n' +\n  'Toutes les lignes\\n' +\n  'En erreur\\n' +\n  'À créer\\n' +\n  'À mettre à jour\\n' +\n  'Ignorées\\n' +\n  'Aperçu ligne par ligne\\n' +\n  'Ligne\\tTitre\\tRésultat\\tDécision\\tRapprochement\\tValeurs converties\\tDétails\\n' +\n  \"2\\tPreparer l'etat des lieux\\tÀ créer\\t\\n\" +\n  'Décision pour la ligne 2\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableZoé Garçon\\n' +\n  'Échéance15/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  '3\\tRéunir le comité\\tÀ créer\\t\\n' +\n  'Décision pour la ligne 3\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableAnaïs Lefèvre\\n' +\n  'Échéance30/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  'Confirmer enregistre 2 ligne(s) dans le projet « Import G1 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\\n' +\n  '\\n' +\n  'Retour aux correspondances\\n' +\n  'Importer 2 ligne(s)'\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:1108\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:159"
+  },
+  {
+    "id": "G2",
+    "status": "ÉCART",
+    "seconds": 0.93,
+    "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Préparer l['’]état des lieux/. Input:\n\n'Importer un projet déjà commencé\\n' +\n  '\\n' +\n  'Reprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\\n' +\n  '\\n' +\n  '1\\n' +\n  'Projet et fichier\\n' +\n  '2\\n' +\n  'Correspondances\\n' +\n  '3\\n' +\n  'Aperçu\\n' +\n  '4\\n' +\n  'Compte rendu\\n' +\n  '3. Aperçu (rien n’est encore enregistré)\\n' +\n  '2 à créer\\n' +\n  '0 à mettre à jour\\n' +\n  '0 inchangée\\n' +\n  '0 ignorée\\n' +\n  '0 en erreur\\n' +\n  'Afficher\\n' +\n  'Toutes les lignes\\n' +\n  'En erreur\\n' +\n  'À créer\\n' +\n  'À mettre à jour\\n' +\n  'Ignorées\\n' +\n  'Aperçu ligne par ligne\\n' +\n  'Ligne\\tTitre\\tRésultat\\tDécision\\tRapprochement\\tValeurs converties\\tDétails\\n' +\n  \"2\\tPreparer l'etat des lieux\\tÀ créer\\t\\n\" +\n  'Décision pour la ligne 2\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableZoé Garçon\\n' +\n  'Échéance15/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  '3\\tRéunir le comité\\tÀ créer\\t\\n' +\n  'Décision pour la ligne 3\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableAnaïs Lefèvre\\n' +\n  'Échéance30/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  'Confirmer enregistre 2 ligne(s) dans le projet « Import G2 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\\n' +\n  '\\n' +\n  'Retour aux correspondances\\n' +\n  'Importer 2 ligne(s)'\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:1108\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:159"
+  },
+  {
+    "id": "G3",
+    "status": "ÉCART",
+    "seconds": 0.854,
+    "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Préparer l['’]état des lieux/. Input:\n\n'Importer un projet déjà commencé\\n' +\n  '\\n' +\n  'Reprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\\n' +\n  '\\n' +\n  '1\\n' +\n  'Projet et fichier\\n' +\n  '2\\n' +\n  'Correspondances\\n' +\n  '3\\n' +\n  'Aperçu\\n' +\n  '4\\n' +\n  'Compte rendu\\n' +\n  '3. Aperçu (rien n’est encore enregistré)\\n' +\n  '2 à créer\\n' +\n  '0 à mettre à jour\\n' +\n  '0 inchangée\\n' +\n  '0 ignorée\\n' +\n  '0 en erreur\\n' +\n  'Afficher\\n' +\n  'Toutes les lignes\\n' +\n  'En erreur\\n' +\n  'À créer\\n' +\n  'À mettre à jour\\n' +\n  'Ignorées\\n' +\n  'Aperçu ligne par ligne\\n' +\n  'Ligne\\tTitre\\tRésultat\\tDécision\\tRapprochement\\tValeurs converties\\tDétails\\n' +\n  \"2\\tPreparer l'etat des lieux\\tÀ créer\\t\\n\" +\n  'Décision pour la ligne 2\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableZoé Garçon\\n' +\n  'Échéance15/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  '3\\tRéunir le comité\\tÀ créer\\t\\n' +\n  'Décision pour la ligne 3\\n' +\n  'Créer (proposé)\\n' +\n  'Ignorer\\n' +\n  '\\taucun\\t\\n' +\n  'ResponsableAnaïs Lefèvre\\n' +\n  'Échéance30/10/2026\\n' +\n  '\\t\\n' +\n  '\\n' +\n  'Confirmer enregistre 2 ligne(s) dans le projet « Import G3 » (créé à cette occasion), en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas importées. Le fichier est conservé dans l’espace comme provenance.\\n' +\n  '\\n' +\n  'Retour aux correspondances\\n' +\n  'Importer 2 ligne(s)'\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:1108\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:159"
+  },
+  {
+    "id": "G4",
+    "status": "ÉCART",
+    "seconds": 5.838,
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByLabel('Feuille du classeur')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByLabel('Feuille du classeur') with timeout 5000ms\n  - waiting for getByLabel('Feuille du classeur')\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBeVisible (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:64:638\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:64:159"
+  },
+  {
+    "id": "G6",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.846,
+    "detail": {
+      "message": "Importer un projet déjà commencé\n\nReprenez le suivi tenu dans un tableur ou un autre outil : correspondances proposées puis modifiables, aperçu ligne par ligne, rien n’est enregistré avant votre confirmation.\n\n1\nProjet et fichier\n2\nCorrespondances\n3\nAperçu\n4\nCompte rendu\n2. Correspondances\n\nimport-5001.csv — aucune ligne lue (voir le problème signalé) — projet « Import refusé » (nouveau, créé à l’import) — Livrable\n\nEncodage\nAutomatique (UTF-8)\nUTF-8\nWindows-1252\nSéparateur\nAutomatique (point-virgule)\nPoint-virgule\nVirgule\nTabulation\nEmpreinte SHA-256 du fichier : fa2818f8340c3a33…\nL’import ne peut pas être exécuté en l’état :\nLe fichier contient plus de 5 000 lignes : la limite est de 5 000 par import (5 001 lignes de données).\nCorrespondance des colonnes du fichier\nColonne du fichier\tExemples\tDonnée de destination\nRetour\nVoir l’aperçu",
+      "noProjectCreated": true
+    }
+  },
+  {
+    "id": "N-a",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.02,
+    "detail": "Point de synchronisation de l’équipe\n\nLe même espace depuis plusieurs postes : un point de synchronisation installé là où l’équipe le décide (un poste, un serveur local ou un hébergement choisi). Aucun fournisseur, aucun abonnement imposé.\n\nÉtat : testé sur serveur simulé : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)\n\nEspace individuel : rien n’est activé (aucun point de synchronisation ; passage en équipe dans « Membres et rôles »)."
+  },
+  {
+    "id": "N-b",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.039,
+    "detail": "Transcription locale (moteur à choisir) conçu — « Transcription locale (moteur à choisir) » est seulement conçu : aucun test automatisé ne l’exerce encore, il ne peut pas être activé.\nÉvaluation des moteurs locaux en cours (licence, taille des modèles, vitesse, qualité en français, poste Windows courant) ; aucun n’est choisi : conçu, jamais activable. Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31)."
+  },
+  {
+    "id": "N-c",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.027,
+    "detail": "Importer un pack… ; Créer un pack…"
+  },
+  {
+    "id": "N-d",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 0.024,
+    "detail": {
+      "secretStored": true,
+      "networkTestPerformed": false,
+      "mode": "API publique, serveur .invalid fictif"
+    }
+  },
+  {
+    "id": "M6-export",
+    "status": "ÉCART",
+    "seconds": 0.014,
+    "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Clé enregistrée/. Input:\n\n'﻿N°;Date (UTC);Auteur;Projet;Genre;Type d’objet;Élément;Action;Changements;Données;Identifiant de l’élément\\r\\n' +\n  '58;2026-10-05T00:10:53.552Z;Agent recette;Essai;mail_account;;01a10966-2ce6-7691-a6b8-f68631cd7f8e;secret_set;;\"{\"\"ref\"\":\"\"Messagerie\"\",\"\"title\"\":\"\"Messagerie fictive\"\",\"\"summary\"\":\"\"Mot de passe du compte « Messagerie fictive » enregistré dans le coffre du poste (jamais dans l’espace)\"\"}\";01a10966-2ce6-7691-a6b8-f68631cd7f8e\\r\\n' +\n  '57;2026-10-05T00:10:53.543Z;Agent recette;Essai;mail_account;;01a10966-2ce6-7691-a6b8-f68631cd7f8e;created;;\"{\"\"ref\"\":\"\"Messagerie\"\",\"\"title\"\":\"\"Messagerie fictive\"\",\"\"summary\"\":\"\"Compte de messagerie « Messagerie fictive » (imap.exemple.invalid, boîte « INBOX ») : lecture seule, aucun message lu\"\"}\";01a10966-2ce6-7691-a6b8-f68631cd7f8e\\r\\n' +\n  '56;2026-10-05T00:10:43.713Z;Agent recette;Recette Word;Document;;01a10966-065c-753e-a39c-4738e2ff2fe1;documents.generated;;\"{\"\"ref\"\":\"\"DOC-7\"\",\"\"version\"\":1,\"\"templateId\"\":\"\"01a10966-0616-7f4d-bc77-8a8f20ef49bc\"\",\"\"templateVersion\"\":1,\"\"missing\"\":1,\"\"summary\"\":\"\"Version 1 générée depuis le modèle « Modèle recette RTF » v1 — 1 valeur(s) absente(s) signalée(s)\"\"}\";01a10966-065c-753e-a39c-4738e2ff2fe1\\r\\n' +\n  '55;2026-10-05T00:10:43.676Z;Agent recette;Recette Word;Objet;document;DOC-7 « Modèle recette RTF »;created;;\"{\"\"ref\"\":\"\"DOC-7\"\",\"\"typeKey\"\":\"\"document\"\",\"\"title\"\":\"\"Modèle recette RTF\"\",\"\"state\"\":\"\"en_redaction\"\",\"\"fields\"\":{},\"\"phase\"\":null,\"\"origin\"\":{\"\"kind\"\":\"\"manual\"\"}}\";01a10966-065c-753e-a39c-4738e2ff2fe1\\r\\n' +\n  '54;2026-10-05T00:10:43.667Z;Agent recette;;Modèle de document;;01a10966-0616-7f4d-bc77-8a8f20ef49bc;documents.template_published;;\"{\"\"version\"\":1,\"\"methodVersion\"\":\"\"1.0.0\"\",\"\"summary\"\":\"\"Modèle « Modèle recette RTF » : version 1 publiée (méthode exemple.simple_documents 1.0.0)\"\"}\";01a10966-0616-7f4d-bc77-8a8f20ef49bc\\r\\n' +\n  '53;2026-10-05T00:10:43.659Z;Agent recette;;Modèle de document;;01a10966-0616-7f4d-bc77-8a8f20ef49bc;documents.bindings_updated;;\"{\"\"version\"\":1,\"\"summary\"\":\"\"Modèle « Modèle recette RTF » v1 : correspondances enregistrées (2)\"\"}\";01a10966-0616-7f4d-bc77-8a8f20ef49bc\\r\\n' +\n  '52;2026-10-05T00:10:43.651Z;Agent recette;;Modèle de document;;01a10966-0616-7f4d-bc77-8a8f20ef49bc;documents.template_imported;;\"{\"\"name\"\":\"\"Modèle recette RTF\"\",\"\"methodKey\"\":\"\"exemple.simple_documents\"\",\"\"typeKey\"\":\"\"document\"\",\"\"fileName\"\":\"\"Modèle recette.rtf\"\",\"\"anonymized\"\":[\"\"Auteur : <COMPTE_ANONYMISE>\"\",\"\"Dernière modification par : <COMPTE_ANONYMISE>\"\"],\"\"activeContent\"\":[],\"\"summary\"\":\"\"Modèle « Modèle recette RTF » importé (Document, 2 emplacement(s)) — métadonnées identifiantes retirées de la copie\"\"}\";01a10966-0616-7f4d-bc77-8a8f20ef49bc\\r\\n' +\n  '51;2026-10-05T00:10:43.593Z;Agent recette;Recette Word;Document;;01a10966-05ec-755b-aafd-fcc29ee61e21;documents.generated;;\"{\"\"ref\"\":\"\"DOC-6\"\",\"\"version\"\":1,\"\"templateId\"\":\"\"01a10966-05a7-7e53-bd78-a14918eadf32\"\",\"\"templateVersion\"\":1,\"\"missing\"\":0,\"\"summary\"\":\"\"Version 1 générée depuis le modèle « Présentation recette » v1\"\"}\";01a10966-05ec-755b-aafd-fcc29ee61e21\\r\\n' +\n  '50;2026-10-05T00:10:43.564Z;Agent recette;Recette Word;Objet;document;DOC-6 « Présentation recette »;created;;\"{\"\"ref\"\":\"\"DOC-6\"\",\"\"typeKey\"\":\"\"document\"\",\"\"title\"\":\"\"Présentation recette\"\",\"\"state\"\":\"\"en_redaction\"\",\"\"fields\"\":{},\"\"phase\"\":null,\"\"origin\"\":{\"\"kind\"\":\"\"manual\"\"}}\";01a10966-05ec-755b-aafd-fcc29ee61e21\\r\\n' +\n  '49;2026-10-05T00:10:43.555Z;Agent recette;;Modèle de document;;01a10966-05a7-7e53-bd78-a14918eadf32;documents.template_published;;\"{\"\"version\"\":1,\"\"methodVersion\"\":\"\"1.0.0\"\",\"\"summary\"\":\"\"Modèle « Présentation recette » : version 1 publiée (méthode exemple.simple_documents 1.0.0)\"\"}\";01a10966-05a7-7e53-bd78-a14918eadf32\\r\\n' +\n  '48;2026-10-05T00:10:43.549Z;Agent recette;;Modèle de document;;01a10966-05a7-7e53-bd78-a14918eadf32;documents.bindings_updated;;\"{\"\"version\"\":1,\"\"summary\"\":\"\"Modèle « Présentation recette » v1 : correspondances enregistrées (1)\"\"}\";01a10966-05a7-7e53-bd78-a14918eadf32\\r\\n' +\n  '47;2026-10-05T00:10:43.541Z;Agent recette;;Modèle de document;;01a10966-05a7-7e53-bd78-a14918eadf32;documents.template_imported;;\"{\"\"name\"\":\"\"Présentation recette\"\",\"\"methodKey\"\":\"\"exemple.simple_documents\"\",\"\"typeKey\"\":\"\"document\"\",\"\"fileName\"\":\"\"Presentation recette.pptx\"\",\"\"anonymized\"\":[\"\"Auteur : <COMPTE_ANONYMISE>\"\",\"\"Dernière modification par : <COMPTE_ANONYMISE>\"\"],\"\"activeContent\"\":[],\"\"summary\"\":\"\"Modèle « Présentation recette » importé (Document, 1 emplacement(s)) — métadonnées identifiantes retirées de la copie\"\"}\";01a10966-05a7-7e53-bd78-a14918eadf32\\r\\n' +\n  '46;2026-10-05T00:10:43.472Z;Agent recette;Recette Word;Document;;01a10966-0577-70aa-b2ca-5396feae1999;documents.generated;;\"{\"\"ref\"\":\"\"DOC-5\"\",\"\"version\"\":1,\"\"templateId\"\":\"\"01a10966-0545-77c6-9526-53ef283c88d1\"\",\"\"templateVersion\"\":1,\"\"missing\"\":1,\"\"summary\"\":\"\"Version 1 générée depuis le modèle « Modèle recette odt » v1 — 1 valeur(s) absente(s) signalée(s)\"\"}\";01a10966-0577-70aa-b2ca-5396feae1999\\r\\n' +\n  '45;2026-10-05T00:10:43.447Z;Agent recette;Recette Word;Objet;document;DOC-5 « Modèle recette odt »;created;;\"{\"\"ref\"\":\"\"DOC-5\"\",\"\"typeKey\"\":\"\"document\"\",\"\"title\"\":\"\"Modèle recette odt\"\",\"\"state\"\":\"\"en_redaction\"\",\"\"fields\"\":{},\"\"phase\"\":null,\"\"origin\"\":{\"\"kind\"\":\"\"manual\"\"}}\";01a10966-0577-70aa-b2ca-5396feae1999\\r\\n' +\n  '44;2026-10-05T00:10:43.438Z;Agent recette;;Modèle de document;;01a10966-0545-77c6-9526-53ef283c88d1;documents.template_published;;\"{\"\"version\"\":1,\"\"methodVersion\"\":\"\"1.0.0\"\",\"\"summary\"\":\"\"Modèle « Modèle recette odt » : version 1 publiée (méthode exemple.simple_documents 1.0.0)\"\"}\";01a10966-0545-77c6-9526-53ef283c88d1\\r\\n' +\n  '43;2026-10-05T00:10:43.431Z;Agent recette;;Modèle de document;;01a10966-0545-77c6-9526-53ef283c88d1;documents.bindings_updated;;\"{\"\"version\"\":1,\"\"summary\"\":\"\"Modèle « Modèle recette odt » v1 : correspondances enregistrées (2)\"\"}\";01a10966-0545-77c6-9526-53ef283c88d1\\r\\n' +\n  '42;2026-10-05T00:10:43.423Z;Agent recette;;Modèle de document;;01a10966-0545-77c6-9526-53ef283c88d1;documents.template_imported;;\"{\"\"name\"\":\"\"Modèle recette odt\"\",\"\"methodKey\"\":\"\"exemple.simple_documents\"\",\"\"typeKey\"\":\"\"document\"\",\"\"fileName\"\":\"\"Modèle recette odt.odt\"\",\"\"anonymized\"\":[\"\"Auteur initial : <COMPTE_ANONYMISE>\"\",\"\"Auteur : <COMPTE_ANONYMISE>\"\",\"\"Modèle d’origine : Normal\"\"],\"\"activeContent\"\":[],\"\"summary\"\":\"\"Modèle « Modèle recette odt » importé (Document, 2 emplacement(s)) — métadonnées identifiantes retirées de la copie\"\"}\";01a10966-0545-77c6-9526-53ef283c88d1\\r\\n' +\n  '41;2026-10-05T00:10:43.385Z;Agent recette;Recette Word;Document;;01a10966-0524-7ddd-a345-0fdf24307e23;documents.generated;;\"{\"\"ref\"\":\"\"DOC-4\"\",\"\"version\"\":1,\"\"templateId\"\":\"\"01a10966-04e5-700d-94b5-526d87f371f9\"\",\"\"templateVersion\"\":1,\"\"missing\"\":1,\"\"summary\"\":\"\"Version 1 générée depuis le modèle « Classeur recette » v1 — 1 valeur(s) absente(s) signalée(s)\"\"}\";01a10966-0524-7ddd-a345-0fdf24307e23\\r\\n' +\n  '40;2026-10-05T00:10:43.364Z;Agent recette;Recette Word;Objet;document;DOC-4 « Classeur recette »;created;;\"{\"\"ref\"\":\"\"DOC-4\"\",\"\"typeKey\"\":\"\"document\"\",\"\"title\"\":\"\"Classeur recette\"\",\"\"state\"\":\"\"en_redaction\"\",\"\"fields\"\":{},\"\"phase\"\":null,\"\"origin\"\":{\"\"kind\"\":\"\"manual\"\"}}\";01a10966-0524-7ddd-a345-0fdf24307e23\\r\\n' +\n  '39;2026-10-05T00:10:43.355Z;Agent recette;;Modèle de document;;01a10966-04e5-700d-94b5-526d87f371f9;documents.template_published;;\"{\"\"version\"\":1,\"\"methodVersion\"\":\"\"1.0.0\"\",\"\"summary\"\":\"\"Modèle « Classeur recette » : version 1 publiée (méthode exemple.simple_documents 1.0.0)\"\"}\";01a10966-04e5-700d-94b5-526d87f371f9\\r\\n' +\n  '38;2026-10-05T00:10:43.342Z;Agent recette;;Modèle de document;;01a10966-04e5-700d-94b5-526d87f371f9;documents.bindings_updated;;\"{\"\"version\"\":1,\"\"summary\"\":\"\"Modèle « Classeur recette » v1 : correspondances enregistrées (2)\"\"}\";01a10966-04e5-700d-94b5-526d87f371f9\\r\\n' +\n  '37;2026-10-05T00:10:43.326Z;Agent recette;;Modèle de document;;01a10966-04e5-700d-94b5-526d87f371f9;documents.template_imported;;\"{\"\"name\"\":\"\"Classeur recette\"\",\"\"methodKey\"\":\"\"exemple.simple_documents\"\",\"\"typeKey\"\":\"\"document\"\",\"\"fileName\"\":\"\"Classeur recette.xlsx\"\",\"\"anonymized\"\":[\"\"Chemin d’enregistrement : C:\\\\\\\\Users\\\\\\\\<COMPTE_ANONYMISE>\\\\\\\\Documents\\\\\\\\Codex\\\\\\\\2026-10-04\\\\\\\\files-pasted-by-the-user-tu\\\\\\\\outputs\\\\\\\\recette-windows-2026-10-05-755e5bf3\\\\\\\\fichiers\\\\\\\\\"\",\"\"Auteur : <COMPTE_ANONYMISE>\"\",\"\"Dernière modification par : <COMPTE_ANONYMISE>\"\"],\"\"activeContent\"\":[],\"\"summary\"\":\"\"Modèle « Classeur recette » importé (Document, 2 emplacement(s)) — métadonnées identifiantes retirées de la copie\"\"}\";01a10966-04e5-700d-94b5-526d87f371f9\\r\\n' +\n  '36;2026-10-05T00:10:43.283Z;Agent recette;Recette Word;Document;;01a10966-04b8-7b04-87c4-fb5c9eece2a3;documents.generated;;\"{\"\"ref\"\":\"\"DOC-3\"\",\"\"version\"\":1,\"\"templateId\"\":\"\"01a10966-046f-7580-a520-85486f802122\"\",\"\"templateVersion\"\":1,\"\"missing\"\":1,\"\"summary\"\":\"\"Version 1 générée depuis le modèle « Modèle recette dotx » v1 — 1 valeur(s) absente(s) signalée(s)\"\"}\";01a10966-04b8-7b04-87c4-fb5c9eece2a3\\r\\n' +\n  '35;2026-10-05T00:10:43.257Z;Agent recette;Recette Word;Objet;document;DOC-3 « Modèle recette dotx »;created;;\"{\"\"ref\"\":\"\"DOC-3\"\",\"\"typeKey\"\":\"\"document\"\",\"\"title\"\":\"\"Modèle recette dotx\"\",\"\"state\"\":\"\"en_redaction\"\",\"\"fields\"\":{},\"\"phase\"\":null,\"\"origin\"\":{\"\"kind\"\":\"\"manual\"\"}}\";01a10966-04b8-7b04-87c4-fb5c9eece2a3\\r\\n' +\n  '34;2026-10-05T00:10:43.245Z;Agent recette;;Modèle de document;;01a10966-046f-7580-a520-85486f802122;documents.template_published;;\"{\"\"version\"\":1,\"\"methodVersion\"\":\"\"1.0.0\"\",\"\"summary\"\":\"\"Modèle « Modèle recette dotx » : version 1 publiée (méthode exemple.simple_documents 1.0.0)\"\"}\";01a10966-046f-7580-a520-85486f802122\\r\\n' +\n  '33;2026-10-05T00:10:43.237Z;Agent recette;;Modèle de document;;01a10966-046f-7580-a520-85486f802122;documents.bindings_updated;;\"{\"\"version\"\":1,\"\"summary\"\":\"\"Modèle « Modèle recette dotx » v1 : correspondances enregistrées (2)\"\"}\";01a10966-046f-7580-a520-85486f802122\\r\\n' +\n  '32;2026-10-05T00:10:43.226Z;Agent recette;;Modèle de document;;01a10966-046f-7580-a520-85486f802122;documents.template_imported;;\"{\"\"name\"\":\"\"Modèle recette dotx\"\",\"\"methodKey\"\":\"\"exemple.simple_documents\"\",\"\"typeKey\"\":\"\"document\"\",\"\"fileName\"\":\"\"Modèle recette dotx.dotx\"\",\"\"anonymized\"\":[\"\"Auteur : <COMPTE_ANONYMISE>\"\",\"\"Dernière modification par : <COMPTE_ANONYMISE>\"\"'... 10075 more characters\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:70:169\n    at async step (file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:70:2"
+  },
+  {
+    "id": "H0-H7-migration",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 3.275,
+    "detail": {
+      "oldCommit": "95d065a3",
+      "n07": 17,
+      "auto": [
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\migration\\espace-ancien-copie\\files\\backup\\auto\\avant-migration-2026-10-05T00-10-55-292Z.posbackup",
+          "fileName": "avant-migration-2026-10-05T00-10-55-292Z.posbackup",
+          "size": 24625,
+          "createdAt": "2026-10-05T00:10:55.292Z",
+          "appVersion": "0.8.0",
+          "pendingMigrations": [
+            "core.0009_project_roles",
+            "extensions.0005_station_grants",
+            "extensions.0006_station_data",
+            "connectors.0003_messagerie",
+            "sync.0004_origin_at",
+            "sync.0005_conflicts",
+            "sync.0006_conflict_memory",
+            "sync.0007_received_entities",
+            "sync.0008_station_event_ranges",
+            "sync.0009_point_certificate",
+            "sync.0010_shared_contents",
+            "recordings.0003_author_account",
+            "recordings.0004_excerpts",
+            "recordings.0005_old_excerpts",
+            "recordings.0006_shares",
+            "packs.0002_source",
+            "hosting.0001_point_du_poste"
+          ],
+          "valid": true,
+          "error": null
+        }
+      ],
+      "checked": true,
+      "historyEvents": 2,
+      "restored": {
+        "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-final\\migration\\restauration-copie",
+        "workspace": {
+          "id": "01a10966-37a7-7d6f-a14f-3663f13e4854",
+          "name": "Ancien (copie)"
+        },
+        "summary": {
+          "projects": 1,
+          "items": 1,
+          "links": 0,
+          "proposals": 0,
+          "methods": 6,
+          "events": 10,
+          "lastEventSeq": 10,
+          "files": 0
+        },
+        "copiedFrom": {
+          "id": "01a10966-30fb-7b3c-8dfe-705f82d58752",
+          "name": "Ancien 0.7"
+        }
+      },
+      "restorationJournal": {
+        "events": [],
+        "total": 0,
+        "limit": 100,
+        "offset": 0
+      },
+      "oldRefusal": "page.evaluate: Error: WORKSPACE_TOO_NEW: Cet espace a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:97)\n    at async <anonymous>:337:30",
+      "mode": "Sources anciennes exactes et nouvelle installation ; appels publics, transitions fugitives non capturées"
+    }
+  },
+  {
+    "id": "W1-espace",
+    "status": "OK",
+    "mode": "interface et/ou API publique, application installée",
+    "seconds": 1.476,
+    "detail": {
+      "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\accent\\espaces\\Dossier avec espaces et accents éèà",
+      "length": 144,
+      "restoredItem": true,
+      "wordDocument": "Non exercé dans ce sous-essai"
+    }
+  },
+  {
+    "id": "W2-espace",
+    "status": "ÉCART",
+    "seconds": 5.588,
+    "error": "Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator('.sidebar-ws-name')\nExpected: \"Essai chemin long\"\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toHaveText\" locator('.sidebar-ws-name') with timeout 5000ms\n  - waiting for locator('.sidebar-ws-name')\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toHaveText (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at createSpace (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:29:335)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:74:330\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:74:267"
+  },
+  {
+    "id": "W3-CON",
+    "status": "ÉCART",
+    "seconds": 5.626,
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('alert').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('alert').first() with timeout 5000ms\n  - waiting for getByRole('alert').first()\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBeVisible (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:75:435\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:75:34"
+  },
+  {
+    "id": "W3-Aux",
+    "status": "ÉCART",
+    "seconds": 5.629,
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('alert').first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('alert').first() with timeout 5000ms\n  - waiting for getByRole('alert').first()\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBeVisible (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:75:435\n    at async step (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\recette-2026-10-05\\parcours-installes.mjs:25:64)\n    at async file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/recette-2026-10-05/parcours-installes.mjs:75:34"
+  }
+]

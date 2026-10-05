@@ -1,0 +1,25 @@
+
+> project-os-desktop@0.8.0 licenses
+> node scripts/check-licenses.mjs
+
+Composants embarqués dans le logiciel distribué :
+  OK  electron@44.4.5 — MIT
+  OK  react@19.3.0 — MIT
+  OK  react-dom@19.3.0 — MIT
+  OK  scheduler@0.28.0 — MIT
+  OK  zod@4.6.5 — MIT
+
+Outils de développement (286 paquets, non distribués) par licence :
+  MIT : 218
+  ISC : 25
+  Apache-2.0 : 13
+  BSD-3-Clause : 10
+  BlueOak-1.0.0 : 6
+  BSD-2-Clause : 6
+  MPL-2.0 : 2  ← à examiner si ce paquet devenait distribué (lightningcss, lightningcss-win32-x64-msvc)
+  Python-2.0 : 1
+  WTFPL OR ISC : 1
+  WTFPL : 1  ← à examiner si ce paquet devenait distribué (truncate-utf8-bytes)
+  0BSD : 1
+  (MIT OR CC0-1.0) : 1
+  (WTFPL OR MIT) : 1

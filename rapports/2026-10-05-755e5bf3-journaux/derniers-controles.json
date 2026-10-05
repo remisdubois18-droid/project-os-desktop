@@ -1,0 +1,179 @@
+[
+  {
+    "id": "W9-reouverture",
+    "status": "OK",
+    "detail": {
+      "info": {
+        "name": "Project OS",
+        "version": "0.8.0",
+        "platform": "win32",
+        "desktop": true
+      },
+      "projects": [
+        "Projet à rôles",
+        "Import final G4",
+        "Import final G3",
+        "Import final G2",
+        "Import final G1",
+        "Recette Word",
+        "Essai"
+      ],
+      "action": {
+        "id": "01a10965-eaa1-7108-8109-660cf320b5a3",
+        "projectId": "01a10965-ea15-7887-863c-b94afb076118",
+        "typeKey": "action",
+        "ref": "A-1",
+        "title": "Première action",
+        "state": "en_cours",
+        "fields": {
+          "priorite": "normale",
+          "echeance": "2026-10-05"
+        },
+        "phase": null,
+        "origin": {
+          "kind": "manual"
+        },
+        "createdAt": "2026-10-05T00:10:36.577Z",
+        "createdBy": "Agent recette",
+        "updatedAt": "2026-10-05T00:10:36.670Z",
+        "updatedBy": "Agent recette",
+        "rev": 2,
+        "deletedAt": null
+      },
+      "documentVersions": 3,
+      "reopenedAfterReinstall": true
+    }
+  },
+  {
+    "id": "F15-filtre",
+    "status": "OK",
+    "detail": {
+      "filter": "Tableur",
+      "text": "Formats pris en charge\n\nPour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter) et avec quelle fidélité. Un format n’est indiqué « couvert » que si un test automatisé le prouve ; les autres restent visibles, « à faire » ou « non déclaré par son module ». La modification d’un fichier se fait dans l’éditeur de votre poste. L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.\n\nConvertisseur facultatif (export PDF, formats binaires anciens)\n\naucun Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.\n\nLibreOffice, s’il est déjà installé sur ce poste, sert à ces conversions ; il n’est jamais obligatoire ni fourni par Project OS. Les autres fonctions ne dépendent pas de lui.\n\nDétecter de nouveau\n\nFidélité : F1 texte seul · F2 structure conservée · F3 fidèle. 39 format(s) pris en charge sur 34 inventoriés.\n\nFamille\nToutes les familles\nTraitement de texte\nTableur\nPrésentation\nDessin\nFormules\nBase de données\nMessagerie\nAgenda et contacts\nPDF\nPlanification de projet (produit à part)\nDiagrammes (produit à part)\nNotes (produit à part)\nPublication (produit à part)\nÉtat\nTous les formats\nPris en charge (au moins une opération couverte)\nPas encore pris en charge\nTableur\nFormat\tExtensions\tModule\tImporter\tPrévisualiser\tGénérer\tExporter\tLot\nClasseur Excel\t.xlsx\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\tFMT-2\nClasseur Excel\t.xlsx\tConnecteurs\nchantier M\n\tcouvert F2\tsans objet\tsans objet\tcouvert F2\tFMT-2\nClasseur Excel\t.xlsx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur Excel\t.xlsx\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\tFMT-2\nModèle Excel\nun modèle produit un classeur .xlsx\n\t.xltx\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur ou modèle Excel avec macros\nmacros jamais exécutées\n\t.xlsm, .xltm\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nClasseur Excel binaire\npar conversion\n\t.xlsb\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tsans objet\tà faire (cible F2)\tFMT-5\nExcel 97-2003 (binaire)\npar conversion\n\t.xls, .xlt\tDocuments\nchantier L\n\tcouvert F2 avec convertisseur\tcouvert F1 avec convertisseur\tcouvert F2 avec convertisseur\tà faire (cible F2)\tFMT-5\nClasseur ODF\t.ods, .ots\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tFMT-2\nClasseur ODF\t.ods, .ots\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\tFMT-2\nClasseur ODF à plat\t.fods\tDocuments\nchantier L\n\tcouvert F3\tcouvert F1\tcouvert F3\tcouvert F3\tmission 3 de L\nValeurs séparées (CSV)\t.csv\tImport de projets\ncoordination\n\tcouvert F2\tcouvert F1\tsans objet\tsans objet\texistant\nValeurs séparées (CSV)\t.csv\tConnecteurs\nchantier M\n\tcouvert F2\tsans objet\tsans objet\tcouvert F2\texistant\nValeurs séparées (CSV)\t.csv\tJournal\ncoordination\n\tsans objet\tsans objet\tsans objet\tcouvert F2\texistant\nValeurs séparées (CSV)\t.csv\tExport des vues\nchantier L\n\tsans objet\tsans objet\tsans objet\tcouvert F2\texistant\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nClasseur Excel (.xlsx) : détail et limites\nModèle Excel (.xltx) : détail et limites\nClasseur ou modèle Excel avec macros (.xlsm, .xltm) : détail et limites\nClasseur Excel binaire (.xlsb) : détail et limites\nExcel 97-2003 (binaire) (.xls, .xlt) : détail et limites\nClasseur ODF (.ods, .ots) : détail et limites\nClasseur ODF (.ods, .ots) : détail et limites\nClasseur ODF à plat (.fods) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites\nValeurs séparées (CSV) (.csv) : détail et limites"
+    }
+  },
+  {
+    "id": "N-d-badge",
+    "status": "OK",
+    "detail": {
+      "text": "Messagerie fictive Mot de passe enregistré\n\nEssai — IMAP imap.exemple.invalid:993 (tls), boîte « INBOX » en lecture seule ; pas d’envoi\n\nMot de passe (d’application)\nEnregistrer dans le coffre\nTester\nLire les derniers messages",
+      "noTestOrSend": true
+    }
+  },
+  {
+    "id": "F18-apercu-interface",
+    "status": "OK",
+    "detail": {
+      "buttons": [
+        "Ouvrir pour modifier",
+        "Fiche et statut",
+        "Régénérer depuis le modèle",
+        "Importer une version…",
+        "Archiver",
+        "Consulter",
+        "Comparer",
+        "Aperçu du texte",
+        "Aperçu fidèle (PDF)",
+        "Exporter en PDF…",
+        "Consulter",
+        "Comparer",
+        "Aperçu du texte",
+        "Aperçu fidèle (PDF)",
+        "Exporter en PDF…",
+        "Consulter",
+        "Comparer",
+        "Aperçu du texte",
+        "Aperçu fidèle (PDF)",
+        "Exporter en PDF…",
+        "Reporter dans la donnée"
+      ],
+      "text": "Aperçu du texte — version 3\n×\n\nTexte seul (fidélité F1) : la mise en forme, les images et les pièces jointes ne sont pas montrées.\n\nProjet : Recette Word modifiée ouverte\n\nRédacteur : [Valeur absente : Document — Rédacteur]\n\nFermer"
+    }
+  },
+  {
+    "id": "A3-menu-natif",
+    "status": "OK",
+    "detail": {
+      "version": "0.8.0",
+      "menu": [
+        {
+          "label": "Fichier",
+          "submenu": [
+            {
+              "label": "Quitter",
+              "submenu": null
+            }
+          ]
+        },
+        {
+          "label": "Édition",
+          "submenu": [
+            {
+              "label": "Annuler",
+              "submenu": null
+            },
+            {
+              "label": "Rétablir",
+              "submenu": null
+            },
+            {
+              "label": "",
+              "submenu": null
+            },
+            {
+              "label": "Couper",
+              "submenu": null
+            },
+            {
+              "label": "Copier",
+              "submenu": null
+            },
+            {
+              "label": "Coller",
+              "submenu": null
+            },
+            {
+              "label": "Tout sélectionner",
+              "submenu": null
+            }
+          ]
+        },
+        {
+          "label": "Affichage",
+          "submenu": [
+            {
+              "label": "Zoom avant",
+              "submenu": null
+            },
+            {
+              "label": "Zoom arrière",
+              "submenu": null
+            },
+            {
+              "label": "Taille réelle",
+              "submenu": null
+            },
+            {
+              "label": "",
+              "submenu": null
+            },
+            {
+              "label": "Plein écran",
+              "submenu": null
+            }
+          ]
+        },
+        {
+          "label": "Aide",
+          "submenu": [
+            {
+              "label": "À propos de Project OS",
+              "submenu": null
+            }
+          ]
+        }
+      ],
+      "aboutDialogNotInvoked": true
+    }
+  }
+]

@@ -1,0 +1,168 @@
+[
+  {
+    "id": "I9",
+    "status": "OK",
+    "detail": {
+      "text": "Projets\n\nChaque projet suit une méthode et une version précises.\n\nNouveau projet\nActifs\nClôturés\nArchivés\nTous\nOpération refusée : aucun compte n’est choisi sur ce poste pour cet espace d’équipe. Choisissez votre compte dans « Membres et rôles ».",
+      "apiRefusal": "page.evaluate: Error: FORBIDDEN: Opération refusée : aucun compte n’est choisi sur ce poste pour cet espace d’équipe. Choisissez votre compte dans « Membres et rôles ».\n    at eval (eval at evaluate (:311:30), <anonymous>:1:84)\n    at async <anonymous>:337:30"
+    }
+  },
+  {
+    "id": "J13",
+    "status": "OK",
+    "detail": "Jeton : jeton enregistré sur ce poste. Inscription : poste inscrit."
+  },
+  {
+    "id": "K1",
+    "status": "OK",
+    "detail": "Adresse du point : obligatoire.\nJeton : au moins 24 caractères, tel qu’il a été remis.\nDossier où placer l’espace rejoint : obligatoire."
+  },
+  {
+    "id": "K2",
+    "status": "OK",
+    "detail": "HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (http seulement vers localhost, 127.x.x.x ou [::1])."
+  },
+  {
+    "id": "K3",
+    "status": "OK",
+    "detail": "Point injoignable : Serveur injoignable."
+  },
+  {
+    "id": "K4",
+    "status": "OK",
+    "detail": "Le point refuse de fournir son état (HTTP 403)."
+  },
+  {
+    "id": "K5",
+    "status": "OK",
+    "detail": {
+      "coexistingInstances": true,
+      "separateProfiles": true,
+      "text": "Projets\n\nChaque projet suit une méthode et une version précises.\n\nNouveau projet\nActifs\nClôturés\nArchivés\nTous\nOpération refusée : aucun compte n’est choisi sur ce poste pour cet espace d’équipe. Choisissez votre compte dans « Membres et rôles »."
+    }
+  },
+  {
+    "id": "K6",
+    "status": "OK",
+    "detail": "poste inscrit depuis le 05/10/2026 02:33"
+  },
+  {
+    "id": "K7",
+    "status": "OK",
+    "detail": {
+      "ref": "A-3",
+      "message": "1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s)."
+    }
+  },
+  {
+    "id": "K8",
+    "status": "OK",
+    "detail": {
+      "message": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).",
+      "ref": "A-3"
+    }
+  },
+  {
+    "id": "K9",
+    "status": "OK",
+    "detail": {
+      "sent": "1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).",
+      "received": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).",
+      "history": [
+        {
+          "seq": 48,
+          "id": "01a1097b-5084-7144-946b-b206c95d28d4",
+          "at": "2026-10-05T00:33:58.733Z",
+          "actorId": "01a10976-0f8c-7201-89ef-e717769921b8",
+          "actorName": "Lou",
+          "projectId": "01a10976-0d8a-72b2-a293-7f27a81ddce2",
+          "entityKind": "item",
+          "entityId": "01a1097b-4dfd-7c45-946f-8876f31613a2",
+          "action": "updated",
+          "changes": [
+            {
+              "field": "title",
+              "before": "Action nouvelle de A",
+              "after": "Action modifiée par Lou"
+            }
+          ],
+          "data": {
+            "ref": "A-3"
+          },
+          "correlationId": null
+        },
+        {
+          "seq": 47,
+          "id": "01a1097b-4dfd-7c18-a7e6-9c2fff8b1888",
+          "at": "2026-10-05T00:33:58.269Z",
+          "actorId": "01a10976-0c32-726f-beaa-3064c806f02f",
+          "actorName": "Agent recette",
+          "projectId": "01a10976-0d8a-72b2-a293-7f27a81ddce2",
+          "entityKind": "item",
+          "entityId": "01a1097b-4dfd-7c45-946f-8876f31613a2",
+          "action": "created",
+          "changes": [],
+          "data": {
+            "ref": "A-3",
+            "typeKey": "action",
+            "title": "Action nouvelle de A",
+            "state": "a_faire",
+            "fields": {
+              "priorite": "normale"
+            },
+            "phase": null,
+            "origin": {
+              "kind": "manual"
+            }
+          },
+          "correlationId": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "K10-reunion",
+    "status": "OK",
+    "detail": {
+      "meetingAbsentOnB": true,
+      "documentFile": "NON FAIT dans ce sous-essai"
+    }
+  },
+  {
+    "id": "K11",
+    "status": "OK",
+    "detail": "même champ modifié sur deux postes\n\nConflit : title modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.\n\nConstaté le 05/10/2026 02:33\n\nChamp\tAvant\tLa vôtre\tAu point\ntitre\tAction modifiée par Lou\tTitre de Lou concurrent\tTitre de A concurrent\nGarder la mienneGarder celle du pointSaisir…Prendre acte (reste sur ce poste, non synchronisée)"
+  },
+  {
+    "id": "K12",
+    "status": "OK",
+    "detail": {
+      "title": "Titre de A concurrent",
+      "converged": true,
+      "bothValuesInHistory": true
+    }
+  },
+  {
+    "id": "K13",
+    "status": "OK",
+    "detail": {
+      "refusal": "Point injoignable : Serveur injoignable.",
+      "sent": "Point injoignable : Serveur injoignable.",
+      "received": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 1 reçue(s) et appliquée(s).",
+      "offlineActionPreserved": true
+    }
+  },
+  {
+    "id": "K14",
+    "status": "OK",
+    "detail": "Point de synchronisation de l’équipe\n\nLe même espace depuis plusieurs postes : un point de synchronisation installé là où l’équipe le décide (un poste, un serveur local ou un hébergement choisi). Aucun fournisseur, aucun abonnement imposé.\n\nÉtat : testé sur serveur simulé : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)\n\nAdresse du point\n\nce poste (127.0.0.1:49662) — modifiée le 05/10/2026 02:33 par <COMPTE_ANONYMISE>\n\nAdresse\nAdresse https du point (http seulement vers ce poste lui-même) : le jeton ne part jamais en clair.\nProfil d’hébergement\nSur un poste de l’équipe\nServeur du réseau local de l’équipe\nHébergement en ligne choisi par l’équipe\nEmpreinte du certificat du point (facultatif)\nPour un certificat autosigné ou d’une autorité interne : empreinte SHA-256 donnée par l’administrateur du point (64 caractères hexadécimaux, deux-points et espaces admis). Le jeton n’est envoyé qu’à un point qui présente ce certificat ; ni l’autorité, ni le nom, ni les dates du certificat ne sont alors contrôlés. Vide : validation habituelle du certificat (autorité reconnue).\nOù sont les données\nLes données restent dans les locaux de l’équipe.\nQui exploite\nL’équipe ou son service informatique.\nSécurité\nLiaison HTTPS exigée ; accès limité au réseau de l’équipe selon sa configuration.\nConservation\nSelon les sauvegardes du serveur.\nEnregistrer l’adresseOublier l’adresse\nJeton de ce poste\n\njeton enregistré sur ce poste pour cette adresse. Le jeton reste dans le coffre de ce poste : jamais dans l’espace, la sauvegarde, l’export ni l’historique.\n\nJeton\nEnregistrer le jetonEffacer le jetonEssayer la connexion\nInscription et synchronisation\n\nposte inscrit depuis le 05/10/2026 02:33\n\nSynchroniser maintenant Réinscrire ce poste…\n\n1 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).\n\nConflits de synchronisation\n\nAucun conflit à arbitrer pour le compte choisi sur ce poste.\n\nPoint déménagé à une nouvelle adresse\n\nRéservé aux comptes qui ont la permission « Suivre le point déménagé à une nouvelle adresse » : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe.\n\nSortie de ce poste de l’équipe\n\nRéservé aux comptes qui ont la permission « Faire quitter l’équipe à ce poste » : le compte utilisé ici ne l’a pas. Demandez-la à un administrateur de l’équipe.\n\nJournal de ce poste\n\n2 synchronisée(s), 0 à envoyer, 1 refusée(s), 0 écrite(s) localement, 0 interrompue(s) ; 2 reçue(s) et appliquée(s).\n\nOpération\tCompte\tÉtat\tMotif\tAction\nitems.update\n05/10/2026 02:33\n\tLou\trefusée par le point (conservée ici, non synchronisée)\tConflit : title modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.\t\n\nLimites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version (rejoindre une équipe : assistant « Rejoindre une équipe » de « Mise en place de l’équipe ») ; écrans du déménagement et de la sortie vérifiés sous Linux seulement."
+  },
+  {
+    "id": "K15",
+    "status": "OK",
+    "detail": {
+      "consequences": "Faire quitter l’équipe à ce poste ?\n×\n\nConséquences :\n\nle nœud de ce poste est détaché au point (si le point répond ; sinon son administrateur peut révoquer le jeton) ;\nle jeton et l’adresse du point sont effacés sur ce poste ;\nles opérations non encore envoyées sont gardées ici et présentées au journal, jamais perdues ;\nles copies de contenus partagés par l’équipe (transcriptions) reçues sur ce poste en sont retirées (décision R-46 C) ;\naucune autre donnée de l’espace n’est effacée ;\nle retour au mode individuel reste possible ensuite (« Membres et rôles »), ou une nouvelle inscription.\nAnnuler\nQuitter l’équipe",
+      "message": "Ce poste a quitté l’équipe : nœud détaché au point ; 0 opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal ; 0 copie(s) de contenus partagés reçue(s) retirée(s) de ce poste."
+    }
+  }
+]
