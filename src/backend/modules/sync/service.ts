@@ -1840,9 +1840,11 @@ export class SyncService {
     // autre point, revue MC56-K-1) : ni « absent », ni attribué au point de l'adresse actuelle.
     const current = this.point();
     const storedNode = node.state === 'not-registered' ? this.readSecret(this.nodeKey) : null;
-    const otherAddress = typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
+    // Secret du nœud malformé (revue MC57-K-2) : illisible, jamais « lié à une autre adresse ».
+    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);
+    const otherAddress = !malformed && typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
     let told =
-      node.state === 'unavailable' || node.state === 'unreadable'
+      node.state === 'unavailable' || node.state === 'unreadable' || malformed
         ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
         : otherAddress
           ? 'nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte'
@@ -2383,4 +2385,14 @@ interface OpRow {
   origin_at: string | null;
   changes: string | null;
   base_seq: number | null;
+}
+
+/** Valeur du coffre à la forme d'un secret lié à une adresse (`bindSecret`), quelle que soit l'adresse (revue MC57-K-2). */
+function isBindingShape(stored: string): boolean {
+  try {
+    const b = JSON.parse(stored) as { v?: unknown; secret?: unknown; origin?: unknown } | null;
+    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';
+  } catch {
+    return false;
+  }
 }

@@ -60,7 +60,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, lstatSync, openSync, readdirSync, readlinkSync, rmSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, posix, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, withoutInvisibleChars, type FileRef } from '../../core/contracts/capture';
 import { portableFileName } from '../../core/domain/archive-paths';
@@ -117,6 +117,11 @@ export function displayName(name: string): string {
   return cleaned.length <= 255 && isSafeFileRefName(cleaned) ? cleaned : 'fichier';
 }
 
+const COMPONENT_TOO_LONG = Symbol('composant trop long');
+/** Refus d'un composant trop long du chemin de l'espace (revue MC66-K-1) : la règle et le remède, même texte partout. */
+export const COMPONENT_TOO_LONG_MESSAGE =
+  'un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom.';
+
 /** Erreur du système de fichiers rendue au contrat (revue MC48-K-8) : jamais une erreur Node brute. */
 export function fsError(e: unknown, what: string): PosError {
   if (PosError.is(e)) return e;
@@ -128,6 +133,7 @@ export function fsError(e: unknown, what: string): PosError {
   // Revue MC54-L-5 : sous Windows, `EPERM` et `EBUSY` viennent d'ordinaire d'un fichier ouvert par un autre programme.
   if (code === 'EPERM' || code === 'EBUSY') return new PosError('VALIDATION', `${what} : opération refusée par le système (fichier ou dossier peut-être ouvert par un autre programme, ou droits insuffisants).`);
   if (code === 'EROFS') return new PosError('VALIDATION', `${what} : système de fichiers en lecture seule.`);
+  if (code === 'ENAMETOOLONG' && (e as { [COMPONENT_TOO_LONG]?: boolean })[COMPONENT_TOO_LONG]) return new PosError('VALIDATION', `${what} : ${COMPONENT_TOO_LONG_MESSAGE}`);
   if (code === 'ENAMETOOLONG') return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);
   return new PosError('INTERNAL', `${what} : erreur du système de fichiers${code ? ` (${code})` : ''}.`);
 }
@@ -358,7 +364,39 @@ function workspaceOffError(workspace: string): PosError | null {
   } catch (e) {
     const code = (e as { code?: string }).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return workspaceError(null);
+    // Boucle de liens à la place de l'espace (revue MC57-K-3) : refus dit, jamais `INTERNAL (ELOOP)`.
+    if (code === 'ELOOP') return new PosError('VALIDATION', `Chemin de l’espace : boucle de liens, refusé.`);
     throw e;
+  }
+}
+
+/**
+ * Borne d'un composant du chemin de l'espace, celle du système (revue MC66-K-1) : sous Windows, 255 unités UTF-16
+ * (NTFS, FAT, exFAT ; `String.length`) ; ailleurs, 255 octets UTF-8 (ext4, xfs, btrfs, tmpfs). Plateforme en paramètre
+ * pour un essai de la règle de chaque système depuis un seul. Limite écrite (revue MC66-K-6) : un volume monté sous Linux
+ * qui compte en UTF-16 (vfat, exfat, ntfs3, CIFS) peut admettre un nom de plus de 255 octets ; le magasin le refuse.
+ */
+export function componentTooLong(component: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' ? component.length > 255 : Buffer.byteLength(component, 'utf8') > 255;
+}
+
+/**
+ * Un composant du chemin dépasse la borne du système ? Chemin découpé selon le système (revue MC67-K-1) : `\` n'est un
+ * séparateur que sous Windows ; ailleurs c'est un caractère du nom, compté dans son composant.
+ */
+export function pathComponentTooLong(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  const parts = platform === 'win32' ? win32.resolve(path).split(/[\\/]+/) : posix.resolve(path).split('/');
+  return parts.some((c) => componentTooLong(c, platform));
+}
+
+/**
+ * Composants du chemin de l'espace contrôlés avant tout accès au disque (recette Windows RW2-K-4) : même `VALIDATION`
+ * sur tous les systèmes, exactement quand le système refuserait (revue MC66-K-1), y compris quand un dossier du chemin
+ * est absent (le système rendrait alors « absent », revue MC66-K-3). Message par `fsError`.
+ */
+function requireComponentLengths(path: string): void {
+  if (pathComponentTooLong(path)) {
+    throw Object.assign(new Error('Composant du chemin de l’espace trop long.'), { code: 'ENAMETOOLONG', [COMPONENT_TOO_LONG]: true });
   }
 }
 
@@ -398,9 +436,17 @@ export class WorkspaceContentStore implements FilesPort {
    */
   cleanTemporaries(): number {
     try {
+      requireComponentLengths(this.root);
       // Marche d'abord (revue MC53-K-6 : une boucle de liens rend `VALIDATION`, comme les autres opérations).
       const walk = requireTrustedAncestry(this.root);
       if (workspaceMissing(walk)) return 0;
+      // Marche éteinte (Windows) : espace absent ou fichier à sa place, rien à nettoyer ; boucle de liens : refus dit
+      // (revue MC58-K-2), jamais `INTERNAL (ELOOP)`.
+      const off = walk ? null : workspaceOffError(dirname(this.files));
+      if (off) {
+        if (off.code === 'NOT_FOUND' || off.message === WORKSPACE_NOT_DIR) return 0;
+        throw off;
+      }
       this.requireRoot(false);
       if ((walk && walk.stoppedAt !== null) || !lstatOrNull(this.root)) return 0;
       let n = 0;
@@ -473,6 +519,7 @@ export class WorkspaceContentStore implements FilesPort {
     }
     let tmp: string | null = null;
     try {
+      requireComponentLengths(this.root);
       const st = fstatSync(src);
       if (!st.isFile()) throw new PosError('VALIDATION', `${shown(name)} n’est pas un fichier.`);
       if (limit !== null && st.size > limit) throw new PosError('VALIDATION', `Fichier trop volumineux (${st.size} octets, ${limit} au plus) : rien n’est copié.`);
@@ -533,6 +580,7 @@ export class WorkspaceContentStore implements FilesPort {
   private located(r: FileRef, purpose: Purpose): { path: string | null; workspace: PosError | null; walk: Walk | null } {
     const path = this.contentPath(r.sha256);
     try {
+      requireComponentLengths(this.root);
       const walk = requireTrustedAncestry(this.root, purpose);
       if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk), walk };
       // Sous Windows (marche éteinte), l'espace absent, ou un fichier à sa place, est dit tel (revues MC54-L-5, MC55-K-4).
