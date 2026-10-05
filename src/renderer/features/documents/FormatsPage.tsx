@@ -2,10 +2,15 @@
  * Écran « Formats pris en charge » (lot FMT-0, lecture seule) : la matrice format × opération × fidélité calculée par
  * la même fonction que `docs/formats/MATRICE.md` (`core/formats/matrix.ts`). Aucun format n'y est affiché pris en
  * charge sans preuve (test automatisé du dépôt) ; aucun format de l'inventaire n'est masqué (R-02, R-20).
+ *
+ * Textes (demande U-4 du chantier U, guide du ton `docs/ergonomie/TON.md` ; choix réversible R-42) : le tableau
+ * principal montre un état court par opération ; module, responsable, lot et fidélité (« couvert F3 ») sont dans un
+ * bloc replié « Détails techniques » par famille.
  */
 import { useMemo, useState } from 'react';
-import { buildMatrix, cellLabel, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
+import { buildMatrix, cellLabel, cellShortLabel, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
 import { FAMILY_LABELS, FIDELITY_LABELS, FORMAT_FAMILIES, FORMAT_MODULES, FORMAT_OPERATIONS, OPERATION_LABELS, type Fidelity, type FormatFamily } from '../../../core/formats/types';
+import { plural } from '../../components/text';
 import { Badge, FormField } from '../../components/ui';
 import { ConverterStatusBlock } from './ExportPdfAction';
 
@@ -19,13 +24,20 @@ const TONES: Record<CellState, string> = {
 
 type StateFilter = 'all' | 'covered' | 'pending';
 
+/** Case du tableau principal : état court ; libellé complet et détail en infobulle. */
 function Cell({ cell }: { cell: MatrixCell }) {
   if (cell.state === 'na') return <span className="muted small">sans objet</span>;
   return (
-    <Badge tone={TONES[cell.state]} title={[cell.detail, cell.fidelity ? `F${cell.fidelity} : ${FIDELITY_LABELS[cell.fidelity]}` : null].filter(Boolean).join(' — ')}>
-      {cellLabel(cell)}
+    <Badge tone={TONES[cell.state]} title={[cellLabel(cell), cell.detail].filter(Boolean).join(' — ')}>
+      {cellShortLabel(cell)}
     </Badge>
   );
+}
+
+/** Case de « Détails techniques » : libellé complet avec la fidélité. */
+function TechCell({ cell }: { cell: MatrixCell }) {
+  if (cell.state === 'na') return <span className="muted small">sans objet</span>;
+  return <span title={cell.fidelity ? `F${cell.fidelity} : ${FIDELITY_LABELS[cell.fidelity]}` : undefined}>{cellLabel(cell)}</span>;
 }
 
 const covers = (r: MatrixRow) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'covered');
@@ -44,17 +56,16 @@ export function FormatsPage() {
           <h1>Formats pris en charge</h1>
           <p className="muted">
             Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter) et avec quelle fidélité. Un format
-            n’est indiqué « couvert » que si un test automatisé le prouve ; les autres restent visibles, « à faire » ou « non déclaré par
-            son module ». La modification d’un fichier se fait dans l’éditeur de votre poste. L’ouverture réelle dans Word, Excel ou
+            n’est indiqué « pris en charge » que si un test automatisé le prouve. Les autres restent visibles : « à faire » ou « non
+            déclaré ». La modification d’un fichier se fait dans l’éditeur de votre poste. L’ouverture réelle dans Word, Excel ou
             LibreOffice reste à vérifier en recette.
           </p>
         </div>
       </header>
       <ConverterStatusBlock />
       <div className="documents-block">
-        <p className="small">
-          Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}. {coveredRows.length} format(s) pris en charge sur{' '}
-          {new Set(rows.map((r) => r.format.key)).size} inventoriés.
+        <p className="small" data-formats-summary>
+          {plural(coveredRows.length, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
         </p>
         <div className="documents-inline">
           <FormField label="Famille" htmlFor="formats-family">
@@ -70,7 +81,7 @@ export function FormatsPage() {
           <FormField label="État" htmlFor="formats-state">
             <select id="formats-state" value={state} onChange={(e) => setState(e.target.value as StateFilter)}>
               <option value="all">Tous les formats</option>
-              <option value="covered">Pris en charge (au moins une opération couverte)</option>
+              <option value="covered">Pris en charge (au moins une opération)</option>
               <option value="pending">Pas encore pris en charge</option>
             </select>
           </FormField>
@@ -88,11 +99,9 @@ export function FormatsPage() {
                   <tr>
                     <th>Format</th>
                     <th>Extensions</th>
-                    <th>Module</th>
                     {FORMAT_OPERATIONS.map((op) => (
                       <th key={op}>{OPERATION_LABELS[op]}</th>
                     ))}
-                    <th>Lot</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -101,23 +110,54 @@ export function FormatsPage() {
                       <td>
                         {r.format.label}
                         {r.format.note && r.first && <div className="muted small">{r.format.note}</div>}
+                        {rows.filter((o) => o.format.key === r.format.key).length > 1 && <div className="muted small">{FORMAT_MODULES[r.module].label}</div>}
                       </td>
                       <td className="small">{r.format.extensions.join(', ')}</td>
-                      <td className="small">
-                        {FORMAT_MODULES[r.module].label}
-                        <div className="muted">{FORMAT_MODULES[r.module].owner}</div>
-                      </td>
                       {FORMAT_OPERATIONS.map((op) => (
                         <td key={op} data-operation={op}>
                           <Cell cell={r.cells[op]} />
                         </td>
                       ))}
-                      <td className="small">{r.format.lot}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <details className="content-review documents-formats-details">
+              <summary>Détails techniques</summary>
+              <p className="small">Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}.</p>
+              <div className="table-wrap">
+                <table className="documents-formats-tech">
+                  <thead>
+                    <tr>
+                      <th>Format</th>
+                      <th>Module</th>
+                      {FORMAT_OPERATIONS.map((op) => (
+                        <th key={op}>{OPERATION_LABELS[op]}</th>
+                      ))}
+                      <th>Lot</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {familyRows.map((r) => (
+                      <tr key={`${r.format.key}/${r.module}`} data-format={r.format.key} data-module={r.module}>
+                        <td>{r.format.label}</td>
+                        <td className="small">
+                          {FORMAT_MODULES[r.module].label}
+                          <div className="muted">{FORMAT_MODULES[r.module].owner}</div>
+                        </td>
+                        {FORMAT_OPERATIONS.map((op) => (
+                          <td key={op} data-operation={op}>
+                            <TechCell cell={r.cells[op]} />
+                          </td>
+                        ))}
+                        <td className="small">{r.format.lot}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
             {familyRows
               .filter((r) => r.limits.length > 0)
               .map((r) => (
