@@ -1,0 +1,23 @@
+Vérification Project OS sur Windows — 2026-10-05 20:10:48
+Système : Microsoft Windows 10 Famille 10.0.19045
+Node : v24.21.0 · npm : 11.19.0
+Révision : eef4ffcf (claude/cool-curie-c6snmd)
+
+=== Installation des dépendances (npm ci) ===
+-> OK (9 s)
+
+=== Contrôle des types ===
+-> OK (5 s)
+
+=== Frontières d'architecture ===
+-> OK (1 s)
+
+=== Tests unitaires et d'intégration ===
+-> ÉCHEC : code de sortie 1
+
+=== Résumé ===
+OK     Installation des dépendances (npm ci) (9 s)
+OK     Contrôle des types (5 s)
+OK     Frontières d'architecture (1 s)
+ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
+Rapport : %USERPROFILE%\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot\verification-windows.txt

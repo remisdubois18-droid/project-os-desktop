@@ -1,0 +1,164 @@
+[
+  {
+    "id": "W2-créer-238",
+    "status": "OK",
+    "method": "workspace.create",
+    "length": 238,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\creation-238\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\y",
+    "error": {
+      "code": "VALIDATION",
+      "message": "L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Le chemin du dossier est long (238 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court."
+    },
+    "entriesLeft": [],
+    "directoriesAfterRefusal": [
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      },
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      }
+    ]
+  },
+  {
+    "id": "W2-créer-250",
+    "status": "OK",
+    "method": "workspace.create",
+    "length": 250,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\creation-250\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyyy",
+    "error": {
+      "code": "VALIDATION",
+      "message": "L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Le chemin du dossier est long (250 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court."
+    },
+    "entriesLeft": [],
+    "directoriesAfterRefusal": [
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      },
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      }
+    ]
+  },
+  {
+    "id": "W2-créer-333",
+    "status": "OK",
+    "method": "workspace.create",
+    "length": 333,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\creation-333\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "error": {
+      "code": "VALIDATION",
+      "message": "L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Le chemin du dossier est long (333 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court."
+    },
+    "entriesLeft": [],
+    "directoriesAfterRefusal": [
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      },
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      },
+      {
+        "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "directory": true
+      }
+    ]
+  },
+  {
+    "id": "W2-ouvrir-238",
+    "status": "ÉCART",
+    "method": "workspace.open",
+    "length": 238,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\ouverture-238\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "error": {
+      "code": "INTERNAL",
+      "message": "Erreur interne inattendue. L’opération n’a pas été enregistrée."
+    },
+    "entriesLeft": [
+      {
+        "path": "files",
+        "directory": true
+      },
+      {
+        "path": "project-os-workspace.json",
+        "directory": false
+      },
+      {
+        "path": "workspace.sqlite",
+        "directory": false
+      }
+    ]
+  },
+  {
+    "id": "W2-ouvrir-250",
+    "status": "OK",
+    "method": "workspace.open",
+    "length": 250,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\ouverture-250\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyy",
+    "error": {
+      "code": "VALIDATION",
+      "message": "L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Le chemin du dossier est long (250 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court."
+    },
+    "entriesLeft": [
+      {
+        "path": "files",
+        "directory": true
+      },
+      {
+        "path": "project-os-workspace.json",
+        "directory": false
+      },
+      {
+        "path": "workspace.sqlite",
+        "directory": false
+      }
+    ]
+  },
+  {
+    "id": "W2-ouvrir-333",
+    "status": "OK",
+    "method": "workspace.open",
+    "length": 333,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\ouverture-333\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "error": {
+      "code": "VALIDATION",
+      "message": "L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Le chemin du dossier est long (333 caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court."
+    },
+    "entriesLeft": [
+      {
+        "path": "files",
+        "directory": true
+      },
+      {
+        "path": "project-os-workspace.json",
+        "directory": false
+      },
+      {
+        "path": "workspace.sqlite",
+        "directory": false
+      }
+    ]
+  },
+  {
+    "id": "W2-restaurer-333",
+    "status": "OK",
+    "method": "backup.restore",
+    "length": 333,
+    "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\chemins\\restauration-333\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "error": {
+      "code": "VALIDATION",
+      "message": "La restauration a échoué : Dossier ou fichier introuvable : le support a peut-être été retiré ou le lecteur réseau déconnecté."
+    },
+    "entriesLeft": []
+  },
+  {
+    "id": "pilote",
+    "status": "ÉCART",
+    "error": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Nom de l\\'espace')\u001b[22m\n\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\windows-corrections.mjs:21:43"
+  }
+]

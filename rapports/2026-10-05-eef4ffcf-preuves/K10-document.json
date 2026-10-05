@@ -1,0 +1,37 @@
+[
+  {
+    "id": "K10-document",
+    "status": "OK",
+    "realDocumentCreated": true,
+    "filePresentOnA": true,
+    "fileAbsentOnB": true,
+    "metadataPresentOnB": false,
+    "relativePath": "files\\documents\\01a10d5c-f315-7fd8-a2cc-08093805f634\\DOC-1 Document local de A.docx",
+    "sent": {
+      "ok": true,
+      "message": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).",
+      "sent": 0,
+      "refused": 0,
+      "received": 0,
+      "receivedFailed": 0,
+      "waiting": 0,
+      "lastSeq": 0
+    },
+    "received": {
+      "ok": true,
+      "message": "0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s).",
+      "sent": 0,
+      "refused": 0,
+      "received": 0,
+      "receivedFailed": 0,
+      "waiting": 0,
+      "lastSeq": 0
+    },
+    "mode": "Deux instances installées, profils distincts, point réel limité à la boucle locale, appels publics"
+  },
+  {
+    "id": "K10-réunion",
+    "status": "OK",
+    "meetingAbsentOnB": true
+  }
+]

@@ -1,0 +1,27 @@
+{
+    "mode":  "excel-modifier",
+    "path":  "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9d53-7903-b46e-22fef6a61de8\\DOC-4 Classeur recette.xlsx",
+    "debut":  "2026-10-05T20:42:49.5585068+02:00",
+    "native":  true,
+    "aucuneReparation":  "Jugement humain requis",
+    "name":  "DOC-4 Classeur recette.xlsx",
+    "values":  [
+                   "Projet",
+                   "Recette Word",
+                   "Rédacteur",
+                   "[Valeur absente : Document — Rédacteur]",
+                   "Calcul",
+                   2
+               ],
+    "B1":  "Recette Word",
+    "B2":  "[Valeur absente : Document — Rédacteur]",
+    "B3":  2,
+    "B3Formula":  "=1+1",
+    "A2":  "Rédacteur",
+    "C2":  null,
+    "D2Formula":  "",
+    "headerBold":  null,
+    "columnABold":  true,
+    "B1After":  "Recette Word modifiée",
+    "fin":  "2026-10-05T20:42:51.1016869+02:00"
+}

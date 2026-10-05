@@ -1,0 +1,122 @@
+
+ RUN  v5.0.2 C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/reprise-2026-10-05/depot
+
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > stage : rangé par empreinte, lecture seule, même référence la seconde fois ; absent, trop gros, nom non portable 89ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > référence invalide refusée avant tout accès au disque 4ms
+ × tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > nom de dossier trop long pour le système : refus expliqué, aucun dossier créé 38ms
+   → expected PosError: L’espace n’a pas pu être créé d… { …(2) } to match object { code: 'VALIDATION', …(2) }
+(5 matching properties omitted from actual)
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > un fichier à la place d’un dossier parent : refus expliqué (ENOTDIR), le fichier est intact 9ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > materialize : copie vérifiée, lecture seule, remplacement ; contenu altéré : rien d’écrit ; aucun temporaire laissé 62ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > materialize : chemins refusés (magasin, alias, normalisation, poste, non portable, hors de files/, lien) 20ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-7, K-10 : temporaires retirés par `cleanTemporaries()` seulement, jamais un contenu ; le constructeur ne touche pas au disque 19ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > ouverture : verrou impossible à poser (un dossier à sa place) : refus expliqué, jamais une erreur interne 166ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > base SQLite impossible à ouvrir : message de la base ; longueur citée pour un chemin long 2ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > ouverture : base impossible à ouvrir par le système (un dossier à sa place) : refus expliqué, pas « endommagée » 102ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas 1ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > code du système connu sur un chemin long : message du code et longueur ; inconnu : code cité 1ms
+ ✓ tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > défaut du logiciel ou refus déjà expliqué : rendus tels quels 1ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-5, K-6, K-9, K-11 : nom affiché conforme au contrat ; rangé altéré réparé ; chemin relatif refusé ; dépôts concurrents 95ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-1 à K-3, K-8, K-10, K-12, K-14 : liens, voisin `files-x`, cible lien ou dossier, segment occupé, longueur, message 213ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC48-K-8 : erreurs du système de fichiers rendues au contrat, jamais brutes 1ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-1 : temporaire remplacé par un lien pendant la copie : refus, mode et contenu du fichier extérieur intacts 155ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-2, MC50-K-2 : `files/` ou un parent inscriptible par tous (sans bit collant) : refus ; groupe admis (autre compte : test « (root) ») 1ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-C-1, C-5, C-10, K-3, K-7 : alias des dossiers propres au poste et du magasin, nom court, octets, `files` fichier, message échappé 17ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-5 : `files/` lien, nettoyage d’un magasin lien, lien rangé à l’empreinte, contrôle d’après le renommage 52ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-1, K-2 : sous-dossiers traversés ou créés et magasin contrôlés ; parent par un lien admis ; umask 000 sans dossier 777 1ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > état initial du point : genres retirés par plages, déclencheur recréé, origine intacte, inscription concordante ; jonction : relevé cumulé 789ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-3, K-4 : temporaire remplacé par un lien dur ; lien posé à la cible après le renommage ; homonyme jamais retiré ; dépôt sous `files/` lien 117ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC50-K-5, K-6, C-3, CO-3 : message échappé et tronqué ; modes ; FIFO non bloquante ; segment de 255 octets ; noms affichés 55ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-3 (M1, M2, M3, M6), K-4 : lien posé dans un dossier 777 ; chemin réel par un dossier 777 ; lectures et nettoyage contrôlés ; rien de créé avant le contrôle 1ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-6 : magasin remplacé pendant le dépôt 153ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-8, MC52-K-2 : socket : « n’est pas un fichier », quel que soit la longueur de TMPDIR
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-C-1 : déclaration en majuscules et forme décomposée 19ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC49-K-2, MC50-K-1 (root) : `files/` ou un sous-dossier traversé d’un autre compte : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC51-K-1, MC52-K-1, K-5 (root) : lien d’un autre compte, dans le chemin donné ou caché derrière un lien (cible absolue, relative, chaîne) : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M1, root) : liens de root admis, cible relative ou absolue, pour un utilisateur ordinaire (getuid simulé)
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-3 : espace désigné par un lien sans cible : absent, jamais un ENOENT brut
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-5, C-1 : lecture refusée « accès refusé » ; `files/.contents` lien vers un magasin extérieur : lectures refusées
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M4) : magasin remplacé juste après le renommage du dépôt (crochet) : contenu retiré, refus 26ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M5) : parent du magasin (`files/`) remplacé par un lien pendant la copie : chemin réel comparé, refus 90ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC52-K-4 (M8) : `files/` rendu inscriptible par tous juste après sa création (crochet) : second contrôle, refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-1 (root) : espace absent remplacé par le dossier d’un autre compte pendant les lectures : 0 lecture admise
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-1, L-4 : espace absent : rien de lu ni de créé ; `files/` absent : créé par le chemin réel de la marche
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-2 : cible de lien hors UTF-8 (`caf\xe9`) : refus « nom de lien illisible », jamais « absent »
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-K-2, L-3 : marche exacte contre `realpathSync.native` (`..` physique après un lien) ; garde M5 effective ; 40 liens admis, 41 refusés
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-L-3, MC54-L-3 (hors root) : lien du compte courant derrière un lien de root, vu d’un autre compte : refus
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-3 (root) : lien de l’uid 4321 admis par une marche pour 4321, refusé par défaut
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC53-K-4 : composant de plus de 255 octets : `PosError`, jamais une erreur Node brute 5ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC66-K-1 : borne d’un composant selon le système (unités UTF-16 sous Windows, octets UTF-8 ailleurs) 1ms
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC66-K-3 : composant trop long derrière un dossier absent : `VALIDATION` dite pour les cinq opérations ; limite 255/256 7ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-1 : noms du disque différents des noms donnés (macOS simulé) : dépôt et écriture admis
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-1 : magasin remplacé par un autre **vrai** dossier pendant la copie (même chemin) : identité changée, refus 98ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-K-1, L-2 (root) : `files/` d’un autre compte basculé dans un espace 1777 : 0 lecture admise
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC54-L-5 : fichier ordinaire à la place du dossier de l’espace : dit tel quel
+ ✓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC55-K-2 : dossier remplacé par un vrai dossier après le renommage : « laissé dans le dossier déplacé », fichier intact 39ms
+ ↓ tests/integration/sync-magasin-espace.test.ts > C5 : magasin des contenus de l’espace (FilesPort) > MC55-K-3, K-4, MC56-K-4, MC57-K-3 : marche éteinte : espace absent, fichier, lien vers un fichier ou boucle à sa place, usage ordinaire
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > inscription refusée (contenu changé après l’archive) : les lignes de ces genres ne sont ni comptées ni prises pour le dernier événement du point 408ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > MC36-KS-2 : erreur entre la levée et la recréation du déclencheur : tout est annulé, la copie reste protégée 221ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > MC50-C-1, C-2, MC49-C-5 : dossiers propres au poste retirés de la copie par comparaison étroite ; nom court refusé à la déclaration 248ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : historique propre au poste retiré de la copie, plages gardées sans contenu > aucune ligne de ces genres : aucune plage écrite 254ms
+ ✓ tests/integration/sync-historique-poste.test.ts > MC32-M-7 : historique d’un enregistrement (déclaration réelle de M) absent de l’état initial > `recording/imported` (titre, heure) et consentement : retirés de la copie du point, gardés à l’origine 292ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : magasin des contenus (`CONTENTS_DIR`) > déclaré comme dossier propre au poste (casse, alias de Windows) : refusé, état initial non chargé 684ms
+ ✓ tests/integration/sync-historique-poste.test.ts > K-14 : magasin des contenus (`CONTENTS_DIR`) > préparation de l’état initial : seuls les contenus désignés par un fichier géré restent dans la copie ; origine intacte 240ms
+node.exe : 
+Au caractère Ligne:1 : 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le 
+système, expliquées > nom de dossier trop long pour le système : refus expliqué, aucun dossier créé
+AssertionError: expected PosError: L’espace n’a pas pu être créé d… { …(2) } to match object { code: 'VALIDATION', 
+…(2) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
++ PosError {
+    "code": "VALIDATION",
+    "details": {
+-     "code": "ENAMETOOLONG",
++     "code": "ENOENT",
++     "directory": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-
+05\\temp\\pos-test-RXlHiR\\parent\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\Espace",
+      "length": 429,
++     "message": "ENOENT: no such file or directory, mkdir 'C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-paste
+d-by-the-user-tu\\work\\reprise-2026-10-05\\temp\\pos-test-RXlHiR\\parent\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxx\\Espace'",
+    },
+-   "message": StringMatching /^L’espace n’a pas pu être créé dans ce dossier\. Chemin trop long pour le système\. 
+Choisissez un emplacement plus proche/,
+  }
+
+ ❯ tests/integration/workspace-chemin-long.test.ts:26:81
+     24|     mkdirSync(parent);
+     25|     const dir = join(parent, 'x'.repeat(300), 'Espace');
+     26|     await expect(app.call('workspace.create', { directory: dir, name: …
+       |                                                                                 ^
+     27|       code: 'VALIDATION',
+     28|       message: expect.stringMatching(/^L’espace n’a pas pu être créé d…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 40 passed | 17 skipped (58)
+   Start at  20:19:08
+   Duration  8.14s (transform 59%, tests 25%, import 16%)
+
+  Transform  transforming modules took 11.36s · 59% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+

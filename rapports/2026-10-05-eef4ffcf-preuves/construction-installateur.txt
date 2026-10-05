@@ -1,0 +1,26 @@
+
+> project-os-desktop@0.8.0 dist:win
+> node scripts/dist-win.mjs
+
+Point construit : C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot\dist\point
+Build terminé : dist/
+  • electron-builder  version=26.15.3 os=10.0.19045
+  • loaded configuration  file=C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot\electron-builder.yml
+  • executing @electron/rebuild  electronVersion=44.4.5 arch=x64 buildFromSource=false workspaceRoot=C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=44.4.5 appOutDir=release\win-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot\release\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot
+  • searching for node modules  pm=traversal searchDir=C:\Users\<COMPTE_ANONYMISE>\Documents\Codex\2026-10-04\files-pasted-by-the-user-tu\work\reprise-2026-10-05\depot
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • updating asar integrity executable resource  executablePath=release\win-unpacked\Project OS.exe
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=release\win-unpacked\Project OS.exe
+  • building        target=nsis file=release\Project-OS-Setup-0.8.0.exe archs=x64 oneClick=false perMachine=false
+  • default Electron icon is used  reason=application icon is not set
+  • signing with signtool.exe  path=release\Project-OS-Setup-0.8.0.__uninstaller.exe
+  • signing with signtool.exe  path=release\Project-OS-Setup-0.8.0.exe
+  • building block map  blockMapFile=release\Project-OS-Setup-0.8.0.exe.blockmap
+Paquet release/win-unpacked : aucun fichier d’essai, racine de app.asar conforme (488 empreintes de tests/ comparées).

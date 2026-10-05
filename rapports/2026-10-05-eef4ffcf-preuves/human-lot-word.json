@@ -1,0 +1,32 @@
+[
+    {
+        "file":  "Document Word généré.docx",
+        "opened":  true,
+        "readOnly":  true,
+        "humanRequired":  true
+    },
+    {
+        "file":  "Généré Modèle recette dotx.docx",
+        "opened":  true,
+        "readOnly":  true,
+        "humanRequired":  true
+    },
+    {
+        "file":  "Note générique générée.docx",
+        "opened":  true,
+        "readOnly":  true,
+        "humanRequired":  true
+    },
+    {
+        "file":  "Généré Modèle recette RTF.rtf",
+        "opened":  true,
+        "readOnly":  true,
+        "humanRequired":  true
+    },
+    {
+        "file":  "Généré Modèle recette odt.odt",
+        "opened":  true,
+        "readOnly":  true,
+        "humanRequired":  true
+    }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "J11-préparation",
+    "status": "OK",
+    "copiedFictitiousValue": true,
+    "clearAfterSeconds": 60,
+    "clipboardHistoryRead": false,
+    "date": "2026-10-05T18:57:56.204Z"
+  },
+  {
+    "id": "J11-après-délai",
+    "status": "OK",
+    "response": {
+      "ok": true,
+      "data": {
+        "cleared": false
+      }
+    },
+    "clipboardHistoryRead": false,
+    "date": "2026-10-05T18:59:01.212Z"
+  }
+]
