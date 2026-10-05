@@ -2,7 +2,9 @@
  * Préférences d'interface du compte courant (chantier U, lot U3 ; ADR-U1 v3) : lecture et enregistrement par `ui.*`,
  * appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2 : en espace d'équipe, tant que les précisions
  * d'accès de `ui.*` ne sont pas au catalogue, le modèle par défaut s'affiche sans aucun refus inscrit). Sur un poste
- * synchronisé avec un autre compte, la disposition est gardée sur le poste (`ui.setStationPreferences`, §4.3).
+ * synchronisé avec un autre compte, la disposition est gardée sur le poste (`ui.setStationPreferences`, §4.3) : un modèle
+ * fourni ou d'équipe y est adopté en écrivant ses documents sur le poste, et « Revenir au modèle » y écrit le document
+ * par défaut (MC73-UA-4) ; la reprise de la disposition de l'espace individuel n'y est pas proposée.
  */
 import { createContext, useCallback, useContext } from 'react';
 import type { UiResults } from '../../../core/contracts/api/ui';
@@ -40,9 +42,27 @@ export interface Preferences {
   savedOn: 'workspace' | 'station' | null;
   localAvailable: boolean;
   save(scope: string, data: UiDocument): Promise<void>;
-  reset(scope: string): Promise<void>;
+  /**
+   * Revient au modèle. Sur un poste en mode « poste », écrit `neutral` (ou, pour le menu et « Mon travail », le
+   * modèle par défaut) dans la table du poste : effacer la ligne du poste ferait revenir l'ancienne ligne de l'espace.
+   */
+  reset(scope: string, neutral?: UiDocument): Promise<void>;
   adopt(from: string): Promise<void>;
   reload(): void;
+}
+
+/** Menu sans disposition enregistrée. */
+const defaultMenu = (team: boolean): MenuLayout => ({ ...providedMenu(DEFAULT_TEMPLATE, { team }), landing: DEFAULT_LANDING });
+
+/** Documents d'un modèle fourni ou d'équipe, tels que `ui.adoptTemplate` les écrit (service du module `ui`). */
+async function templateDocuments(from: string, team: boolean): Promise<[string, UiDocument][]> {
+  if (from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from, { team })], ['home', providedHome(from)]];
+  const t = (await call('ui.listTemplates')).templates.find((x) => x.ref === from);
+  if (!t || t.kind !== 'team') throw new Error('Ce modèle n’est plus proposé.');
+  const docs: [string, UiDocument][] = [];
+  if (t.menu) docs.push(['menu', { ...t.menu, base: from }]);
+  if (t.home) docs.push(['home', { ...t.home, base: from }]);
+  return docs;
 }
 
 interface Loaded {
@@ -61,7 +81,7 @@ export function usePreferences(): Preferences {
   const team = q.data?.team ?? false;
   const prefs = q.data?.prefs ?? null;
   const entry = (scope: string) => prefs?.entries.find((e) => e.scope === scope)?.data;
-  const menu = (entry('menu') as MenuLayout | undefined) ?? { ...providedMenu(DEFAULT_TEMPLATE, { team }), landing: DEFAULT_LANDING };
+  const menu = (entry('menu') as MenuLayout | undefined) ?? defaultMenu(team);
   const home = (entry('home') as HomeLayout | undefined) ?? providedHome(DEFAULT_TEMPLATE);
   const canSave = !!prefs && prefs.accountKey !== null;
   const cannotSaveReason = !q.data
@@ -80,19 +100,25 @@ export function usePreferences(): Preferences {
     },
     [prefs?.writesTo, reload],
   );
+  const station = prefs?.writesTo === 'station';
   const reset = useCallback(
-    async (scope: string) => {
-      await call('ui.resetPreferences', { scope });
+    async (scope: string, neutral?: UiDocument) => {
+      const fallback = neutral ?? (scope === 'menu' ? defaultMenu(team) : scope === 'home' ? providedHome(DEFAULT_TEMPLATE) : undefined);
+      if (station && fallback) await call('ui.setStationPreferences', { scope, data: fallback });
+      else await call('ui.resetPreferences', { scope });
       reload();
     },
-    [reload],
+    [station, team, reload],
   );
   const adopt = useCallback(
     async (from: string) => {
-      await call('ui.adoptTemplate', { from: from as 'complet' });
+      if (station) {
+        // `ui.adoptTemplate` écrit dans l'espace : refusé sur ce poste ; mêmes documents, écrits sur le poste.
+        for (const [scope, data] of await templateDocuments(from, team)) await call('ui.setStationPreferences', { scope, data });
+      } else await call('ui.adoptTemplate', { from: from as 'complet' });
       reload();
     },
-    [reload],
+    [station, team, reload],
   );
   return {
     loading: q.loading && !q.data,
@@ -103,7 +129,7 @@ export function usePreferences(): Preferences {
     home,
     dashboard: (methodKey) => (entry(`dashboard:${methodKey}`) as DashboardOverlay | undefined) ?? null,
     savedOn: prefs?.writesTo ?? null,
-    localAvailable: prefs?.localAvailable ?? false,
+    localAvailable: !station && (prefs?.localAvailable ?? false),
     save,
     reset,
     adopt,

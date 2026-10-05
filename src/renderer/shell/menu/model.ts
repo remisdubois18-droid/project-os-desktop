@@ -58,3 +58,25 @@ export function keyOfRoute(route: Route): string | null {
       return route.key;
   }
 }
+
+/**
+ * Vrai si `next` affiche le même écran que `current` (MC73-UB-1) : même entrée du cadre, même rubrique, ou même projet
+ * (un autre onglet ou une fiche du même projet ne démonte pas l'écran du projet). La garde de sortie n'est consultée, et
+ * retirée, que si l'écran change.
+ */
+export function sameScreen(current: Route, next: Route): boolean {
+  if (current.kind !== next.kind) return false;
+  if (current.kind === 'section' && next.kind === 'section') return current.key === next.key;
+  if (current.kind === 'project' && next.kind === 'project') return current.projectId === next.projectId;
+  return true;
+}
+
+/**
+ * Décision d'un changement d'écran avec une garde de sortie (MC71-UA-5, MC73-UB-1) : même écran → aller sans consulter
+ * ni retirer la garde ; autre écran → consulter la garde ; refus → rester ; accord → aller et retirer la garde.
+ */
+export function leaveDecision(current: Route, next: Route, guard: (() => boolean) | null): { go: boolean; clearGuard: boolean } {
+  if (sameScreen(current, next)) return { go: true, clearGuard: false };
+  if (guard && !guard()) return { go: false, clearGuard: false };
+  return { go: true, clearGuard: true };
+}

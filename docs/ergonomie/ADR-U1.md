@@ -4,6 +4,9 @@
 - **Version 3 (courte)**, 2026-10-05 : réserves du moment C MC71 (`docs/chantiers/controle/revues/2026-10-05-moment-C-MC71-U.md`,
   partie C, MC71-UC-1 à UC-15) et réponse REP-20261005-1415-U ; tableau au §0 bis. **Construction de U3 autorisée**
   aux conditions de cette réponse (déclaration `replication` après accord écrit de K sur §4.1 à §5).
+- **Mise à jour MC73**, 2026-10-05 : alignée sur le code construit de U3 (MC73-UA-1, UA-3, UA-7, UA-8, UB-9) :
+  déclaration limitée aux tables propres au poste (§3.3, §4, §6.1), règle réelle de la garde de poste (§4.3), essai du
+  rejeu (§4.3), signatures construites (§10). Aucune décision nouvelle.
 - Version 2, 2026-10-05 : réécrite sur les réserves du moment C MC69 (`docs/chantiers/controle/revues/2026-10-05-moment-C-MC69-U.md`,
   MC69-UA-1 à UA-20) et la réponse REP-20261005-1230-U ; alignée sur l'ADR-K11 **version 5**, §4 (portée « par
   compte »). Version 1 : `abcb05f` (même fichier, historique git).
@@ -147,9 +150,12 @@ CREATE TABLE ui_station_preferences (  -- propre au poste (`stationTables`), jam
 ```
 
 **Lecture espace ou poste** (MC71-UC-2) : sur un poste où l'écriture dans l'espace est refusée à ce compte (§4.3), la
-ligne du poste prime ; sinon, la ligne de l'espace. `ui.getPreferences` dit d'où vient chaque portée (`savedOn`).
+ligne du poste prime ; sinon, la ligne de l'espace. `ui.getPreferences` dit où ce poste enregistre (`writesTo`) et
+d'où vient chaque portée (`savedOn` de chaque entrée).
 **Limite écrite** : la disposition gardée sur le poste se perd à `sync.join` (les tables propres au poste sont vidées,
-`types.ts`) et au réalignement, sauf report demandé à K (lot L2).
+`types.ts`) et au réalignement, sauf report demandé à K (lot L2). `ui_station_preferences` et `ui_meta` sont déclarées
+propres au poste par la **déclaration limitée** de U3 (MC73-UA-1, §4) ; leur retrait est essayé
+(`tests/integration/ui-preferences.test.ts`, retrait générique de `sync.join` sur une copie de l'espace).
 
 Une ligne par portée : deux postes qui changent l'un le menu et l'autre « Mon travail » ne se gênent pas (§5).
 
@@ -199,6 +205,19 @@ n'est effacé).
 
 ## 4. Synchronisation [P] (dépend de K)
 
+**État construit (U3, MC73-UA-1, UA-6, UA-8)** : aucune déclaration répliquée jusqu'à l'accord écrit de K
+(MC71-UC-4). Le module `ui` porte seulement la **déclaration limitée** choisie par la coordination (forme de `hosting`
+et `extensions`) :
+
+```ts
+replication: { stationTables: ['ui_station_preferences', 'ui_meta'], uncapturedMethods: ['ui.*'] }
+```
+
+Aucune table répliquée, aucune méthode captée. Conséquences écrites : les dispositions **et les modèles d'équipe** ne
+sont pas synchronisés (un modèle publié n'est proposé que sur le poste qui l'a publié ; son événement reste local) ; une
+disposition enregistrée dans l'espace (`ui_preferences`) peut partir dans l'état initial du point (aucune donnée métier).
+Les §4.1 à §4.5 décrivent la synchronisation visée, à construire avec l'accord de K.
+
 ### 4.1 Portée « compte » (ADR-K11 v5 §4, MC69-UA-1)
 
 La règle de K v5 est reprise telle quelle :
@@ -218,10 +237,11 @@ La ligne `local` n'appartient à aucun compte : elle n'est jamais remise par la 
 
 ### 4.2 Avant le lot L0 de K : portée « espace » puis passage à « compte » [C] (MC69-UA-8)
 
-Choix de la coordination, fidèle à ce qui a été dit au propriétaire avec R-51 : les tables de U sont **répliquées dès
-U3 avec la portée de l'espace** (la disposition suit la personne ; elle est présente sur les autres postes sans y être
+**U3 est sans déclaration répliquée jusqu'à l'accord de K** (MC73-UA-8). Choix de la coordination pour la suite,
+fidèle à ce qui a été dit au propriétaire avec R-51 : à l'accord de K, les tables de U sont **répliquées avec la portée
+de l'espace** (la disposition suit la personne ; elle est présente sur les autres postes sans y être
 affichée) ; elles **passent à la portée « compte » au lot L0** de K ; le **retrait des copies devenues hors portée**
-suit le réalignement de K (lots L1, L2). K le confirme au moment A de R-48. Conséquence pour U : la déclaration de U3
+suit le réalignement de K (lots L1, L2). K le confirme au moment A de R-48. Conséquence pour U : la première déclaration répliquée
 porte la portée espace ; au lot L0, **U modifie sa déclaration** (`src/backend/modules/ui/index.ts`, fichier de U) à la
 demande de K et dans le même cycle, sans migration de données ; K ajoute `ui/index.ts (U)` à la liste des déclarations
 du L0 (MC71-UC-7).
@@ -231,17 +251,24 @@ du L0 (MC71-UC-7).
 Le point refuse une opération dont l'auteur n'est pas le titulaire du jeton du poste. Pour qu'aucune opération
 refusée n'entre dans la file, le gestionnaire lit `sync.node` (`always`, sans trace ; `state`, `tokenAccountId`) par
 `ctx.app.call('sync.node')` et choisit, **pour un appel direct seulement** (`session.callInfo().replayed === false`) :
-- **écriture dans l'espace** (`ui_preferences`) si l'espace est individuel, ou d'équipe **sans point configuré**, ou si
-  `state === 'registered'` et `tokenAccountId === actor.id` ;
+- **écriture dans l'espace** (`ui_preferences`) si l'espace est individuel, ou d'équipe avec un **poste non inscrit**
+  (`state === 'not-registered'`, **avec ou sans point configuré**, MC73-UA-7), ou si `state === 'registered'` et
+  `tokenAccountId === actor.id` ;
 - **sinon** (dont le titulaire non confirmé, `tokenAccountId === null`) : `ui.setPreferences` est refusé
   (`FORBIDDEN` expliqué : « Votre disposition ne peut être enregistrée que sur un poste synchronisé avec votre compte.
   Elle est gardée sur ce poste seulement. ») et l'interface enregistre par `ui.setStationPreferences`
   (`ui_station_preferences`, `stationTables`, méthode dans `uncapturedMethods`), jamais envoyée.
 
+Cas du renvoi (MC73-UA-7), à régler avec la déclaration répliquée : une opération de X gardée « locale : poste non
+inscrit » pourrait être renvoyée plus tard par un geste explicite sous le jeton de Y, puis refusée au point. Avant la
+déclaration, rien n'est capté : aucun effet.
+
 **Au rejeu** (au point ou sur un poste qui reçoit l'opération d'un autre compte), **aucune garde de poste** : le
-gestionnaire écrit la ligne du compte auteur. Essai d'intégration : une opération `ui.setPreferences` du compte X
-rejouée sur un poste dont le compte est Y s'applique sans échec ; un appel direct de X sur ce poste est refusé et ne
-produit aucune opération.
+gestionnaire écrit la ligne du compte auteur. Essais construits : la règle (`writeTarget`, `tests/unit/ui-documents.test.ts`)
+et la garde de l'appel direct (`tests/integration/ui-preferences.test.ts` : `ui.setPreferences` refusé, ligne du poste
+prioritaire). L'essai d'intégration du rejeu (opération `ui.setPreferences` de X rejouée sur un poste dont le compte
+est Y, sans échec ; aucun appel direct de X capté) **vient avec la déclaration répliquée** (MC73-UA-3) : avant elle, le
+rejeu d'une méthode non déclarée est refusé (`src/backend/api/dispatcher.ts`).
 
 ### 4.4 Notification sans événement et concordance (MC69-UA-3) — choix pour la coordination et K
 
@@ -292,8 +319,9 @@ relance ; ailleurs, la garde §4.3 envoie déjà la disposition dans la table du
   migration)`. Le code compare ce fait à `WorkspaceInfo.createdAt` (lecture publique, `workspace.current`) : un espace
   créé plus d'une minute avant l'installation du module « existait avant » ; le défaut en est déduit selon la réponse du
   propriétaire (réversible, aucune nouvelle migration). La migration ne lit aucune table du noyau. **`ui_meta` est propre
-  au poste** (MC72-U-2) : elle n'est ni capturée ni répliquée ; un poste qui rejoint l'équipe n'a pas ce fait (table
-  vidée à `sync.join`) et `existedBeforeUi` vaut `null` : le défaut appliqué est alors celui d'un espace existant.
+  au poste** (MC72-U-2 ; déclarée dans `stationTables`, MC73-UA-1) : elle n'est ni capturée ni répliquée ; un poste qui
+  rejoint l'équipe n'a pas ce fait (table vidée à `sync.join`, essayé) et `existedBeforeUi` vaut `null` : le défaut
+  appliqué est alors celui d'un espace existant.
 - Les essais e2e démarrent en « Complet » (variable lue par le processus principal, décidée au moment B du lot T,
   REP U-3).
 - Contenu proposé (libellés actuels des rubriques gardés, aucun renommage) :
@@ -400,53 +428,53 @@ peut pas les retirer :
    propriétaire avec U3 (MC69-UA-7) ;
 10. à venir avec R-48 (L4, L5) : mentions « lecture seule » et « invité ».
 
-## 10. Signatures proposées des méthodes `ui.*` [P]
+## 10. Signatures des méthodes `ui.*` (construites, `src/core/contracts/api/ui.ts`)
 
-À écrire dans `src/core/contracts/api/ui.ts` **après** la relecture. Aucune donnée métier, aucune requête « tous
-projets », aucun nom `ui.render` ni `ui.panel`. Schémas propres au module (UA-14) : `uiLabel`
-(`z.string().trim().min(1).max(80)`), `uiScope`, documents typés par portée.
+Recopiées du contrat construit (MC73-UA-8) ; le contrat fait foi. Aucune donnée métier, aucune requête « tous
+projets », aucun nom `ui.render` ni `ui.panel`. Schémas propres au module (`src/core/ui/layout.ts`) : `uiLabel`
+(`z.string().trim().min(1).max(80)`), `uiScopeSchema`, documents typés par portée.
 
 ```ts
 const uiLabel = z.string().trim().min(1).max(80);
-// Portée d'un tableau de bord construite sur le motif des clés de méthode (MC71-UC-13).
-const uiScope = z.union([z.literal('menu'), z.literal('home'), z.string().regex(new RegExp(`^dashboard:${METHOD_KEY_PATTERN.source.replace(/^\^|\$$/g, '')}$`))]);
-const uiDocument = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema]); // §3.4
+// Portée d'un tableau de bord construite sur le motif des clés de méthode (MC71-UC-13), 90 caractères au plus (MC72-U-6).
+const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN)]);
+const teamTemplateRef = z.string().regex(/^team:[A-Za-z0-9-]{1,64}$/);
 
 export const uiParams = {
-  /** Préférences du compte courant, toutes portées ; défauts si rien n'est enregistré. */
   'ui.getPreferences': noParams,
-  /** Remplace le document d'une portée du compte courant ; couple portée/format contrôlé (§3.4). */
-  'ui.setPreferences': z.strictObject({ scope: uiScope, data: uiDocument }),
-  /** Efface une portée du compte courant (retour au modèle). */
-  'ui.resetPreferences': z.strictObject({ scope: uiScope }),
-  /** Adopte un modèle (fourni ou d'équipe), toutes portées, en une seule transaction ; ou reprend la ligne `local` (§3.2). */
-  'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('essentiel'), z.literal('complet'), z.literal('local'), z.string().regex(/^team:[0-9a-f-]{36}$/)]) }),
-  /** Modèles proposés : fournis (code) et d'équipe non retirés ; modèle par défaut de l'espace. */
+  'ui.setPreferences': z.strictObject({ scope: uiScopeSchema, data: UiDocumentSchema }),
+  'ui.resetPreferences': z.strictObject({ scope: uiScopeSchema }),
+  'ui.adoptTemplate': z.strictObject({ from: z.union([z.literal('essentiel'), z.literal('complet'), z.literal('local'), teamTemplateRef]) }),
   'ui.listTemplates': noParams,
-  /** Disposition gardée sur ce poste seulement (§4.3) : jamais captée. */
-  'ui.setStationPreferences': z.strictObject({ scope: uiScope, data: uiDocument }),
-  /** Publie ou met à jour un modèle d'équipe (capacité `admin`, §6.2). */
+  // Refusée (VALIDATION) quand ce poste enregistre dans l'espace (MC73-UA-9).
+  'ui.setStationPreferences': z.strictObject({ scope: uiScopeSchema, data: UiDocumentSchema }),
   'ui.publishTeamTemplate': z.strictObject({ id: idSchema.optional(), rev: revSchema.optional(), name: uiLabel, data: UiTemplateDataSchema }),
-  /** Retire un modèle d'équipe (capacité `admin`) ; les dispositions adoptées ne changent pas. */
   'ui.retireTeamTemplate': z.strictObject({ id: idSchema, rev: revSchema, reason: z.string().trim().max(500).optional() }),
 } as const;
 
-export type UiPreferenceEntry =
-  | { scope: 'menu'; data: MenuLayout; rev: number; updatedAt: string }
-  | { scope: 'home'; data: HomeLayout; rev: number; updatedAt: string }
-  | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string };
+// Chaque entrée dit d'où elle vient : `savedOn: 'workspace' | 'station'`.
+export type UiPreferenceEntry = { scope; data; rev: number; updatedAt: string; savedOn: 'workspace' | 'station' };
 
 export interface UiResults {
-  'ui.getPreferences': { accountKey: string | null; savedOn: 'workspace' | 'station' | null; entries: UiPreferenceEntry[]; localAvailable: boolean };
+  'ui.getPreferences': { accountKey: string | null; writesTo: 'workspace' | 'station' | null; entries: UiPreferenceEntry[]; localAvailable: boolean };
   'ui.setPreferences': { scope: string; rev: number; updatedAt: string };
   'ui.resetPreferences': { scope: string };
-  'ui.adoptTemplate': { entries: UiPreferenceEntry[] };
-  'ui.listTemplates': { defaultModel: 'essentiel' | 'complet'; provided: UiTemplate[]; team: UiTemplate[] };
+  'ui.adoptTemplate': { scopes: string[] };
+  'ui.listTemplates': { existedBeforeUi: boolean | null; templates: UiTemplate[] };
   'ui.setStationPreferences': { scope: string; updatedAt: string };
   'ui.publishTeamTemplate': UiTemplate;
   'ui.retireTeamTemplate': { id: string; retiredAt: string };
 }
 ```
+
+**Limite (MC73-UA-12, UB-9)** : la portée d'un tableau de bord tient en 90 caractères, soit 80 pour la clé de méthode,
+qui n'a pas de longueur maximale (`src/core/contracts/method.ts`, coordination). Une méthode dont la clé dépasse 80
+caractères ne peut pas avoir de tableau de bord personnel ; l'écran le dit au lieu d'afficher une erreur technique.
+
+**Sur un poste synchronisé avec un autre compte** (MC73-UA-4) : `ui.adoptTemplate` est refusé ; l'interface adopte un
+modèle fourni ou d'équipe en écrivant ses documents sur le poste (`ui.setStationPreferences`), ne propose pas la reprise
+de la disposition de l'espace individuel, et « Revenir au modèle » écrit sur le poste le document par défaut (effacer
+la ligne du poste ferait revenir l'ancienne ligne de l'espace).
 
 **Précisions d'accès demandées à K** (`src/core/access/catalog.ts`) : six méthodes toujours permises (et non quatre,
 MC71-UC-15) et deux capacités `admin` :
@@ -458,7 +486,8 @@ MC71-UC-15) et deux capacités `admin` :
 | `ui.setStationPreferences` | écriture | oui | propre au poste, jamais captée |
 | `ui.publishTeamTemplate`, `ui.retireTeamTemplate` | `admin` | non | deux capacités distinctes ; groupe fixé par K ; aucun préréglage nouveau |
 
-**Déclaration de réplication proposée** (U3, portée espace ; portée compte au lot L0, §4.2) :
+**Déclaration de réplication proposée**, après l'accord écrit de K (portée espace, puis portée compte au lot L0,
+§4.2) ; elle remplacera la déclaration limitée de U3 (§4) :
 
 ```ts
 replication: {
