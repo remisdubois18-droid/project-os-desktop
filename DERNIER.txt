@@ -8,5 +8,5 @@ Phase 4 : OK=7, ÉCART=1, BLOQUÉ=0, HUMAIN=2, NON FAIT=3
 Total : OK=120, ÉCART=7, BLOQUÉ=8, HUMAIN=21, NON FAIT=6
 Tests unitaires : 2 667 réussis, 9 échoués, 69 ignorés ; e2e : 97 réussis, 1 ignoré sur sources, paquet et application installée.
 Qualité : 35 réussites ordinaires, 1 défaut QA04 attendu, 1 ignoré ; seuil portefeuille dépassé ; CSVjournal codes internes.
-Nuit : contrôle après première publication à faire ; non installée.
+Nuit : BLOQUÉ — nom du compte dans le rapport de nuit.
 Rapport : rapports/2026-10-05-755e5bf3-recette-agent.md

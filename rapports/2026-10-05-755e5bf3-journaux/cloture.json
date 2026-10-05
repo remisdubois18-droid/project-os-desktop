@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-05T08:16:01.2584508+02:00",
+  "date": "2026-10-05T08:25:10.1661544+02:00",
   "profileExists": true,
   "rootCreationUnchanged": true,
   "rootLastWriteUnchanged": true,
@@ -9,5 +9,6 @@
   "jetonsFileCreated": false,
   "nightInstalledByThisRun": false,
   "installedExePresent": true,
-  "document1FictifPeutResterOuvert": true
+  "document1FictifPeutResterOuvert": true,
+  "launchersPresent": true
 }
