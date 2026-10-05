@@ -119,19 +119,21 @@ Pour les responsables d'un export (L, N, G, M, coordination), à appliquer à le
    `replaced`, tracer le remplacement dans l'historique du module (l'aide n'écrit aucun historique).
 3. **Si `CONFLICT` quand même** (fichier apparu entre-temps, ou appel sans confirmation) : afficher « Le fichier
    « nom » existe déjà. » avec un bouton explicite « Remplacer », qui rappelle le service avec `overwrite: true` ;
-   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié).
+   « Annuler » ne change rien. Un fichier protégé en écriture n'est jamais remplacé (`CONFLICT`, message dédié) ; ce
+   que le remplacement garde ou perd selon le système : point 6 (MC57-R-3).
 4. Paramètre commun des services : `overwrite?: boolean` (motif existant de `packs.export` et des paquets du Studio).
 5. **Extension (MC18-VSDX-7)** : option facultative `extension: '.vsdx'` de `prepareExportTarget`, qui complète le nom
    choisi s'il ne porte pas cette extension (la fenêtre GTK ne l'ajoute pas) ; à passer par chaque responsable
    d'export. **Limite** : sans cette option, l'extension n'est pas imposée. Nom complété déjà existant : `CONFLICT`
    (rien remplacé) **quel que soit `overwrite`**, la confirmation de la fenêtre portant sur le nom choisi (MC20-R-3,
    corrigé le 2026-10-01 : la version précédente remplaçait avec `overwrite: true`). « graphe. » donne « graphe..vsdx ».
-6. **Droits sous Windows (MC55-R-3, limite)** : seul l'attribut lecture seule est garanti (fichier protégé jamais
-   remplacé) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
+6. **Droits au remplacement, Windows et POSIX (MC55-R-3, MC58-R-3, limites)** : sous Windows, seul l'attribut lecture
+   seule est garanti (fichier protégé jamais remplacé ; sous POSIX, la garde vérifie seulement le bit d'écriture du
+   propriétaire, `0o200`, et non le droit d'écriture du processus, MC60-R-2, MC61-R-1) ; le renommage donne au fichier remplacé les ACL et attributs du temporaire : ACL explicites, attributs
    caché ou système de l'ancien fichier ne sont pas reportés. Non vérifié sous Windows. Limites voisines (MC56-R-2) :
    sous Windows, un fichier protégé seulement par une ACL (sans l'attribut lecture seule) n'est pas vu comme protégé
-   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon les droits du dossier, sans message dédié ; sous POSIX, seul
-   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire et attributs étendus de l'ancien fichier sont perdus.
+   par Node : hypothèse non vérifiée, le renommage échoue alors ou réussit selon le droit de suppression (« Supprimer » sur le fichier, ou « Supprimer les sous-dossiers et les fichiers » sur le dossier, MC57-R-1, MC58-R-1), sans message dédié ; fichier gardé ouvert par un autre programme (comme Excel) : hypothèse, le remplacement échoue avec un message générique (MC58-R-4, MC60-R-1 ; message réel à relever en recette, étape F12) ; sous POSIX, seul
+   le mode (`0o777`) est copié : bit setgid ou setuid, propriétaire, groupe, attributs étendus et liens physiques de l'ancien fichier sont perdus (MC57-R-2) ; pour un lien physique, l'autre nom garde l'ancien contenu (MC58-R-2).
 7. **Lien symbolique pendant (MC18-VSDX-8)** : refusé dès `prepareExportTarget` (`CONFLICT`, « … est un lien vers un
    emplacement absent : rien n'a été écrit. Choisissez un autre nom. »), même confirmé.
 
@@ -864,3 +866,15 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-04T15:29Z — **LIV-20261004-1530-R reçu** (moment C MC56 : intégré, levée) ; assemblage `c1390ca` (avance rapide). Facultatifs faits : MC56-R-4 (commandes de mesure d'une seule ligne, section « Commandes de mesure du portefeuille » ; forme PowerShell qui retire ses variables), MC56-R-2 (limites voisines écrites, note d'usage point 6) ; MC56-R-1 noté (même section).
 - 2026-10-04T15:39Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2742 passed | 36 skipped (2778) ; e2e 97 passed (5.7m) ; chevauchements statiques : aucun).
 - 2026-10-04T15:39Z — **check-overlaps après poussée** sur la tête distante `256813ef` (fusion de la coordination `e028b0b9`, documentation seule) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T16:14Z — **LIV-20261004-1615-R reçu** (moment C MC57 : intégré, levée) ; assemblage `a020ce1` fusionné. Facultatifs faits : MC57-R-1 (droit de suppression), MC57-R-2 (groupe, liens physiques), MC57-R-3 (renvois depuis la note d'usage, point 3, et l'en-tête d'`export-target.ts`).
+- 2026-10-04T16:25Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2743 passed | 36 skipped (2779) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T16:25Z — **check-overlaps après poussée** sur la tête distante `341847b0` (fusion de la coordination `9b16d770`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T17:38Z — **LIV-20261004-1745-R reçu** (moment C MC58 : intégré, levée) ; assemblage `1dead8e` fusionné. Facultatifs faits (fiche, note d'usage point 6) : MC58-R-1 (nom du droit côté dossier), MC58-R-2 (autre nom d'un lien physique), MC58-R-3 (titre du point 6), MC58-R-4 (fichier ouvert sous Windows : message générique, à relever en recette).
+- 2026-10-04T17:48Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2744 passed | 36 skipped (2780) ; e2e 97 passed (5.5m) ; chevauchements statiques : aucun).
+- 2026-10-04T17:48Z — **check-overlaps après poussée** sur la tête distante `181ea3f6` (fusion de la coordination `4924d118`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T19:11Z — **LIV-20261004-1910-R reçu** (moment C MC60 : intégré, levée) ; assemblage `74d4de5` (avance rapide). Facultatifs faits (note d'usage point 6) : MC60-R-1 (fichier gardé ouvert : hypothèse), MC60-R-2 (garde POSIX sur le bit `0o200`).
+- 2026-10-04T19:22Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.9m) ; chevauchements statiques : aucun).
+- 2026-10-04T19:22Z — **check-overlaps après poussée** sur la tête distante `3d0c985a` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-04T20:05Z — **LIV-20261004-2005-R reçu** (moment C MC61 : intégré, levée) ; assemblage `587bf80` fusionné. Facultatif fait : MC61-R-1 (garde POSIX : bit `0o200` du propriétaire seulement, pas le droit d'écriture du processus ; note d'usage point 6).
+- 2026-10-04T20:14Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2750 passed | 36 skipped (2786) ; e2e 97 passed (5.6m) ; chevauchements statiques : aucun).
+- 2026-10-04T20:15Z — **check-overlaps après poussée** sur la tête distante `71f4bf02` : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).

@@ -248,6 +248,47 @@ describe('RW-K-1 (recette Windows) : sortie d’un poste dont le coffre est lisi
   });
 });
 
+/** Coffre en mémoire dont le secret du nœud peut devenir malformé (valeur qui n'a plus la forme d'un secret lié). */
+class MalformedNodeSecrets extends MemorySecretStore {
+  malformed: string | null = null;
+  override get(key: string): string | null {
+    const v = super.get(key);
+    return this.malformed !== null && key.startsWith('sync/node-') && v !== null ? this.malformed : v;
+  }
+}
+
+describe('MC57-K-2, MC58-K-1 : secret du nœud malformé', () => {
+  // Valeur non JSON, et formes JSON qui ne sont pas celles d'un secret lié (`bindSecret` : `v` 1, `secret` et `origin`
+  // textes) : version inconnue, champ absent ou d'un autre type, JSON qui n'est pas un objet.
+  const FORMS = [
+    'pas un secret lié',
+    JSON.stringify({ v: 2, secret: 'x', origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ secret: 'x', origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ v: 1, origin: 'http://127.0.0.1:1' }),
+    JSON.stringify({ v: 1, secret: 'x' }),
+    JSON.stringify({ v: 1, secret: 'x', origin: 7 }),
+    'null',
+  ];
+  it.each(FORMS)('sortie avec le secret %s : dit « illisible », jamais « lié à une autre adresse » ; le nœud reste au point', async (form) => {
+    const s = await setup();
+    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    const vault = new MalformedNodeSecrets();
+    const b = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b.call('sync.join', { url: s.first.url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    const node = (await b.call('sync.node')).node!;
+    b.dispose();
+    vault.malformed = form;
+    const b2 = env.makeApp({ settingsDir: join(root, 'reglages-B'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'B', secrets: vault });
+    await b2.call('workspace.open', { directory: join(root, 'espaces', 'B') });
+    await b2.call('access.selectAccount', { accountId: s.camille.id });
+    const out = await b2.call('sync.leave', { confirm: true });
+    expect(out.message).toMatch(/nœud de ce poste illisible ici : non détaché au point s’il était inscrit/);
+    expect(out.message).not.toMatch(/autre adresse|absent du coffre|aucun nœud à détacher/);
+    expect(pointNodes().map((n) => n.node)).toContain(node);
+  });
+});
+
 describe('MC30-K-4 : droits de l’écran et refus de l’API pour `sync.movePoint` et `sync.leave`', () => {
   it('lecture seule, droits sur un projet seulement, capacité nommée, administrateur : décision de l’écran et code de l’API', async () => {
     const s = await setup();
