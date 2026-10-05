@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-05T08:23:26.1206476+02:00",
+  "afterFirstPublication": true,
+  "firstPublishedCommit": "733be7a",
+  "rawVerificationUnchanged": true,
+  "usernameMatch": true,
+  "matchedLineCount": 1,
+  "verdict": "BLOQUÉ",
+  "reason": "nom du compte dans le rapport de nuit",
+  "nightInstallerRun": false,
+  "nightTaskStarted": false
+}
