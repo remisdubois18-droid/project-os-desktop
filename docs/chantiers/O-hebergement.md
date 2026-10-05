@@ -473,6 +473,9 @@ Format du protocole `docs/coordination/README.md`.
   `check-overlaps --chantier O` (branche de U comprise) : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement
   trouvé ».
 - 2026-10-05 16:26Z : **LIV-20261005-1630-O reçu** (MC73 : intégré dans `0ab185e`, levée). Fusion de `0ab185e`. MC73-O-1 : « H15:18ZPS » rétabli en « HTTPS » (entrée de 15:18Z : mon script remplaçait le repère d'heure « TT » aussi dans « HTTPS » ; repère changé, aucune autre entrée touchée, recherche faite). MC73-O-2 : commentaire ajouté (libellé « Vérifié » jamais rendu, exigé par le type). MC73-O-3 : information, conforme à U-4 (détail en infobulle jusqu'à l'Aide).
+  Vérifié à 16:40Z (`date -u`) sur `0ab185e` + O (`b5ba605`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 827 réussis, 36 ignorés ; e2e 102 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
