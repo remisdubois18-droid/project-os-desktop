@@ -1832,3 +1832,4 @@ LibreOffice sous Linux »).
 ### 2026-10-05T10:41Z — LIV-20261005-1015-L reçu (lue à 10:41Z)
 
 - **LIV-20261005-1015-L reçu** (transfert CH-48, chantier U, R-50, R-51) : noté — mes fichiers attribués inchangés ; `components/**`, `shell/navigation.tsx` et `styles.css` importés tels quels (exports de U par ajouts seulement) ; toute demande sur les fichiers de U par la coordination ; cahier d'écran de `features/documents/**` attendu au moment B (réalisation par L avec les composants de U) ; textes R5 (`FormatsPage.tsx`) en demande plus tard. Aucune poussée (consigne de la livraison). Disponible.
+- Poussée demandée par le contrôle de fin de session : fusion de l'assemblage `4b34514` ; `npm run verify` (fini à 10:52:21Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : code 0 ; 2 791 tests réussis, 7 ignorés ; e2e 97 réussis. `check-overlaps --chantier L` (10:52:35Z) : 0 bloquant (sortie 2, 10 à examiner).
