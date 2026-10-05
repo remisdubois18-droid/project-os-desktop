@@ -9591,7 +9591,7 @@ Q-16 « retirées ») :
 
 ### 2026-10-05T07:13Z — Compte rendu LIV-20261005-0700-K : recette Windows RW2-K-1 à RW2-K-4 ; mutations 4/4
 
-**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `755e5bf3` fusionné (`8658813`). Code et
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `f76fbd9` fusionné (`8658813`) *(corrigé, revue MC66-K-4 : `755e5bf3` était déjà dans la branche)*. Code et
 essais : `8b257a4`.
 
 **Fait** (choix R-42 de la coordination suivis ; un choix tranché pour RW2-K-4) :
@@ -9601,7 +9601,8 @@ essais : `8b257a4`.
   distingue tous les noms (Linux). Sinon (`expectNarrowRemoval`) : une **sonde de casse** du dossier d'essai doit
   confirmer qu'il est insensible à la casse (une fusion sous Linux fait échouer l'essai) ; chaque entrée réelle est
   jugée par le nom qui l'a créée ; aucun double retrait ; dossiers gardés présents ; un nom fondu dans une entrée doit
-  appartenir à la même catégorie (retiré avec un retiré), sauf le point final que Windows retire à la création. Le
+  appartenir à la même catégorie (retiré avec un retiré), sauf un nom à point final si le système le retire à la création
+  (issue possible, non affirmée : revue MC66-KW-1). Le
   produit n'est pas modifié : `removeStationData` lit les noms réels (`readdirSync`) et compare par
   `NFC → majuscules → minuscules`.
 - **RW2-K-2** (`sync-magasin-espace.test.ts`, `expectMode`) : hors Windows, mode POSIX exact (14 attentes, inchangées) ;
@@ -9618,13 +9619,14 @@ essais : `8b257a4`.
   début de `located`, `stage` et `cleanTemporaries`. Même réponse sur tous les systèmes : `VALIDATION` « … : nom ou
   chemin trop long pour le système. » Raison : une réponse « absent » sous Windows et une erreur ailleurs pour le même
   chemin serait un comportement de produit différent selon le poste ; l'essai MC53-K-4 reste inchangé et strict.
-  **Limite écrite** : sous Windows, un nom non ASCII de 128 à 255 caractères (plus de 255 octets UTF-8), admis par
-  NTFS, est refusé comme espace.
+  ~~Limite écrite : sous Windows, un nom non ASCII de 128 à 255 caractères…~~ *(inexacte, revue MC66-K-2 : le refus
+  commençait dès 86 caractères de 3 octets et 64 emojis ; la règle exacte était « plus de 255 octets UTF-8 et au plus 255
+  unités UTF-16 ». Limite levée par MC66-K-1 : borne selon le système, voir le compte rendu MC66.)*
 
 **Essais qui tournent différemment sous win32** (aucun sauté, aucun affaibli sous POSIX) :
 | Essai | Linux / POSIX | win32 |
 |---|---|---|
-| MC50-C-1, C-2, MC49-C-5 (`sync-historique-poste`) | attente stricte littérale (tous les noms distincts) | attente sur les entrées réelles après sonde de casse : `ENREGISTRÉS` et `enregistrés.` fondus dans `Enregistrés` ; retirés `Enregistrés`, `Enregistrés` ; gardé `ｅｎｒｅｇｉｓｔｒéｓ` |
+| MC50-C-1, C-2, MC49-C-5 (`sync-historique-poste`) | attente stricte littérale (tous les noms distincts) | attente sur les entrées réelles après sonde de casse : `ENREGISTRÉS` fondu dans `Enregistrés` ; `enregistrés.` gardé à part ou fondu selon ce que fait Windows (non affirmé, MC66-KW-1) ; retirés `Enregistrés`, `Enregistrés` ; gardé `ｅｎｒｅｇｉｓｔｒéｓ` |
 | 14 attentes de mode (`sync-magasin-espace`, `expectMode`) | mode exact (`0o600`, `0o400`, …) | `0o444` si lecture seule attendue, sinon `0o666` |
 | MC51-K-6, MC52-K-4 (M5), MC54-L-1 (`trySwap`) | échange réalisé, attentes d'origine | si le système refuse l'échange : copie intacte, rien dehors ; sinon attentes d'origine |
 | MC53-K-4 | inchangé | inchangé (même `VALIDATION`, par la borne du magasin) |
@@ -9634,8 +9636,8 @@ essais : `8b257a4`.
   sous un compte sans privilège (uid 4321, `setpriv`) : **42 réussis, 6 sautés** (sauts existants « root » et
   « win32 », 07:03:28Z) ; `contrat-c5`, `sync-contents`, `sync-point-magasin` : **26 réussis**.
 - Mutations (`mut-rw2.py`, worktree jetable de `8b257a4`, TMPDIR privé, 07:02:50Z → 07:03:18Z) : **4/4 détectées**.
-- **Non observable sous Linux** (dit, non compté) : le retrait de l'appel de `requireComponentLengths` (Linux refuse
-  déjà par `ENAMETOOLONG`, même message) ; l'élargissement de `trySwap` à tout système (l'échange n'échoue pas sous
+- ~~Non observable sous Linux : le retrait de l'appel de `requireComponentLengths`~~ *(inexact, revue MC66-K-3 :
+  observable avec un dossier parent absent avant le composant long ; essai ajouté au compte rendu MC66)* ; l'élargissement de `trySwap` à tout système (l'échange n'échoue pas sous
   Linux). La mutation 4 prouve seulement que la borne est branchée sur les trois entrées.
 - `check-overlaps --chantier K` (07:03:35Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
 - `npm run verify` (07:03:48Z → 07:13:47Z, sur `8b257a4`) : **vert** — vitest 253 fichiers réussis, 1 sauté ; 2750 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté.
@@ -9678,6 +9680,193 @@ MUTS = [
    "  if (process.platform === 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", "  if (process.platform !== 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", [T_MS]),
   ('RW2-K-4 borne des composants portée à 20 octets (garde branchée sur les entrées)', STO,
    "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 255))", "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 20))", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-05T08:22Z — LIV-20261005-0830-K reçu (lu à 08:23Z ; MC66 : `9e9fa8d` intégré, levée sous réserves ; MC66-K-1 borne selon le système, K-2 à K-4 fiche, KW-1, KW-2, KW-6/K-7 ; assemblage `6730ecd` fusionné)
+
+### 2026-10-05T08:36Z — Compte rendu LIV-20261005-0830-K (MC66) : borne des composants selon le système ; mutations 6/6
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `6730ecd` fusionné (avance rapide). Code et
+essais : `cbf87b3`.
+
+**Fait** (choix R-42 de la coordination suivis) :
+- **MC66-K-1** (`src/backend/content-store/store.ts`) : `componentTooLong(composant, plateforme)` exportée, fonction
+  pure : sous `win32`, refus au-delà de **255 unités UTF-16** (`String.length`, règle de NTFS, FAT, exFAT) ; ailleurs,
+  au-delà de **255 octets UTF-8** (inchangé). `requireComponentLengths` l'applique à chaque composant du chemin de
+  l'espace, avant tout accès au disque, au début de `located` (`has`, `pathOf`, `materialize`), `stage` et
+  `cleanTemporaries`. Même `VALIDATION` partout, exactement quand le système refuserait ; message qui nomme la règle et
+  le remède : « … : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères
+  sous Windows, 255 octets ailleurs) ; raccourcissez ce nom. » (`COMPONENT_TOO_LONG_MESSAGE`). Le cas de 300 caractères
+  de la recette reste refusé partout (MC53-K-4 inchangé). Un nom admis par le système fonctionne partout.
+  **Limite écrite** (revue MC66-K-6, sans suite demandée) : un volume monté sous Linux ou macOS qui compte en UTF-16
+  (vfat, exfat, ntfs3, CIFS, HFS+) peut admettre un nom de plus de 255 octets ; le magasin le refuse avec ce message.
+- **MC66-K-3** (`sync-magasin-espace.test.ts`) : deux essais. (1) Règle pure pour `linux`, `darwin` et `win32` :
+  255/256 « a », 127/128 « é », 85/86 « ’ », 64 emojis, 127 emojis + « a » (255 unités), 128 emojis, 256 « é ».
+  (2) Borne épinglée sous Linux : dossier parent absent avant un composant de 300 « x » : `has`, `pathOf`,
+  `cleanTemporaries`, `stage`, `materialize` rendent la `VALIDATION` exacte (code et message par opération) ; sans la
+  borne, `has` rendrait faux et `cleanTemporaries` 0. Limite : 255 « x » admis (`has` faux, 0 nettoyé), 256 refusé ;
+  128 « é » refusé hors Windows, admis (`has` faux) sous Windows. Rien n'est créé.
+- **MC66-K-2, K-3, K-4, KW-1** (fiche) : compte rendu RW2 corrigé en place, passages inexacts barrés et renvoyés à la
+  revue : assemblage réellement fusionné par `8658813` (`f76fbd9`) ; limite écrite inexacte, levée par K-1 ; borne
+  observable sous Linux ; `enregistrés.` non affirmé.
+- **MC66-KW-1** (`sync-historique-poste.test.ts`) : les commentaires n'annoncent plus que Windows retire le point final ;
+  les deux issues restent admises, la prochaine recette dira laquelle a lieu.
+- **MC66-KW-2** : `createEntries` compare l'identité par `statSync(…, { bigint: true })`, `dev` et `ino`.
+- **MC66-KW-6, K-7** : `trySwap(pending, de, vers, ensuite)` : le renommage puis l'étape suivante (lien ou dossier).
+  Seul un refus du **renommage** sous win32 mène à la branche « refusé par le système » ; toute autre erreur est
+  relancée avec l'étape nommée (« Échange du dossier, étape « après le renommage » : … »), après attente de la copie
+  en cours (plus de copie qui continue pendant le nettoyage).
+- **MC66-KW-7** : indentation corrigée.
+- **MC66-K-5** (information) : borne fixée par ce commit ; la coordination peut compléter le commentaire du contrat
+  `FilesPort` (`src/backend/modules/types.ts`, hors de mes fichiers) : `has`, `pathOf`, `stage` et `materialize`
+  rendent `VALIDATION` (`COMPONENT_TOO_LONG_MESSAGE`) pour un composant du chemin de l'espace au-delà de 255 unités
+  UTF-16 sous Windows, 255 octets UTF-8 ailleurs, même si un dossier du chemin est absent.
+
+**Essais qui tournent différemment sous win32** (complément du tableau RW2) :
+| Essai | Linux / POSIX | win32 |
+|---|---|---|
+| MC66-K-1 (règle pure) | identique : les trois plateformes sont passées en paramètre | identique |
+| MC66-K-3 | 128 « é » derrière un dossier absent : `VALIDATION` | 128 « é » : admis, `has` faux |
+| `trySwap` | toute erreur relancée avec l'étape | refus du renommage seul admis ; erreur de l'étape suivante relancée |
+
+**Vérifié** (Linux seulement) :
+- `typecheck` conforme ; `sync-magasin-espace`, `sync-historique-poste`, `contrat-c5`, `sync-contents`,
+  `sync-point-magasin` : **75 réussis, 1 sauté** (root, 08:25:09Z) ; les deux premiers sous le compte sans privilège
+  (uid 4321) : **44 réussis, 6 sautés** (sauts existants « root » et « win32 », 08:25:18Z).
+- Mutations (`mut-mc66.py`, worktree jetable de `cbf87b3`, TMPDIR privé, 08:25:38Z → 08:26:19Z) : **6/6 détectées**
+  (borne éteinte ; `>=` hors Windows ; unités au lieu d'octets hors Windows ; octets au lieu d'unités sous Windows ;
+  `>=` sous Windows ; message générique au lieu de la règle).
+- Non mutable utilement sous Linux (dit, non compté) : la condition « étape = renommage » de `trySwap` (l'échange ne
+  lève pas sous Linux).
+- `check-overlaps --chantier K` (08:26:23Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (08:26:27Z → 08:36:37Z, sur `cbf87b3`) : **vert** — vitest 255 fichiers réussis, 1 sauté ; 2762 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (prochaine recette ; non affirmable d'ici) : MC66-K-1 et K-3 sous win32 (128 « é »
+admis), en plus de la liste RW2 et de MC66-KW-3 à KW-5.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations MC66 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations de la borne des composants selon le système (revue MC66-K-1, MC66-K-3). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc66.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC66-K-1 borne éteinte', STO,
+   "  if (resolve(path).split(/[\\\\/]+/).some((c) => componentTooLong(c))) {", "  if (resolve(path).split(/[\\\\/]+/).some(() => false)) {", [T_MS]),
+  ('MC66-K-1 borne hors Windows à 255 octets inclus (>=)', STO,
+   "Buffer.byteLength(component, 'utf8') > 255;", "Buffer.byteLength(component, 'utf8') >= 255;", [T_MS]),
+  ('MC66-K-1 hors Windows : unités UTF-16 au lieu d’octets', STO,
+   "Buffer.byteLength(component, 'utf8') > 255;", "component.length > 255;", [T_MS]),
+  ('MC66-K-1 sous Windows : octets UTF-8 au lieu d’unités', STO,
+   "platform === 'win32' ? component.length > 255 :", "platform === 'win32' ? Buffer.byteLength(component, 'utf8') > 255 :", [T_MS]),
+  ('MC66-K-1 sous Windows à 255 unités incluses (>=)', STO,
+   "platform === 'win32' ? component.length > 255 :", "platform === 'win32' ? component.length >= 255 :", [T_MS]),
+  ('MC66-K-1 message de la règle remplacé par le message générique', STO,
+   "return new PosError('VALIDATION', `${what} : ${COMPONENT_TOO_LONG_MESSAGE}`);", "return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);", [T_MS]),
 ]
 
 

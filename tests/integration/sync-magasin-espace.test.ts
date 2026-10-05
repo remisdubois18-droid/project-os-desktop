@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import fs, { chmodSync, chownSync, existsSync, lchownSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fsError, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
+import { COMPONENT_TOO_LONG_MESSAGE, componentTooLong, fsError, requireTrustedAncestry, WorkspaceContentStore } from '../../src/backend/content-store/store';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { fileRefSchema } from '../../src/core/contracts/capture';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -44,14 +44,20 @@ function expectMode(path: string, posixMode: number): void {
  * l'essai prouve alors ce qui reste vrai (refus du système, copie intacte, rien d'écrit dehors). Ailleurs, tout refus
  * est une erreur de l'essai : jamais sauté ni affaibli sous POSIX.
  */
-function trySwap(swap: () => void): 'swapped' | 'refused-by-system' {
+async function trySwap(pending: Promise<unknown>, from: string, to: string, after: () => void): Promise<'swapped' | 'refused-by-system'> {
+  // Revues MC66-KW-6, MC66-K-7 : seul un refus du **renommage** par Windows mène à la branche « refusé par le système » ;
+  // l'étape en échec est nommée dans le diagnostic ; la copie en cours est attendue avant de relancer une erreur.
+  let step = 'renommage';
   try {
-    swap();
+    renameSync(from, to);
+    step = 'après le renommage';
+    after();
     return 'swapped';
   } catch (e) {
     const code = (e as { code?: string }).code;
-    if (process.platform === 'win32' && (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES')) return 'refused-by-system';
-    throw e;
+    if (step === 'renommage' && process.platform === 'win32' && (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES')) return 'refused-by-system';
+    await pending.catch(() => {});
+    throw Object.assign(new Error(`Échange du dossier, étape « ${step} » : ${(e as Error).message}`), { code, cause: e });
   }
 }
 
@@ -696,10 +702,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     let outcome: 'swapped' | 'refused-by-system' | null = null;
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
-        outcome = trySwap(() => {
-          renameSync(dir, join(outside, 'magasin'));
-          symlinkSync(join(outside, 'magasin'), dir, 'dir');
-        });
+        outcome = await trySwap(pending, dir, join(outside, 'magasin'), () => symlinkSync(join(outside, 'magasin'), dir, 'dir'));
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));
@@ -948,10 +951,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
         // Le magasin reste un vrai dossier (pas un lien) ; seul son chemin réel change.
-        outcome = trySwap(() => {
-          renameSync(join(ws, 'files'), join(outside, 'files-deplace'));
-          symlinkSync(join(outside, 'files-deplace'), join(ws, 'files'), 'dir');
-        });
+        outcome = await trySwap(pending, join(ws, 'files'), join(outside, 'files-deplace'), () => symlinkSync(join(outside, 'files-deplace'), join(ws, 'files'), 'dir'));
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));
@@ -1208,6 +1208,49 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     }
   });
 
+  it('MC66-K-1 : borne d’un composant selon le système (unités UTF-16 sous Windows, octets UTF-8 ailleurs)', () => {
+    for (const [component, linux, win32] of [
+      ['a'.repeat(255), false, false],
+      ['a'.repeat(256), true, true],
+      ['é'.repeat(127), false, false], // 254 octets
+      ['é'.repeat(128), true, false], // 256 octets, 128 unités
+      ['’'.repeat(85), false, false], // 255 octets
+      ['’'.repeat(86), true, false], // 258 octets
+      ['😀'.repeat(64), true, false], // 256 octets, 128 unités
+      ['😀'.repeat(127) + 'a', true, false], // 255 unités
+      ['😀'.repeat(128), true, true], // 256 unités
+      ['é'.repeat(256), true, true],
+    ] as const) {
+      expect(componentTooLong(component, 'linux'), `linux ${component.length}`).toBe(linux);
+      expect(componentTooLong(component, 'darwin'), `darwin ${component.length}`).toBe(linux);
+      expect(componentTooLong(component, 'win32'), `win32 ${component.length}`).toBe(win32);
+    }
+  });
+
+  // MC66-K-3 : dossier parent absent avant le composant long : sans la borne, le système rendrait « absent » (`has` faux,
+  // `cleanTemporaries` 0), comme Windows à la recette ; avec elle, la même `VALIDATION` partout.
+  it('MC66-K-3 : composant trop long derrière un dossier absent : `VALIDATION` dite pour les cinq opérations ; limite 255/256', async () => {
+    const { src } = setup();
+    const file = join(src, 'a.txt');
+    writeFileSync(file, 'a');
+    const ref = { sha256: sha('a'), size: 1, fileName: 'a.txt' };
+    const refused = (what: string) => ({ code: 'VALIDATION', message: `${what} : ${COMPONENT_TOO_LONG_MESSAGE}` });
+    const s = new WorkspaceContentStore(join(env.root, 'absent', 'x'.repeat(300)));
+    expect(() => s.has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    expect(() => s.pathOf(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    expect(() => s.cleanTemporaries()).toThrow(expect.objectContaining(refused('Nettoyage du magasin des contenus')));
+    await expect(s.stage(file)).rejects.toMatchObject(refused('Dépôt de "a.txt"'));
+    await expect(s.materialize(ref, 'files/a.txt')).rejects.toMatchObject(refused('Écriture du fichier'));
+    // Limite : 255 admis (espace absent : `has` faux, rien à nettoyer) ; 256 refusé ; 128 « é » selon le système.
+    const at = (name: string) => new WorkspaceContentStore(join(env.root, 'absent', name));
+    expect(at('x'.repeat(255)).has(ref)).toBe(false);
+    expect(at('x'.repeat(255)).cleanTemporaries()).toBe(0);
+    expect(() => at('x'.repeat(256)).has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    if (process.platform === 'win32') expect(at('é'.repeat(128)).has(ref)).toBe(false);
+    else expect(() => at('é'.repeat(128)).has(ref)).toThrow(expect.objectContaining(refused('Lecture du magasin des contenus')));
+    expect(existsSync(join(env.root, 'absent'))).toBe(false);
+  });
+
   // MC54-L-1 : les gardes comparent l'identité des dossiers, jamais des chaînes : un `realpathSync.native` qui rend les
   // noms du disque (casse d'un volume insensible à la casse, forme NFD de HFS+, comme sous macOS) ne fait rien refuser.
   it.skipIf(process.platform === 'win32')('MC54-L-1 : noms du disque différents des noms donnés (macOS simulé) : dépôt et écriture admis', async () => {
@@ -1245,10 +1288,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     let outcome: 'swapped' | 'refused-by-system' | null = null;
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
-        outcome = trySwap(() => {
-          renameSync(dir, join(outside, 'magasin-deplace'));
-          mkdirSync(dir, { mode: 0o700 });
-        });
+        outcome = await trySwap(pending, dir, join(outside, 'magasin-deplace'), () => mkdirSync(dir, { mode: 0o700 }));
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));

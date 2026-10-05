@@ -117,6 +117,11 @@ export function displayName(name: string): string {
   return cleaned.length <= 255 && isSafeFileRefName(cleaned) ? cleaned : 'fichier';
 }
 
+const COMPONENT_TOO_LONG = Symbol('composant trop long');
+/** Refus d'un composant trop long du chemin de l'espace (revue MC66-K-1) : la règle et le remède, même texte partout. */
+export const COMPONENT_TOO_LONG_MESSAGE =
+  'un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères sous Windows, 255 octets ailleurs) ; raccourcissez ce nom.';
+
 /** Erreur du système de fichiers rendue au contrat (revue MC48-K-8) : jamais une erreur Node brute. */
 export function fsError(e: unknown, what: string): PosError {
   if (PosError.is(e)) return e;
@@ -128,6 +133,7 @@ export function fsError(e: unknown, what: string): PosError {
   // Revue MC54-L-5 : sous Windows, `EPERM` et `EBUSY` viennent d'ordinaire d'un fichier ouvert par un autre programme.
   if (code === 'EPERM' || code === 'EBUSY') return new PosError('VALIDATION', `${what} : opération refusée par le système (fichier ou dossier peut-être ouvert par un autre programme, ou droits insuffisants).`);
   if (code === 'EROFS') return new PosError('VALIDATION', `${what} : système de fichiers en lecture seule.`);
+  if (code === 'ENAMETOOLONG' && (e as { [COMPONENT_TOO_LONG]?: boolean })[COMPONENT_TOO_LONG]) return new PosError('VALIDATION', `${what} : ${COMPONENT_TOO_LONG_MESSAGE}`);
   if (code === 'ENAMETOOLONG') return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);
   return new PosError('INTERNAL', `${what} : erreur du système de fichiers${code ? ` (${code})` : ''}.`);
 }
@@ -365,15 +371,24 @@ function workspaceOffError(workspace: string): PosError | null {
 }
 
 /**
- * Composants du chemin de l'espace bornés à 255 octets UTF-8 sur **tous** les systèmes (recette Windows RW2-K-4, même
- * règle que les segments de `materialize`) : sous Linux, le système refuse au-delà (`ENAMETOOLONG`) ; sous Windows,
- * NTFS compte 255 unités UTF-16 et un nom plus long n'est pas toujours refusé (une lecture rendait « absent »). Le refus
- * est donc décidé ici, avant tout accès au disque, et rendu par `fsError` comme sous Linux (« nom ou chemin trop long
- * pour le système »). Limite écrite : sous Windows, un nom non ASCII de 128 à 255 caractères, admis par NTFS, est refusé.
+ * Borne d'un composant du chemin de l'espace, celle du système (revue MC66-K-1) : sous Windows, 255 unités UTF-16
+ * (NTFS, FAT, exFAT ; `String.length`) ; ailleurs, 255 octets UTF-8 (ext4, xfs, btrfs, tmpfs). Plateforme en paramètre
+ * pour un essai de la règle de chaque système depuis un seul. Limite écrite (revue MC66-K-6) : un volume monté sous Linux
+ * qui compte en UTF-16 (vfat, exfat, ntfs3, CIFS) peut admettre un nom de plus de 255 octets ; le magasin le refuse.
+ */
+export function componentTooLong(component: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' ? component.length > 255 : Buffer.byteLength(component, 'utf8') > 255;
+}
+
+/**
+ * Composants du chemin de l'espace contrôlés avant tout accès au disque (recette Windows RW2-K-4) : même `VALIDATION`
+ * sur tous les systèmes, exactement quand le système refuserait (revue MC66-K-1), y compris quand un dossier du chemin
+ * est absent (le système rendrait alors « absent », revue MC66-K-3). Message par `fsError`.
  */
 function requireComponentLengths(path: string): void {
-  const parts = resolve(path).split(/[\\/]+/);
-  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 255)) throw Object.assign(new Error('Composant du chemin au-delà de 255 octets.'), { code: 'ENAMETOOLONG' });
+  if (resolve(path).split(/[\\/]+/).some((c) => componentTooLong(c))) {
+    throw Object.assign(new Error('Composant du chemin de l’espace trop long.'), { code: 'ENAMETOOLONG', [COMPONENT_TOO_LONG]: true });
+  }
 }
 
 function removeQuietly(path: string): void {
