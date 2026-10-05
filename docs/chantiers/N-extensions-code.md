@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T16:39Z — LIV-20261005-1630-N reçu (`0ab185e` fusionnée ; MC73 levée sous réserves ; MC73-N-1, U-15)
+- Lu à 16:27Z (notification de 16:26Z). Détail : « Suites de la revue MC73 » en fin de fiche.
+
 ### 2026-10-05T15:32Z — LIV-20261005-1530-N reçu (`75986dd` fusionnée ; MC72 levée sous réserves ; MC72-N-1 à N-3)
 - Lu à 15:16Z (notification de 15:15Z). Détail : « Suites de la revue MC72 » en fin de fiche.
 
@@ -2364,6 +2367,30 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   vérification iront dans Aide › État de vérification après l'Aide de U) ; panneaux toujours affichés.
 - **Vérifié** : `npm run verify` fini à 15:31:31Z, sortie 0 (2784 réussis, 36 ignorés ; 101 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (15:32:15Z) ; `check-overlaps --chantier N` (15:32:20Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
+### Suites de la revue MC73 (LIV-20261005-1630-N) — 2026-10-05
+
+- **U-15** (réponse (a), REP-20261005-1630-U) : dans `extensions-panels-droit.spec.ts`, l'attente du titre « Projets »
+  après « Créer l'espace » est remplacée par l'attente du bouton « Projets » du menu (écran d'arrivée laissé au choix du
+  propriétaire, R-50 Q2) ; l'essai clique déjà sur « Projets » quand il en a besoin.
+- **MC73-N-1** (suite de MC72-N-1) : passage facultatif **avec coffre** dans le même essai : `POS_P_COFFRE=1` lance
+  l'application par `launchAvecCoffre` (`tests/qualite/aides.ts`, chantier Q, lu seulement, comme `team-setup.spec.ts`)
+  et **exige** le panneau servi et affiché au propriétaire en espace d'équipe (`served` de longueur 1, article visible).
+  - **Exécuté ici** : trousseau de test installé dans le conteneur (`gnome-keyring`, `libsecret-tools` ; poste de test
+    seulement, jamais une dépendance du produit) ; méthode de la fiche P : `dbus-run-session`, trousseau jetable
+    déverrouillé, `secret-tool store`, `XDG_CURRENT_DESKTOP=GNOME POS_P_COFFRE=1 node scripts/run-e2e.mjs
+    tests/e2e/extensions-panels-droit.spec.ts`, `HOME`, `XDG_*` (dont `XDG_RUNTIME_DIR` en 700), `TMPDIR`,
+    `npm_config_cache` dans un dossier `/tmp/pk-XXXX` retiré ensuite : **1 réussi**.
+  - **Contre-épreuve** : mutation du rendu de `ExtensionPanels` qui masque toute liste non vide → avec coffre :
+    **échec** (« Expected: 1, Received: 0 ») ; sans coffre : réussi (limite déclarée à MC72, désormais couverte par le
+    passage avec coffre) ; fichier restauré.
+  - `POS_P_COFFRE=1` sans trousseau : échec strict (« Expected length: 1, Received length: 0 »), aucun repli.
+  - Sans `POS_P_COFFRE` : comportement inchangé (affichage égal à ce que rend le service ; 0 sans coffre).
+- **MC73-N-2** (information) : chargement du module de l'interface par chemin variable dans `tests/unit` : gardé (choix
+  réversible) ; à revoir si un dossier d'essais de l'interface est attribué à N.
+- **Vérifié** : `npm run verify` fini à 16:38:51Z, sortie 0 (2827 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (16:39:36Z) ; `check-overlaps --chantier N` (16:39:40Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
