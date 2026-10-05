@@ -47,7 +47,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
 
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
-  await expect(page.locator('tr[data-format="msg"] td[data-operation="preview"]')).toHaveText('couvert F1');
+  await expect(page.locator('.documents-formats-tech tr[data-format="msg"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await app.close();
 });
 
@@ -139,7 +139,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
-  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
   await app.close();
 });
 
