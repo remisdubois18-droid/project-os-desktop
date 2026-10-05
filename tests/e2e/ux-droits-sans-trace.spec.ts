@@ -99,14 +99,33 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await expect(dialog.getByLabel('Titre')).toHaveValue('Choisir le prestataire (modifié)');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  // Retour au compte propriétaire : aucun refus de `portfolio.overview`, `meetings.get` ni `items.update` inscrit.
+  // Écrans du cadre avec des comptes limités (MC73-UB-2) : « Mon travail », « Réunions », « Toutes les rubriques » ;
+  // « Membres et rôles » toujours dans le menu (elle porte « Choisir mon compte »).
+  const navigation = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  for (const account of [bob, carole]) {
+    await api(page, 'access.selectAccount', { accountId: account.id });
+    await navigation.getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+    await expect(page.locator('[data-cockpit="my-work-overdue"]')).toBeVisible();
+    await navigation.getByRole('button', { name: 'Réunions', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Réunions', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Toutes', exact: true }).click();
+    await navigation.getByRole('button', { name: 'Toutes les rubriques', exact: true }).click();
+    await expect(page.getByTestId('all-sections')).toBeVisible();
+    await expect(navigation.getByRole('button', { name: 'Membres et rôles', exact: true })).toBeVisible();
+    await page.waitForTimeout(300);
+  }
+  // Carole ne lit pas les réunions d'Alpha : l'écran le dit, sans prétendre qu'il n'y en a pas (MC73-UB-3).
+  await navigation.getByRole('button', { name: 'Réunions', exact: true }).click();
+  await page.getByRole('button', { name: 'Toutes', exact: true }).click();
+  await expect(page.getByText(/projets? que votre compte ne peut pas lire en entier/)).toBeVisible();
+  // Refus témoin, provoqué exprès : prouve que les refus sont bien inscrits pendant ce parcours.
+  await expect(api(page, 'portfolio.overview', { today: '2026-10-05' })).rejects.toThrow();
+
+  // Retour au compte propriétaire : **aucun** refus inscrit depuis le choix de Bob, sauf le refus témoin.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  const denials = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
-  expect(denials).not.toContain('portfolio.overview');
-  expect(denials).not.toContain('meetings.get');
-  expect(denials).not.toContain('items.update');
-  // Lectures facultatives des écrans de U (historique, propositions, phases) : jamais appelées sans le droit.
-  for (const method of ['history.list', 'proposals.list', 'phases.overview']) expect(denials).not.toContain(method);
+  const denials = [...new Set(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId))];
+  expect(denials).toEqual(['portfolio.overview']);
   await app.close();
 });

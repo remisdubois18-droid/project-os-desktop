@@ -83,11 +83,15 @@ function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home:
   );
 }
 
+const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|access_.*|workspace|method)$/;
+
 export function MyWorkPage() {
   const { navigate } = useNavigation();
   const prefs = usePrefs();
   const toast = useToast();
-  const data = useQuery(loadMyWork, [], (n) => n.some((x) => x.entityKind !== 'ui_template'));
+  // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
+  // (MC73-UB-7) ; jamais pour une préférence d'interface.
+  const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   const home = prefs?.home;
@@ -125,7 +129,11 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="Réunions de la semaine" count={rows.length} testId="my-work-meetings">
           {rows.length === 0 ? (
-            <p className="muted small">Aucune réunion dans les sept prochains jours.</p>
+            <p className="muted small">
+              {w?.projects.some((p) => p.skipped.includes('meetings.list') || p.failed.includes('meetings.list'))
+                ? 'Aucune réunion dans les sept prochains jours, dans les projets que votre compte peut lire.'
+                : 'Aucune réunion dans les sept prochains jours.'}
+            </p>
           ) : (
             <ul className="cockpit-list">
               {rows.map(({ p, m }) => (
@@ -196,6 +204,7 @@ export function MyWorkPage() {
   };
 
   const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
+  const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
 
   return (
     <div className="page my-work">
@@ -259,7 +268,12 @@ export function MyWorkPage() {
       )}
       {skipped > 0 && (
         <p className="muted small" role="status">
-          {plural(skipped, 'projet est lu en partie', 'projets sont lus en partie')} : votre compte n’a pas le droit de lire tout son contenu.
+          {plural(skipped, 'projet est lu en partie : votre compte n’a pas le droit de lire tout son contenu.', 'projets sont lus en partie : votre compte n’a pas le droit de lire tout leur contenu.')}
+        </p>
+      )}
+      {failed > 0 && (
+        <p className="muted small" role="status">
+          {plural(failed, 'projet n’a pas pu être lu en entier (erreur).', 'projets n’ont pas pu être lus en entier (erreur).')}
         </p>
       )}
       <ModulePanels placement="workspace" projectId={null} openItem={openItem} />

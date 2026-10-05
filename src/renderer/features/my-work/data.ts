@@ -1,14 +1,20 @@
 /**
  * Données de « Mon travail » (chantier U, lot U3 ; R-50 Q2 ; REP-20261005-1230-U, U-10 (c)) : API existantes par
  * projet actif lisible (`projects.get` pour la méthode, `items.list`, `meetings.list`, `proposals.list`), retards et
- * décisions calculés par le noyau (`computeCockpit`), jamais recalculés à l'écran. Droits lus une fois par projet sans
- * trace (`access.myPermissions`) : une méthode refusée n'est pas appelée, rien n'est inscrit au Journal.
+ * décisions calculés par le noyau (`computeCockpit`), jamais recalculés à l'écran. Droits lus sans trace
+ * (`access.myPermissions`) : une fois pour l'espace, puis par projet seulement si une lecture n'est pas accordée pour
+ * l'espace entier (`projectRightsReader`, MC73-UB-7) ; une méthode refusée n'est pas appelée, rien n'est inscrit au
+ * Journal.
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
+import { projectRightsReader } from '../../components/permissions';
+
+/** Lectures faites par projet. */
+const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
 
 export interface ProjectWork {
   project: ProjectSummary;
@@ -18,6 +24,8 @@ export interface ProjectWork {
   proposals: Proposal[];
   /** Méthodes non lues faute de droit (aucun appel fait). */
   skipped: string[];
+  /** Méthodes dont l'appel a échoué (erreur, pas un refus de droit). */
+  failed: string[];
 }
 
 export interface MyWork {
@@ -28,22 +36,16 @@ export interface MyWork {
   activeCount: number;
 }
 
-async function rightsFor(team: boolean, projectId: string): Promise<(method: string) => boolean> {
-  if (!team) return () => true;
-  const mine = await call('access.myPermissions', { projectId });
-  const ok = new Set(mine.capabilities.filter((c) => c.decision === 'always' || c.decision === 'granted').map((c) => c.method));
-  return (method) => ok.has(method);
-}
-
 export async function loadMyWork(): Promise<MyWork> {
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
-  const status = await call('access.status');
+  const rightsFor = await projectRightsReader(READS);
   const projects = await call('projects.list', { status: ['active'] });
   const rows = await Promise.all(
     projects.map(async (project): Promise<ProjectWork> => {
-      const can = await rightsFor(status.team, project.id);
+      const can = await rightsFor(project.id);
       const skipped: string[] = [];
+      const failed: string[] = [];
       const ifCan = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {
         if (!can(method)) {
           skipped.push(method);
@@ -52,7 +54,7 @@ export async function loadMyWork(): Promise<MyWork> {
         try {
           return await fn();
         } catch {
-          skipped.push(method);
+          failed.push(method);
           return empty;
         }
       };
@@ -68,6 +70,7 @@ export async function loadMyWork(): Promise<MyWork> {
         meetings: meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled'),
         proposals,
         skipped,
+        failed,
       };
     }),
   );

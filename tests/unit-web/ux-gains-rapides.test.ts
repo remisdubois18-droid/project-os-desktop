@@ -4,6 +4,7 @@
  * - R1 : retard repris de la règle du noyau (`computeCockpit`), jamais recalculé ;
  * - R9 : erreurs conservées, au plus trois notifications passagères ;
  * - R8 : menu rendu fermé, bouton annoncé comme menu ;
+ * - aide d'un champ reliée au champ (MC73-P-2) ; encart de module sans libellé : jamais sa clé (MC73-UB-8) ;
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,6 +13,8 @@ import type { Item } from '../../src/core/contracts/entities';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { MenuButton } from '../../src/renderer/components/Menu';
+import { FormField } from '../../src/renderer/components/ui';
+import { moduleCardLabel } from '../../src/renderer/features/projects/CockpitView';
 import { OverdueTag, overdueIds } from '../../src/renderer/components/overdue';
 import { plural } from '../../src/renderer/components/text';
 import { addToast, MAX_SHOWN_ERRORS, MAX_TRANSIENT_TOASTS, ToastList, type Toast } from '../../src/renderer/components/toast';
@@ -121,5 +124,29 @@ describe('menu déroulant (R8)', () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Autre…');
     expect(html).not.toContain('role="menu"');
+  });
+});
+
+describe('champ de formulaire et libellés', () => {
+  it('relie l’aide, puis l’erreur, au champ ; garde la description de l’appelant', () => {
+    const field = (props: { hint?: string; error?: string; describedBy?: string }) =>
+      renderToStaticMarkup(
+        createElement(FormField, {
+          label: 'Adresse',
+          htmlFor: 'adresse',
+          hint: props.hint,
+          error: props.error,
+          children: createElement('input', { id: 'adresse', 'aria-describedby': props.describedBy }),
+        }),
+      );
+    expect(field({ hint: 'Exemple : point.example' })).toMatch(/<input id="adresse" aria-describedby="adresse-hint"\/>[\s\S]*id="adresse-hint"/);
+    expect(field({ hint: 'Aide', error: 'Adresse invalide.' })).toContain('aria-describedby="adresse-error"');
+    expect(field({ hint: 'Aide', describedBy: 'autre' })).toContain('aria-describedby="autre adresse-hint"');
+    expect(field({})).not.toContain('aria-describedby');
+  });
+
+  it('encart de module sans libellé connu : libellé neutre, jamais la clé', () => {
+    expect(moduleCardLabel('risks')).toBe('Risques principaux');
+    expect(moduleCardLabel('module-inconnu')).toBe('Encart d’un module');
   });
 });
