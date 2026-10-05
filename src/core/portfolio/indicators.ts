@@ -86,8 +86,7 @@ function progressIndicator(cockpit: ReturnType<typeof computeCockpit>, def: Meth
 function risksIndicator(def: MethodDefinition, items: Item[]): Indicator<PortfolioRisks> {
   const state = resolveRisksConfig(def);
   if (!state.config) {
-    // Texte gardé tant que le test de la coordination `tests/integration/portfolio.test.ts` le vérifie (demande R-12).
-    return na(state.issues.length ? 'La configuration des risques de la méthode est invalide.' : 'La méthode du projet ne configure pas le module Risques.');
+    return na(state.issues.length ? 'La configuration des risques de la méthode est invalide.' : 'Sans objet : la méthode n’a pas de registre des risques.');
   }
   const levels = [...state.config.levels].sort((a, b) => a.min - b.min);
   const rank = (key: string) => levels.findIndex((l) => l.key === key);
@@ -122,7 +121,7 @@ function risksIndicator(def: MethodDefinition, items: Item[]): Indicator<Portfol
 function budgetIndicator(def: MethodDefinition, items: Item[], project: Project): Indicator<PortfolioBudget> {
   const state = resolveFinanceConfig(def);
   if (!state.config?.budget) {
-    return na(state.issues.length ? 'La configuration du budget de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
+    return na(state.issues.length ? 'La configuration du budget ou de la charge de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
   }
   const b = computeBudget(def, state, items, project.fields);
   const has = (k: 'planned' | 'committed' | 'actual') => b.measures.find((m) => m.key === k)?.available ?? false;
@@ -183,7 +182,6 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   };
 }
 
-
 /** Synthèses du portefeuille, chacune avec sa règle et les projets qui y contribuent. */
 export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const totals: PortfolioTotal[] = [];
@@ -191,10 +189,8 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     rows.filter((r) => r[k].applicable) as (PortfolioProjectRow & { [P in K]: { applicable: true; value: Extract<PortfolioProjectRow[K], { applicable: true }>['value'] } })[];
   const notApplicable = (k: 'overdue' | 'blocked' | 'pendingDecisions' | 'risks' | 'budget' | 'progress') => rows.length - applicable(k).length;
   // Projets exclus d'une synthèse (indicateur sans objet pour leur méthode) : champ séparé `exclusion`, affiché hors du
-  // repli de la règle (U-6, MC69-U-5). La même phrase reste en fin de règle tant que le test de la coordination
-  // `tests/unit/portfolio.test.ts` la vérifie là (demande R-12 ; choix réversible, à revoir).
+  // repli de la règle (U-6, MC69-U-5), et plus dans la règle (R-12, réponse REP-20261005-1500-R).
   const exclusionText = (n: number) => (n ? `${plural(n, 'projet est exclu', 'projets sont exclus')} (indicateur non applicable à sa méthode).` : '');
-  const naText = (n: number) => (n ? ` ${exclusionText(n)}` : '');
   const exclusion = (n: number): { exclusion?: string } => (n ? { exclusion: exclusionText(n) } : {});
 
   totals.push({ key: 'projects', label: 'Projets', value: String(rows.length), rule: 'Projets retenus par le filtre.', projectIds: rows.map((r) => r.projectId) });
@@ -206,7 +202,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'progress',
     label: 'Avancement global',
     value: counted ? `${Math.round((done / counted) * 100)} %` : '—',
-    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}, hors risques et lignes budgétaires) ; même règle que le tableau de bord de chaque projet.${naText(notApplicable('progress'))}`,
+    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}, hors risques et lignes budgétaires) ; même règle que le tableau de bord de chaque projet.`,
     ...exclusion(notApplicable('progress')),
     projectIds: prog.filter((r) => r.progress.value.counted > 0).map((r) => r.projectId),
   });
@@ -222,7 +218,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
       key,
       label,
       value: String(n),
-      rule: `${what}, tous projets ; même règle que le tableau de bord de chaque projet.${naText(notApplicable(key))}`,
+      rule: `${what}, tous projets ; même règle que le tableau de bord de chaque projet.`,
       ...exclusion(notApplicable(key)),
       projectIds: list.filter((r) => r[key].value.length > 0).map((r) => r.projectId),
     });
@@ -235,7 +231,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'risks',
     label: 'Risques ouverts',
     value: String(openRisks),
-    rule: `Risques ouverts (à traiter ou en traitement), tous projets dont la méthode a un registre des risques.${naText(notApplicable('risks'))}`,
+    rule: `Risques ouverts (à traiter ou en traitement), tous projets dont la méthode a un registre des risques.`,
     ...exclusion(notApplicable('risks')),
     projectIds: risk.filter((r) => r.risks.value.open > 0).map((r) => r.projectId),
   });
@@ -263,7 +259,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
       key: `budget:${currency}`,
       label: byCurrency.size > 1 ? `Budget (${currency})` : 'Budget',
       value: `prévu ${formatAmount(t.planned)} ${currency} · engagé ${formatAmount(t.committed)} ${currency} · réalisé ${formatAmount(t.actual)} ${currency}`,
-      rule: `Totaux du budget (lignes non annulées) des ${plural(t.ids.length, 'projet', 'projets')} en ${currency} ; des devises différentes ne sont jamais additionnées.${naText(notApplicable('budget'))}`,
+      rule: `Somme des budgets (lignes non annulées) des ${plural(t.ids.length, 'projet', 'projets')} en ${currency} ; des devises différentes ne sont jamais additionnées.`,
       ...exclusion(notApplicable('budget')),
       projectIds: t.ids,
     });
