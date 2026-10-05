@@ -648,3 +648,13 @@
   états identiques à STATUS.md ; 31 citations retrouvées ; 16 extraits du produit retrouvés ; référence 4b34514 ») ;
   `check-overlaps --chantier S` (10:54Z) : 0 bloquant, « vérification incomplète ». **Reste** : captures après les lots
   de U ; citations d'enregistrement après les suites de M.
+- 2026-10-05T12:40Z (heure du commit) : **LIV-20261005-1230-S**, reçu à 12:27Z — accusé : `f7ffa9f` levé et intégré dans `a5b43a0`
+  (revue MC69). Assemblage `a5b43a0` fusionné ; aucun état UC changé. MC69-S-1 fait : `README.md` et chapitre 1 citent la
+  seconde recette Windows par un agent (2026-10-05, `755e5bf3` : « parcours Electron 97 réussis, 1 ignoré (sources,
+  paquet et application installée), installation silencieuse réussie » ; Word, Excel, micro réel et dialogues natifs
+  restent au propriétaire). MC69-S-2 noté : rien de changé pour « Objectif » (lot U1 non intégré) avant la liste de la
+  coordination. Référence des états passée à `a5b43a0`. **Vérifié (12:39Z)** : `npm run verify` de 12:28Z à 12:39Z,
+  code 0 (2762 tests, 36 ignorés ; 97 e2e ; redirections comme avant) ; `verifier-guide.mjs` (sortie : « 42 états
+  identiques à STATUS.md ; 31 citations retrouvées ; 16 extraits du produit retrouvés ; référence a5b43a0 ») ;
+  `check-overlaps --chantier S` (12:39Z) : 0 bloquant, « vérification incomplète ». **Reste** : captures et textes après
+  les lots de U ; citations d'enregistrement après les suites de M.
