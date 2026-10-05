@@ -691,3 +691,12 @@
   identiques à STATUS.md ; 40 citations retrouvées ; 25 extraits du produit retrouvés ; référence 0a52027 ») ;
   `check-overlaps --chantier S` (15:28Z) : 0 bloquant, « vérification incomplète ». **Reste** : lots suivants de U ;
   citations d'enregistrement après les suites de M.
+- 2026-10-05T16:37Z (heure du commit) : **LIV-20261005-1630-S**, reçu à 16:26Z — accusé : MC72-S-1 à S-5 levés ;
+  assemblage `0ab185e` fusionné (avance rapide). MC73-S-1 et S-2 notés (79 images confirmé). Lot U3 noté pour le
+  prochain lot : le modèle par défaut reste « Complet », et aucune phrase actuelle du guide ne devient fausse sur le menu
+  latéral (relu dans `docs/ergonomie/2026-10-05-u3/README.md`). Pas de texte ni de capture changés. `etats.md`, affiché
+  par l'Aide (U-14), reste à S. **Vérifié** : `npm run verify` de 16:26Z à 16:37Z, code 0 (2827 tests, 36 ignorés ;
+  102 e2e, 1 ignoré ; redirections comme avant) ; `verifier-guide.mjs` inchangé (référence 0a52027) ;
+  `check-overlaps --chantier S` (16:37Z) : 0 bloquant, « vérification incomplète ». **Reste** : décrire U3 (« Mon
+  travail », « Toutes les rubriques », « Personnaliser le menu », « Réunions », tableau de bord personnalisable, Aide ;
+  arrivée provisoire sur « Projets » ; préférences non synchronisées ; Windows non vérifié) ; citations d'enregistrement.
