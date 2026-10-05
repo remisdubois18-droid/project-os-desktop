@@ -9060,3 +9060,5 @@ seule, aucun code).
 **Fichiers** : cette fiche seulement (entrée ajoutée au journal, et renvoi dans « ADR proposées »).
 
 **Contrôle des chevauchements** (MC63-K-14) : `node scripts/controle/check-overlaps.mjs --chantier K` (01:06:04Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-05T02:13Z — LIV-20261005-0215-K reçu (lu à 02:13Z ; MC64 : ADR-K11 version 2 recevable sous réserves, intégrée comme proposition dans `7bd9b46` ; à corriger avant présentation : MC64-K-2 à K-5, K-7 ; à écrire : K-1, K-6, K-8, K-9 ; texte consolidé (version 3), documentation seule ; assemblage fusionné)
