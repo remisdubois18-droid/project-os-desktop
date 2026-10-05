@@ -18,6 +18,8 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
   const id = useId();
   const toast = useToast();
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
+  /** Mode compact à l'accueil (demande U-5, constat 17 de l'audit d'ergonomie) : un bouton déplie le formulaire. */
+  const [open, setOpen] = useState(where !== 'welcome');
   const [url, setUrl] = useState('');
   const [profile, setProfile] = useState<SyncHostingProfile>('serveur-local');
   const [token, setToken] = useState('');
@@ -59,6 +61,20 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
       setBusy(false);
     }
   };
+
+  if (!open) {
+    return (
+      <section className="card team-join" aria-label="Rejoindre une équipe">
+        <h2>Rejoindre une équipe depuis ce poste</h2>
+        <p className="small">Vous avez reçu une adresse et un jeton ? Rejoignez l’espace de votre équipe sur ce poste.</p>
+        <div>
+          <Button aria-expanded={false} onClick={() => setOpen(true)}>
+            Rejoindre une équipe…
+          </Button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="card team-join" aria-label="Rejoindre une équipe">
