@@ -415,7 +415,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
               {cmp.changed.map((x) => <li key={`c${x}`}>Modifié : {x}</li>)}
             </ul>
           )}
-          <p className="muted small">Les deux versions restent dans la bibliothèque ; rien n’est appliqué aux méthodes sans votre choix dans le Studio.</p>
+          <p className="muted small">Les deux versions restent dans la bibliothèque ; rien n’est appliqué aux méthodes sans votre choix dans Méthodes.</p>
         </>
       )}
     </section>
@@ -434,7 +434,7 @@ export function LibraryPage() {
       <header className="page-header">
         <div>
           <h1>Packs d’éléments</h1>
-          <p className="muted">Workflows et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis le Studio.</p>
+          <p className="muted">Workflows et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis Méthodes.</p>
         </div>
         <div className="create-group">
           <Button onClick={() => setDialog('import')}>Importer un pack…</Button>
