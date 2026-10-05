@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
+| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
@@ -13,6 +13,7 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
 | Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
 | Retrouver les éléments validés dans le projet — UC-35 | Vérifié sous Linux |
+| Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 
 Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA et sans réseau**.
 
@@ -92,7 +93,8 @@ Une nouvelle réunion rappelle la **réunion précédente** et suggère ses suit
 ![Réunion suivante](images/c06-reunion-suivante.webp)
 
 Une fois le compte rendu publié, l’écran de la réunion propose **Marquer la réunion comme tenue** ; si la méthode
-exige un commentaire ou propose plusieurs états terminés, il renvoie à **Fiche et statut**. Le bouton **Fiche et
+exige un commentaire, refuse le passage (les raisons sont alors affichées) ou propose plusieurs états terminés, il
+propose à la place **Changer le statut dans « Fiche et statut »**. Le bouton **Fiche et
 statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé) ou **Annulée** (lecture seule).
 
 ![Réunion annulée en lecture seule](images/c08-reunion-annulee.webp)
