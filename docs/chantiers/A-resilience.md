@@ -179,8 +179,10 @@ sur l'assemblage de référence à faire). Non vérifié sous Windows.
   (inventaire chemin/taille/SHA-256 ; contenu dans la sauvegarde) ; clé `documentation` décrivant chaque partie ;
   événement `data.exported`.
 - **Journal CSV** : séparateur `;`, BOM UTF-8, colonnes `N°, Date (UTC), Auteur, Projet, Genre, Type d'objet,
-  Élément, Action, Changements, Données, Identifiant de l'élément` ; cellules commençant par `= + - @` préfixées
-  d'une apostrophe (anti-injection de formules).
+  Élément, Action, Changements, Données, Identifiant de l'élément, Code de l'action` ; cellules commençant par
+  `= + - @` préfixées d'une apostrophe (anti-injection de formules). Depuis le 2026-10-05 (EC-59, coordination) :
+  `Action` porte le libellé de l'écran du journal (`core/journal/action-labels.ts`), le code interne passe dans la
+  dernière colonne.
 - **Intégrité du journal** : présence des déclencheurs `events_no_update` / `events_no_delete` et continuité des
   numéros (`sqlite_sequence`). C'est un **contrôle**, pas une preuve cryptographique : une personne qui modifie la
   base hors de l'application peut supprimer les protections (détecté tant que la numérotation trahit la suppression).
