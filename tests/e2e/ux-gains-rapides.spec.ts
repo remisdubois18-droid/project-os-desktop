@@ -80,6 +80,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   const label = page.locator('.timeline-row[data-item-ref="A-1"] .timeline-label-col');
   await expectInside(label.locator('[data-overdue="true"]'), label);
   await expectInside(label.locator('.ref'), label);
+  // Le bouton (référence et titre) tient dans la colonne : l'ellipse coupe le titre, jamais le bouton entier (MC72-U-1).
+  await expectInside(label.locator('.link-button'), label);
   await page.getByRole('tab', { name: 'Calendrier' }).click();
   if (addDays(today, -3).slice(0, 7) !== today.slice(0, 7)) await page.getByRole('button', { name: 'Mois précédent' }).click();
   // Calendrier : la marque est dans la case du jour, pas seulement dans l'étiquette (MC71-UA-2).

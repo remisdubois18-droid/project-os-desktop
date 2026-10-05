@@ -1,0 +1,219 @@
+/**
+ * « Personnaliser le menu » (chantier U, lot U3 ; R-50 Q3, R-51) : partir d'un modèle (« Essentiel », « Complet », modèle
+ * d'équipe proposé), ranger les rubriques par groupes, les retirer du menu (elles restent dans « Toutes les rubriques »),
+ * choisir l'écran d'arrivée ; revenir au modèle ; publier sa disposition comme modèle d'équipe (droit d'administration).
+ * « Toutes les rubriques », « Aide », le compte et « Changer d'espace » ne se personnalisent pas (jamais masqués).
+ */
+import { useEffect, useState } from 'react';
+import type { UiTemplate } from '../../../core/contracts/api/ui';
+import type { MenuLayout } from '../../../core/ui/layout';
+import type { AvailableEntry } from '../../../core/ui/resolve';
+import { FIXED_BOTTOM, OTHER_GROUP } from '../../../core/ui/templates';
+import { call } from '../../api/client';
+import { callIfAllowed } from '../../components/permissions';
+import { useToast } from '../../components/toast';
+import { Button, FormField, Modal } from '../../components/ui';
+import { canPublishTeamTemplate, type Preferences } from './usePreferences';
+
+interface Draft {
+  groups: { key: string; label: string; entries: string[] }[];
+  hidden: Set<string>;
+  landing: string;
+}
+
+function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
+  const fixed = new Set<string>(FIXED_BOTTOM);
+  const keys = new Set(available.map((e) => e.key));
+  const groups = layout.groups.map((g) => ({ ...g, entries: g.entries.filter((k) => keys.has(k) && !fixed.has(k)) }));
+  const placed = new Set(groups.flatMap((g) => g.entries));
+  const others = available.filter((e) => !placed.has(e.key) && !fixed.has(e.key)).map((e) => e.key);
+  if (others.length) {
+    const g = groups.find((x) => x.key === OTHER_GROUP.key);
+    if (g) g.entries.push(...others);
+    else groups.push({ ...OTHER_GROUP, entries: others });
+  }
+  return { groups, hidden: new Set(layout.hidden), landing: layout.landing };
+}
+
+export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferences; available: AvailableEntry[]; onClose: () => void }) {
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft>(() => toDraft(prefs.menu, available));
+  const [templates, setTemplates] = useState<UiTemplate[]>([]);
+  const [canPublish, setCanPublish] = useState(false);
+  const [teamName, setTeamName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const label = (key: string) => available.find((e) => e.key === key)?.label ?? key;
+
+  useEffect(() => {
+    void callIfAllowed('ui.listTemplates', undefined).then((r) => setTemplates(r?.templates ?? []), () => setTemplates([]));
+    void canPublishTeamTemplate().then(setCanPublish, () => setCanPublish(false));
+  }, []);
+
+  const layoutOf = (d: Draft): MenuLayout => ({
+    ...prefs.menu,
+    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key),
+    hidden: [...d.hidden],
+    landing: d.landing,
+    known: available.map((e) => e.key),
+  });
+
+  const run = async (fn: () => Promise<void>, done: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast.success(done);
+      onClose();
+    } catch (e) {
+      toast.error('Impossible de modifier votre menu', [String((e as Error).message)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const moveEntry = (gi: number, ei: number, delta: number) => {
+    const groups = draft.groups.map((g) => ({ ...g, entries: [...g.entries] }));
+    const entries = groups[gi]!.entries;
+    const [k] = entries.splice(ei, 1);
+    entries.splice(ei + delta, 0, k!);
+    setDraft({ ...draft, groups });
+  };
+  const moveToGroup = (key: string, toKey: string) => {
+    const groups = draft.groups.map((g) => ({ ...g, entries: g.entries.filter((k) => k !== key) }));
+    groups.find((g) => g.key === toKey)?.entries.push(key);
+    setDraft({ ...draft, groups });
+  };
+  const toggleHidden = (key: string, hide: boolean) => {
+    const hidden = new Set(draft.hidden);
+    if (hide) hidden.add(key);
+    else hidden.delete(key);
+    setDraft({ ...draft, hidden });
+  };
+  const addGroup = () => {
+    let n = 1;
+    while (draft.groups.some((g) => g.key === `groupe-${n}`)) n++;
+    setDraft({ ...draft, groups: [...draft.groups, { key: `groupe-${n}`, label: `Nouveau groupe ${n}`, entries: [] }] });
+  };
+
+  const disabled = busy || !prefs.canSave;
+  return (
+    <Modal
+      title="Personnaliser le menu"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button className="footer-left" disabled={disabled} onClick={() => void run(() => prefs.reset('menu'), 'Menu revenu au modèle')}>
+            Revenir au modèle
+          </Button>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={disabled} onClick={() => void run(() => prefs.save('menu', layoutOf(draft)), 'Menu enregistré')}>
+            Enregistrer le menu
+          </Button>
+        </>
+      }
+    >
+      {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
+      {prefs.savedOn === 'station' && (
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
+      )}
+      <section aria-labelledby="menu-templates-h">
+        <h3 id="menu-templates-h">Partir d’un modèle</h3>
+        <p className="muted small">Un modèle remplace votre menu et votre page « Mon travail ». Vous pouvez ensuite tout modifier.</p>
+        <div className="menu-templates">
+          {(templates.length ? templates : [{ ref: 'essentiel', name: 'Essentiel' }, { ref: 'complet', name: 'Complet' }]).map((t) => (
+            <Button key={t.ref} disabled={disabled} onClick={() => void run(() => prefs.adopt(t.ref), `Modèle « ${t.name} » appliqué`)}>
+              {t.name}
+              {'kind' in t && t.kind === 'team' ? ' (modèle d’équipe)' : ''}
+            </Button>
+          ))}
+          {prefs.localAvailable && (
+            <Button disabled={disabled} onClick={() => void run(() => prefs.adopt('local'), 'Disposition reprise')}>
+              Reprendre la disposition de l’espace individuel
+            </Button>
+          )}
+        </div>
+      </section>
+      <section aria-labelledby="menu-groups-h">
+        <h3 id="menu-groups-h">Groupes et rubriques</h3>
+        {draft.groups.map((g, gi) => (
+          <fieldset key={g.key} className="menu-group-edit" data-group={g.key}>
+            <legend className="sr-only">Groupe {g.label}</legend>
+            <FormField label="Nom du groupe" htmlFor={`menu-group-${g.key}-label`}>
+              <input
+                id={`menu-group-${g.key}-label`}
+                value={g.label}
+                maxLength={80}
+                onChange={(e) => setDraft({ ...draft, groups: draft.groups.map((x) => (x.key === g.key ? { ...x, label: e.target.value } : x)) })}
+              />
+            </FormField>
+            {g.entries.length === 0 && <p className="muted small">Aucune rubrique dans ce groupe.</p>}
+            <ul className="plain-list">
+              {g.entries.map((k, ei) => (
+                <li key={k} className="menu-entry-edit" data-entry={k}>
+                  <span className="menu-entry-label">{label(k)}</span>
+                  <label className="checkbox small">
+                    <input type="checkbox" checked={draft.hidden.has(k)} onChange={(e) => toggleHidden(k, e.target.checked)} />
+                    Retirer du menu
+                  </label>
+                  <label className="sr-only" htmlFor={`menu-move-${k}`}>
+                    Groupe de « {label(k)} »
+                  </label>
+                  <select id={`menu-move-${k}`} value={g.key} onChange={(e) => moveToGroup(k, e.target.value)}>
+                    {draft.groups.map((x) => (
+                      <option key={x.key} value={x.key}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="sm" variant="ghost" disabled={ei === 0} onClick={() => moveEntry(gi, ei, -1)} aria-label={`Monter « ${label(k)} »`}>
+                    ↑
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={ei === g.entries.length - 1} onClick={() => moveEntry(gi, ei, 1)} aria-label={`Descendre « ${label(k)} »`}>
+                    ↓
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        ))}
+        <Button size="sm" onClick={addGroup}>
+          Ajouter un groupe
+        </Button>
+      </section>
+      <section aria-labelledby="menu-landing-h">
+        <h3 id="menu-landing-h">Écran d’arrivée</h3>
+        <label className="sr-only" htmlFor="menu-landing">
+          Écran d’arrivée
+        </label>
+        <select id="menu-landing" value={draft.landing} onChange={(e) => setDraft({ ...draft, landing: e.target.value })}>
+          {available
+            .filter((e) => !(FIXED_BOTTOM as readonly string[]).includes(e.key))
+            .map((e) => (
+              <option key={e.key} value={e.key}>
+                {e.label}
+              </option>
+            ))}
+        </select>
+      </section>
+      {canPublish && (
+        <section aria-labelledby="menu-team-h">
+          <h3 id="menu-team-h">Proposer ce menu à l’équipe</h3>
+          <p className="muted small">Le modèle d’équipe est proposé à chacun, jamais imposé : chacun l’adopte puis le modifie.</p>
+          <FormField label="Nom du modèle d’équipe" htmlFor="menu-team-name">
+            <input id="menu-team-name" value={teamName} maxLength={80} onChange={(e) => setTeamName(e.target.value)} />
+          </FormField>
+          <Button
+            disabled={busy || !teamName.trim()}
+            onClick={() =>
+              void run(async () => {
+                await call('ui.publishTeamTemplate', { name: teamName.trim(), data: { menu: layoutOf(draft), home: prefs.home } });
+              }, 'Modèle d’équipe publié')
+            }
+          >
+            Publier le modèle d’équipe
+          </Button>
+        </section>
+      )}
+    </Modal>
+  );
+}

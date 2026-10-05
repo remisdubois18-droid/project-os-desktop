@@ -1,5 +1,10 @@
-/** Cadre de l'espace ouvert : menu latéral (projets, sections des modules) et contenu. */
-import { useMemo, useState, type FormEvent } from 'react';
+/**
+ * Cadre de l'espace ouvert : menu latéral et contenu. Menu rangé par groupes selon la disposition du compte courant
+ * (chantier U, lot U3 ; ADR-U1 v3) : modèle fourni « Complet » par défaut, personnalisable ; rubrique inconnue des
+ * modèles dans « Autres rubriques » ; rubrique refusée masquée par défaut, toujours dans « Toutes les rubriques » ;
+ * « Toutes les rubriques » et « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
+ */
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -9,17 +14,57 @@ import { useToast } from '../components/toast';
 import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
-import { NavigationContext, type Route } from './navigation';
+import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
+import { MyWorkPage } from '../features/my-work/MyWorkPage';
+import { HelpPage } from '../features/help/HelpPage';
+import { resolveMenu } from '../../core/ui/resolve';
+import { SHELL_KEYS } from '../../core/ui/templates';
+import { AllSectionsPage } from './menu/AllSectionsPage';
+import { MenuCustomizer } from './menu/MenuCustomizer';
+import { keyOfRoute, routeOf, SHELL_ENTRIES } from './menu/model';
+import { useMenuRights } from './menu/rights';
+import { PreferencesContext, usePreferences } from './menu/usePreferences';
+import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
+  // Écran d'arrivée : celui de la disposition du compte (« Mon travail » dans les modèles fournis, R-50 Q2) ; sans
+  // disposition enregistrée, « Projets » provisoirement (`DEFAULT_LANDING`, demande U-15).
   const [route, setRoute] = useState<Route>({ kind: 'projects' });
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
   const [reselected, setReselected] = useState(0);
-  const openSection = (key: string) => {
-    if (route.kind === 'section' && route.key === key) setReselected((n) => n + 1);
-    else setRoute({ kind: 'section', key });
+  // Garde de sortie de l'écran courant (MC71-UA-5) : consultée avant tout changement d'écran et au nouveau clic.
+  const leaveGuard = useRef<LeaveGuard | null>(null);
+  const go = (next: Route) => {
+    if (leaveGuard.current && !leaveGuard.current()) return;
+    leaveGuard.current = null;
+    setRoute(next);
   };
+  const openEntry = (key: string) => {
+    const next = routeOf(key);
+    if (next.kind === 'section' && route.kind === 'section' && route.key === next.key) {
+      if (leaveGuard.current && !leaveGuard.current()) return;
+      setReselected((n) => n + 1);
+      return;
+    }
+    go(next);
+  };
+  const prefs = usePreferences();
+  const rights = useMenuRights();
+  const [customizing, setCustomizing] = useState(false);
   const sections = useMemo(() => workspaceSections(), []);
+  const available = useMemo(
+    () => [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...sections.map((x) => ({ key: x.key, label: x.label }))],
+    [sections],
+  );
+  const menu = resolveMenu(prefs.menu, available, rights.right);
+  // Écran d'arrivée personnel, appliqué une fois quand la disposition est lue.
+  const landingApplied = useRef(false);
+  useEffect(() => {
+    if (landingApplied.current || prefs.loading) return;
+    landingApplied.current = true;
+    const landing = prefs.menu.landing;
+    if (landing && landing !== SHELL_KEYS.projects && available.some((e) => e.key === landing)) setRoute(routeOf(landing));
+  }, [prefs.loading, prefs.menu.landing, available]);
   const profile = useQuery(() => call('profile.get'), []);
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
   // permise. Relue à chaque navigation et à chaque changement de compte ou de mode.
@@ -55,11 +100,31 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     }
   };
 
-  const nav = { route, navigate: setRoute, reselected };
+  const nav = {
+    route,
+    navigate: go,
+    reselected,
+    setLeaveGuard: (guard: LeaveGuard | null) => {
+      leaveGuard.current = guard;
+    },
+  };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
+  const activeKey = keyOfRoute(route);
+  const entryButton = (key: string, label: string, isNew = false) => (
+    <button
+      type="button"
+      className={activeKey === key ? 'nav-item active' : 'nav-item'}
+      aria-current={activeKey === key && route.kind !== 'project' ? 'page' : undefined}
+      onClick={() => openEntry(key)}
+    >
+      {label}
+      {isNew && <span className="nav-new"> Nouveau</span>}
+    </button>
+  );
 
   return (
     <NavigationContext.Provider value={nav}>
+      <PreferencesContext.Provider value={prefs}>
       <div className="layout">
         <nav className="sidebar" aria-label="Navigation de l’espace">
           <div className="sidebar-ws">
@@ -69,40 +134,47 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </strong>
           </div>
           <ul className="sidebar-nav">
-            <li>
-              <button type="button" className={route.kind !== 'section' ? 'nav-item active' : 'nav-item'} aria-current={route.kind === 'projects' ? 'page' : undefined} onClick={() => setRoute({ kind: 'projects' })}>
-                Projets
-              </button>
-              {/* Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12). */}
-              {!projects.error && projects.data && projects.data.length > 0 && (
-                <ul className="sidebar-sub">
-                  {projects.data.slice(0, 12).map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
-                        aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
-                        onClick={() => setRoute({ kind: 'project', projectId: p.id })}
-                      >
-                        {p.name}
-                      </button>
+            {menu.groups.map((g) => (
+              <li key={g.key} className="sidebar-group">
+                <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
+                  {g.label}
+                </span>
+                <ul className="sidebar-group-entries" aria-labelledby={`menu-group-${g.key}`}>
+                  {g.entries.map((e) => (
+                    <li key={e.key}>
+                      {entryButton(e.key, e.label, e.isNew)}
+                      {e.key === SHELL_KEYS.projects && !projects.error && projects.data && projects.data.length > 0 && (
+                        // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
+                        <ul className="sidebar-sub">
+                          {projects.data.slice(0, 12).map((p) => (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
+                                aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
+                                onClick={() => go({ kind: 'project', projectId: p.id })}
+                              >
+                                {p.name}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   ))}
                 </ul>
-              )}
-            </li>
-            {sections.map((s) => (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  className={route.kind === 'section' && route.key === s.key ? 'nav-item active' : 'nav-item'}
-                  aria-current={route.kind === 'section' && route.key === s.key ? 'page' : undefined}
-                  onClick={() => openSection(s.key)}
-                >
-                  {s.label}
-                </button>
               </li>
             ))}
+          </ul>
+          <ul className="sidebar-nav sidebar-bottom">
+            {menu.bottom.map((e) => (
+              <li key={e.key}>{entryButton(e.key, e.label)}</li>
+            ))}
+            <li>
+              <button type="button" className="sidebar-link sidebar-customize" onClick={() => setCustomizing(true)}>
+                Personnaliser le menu
+              </button>
+            </li>
           </ul>
           <div className="sidebar-footer">
             {access.data?.team ? (
@@ -112,7 +184,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 ) : (
                   <>Aucun compte choisi sur ce poste : les opérations sont refusées. </>
                 )}
-                <button type="button" className="sidebar-link" onClick={() => setRoute({ kind: 'section', key: 'access' })}>
+                <button type="button" className="sidebar-link" onClick={() => go({ kind: 'section', key: 'access' })}>
                   {access.data.currentAccount ? 'Changer de compte' : 'Choisir mon compte'}
                 </button>
               </div>
@@ -151,11 +223,25 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         )}
         <div className="content">
           {workspace.networkShare && <NetworkShareNotice />}
+          {route.kind === 'my-work' && <MyWorkPage />}
+          {route.kind === 'meetings' && <AllMeetingsPage />}
+          {route.kind === 'all-sections' && (
+            <AllSectionsPage
+              entries={available.filter((e) => e.key !== SHELL_KEYS.all)}
+              menu={menu}
+              rights={rights}
+              prefs={prefs}
+              onOpen={openEntry}
+            />
+          )}
+          {route.kind === 'help' && <HelpPage />}
           {route.kind === 'projects' && <ProjectsPage />}
           {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
           {route.kind === 'section' && current && current.render()}
         </div>
       </div>
+      {customizing && <MenuCustomizer prefs={prefs} available={available} onClose={() => setCustomizing(false)} />}
+      </PreferencesContext.Provider>
     </NavigationContext.Provider>
   );
 }
