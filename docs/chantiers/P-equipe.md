@@ -539,3 +539,10 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `not.toBeFocused`), fichier restauré ; `npm run check` terminé à 16:35Z : vert (2 827 réussis, 36 ignorés) ;
   `npm run test:e2e` terminé à 16:41Z : 102 réussis, 1 ignoré ; `check-overlaps --chantier P` à 16:41Z : 0 bloquant
   (verdict « incomplète » : chantiers A à E sans base commune dans ce clone). Environnement redirigé. **Reste** : recette Windows.
+- 2026-10-05T17:37Z : **LIV-20261005-1740-P reçu** (lu à 17:25Z ; déclencheur à 17:25:42Z) ; assemblage `f82e8abf` fusionné. MC74 :
+  `6058026` levé, MC74-P-1 sans action, noté. R-52 noté (règles 14 et 15) : estimations en heures ou en cycles ;
+  aucune fonction nouvelle dans ce cycle ; les fonctions existantes de P reprennent déjà le code éprouvé du dépôt
+  (schémas zod du contrat pour la validation, `normalizeCertificateSha256` de K, `shell.copySecret`) ; aucune adoption
+  avant la réponse à Q-23. **Vérifié** : `npm run check` terminé à 17:30Z : vert (2 844 réussis, 36 ignorés) ;
+  `npm run test:e2e` terminé à 17:37Z : 102 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:37Z : 0 bloquant
+  (« incomplète » : chantiers A à E sans base commune dans ce clone). Environnement redirigé. **Reste** : recette Windows.
