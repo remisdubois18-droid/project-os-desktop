@@ -152,6 +152,10 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
   await extRow.getByRole('button', { name: 'Suivi des tâches' }).click();
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('importé par l’extension « ext.suivi » version 2.1.0');
+  // MC74-G-1 : textes de la bibliothèque au terme du glossaire (« Méthodes », jamais « le Studio »).
+  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('rien n’est appliqué aux méthodes sans votre choix dans Méthodes.');
+  await expect(page.getByText('insérés par copie dans un brouillon de méthode depuis Méthodes.')).toBeVisible();
+  await expect(page.locator('.packs-page')).not.toContainText('Studio');
   await page.locator('tr[data-pack="suivi_des_taches@1.0.0"]').getByRole('button', { name: 'Suivi des tâches' }).click();
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' })).not.toContainText('extension');
 
