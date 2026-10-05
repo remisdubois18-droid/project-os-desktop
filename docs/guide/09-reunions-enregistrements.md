@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a5b43a0`) |
+| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
@@ -91,8 +91,9 @@ Une nouvelle réunion rappelle la **réunion précédente** et suggère ses suit
 
 ![Réunion suivante](images/c06-reunion-suivante.webp)
 
-Le bouton **Fiche et statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé) ou **Annulée**
-(lecture seule).
+Une fois le compte rendu publié, l’écran de la réunion propose **Marquer la réunion comme tenue** ; si la méthode
+exige un commentaire ou propose plusieurs états terminés, il renvoie à **Fiche et statut**. Le bouton **Fiche et
+statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé) ou **Annulée** (lecture seule).
 
 ![Réunion annulée en lecture seule](images/c08-reunion-annulee.webp)
 
