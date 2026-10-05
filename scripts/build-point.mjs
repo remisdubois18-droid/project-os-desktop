@@ -16,8 +16,9 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
  * - sans argument : `dist/point` (appel de scripts/build.mjs, O-2) ;
  * - `dist/<nom>` : un seul segment sûr, `dist` vrai dossier du dépôt (jamais un lien), `<nom>` absent ou vrai dossier
  *   (jamais un lien), vidé puis reconstruit ;
- * - hors du dépôt, pour les essais : `<dossier>/<nom>` où `<dossier>` existe, est sous le dossier temporaire du système
- *   (chemins réels), hors du dépôt, et `<nom>` est **absent** : rien n'est jamais supprimé hors du dépôt.
+ * - hors du dépôt, pour les essais : `<dossier>/<nom>` absolu, sans segment `.` ni `..`, où `<dossier>` existe, est
+ *   sous le dossier temporaire du système (chemins réels), hors du dépôt, et `<nom>` est **absent** : rien n'est jamais
+ *   supprimé hors du dépôt.
  * Tout le reste est refusé (sortie 64, message).
  */
 const arg = process.argv[2] ?? 'dist/point';
@@ -69,6 +70,9 @@ if (m) {
   if (k === 'link' || k === 'other') refuse('la cible doit être un vrai dossier, jamais un lien ni un fichier');
 } else {
   if (!isAbsolute(arg)) refuse('attendu : dist/<nom>, ou un chemin absolu dans le dossier temporaire du système, hors du dépôt');
+  // Chemin écrit tel quel, sans segment « . » ni « .. » (recette Windows RW-O-3 ; choix réversible, à revoir) : Windows
+  // résout « .. » sur le chemin écrit avant les liens, Linux après ; refusé sur tous les systèmes pour un même résultat.
+  if (arg.split(/[/\\]/).some((s) => s === '.' || s === '..')) refuse('hors de dist/, chemin sans segment « . » ni « .. » (écrivez le chemin direct)');
   const name = basename(arg);
   if (!safeName(name)) refuse('nom de dossier non admis : un seul segment, lettres, chiffres, « . », « _ », « - », 255 octets au plus');
   let parent;

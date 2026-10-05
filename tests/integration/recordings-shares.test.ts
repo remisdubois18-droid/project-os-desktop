@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -628,6 +628,207 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     expect(after.future.since).not.toBe(t1);
   }, 60_000);
 
+  it('MC42-M-1 : une publication dont l’issue est définitive (ici : aucune opération locale, `unknown`) n’est plus relue', async () => {
+    const { a, recording } = await ready();
+    const { rec } = await recording();
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    // Retrait sur appel seulement (MC43-M-1) : aucun balayage aux changements ; le premier `list` lit chaque publication…
+    await settled();
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(2);
+    // … le suivant n'en relit aucune.
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(0);
+    await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(1);
+    await a.call('recordingShares.list');
+    expect(sweepReadsOf(a.requireSession())).toBe(0);
+    expect(a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE direction = 'published'")!.n).toBe(3);
+  }, 60_000);
+
+  it('MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const s = a.requireSession();
+    const t = new Date().toISOString();
+    const states: Record<string, string> = { s_int: 'interrupted', s_loc: 'local', s_pen: 'pending', s_err: 'throw', s_app: 'applied', s_unk: 'unknown', s_ref: 'refused' };
+    for (const id of Object.keys(states)) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
+    }
+    const reads: string[] = [];
+    // Lecture groupée simulée (`sync.operationStates`) : un identifiant « en échec » est absent de la réponse.
+    let batches = 0;
+    const grouped = (track: boolean) =>
+      (async (m: string, p: { createdIds: string[] }) => {
+        expect(m).toBe('sync.operationStates');
+        batches++;
+        if (track) reads.push(...p.createdIds);
+        const byCreatedId: Record<string, { id: string; state: string; refusal: null }> = Object.create(null);
+        for (const id of p.createdIds) if (states[id] !== 'throw') byCreatedId[id] = { id, state: states[id] ?? 'unknown', refusal: null };
+        return { byCreatedId };
+      }) as never;
+    const fake = grouped(true);
+    expect(await sweepRefusedPublished(s, fake)).toBe(1);
+    expect(reads.sort()).toEqual(Object.keys(states).sort());
+    // Un seul appel groupé pour toutes ces publications (MC45-M-1).
+    expect(batches).toBe(1);
+    expect(db.get('SELECT 1 AS x FROM recording_share_contents WHERE share_id = ?', 's_ref')).toBeUndefined();
+    reads.length = 0;
+    await sweepRefusedPublished(s, fake);
+    expect(reads.sort()).toEqual(['s_err', 's_int', 's_loc', 's_pen']);
+    // Lots : au-delà de `SWEEP_BATCH` identifiants, un second appel groupé, et la main est rendue entre les deux.
+    for (let i = 0; i < SWEEP_BATCH + 5; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", `p${i}`, projectId, 'a'.repeat(64));
+      states[`p${i}`] = 'pending';
+    }
+    let ticked = false;
+    setImmediate(() => (ticked = true));
+    batches = 0;
+    const sweeping = sweepRefusedPublished(s, grouped(false));
+    expect(ticked).toBe(false);
+    await sweeping;
+    expect(ticked).toBe(true);
+    expect(batches).toBe(2);
+    // Un seul balayage à la fois par session (MC44-M-1) : deux appels simultanés partagent le même.
+    for (const id of Object.keys(states)) if (states[id] === 'pending') states[id] = 'interrupted';
+    reads.length = 0;
+    const counting = grouped(true);
+    const [one, two] = [sweepRefusedPublished(s, counting), sweepRefusedPublished(s, counting)];
+    expect(one).toBe(two);
+    await Promise.all([one, two]);
+    expect(reads.length).toBe(new Set(reads).size);
+    // Un partage d'un enregistrement d'un autre poste (absent d'ici) n'est jamais lu.
+    db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES ('ailleurs', ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, 'autre-poste', 1, 'future', 'a', ?)", projectId, 'a'.repeat(64), t, t);
+    reads.length = 0;
+    await sweepRefusedPublished(s, counting);
+    expect(reads).not.toContain('ailleurs');
+  }, 60_000);
+
+  it('MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    for (let i = 0; i < SWEEP_BATCH * 2; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `c${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
+    }
+    // Le service est déjà créé (balayage de création fini) : seul le balayage de `list` tourne.
+    await a.call('recordingShares.authorization');
+    await settled();
+    // Identifiants renouvelés : ces partages ne sont pas encore connus de la mémoire de la session, `list` les relit.
+    db.run("UPDATE recording_shares SET id = id || '-n' WHERE id LIKE 'c%'");
+    const listing = a.call('recordingShares.list');
+    await new Promise<void>((r) => setImmediate(r));
+    await a.call('workspace.close');
+    await expect(listing).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+  }, 60_000);
+
+  it('MC46-M-1 : arrêts simultanés : le balayage est attendu avant de lire le partage (purge puis arrêt : l’arrêt est refusé, `purged` gardé ; deux arrêts : le second est refusé)', async () => {
+    const { a, db, recording } = await ready();
+    const { rec } = await recording();
+    const one = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const two = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const both = await Promise.allSettled([a.call('recordingShares.purgeAsManager', { shareId: one.id }), a.call('recordingShares.stopAsManager', { shareId: one.id })]);
+    expect(both.map((x) => x.status)).toEqual(['fulfilled', 'rejected']);
+    expect((both[1] as PromiseRejectedResult).reason).toMatchObject({ code: 'CONFLICT', details: { cause: 'not_active' } });
+    expect(db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', one.id)!.state).toBe('purged');
+    const stops = await Promise.allSettled([a.call('recordingShares.stopAsManager', { shareId: two.id }), a.call('recordingShares.stopAsManager', { shareId: two.id })]);
+    expect(stops.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(db.all<{ action: string }>("SELECT action FROM events WHERE entity_kind = 'recording_share' AND entity_id = ? ORDER BY seq", two.id).map((e) => e.action)).toEqual(['published', 'stopped']);
+  }, 60_000);
+
+  it('MC46-M-2, M-5 : plus de `SWEEP_BATCH` publications non réglées, refus dans le dernier lot : après réouverture, l’arrêt en premier appel est refusé ; le rejeu reçu n’est jamais bloqué', async () => {
+    const { a, db, projectId, account, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    const n = SWEEP_BATCH + 3;
+    db.exec('BEGIN');
+    for (let i = 0; i < n; i++) {
+      const id = `b${String(i).padStart(5, '0')}`;
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES (?, 'recordingShares.publish', '{}', ?, 'acc', 'Acc', ?, ?, ?)", `op-${id}`, JSON.stringify([id]), t, i === n - 1 ? 'refused' : 'pending', t);
+    }
+    db.exec('COMMIT');
+    const last = `b${String(n - 1).padStart(5, '0')}`;
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    expect(await cause(a.call('recordingShares.stopAsManager', { shareId: last }))).toBe('CONFLICT not_active');
+    // Un partage `pending` (issue non décidée) reste arrêtable.
+    expect((await a.call('recordingShares.stopAsManager', { shareId: 'b00000' })).state).toBe('stopped');
+    // Rejeu reçu du point : jamais bloqué par le refus local (MC46-M-5).
+    expect(await replay(a, 'recordingShares.stopAsManager', { shareId: last }, account, 'received')).toMatchObject({ ok: true });
+  }, 120_000);
+
+  it('MC46-M-3, M-4 : lecture groupée en échec (exception) : rien n’est décidé ni retiré ; pendant ce temps, l’arrêt du partage est refusé par prudence', async () => {
+    const { a, db, recording } = await ready();
+    const { rec } = await recording();
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.list');
+    const s = a.requireSession();
+    db.run('UPDATE recording_shares SET id = ? WHERE id = ?', `${share.id.slice(0, 30)}-x`, share.id);
+    db.run('UPDATE recording_share_contents SET share_id = ? WHERE share_id = ?', `${share.id.slice(0, 30)}-x`, share.id);
+    const id = `${share.id.slice(0, 30)}-x`;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const failing = (async () => {
+      await gate;
+      throw new Error('lecture impossible');
+    }) as never;
+    const sweeping = sweepRefusedPublished(s, failing);
+    const stopping = a.call('recordingShares.stopAsManager', { shareId: id });
+    await new Promise<void>((r) => setImmediate(r));
+    release();
+    expect(await sweeping).toBe(0);
+    expect(isUnreadHere(s, id)).toBe(true);
+    await expect(stopping).rejects.toMatchObject({ code: 'CONFLICT', details: { cause: 'not_active' } });
+    expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", id)!.n).toBe(1);
+    // Lecture réussie ensuite : plus d'issue illisible, l'arrêt passe.
+    expect((await a.call('recordingShares.stopAsManager', { shareId: id })).state).toBe('stopped');
+    expect(isUnreadHere(s, id)).toBe(false);
+  }, 60_000);
+
+  it('MC47-M-1 : espace fermé pendant le balayage d’un arrêt : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    db.exec('BEGIN');
+    for (let i = 0; i < SWEEP_BATCH * 2 + 1; i++) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `z${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
+    }
+    db.exec('COMMIT');
+    // Nouvelle session : mémoire vide, le balayage de l'arrêt lit plusieurs lots en rendant la main entre eux.
+    const dir = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir });
+    const stopping = a.call('recordingShares.stopAsManager', { shareId: 'z0' });
+    await new Promise<void>((r) => setImmediate(r));
+    await a.call('workspace.close');
+    await expect(stopping).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+  }, 120_000);
+
+  it('MC46-M-8 : un identifiant de plus de 64 caractères est écarté de la lecture groupée (il ne bloque pas son lot)', async () => {
+    const { a, db, projectId, recording } = await ready();
+    const { rec } = await recording();
+    const t = new Date().toISOString();
+    for (const id of ['x'.repeat(65), 'court-refuse']) {
+      db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", id, projectId, 'a'.repeat(64), t, rec.id, t);
+      db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", id, projectId, 'a'.repeat(64));
+    }
+    // Lecture simulée comme celle de K : tout le lot est refusé si un identifiant dépasse 64 caractères.
+    const likeK = (async (_m: string, p: { createdIds: string[] }) => {
+      if (p.createdIds.some((x) => x.length > 64)) throw new Error('VALIDATION');
+      const byCreatedId: Record<string, { id: string; state: string; refusal: null }> = Object.create(null);
+      for (const x of p.createdIds) byCreatedId[x] = { id: x, state: x === 'court-refuse' ? 'refused' : 'unknown', refusal: null };
+      return { byCreatedId };
+    }) as never;
+    expect(await sweepRefusedPublished(a.requireSession(), likeK)).toBe(1);
+    expect(db.get('SELECT 1 AS x FROM recording_share_contents WHERE share_id = ?', 'court-refuse')).toBeUndefined();
+  }, 60_000);
+
   it('MC34-M-4 : partage arrêté ou purgé par une opération reçue : ligne `published` retirée hors rejeu (après la réception, et à l’ouverture)', async () => {
     const { a, db, account, recording } = await ready();
     const { rec } = await recording();
@@ -750,10 +951,22 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     await b.call('sync.syncNow');
     await a.call('sync.syncNow');
     for (const [who, x] of [['point', p], ['A', a], ['B', b]] as const) expect(stateOn(x, first.id), who).toBe('purged');
-    // Après la purge : plus aucun texte sur B (copie supprimée partout), ni sur A hors de la transcription d'origine.
+    // Après la purge : plus aucun texte sur B (copie supprimée partout), au point ni sur C (MC41-M-2) ; sur A, seulement
+    // dans la transcription d'origine : la ligne `published` du partage `late`, refusé au point à l'étape 2, est retirée
+    // hors rejeu (MC36-M-2, MC41-M-1).
     await b.call('sync.syncNow');
-    expect(tablesWith(b, TEXT), 'B après la purge (texte)').toEqual([]);
-    expect(tablesWith(b, TITLE).filter((t) => t !== 'items' && t !== 'events'), 'B après la purge (titre, MC40-M-2)').toEqual([]);
+    await c.call('sync.syncNow');
+    await settled();
+    for (const [who, x] of [['point', p], ['B', b], ['C', c]] as const) {
+      expect(tablesWith(x, TEXT), `${who} après la purge (texte)`).toEqual([]);
+      expect(tablesWith(x, TITLE).filter((t) => t !== 'items' && t !== 'events'), `${who} après la purge (titre, MC40-M-2)`).toEqual([]);
+    }
+    // Retrait sur appel (MC43-M-1) : la lecture des partages par l'écran le fait ; le partage refusé y est montré comme tel,
+    // jamais « actif », sans action (MC44-M-4 (b)).
+    const listedOnA = await a.call('recordingShares.list');
+    expect(tablesWith(a, TEXT), 'A après la purge (texte)').toEqual(['recording_transcripts']);
+    expect(listedOnA.find((x) => x.id === late.id)).toMatchObject({ state: 'refused_at_point', actions: { stop: false, stopAsManager: false, purge: false, purgeAsManager: false } });
+    expect(listedOnA.filter((x) => x.state === 'refused_at_point').map((x) => x.id)).toEqual([late.id]);
     expect(copies(b).filter((r) => r.content && Buffer.from(r.content).toString('utf8').includes(TEXT))).toEqual([]);
 
     // 4. MC35-M-2, réglage local refusé au point : la portée reçue ne s'élargit pas sur B.
@@ -789,5 +1002,68 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.decideGrant' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('refused');
     expect(b.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap' AND entity_id = ?", grant.id)!.n).toBe(1);
     expect(p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'recording_share_gap'")!.n).toBe(0);
+
+    // 6. MC36-M-2 (E3) : Camille retire tout sur A (t1), envoyé ; Lou, hors ligne sur B, règle plus tard (t2 > t1) en gardant
+    // « à venir » et en activant « anciens » : refusé au point. Sa ligne, plus récente, n'est plus « en vigueur » sur B.
+    await b.call('sync.syncNow');
+    now = new Date(Date.now() + 30_000);
+    await authorize(a, false, false);
+    await a.call('sync.syncNow');
+    now = new Date(Date.now() + 31_000);
+    expect((await since(b)).active).toBe(true);
+    await authorize(b, true, true);
+    const local = b.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
+    await b.call('sync.syncNow');
+    expect((await b.call('sync.operationState', { createdId: local })).state).toBe('refused');
+    // La ligne de B reste dans la table (la plus récente), mais l'autorisation en vigueur est celle du point.
+    expect(b.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id).toBe(local);
+    const onB = (await b.call('recordingShares.authorization'))!;
+    const atPoint = (await p.call('recordingShares.authorization'))!;
+    expect([onB.future, onB.past, onB.updatedAt]).toEqual([atPoint.future, atPoint.past, atPoint.updatedAt]);
+    expect([onB.future.active, onB.past.active]).toEqual([false, false]);
+    // Un nouveau réglage de B, calculé sur la ligne en vigueur, est accepté au point.
+    now = new Date(Date.now() + 32_000);
+    await authorize(b, true, false);
+    await b.call('sync.syncNow');
+    expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.setAuthorization' ORDER BY local_seq DESC LIMIT 1")!.state).toBe('applied');
+    expect((await since(p)).active).toBe(true);
+
+    // 7. MC42-M-2, côté origine : Lou retire tout sur B, envoyé ; Camille, hors ligne sur A, règle plus tard en gardant
+    // « à venir » et en activant « anciens » : refusé au point. Sur A, l'aperçu n'est plus autorisé et un partage fait
+    // avec la référence refusée est refusé à l'origine.
+    await a.call('sync.syncNow');
+    now = new Date(Date.now() + 40_000);
+    const { rec: third } = await recording();
+    now = new Date(Date.now() + 41_000);
+    await authorize(b, false, false);
+    await b.call('sync.syncNow');
+    now = new Date(Date.now() + 42_000);
+    await authorize(a, true, true);
+    const refusedRef = a.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
+    const beforeRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    expect(beforeRefusal.allowed).toBe(true);
+    await a.call('sync.syncNow');
+    expect((await a.call('sync.operationState', { createdId: refusedRef })).state).toBe('refused');
+    const afterRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    expect(afterRefusal.allowed).toBe(false);
+    const withRefused = { ...(await (async () => ({
+      recordingId: third.id, projectId, kind: 'transcript' as const, version: afterRefusal.version!, sizeBytes: afterRefusal.sizeBytes!, contentSha256: afterRefusal.contentSha256!,
+      coveringScope: beforeRefusal.coveringScope!, authorizationRef: refusedRef, authorAccountId: owner!.id, retention,
+    }))()) };
+    expect(await cause(a.call('recordingShares.publish', withRefused))).toMatch(/^FORBIDDEN/);
+
+    // 8. MC45-M-4 : un partage connu refusé au point refuse aussi l'arrêt et la purge (comme l'affichage), sur A.
+    for (const m of ['recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.purge', 'recordingShares.purgeAsManager'] as const) {
+      expect(await cause(a.call(m, { shareId: late.id })), m).toBe('CONFLICT not_active');
+    }
+    expect(a.requireSession().db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', late.id)!.state).toBe('active');
+    // MC45-M-3 : après une réouverture, le partage refusé est toujours reconnu (ici l'arrêt est le premier appel, puis
+    // `list` le montre refusé).
+    const dirA = a.requireSession().info.directory;
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dirA });
+    // Premier appel de la session : l'arrêt attend le balayage et reste refusé.
+    expect(await cause(a.call('recordingShares.stopAsManager', { shareId: late.id }))).toBe('CONFLICT not_active');
+    expect((await a.call('recordingShares.list')).find((x) => x.id === late.id)?.state).toBe('refused_at_point');
   }, 120_000);
 });

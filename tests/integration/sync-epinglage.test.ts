@@ -13,7 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,6 +23,7 @@ import { certificateSha256 } from '../../src/backend/point-admin/certificate';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { CERTIFICATE_SHA256_INVALID_MESSAGE } from '../../src/core/sync';
+import { PIN_MISMATCH_MESSAGE } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -147,7 +148,10 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     // « Tester la connexion » dit l'empreinte différente, jamais « Serveur injoignable » (revue MC35-K-E1).
     await w.a.call('sync.setToken', { token: 'jeton-factice-pour-l-essai-0123456789' });
     const tested = await w.a.call('sync.test');
-    expect(tested).toMatchObject({ ok: false, message: expect.stringMatching(/n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé/) });
+    // Poste configuré : message entier, fin « configurez de nouveau l’adresse » comprise (MC42-K-2), jamais celle de la jonction.
+    expect(tested).toMatchObject({ ok: false, message: PIN_MISMATCH_MESSAGE });
+    // MC43-K-3 : texte de la fin tenu, pas seulement la constante.
+    expect(tested.message).toMatch(/ Rien n’a été envoyé \(ni jeton ni donnée\)\. Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte\.$/);
     expect(tested.message).not.toMatch(/injoignable/i);
     // Empreinte différente au **dernier** octet seulement : refus, aucune requête (comparaison entière, MC35-K-E2).
     const lastByte = c1.sha.slice(0, 62) + (c1.sha.endsWith('00') ? '01' : '00');
@@ -241,6 +245,31 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
     expect(await w.a.call('sync.node')).toMatchObject({ state: 'registered', node });
     expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    // MC42-S-3 : déménagement sans empreinte vers un point autosigné : « certificat non reconnu », jamais « ne répond
+    // pas comme un point » ; rien n'est changé, aucune requête n'atteint le point.
+    const before = secure.seen.requests;
+    await expect(w.a.call('sync.movePoint', { url: secure.url })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      message: expect.stringMatching(/^Certificat du point non reconnu \(DEPTH_ZERO_SELF_SIGNED_CERT\).*Empreinte du certificat du point/),
+    });
+    expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
+    expect(secure.seen.requests).toBe(before);
+    // MC43-K-1 : service HTTP qui n'est pas un point, port fermé : message exact « ne répond pas comme un point »,
+    // jamais « certificat non reconnu » ; rien n'est changé.
+    const NOT_A_POINT = 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.';
+    const other = createServer((_req, res) => {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('Pas un point.');
+    });
+    servers.push(other);
+    await new Promise<void>((r) => other.listen(0, '127.0.0.1', () => r()));
+    await expect(w.a.call('sync.movePoint', { url: `http://127.0.0.1:${(other.address() as AddressInfo).port}` })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: NOT_A_POINT });
+    const probe = createServer();
+    await new Promise<void>((r) => probe.listen(0, '127.0.0.1', () => r()));
+    const closedPort = (probe.address() as AddressInfo).port;
+    await new Promise<void>((r) => probe.close(() => r()));
+    await expect(w.a.call('sync.movePoint', { url: `http://127.0.0.1:${closedPort}` })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: NOT_A_POINT });
+    expect((await w.a.call('sync.status')).point).toMatchObject({ url: plainUrl, certificateSha256: null });
     // KE-4 : saisie démesurée et `null` à la jonction : message exact, jamais « Paramètres invalides ».
     await expect(w.a.call('sync.configure', { url: secure.url, profile: 'serveur-local', certificateSha256: c1.sha + ' '.repeat(400) + 'x' })).rejects.toMatchObject({ code: 'VALIDATION', message: CERTIFICATE_SHA256_INVALID_MESSAGE });
     const b = app('Second-poste');
@@ -269,7 +298,12 @@ describe.skipIf(!hasOpenssl)('O-3 : épinglage du certificat du point (point HTT
     // Jonction d'un second poste : mauvaise empreinte → refus, aucune requête ; bonne → espace rejoint, empreinte gardée.
     const b = app('Second-poste');
     const before = first.seen.requests;
-    await expect(b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: c2.sha })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // MC40-K-7 : fin adaptée à la jonction ; extraits communs gardés à l'identique (team-setup de P, guide de S).
+    const joinRefusal = b.call('sync.join', { url: first.url, profile: 'serveur-local', token, directory: join(env.root, 'espaces', 'B'), certificateSha256: c2.sha });
+    await expect(joinRefusal).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('n’a pas l’empreinte épinglée sur ce poste') });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.stringContaining('Rien n’a été envoyé (ni jeton ni donnée).') });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.stringMatching(/« Empreinte du certificat du point » du formulaire « Rejoindre une équipe »\.$/) });
+    await expect(joinRefusal).rejects.toMatchObject({ message: expect.not.stringContaining('configurez de nouveau l’adresse') });
     expect(first.seen.requests).toBe(before);
     // MC38-P-4 : jonction sans empreinte vers ce point autosigné : certificat non reconnu, rien d'envoyé.
     const plainBefore = first.seen.requests;
