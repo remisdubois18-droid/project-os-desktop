@@ -3,7 +3,8 @@
  * décisions, réunions de la semaine) ; menu rangé par groupes (« Complet » par défaut) ; « Toutes les rubriques » et
  * « Aide » toujours en bas ; modèle « Essentiel » (rubriques retirées du menu mais dans « Toutes les rubriques ») ;
  * rubrique retirée puis remise ; retour au modèle ; « Mon travail » personnalisé ; tableau de bord personnalisé ;
- * disposition gardée après relance, avec l'écran d'arrivée choisi ; entrée « Réunions » vers la réunion choisie. Captures : `test-results/screens/u3-*`.
+ * disposition gardée après relance, avec l'écran d'arrivée choisi (« Projets », autre que le défaut « Mon travail », pour
+ * prouver que l'arrivée personnelle est appliquée, MC75-UA-1) ; entrée « Réunions » vers la réunion choisie. Captures : `test-results/screens/u3-*`.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
   await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Réglages' })).toBeVisible();
   for (const name of ['Mon travail', 'Projets', 'Réunions', 'Portefeuille', 'Méthodes', 'Journal', 'Toutes les rubriques', 'Aide']) await expect(entry(page, name)).toBeVisible();
+  await page.mouse.move(1200, 780);
   await shot(page, 'u3-01-mon-travail-vide', { hideNotifications: true });
 
   // Un projet avec une action en retard, une décision et une réunion dans la semaine.
@@ -87,11 +89,11 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await dialog.getByRole('button', { name: 'Revenir au modèle' }).click();
   await expect(entry(page, 'Journal')).toBeVisible();
 
-  // Menu personnalisé : « Journal » retiré, groupe « Réglages » renommé.
+  // Menu personnalisé : « Journal » retiré, groupe « Réglages » renommé, arrivée sur « Projets » (autre que le défaut).
   await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
   await dialog.locator('li[data-entry="journal"]').getByLabel('Retirer du menu').check();
   await dialog.locator('fieldset[data-group="reglages"]').getByLabel('Nom du groupe').fill('Outils');
-  await dialog.locator('#menu-landing').selectOption({ label: 'Mon travail' });
+  await dialog.locator('#menu-landing').selectOption({ label: 'Projets' });
   await shot(page, 'u3-05-personnaliser-le-menu', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Enregistrer le menu' }).click();
   await expect(dialog).toBeHidden();
@@ -128,7 +130,12 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   // Relance : la disposition est gardée (menu, « Mon travail », tableau de bord).
   await app.close();
   ({ app, page } = await launch(s));
+  // Arrivée personnelle appliquée : « Projets » (le défaut serait « Mon travail »).
+  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.locator('.project-card', { hasText: 'Projet de démonstration' })).toBeVisible();
+  await entry(page, 'Mon travail').click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Relancer le fournisseur');
   await expect(entry(page, 'Journal')).toHaveCount(0);
   await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Outils' })).toBeVisible();
   await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
