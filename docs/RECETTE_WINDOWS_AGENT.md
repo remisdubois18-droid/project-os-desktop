@@ -525,7 +525,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | « Extensions » → « Installer une extension… » → « Parcourir… » → `lecture.posext` | « Rapport d’inspection » : « Signée par « Éditeur de démonstration » », « Code : un fichier (code/main.js) » |
-| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Propre à ce poste » |
+| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Accord de l’espace » : dans un espace individuel, seuls les accords de l’espace existent (« Propre à ce poste » n’apparaît que sur un poste inscrit à un point ; attente corrigée le 2026-10-05) |
 | L3 | Lire la région « Exécution isolée » | « **Aucun environnement isolé vérifié sur ce poste :** Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables. » |
 | L4 | « Exécuter » | « Échec explicite : Exécution impossible : Windows : l’isolation … » ; « Activité » : « Refusée : aucun environnement isolé vérifié ». **Écart grave** si le code s'exécute |
 | L5 | Installer une extension **de contenu** (guide `docs/guide/11-extensions.md`) | Installation normale |
