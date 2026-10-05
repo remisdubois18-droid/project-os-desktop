@@ -10,6 +10,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
 import { MeetingView } from './MeetingView';
+import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 
 function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; onClose: () => void; onScheduled: (id: string) => void }) {
@@ -113,7 +114,8 @@ function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: Pr
 
 export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
-  const [selected, setSelected] = useState<string | null>(null);
+  // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
+  const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
   const [scheduling, setScheduling] = useState(false);
   const today = toIsoDate(new Date());
   const meetings = list.data ?? [];

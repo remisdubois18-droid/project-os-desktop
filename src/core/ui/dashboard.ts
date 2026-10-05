@@ -1,0 +1,57 @@
+/**
+ * Surcouche personnelle d'un tableau de bord de méthode (chantier U, lot U3 ; ADR-U1 v3 §7) : identifiants d'encart
+ * uniques (`builtin:<clé>`, `module:<clé>`, `view:<vue>#<rang>`, MC69-UA-4), application de l'ordre et du masquage à
+ * l'affichage seulement ; la méthode reste la source (EC-13). À une mise à jour de méthode : surcouche gardée, adaptée
+ * (encart retiré ignoré, encart nouveau affiché à sa place) et signalée.
+ */
+import type { DashboardCardDef } from '../contracts/method';
+import type { DashboardOverlay } from './layout';
+
+/** Identifiants des encarts d'un tableau de bord composé, dans l'ordre de la méthode. */
+export function composedCardIds(cards: readonly DashboardCardDef[]): string[] {
+  const rank = new Map<string, number>();
+  return cards.map((c) => {
+    if (c.kind === 'builtin') return `builtin:${c.key}`;
+    if (c.kind === 'module') return `module:${c.key}`;
+    const n = (rank.get(c.view) ?? 0) + 1;
+    rank.set(c.view, n);
+    return `view:${c.view}#${n}`;
+  });
+}
+
+export interface AppliedOverlay {
+  /** Encarts affichés, dans l'ordre. */
+  shown: string[];
+  /** Encarts masqués par la personne (toujours proposés dans « Personnaliser »). */
+  hidden: string[];
+  /** Encarts nouveaux de la méthode (absents de la dernière personnalisation). */
+  added: string[];
+  /** Nombre d'encarts de la surcouche que la méthode ne fournit plus (gardés dans la surcouche). */
+  removed: number;
+  /** Vrai si la version de la méthode du projet diffère de celle vue à la dernière personnalisation. */
+  methodChanged: boolean;
+}
+
+export function applyOverlay(ids: readonly string[], overlay: DashboardOverlay | null, methodVersion: string): AppliedOverlay {
+  if (!overlay) return { shown: [...ids], hidden: [], added: [], removed: 0, methodChanged: false };
+  const present = new Set(ids);
+  const known = new Set(overlay.known);
+  const hiddenSet = new Set(overlay.hidden);
+  const ordered = overlay.order.filter((id) => present.has(id));
+  const placed = new Set(ordered);
+  // Encart absent de l'ordre personnel : à sa place dans la méthode, après l'encart de la méthode qui le précède.
+  const result = [...ordered];
+  ids.forEach((id, i) => {
+    if (placed.has(id)) return;
+    const before = ids.slice(0, i).reverse().find((x) => result.includes(x));
+    result.splice(before ? result.indexOf(before) + 1 : 0, 0, id);
+    placed.add(id);
+  });
+  return {
+    shown: result.filter((id) => !hiddenSet.has(id)),
+    hidden: result.filter((id) => hiddenSet.has(id)),
+    added: overlay.known.length ? ids.filter((id) => !known.has(id)) : [],
+    removed: [...new Set([...overlay.order, ...overlay.hidden])].filter((id) => !present.has(id)).length,
+    methodChanged: overlay.seenMethodVersion !== methodVersion,
+  };
+}
