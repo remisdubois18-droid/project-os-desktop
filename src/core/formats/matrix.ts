@@ -90,6 +90,26 @@ export function cellLabel(cell: MatrixCell): string {
 }
 
 /**
+ * Libellé court d'une case pour l'écran (demande U-4 du chantier U, guide du ton : aucun code de fidélité dans le
+ * tableau principal) ; le libellé complet (`cellLabel`, avec la fidélité) reste dans « Détails techniques » et dans
+ * `docs/formats/MATRICE.md`.
+ */
+export function cellShortLabel(cell: MatrixCell): string {
+  switch (cell.state) {
+    case 'covered':
+      return cell.converter ? 'pris en charge avec convertisseur' : 'pris en charge';
+    case 'untested':
+      return 'non testé';
+    case 'todo':
+      return 'à faire';
+    case 'undeclared':
+      return 'non déclaré';
+    case 'na':
+      return 'sans objet';
+  }
+}
+
+/**
  * Incohérences des déclarations : format inconnu, module non attendu pour ce format, doublon, opération sans objet
  * déclarée, case couverte sans preuve ou avec une preuve hors des tests. Vide si tout est cohérent.
  */
