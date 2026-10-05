@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T17:36Z — LIV-20261005-1740-N reçu (`f82e8ab` fusionnée ; MC74 levée ; MC74-N-1, N-2 ; R-52)
+- Lu à 17:25Z (notification de 17:24Z). Détail : « Suites de la revue MC74 » en fin de fiche.
+
 ### 2026-10-05T16:39Z — LIV-20261005-1630-N reçu (`0ab185e` fusionnée ; MC73 levée sous réserves ; MC73-N-1, U-15)
 - Lu à 16:27Z (notification de 16:26Z). Détail : « Suites de la revue MC73 » en fin de fiche.
 
@@ -2391,6 +2394,42 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   réversible) ; à revoir si un dossier d'essais de l'interface est attribué à N.
 - **Vérifié** : `npm run verify` fini à 16:38:51Z, sortie 0 (2827 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (16:39:36Z) ; `check-overlaps --chantier N` (16:39:40Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
+### Suites de la revue MC74 (LIV-20261005-1740-N) — 2026-10-05
+
+- **MC74-N-1** : le passage avec coffre de `tests/e2e/extensions-panels-droit.spec.ts` tourne **hors de
+  `npm run verify`**, à la demande seulement (dit dans l'en-tête de l'essai et ici). Sans `POS_P_COFFRE`, `npm run verify`
+  exécute la branche sans coffre (affichage égal à ce que rend le service). Choix de la coordination : tout moment C qui
+  touche `ExtensionPanels.tsx` ou `panels-load.ts` demande ce passage au relecteur.
+- **MC74-N-2** : commande exacte du passage avec coffre (Linux, poste de test ; jamais une dépendance du produit) :
+  1. Paquets d'essai (une fois) : `apt-get install -y gnome-keyring libsecret-tools` (`dbus-run-session` fourni par
+     `dbus`).
+  2. Script `trousseau.sh` (dans un dossier de travail temporaire, hors du dépôt) :
+
+     ```
+     set -e
+     printf 'motdepasse-jetable' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+     printf 'valeur-jetable' | secret-tool store --label='essai N' service pos-essai-n compte essai
+     XDG_CURRENT_DESKTOP=GNOME POS_P_COFFRE=1 node scripts/run-e2e.mjs tests/e2e/extensions-panels-droit.spec.ts
+     ```
+  3. Lancement depuis la racine du dépôt, après `npm run build`, avec un dossier court (le démon du trousseau coupe le
+     chemin de son socket) retiré ensuite :
+
+     ```
+     H=$(mktemp -d /tmp/pk-XXXX); mkdir -p $H/.config $H/.cache $H/.local/share $H/.local/state $H/run $H/tmp $H/.npm; chmod 700 $H/run
+     HOME=$H XDG_CONFIG_HOME=$H/.config XDG_CACHE_HOME=$H/.cache XDG_DATA_HOME=$H/.local/share XDG_STATE_HOME=$H/.local/state \
+       XDG_RUNTIME_DIR=$H/run TMPDIR=$H/tmp npm_config_cache=$H/.npm dbus-run-session -- sh trousseau.sh
+     rm -rf $H
+     ```
+  Attendu : 1 réussi (panneau servi et affiché au propriétaire en espace d'équipe). Sans trousseau, `POS_P_COFFRE=1`
+  échoue strictement (aucun repli).
+- **R-52** (règles 14 et 15 de `docs/chantiers/README.md`) : estimations en heures ou en cycles ; avant d'écrire une
+  fonction qu'une bibliothèque éprouvée fait déjà, chercher et écrire ici pourquoi on la reprend ou non ; aucune adoption
+  avant la réponse du propriétaire à Q-23. Ce passage n'écrit aucune fonction nouvelle (en-tête d'essai et fiche
+  seulement) : sans objet ici.
+- **Vérifié** : `npm run verify` fini à 17:35:29Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (17:36:14Z) ; `check-overlaps --chantier N` (17:36:18Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)

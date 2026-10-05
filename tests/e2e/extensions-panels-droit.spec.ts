@@ -7,7 +7,8 @@
  * si l'accord `ui.panel` est en vigueur sur ce poste : en espace d'équipe, il faut le coffre du poste (EC-46, aucun
  * repli) ; dans un conteneur sans coffre, l'accord est inerte et le service ne rend rien. Le chemin « équipe + droit
  * acquis » de l'interface est éprouvé sans coffre par `tests/unit/extensions-panels-load.test.ts`.
- * Passage facultatif avec coffre (MC73-N-1) : sous un trousseau réel, `POS_P_COFFRE=1` lance l'application par
+ * Passage facultatif avec coffre (MC73-N-1), **hors de `npm run verify`** (à la demande seulement, commande dans la
+ * fiche N, « Suites de la revue MC74 ») : sous un trousseau réel, `POS_P_COFFRE=1` lance l'application par
  * `launchAvecCoffre` (chantier Q, `tests/qualite/aides.ts`, lu seulement) et **exige** le panneau affiché au propriétaire
  * en équipe (1 panneau). Arrivée après « Créer l'espace » : attente du menu, indépendante de l'écran d'arrivée (U-15).
  */
