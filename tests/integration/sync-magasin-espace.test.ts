@@ -27,6 +27,34 @@ afterEach(() => env.cleanup());
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
 const STATION: BackendModule = { id: 'poste-seul', migrations: [], replication: { stationFileDirs: ['recordings'] } };
 
+/**
+ * Mode attendu d'un fichier (recette Windows RW2-K-2) : exact sous POSIX. Sous Windows, NTFS ne garde pas les droits
+ * POSIX ; Node y rend `0o444` pour un fichier en lecture seule et `0o666` sinon : seul l'attribut « lecture seule »,
+ * c'est-à-dire l'absence du droit d'écriture du propriétaire, est vérifié (même règle que RW-R-1).
+ */
+function expectMode(path: string, posixMode: number): void {
+  const mode = statSync(path).mode & 0o777;
+  if (process.platform === 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);
+  else expect(mode, path).toBe(posixMode);
+}
+
+/**
+ * Substitution d'un dossier du magasin pendant une copie (recette Windows RW2-K-3). Sous Windows, le système refuse de
+ * renommer un dossier qui contient un fichier ouvert (`EPERM`, `EBUSY` ou `EACCES`) : la substitution est impossible, et
+ * l'essai prouve alors ce qui reste vrai (refus du système, copie intacte, rien d'écrit dehors). Ailleurs, tout refus
+ * est une erreur de l'essai : jamais sauté ni affaibli sous POSIX.
+ */
+function trySwap(swap: () => void): 'swapped' | 'refused-by-system' {
+  try {
+    swap();
+    return 'swapped';
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (process.platform === 'win32' && (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES')) return 'refused-by-system';
+    throw e;
+  }
+}
+
 function setup() {
   env = testEnv();
   const ws = join(env.root, 'espace');
@@ -207,7 +235,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(secret, 'secret', { mode: 0o600 });
     symlinkSync(secret, join(ws, 'files', 'cible.txt'));
     await expect(store.materialize(ref, 'files/cible.txt')).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(statSync(secret).mode & 0o777).toBe(0o600);
+    expectMode(secret, 0o600);
     expect(readFileSync(secret, 'utf8')).toBe('secret');
     // Cible qui est un dossier ; segment occupé par un fichier (K-8 : jamais une erreur Node brute).
     mkdirSync(join(ws, 'files', 'dossier.txt'));
@@ -241,7 +269,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(privateFile, 'privé', { mode: 0o600 });
     linkSync(privateFile, join(ws, 'files', 'lien-physique.txt'));
     await store.materialize(ref, 'files/lien-physique.txt');
-    expect(statSync(privateFile).mode & 0o777).toBe(0o600);
+    expectMode(privateFile, 0o600);
     expect(readFileSync(privateFile, 'utf8')).toBe('privé');
     expect(readFileSync(join(ws, 'files', 'lien-physique.txt'), 'utf8')).toBe('a');
     // K-7 : pendant la copie, aucun temporaire sous `files/…` (il est dans le magasin).
@@ -312,7 +340,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const a = await swapTemp(store.stage(big), victimA);
     expect(a.swapped).toBe(true);
     await expect(a.result).rejects.toMatchObject({ code: 'VALIDATION', message: 'Fichier temporaire du magasin remplacé pendant la copie : refusé.' });
-    expect(statSync(victimA).mode & 0o777).toBe(0o600);
+    expectMode(victimA, 0o600);
     expect(readFileSync(victimA, 'utf8')).toBe('privé A');
     // Écriture dans `files/`.
     const ref = await store.stage(big);
@@ -321,7 +349,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const b = await swapTemp(store.materialize(ref, 'files/sortie.bin', { readOnly: true }), victimB);
     expect(b.swapped).toBe(true);
     await expect(b.result).rejects.toMatchObject({ code: 'VALIDATION', message: 'Fichier temporaire du magasin remplacé pendant la copie : refusé.' });
-    expect(statSync(victimB).mode & 0o777).toBe(0o600);
+    expectMode(victimB, 0o600);
     expect(readFileSync(victimB, 'utf8')).toBe('privé B');
     expect(existsSync(join(ws, 'files', 'sortie.bin'))).toBe(false);
     expect(readdirSync(dir).filter((n) => n.startsWith('.pos-tmp-'))).toEqual([]);
@@ -459,13 +487,13 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     try {
       await store.materialize(ref, 'files/u0/v0/a.txt');
       await new WorkspaceContentStore(ws2).stage(file);
-      expect(statSync(join(ws2, 'files')).mode & 0o777).toBe(0o755);
-      expect(statSync(join(ws2, 'files', '.contents')).mode & 0o777).toBe(0o700);
+      expectMode(join(ws2, 'files'), 0o755);
+      expectMode(join(ws2, 'files', '.contents'), 0o700);
     } finally {
       process.umask(previous);
     }
-    expect(statSync(join(ws, 'files', 'u0')).mode & 0o777).toBe(0o755);
-    expect(statSync(join(ws, 'files', 'u0', 'v0')).mode & 0o777).toBe(0o755);
+    expectMode(join(ws, 'files', 'u0'), 0o755);
+    expectMode(join(ws, 'files', 'u0', 'v0'), 0o755);
     // Espace ouvert par un chemin dont un parent est un lien (macOS `/tmp`, Fedora Atomic `/home`) : admis.
     const via = join(env.root, 'par-lien');
     symlinkSync(env.root, via, 'dir');
@@ -500,7 +528,7 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     }
     expect(swapped).toBe(true);
     await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Fichier temporaire du magasin remplacé pendant la copie : refusé.' });
-    expect(statSync(victim).mode & 0o777).toBe(0o600);
+    expectMode(victim, 0o600);
     expect(readFileSync(victim, 'utf8')).toBe('privé');
     const file = join(src, 'a.txt');
     writeFileSync(file, 'a');
@@ -570,11 +598,11 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     writeFileSync(file, 'a', { mode: 0o600 });
     const ref = await store.stage(file);
     // K-6 : rangé en 400 ; sortie en 644, ou 444 en lecture seule.
-    expect(statSync(store.pathOf(ref)).mode & 0o777).toBe(0o400);
+    expectMode(store.pathOf(ref), 0o400);
     await store.materialize(ref, 'files/sortie.txt');
-    expect(statSync(join(ws, 'files', 'sortie.txt')).mode & 0o777).toBe(0o644);
+    expectMode(join(ws, 'files', 'sortie.txt'), 0o644);
     await store.materialize(ref, 'files/sortie-ls.txt', { readOnly: true });
-    expect(statSync(join(ws, 'files', 'sortie-ls.txt')).mode & 0o777).toBe(0o444);
+    expectMode(join(ws, 'files', 'sortie-ls.txt'), 0o444);
     // K-6 : source FIFO : refusée sans bloquer.
     if (process.platform !== 'win32') {
       const fifo = join(src, 'tube');
@@ -665,17 +693,28 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const pending = store.stage(other).finally(() => {
       done = true;
     });
+    let outcome: 'swapped' | 'refused-by-system' | null = null;
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
-        renameSync(dir, join(outside, 'magasin'));
-        symlinkSync(join(outside, 'magasin'), dir, 'dir');
+        outcome = trySwap(() => {
+          renameSync(dir, join(outside, 'magasin'));
+          symlinkSync(join(outside, 'magasin'), dir, 'dir');
+        });
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));
     }
     expect(swapped).toBe(true);
-    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
-    expect(readdirSync(join(outside, 'magasin')).filter((n) => !n.startsWith('.pos-tmp-')).length).toBe(1);
+    if (outcome === 'swapped') {
+      await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
+      expect(readdirSync(join(outside, 'magasin')).filter((n) => !n.startsWith('.pos-tmp-')).length).toBe(1);
+    } else {
+      // Windows : renommage refusé par le système ; copie intacte, rien d'écrit dehors.
+      const ref = await pending;
+      expect(ref.sha256).toBe(sha(Buffer.alloc(16 * 1024 * 1024, 8)));
+      expect(store.has(ref)).toBe(true);
+      expect(readdirSync(outside)).toEqual([]);
+    }
   });
 
   // MC52-K-2 : socket créé par un processus enfant sous un chemin **relatif** (`cwd`) : un `TMPDIR` long (au-delà de 107
@@ -905,18 +944,29 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const pending = store.stage(big).finally(() => {
       done = true;
     });
+    let outcome: 'swapped' | 'refused-by-system' | null = null;
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
         // Le magasin reste un vrai dossier (pas un lien) ; seul son chemin réel change.
-        renameSync(join(ws, 'files'), join(outside, 'files-deplace'));
-        symlinkSync(join(outside, 'files-deplace'), join(ws, 'files'), 'dir');
+        outcome = trySwap(() => {
+          renameSync(join(ws, 'files'), join(outside, 'files-deplace'));
+          symlinkSync(join(outside, 'files-deplace'), join(ws, 'files'), 'dir');
+        });
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));
     }
     expect(swapped).toBe(true);
-    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
-    expect(readdirSync(join(outside, 'files-deplace', '.contents')).filter((n) => !n.startsWith('.pos-tmp-'))).toEqual([sha('a')]);
+    if (outcome === 'swapped') {
+      await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
+      expect(readdirSync(join(outside, 'files-deplace', '.contents')).filter((n) => !n.startsWith('.pos-tmp-'))).toEqual([sha('a')]);
+    } else {
+      // Windows : renommage refusé par le système ; copie intacte, rien d'écrit dehors.
+      const ref = await pending;
+      expect(ref.sha256).toBe(sha(Buffer.alloc(16 * 1024 * 1024, 7)));
+      expect(store.has(ref)).toBe(true);
+      expect(readdirSync(outside)).toEqual([]);
+    }
   });
 
   it.skipIf(process.platform === 'win32')('MC52-K-4 (M8) : `files/` rendu inscriptible par tous juste après sa création (crochet) : second contrôle, refus', async () => {
@@ -1017,8 +1067,8 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     // Créés par le chemin réel de la marche, jamais par une nouvelle résolution du chemin donné.
     expect(made).toEqual([join(fs.realpathSync.native(real), 'files'), join(fs.realpathSync.native(real), 'files', '.contents')]);
     expect(lstatSync(join(real, 'files', '.contents', ref.sha256)).isFile()).toBe(true);
-    expect(statSync(join(real, 'files')).mode & 0o777).toBe(0o755);
-    expect(statSync(join(real, 'files', '.contents')).mode & 0o777).toBe(0o700);
+    expectMode(join(real, 'files'), 0o755);
+    expectMode(join(real, 'files', '.contents'), 0o700);
     expect(via.has(ref)).toBe(true);
   });
 
@@ -1192,17 +1242,28 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
     const pending = store.stage(big).finally(() => {
       done = true;
     });
+    let outcome: 'swapped' | 'refused-by-system' | null = null;
     while (!done && !swapped) {
       if (readdirSync(dir).some((n) => n.startsWith('.pos-tmp-'))) {
-        renameSync(dir, join(outside, 'magasin-deplace'));
-        mkdirSync(dir, { mode: 0o700 });
+        outcome = trySwap(() => {
+          renameSync(dir, join(outside, 'magasin-deplace'));
+          mkdirSync(dir, { mode: 0o700 });
+        });
         swapped = true;
       }
       await new Promise((r) => setImmediate(r));
     }
     expect(swapped).toBe(true);
-    await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
-    expect(readdirSync(dir)).toEqual([]);
+    if (outcome === 'swapped') {
+      await expect(pending).rejects.toMatchObject({ code: 'VALIDATION', message: 'Magasin des contenus remplacé pendant le dépôt : refusé.' });
+      expect(readdirSync(dir)).toEqual([]);
+    } else {
+      // Windows : renommage refusé par le système ; copie intacte, rien d'écrit dehors.
+      const ref = await pending;
+      expect(ref.sha256).toBe(sha(Buffer.alloc(16 * 1024 * 1024, 4)));
+      expect(store.has(ref)).toBe(true);
+      expect(readdirSync(outside)).toEqual([]);
+    }
   });
 
   // MC54-K-1 = MC54-L-2 : marche arrêtée à `files/` alors que l'espace existe : jamais de lecture par le chemin donné.

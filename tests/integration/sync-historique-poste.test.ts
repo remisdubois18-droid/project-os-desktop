@@ -8,7 +8,7 @@
  * - préparation de l'état initial : retrait de la copie de tout contenu du magasin non désigné par `managedFiles`.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -36,6 +36,73 @@ afterEach(async () => {
   for (const a of authorities.splice(0)) a.close();
   env.cleanup();
 });
+
+/**
+ * Recette Windows RW2-K-1 : crée les dossiers un à un sous `dir` et rend, pour chaque entrée réellement créée, le nom
+ * demandé qui l'a créée. Un système qui distingue tous les noms (Linux) rend chaque nom tel quel ; un système
+ * insensible à la casse ou qui retire le point final (NTFS) fond certains noms dans une entrée déjà créée : ils sont
+ * rendus dans `merged`, avec l'entrée qu'ils désignent réellement (même identité de fichier).
+ */
+function createEntries(dir: string, names: string[], withFile = false) {
+  const creator = new Map<string, string>();
+  const merged: { name: string; entry: string }[] = [];
+  for (const name of names) {
+    const before = new Set(readdirSync(dir));
+    mkdirSync(join(dir, name), { recursive: true });
+    if (withFile) writeFileSync(join(dir, name, 'x.txt'), 'x');
+    const added = readdirSync(dir).filter((n) => !before.has(n));
+    expect(added.length, name).toBeLessThanOrEqual(1);
+    if (added.length === 1) creator.set(added[0]!, name);
+    else {
+      const ino = statSync(join(dir, name)).ino;
+      const entry = [...before].find((n) => statSync(join(dir, n)).ino === ino);
+      expect(entry, name).toBeDefined();
+      merged.push({ name, entry: entry! });
+    }
+  }
+  const distinct = merged.length === 0 && [...creator].every(([entry, name]) => entry === name);
+  return { creator, merged, distinct };
+}
+
+/** Sonde de la casse du dossier d'essai : vrai si `dir` confond deux noms qui ne diffèrent que par la casse. */
+function caseInsensitive(dir: string): boolean {
+  const name = `sonde-casse-${randomUUID()}`;
+  mkdirSync(join(dir, name));
+  try {
+    return existsSync(join(dir, name.toUpperCase()));
+  } finally {
+    rmdirSync(join(dir, name));
+  }
+}
+
+/**
+ * Attente du retrait étroit. Là où le dossier d'essai distingue tous les noms, attente stricte et littérale. Sinon
+ * (NTFS), ce que le produit garantit sur l'entrée réelle : chaque entrée est jugée par le nom demandé qui l'a créée,
+ * retirée une seule fois, aucune perte de dossier gardé, aucun nom fondu dans une entrée de l'autre catégorie.
+ */
+function expectNarrowRemoval(dir: string, created: ReturnType<typeof createEntries>, removedNames: string[], keptNames: string[], fileDirs: string[]) {
+  const left = () => readdirSync(dir).filter((n) => n !== '.contents').sort();
+  if (created.distinct) {
+    expect(fileDirs.sort()).toEqual([...removedNames].sort());
+    expect(left()).toEqual([...keptNames].sort());
+    return;
+  }
+  // Fusion constatée : seulement admise si le dossier d'essai est réellement insensible à la casse (jamais sous Linux).
+  expect(caseInsensitive(dir)).toBe(true);
+  const entries = [...created.creator];
+  const expectedRemoved = entries.filter(([, name]) => removedNames.includes(name)).map(([entry]) => entry).sort();
+  const expectedKept = entries.filter(([, name]) => keptNames.includes(name)).map(([entry]) => entry).sort();
+  // Comparaison étroite conservée : chaque nom fondu le serait aussi par elle (retiré avec un retiré, gardé avec un gardé),
+  // sauf le point final que Windows retire à la création (`enregistrés.` → `enregistrés`) : le système ne peut pas
+  // garder ce dossier à part, l'entrée réelle est jugée par son nom réel.
+  for (const { name, entry } of created.merged) {
+    const by = created.creator.get(entry)!;
+    if (name.replace(/\.+$/, '') === name) expect(removedNames.includes(name), `${name} → ${entry}`).toBe(removedNames.includes(by));
+  }
+  expect(new Set(fileDirs).size, 'aucun double retrait').toBe(fileDirs.length);
+  expect([...fileDirs].sort()).toEqual(expectedRemoved);
+  expect(left()).toEqual(expectedKept);
+}
 
 function temoin(stationFileDirs: string[] = []): BackendModule {
   return {
@@ -193,29 +260,23 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     await o.a.call('backup.create', { destination: archive });
     const copy = join(env.root, 'copie');
     await o.a.call('backup.restore', { path: archive, directory: copy });
-    const { mkdirSync, readdirSync, writeFileSync } = await import('node:fs');
-    const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
+        const { removeStationData, stationDataOf } = await import('../../src/backend/modules/sync/station');
     // MC50-C-1 : retrait étroit (NFC puis casse) : `Recordings`, `recordingſ`, `recordıngs` retirés ; les dossiers que
     // l'utilisateur a pu créer et qu'aucun système de fichiers ne confond avec `recordings` restent.
     const removedNames = ['Recordings', 'recordingſ', 'recordıngs'];
     const kept = ['ｒｅｃｏｒｄｉｎｇｓ', 'ℝecordings', 'rec\u00adordings', 'recordings\ufe0f', ' recordings', 'gardé'];
-    for (const name of [...removedNames, ...kept]) {
-      mkdirSync(join(copy, 'files', name), { recursive: true });
-      writeFileSync(join(copy, 'files', name, 'x.txt'), 'x');
-    }
+    const created = createEntries(join(copy, 'files'), [...removedNames, ...kept], true);
     const removed = removeStationData(copy, [...BACKEND_MODULES, temoin(['recordings'])]);
-    expect(removed.fileDirs.sort()).toEqual([...removedNames].sort());
-    expect(readdirSync(join(copy, 'files')).filter((n) => n !== '.contents').sort()).toEqual([...kept].sort());
+    expectNarrowRemoval(join(copy, 'files'), created, removedNames, kept, removed.fileDirs);
     // MC50-C-2 : déclaration non ASCII : même comparaison étroite.
     const copy2 = join(env.root, 'copie-2');
     await o.a.call('backup.restore', { path: archive, directory: copy2 });
-    for (const name of ['Enregistrés', 'ENREGISTRÉS', 'Enregistre\u0301s', 'enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ']) {
-      mkdirSync(join(copy2, 'files', name), { recursive: true });
-    }
+    const removedNames2 = ['Enregistrés', 'ENREGISTRÉS', 'Enregistre\u0301s'];
+    const kept2 = ['enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ'];
+    const created2 = createEntries(join(copy2, 'files'), [...removedNames2, ...kept2]);
     // MC51-C-1 : déclaration en majuscules et forme décomposée (NFD) : son propre repli est exercé.
     const removed2 = removeStationData(copy2, [...BACKEND_MODULES, temoin(['ENREGISTRE\u0301S'])]);
-    expect(removed2.fileDirs.sort()).toEqual(['ENREGISTRÉS', 'Enregistre\u0301s', 'Enregistrés'].sort());
-    expect(readdirSync(join(copy2, 'files')).filter((n) => n !== '.contents').sort()).toEqual(['enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ'].sort());
+    expectNarrowRemoval(join(copy2, 'files'), created2, removedNames2, kept2, removed2.fileDirs);
     expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom court de Windows \(forme 8\.3, `~N`\) refusé au premier niveau de files\//);
   });
 
