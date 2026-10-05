@@ -2405,6 +2405,10 @@ compte réel, R-26) :
 - **LIV-20261005-1530-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0a52027`. Guide du ton
   (`docs/ergonomie/TON.md`) et REP-20261005-1230-U (U-4, option (c), premier temps) lus.
 
+### 2026-10-05T16:26Z — moment C MC73
+- **LIV-20261005-1630-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0ab185e`. Revue
+  `revues/2026-10-05-moment-C-MC73.md`, partie C et suites, lue.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3502,3 +3506,25 @@ test changé : fiche seulement.
   **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers sans base
   commune avec l'assemblage, comme aux moments précédents ; ce verdict valait aussi à 10:52Z, non écrit alors).
   Typecheck et frontières conformes.
+
+## Moment C MC73 (LIV-20261005-1630-M, 2026-10-05) — compte rendu
+
+Revue : levée ; un mineur, une information.
+
+- **MC73-M-1** (mineur) : « R-21 » ne s'affiche plus dans la colonne « Capacités » des connecteurs. `splitTechnical`
+  retire aussi une référence placée en fin de parenthèse ordinaire (« (avec les comptes, R-21) » → « (avec les
+  comptes) ») ; catalogue inchangé. La section des connecteurs a son bloc « Détails techniques » (références). Essai
+  unitaire étendu à `CONNECTOR_CATALOG` (5 essais) ; mutation (retrait de la référence en fin de parenthèse) détectée
+  (2 échecs). Essai e2e : « R-21 » absent de la ligne CardDAV et présent dans le bloc des connecteurs.
+- La colonne « Protocole » d'un bloc « Détails techniques » n'apparaît que si un élément en déclare un (assistants
+  seulement ; elle était vide pour la transcription).
+- Premier `npm run verify` (16:27Z → 16:37Z) : **code 1**, 1 e2e en échec : l'essai comptait deux en-têtes
+  « Protocole » (le bloc des connecteurs en ajoutait un troisième), puis lisait le dernier bloc, devenu celui des
+  connecteurs. Corrigé (colonne conditionnelle, essai visant chaque section par son titre) ; `providers.spec.ts` et
+  `recordings.spec.ts` relancés seuls : 3 réussis.
+- **MC73-M-2** (information) : point ouvert déjà déclaré (badge des connecteurs par fichier), décision de la
+  coordination avec l'Aide.
+- **Vérifié** : `npm run verify` (16:39Z → 16:49Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 828 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré. `check-overlaps --chantier M` (16:49Z) :
+  **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers sans base
+  commune avec l'assemblage). Typecheck et frontières conformes.

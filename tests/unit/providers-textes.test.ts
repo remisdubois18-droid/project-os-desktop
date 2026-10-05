@@ -3,6 +3,7 @@
  * retirées de la ligne visible et gardées pour « Détails techniques » ; badge court avec majuscule.
  */
 import { describe, expect, it } from 'vitest';
+import { CONNECTOR_CATALOG } from '../../src/core/connectors/catalog';
 import { PROVIDER_CATALOG } from '../../src/core/providers/catalog';
 import { PROVIDER_STATUS_LABELS } from '../../src/core/providers/status';
 import { badgeText, splitTechnical } from '../../src/renderer/features/providers/technical';
@@ -21,11 +22,18 @@ describe('textes d’écran des fournisseurs', () => {
     expect(splitTechnical(t)).toEqual({ visible: t, refs: [] });
   });
 
-  it('aucun texte du catalogue ne montre une référence de décision à l’écran', () => {
-    for (const p of PROVIDER_CATALOG) {
-      expect(splitTechnical(p.compatibility).visible).not.toMatch(/\bR-\d+/);
-    }
+  it('retire une référence placée en fin de parenthèse ordinaire (MC73-M-1)', () => {
+    expect(splitTechnical('personnes, ressources (avec les comptes, R-21)')).toEqual({ visible: 'personnes, ressources (avec les comptes)', refs: ['R-21'] });
+  });
+
+  it('aucun texte des catalogues ne montre une référence de décision à l’écran', () => {
+    const texts = [
+      ...PROVIDER_CATALOG.map((p) => p.compatibility),
+      ...CONNECTOR_CATALOG.flatMap((c) => c.capabilities),
+    ];
+    for (const t of texts) expect(splitTechnical(t).visible).not.toMatch(/\b[A-Z]{1,3}\d?-\d+\b/);
     expect(PROVIDER_CATALOG.some((p) => splitTechnical(p.compatibility).refs.includes('R-31'))).toBe(true);
+    expect(CONNECTOR_CATALOG.some((c) => c.capabilities.some((x) => splitTechnical(x).refs.includes('R-21')))).toBe(true);
   });
 
   it('badges : trois états distincts, jamais confondus', () => {
