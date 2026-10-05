@@ -4,7 +4,9 @@
  * - toujours exécutée : équivalence — sur un jeu moyen, `portfolio.overview` rend exactement le même résultat que la
  *   composition directe des fonctions pures (`computeProjectRow`, `computeTotals`) à partir de lectures fraîches,
  *   pour que toute optimisation (caches, lectures groupées) soit prouvée sans effet sur le résultat ;
- * - mesure, désactivée par défaut : `PORTFOLIO_BENCH=1 npx vitest run tests/integration/portfolio-bench.test.ts`
+ * - mesure, désactivée par défaut : `PORTFOLIO_BENCH=1 npx vitest run tests/integration/portfolio-bench.test.ts
+ *   --disableConsoleIntercept --silent=false` (sans ces deux options, Vitest 5 n'affiche pas les tableaux, MC55-R-1 ;
+ *   `-t "RW-R-2"` ou `-t "EC-19"` pour ne générer qu'un jeu par taille, MC55-R-5)
  *   (tailles : `PORTFOLIO_BENCH_SIZES="30x400,60x500"`), détail des étapes des indicateurs. Même moteur que Vitest
  *   (Node) ; la mesure dans le moteur d'Electron : `node scripts/bench/portfolio-electron.mjs` ; sous Windows : propriétaire.
  */
@@ -13,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { performance } from 'node:perf_hooks';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { PortfolioOverview } from '../../src/core/contracts/api/portfolio';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { computeBudget, resolveFinanceConfig } from '../../src/core/finance';
 import { buildEdges, computeProjectRow, computeTotals, DEPENDENCY_KIND } from '../../src/core/portfolio';
@@ -179,5 +182,88 @@ describe.skipIf(!ENABLED)('portefeuille : mesure (EC-19)', () => {
       );
       expect(overview).toBeGreaterThan(0);
     }, 900_000);
+  }
+});
+
+/**
+ * RW-R-2 (recette Windows du 2026-10-04) : chaque appel du portefeuille mesuré de deux façons, face au seuil de 200 ms
+ * d'UC-21, sans assertion stricte (mesure désactivée par défaut, comme ci-dessus) :
+ * - « premier calcul après modification » : une vraie écriture par l'API (`items.update`, hors chronométrage) avant
+ *   chaque appel, ce qui invalide la synthèse gardée de `portfolio.overview` ;
+ * - « appels répétés » : base inchangée, après un échauffement (la synthèse gardée sert alors).
+ * Seul `portfolio.overview` garde un résultat ; les autres appels recalculent à chaque fois (les deux mesures doivent
+ * alors être proches).
+ */
+describe.skipIf(!ENABLED)('portefeuille : premier calcul après modification et appels répétés (RW-R-2)', () => {
+  const THRESHOLD = 200;
+  for (const [projects, perProject] of SIZES) {
+    it(`${projects} projets × ${perProject} objets`, async () => {
+      const app = await freshApp();
+      const data = await buildPortfolioBench(app, projects, perProject);
+      const first = data.ids[data.ids.length - 1]!;
+      let target = (await app.call('items.list', { projectId: data.ids[0]! }))[0]!;
+      let n = 0;
+      const write = async () => {
+        target = await app.call('items.update', { id: target.id, rev: target.rev, title: `Modifié ${n++}` });
+      };
+      const stats = (t: number[]) => {
+        const s = [...t].sort((a, b) => a - b);
+        return { median: s[Math.floor(s.length / 2)]!, max: s[s.length - 1]! };
+      };
+      const runs = 7;
+      // `check` : contrôle non temporel du résultat rendu après l'écriture (MC55-R-2).
+      const afterWrite = async (fn: () => Promise<unknown>, check?: (result: unknown) => void) => {
+        const t: number[] = [];
+        for (let i = 0; i < runs; i++) {
+          await write();
+          const a = performance.now();
+          const result = await fn();
+          t.push(performance.now() - a);
+          check?.(result);
+        }
+        return stats(t);
+      };
+      const repeated = async (fn: () => Promise<unknown>) => {
+        await fn();
+        const t: number[] = [];
+        for (let i = 0; i < runs; i++) {
+          const a = performance.now();
+          await fn();
+          t.push(performance.now() - a);
+        }
+        return stats(t);
+      };
+      const calls: [string, () => Promise<unknown>][] = [
+        ['portfolio.overview', () => app.call('portfolio.overview', { today: BENCH_TODAY })],
+        ['portfolio.dependencies (ensemble)', () => app.call('portfolio.dependencies', { today: BENCH_TODAY })],
+        ['portfolio.dependencies (1 projet)', () => app.call('portfolio.dependencies', { today: BENCH_TODAY, projectId: first })],
+        ['portfolio.targets (recherche)', () => app.call('portfolio.targets', { projectId: first, query: 'action 1' })],
+        ['portfolio.workload (semaine)', () => app.call('portfolio.workload', { period: 'week' })],
+        ['portfolio.workload (mois)', () => app.call('portfolio.workload', { period: 'month' })],
+      ];
+      const rows: string[] = [];
+      // Garde de l'invalidation (MC55-R-2) : après chaque écriture, la synthèse rendue montre la dernière modification
+      // (dernier événement du projet modifié), donc elle a été recalculée et ne vient pas de la synthèse gardée.
+      const overviewSeesWrite = (result: unknown) => {
+        const row = (result as PortfolioOverview).rows.find((r) => r.projectId === data.ids[0]);
+        expect(row).toBeDefined();
+        expect(row?.lastActivity?.summary).toContain(`Modifié ${n - 1}`);
+      };
+      for (const [name, fn] of calls) {
+        const cold = await afterWrite(fn, name === 'portfolio.overview' ? overviewSeesWrite : undefined);
+        const warm = await repeated(fn);
+        const over = [cold.median > THRESHOLD ? 'après modification' : '', warm.median > THRESHOLD ? 'répété' : ''].filter(Boolean).join(', ') || 'non';
+        rows.push(`| ${name} | ${cold.median.toFixed(1)} | ${cold.max.toFixed(1)} | ${warm.median.toFixed(1)} | ${warm.max.toFixed(1)} | ${over} |`);
+      }
+      console.log(
+        [
+          `\n## RW-R-2 — ${projects} × ${perProject} = ${data.items} objets, ${data.links} dépendances (${runs} mesures, ms)`,
+          `| Appel | après modification, médiane | après modification, max | répété, médiane | répété, max | médiane > ${THRESHOLD} ms |`,
+          '|---|---:|---:|---:|---:|---|',
+          ...rows,
+        ].join('\n'),
+      );
+      expect(rows).toHaveLength(calls.length);
+    }, 1_800_000);
   }
 });

@@ -9,7 +9,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
-import { api, apiRaw, createWorkspace, launch, nav, sandbox, stubSaveDialog } from './aides';
+import { api, apiRaw, createWorkspace, espaceRouvert, launch, nav, sandbox, stubSaveDialog } from './aides';
 
 function readSheet(path: string): string[][] {
   const t = readTable(decodeBytes(new Uint8Array(readFileSync(path))).text, ';');
@@ -78,6 +78,7 @@ test('parcours 5 : connexion installée, maître explicite par champ respecté, 
   // 6. Relance : données de base conservées ; connexion retirée visible dans l'onglet du projet avec son historique.
   await app.close();
   ({ app, page } = await launch(s));
+  await espaceRouvert(page);
   item = await api<It>(page, 'items.get', { id: a1.id });
   expect(item.title).toBe('Recenser les besoins');
   expect(item.fields.echeance).toBe('2026-10-15');

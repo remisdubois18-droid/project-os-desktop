@@ -482,3 +482,22 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   `TMPDIR`, `npm_config_cache` redirigés) : `npm run check` terminé à 20:13Z : vert (2 662 tests réussis, 34 ignorés) ;
   `npm run test:e2e` terminé à 20:19Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 20:19Z : 0 bloquant.
   Disponible. **Reste** : recette Windows.
+- 2026-10-03T21:32Z : **LIV-20261003-2120-P reçu** (lu à 21:22Z ; déclencheur à 21:21:57Z) ; assemblage `0789d891` fusionné.
+  **Fait** : MC40-S-3 (transition K×P, choix réversible de la coordination) — étape « sans empreinte » du parcours HTTPS :
+  `toContainText(/Point injoignable|Certificat du point non reconnu \(/)`, commentée « transition K×P (MC40-S-3),
+  resserrée sur le message de K après l'intégration commune » ; aucune autre attente changée.
+  **Vérifié** : (1) sur ma branche (assemblage `0789d891` + P) : `team-setup.spec.ts` 1 réussi (21:22Z) ; (2) sur une
+  fusion locale non poussée de `origin/claude/chantier-k-collaboration` (`d85ed883`, commit d'essai `69bddadf` dans un
+  worktree jetable, retiré ensuite) : construction 0, `team-setup.spec.ts` 1 réussi (code 0, 21:23Z) ; dans la même
+  fusion, l'attente resserrée sur le seul « Certificat du point non reconnu ( » : 1 réussi (le message de K est bien
+  celui affiché) ; `npm run check` terminé à 21:27Z : vert (2 664 tests réussis, 34 ignorés) ; `npm run test:e2e`
+  terminé à 21:32Z : 97 réussis, 1 ignoré ; `check-overlaps --chantier P` à 21:32Z : 0 bloquant. **Reste** : resserrer
+  l'attente sur le message de K après l'intégration commune (relance annoncée) ; recette Windows.
+- 2026-10-03T22:26Z : **LIV-20261003-2220-P reçu** (lu à 22:16Z ; déclencheur à 22:15:16Z) ; assemblage `19a0a170` (K
+  `6835ace` compris) fusionné. **Fait** : MC41-P-1 — fin de la transition MC40-S-3 : l'étape « sans empreinte » attend le
+  seul message de K, `toContainText('Certificat du point non reconnu (')` ; branche « Point injoignable » et commentaire
+  de transition retirés. MC41-P-2, P-3 : notés.
+  **Vérifié** : `team-setup.spec.ts` sur l'assemblage + P : 1 réussi (22:17Z) ; `npm run check` terminé à 22:20Z : vert
+  (2 674 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 22:26Z : 97 réussis, 1 ignoré ;
+  `check-overlaps --chantier P` à 22:26Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
+  **Reste** : recette Windows.
