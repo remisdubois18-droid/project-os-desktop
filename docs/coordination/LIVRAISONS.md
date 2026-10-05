@@ -23,6 +23,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 intégrée le 2026-09-29 (`01a9ed1`, sous réserves), relance 1 |
 | M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) ; évaluation Windows de la transcription locale (précision R-34, LIV-20260929-1205-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-N), point 4 débloqué (LIV-20260929-1135-N) |
+| U — ergonomie | `session_01WbM7LBBHw2vnKr7Ap5gqPh` | `claude/chantier-u-ergonomie` | lancé le 2026-10-05 à 10:42:47Z (moment A du 2026-10-05, base `4b34514`, LIV-20261005-LANCE-U) |
 
 ## Registre
 
@@ -1331,6 +1332,16 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Intégration poussée : `20825d9` (`npm run verify` de 14:48Z à 14:58Z : 2331 tests réussis, 30 ignorés ; 95 e2e réussis, 1 ignoré ; sortie 0). Contrôle d'alignement du guide : 42 états identiques.
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
+
+### LIV-20261005-LANCE-U et LIV-20261005-1015-K, -P, -L, -M, -N, -O, -R, -S, -G, -Q — Moment A du chantier U (ergonomie) et moment C MC68 (journal réduit, R-42)
+- Moment A du chantier U : revue `revues/2026-10-05-moment-A-U.md` (chevauchement à résoudre, UA-1 à UA-12, corrigés ; vérification de levée : levée sous réserves, UB-1 à UB-11 corrigés) ; transfert CH-48 ; pré-câblage P-U1 (module `ui` vide). Moment C MC68 : revue `revues/2026-10-05-moment-C-MC68-K.md`, K `2530af9` **levé sous réserves** (code levé ; étude ADR-K11 v4, MC68-K-1 à K-7). Intégration poussée : `4b34514` (fusion de K `24a0f6c` ; `npm run verify` de 10:28Z à 10:39Z : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0). Textes : `scratchpad/gen/mc68/liv/*.txt` et `scratchpad/gen/momentA-ux/launch-U.txt` de la session de coordination.
+- Livraisons : dix déclencheurs créés de 10:40:45Z à 10:41:45Z, tirés une fois chacun de 10:40:50Z à 10:41:56Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
+- Lancement : `create_session` du chantier U à 10:42:47Z (`session_01WbM7LBBHw2vnKr7Ap5gqPh`, branche `claude/chantier-u-ergonomie` depuis `claude/cool-curie-c6snmd` à `4b34514`), après les livraisons (condition de la vérification de levée).
+- Demandes portées :
+  - K : version 5 de l'étude (MC68-K-1 à K-7 ; Q-21 dans la formulation corrigée ; portée « par compte » des préférences de U en L0) ; frontière avec U (K n'attend pas U pour L0 à L6 ; U seul responsable des changements d'écran du §G ; essai partagé `portfolio-extremite-masquee` ; `KIND_LABELS` par la coordination) ; C-1, C-2, C-4 à C-7 au moment A de la construction de R-48 ; aucun lot de construction avant ;
+  - P : `Welcome.tsx`, `welcome-actions.tsx` et leur essai passés à U ; R7 (mode compact de `JoinWizard`) en demande plus tard ;
+  - L, M, N, O, R, S, G, Q : transfert CH-48 et règle des composants partagés (ajouts seulement, changement cassant par moment B) ; points propres (L : cahier d'écran Documents ; M : panneaux de réunion par `meetingPanels` ; N : panneaux d'extension jamais masqués, essais gardés verts, `ui.*` distinct de `ui.render` ; O, G : textes courts en demande ; R : R6, `plural()` du noyau, fichiers CH-40 exclus ; S : liste des écrans changés, Aide › État de vérification ; Q : lot T par autorisation bornée).
+- Question au propriétaire : Q-21 (et confirmation sur le brouillon partagé), `REGISTRE_DECISIONS.md` § R-48.
 
 ### LIV-20261005-0915-K — Moment C MC67 et choix du propriétaire sur R-48 (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC67-K-Q.md`, K (`b1ffdae`) et Q (`b791469`) **levés**, aucun bloquant ni réserve ; MC66-K-1 levée. Intégration poussée : `841b386` (`npm run verify` de 09:01Z à 09:11Z sur `00bb010` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
