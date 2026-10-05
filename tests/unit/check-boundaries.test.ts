@@ -75,3 +75,28 @@ describe('frontières : magasin des contenus construit par backend-app.ts seul (
     expect(r.out).toMatch(/seul backend\/app\/backend-app\.ts construit le magasin des contenus/);
   });
 });
+
+describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', () => {
+  const GUIDE = { 'docs/guide/etats.md': '# États\n', 'docs/guide/images/x.md': '# x\n', 'docs/ergonomie/TON.md': '# Ton\n' };
+  const HELP = 'src/renderer/features/help/HelpPage.tsx';
+  it.each([
+    ['import par défaut avec ?raw', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
+    ['import dynamique avec ?raw', "const t = import('../../../../docs/guide/etats.md?raw');\n"],
+  ])('%s depuis features/help : accepté', (_label, text) => {
+    expect(check({ ...GUIDE, [HELP]: text }).status).toBe(0);
+  });
+
+  it.each([
+    ['sans ?raw', HELP, "import etats from '../../../../docs/guide/etats.md';\n"],
+    ['un autre module d’interface', 'src/renderer/features/projects/x.tsx', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
+    ['le shell', 'src/renderer/shell/x.tsx', "import etats from '../../../docs/guide/etats.md?raw';\n"],
+    ['un sous-dossier du guide', HELP, "import x from '../../../../docs/guide/images/x.md?raw';\n"],
+    ['un autre dossier de docs', HELP, "import t from '../../../../docs/ergonomie/TON.md?raw';\n"],
+    ['un fichier de code du guide', HELP, "import v from '../../../../docs/guide/verifier-guide.mjs?raw';\n"],
+    ['la couche backend', 'src/backend/modules/ui/x.ts', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
+  ])('%s : refusé', (_label, path, text) => {
+    const r = check({ ...GUIDE, [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/ne peut pas importer/);
+  });
+});
