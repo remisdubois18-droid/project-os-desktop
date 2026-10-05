@@ -60,7 +60,7 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas.',
-  'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
+  'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet » ou lire un type ou un objet de ce projet ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -344,6 +344,12 @@ export class AccessService {
     return !!account && this.decideFor('items.create', { projectId }, account).allowed;
   }
 
+  /** Le compte (actif) administre-t-il l'espace (gestion des membres et rôles) ? Nombre de remises d'un contenu (K-14). */
+  accountManagesWorkspace(accountId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return !!account && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, account).allowed;
+  }
+
   private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
     const rule = ACCESS_RULES.get(method)!;
     return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
@@ -479,15 +485,54 @@ export class AccessService {
   }
 
   /**
-   * Graphe des dépendances masqué pour le compte de l'appel (MC19-K-8, choix réversible de la coordination) : un objet
-   * d'un projet que le compte ne peut pas lire (« Lire un projet ») devient « élément d'un projet non accessible ».
-   * Employé par le filtre de `portfolio.dependencies` ; à employer aussi par l'export `.vsdx` avant d'écrire le fichier
-   * (demande K-17). Sans effet hors du mode équipe.
+   * Graphe des dépendances masqué pour le compte de l'appel (MC19-K-8). Employé par le filtre de `portfolio.dependencies` ;
+   * l'export `.vsdx` lit les dépendances par cet appel (appel imbriqué de la coordination, K-17 close), il est donc
+   * masqué de même. Sans effet hors du mode équipe.
+   * Règle de la coordination, forme définitive (MC24-K-1, LIV-20261001-2130-K, choix réversible) : une extrémité est
+   * en clair **seulement** si (a) le compte peut lire **cet objet** (décision de `items.get`), ou (b) le compte peut lire
+   * **le projet de l'objet** (décision de `projects.get`), ou (c) le compte a « Lire les dépendances » attribué **sans
+   * condition** et **sur ce projet précisément** (portée de projet). La règle ne dépend pas du projet demandé : le
+   * portefeuille entier et l'onglet d'un projet masquent les mêmes objets.
    */
   maskDependencies(overview: DependencyOverview, profile: Actor): DependencyOverview {
     if (!this.isTeam()) return overview;
     const account = this.callerAccount(profile.id);
-    return maskDependencyOverview(overview, (projectId) => this.decideFor('projects.get', { projectId }, account).allowed);
+    const itemsGet = ACCESS_RULES.get('items.get')!;
+    const projects = new Map<string, boolean>();
+    const readsProject = (projectId: string) => {
+      if (!projects.has(projectId)) projects.set(projectId, this.readsProjectDependencies(account, projectId));
+      return projects.get(projectId)!;
+    };
+    return maskDependencyOverview(
+      overview,
+      (end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),
+    );
+  }
+
+  /**
+   * Clauses (b) et (c) du masquage des dépendances (MC23-K-1, MC24-K-1) : le compte lit le projet (`projects.get`), ou
+   * « Lire les dépendances » lui est accordé sur ce projet (décision) **et** il le détient par une permission **sans
+   * condition** de portée « projet » sur ce projet même. Ni une permission sur l'espace entier, ni une permission sous
+   * condition (règle « @moi » ou autre), ne suffit.
+   */
+  private readsProjectDependencies(account: AccessAccount | null, projectId: string): boolean {
+    if (this.decideFor('projects.get', { projectId }, account).allowed) return true;
+    if (!account || !this.decideFor('portfolio.dependencies', { projectId }, account).allowed) return false;
+    const rule = ACCESS_RULES.get('portfolio.dependencies')!;
+    return heldPermissions(this.load(), account.id).some(
+      (h) => h.rule === null && h.scope.kind === 'project' && h.scope.projectId === projectId && selectorCovers(h.grant, rule),
+    );
+  }
+
+  /**
+   * Nombre de comptes actifs qui lisent un projet (lot K-14, §9.3) : même décision que `projects.get`, calcul local sur
+   * l'état d'accès du poste (répliqué) ; nombre seulement. Espace individuel : aucun lecteur d'équipe (0).
+   */
+  projectReaderCount(projectId: string): { count: number } {
+    if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    if (!this.isTeam()) return { count: 0 };
+    const count = this.load().accounts.filter((acc) => acc.active && this.decideFor('projects.get', { projectId }, acc).allowed).length;
+    return { count };
   }
 
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */

@@ -2,7 +2,8 @@
  * Section « Point de synchronisation de l'équipe » (UC-42, R-22 ; chantier K, missions 2 et 3) : adresse du point,
  * profil d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion ; mission 3 :
  * inscription de ce poste (nœud gardé dans le coffre), synchronisation, journal des opérations (« écrite localement, non
- * synchronisée », refusées, interrompues ; opérations reçues non appliquées). Rien n'est activé pour un espace individuel.
+ * synchronisée », refusées, interrompues ; opérations reçues non appliquées) ; écrans C7 (d) point déménagé et (e) sortie
+ * de ce poste (`PointMoveLeave`). Rien n'est activé pour un espace individuel.
  */
 import { useId, useState } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
@@ -10,7 +11,10 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
+import { PointMoveLeave } from './PointMoveLeave';
+import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -38,6 +42,7 @@ export function SyncPage() {
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
   const [token, setToken] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
@@ -105,6 +110,24 @@ export function SyncPage() {
                     ))}
                   </select>
                 </FormField>
+                <CertificateField
+                  id={`${id}-pin`}
+                  value={pin}
+                  onChange={setPin}
+                  emptyMeans={s.point?.certificateSha256 ? 'Vide : l’empreinte déjà épinglée pour cette adresse est gardée.' : 'Vide : validation habituelle du certificat (autorité reconnue).'}
+                />
+                {s.point?.certificateSha256 && (
+                  <p className="small" aria-label="Empreinte épinglée">
+                    Empreinte épinglée pour cette adresse : <code>{displayPin(s.point.certificateSha256)}</code>{' '}
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => run(() => call('sync.configure', removePinParams(s.point!)))}
+                    >
+                      Retirer l’empreinte
+                    </Button>
+                  </p>
+                )}
                 {facts && (
                   <dl className="small" aria-label="Faits du profil">
                     <dt>Où sont les données</dt>
@@ -118,7 +141,15 @@ export function SyncPage() {
                   </dl>
                 )}
                 <div>
-                  <Button variant="primary" disabled={busy || !currentUrl.trim()} onClick={() => run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile }))}>
+                  <Button
+                    variant="primary"
+                    disabled={busy || !currentUrl.trim() || !certificateParam(pin).ok}
+                    onClick={async () => {
+                      const p = certificateParam(pin);
+                      if (!p.ok) return;
+                      if (await run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile, ...(p.value ? { certificateSha256: p.value } : {}) }))) setPin('');
+                    }}
+                  >
                     Enregistrer l’adresse
                   </Button>
                   {s.point && (
@@ -132,6 +163,7 @@ export function SyncPage() {
                 <section className="card" aria-label="Jeton de ce poste">
                   <h2>Jeton de ce poste</h2>
                   <p className="small">{TOKEN_LABELS[s.token]}. Le jeton reste dans le coffre de ce poste : jamais dans l’espace, la sauvegarde, l’export ni l’historique.</p>
+                  <HolderNotice node={s.node} />
                   <FormField label="Jeton" htmlFor={`${id}-token`}>
                     <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
                   </FormField>
@@ -214,10 +246,24 @@ export function SyncPage() {
                 </section>
               )}
               {s.available && <ConflictsSection run={run} busy={busy} version={version} />}
+              <PointMoveLeave
+                status={s}
+                nodeLabel={(state) => NODE_LABELS[state]}
+                onChanged={() => {
+                  setUrl(null);
+                  setProfile(null);
+                  setLast(null);
+                  status.reload();
+                  journal.reload();
+                  setVersion((v) => v + 1);
+                }}
+              />
               <section className="card" aria-label="Journal de ce poste">
                 <h2>Journal de ce poste</h2>
                 {journal.data && (
                   <>
+                    <ReceivedDivergence failed={journal.data.received.failed} />
+                    <ContentProblems contents={journal.data.contents} />
                     <p className="small muted">
                       {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
                       {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
@@ -297,8 +343,8 @@ export function SyncPage() {
                 Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions
                 et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
                 initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
-                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version ; rejoindre un espace et émettre ou révoquer un
-                jeton ne se font que par l’API et les tests.
+                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version (rejoindre une équipe : assistant « Rejoindre une
+                équipe » de « Mise en place de l’équipe ») ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
               </p>
             </>
           )}

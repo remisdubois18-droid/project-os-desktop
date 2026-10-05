@@ -119,7 +119,8 @@ export function selectorText(selector: CapabilitySelector, labelOf: (method: str
     case 'group':
       return `groupe « ${groupLabel(selector.group)} »${selector.nature ? ` (${NATURE_LABELS[selector.nature]})` : ''}`;
     case 'nature':
-      return `toutes les capacités de ${NATURE_LABELS[selector.nature]}`;
+      // Élision devant une voyelle (revue MC36-P-6) : « d'écriture », « d'administration », « de lecture ».
+      return `toutes les capacités ${/^[aeéèêiou]/i.test(NATURE_LABELS[selector.nature]) ? 'd’' : 'de '}${NATURE_LABELS[selector.nature]}`;
   }
 }
 

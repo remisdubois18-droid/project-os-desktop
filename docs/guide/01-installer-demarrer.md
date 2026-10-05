@@ -2,9 +2,9 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `d0d6e65`) |
+| Fonction | État (source : `STATUS.md`, commit `79cee3d`) |
 |---|---|
-| Installateur Windows (version de recette 0.7.0) | Construit, non signé ; **Windows non vérifié** (installation et lancement à vérifier : `docs/VERIFICATION_WINDOWS.md`) |
+| Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recette complète à faire par un agent : `docs/RECETTE_WINDOWS_AGENT.md`) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
@@ -13,11 +13,11 @@ Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et 
 
 ## Installer sous Windows — Windows non vérifié
 
-La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.part1` à `part4`) avec un script
-`assembler-installateur.cmd`.
+La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.part1` à `.partN` ; leur nombre dépend de
+la taille de l’installateur) avec un script `assembler-installateur.cmd`.
 
-1. Placez les fichiers dans un même dossier et double-cliquez `assembler-installateur.cmd` : l’installateur est
-   reconstitué et son empreinte vérifiée.
+1. Placez les fichiers dans un même dossier et double-cliquez `assembler-installateur.cmd` : le script vérifie
+   qu’il ne manque aucun morceau, reconstitue l’installateur et vérifie son empreinte.
 2. Lancez `Project-OS-Setup-<version>.exe`. L’installateur **n’est pas signé** : si Windows affiche « Windows a protégé
    votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**. L’installation se fait
    dans votre profil, sans droits d’administrateur.
@@ -25,6 +25,8 @@ La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.p
 
 > Ces étapes sont celles de la recette humaine Windows (option A), **pas encore faite**. L’installation silencieuse de
 > l’option B, elle, a été exécutée une fois par le propriétaire (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
+> La recette Windows de la version 0.8.0 est décrite dans [`RECETTE_WINDOWS_AGENT.md`](../RECETTE_WINDOWS_AGENT.md) :
+> elle est exécutée par un agent sur le PC du propriétaire, qui constate et signale ; rien n’est validé par lui.
 > Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
 > [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
 > version.

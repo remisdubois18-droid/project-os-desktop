@@ -175,6 +175,11 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
   `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
   (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
+- `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre)
+- C5 (UC-42, ligne `UC42.fichiers-c5` du registre : « magasin de l'espace : fichiers nouveaux à inscrire dans la fiche de
+  K ») : `src/backend/content-store/**` (magasin des contenus de l'espace et implémentation de `FilesPort`) ; tests
+  `tests/integration/sync-magasin-espace.test.ts`
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
@@ -405,7 +410,7 @@ des responsables, en lecture seule.
 
 ### K-17 — Export `.vsdx` du graphe des dépendances : masquer les objets illisibles avant d'écrire le fichier (MC19-K-8)
 
-- Statut : en attente d'une réponse
+- Statut : **close** (LIV-20261001-1650-K)
 - Répondant attendu : coordination (`src/backend/modules/portfolio/export-vsdx.ts`, fichier de la coordination)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK15 — 2026-10-01
@@ -418,11 +423,73 @@ des responsables, en lecture seule.
   `src/backend/modules/access/service.ts`) ; testé pour `portfolio.dependencies`.
 - Options : (a) appel ajouté par la coordination ; (b) export refusé en mode équipe quand une extrémité est illisible.
 - Bloqué : le masquage du fichier `.vsdx` seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : option (a) par une autre voie — l'export lit les dépendances par un appel imbriqué de `portfolio.dependencies` (filtre des résultats de K appliqué ; `d7191dc`, `a87f272`) ; l'appel proposé aurait fait importer le module des droits par celui du portefeuille (frontières).
+
+### K-21 — C5 : branchement de `ModuleContext.files` et attribution de `src/backend/content-store/**`
+
+- Statut : **répondue** (LIV-20261004-0520-K, moment C MC48 : option (a) ; attribution confirmée au registre ;
+  branchement par la coordination après les corrections de sécurité de K, conditionné aux relances MC49 et MC50)
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261003-1935-K (point 7) — 2026-10-04
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « (1) Le magasin des contenus de l'espace et l'implémentation de `FilesPort` sont livrés par K sous
+  `src/backend/content-store/store.ts` (`WorkspaceContentStore`, constructeur `(dossier de l'espace, modules)`),
+  inscrits dans la fiche de K d'après la ligne `UC42.fichiers-c5` (« fichiers nouveaux à inscrire dans la fiche de K ») :
+  confirmez-vous cette attribution au registre ? (2) Pouvez-vous brancher `ModuleContext.files` dans
+  `src/backend/app/backend-app.ts` (§9.1 point 10 : fichier de la coordination), une instance par espace ouvert, puis le
+  rendre obligatoire quand vous le jugerez prêt ? »
+- Contexte : `stage`, `has`, `pathOf`, `materialize` tenus par `tests/integration/sync-magasin-espace.test.ts` (rangement
+  par empreinte en lecture seule, copie atomique vérifiée, refus de `CONTENTS_DIR` et de ses alias, des dossiers propres
+  au poste, des segments non portables, des liens qui sortent de `files/`). Aucun réseau : la présence au point avant
+  l'envoi et avant le rejeu (§9.1 point 9) est la tranche suivante de K, dans `src/backend/modules/sync/**`.
+- Options : (a) attribution confirmée, branchement par la coordination ; (b) autre emplacement (par exemple
+  `src/backend/modules/sync/files-store.ts`) : K déplace le fichier.
+- Bloqué : l'emploi de `ctx.files` par un module (aucun appelant aujourd'hui).
+- Peut continuer : dépôt et lecture par empreinte côté `sync` (fichiers de K).
+
+### K-20 — Test de bout en bout de M : copie reçue d'un contenu partagé sur un poste lecteur (tranche C de K-14)
+
+- Statut : **répondue** (LIV-20261003-1825-K : option (a), choix réversible R-42 de la coordination ; réception branchée dans le cycle par K le 2026-10-03, M remplacera son assertion après l'intégration). **Correction de vérité (MC37-KD-7)** : l'essai cité ci-dessous était inexact — avec la réception branchée, le test de M **réussissait** (aucun compte choisi sur B à son étape 1) et seul le test « lecteur » de K échouait ; l'assertion de M échoue seulement si Lou est choisie sur B avant la synchronisation.
+- Répondant attendu : chantier M (`tests/integration/recordings-shares.test.ts`), arbitrage coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1800-K (point 4) — 2026-10-02
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Le test « partage accepté au point et reçu par B sans texte » cherche le texte dans **toutes** les
+  tables de B hors `items` et `events`, `recording_share_contents` compris. Avec la réception de K (§9.1 point 6), un
+  poste dont le compte lit le projet reçoit, comme prévu, une copie `received` (`held`, texte dans `content`). Pouvez-vous
+  exclure de cette recherche la ligne `direction = 'received'` de `recording_share_contents` (ou vérifier qu'elle n'existe
+  que pour un compte lecteur), en gardant la recherche sur les tables répliquées, les paramètres captés et `events.data` ? »
+- Contexte : essai fait (réception branchée dans le cycle) : seul ce test échoue (« poste B TEXTE-PRIVE… : expected
+  [ 'recording_share_contents' ] to deeply equal [] »).
+- Options : (a) M adapte l'assertion ; (b) K ne reçoit qu'à la demande (`sync.receiveContents`, méthode à ajouter au
+  contrat). Choix réversible de K en attendant (R-42) : réception livrée (`SyncService.receiveContents`), essayée par les
+  tests de K, **non branchée dans le cycle** (`CONTENT_RECEPTION_IN_CYCLE = false`).
+- Bloqué : le branchement de la réception dans la synchronisation.
+
+### K-19 — Fichier de test de composant de K sous `tests/unit-web/` (MC31-K-3)
+
+- Statut : **répondue** (LIV-20261002-1530-K : option (a) retenue, `tests/unit-web/sync*.test.ts` attribué à K). Historique : le contrôle des chevauchements (14:26:57Z) signalait le fichier
+  « hors attribution » (**bloquant**). L'option (b) est impossible : sous `tests/unit`, le fichier est vérifié par la
+  configuration TypeScript du nœud (sans types DOM) et `npm run typecheck` échoue (essai `0d6e2b3`, 14:27:55Z) ; il
+  doit rester sous `tests/unit-web` (configuration web). Test remis à sa place ; **option (a) demandée** : attribuer
+  `tests/unit-web/sync*` à K. Le constat reste dans l'historique de la branche (aucune réécriture) jusqu'à la décision.
+- Répondant attendu : coordination (registre des responsabilités, fichiers attribués à K)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — LIV-20261002-1330-K — 2026-10-02
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pouvez-vous ajouter `tests/unit-web/sync*` (et `tests/unit-web/access*`) aux fichiers attribués à K,
+  comme `tests/unit-web/recordings*` pour M ? Le test de composant demandé par MC31-K-3 y est écrit
+  (`tests/unit-web/sync-point-move-leave.test.ts`). »
+- Contexte : MC31-K-3 demande un test de composant sous `tests/unit-web` ; la liste de K ne nomme que `tests/unit|integration|e2e`.
+- Options : (a) attribuer le motif à K ; (b) déplacer le test sous un autre chemin de K (environnement `node` seulement).
+- Bloqué : rien.
 
 ### K-16 — Rejeu local : compte du contrôle d'accès distinct de l'auteur inscrit à l'historique (MC14-K-4)
 
-- Statut : en attente d'une réponse
+- Statut : **option (a) livrée et employée** (EC-56 livré par la coordination, LIV-20261002-1135-K ; employé par K dans
+  `realignAsPoint` : `actorId`/`actorName` = compte qui arbitre ; compte emprunté lu au journal de réception, revue
+  EC56-1 ; **MC14-K-4 repris**). Réponse antérieure : répondue (LIV-20261001-0230-K, moment C MC15)
 - Répondant attendu : coordination (dispatcher, `src/backend/api/**`, et `ReplicationDeclaration`/`ReplayRequest` dans `src/backend/modules/types.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — relance LK10 — 2026-10-01
@@ -436,8 +503,8 @@ des responsables, en lecture seule.
   celui du compte emprunté.
 - Options : (a) champ `actorId` ; (b) garder l'état actuel (limite écrite) ; (c) retirer le repli sans droit et
   n'offrir que « prendre acte ».
-- Bloqué : MC14-K-4 seulement. Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
+- Bloqué : rien (MC14-K-4 repris par EC-56, fermé au moment C MC31).
+- Réponse en vigueur : option (a), EC-56 livré et employé (LIV-20261002-1135-K). Réponse précédente : option (b) gardée, option (a) devenue l'écart EC-56.
 
 ### K-15 — Décision d'une proposition venue du point : méthode du noyau pour l'enregistrer (QA-07, MC14-K-2)
 
@@ -456,7 +523,9 @@ des responsables, en lecture seule.
 
 ### K-14 — ADR-K8 révisée (révision 3) : nouvelle revue et ajout de contrat
 
-- Statut : en attente d'une réponse
+- Statut : **révision 4, alignée, lot publié** (`docs/CONTRACTS.md` §9, LIV-20261002-1135-K) ; commit de contrat seul de
+  K livré (§9.3 point 1), code générique ensuite ; choix métier R-46 (A à F) en attente du propriétaire (propositions
+  prudentes du §9 appliquées d'ici sa réponse)
 - Répondant attendu : coordination (M pour sa partie de l'ADR commune ; propriétaire pour Q1 à Q5)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit `f678c97` (révision 3 ; révision 4, alignement : voir le journal du 2026-09-30, LIV-20260930-1520-K) — 2026-09-30
@@ -1041,21 +1110,9 @@ propriétaire avant toute mise en service.
    l'origine émet `purge` par la file ; le point et tout poste qui détient la capacité de conservation l'appliquent
    aux copies orphelines (poste d'origine perdu, jeton révoqué), avec aperçu et trace, automatiquement seulement si le
    responsable l'active.
-7. **Seul ajout de contrat proposé** (additif ; décidé et écrit par la coordination seule, avant tout code de K et de
-   M) :
-   ```ts
-   // src/backend/modules/types.ts, ReplicationDeclaration (champ facultatif)
-   sharedContent?: {
-     /** Méthodes captées du partage ; `stop` garde les copies reçues, `purge` les fait supprimer partout. */
-     methods: { publish: string; stop: string; purge: string };
-     /** Table propre au poste des contenus reçus ou publiés (share_id, project_id, author_id, kind, sha256, size, content). */
-     contentTable: string;
-     /** File durable des opérations émises hors d'un appel (id, method, params, account_id, account_name, created_at). */
-     outboxTable: string;
-     /** Actions d'historique propres au poste, retirées de l'état initial (Q3 : retirées de l'historique commun). */
-     stationEventActions?: readonly string[];
-   };
-   ```
+7. **Ajout de contrat** : remplacé par le lot de contrat publié par la coordination — `docs/CONTRACTS.md` §9 (règles 1
+   à 13, part de K au §9.3, ordre au §9.6 ; `ReplicationDeclaration.sharedContent`, `managedFiles`,
+   `stationEventKinds`, `ModuleContext.files`, `ReplayRequest.source`), qui fait foi (LIV-20261002-1135-K).
    `sync` lit ces déclarations génériquement ; aucun nom de M n'est codé dans K.
 
 **(c) Citation et historique (Q3, ADK8-9)** : la citation est rangée **dès l'extraction** dans une table propre au
@@ -1236,10 +1293,14 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   révision locale n'est pas recopiée de celle du point (compteur propre au poste, table du noyau) ; le rejeu s'adapte.
 - **« Garder celle du point » sans droit d'écriture (revues MC12-K-3, MC13-K-3)** : si le compte choisi n'écrit plus
   dans le projet (refus `FORBIDDEN` seulement ; toute autre erreur est rendue telle quelle), et s'il lit encore l'objet,
-  l'écriture locale de réalignement est rejouée comme la réception, jamais envoyée. Le contrôle d'accès du rejeu se
-  fait sous le compte auteur de la dernière écriture d'un autre compte sur l'objet ; l'historique la nomme au compte
-  qui arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) ». « Prendre acte » est offert pour
-  toutes les sortes de conflits : aucun conflit sans issue. Choix réversible, à revoir.
+  l'écriture locale de réalignement est rejouée comme la réception, jamais envoyée. Règle en vigueur (EC-56 fermé,
+  MC31) : le contrôle d'accès du rejeu se fait sous le compte auteur de la **dernière opération reçue du point** qui a
+  touché l'objet (journal de réception `sync_received_entities`, migration `sync.0007`, propre au poste ; un
+  réalignement n'y figure jamais) ; l'historique inscrit comme auteur le compte qui arbitre (`actorId`/`actorName`,
+  EC-56), avec la mention « réalignement sur le point (sans droit d'écriture) » ; colonnes d'auteur du contenu
+  inchangées. Limites : objet reçu avant `sync.0007`, ou dernier auteur reçu sans droit (un plus ancien en aurait) :
+  « prendre acte » seulement (MC31-K-5, `COLLABORATION.md` §5.1). « Prendre acte » est offert pour toutes les sortes de
+  conflits : aucun conflit sans issue. Choix réversible, à revoir.
 - **Propositions émises depuis un poste (revue MC13-K-1)** : au point, une `proposals.create` (modification ou
   transition) suit la même référence causale que les écritures directes : si aucune opération d'un autre nœud n'a
   touché l'objet depuis la base du poste (`baseSeq`), sa `baseRev` (révision locale, décalée après un refus ou un
@@ -1287,16 +1348,26 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   point, et le motif « droit retiré » par le poste. Écart de statut comparé au dernier statut connu du point (noté à
   chaque transition reçue, ou constaté par un conflit) : l'alerte s'éteint quand le point rejoint ce poste. « Garder la
   mienne » d'un statut déjà atteint envoie le passage avec un commentaire (celui de l'opération d'origine, sinon un texte
-  d'arbitrage) ; « le point n'admet pas ce passage » seulement pour une transition non prévue (pas un commentaire
-  manquant). Reprise d'une opération du point déjà enregistrée : rien d'ajouté. Limite : messages avec la clé du statut,
-  pas son libellé.
+  d'arbitrage) ; le passage est évalué sur ce poste comme au point (transition prévue, ses conditions sur les valeurs
+  actuelles, règles du type, MC21-K-3) : non permis → refus des faits, rien renvoyé. Reprise d'une opération du point
+  déjà enregistrée : rien d'ajouté. Messages avec les libellés des statuts (MC20-K-3, MC21-K-5).
 - **Graphe des dépendances (MC19-K-8, choix de la coordination, réversible)** : en mode équipe, un objet d'un projet que
   le compte ne peut pas lire est masqué dans `portfolio.dependencies` (« élément d'un projet non accessible », projet
-  « projet non accessible », conflits neutres) par le filtre des résultats ; l'export `.vsdx` attend l'appel de la
-  méthode de masquage de K dans le fichier de la coordination (demande K-17).
-- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3)** : refus du point pour transition bloquée → message
-  des faits (« le point n'admet pas ce passage : prenez acte, ou gardez celle du point ») ; sinon le passage est envoyé
-  au point seul (rien à écrire ici).
+  « projet non accessible », conflits neutres ; statut du projet et indicateur « supprimé » neutres, prédicat
+  `isMaskedEnd` pour l'onglet et l'export, MC20-K-2) par le filtre des résultats ; l'export `.vsdx` lit les dépendances
+  par un appel imbriqué de l'API, donc masqué de même (K-17 close). **Règle de la coordination, forme définitive (MC24-K-1,
+  LIV-20261001-2130-K, choix réversible ; remplace celles de MC21 et MC23)** : une extrémité est en clair seulement si
+  (a) le compte peut lire **cet objet** (décision de `items.get`), ou (b) le compte peut lire **le projet de l'objet**
+  (décision de `projects.get`), ou (c) le compte a « Lire les dépendances » attribué **sans condition** et **sur ce
+  projet précisément** (portée de projet). La règle ne dépend pas du projet demandé : l'onglet d'un projet et le
+  portefeuille entier masquent les mêmes objets. Testé (réponse et fichier) : une permission sur tout l'espace (KL6,
+  KM2, KM2s), une permission sous condition (KN6, KN6c, KN4), la lecture d'un type ou d'un objet (KM3, KM3t, KN7, KN1)
+  ne lèvent pas le masque des autres objets ; ce sont les cas essayés, pas une preuve de toutes les combinaisons.
+  Limites : sur un lien à extrémité masquée restent les identifiants opaques (objet, projet, projet du lien), la date
+  de création du lien, l'indicateur « entre projets », le nombre et le genre des conflits (contrat de la coordination, non affichés, MC21-K-4, MC23-K-4).
+- **« Garder la mienne » d'un statut déjà atteint ici (MC18-K-3, MC21-K-3)** : passage évalué comme au point (workflow,
+  conditions, règles) ; non permis → refus des faits (« … le point n'admet pas ce passage depuis « X » : <raison>. Prenez
+  acte, ou gardez celle du point. ») ; permis → envoyé au point seul, avec un commentaire (rien à écrire ici).
 - **Objet du point absent, supprimé puis restauré au point (MC18-K-4)** : repère propre au poste, le conflit d'origine
   n'est jamais réécrit ; restauré au point, l'objet est de nouveau dit absent tant qu'il manque.
 - **Refus d'une décision de proposition (MC17-K-1, MC17-K-2)** : un refus « transition bloquée » d'une acceptation
@@ -1322,6 +1393,10 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
 
 ### ADR-K10 — Changement de point et sortie d'un poste (C7 (d), (e)) (appliquée, vague 7, 2026-09-30 ; choix réversibles, à revoir)
 
+**Écrans (LIV-20261002-0940-K, attribués à K par la coordination, R-42)** : section « Point déménagé » et « Sortie de ce
+poste » de la page « Point de synchronisation » (`src/renderer/features/sync/PointMoveLeave.tsx`), gardées par les mêmes
+permissions que l'API ; parcours `tests/e2e/sync-move-leave.spec.ts`. Linux seulement (Windows non vérifié).
+
 - **Déménagement du point** (même dossier du point recopié ailleurs, même numéro d'ordre) : le point a une identité
   (`pointId`, tirée au premier démarrage, gardée dans son dossier). `GET /v1/identity` **sans jeton** rend seulement le
   protocole et cette identité (aucune donnée de l'espace), pour qu'un poste vérifie la nouvelle adresse **avant** d'y
@@ -1341,6 +1416,13 @@ Statut : **choix techniques réversibles de K** (règle R-42 : « choix réversi
   (`access.disableTeam`) redevient possible. Le point garde l'historique des opérations reçues de ce poste. Le poste lit
   la réponse du point (`left`, MC11-K-4) : « nœud détaché au point » seulement si le point l'a détaché ; sinon « le
   point n'avait pas ce nœud attribué à ce compte ». Un compte ne détache jamais le nœud d'un autre compte.
+
+### ADR-K11 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, **non appliquée** ; en attente de l'accord du propriétaire)
+
+Étude au journal : **version 4**, entrée « 2026-10-05T09:19Z — ADR-K11, version 4 », limitée aux réponses du propriétaire
+(Q-1 à Q-20, 2026-10-05 vers 09:00Z) ; elle remplace la version 3 (« 2026-10-05T02:16Z », présentée au propriétaire), elle-même
+après les versions 1 (non recevable, MC63) et 2 (MC64). Une question nouvelle (Q-21, §F.1). Numéro choisi parce qu'ADR-K9 et
+ADR-K10 sont déjà pris (C-3).
 
 ## Journal
 
@@ -2997,3 +3079,7424 @@ cette fiche. Aucune migration.
 réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 (K-16) ; K-14 ouverte
 (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules
 en attente du lot de contrat.
+
+### 2026-10-01T16:50Z — LIV-20261001-1650-K reçu (intégré dans `d0d6e65`, levée sous réserves ; K-17 close ; relance LK16 : MC20-K-2, K-3, MC20-COORD-3, -5, -6)
+
+### 2026-10-01T17:10Z — LIV-20261001-1650-K : compte rendu (relance LK16)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC20-K-2** : extrémité masquée sans statut du projet ni indicateur « supprimé » (valeurs neutres) ; prédicat
+  `isMaskedEnd(end)` exporté (`src/core/access/masking.ts`) pour l'onglet et l'export (coordination) ; test unitaire
+  `access-masking.test.ts`. Limite : identifiants opaques gardés.
+- **MC20-COORD-3** : le catalogue dit que l'export exige aussi « Lire les dépendances » (commentaire et libellé de la
+  capacité : « Exporter le graphe des dépendances (exige aussi « Lire les dépendances ») »).
+- **MC20-COORD-5 (choix réversible, à revoir)** : projet lisible pour le masque = « Lire un projet », ou lecture plus
+  étroite dans le projet (règle de la liste des projets), ou lecture des dépendances de ce projet ; test (Max, groupe
+  portefeuille sur Alpha : objets d'Alpha visibles, ceux de Beta masqués).
+- **MC20-K-3** : libellés des statuts dans les messages de conflit (« Abandonnée », « Prise ») ; « passage non prévu »
+  distingué par le workflow de l'objet (`declaredPassage`), plus par le mot « commentaire » du refus.
+- **MC20-COORD-6** : commentaire de `maskDependencies` à jour ; K-17 close, K-16 répondue (fiche).
+- MC20-K-4 : rien à faire (choix de la coordination).
+
+**Mutations (LK16, `$SP/mut-lk16.py`)** : 5 sur 5 détectées.
+
+**Vérifications** : `check-overlaps --chantier K` (16:56Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (16:56Z → 17:08Z) : **exit 0** ; vitest **213 fichiers réussis, 1 ignoré ; 2351 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/core/access/catalog.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `tests/unit/access-masking.test.ts` (nouveau),
+`tests/integration/access-portfolio-export.test.ts`, `tests/integration/sync-conflicts.test.ts`, cette fiche. Aucune
+migration.
+
+**Reste, limites** : identifiants opaques dans le graphe masqué ; l'onglet (bouton, statut d'une extrémité masquée) est à
+la coordination avec `isMaskedEnd` ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent
+d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive
+[H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T18:35Z — LIV-20261001-1835-K reçu (LK16 non intégrée, bloquant MC21-K-1 ; règle de masquage de la coordination ; relance LK17 : MC21-K-1 à K-7)
+
+### 2026-10-01T18:52Z — LIV-20261001-1835-K : compte rendu (relance LK17)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC21-K-1 (bloquant) et MC21-K-2 (règle de la coordination)** : masque décidé **par extrémité** : en clair seulement
+  si le compte peut lire cet objet (`items.get`), ou si l'objet est du projet demandé et que le compte lit les
+  dépendances de ce projet ; clause `readsWithin` retirée. Tests (réponse **et** fichier `.vsdx`) : KM3 (lecture d'un
+  seul objet de Beta : cet objet en clair, les autres masqués), KM3t (lecture du type « décision » de Beta : les actions
+  masquées), KM2 (dépendances de tout l'espace, lecture d'Alpha : Beta et Gamma masqués dans le portefeuille), et le
+  cas MC20-COORD-5 gardé (dépendances d'Alpha seules : Alpha en clair).
+- **MC21-K-3 (réserve)** : « Garder la mienne » évalue le passage comme le point (`passageCheck` : transition prévue,
+  conditions sur les valeurs actuelles, règles du type) ; non permis → refus `VALIDATION` des faits, rien renvoyé.
+  Test KS1 (« Le champ « Décideur » doit être renseigné. » ; synchronisation suivante : rien envoyé ni refusé).
+- **MC21-K-4** : genre du conflit d'un lien masqué : limite écrite (contrat de la coordination, non affiché).
+- **MC21-K-5** : libellés des statuts aussi dans `authority.ts` ; deux lignes de la fiche mises à jour.
+- **MC21-K-6** : aide de l'aperçu des droits réécrite selon la règle de masquage.
+- **MC21-K-7** : tests de l'homonyme (prédicat), de la règle (KM2, KM3, KM3t) et du libellé (KS3).
+
+**Mutations (LK17, `$SP/mut-lk17.py`)** : 7 sur 7 détectées (dont la clause `readsWithin` remise, et la lecture des
+dépendances de l'espace comptée pour tous les projets).
+
+**Vérifications** : `check-overlaps --chantier K` (18:41Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL sans base commune. `npm run verify` avec `HOME`, `XDG_*` et
+`npm_config_cache` redirigés (18:41Z → 18:50Z) : **exit 0** ; vitest **214 fichiers réussis, 1 ignoré ; 2366 tests
+réussis, 30 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/core/access/masking.ts`, `src/backend/modules/access/service.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+`tests/unit/access-masking.test.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/integration/sync-conflicts.test.ts`, cette fiche (plus les fichiers de LK16, non intégrés). Aucune migration.
+
+**Reste, limites** : identifiants opaques et genre de conflit sur un lien masqué ; écart de statut non réalignable ici
+(dit tant qu'il dure) ; objet du point absent d'un poste : dit, non recopié ; EC-56 ; K-14 ouverte (aucun code de
+partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du
+lot de contrat.
+
+### 2026-10-01T20:16Z — LIV-20261001-2015-K reçu (LK17 non intégrée, MC23-K-1 ; règle de masquage corrigée par la coordination ; relance LK18)
+
+### 2026-10-01T20:34Z — LIV-20261001-2015-K : compte rendu (relance LK18)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC23-K-1 (règle corrigée par la coordination, choix réversible)** : une extrémité est en clair seulement si (a) le
+  compte peut lire cet objet (`items.get`), ou (b) l'objet est du projet demandé **et** le compte lit ce projet
+  (`projects.get`) ou a « Lire les dépendances » attribué **sur ce projet précisément** (portée de projet ; décision
+  accordée **et** détention par une attribution de portée « projet » sur ce projet). Une attribution sur tout l'espace
+  ne lève plus le masque (`access/service.ts`, `readsProjectDependencies`) ; aide de l'aperçu des droits
+  réécrite. **Rectificatif (MC24-K-1)** : inexact pour une permission **sous condition** sur le projet demandé (essais
+  KN6, KN6c, KN4 du relecteur) ; corrigé par LK19. Tests (réponse **et** fichier `.vsdx`) : **KL6** (Max, portefeuille sur l'espace et lecture d'Alpha, onglet
+  et export de Beta : Beta et Gamma masqués, page sans le nom de Beta), **KM2s** (portefeuille entier, Beta clôturé,
+  `includeClosed` : tout hors d'Alpha masqué, auteur « — » sur les 2 liens à aval masqué), clause « lit ce projet »
+  (`projects.get` sur Beta sans lecture de ses objets : Beta en clair dans son onglet, Gamma masqué). KM4 /
+  MC20-COORD-5 (portefeuille attribué sur Alpha) toujours tenu.
+- **MC23-K-3** : `tests/unit/sync-passage.test.ts` : méthode d'essai (règle « responsable si en cours » rendue
+  bloquante) : passage vers « En cours » sans responsable non permis, avec le message de la règle ; permis avec un
+  responsable ou vers « Terminée » ; méthode fournie (alerte seule) : permis.
+- **MC23-K-4** : limites de la fiche complétées (date de création du lien, « entre projets », projet du lien, nombre
+  et genre des conflits).
+- **MC23-K-2** : rien à faire (délivrance).
+
+**Mutations (LK18)** : 6 sur 6 détectées. Script joint ci-dessous (les scripts `$SP/mut-lk7.py` à `mut-lk17.py` cités
+plus haut ne sont pas joints : ils sont restés dans un dossier temporaire de session, perdu ; ne plus les tenir pour
+preuve).
+
+```python
+#!/usr/bin/env python3
+# Mutations à la main de LK18 : chaque mutation est appliquée, les tests visés sont lancés, le fichier est rétabli.
+import os, subprocess, tempfile, sys
+ROOT = '/home/user/project-os-desktop'
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+MUTS = [
+  ('M7 passageCheck sans les règles du type', SYN,
+   "if (rules.length) return { allowed: false", "if (false) return { allowed: false", ['tests/unit/sync-passage.test.ts']),
+  ('M8 attribution sur l’espace acceptée pour (b)', ACC,
+   "h.scope.kind === 'project' && h.scope.projectId === projectId && selectorCovers", "selectorCovers", [EXP]),
+  ('M9 règle de LK17 (décision seule pour (b))', ACC,
+   "this.readsProjectDependencies(account, overview.projectId)", "this.decideFor('portfolio.dependencies', { projectId: overview.projectId }, account).allowed", [EXP]),
+  ('M10 (b) sans la condition « projet demandé »', ACC,
+   "(readsDependencies && end.projectId === overview.projectId)", "readsDependencies", [EXP]),
+  ('M11 (b) toujours vraie pour le projet demandé', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "return true;", [EXP]),
+  ('M12 clause projects.get retirée', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", "", [EXP, 'tests/integration/access-phase-roles.test.ts']),
+]
+env = dict(os.environ)
+t = tempfile.mkdtemp()
+env.update(HOME=t, XDG_CONFIG_HOME=t+'/c', XDG_CACHE_HOME=t+'/k', XDG_DATA_HOME=t+'/d', TMPDIR=t, npm_config_cache=t+'/n')
+bad = 0
+for name, f, old, new, tests in MUTS:
+    p = os.path.join(ROOT, f); src = open(p).read()
+    if src.count(old) != 1: print(f'{name}: motif introuvable'); bad += 1; continue
+    open(p, 'w').write(src.replace(old, new))
+    try:
+        r = subprocess.run(['npx', 'vitest', 'run', *tests], cwd=ROOT, env=env, capture_output=True, text=True)
+    finally:
+        open(p, 'w').write(src)
+    print(f"{name}: {'détectée' if r.returncode != 0 else 'NON détectée'}", flush=True)
+sys.exit(bad)
+```
+
+Sortie : M7 à M12 « détectée » (M12, clause `projects.get` retirée, d'abord non détectée : test « clause (b) par
+« Lire un projet » » ajouté, puis détectée).
+
+**Vérifications** : `check-overlaps --chantier K` (20:21:54Z) : sortie 2, 0 bloquant, 3 `UC_PARTAGE` déjà connus,
+« vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`, `XDG_*`, `TMPDIR` et
+`npm_config_cache` redirigés (20:21:37Z → 20:33:42Z) : **exit 0** ; vitest **217 fichiers réussis, 1 ignoré ; 2384
+tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+`tests/unit/sync-passage.test.ts` (nouveau), cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T21:30Z — LIV-20261001-2130-K reçu (LK18 non intégrée, bloquant MC24-K-1 ; règle de masquage, forme définitive ; relance LK19 ; assemblage c194e8b fusionné)
+
+### 2026-10-01T21:44Z — LIV-20261001-2130-K : compte rendu (relance LK19)
+
+**Fait, vérifié (tests réels, mutations à la main)**
+- **MC24-K-1 (bloquant), règle de masquage, forme définitive** : une extrémité est en clair seulement si (a) le compte
+  lit cet objet (`items.get`), ou (b) le projet de l'objet (`projects.get`), ou (c) a « Lire les dépendances »
+  attribué **sans condition** sur ce projet précisément (`h.rule === null`, portée de projet). La règle ne dépend plus
+  du projet demandé (décision mémorisée par projet). Aide de l'aperçu des droits réécrite. Tests (onglet de Beta **et**
+  portefeuille entier, réponse **et** fichier `.vsdx`) : **KN6** (lecture de Beta sous « titre = @moi » : seul l'objet
+  « Max » en clair), **KN6c** (« toutes les capacités » sous condition : tout Beta masqué), **KN4** (groupe portefeuille
+  sous condition : tout Beta masqué), témoin (c) sans condition (tout Beta en clair). KM4 / MC20-COORD-5 tenu par (c) ;
+  KL6, KM2, KM2s, KM3, KM3t tenus ; « clause (b) » : le portefeuille entier montre les mêmes objets que l'onglet.
+- **MC24-K-2** : onglet de Beta et portefeuille pour un compte qui lit le type « décision » de Beta (KN7 : seule la
+  décision en clair) ou un seul objet de Beta (KN1 : seul cet objet) ; le retour de `readsWithin` est détecté (M3).
+- **MC24-K-3** : script de mutations ci-dessous : racine en argument, worktree jetable de `HEAD` dans un dossier
+  temporaire privé (`$TMPDIR`, mode 700, retiré à la fin), « détectée » seulement si un test échoue (rapport JSON de
+  vitest), sinon « erreur » ou « NON détectée ».
+- **Fiche** : règle définitive écrite (« cas essayés, pas une preuve de toutes les combinaisons ») ; rectificatif du
+  compte rendu LK18 (« ne lève plus jamais le masque » : inexact pour une permission sous condition).
+- **MC24-K-4** : sans objet avec la forme définitive (même masque dans l'onglet et le portefeuille, testé).
+
+**Mutations (LK19)** : **8 sur 8 détectées**, chacune par des tests en échec nommés : M1 (forme de LK18 : permission
+sous condition comptée) → KN6, KN6c, KN4 ; M2 (dépendance au projet demandé) → « clause (b) », portefeuille ; M3
+(`readsWithin`) → KM3, KN1, KN7… ; M4 (permission sur l'espace) → 10 tests ; M5 (`projects.get`) → « clause (b) » ;
+M6 (`items.get`) → KM3, KN6… ; M7, M8 (`passageCheck`) → `sync-passage`.
+
+```python
+#!/usr/bin/env python3
+"""Mutations à la main de K (LK19). Usage : python3 mut-lk19.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR), jamais dans le dépôt
+donné. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+MUTS = [
+  ('M1 permission sous condition comptée pour (c) (forme de LK18)', ACC, 'h.rule === null && ', '', [EXP]),
+  ('M2 (b), (c) limitées au projet demandé (forme de LK18)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || (end.projectId === overview.projectId && readsProject(end.projectId)),', [EXP]),
+  ('M3 readsWithin remis dans (b)', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;",
+   "if (this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId)) return true;", [EXP]),
+  ('M4 permission sur l’espace acceptée pour (c)', ACC, "h.scope.kind === 'project' && h.scope.projectId === projectId && ", '', [EXP]),
+  ('M5 clause projects.get retirée', ACC, "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", '', [EXP]),
+  ('M6 clause items.get retirée', ACC,
+   "(end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),",
+   "(end) => void itemsGet || readsProject(end.projectId),", [EXP]),
+  ('M7 passageCheck sans les règles du type', SYN, 'if (rules.length) return { allowed: false', 'if (false) return { allowed: false', [PAS]),
+  ('M8 passageCheck : règles évaluées au statut d’origine', SYN,
+   'evaluateRules(type, { title: row.title, state: to, fields })', 'evaluateRules(type, { title: row.title, state: from, fields })', [PAS]),
+]
+
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ.get('TMPDIR') or None)
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for name, f, old, new, tests in MUTS:
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, 'report.json')
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"{name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur le commit `a29be4f`, arbre propre) : `check-overlaps --chantier K` (21:33:05Z) : sortie 2,
+0 bloquant, 3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify`
+avec `HOME`, `XDG_*`, `TMPDIR` et `npm_config_cache` redirigés (21:33:16Z → 21:44:28Z) : **exit 0** ; vitest **217
+fichiers réussis, 1 ignoré ; 2393 tests réussis, 34 ignorés** ; Playwright **95 réussis**.
+
+**Fichiers modifiés** : `src/backend/modules/access/service.ts`, `tests/integration/access-portfolio-export.test.ts`,
+cette fiche. Aucune migration.
+
+**Reste, limites** : identifiants opaques, date de création, « entre projets », nombre et genre des conflits sur un
+lien masqué ; écart de statut non réalignable ici (dit tant qu'il dure) ; objet du point absent d'un poste : dit, non
+recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de la file exclusive [H] ; aucun écran
+`movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat.
+
+### 2026-10-01T22:24Z — LIV-20261001-2225-K reçu (LK19 intégrée dans 2ffbfbf, levée ; relance LK20 : MC25-K-1, K-2, K-3, K-5 ; assemblage 2ffbfbf fusionné)
+
+### 2026-10-01T22:36Z — LIV-20261001-2225-K : compte rendu (relance LK20, tests seulement)
+
+**Fait, vérifié**
+- **MC25-K-1** : variante de KN4 dont la condition ne porte pas sur « @moi » (groupe portefeuille sur Beta sous « titre
+  ≠ x », toujours vraie) : tout Beta masqué, onglets et portefeuille, réponse et fichier.
+- **MC25-K-2** : `expectClear` vérifie aussi l'**onglet d'Alpha** : mêmes objets en clair dans l'onglet de Beta, celui
+  d'Alpha et le portefeuille entier (témoin (c) : Beta en clair dans l'onglet d'Alpha).
+- **MC25-K-3** : script de mutations : `TMPDIR` obligatoire (refus sinon), un rapport JSON par mutation, effacé avant
+  le lancement.
+- **MC25-K-5** : titre du bloc de tests de LK18 : « ne lève pas le masque d’un projet non lu dans les cas essayés ».
+- **MC25-K-4** : noté (anciennes attentes du relecteur contraires à la règle définitive).
+- Aucun changement de code applicatif.
+
+**Mutations (LK20)** : **10 sur 10 détectées** par des tests en échec, dont M2b (N2 du relecteur : restriction au
+projet demandé dans un onglet seulement) → témoin (c), et M1b (N4 : seules les conditions « @moi » exclues) → variante
+MC25-K-1.
+
+```python
+#!/usr/bin/env python3
+"""Mutations à la main de K (LK20). Usage : TMPDIR=<dossier privé> python3 mut-lk20.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+MUTS = [
+  ('M1 permission sous condition comptée pour (c) (forme de LK18)', ACC, 'h.rule === null && ', '', [EXP]),
+  ('M2 (b), (c) limitées au projet demandé (forme de LK18)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || (end.projectId === overview.projectId && readsProject(end.projectId)),', [EXP]),
+  ('M2b (b), (c) limitées au projet demandé dans un onglet, portefeuille inchangé (N2 du relecteur)', ACC,
+   'account).allowed || readsProject(end.projectId),', 'account).allowed || ((!overview.projectId || end.projectId === overview.projectId) && readsProject(end.projectId)),', [EXP]),
+  ('M1b seules les conditions « @moi » exclues de (c) (N4 du relecteur)', ACC, 'h.rule === null && ', "(h.rule === null || !JSON.stringify(h.rule).includes('@moi')) && ", [EXP]),
+  ('M3 readsWithin remis dans (b)', ACC,
+   "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;",
+   "if (this.decideFor('projects.get', { projectId }, account).allowed || this.readsWithin(account, projectId)) return true;", [EXP]),
+  ('M4 permission sur l’espace acceptée pour (c)', ACC, "h.scope.kind === 'project' && h.scope.projectId === projectId && ", '', [EXP]),
+  ('M5 clause projects.get retirée', ACC, "if (this.decideFor('projects.get', { projectId }, account).allowed) return true;", '', [EXP]),
+  ('M6 clause items.get retirée', ACC,
+   "(end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),",
+   "(end) => void itemsGet || readsProject(end.projectId),", [EXP]),
+  ('M7 passageCheck sans les règles du type', SYN, 'if (rules.length) return { allowed: false', 'if (false) return { allowed: false', [PAS]),
+  ('M8 passageCheck : règles évaluées au statut d’origine', SYN,
+   'evaluateRules(type, { title: row.title, state: to, fields })', 'evaluateRules(type, { title: row.title, state: from, fields })', [PAS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"{name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `2195e0a`, arbre propre) : `check-overlaps --chantier K` (22:24:47Z) : sortie 2, 0 bloquant,
+3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`,
+`XDG_*`, `TMPDIR` et `npm_config_cache` redirigés vers un dossier privé (22:24:59Z → 22:36:00Z) : **exit 0** ; vitest
+**217 fichiers réussis, 1 ignoré ; 2394 tests réussis, 34 ignorés** ; Playwright **95 réussis**. Un premier lancement,
+avec `TMPDIR=/tmp` par erreur, a été arrêté (par son identifiant) avant toute conclusion et n'est pas compté.
+
+**Fichiers modifiés** : `tests/integration/access-portfolio-export.test.ts`, cette fiche.
+
+**Reste, limites** : inchangés depuis LK19 (identifiants opaques, date de création, « entre projets », nombre et genre
+des conflits sur un lien masqué ; statut et bouton d'une extrémité masquée dans l'onglet : coordination, avec
+`isMaskedEnd` ; EC-56 ; K-14 ouverte ; aucun écran `movePoint`/`leave` (P) ; C5 modules en attente du lot de contrat).
+
+### 2026-10-01T23:56Z — LIV-20261001-2355-K reçu (lu à 23:56Z ; LK20 intégrée dans 149bafb, levée ; aucune relance obligatoire ; MC26-K-1 noté : heure de lecture réelle ; MC26-K-2 facultatif, `git worktree prune` en tête du prochain script de mutations ; assemblage 149bafb fusionné)
+
+### 2026-10-02T00:14Z — LIV-20261001-2355-K : vérifications de la poussée de l'accusé
+
+- `check-overlaps --chantier K` (2026-10-01T23:57:04Z, sur `63e23cb`) : sortie 2, 0 bloquant, « vérification incomplète »
+  (chantiers A à H et CTRL), 3 `UC_PARTAGE` déjà connus.
+- `npm run verify` sur `63e23cb`, environnement redirigé : 1er lancement (23:57:26Z → 00:02:17Z) : **exit 1**, 1 test en
+  échec hors de K : `tests/integration/providers.test.ts` « coffre des secrets > retrait » (« Fournisseur injoignable
+  (ECONNRESET) », fournisseur d'essai local). Ce fichier seul, rejoué 3 fois : 25 sur 25. Le seul écart avec
+  l'assemblage 149bafb est la fiche. 2e lancement (00:03:06Z → 00:14:27Z) : **exit 0** ; vitest 221 fichiers réussis,
+  1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
+- **Demande K-18 au coordinateur (information)** : échec intermittent observé une fois dans `providers.test.ts`
+  (chantier M), cause non établie par K ; à transmettre au responsable du fichier.
+
+### 2026-10-02T01:20Z — LIV-20261002-0119-K reçu (lu à 01:20Z ; accusé 2d44ad1 intégré dans b4ddbcc, levée ; K-18 transmise à M, MC27-K-1 ; aucune relance ; assemblage b4ddbcc fusionné)
+- Vérifications de la poussée (sur `17be5fe`) : `check-overlaps --chantier K` (01:20:52Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (01:21:10Z → 01:30:30Z) : **exit 0** ; vitest
+  221 fichiers réussis, 1 ignoré ; 2421 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T02:18Z — LIV-20261002-0217-K reçu (lu à 02:18Z ; accusé c25723f intégré dans 6e3e7a9, levée ; K-18 corrigé par M, d3b44b6 ; MC28-K-1 noté ; aucune relance ; assemblage 6e3e7a9 fusionné)
+- Vérifications de la poussée (sur `40d799d`) : `check-overlaps --chantier K` (02:18:20Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (02:18:25Z → 02:27:13Z) : **exit 0** ; vitest
+  222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T03:11Z — LIV-20261002-0310-K reçu (lu à 03:11Z ; accusé bf8c9a8 intégré dans c29515d, levée ; MC29-K-1 noté ; aucune relance ; assemblage c29515d fusionné)
+- Vérifications de la poussée (sur `f48f006`) : `check-overlaps --chantier K` (03:11:04Z) : sortie 2, 0 bloquant,
+  « vérification incomplète » ; `npm run verify`, environnement redirigé (03:11:08Z → 03:19:53Z) : **exit 0** ; vitest
+  222 fichiers réussis, 1 ignoré ; 2422 tests réussis, 34 ignorés ; Playwright 96 réussis.
+
+### 2026-10-02T09:39Z — LIV-20261002-0940-K reçu (lu à 09:39Z ; écrans C7 (d) changement de point et C7 (e) sortie d’un poste attribués à K, choix R-42 de la coordination ; assemblage fusionné)
+
+### 2026-10-02T09:55Z — LIV-20261002-0940-K : compte rendu (écrans C7 (d), C7 (e))
+
+UC couverts : UC-42 (C7 (d) changement de point, C7 (e) sortie d'un poste : écrans).
+
+**Fait, vérifié**
+- **C7 (d), « Point déménagé à une nouvelle adresse »** (`PointMoveLeave.tsx`, page « Point de synchronisation ») :
+  visible dès qu'une adresse est configurée ; utilisable seulement si l'aperçu des permissions du compte courant
+  (`access.myPermissions`, toujours permis) accorde `sync.movePoint` (même règle que l'API, qui garde son refus) ;
+  sinon refus explicite qui nomme la permission. Avant validation, la limite MC11-K-5 en clair (« l'identité du point
+  est publique : elle protège d'une erreur d'adresse, pas d'un serveur hostile ; vérifiez l'adresse »). Saisie de la
+  nouvelle adresse, profil facultatif (« inchangé » par défaut). Résultat : « Adresse changée : … ; file d'envoi
+  conservée ; jeton et nœud de ce poste, s'il en a, reliés à la nouvelle adresse » ; ou le motif exact de l'API sous
+  « Déménagement refusé » (identité différente : « … rejoignez l'espace de nouveau »).
+- **C7 (e), « Sortie de ce poste de l'équipe »** : même garde (`sync.leave`) ; bouton « Faire quitter l'équipe à ce
+  poste… » → fenêtre de confirmation qui énonce les conséquences (nœud détaché au point ou révocation par
+  l'administrateur, jeton et adresse effacés ici, opérations non envoyées gardées et présentées, aucune donnée de
+  l'espace effacée, retour au mode individuel possible) ; « Quitter l'équipe » → `message` rendu par l'API (détachement
+  du nœud ou non, MC11-K-4) et état qui suit (état du nœud, adresse) ; le journal reste affiché.
+- **Parcours e2e** `tests/e2e/sync-move-leave.spec.ts` (Electron réel, point réel lancé par le test, servi à deux
+  adresses avec la même identité, plus un autre point) : compte en lecture seule → deux refus explicites, aucun bouton ;
+  compte administrateur → déménagement vers l'autre point refusé (adresse inchangée), vers le même point accepté
+  (adresse changée, opération à envoyer toujours au journal) ; sortie confirmée → message (« 1 opération(s) non
+  envoyée(s) gardée(s) ici »), adresse vide, opération toujours présentée (« 1 écrite(s) localement »). Seul : réussi
+  (18,9 s).
+- **Mutations** (script ci-dessous : worktree jetable de `HEAD` sous un `TMPDIR` privé, `git worktree prune` au début
+  — MC26-K-2 —, construction puis parcours ; « détectée » seulement si le rapport JSON de Playwright a un test en échec) :
+  **5 sur 5 détectées** — section C7 (d) absente, section C7 (e) absente, garde des droits retirée, sortie sans
+  confirmation, message de la sortie non affiché. Le parcours est un seul test : tout échec compte.
+
+```python
+#!/usr/bin/env python3
+"""Mutations des écrans C7 (d), (e) (LIV-20261002-0940-K). Usage : TMPDIR=<dossier privé court> python3 mut-c7.py [RACINE].
+Worktree jetable de HEAD sous $TMPDIR (obligatoire), `git worktree prune` au début (MC26-K-2) ; pour chaque mutation :
+construction puis parcours e2e `sync-move-leave.spec.ts` ; « détectée » seulement si le parcours a un test en échec
+(rapport JSON de Playwright, distinct par mutation et effacé avant), « erreur » si la construction échoue."""
+import json, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+SPEC = 'tests/e2e/sync-move-leave.spec.ts'
+MUTS = [
+  ('C7d section du déménagement absente', UI, '      {status.point && (\n        <section className="card" aria-label="Point déménagé">', '      {false && (\n        <section className="card" aria-label="Point déménagé">'),
+  ('C7e section de la sortie absente', UI, '      {(status.point || left) && (', '      {false && ('),
+  ('garde des droits retirée (toujours permis)', UI, "return { allowed: c?.decision === 'always' || c?.decision === 'granted',", 'return { allowed: true,'),
+  ('sortie sans confirmation (appel direct)', UI, 'onClick={() => setConfirming(true)}>', 'onClick={leave}>'),
+  ('message de la sortie non affiché', UI, '              <p>{left.message}</p>\n', ''),
+]
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé.')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+base = tempfile.mkdtemp(prefix='kc7-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+home = os.path.join(base, 'h')
+env = dict(os.environ)
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', XDG_RUNTIME_DIR=home + '/r', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new) in enumerate(MUTS):
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'pw-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=env, capture_output=True, text=True)
+            if b.returncode != 0:
+                verdict, failed = 'erreur (construction)', []
+            else:
+                e2 = dict(env, PLAYWRIGHT_JSON_OUTPUT_NAME=report)
+                subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', SPEC], cwd=wt, env=e2, capture_output=True, text=True)
+                failed = []
+                try:
+                    data = json.load(open(report))
+                    def walk(suite):
+                        for s in suite.get('suites', []): yield from walk(s)
+                        for sp in suite.get('specs', []):
+                            for t in sp.get('tests', []):
+                                if any(r.get('status') in ('failed', 'timedOut') for r in t.get('results', [])): yield sp['title']
+                    failed = [t for s in data.get('suites', []) for t in walk(s)]
+                    verdict = 'détectée' if failed else 'NON détectée'
+                except Exception:
+                    verdict = 'erreur (rapport illisible)'
+        finally:
+            open(p, 'w').write(src)
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f'{name}: {verdict}' + (f" — « {failed[0]} » en échec" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `b9c6a23`, arbre propre) : `check-overlaps --chantier K` (09:46:18Z) : sortie 2, 0 bloquant,
+« vérification incomplète » (chantiers A à H et CTRL), aucun chevauchement des nouveaux fichiers. `npm run verify`,
+environnement redirigé (09:46:30Z → 09:55:24Z) : **exit 0** ; vitest 222 fichiers réussis, 1 ignoré ; 2422 tests
+réussis, 34 ignorés ; Playwright **97 réussis** (96 + ce parcours).
+
+**Fichiers** : `src/renderer/features/sync/PointMoveLeave.tsx` (nouveau), `src/renderer/features/sync/SyncPage.tsx`,
+`tests/e2e/sync-move-leave.spec.ts` (nouveau), cette fiche. Aucun contrat ni migration modifiés.
+
+**Limites** : Linux seulement, **Windows non vérifié**. Sans trousseau dans ce conteneur, le coffre de l'application
+est indisponible : le poste ouvert dans Electron n'a ni jeton ni nœud lisibles, le message de sortie y dit donc
+« aucun nœud à détacher » ; le détachement réel au point (« nœud détaché au point », MC11-K-4) reste prouvé par
+`tests/integration/sync-move-leave.test.ts`, pas par l'écran. La garde de l'écran lit l'aperçu des permissions à
+l'ouverture de la page (changement de compte : la page est rechargée par la navigation).
+
+**Reste** : K-14 (coordination, ADR-K8 révision 4) et EC-56 (coordination) : non anticipés, livraisons séparées
+attendues ; C5 modules en attente du lot de contrat ; `GET /v1/ops` hors de la file exclusive [H] ; limites du masquage
+inchangées. La limite « aucun écran `movePoint`/`leave` » des comptes rendus précédents est levée par cette tranche.
+
+### 2026-10-02T11:33Z — LIV-20261002-1135-K reçu (lu à 11:33Z ; écrans C7 intégrés dans 270fede, levée sous réserves ; relance en quatre parties : suites MC30, EC-56, contrat K-14 seul puis code générique ; assemblage 270fede fusionné)
+
+### 2026-10-02T11:49Z — LIV-20261002-1135-K : compte rendu, parties 1 (suites MC30) et 2 (EC-56)
+
+UC couverts : UC-42 (C7 (d), (e) ; réalignement C4).
+
+**Partie 1, suites MC30 — fait, vérifié**
+- **MC30-K-1** : phrase « Limites » de `SyncPage.tsx` corrigée (« rejoindre une équipe : assistant « Rejoindre une
+  équipe » de « Mise en place de l’équipe » ») ; sous le refus d'une identité différente, l'écran nomme l'assistant
+  (« Pour rejoindre ce point : assistant « Rejoindre une équipe » (section « Mise en place de l’équipe », ou accueil sans
+  espace ouvert). »), sans toucher au message de l'API ; vérifié dans le parcours.
+- **MC30-K-2** : `sync.leave` avec coffre indisponible ou illisible : « nœud de ce poste illisible ici : non détaché au
+  point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte » (jamais « aucun nœud à
+  détacher ») ; test d'intégration (poste rouvert avec un coffre illisible : nœud toujours attribué au point) et parcours.
+- **MC30-K-3** : libellé du motif `not-registered` : « poste non inscrit au point (à l’écriture, ou sorti de l’équipe
+  avant l’envoi) » (code de motif inchangé, `src/core/sync/journal.ts`) ; test d'intégration et parcours.
+- **MC30-K-4** : test d'intégration à quatre comptes (lecture seule ; toutes capacités sur Alpha seulement ; capacité
+  `sync.movePoint` nommée ; administrateur) : décision de l'aperçu (`denied`/`partial`/`granted`) et code de l'API
+  (`FORBIDDEN` avec « Alpha » pour la décision partielle, garde franchie sinon) ; parcours : compte « Noé » (tout sur
+  Alpha seulement) → refus affiché, aucun bouton.
+- **MC30-K-5** : focus donné au résultat de la sortie (`tabIndex=-1`, vérifié `toBeFocused`) ; zones `role="status"`
+  montées avant le résultat ; « Vérification de l’adresse… (lecture de l’identité du point, jusqu’à 10 s) » pendant
+  `sync.movePoint` ; aperçu des permissions en lecture ou illisible : dit (jamais une section muette).
+- **MC30-K-7** : heures des mutations consignées ci-dessous (début → fin de chaque mutation).
+- MC30-K-6 : information (parcours à trousseau : plus tard).
+
+**Partie 2, EC-56 (K-16) — fait, vérifié**
+- (a) `realignAsPoint` : `actorId: this.s.actor.id`, `actorName: « <arbitre> — réalignement sur le point (sans droit
+  d’écriture) »` ; jamais repris d'une opération reçue. (c) `accountName` : texte actuel gardé.
+- (b) **Compte emprunté** (revue EC56-1) : lu au journal de réception — nouvelle table `sync_received_entities`
+  (migration `sync.0007_received_entities` : objets touchés par chaque opération reçue du point, et son compte), remplie
+  dans la transaction du rejeu de réception, **propre au poste** (`stationTables` du module `sync`, comme
+  `sync_received`) ; dernière opération reçue d'un autre compte sur l'objet. Un réalignement
+  n'est jamais une opération reçue : il n'est donc jamais retenu ; aucune reconnaissance par `actor_name`.
+- (d) Tests (`sync-conflicts.test.ts`) : E15 (`actor_id` = arbitre) ; **E15d** (deux arbitres sans droit, Zoé puis
+  Max, même poste, même objet : les deux réalignent, chacun auteur) ; trace d'un refus pendant le réalignement
+  (`access.denied` : `actor_id` = arbitre, `data.accountId` = compte emprunté).
+- (e) Fiche : K-16 « option (a) livrée et employée », MC14-K-4 repris.
+- **Limite** : un objet reçu avant la version qui tient ce journal n'a pas d'auteur connu : « garder celle du point »
+  sans droit y est refusé (« prendre acte » offert), comme avant EC-56 en l'absence d'auteur. Choix réversible, à revoir.
+
+**Vérifications des parties 1 et 2** (sur `23e476c`, arbre propre hors du test de contrat K-14 non suivi) :
+`check-overlaps --chantier K` (11:51:50Z) : sortie 2, 0 bloquant, « vérification incomplète » ; `npm run verify`,
+environnement redirigé (11:51:55Z → 12:02:19Z) : **exit 0** ; vitest 229 fichiers réussis, 1 ignoré ; 2490 tests
+réussis, 34 ignorés ; Playwright 97 réussis. Un lancement précédent (sur `30fcb40`, sans `sync_received_entities`
+dans `stationTables`) a été arrêté par son identifiant avant sa fin, pour cette correction ; non compté.
+
+**Mutations, partie 1** (`TMPDIR` privé, worktree jetable de `HEAD`, `git worktree prune` au début ; « détectée »
+seulement si un test échoue, rapport JSON Playwright ou vitest) : **10 sur 10 détectées**.
+
+```text
+[11:37:54Z → 11:38:22Z] C7d section du déménagement absente: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:38:22Z → 11:38:50Z] C7e section de la sortie absente: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:38:50Z → 11:39:18Z] garde des droits retirée (toujours permis): détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:39:18Z → 11:39:47Z] sortie sans confirmation (appel direct): détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:39:47Z → 11:40:19Z] message de la sortie non affiché: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:40:19Z → 11:40:47Z] M4 de MC30 : décision « partielle » acceptée: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:40:47Z → 11:41:15Z] MC30-K-1 : assistant « Rejoindre une équipe » non nommé: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:41:15Z → 11:41:45Z] MC30-K-5 : focus non donné au résultat: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
+[11:41:45Z → 11:41:54Z] MC30-K-2 : coffre illisible dit « aucun nœud à détacher »: détectée — « MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible message exact : nœud non lu, non détaché au point ; le point le garde ; motif de l’opération gardée juste » en échec
+[11:41:54Z → 11:42:03Z] MC30-K-3 : ancien libellé du motif: détectée — « MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible message exact : nœud non lu, non détaché au point ; le point le garde ; motif de l’opération gardée juste » en échec
+{"detected": 10, "total": 10}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des écrans C7 (d), (e) et des suites MC30 (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé court> python3 mut-mc30.py [RACINE].
+Worktree jetable de HEAD sous $TMPDIR (obligatoire), `git worktree prune` au début (MC26-K-2) ; pour chaque mutation :
+construction puis parcours e2e `sync-move-leave.spec.ts` (ou tests vitest nommés) ; « détectée » seulement si un test
+échoue (rapport JSON de Playwright ou de vitest, distinct par mutation et effacé avant), « erreur » si la construction
+échoue. Heure (UTC) de début et de fin de chaque mutation imprimée (MC30-K-7)."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+SPEC = 'tests/e2e/sync-move-leave.spec.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+JRN = 'src/core/sync/journal.ts'
+VT = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('C7d section du déménagement absente', UI, '      {status.point && (\n        <section className="card" aria-label="Point déménagé">', '      {false && (\n        <section className="card" aria-label="Point déménagé">'),
+  ('C7e section de la sortie absente', UI, '      {(status.point || left) && (', '      {false && ('),
+  ('garde des droits retirée (toujours permis)', UI, "return { allowed: c?.decision === 'always' || c?.decision === 'granted',", 'return { allowed: true,'),
+  ('sortie sans confirmation (appel direct)', UI, 'onClick={() => setConfirming(true)}>', 'onClick={leave}>'),
+  ('message de la sortie non affiché', UI, '                <p>{left.message}</p>\n', ''),
+  ('M4 de MC30 : décision « partielle » acceptée', UI, "c?.decision === 'always' || c?.decision === 'granted'", "c?.decision !== 'denied'"),
+  ('MC30-K-1 : assistant « Rejoindre une équipe » non nommé', UI, '{moveError && /identité différente/.test(moveError.message) && (', '{false && ('),
+  ('MC30-K-5 : focus non donné au résultat', UI, 'if (left) leftRef.current?.focus();', ''),
+  ('MC30-K-2 : coffre illisible dit « aucun nœud à détacher »', SVC, "node.state === 'unavailable' || node.state === 'unreadable'\n        ?", "false\n        ?", VT),
+  ('MC30-K-3 : ancien libellé du motif', JRN, "'poste non inscrit au point (à l’écriture, ou sorti de l’équipe avant l’envoi)'", "'poste non inscrit au point au moment de l’écriture'", VT),
+]
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé.')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+base = tempfile.mkdtemp(prefix='kc7-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+home = os.path.join(base, 'h')
+env = dict(os.environ)
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', XDG_RUNTIME_DIR=home + '/r', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, *vt) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'pw-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        if vt:
+            try:
+                subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', vt[0]], cwd=wt, env=env, capture_output=True, text=True)
+            finally:
+                open(p, 'w').write(src)
+            try:
+                data = json.load(open(report))
+                failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+                verdict = 'détectée' if failed else 'NON détectée'
+            except Exception:
+                failed, verdict = [], 'erreur (rapport illisible)'
+            t1 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+            results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+            print(f'[{t0} → {t1}] {name}: {verdict}' + (f" — « {failed[0]} » en échec" if failed else ''), flush=True)
+            continue
+        try:
+            b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=env, capture_output=True, text=True)
+            if b.returncode != 0:
+                verdict, failed = 'erreur (construction)', []
+            else:
+                e2 = dict(env, PLAYWRIGHT_JSON_OUTPUT_NAME=report)
+                subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', SPEC], cwd=wt, env=e2, capture_output=True, text=True)
+                failed = []
+                try:
+                    data = json.load(open(report))
+                    def walk(suite):
+                        for s in suite.get('suites', []): yield from walk(s)
+                        for sp in suite.get('specs', []):
+                            for t in sp.get('tests', []):
+                                if any(r.get('status') in ('failed', 'timedOut') for r in t.get('results', [])): yield sp['title']
+                    failed = [t for s in data.get('suites', []) for t in walk(s)]
+                    verdict = 'détectée' if failed else 'NON détectée'
+                except Exception:
+                    verdict = 'erreur (rapport illisible)'
+        finally:
+            open(p, 'w').write(src)
+        t1 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f'[{t0} → {t1}] {name}: {verdict}' + (f" — « {failed[0]} » en échec" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Mutations, partie 2** : **4 sur 4 détectées** ; E1 (recherche de l'historique d'avant EC56-1, auteur distinct gardé)
+détectée par E15d seul.
+
+```text
+[11:46:36Z → 11:47:10Z] E1 recherche du compte emprunté dans l’historique (avant EC56-1), auteur distinct gardé: détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte emprunté lu au journal de 
+[11:47:10Z → 11:47:42Z] E2 sans auteur distinct (historique au compte emprunté): détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du poin
+[11:47:42Z → 11:48:15Z] E3 objets reçus non inscrits au journal de réception: détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du point 
+[11:48:15Z → 11:48:49Z] E4 compte emprunté = l’arbitre lui-même (filtre retiré): détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du 
+{"detected": 4, "total": 4}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations EC-56 de K (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé> python3 mut-ec56.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+CF = 'tests/integration/sync-conflicts.test.ts'
+MUTS = [
+  ('E1 recherche du compte emprunté dans l’historique (avant EC56-1), auteur distinct gardé', SVC,
+   """      'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',""",
+   """      'SELECT actor_id AS account_id FROM events WHERE entity_id = ? AND actor_id IS NOT NULL AND actor_id <> ? ORDER BY seq DESC LIMIT 1',""", [CF]),
+  ('E2 sans auteur distinct (historique au compte emprunté)', SVC, ', actorId: this.s.actor.id, actorName: mention });', ' });', [CF]),
+  ('E3 objets reçus non inscrits au journal de réception', SVC,
+   "      this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);", '      void id;', [CF]),
+  ('E4 compte emprunté = l’arbitre lui-même (filtre retiré)', SVC, "ORDER BY seq DESC LIMIT 1',\n      entityId,\n      this.s.actor.id,", "AND ? IS NOT NULL ORDER BY seq DESC LIMIT 1',\n      entityId,\n      this.s.actor.id,", [CF]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-02T12:05Z — LIV-20261002-1135-K : compte rendu, partie 3 (K-14), commit de contrat seul (§9.3 point 1)
+
+UC couverts : UC-42 (partage des transcriptions, préalable ; aucun code de partage dans ce commit).
+
+**Fait, vérifié**
+- `src/core/contracts/api/sync.ts` : `SyncNode.tokenAccountId` (titulaire du jeton, `null` hors inscription ; champ
+  ajouté, facultatif pour les appelants anciens, K14V-2), rempli par `sync.node` d'après le compte gardé à
+  l'inscription ; `SyncStatus.pointIdKnown` (identité du point gardée sur ce poste, C7 (d)) ;
+  `sync.contentDeliveries { sha256, projectId } → { deliveries: number | null, present }` (`HEAD` du couple au point :
+  `200` présent ; `404`/`410` absent ; remises lues dans `x-pos-deliveries`, `null` tant que le point ne les dit pas).
+- `src/core/contracts/api/access.ts` : `access.projectReaderCount { projectId } → { count }` (comptes actifs qui lisent
+  le projet, même décision que `projects.get`, calcul local ; espace individuel : 0, choix réversible).
+- `src/core/sync/protocol.ts` : `CONTENT_ERROR_CODES` (+ `share_stopped`, `share_purged`), `CONTENT_GONE_STATUS` (410)
+  et `CONTENT_GONE_CODES` (d'après l'état de la ligne, §9.1 point 6), en-têtes `x-pos-error` (K14-2), `x-pos-reason`
+  et motifs `token_refused` / `account_disabled` du code `forbidden` (inchangé), `x-pos-deliveries` et route
+  `/deliveries`, `pointErrorBodySchema` (corps ancien toujours lu) ; ligne « 429 : inchangé, essai plus tard » et routes
+  C5 décrites. Le point n'émet pas encore ces ajouts (code générique, étape suivante).
+- `src/core/access/catalog.ts` : précisions des **16** méthodes `recordingShares.*` selon le §9.5 (administration de
+  l'espace : `setAuthorization`, `decideGrant`, `stopAsManager`, `purgeAsManager` ; écriture sur le projet :
+  `requestGrant`, `publish` par `projectId`, `stop`, `purge`, `flagConsentWithdrawn` par `shareId` résolu par le
+  module ; `retire` : lecture du projet du partage, « file du poste seulement » ; lectures : `authorization`, `grants`
+  (espace, toute portée), `list`, `received` (projet facultatif, toute portée, par ligne), `content` (par `shareId`) ;
+  `preview` : écriture, par `recordingId`) ; `sync.contentDeliveries` et `access.projectReaderCount` : lecture du projet.
+  Choix de K (réversible) pour les deux méthodes « file seulement » : `flagConsentWithdrawn` en écriture (auteur),
+  `retire` en lecture (tout compte qui lit le projet).
+- Table **reproduite** `sync_station_event_ranges` (migration `sync.0008_station_event_ranges`, déclarée dans
+  `reproducedTables`, ni répliquée ni propre au poste ; K14L-2) et fonction de lecture exportée
+  `retiredStationEventRanges` (`src/backend/modules/sync/station.ts`), pour `backup/audit.ts` (coordination). Écrite par
+  le code générique (retrait des genres `stationEventKinds`).
+- Tests : `tests/unit/access-recording-shares.test.ts` (fige le §9.5 : nature, forme de cible, groupe, statut
+  `precise` des 16 méthodes ; méthodes ajoutées ; constantes du protocole ; table reproduite et sa lecture) ;
+  `tests/integration/sync-k14-contrat.test.ts` (point réel : `tokenAccountId`, `pointIdKnown`, lecteurs, remises d'un
+  contenu déposé ou absent). Test du dépôt `contrat-k14.test.ts` (règle par défaut) inchangé et réussi.
+- Fiche : K-14 « révision 4, alignée, lot publié » ; (b) point 7 remplacé par un renvoi au §9.
+- **Mutations** (worktree jetable de `HEAD`, `TMPDIR` privé, « détectée » seulement par un test en échec) : **5 sur 6
+  détectées** ; C5 (comptes désactivés comptés comme lecteurs) **équivalente** : la décision d'accès refuse déjà un
+  compte désactivé (filtre `active` redondant, gardé pour la lecture). Assertion « compte désactivé non compté, réactivé
+  compté » ajoutée au test ; l'équivalence a été confirmée en rejouant C5 **dans l'arbre de travail** (fichier rétabli
+  par `git checkout`, `git status` propre ensuite), et non dans un worktree : écart à la règle MC24-K-3, dit ici.
+
+```text
+[12:05:13Z → 12:05:15Z] C1 publish par projet facultatif (§9.5 changé): détectée — 2 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méthodes du contrat sont précis
+[12:05:15Z → 12:05:17Z] C2 decideGrant en écriture au lieu d’administration: détectée — 1 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méthodes du contrat sont p
+[12:05:17Z → 12:05:19Z] C3 retrait par consent_withdrawn mal codé: détectée — 1 test(s) en échec, dont « K-14 : protocole des contenus (§9.1 point 6, K14-2) 410 d’après l’état de la ligne : chaque état retiré a s
+[12:05:19Z → 12:05:25Z] C4 tokenAccountId non rempli: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue, lecteurs d’un projet, remises d’un cont
+[12:05:25Z → 12:05:30Z] C5 lecteurs : comptes désactivés comptés: NON détectée
+[12:05:30Z → 12:05:36Z] C6 remises : 404 traité comme présent: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue, lecteurs d’un projet, remises 
+{"detected": 5, "total": 6}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations du contrat seul K-14 (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé> python3 mut-k14c.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+MUTS = [
+  ('C1 publish par projet facultatif (§9.5 changé)', CAT, "'recordingShares.publish': w('Partager une transcription avec l’équipe', 'recordings', project()),", "'recordingShares.publish': w('Partager une transcription avec l’équipe', 'recordings', optProject()),", [U]),
+  ('C2 decideGrant en écriture au lieu d’administration', CAT, "'recordingShares.decideGrant': a('Décider une demande de partage (responsable)', 'recordings'),", "'recordingShares.decideGrant': w('Décider une demande de partage (responsable)', 'recordings'),", [U]),
+  ('C3 retrait par consent_withdrawn mal codé', PRO, "consent_withdrawn: 'share_stopped', purged", "consent_withdrawn: 'share_purged', purged", [U]),
+  ('C4 tokenAccountId non rempli', SVC, ", tokenAccountId: this.tokenAccountId() }", ", tokenAccountId: null }", [I]),
+  ('C5 lecteurs : comptes désactivés comptés', ACS, "(acc) => acc.active && this.decideFor(", "(acc) => this.decideFor(", [I]),
+  ('C6 remises : 404 traité comme présent', SVC, "if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };", "if (res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };", [I]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `5f5eaf4`, arbre propre) : `check-overlaps --chantier K` (12:06:11Z) : sortie 2, 0 bloquant,
+« vérification incomplète » ; `npm run verify`, environnement redirigé (12:06:15Z → 12:16:17Z) : **exit 0** ; vitest
+231 fichiers réussis, 1 ignoré ; 2499 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/core/contracts/api/access.ts`, `src/core/sync/protocol.ts`,
+`src/core/access/catalog.ts`, `src/backend/modules/sync/{index,service,station}.ts`,
+`src/backend/modules/access/{index,service}.ts`, `tests/unit/access-recording-shares.test.ts` (nouveau),
+`tests/integration/sync-k14-contrat.test.ts` (nouveau), `tests/integration/sync-replication.test.ts`, cette fiche.
+Migrations nouvelles : `sync.0007_received_entities` (partie 2), `sync.0008_station_event_ranges` ; aucune migration
+figée touchée.
+
+**Reste (partie 3, code générique, §9.3 point 2)** : 410 au point, retrait par compte des références, `PRAGMA
+user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par copie, exécution de la file,
+`stationEventKinds` (retrait et relevé), refus de `CONTENTS_DIR`, magasin C5 et `FilesPort`, cinq chemins de K14-10,
+`x-pos-error`/`reason`/remises émis par le point. Prochaine livraison de K.
+
+### 2026-10-02T13:27Z — LIV-20261002-1330-K reçu (lu à 13:27Z ; MC31 : EC-56 fermé, contrat K-14 levé sous réserves ; R-46 « a » ; relance en trois parties : réserves du contrat seules, suites EC-56 et MC30, code générique ; assemblage 32639d5 fusionné)
+
+### 2026-10-02T13:31Z — LIV-20261002-1330-K : compte rendu, partie 1 (réserves du contrat K-14, poussées seules)
+
+**Fait, vérifié**
+- **MC31-K14C-1** (choix de la coordination) : `sync.setToken` et `sync.clearToken` suspendent le titulaire connu
+  (`token_holder_unconfirmed`) ; `tokenAccountId` vaut `null` jusqu'à la confirmation suivante par le point
+  (inscription, ou jonction qui inscrit) ; le compte gardé à l'inscription sert toujours au tri des opérations envoyées
+  (inchangé). Test : nouveau jeton de Lou sans réinscription → `null` ; inscription → Lou ; retour au jeton de Camille →
+  `null`, puis Camille. **Limite** : « file gardée tant que `null` » sera tenu par l'exécution de la file (code
+  générique, partie 3) : aucune file n'est encore exécutée.
+- **MC31-K14C-2** : test où le compte choisi (Lou) n'est pas le titulaire (Camille) : `tokenAccountId` = Camille.
+- **MC31-K14C-3** (choix de la coordination, R-46 B) : `flagConsentWithdrawn` en **lecture** du projet du partage, comme
+  `retire` ; le gestionnaire de M garde « auteur de la ligne » et « file seulement ». Test (décision d'accès) : auteur
+  réduit à la lecture du projet → accordé ; autre projet ou aucun droit → refusé.
+- **MC31-K14C-4** : `sync.contentDeliveries` : `401`/`403` → `FORBIDDEN` « Le point refuse le jeton de ce poste (jeton
+  révoqué, compte désactivé ou jeton d’un autre point) : remises inconnues, rien n’est déposé de nouveau. », jamais
+  `present: false` ; test (jeton révoqué au point).
+- **MC31-K14C-5** : `pointErrorBodySchema.reason` : texte borné ; motif inconnu accepté, lu comme un refus `forbidden`
+  ordinaire ; test inversé.
+- **MC31-K14C-9** : note de `sync.node` au catalogue (identifiant opaque du titulaire). **MC31-K14C-10** : `anyScope`
+  figé par le test du §9.5. **MC31-K14C-11** : `retiredStationEventRanges` ne rend `[]` que si la table manque.
+- MC31-K14C-6, -7, -8, -12 : informations, sans action de K (K14C-7 réglé par K14C-1 à l'exécution de la file).
+
+**Mutations** (worktree jetable, `TMPDIR` privé, « détectée » seulement par un test en échec) : **8 sur 8**, dont X5 et
+X6 du relecteur.
+
+```text
+[13:30:50Z → 13:30:59Z] R1 nouveau jeton : titulaire gardé (MC31-K14C-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
+[13:30:59Z → 13:31:05Z] R2 titulaire jamais confirmé par l’inscription: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
+[13:31:05Z → 13:31:11Z] X6 titulaire = compte choisi (MC31-K14C-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue,
+[13:31:11Z → 13:31:13Z] R3 retrait d’accord en écriture (MC31-K14C-3): détectée — 2 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 mé
+[13:31:13Z → 13:31:19Z] X5 refus du jeton lu comme absent (MC31-K14C-4): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point co
+[13:31:19Z → 13:31:21Z] R4 motif inconnu refusé (MC31-K14C-5): détectée — 1 test(s) en échec, dont « K-14 : protocole des contenus (§9.1 point 6, K14-2) en-têtes et motifs du refus d’un j
+[13:31:21Z → 13:31:24Z] R5 anyScope retiré de `grants` (MC31-K14C-10): détectée — 1 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méth
+[13:31:24Z → 13:31:26Z] R6 toute erreur rendue vide (MC31-K14C-11): détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction d
+{"detected": 8, "total": 8}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des réserves du contrat K-14 (LIV-20261002-1330-K). Usage : TMPDIR=<dossier privé> python3 mut-k14r.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+STA = 'src/backend/modules/sync/station.ts'
+MUTS = [
+  ('R1 nouveau jeton : titulaire gardé (MC31-K14C-1)', SVC, "      if (this.stateGet('token_holder_unconfirmed') !== null) return null;\n", '', [I]),
+  ('R2 titulaire jamais confirmé par l’inscription', SVC, "      this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`);\n", '', [I]),
+  ('X6 titulaire = compte choisi (MC31-K14C-2)', SVC, ", tokenAccountId: this.tokenAccountId() }", ", tokenAccountId: this.s.actor.id }", [I]),
+  ('R3 retrait d’accord en écriture (MC31-K14C-3)', CAT, "'recordingShares.flagConsentWithdrawn': r(", "'recordingShares.flagConsentWithdrawn': w(", [U]),
+  ('X5 refus du jeton lu comme absent (MC31-K14C-4)', SVC, "if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return", "if (res.status === 404 || res.status === 403 || res.status === CONTENT_GONE_STATUS) return", [I]),
+  ('R4 motif inconnu refusé (MC31-K14C-5)', PRO, "reason: z.string().max(40).optional() });", "reason: z.enum(FORBIDDEN_REASONS).optional() });", [U]),
+  ('R5 anyScope retiré de `grants` (MC31-K14C-10)', CAT, "'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, { anyScope: true,", "'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, {", [U]),
+  ('R6 toute erreur rendue vide (MC31-K14C-11)', STA, "    if (e instanceof Error && /no such table/i.test(e.message)) return [];\n    throw e;", "    void e;\n    return [];", [U]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/{service,station}.ts`, `src/core/access/catalog.ts`, `src/core/sync/protocol.ts`,
+`tests/unit/access-recording-shares.test.ts`, `tests/integration/sync-k14-contrat.test.ts`, cette fiche.
+
+**Vérifications** (sur `e8c186e`, arbre propre) : `check-overlaps --chantier K` (13:31:41Z) : sortie 2, 0 bloquant,
+« vérification incomplète » ; `npm run verify`, environnement redirigé (13:31:56Z → 13:43:04Z) : **exit 0** ; vitest
+232 fichiers réussis, 1 ignoré ; 2526 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+### 2026-10-02T13:58Z — LIV-20261002-1330-K : compte rendu, partie 2 (suites MC31 d'EC-56 et de MC30)
+
+**Fait, vérifié**
+- **MC31-K-1** : test (`sync-conflicts.test.ts`) : poste B qui tient des lignes de `sync_received_entities` → archive
+  de B → nouveau point → poste D qui le rejoint : 0 ligne au point et sur D (déclaration `stationTables` tenue).
+- **MC31-K-2** (essai E3) : test : Camille puis Zoé écrivent l'objet au point ; Lou et Zoé perdent l'écriture, Camille
+  la garde ; « garder celle du point » de Lou refusé en nommant « Zoé » (dernière opération reçue).
+- **MC31-K-3** : `MoveProgress` et `RightsState` exportés de `PointMoveLeave.tsx` et employés par l'écran ; test de
+  composant `tests/unit-web/sync-point-move-leave.test.ts` (rendu statique) : texte d'attente, erreur de l'aperçu des
+  permissions, sections jamais muettes avant la lecture des permissions. **Limite** : l'appel lent ou en échec n'est
+  pas simulé (environnement `node`, sans interaction) ; fichier hors des chemins attribués à K : demande **K-19**.
+- **MC31-K-4** : décision ADR-K9 (« garder celle du point » sans droit) réécrite selon la règle en vigueur ; K-16 :
+  « Bloqué : rien ».
+- **MC31-K-7** : test renommé « E15f (revue EC56-1, essai E6) » ; `sent: 0` après les deux réalignements ; trace d'un
+  refus : code `VALIDATION` et message « … Zoé … prenez acte ».
+- **MC31-K-8** : parcours `tests/e2e/sync-move-leave.spec.ts` passé **après** le dernier commit qui touche l'écran
+  (`bf8dbc4`, 13:45:01Z) :
+
+```text
+2026-10-02T13:46:38Z
+build 0
+  ✓  1 tests/e2e/sync-move-leave.spec.ts:35:5 › point déménagé et sortie de ce poste, depuis l’écran (3.2s)
+  1 passed (12.7s)
+2026-10-02T13:46:56Z
+```
+
+**Mutations** : **5 sur 5 détectées** (MK2, MK4, MK7, MK8 du relecteur, et MK9 ; lignes du journal tronquées).
+
+```text
+[13:45:13Z → 13:45:49Z] MK2 journal de réception retiré de stationTables (MC31-K-1): détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, comp
+[13:45:49Z → 13:46:27Z] MK4 plus ancienne opération reçue au lieu de la dernière (MC31-K-2): détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignem
+[13:46:27Z → 13:46:28Z] MK7 « Vérification de l’adresse… » jamais affiché (MC31-K-3): détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 « Vérification de l
+[13:46:28Z → 13:46:31Z] MK8 erreur de l’aperçu des permissions jamais affichée (MC31-K-3): détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 aperçu des permissio
+[13:46:31Z → 13:46:32Z] MK9 section muette pendant la lecture des permissions: détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 section rendue avant la lecture des p
+{"detected": 5, "total": 5}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC31 d'EC-56 et de MC30 (LIV-20261002-1330-K). Usage : TMPDIR=<dossier privé> python3 mut-mc31.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+CF = 'tests/integration/sync-conflicts.test.ts'
+UW = 'tests/unit-web/sync-point-move-leave.test.ts'
+MUTS = [
+  ('MK2 journal de réception retiré de stationTables (MC31-K-1)', IDX, "'sync_received', 'sync_received_entities', ", "'sync_received', ", [CF]),
+  ('MK4 plus ancienne opération reçue au lieu de la dernière (MC31-K-2)', SVC, "WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1", "WHERE entity_id = ? AND account_id <> ? ORDER BY seq ASC LIMIT 1", [CF]),
+  ('MK7 « Vérification de l’adresse… » jamais affiché (MC31-K-3)', UI, "{busy ? 'Vérification de l’adresse… (lecture de l’identité du point, jusqu’à 10 s)' : ''}", "{busy ? '' : ''}", [UW]),
+  ('MK8 erreur de l’aperçu des permissions jamais affichée (MC31-K-3)', UI, "  return error ? (\n    <ErrorBanner", "  return false ? (\n    <ErrorBanner", [UW]),
+  ('MK9 section muette pendant la lecture des permissions', UI, "          {!rights.data ? (\n            rightsState\n          ) : !moveRight.allowed ? (", "          {!rights.data ? (\n            null\n          ) : !moveRight.allowed ? (", [UW]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Vérifications** (sur `bf8dbc4`, arbre propre) : `check-overlaps --chantier K` (13:47:19Z) : sortie 2, 0 bloquant,
+« vérification incomplète » ; `npm run verify`, environnement redirigé (13:47:22Z → 13:57:52Z) : **exit 0** ; vitest
+233 fichiers réussis, 1 ignoré ; 2531 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Fichiers** : `src/renderer/features/sync/PointMoveLeave.tsx`, `tests/integration/sync-conflicts.test.ts`,
+`tests/unit-web/sync-point-move-leave.test.ts` (nouveau, K-19), cette fiche.
+
+**Reste** : partie 3, code générique du lot K-14 (§9.3 point 2, §9.1 complété par R-46 « a ») : prochaine livraison de K.
+
+
+### 2026-10-02T14:23Z — LIV-20261002-1430-K reçu (lu à 14:23Z ; MC32 : réserves du contrat K-14 levées sous réserves ; MC32-K-1 à K-5 ; partie 2 de LIV-20261002-1330-K déjà poussée après 4009008 ; assemblage db1c452 fusionné)
+
+### 2026-10-02T14:26Z — LIV-20261002-1430-K : compte rendu, partie 1 (réserves MC32 du titulaire du jeton)
+
+**Fait, vérifié**
+- **MC32-K-1** (choix de la coordination) : le titulaire est gardé **avec le nœud dans le coffre** (`{ node, since,
+  accountId, tokenSha }` écrit à l'inscription). `tokenAccountId` = `null` si une suspension est posée, ou si le jeton
+  actuel du coffre n'est pas celui de l'inscription (empreinte gardée dans le coffre seulement, jamais dans l'espace,
+  une sauvegarde ou l'historique ; ajout de K au choix de la coordination : une restauration qui ramène l'absence de
+  suspension ne ramène jamais un titulaire périmé) ; sinon le compte du secret du nœud. Ancien secret de nœud sans
+  titulaire : `null`. Test **E5** : inscription sous Lou après une archive faite sous Camille, puis restauration dans le
+  même dossier → Lou (le coffre), jamais Camille ; variante sans réinscription (nouveau jeton puis restauration) → `null`.
+- **MC32-K-2** : commentaire de `SyncNode.tokenAccountId` aligné (« `null` aussi après un nouveau jeton ou un jeton
+  effacé, tant que le point ne l'a pas confirmé » ; compte attendu = compte choisi si inconnu ; exécution seulement si
+  compte choisi = titulaire confirmé = compte attendu).
+- **MC32-K-4** : tests de Y1 (`clearToken` juste après une inscription confirmée → `null`), Y3 (après `setToken`,
+  `syncNow` et `test` ne confirment pas), Y6 (« no such column » remonte).
+- **MC32-K-5** : la suspension est posée **avant** l'écriture du jeton dans le coffre.
+- MC32-K-3 (confirmation sans nouveau nœud, écran du jeton) : partie 3, avec le code générique.
+
+**Mutations** : **5 sur 5 détectées** (Y1, Y3, Y6 du relecteur ; E5 : titulaire relu dans `sync_state` ; titulaire du
+nœud sans contrôle d'empreinte).
+
+```text
+[14:26:15Z → 14:26:22Z] Y1 clearToken sans suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:22Z → 14:26:27Z] Y1b suspension et empreinte ignorées (titulaire du nœud seul): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:27Z → 14:26:33Z] Y3 syncNow lève la suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+[14:26:33Z → 14:26:35Z] Y6 motif « no such » élargi: détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction de lecture exportée : plages dans l’ordre, sans contenu ; vide si la table manque »
+[14:26:35Z → 14:26:41Z] E5 titulaire lu dans sync_state (avant MC32-K-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
+{"detected": 5, "total": 5}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations des réserves MC32 (LIV-20261002-1430-K). Usage : TMPDIR=<dossier privé> python3 mut-mc32.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+STA = 'src/backend/modules/sync/station.ts'
+MUTS = [
+  ('Y1 clearToken sans suspension', SVC, "    this.secrets.delete(this.secretKey);\n    this.unconfirmHolder();", "    this.secrets.delete(this.secretKey);", [I]),
+  ('Y1b suspension et empreinte ignorées (titulaire du nœud seul)', SVC, "      return bound.state === 'ok' && tokenDigest(bound.secret) === nodeSecret.tokenSha ? nodeSecret.accountId : null;", "      return bound.state === 'ok' ? nodeSecret.accountId : null;", [I]),
+  ('Y3 syncNow lève la suspension', SVC, "    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;", "    this.s.tx(() => this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`));\n    this.nodeCache = null;\n    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;", [I]),
+  ('Y6 motif « no such » élargi', STA, "/no such table/i.test(e.message)", "/no such/i.test(e.message)", [U]),
+  ('E5 titulaire lu dans sync_state (avant MC32-K-1)', SVC, "                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.holderOf(v) }", "                ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null, tokenAccountId: this.stateGet('token_holder_unconfirmed') !== null ? null : ((JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: string } | null)?.id ?? null) }", [I]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `src/core/contracts/api/sync.ts`,
+`tests/integration/sync-k14-contrat.test.ts`, `tests/unit/access-recording-shares.test.ts`, cette fiche.
+- **Correction** : `check-overlaps --chantier K` (14:26:57Z, sur `152986d`) : **1 bloquant** `HORS_ATTRIBUTION`
+  (`tests/unit-web/sync-point-move-leave.test.ts`, poussé avec la partie 2). Test déplacé sous
+  `tests/unit/sync-point-move-leave.test.ts` (K-19, option (b)) ; lancement de `verify` sur `152986d` arrêté par son
+  identifiant avant sa fin, non compté.
+- `check-overlaps --chantier K` (14:27:25Z, sur `b9aaf28`) : sortie 2 ; **1 bloquant** `HORS_ATTRIBUTION` toujours
+  compté : le contrôle lit les commits de la branche depuis la base de l'assemblage, fichier supprimé ensuite compris
+  (`aggregateNameStatus` : statut `D`) ; il disparaît à l'intégration de `b9aaf28` (base déplacée). Le contenu de la
+  branche ne contient plus ce fichier ; aucune réécriture d'historique (interdite). **Demande à la coordination**
+  (K-19) : attribuer `tests/unit-web/sync*` à K (option (a)), ou constater le retrait à l'intégration.
+- **Correction (suite)** : le déplacement sous `tests/unit` fait échouer `npm run typecheck` (`verify` sur `0d6e2b3`,
+  14:27:55Z → 14:28:02Z, **exit 1** : types DOM absents de la configuration du nœud pour `PointMoveLeave.tsx` et
+  `ui.tsx` importés par le test). Test remis sous `tests/unit-web/` ; K-19 : option (a) demandée (obstacle écrit).
+
+- **Vérifications de la partie 1** (sur `5fe8b60`, arbre propre) : `check-overlaps --chantier K` (14:28:41Z) : sortie 2,
+  **1 bloquant** `HORS_ATTRIBUTION` (`tests/unit-web/sync-point-move-leave.test.ts`, K-19, décision de la coordination
+  attendue), « vérification incomplète » ; `npm run verify`, environnement redirigé (14:28:44Z → 14:39:12Z) :
+  **exit 0** ; vitest 233 fichiers réussis, 1 ignoré ; 2534 tests réussis, 34 ignorés ; Playwright 97 réussis.
+  Poussée malgré ce bloquant : il est dans l'historique déjà poussé (partie 2) et ne peut être levé que par la
+  coordination (K-19) ; les corrections MC32 doivent lui parvenir.
+
+### 2026-10-02T15:32Z — LIV-20261002-1530-K reçu (lu à 15:32Z ; MC33 levée, travail jusqu’à f8b627d intégré ; K-19 option (a) retenue ; relance : épinglage du certificat du point (O-3) avant le code générique K-14, mineurs MC33-K-1, K-2, K-4, puis code générique avec MC33-K-3 ; assemblage 1f3c2ca fusionné)
+
+### 2026-10-02T15:48Z — LIV-20261002-1530-K : compte rendu, parties 1 (épinglage du certificat du point, O-3) et 2 (mineurs MC33)
+
+UC couverts : UC-42 (ligne `UC42.epinglage-point` ; C7 (d)).
+
+**Partie 1, épinglage — fait, vérifié**
+- `sync.configure`, `sync.join` : `certificateSha256` accepté (refus `CERTIFICATE_PINNING_UNAVAILABLE` retiré) ;
+  `sync.movePoint` : `certificateSha256` facultatif ajouté au contrat ; `SyncStatus.point.certificateSha256` (ajout,
+  empreinte publique). Empreinte gardée **avec l'adresse** (migration `sync.0009_point_certificate`, colonne de
+  `sync_point`) ; changement tracé à l'historique (empreinte publique, aucun secret).
+- **Transport épinglé** (`pinnedFetch`, `sync/service.ts`) : connexion TLS ouverte d'abord ; le certificat feuille est
+  accepté **si et seulement si** son empreinte SHA-256 égale l'empreinte épinglée (`timingSafeEqual`) ; la requête HTTP
+  (jeton compris) n'est écrite qu'ensuite, **sur cette connexion** (aucun agent : un agent ouvrirait une seconde
+  connexion non vérifiée — constaté pendant le travail, test et mutation P2). Avec une empreinte, **ni autorité ni nom
+  d'hôte exigés** (certificat autosigné, adresse IP) : l'empreinte seule fait foi. Sans empreinte : validation habituelle
+  inchangée.
+- Refus clair (`FORBIDDEN`) : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste :
+  certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). … configurez de nouveau
+  l’adresse avec la nouvelle empreinte. » — à l'inscription, l'émission de jeton, l'envoi, l'essai, les contenus, la
+  jonction et l'identité lue au déménagement.
+- Règles (choix de K, R-42) : même adresse réenregistrée **sans** empreinte (l'écran) : l'épinglage est **gardé**
+  (jamais retiré en silence) ; autre origine sans empreinte : aucun ; retrait : oublier l'adresse puis la configurer ;
+  empreinte refusée pour une adresse sans HTTPS ; déménagement : empreinte donnée, sinon celle déjà épinglée (un autre
+  certificat exige donc la nouvelle empreinte).
+- Tests `tests/integration/sync-epinglage.test.ts` sur un **point HTTPS réel** à certificat autosigné produit par
+  `deploy/point/generer-certificat.sh` (127.0.0.1) : bonne empreinte → jeton émis, inscription, essai, synchronisation ;
+  mauvaise → refus, **aucune requête** reçue par le point ; sans empreinte → refus actuel (certificat non validé) ;
+  autant de connexions TLS que de requêtes ; déménagement vers un autre certificat refusé sans la nouvelle empreinte,
+  accepté avec ; jonction : mauvaise empreinte refusée sans requête, bonne gardée. Test de LK3 adapté (empreinte sur
+  une adresse `http` : `VALIDATION`). Sautés si `sh`/OpenSSL manquent (dit au lancement) ; Linux seulement (Windows non
+  vérifié). L'écran de l'adresse ne propose pas encore la saisie de l'empreinte (API et assistant de P).
+
+**Partie 2, mineurs MC33 — fait, vérifié**
+- **MC33-K-1** : test de composant `tests/unit-web/sync-point-move-leave-erreur.test.ts` (`useQuery` simulé en échec) :
+  deux bannières « Permissions de ce compte illisibles » (Q7 détectée). **Limite écrite** (Q6) : le texte d'attente
+  pendant `sync.movePoint` n'est pas simulé (aucun appel lent en rendu statique) ; son composant reste tenu.
+- **MC33-K-2** : test (secret du nœud récrit à l'ancien format `{ node, since }`, espace rouvert) : `registered`, même
+  nœud, `tokenAccountId` `null`, synchronisation possible ; phrase ajoutée au commentaire du contrat (Q4 détectée).
+- **MC33-K-4** : `tokenAccountId` inchangé après `sync.movePoint` (Q5 détectée).
+- MC33-K-3 (tri des envois par le titulaire du coffre) : partie 3 (exécuteur), avec MC32-K-3 et MC32-M-7.
+
+**Mutations** : **9 sur 9 détectées**.
+
+```text
+[15:47:19Z → 15:47:28Z] P1 empreinte non comparée (tout certificat accepté): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:28Z → 15:47:36Z] P2 seconde connexion non vérifiée (agent): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:36Z → 15:47:44Z] P3 même adresse sans empreinte : épinglage retiré: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
+[15:47:44Z → 15:47:52Z] P4 déménagement sans l’empreinte épinglée: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:47:52Z → 15:47:59Z] P5 jonction sans transport épinglé: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:47:59Z → 15:48:07Z] P6 empreinte non gardée à la jonction: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) déménagement vers un autre certificat : refus sans la nouvelle empreinte, accepté avec ; jonction épinglée »
+[15:48:07Z → 15:48:08Z] Q7 erreur de l’aperçu jamais affichée (MC33-K-1): détectée — 1 test(s) en échec, dont « MC33-K-1 : erreur de l’aperçu des permissions affichée par l’écran C7 deux bannières d’erreur, plus de « Lecture des permissions… », aucun bouton »
+[15:48:08Z → 15:48:15Z] Q4 ancien format : repli sur token_account (MC33-K-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC33-K-2 : nœud inscrit avant le titulaire gardé dans le coffre (ancien format `{ node, since }`) : inscrit, même nœud, titulaire `null` »
+[15:48:15Z → 15:48:22Z] Q5 nœud relié sans titulaire au déménagement (MC33-K-4): détectée — 1 test(s) en échec, dont « C7 (d) : point déménagé identité lue sans jeton ; même point à une autre adresse : suivi sans réinscription, file conservée et envoyée »
+{"detected": 9, "total": 9}
+```
+
+```python
+#!/usr/bin/env python3
+"""Mutations de l'épinglage et des mineurs MC33 (LIV-20261002-1530-K). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+P = 'tests/integration/sync-epinglage.test.ts'
+ML = 'tests/integration/sync-move-leave.test.ts'
+UW2 = 'tests/unit-web/sync-point-move-leave-erreur.test.ts'
+MUTS = [
+  ('P1 empreinte non comparée (tout certificat accepté)', SVC, "if (got.length !== want.length || !timingSafeEqual(got, want)) {", "if (false) {", [P]),
+  ('P2 seconde connexion non vérifiée (agent)', SVC, "createConnection: () => socket },", "createConnection: () => socket, agent: false, rejectUnauthorized: false } as never,", [P]),
+  ('P3 même adresse sans empreinte : épinglage retiré', SVC, "          ? before.certificate_sha256\n          : null", "          ? null\n          : null", [P]),
+  ('P4 déménagement sans l’empreinte épinglée', SVC, "const pin = certificateSha256?.toLowerCase() ?? current.certificate_sha256;", "const pin = certificateSha256?.toLowerCase() ?? null;", [P]),
+  ('P5 jonction sans transport épinglé', IDX, "const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);", "const via = plainLocalhostTarget(url) ? plainLocalhostFetch : (fetch as never);", [P]),
+  ('P6 empreinte non gardée à la jonction', IDX, "        s.configure(p.url, p.profile, pin);", "        s.configure(p.url, p.profile);", [P]),
+  ('Q7 erreur de l’aperçu jamais affichée (MC33-K-1)', UI, "  const rightsState = <RightsState error={rights.error} />;", "  const rightsState = <RightsState error={null} />;", [UW2]),
+  ('Q4 ancien format : repli sur token_account (MC33-K-2)', SVC, "      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return null;", "      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return ((JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: string } | null)?.id ?? null);", [I]),
+  ('Q5 nœud relié sans titulaire au déménagement (MC33-K-4)', SVC, "      if (bound.state === 'ok') this.secrets.set(key, bindSecret(bound.secret, newOrigin));", "      if (bound.state === 'ok') this.secrets.set(key, bindSecret(key === this.nodeKey ? JSON.stringify({ node: (JSON.parse(bound.secret) as { node: string }).node }) : bound.secret, newOrigin));", [ML]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Fichiers** : `src/backend/modules/sync/{index,service}.ts`, `src/core/contracts/api/sync.ts`,
+`tests/integration/sync-epinglage.test.ts` (nouveau), `tests/integration/sync-k14-contrat.test.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-relance-lk3.test.ts`,
+`tests/unit-web/sync-point-move-leave-erreur.test.ts` (nouveau), cette fiche. Migration nouvelle `sync.0009`.
+
+**Vérifications** (sur `f9ddfbe`, arbre propre) : `check-overlaps --chantier K` (15:48:46Z) : sortie 2, **0 bloquant**
+(K-19 réglée : `tests/unit-web/sync*` attribué), « vérification incomplète » ; `npm run verify`, environnement redirigé
+(15:48:50Z → 15:59:03Z) : **exit 0** ; vitest 236 fichiers réussis, 1 ignoré ; 2542 tests réussis, 34 ignorés ;
+Playwright 97 réussis.
+
+**Reste** : partie 3 (code générique K-14, §9.3 point 2) avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » de
+`sync/service.ts` et MC33-K-3 : prochaine livraison de K.
+
+### 2026-10-02T16:26Z — LIV-20261002-1700-K reçu (lu à 16:26Z ; MC34 : gestionnaires recordingShares de M intégrés ; règles nouvelles pour le code générique K-14 : source du rejeu, dépôt seulement pour un partage actif ; assemblage c90a02b fusionné)
+
+### 2026-10-02T16:42Z — Compte rendu : source du rejeu et écart visible (MC34-M-3, règle 1 de LIV-20261002-1700-K)
+
+**Fait** (commit `2dc20dd`) :
+- `src/backend/sync-server/authority.ts` : rejeu au point de source `'point'` (contrôles de l'origine refaits au point).
+- `src/backend/modules/sync/service.ts` : rejeux reçus (rejeu principal, réalignements, `realignAsPoint`) de source
+  `'received'` (« le point fait foi » ; le mot « station » de la livraison correspond à `'received'` du contrat,
+  `REPLAY_SOURCES`).
+- Refus au rejeu reçu signalé : il était déjà consigné `failed`, compté au bilan (`receivedFailed`, « N reçue(s) non
+  appliquée(s) ici ») et listé au journal ; il est maintenant aussi annoncé en tête du journal, avertissement « Écart
+  avec le point » (`src/renderer/features/sync/ReceivedDivergence.tsx`, nouveau ; appelé par `SyncPage.tsx`), avec
+  chaque opération, son compte, son numéro au point et le motif. Rien n'est corrigé ni renvoyé automatiquement.
+- Fichiers attribués de cette fiche : ligne `tests/unit-web/sync*.test.ts` ajoutée (attribution de la coordination,
+  réponse à K-19, ligne `UC42.changement-point-c7` du registre) ; le contrôle des chevauchements la signalait hors
+  attribution.
+
+**Vérifié** :
+- `tests/integration/sync-source-rejeu.test.ts` (nouveau, deux postes et un point réels, module témoin qui enveloppe
+  `items.create`) : origine `null`, point `'point'`, poste qui reçoit `'received'` ; refus témoin au rejeu reçu :
+  consigné, compté, présenté au journal, jamais renvoyé, pas rejoué en silence au cycle suivant.
+- `tests/unit-web/sync-divergence-recue.test.ts` (nouveau) : avertissement absent sans refus, présent avec chaque
+  opération sinon.
+- `tests/unit/contrat-k14-rejeu.test.ts` (garde-fou statique de la coordination) : réussi, sources posées seulement aux
+  deux emplacements admis.
+- Mutations (`mut-source.py`, worktree jetable de `2dc20dd` sous un TMPDIR privé, 16:31:01Z → 16:31:27Z) : **5/5
+  détectées** — S1 rejeu au point sans source ; S2 rejeu reçu sans source ; S3 rejeu reçu de source `point` ; S4 refus
+  reçu non consigné ; S5 écart jamais affiché.
+- `check-overlaps --chantier K` (16:31:29Z) : un bloquant `HORS_ATTRIBUTION` sur `tests/unit-web/sync-point-move-leave-erreur.test.ts`
+  (fiche lue sur la branche poussée, sans la ligne d'attribution) → ligne ajoutée ci-dessus ; à relire après la poussée.
+- `npm run verify`, environnement redirigé (16:32:05Z → 16:42:04Z) : **exit 0** ; vitest 241 fichiers réussis, 1 ignoré ;
+  2576 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : règle 2 (dépôt seulement pour une ligne `published` dont le partage est `active`) et le code générique
+K-14 (§9.3 point 2), avec MC32-K-3, MC32-M-7, la mention « (C4, C5) » et MC33-K-3 : en cours, par tranches (d'abord le
+point : `410`, retrait par compte des références, balayage limité, `PRAGMA user_version` du magasin).
+
+### 2026-10-02T17:00Z — Compte rendu : code générique K-14, tranche A (côté point ; §9.3 point 2)
+
+**Fait** (commit `7748f6b`) :
+- `src/backend/sync-server/shared-contents.ts` (nouveau, dossier de K) : lecture générique de `sharedContent` et
+  `managedFiles` de tous les modules ; couple (empreinte, projet) **référencé** par une ligne `active` d'un partage ou
+  une ligne de fichier géré (sans `projectColumn` : tout projet) ; code du `410` d'après la ligne non active dont le
+  changement d'état est le plus récent (choix réversible, à revoir ; état inconnu lu comme une purge) ; noms SQL des
+  déclarations contrôlés avant toute requête.
+- `authority.ts` : lecture `GET`/`HEAD` — décision de lecture d'abord (non-lecteur : `404`), puis `410`
+  `share_stopped` / `share_purged` si aucune ligne active ni fichier géré ne désigne le couple (même un contenu encore au
+  magasin n'est plus servi) ; retrait au rejeu **appliqué** d'une méthode `stop` ou `purge` déclarée, par compte des
+  références ; balayage limité au démarrage du point (seuls les couples d'un partage non actif que plus rien ne
+  désigne ; un contenu non déclaré n'est jamais touché) ; `x-pos-deliveries` sur `HEAD` pour le déposant ou un
+  administrateur de l'espace seulement.
+- `contents.ts` : `PRAGMA user_version` (= 1) posé ; magasin d'une version plus récente refusé sans rien modifier ;
+  remises comptées par projet.
+- `server.ts` : `x-pos-error` sur toute erreur des routes de contenus (`HEAD` compris, 401, 403, 405, 413, 429, 500) ;
+  `reason` et `x-pos-reason` (`token_refused`, `account_disabled`) sur un jeton refusé, code `forbidden` inchangé.
+- `access/service.ts` : `accountManagesWorkspace` ; `sync/service.ts` : `sync.contentDeliveries` dit le motif lu dans
+  `x-pos-reason`.
+- Route `GET /v1/contents/<sha256>/deliveries` **non codée** : le contrat dit « en-tête sur `HEAD` **ou** route » ; le
+  poste lit l'en-tête (choix réversible, à revoir).
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` (nouveau ; module de test `partages` qui déclare `sharedContent` et
+  `managedFiles`, gestionnaires de test sous les noms du contrat `recordingShares.*`, ceux de M retirés de l'application
+  d'essai) : deux partages de la même empreinte, retrait au second arrêt seulement ; `410` (lecteur, avec et sans
+  projet) et `404` (non-lecteur) ; purge ensuite → `share_purged` ; nouveau partage du même texte → servi de nouveau ;
+  fichier géré de même empreinte : jamais retiré à l'arrêt, retiré au balayage quand le fichier part ; contenu non
+  déclaré jamais balayé ; contenu d'un partage arrêté redéposé : jamais servi, balayé ; remises (déposant oui, lecteur
+  non, `sync.contentDeliveries`) ; `x-pos-error` ; motifs `token_refused` et `account_disabled` ; version du magasin.
+- `tests/integration/sync-k14-contrat.test.ts` : remises du déposant désormais `0` au lieu de `null` (en-tête codé).
+- Mutations (`mut-point.py`, worktree jetable de `7748f6b`, 16:48:35Z → 16:50:11Z) : **15/15 détectées** (A1 à A15 :
+  ligne active non comptée, fichiers gérés ignorés, code d'état, `410` avant la lecture, contenu retiré servi, pas de
+  retrait au rejeu, retrait sans compte des références, pas de balayage, balayage de tout le magasin, remises à tout
+  lecteur, magasin plus récent ouvert, version jamais posée, `x-pos-error` absent, deux motifs absents).
+- `check-overlaps --chantier K` (16:50:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (16:50:22Z → 17:00:15Z) : **exit 0** ; vitest 242 fichiers réussis, 1
+  ignoré ; 2581 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : le test essaie le point avec un module de test, pas encore la déclaration réelle de M (assemblage) ; les
+lignes de fichier géré sont écrites directement dans l'espace du point (aucune méthode de contrat pour un fichier géré
+avant C5). **Reste** (tranches suivantes) : poste (dépôt des lignes `published` d'un partage `active` seulement —
+règle 2 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3), `stationEventKinds`, `CONTENTS_DIR`, magasin
+C5 et `FilesPort`, cinq chemins de K14-10, annonces, MC32-K-3, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:17Z — Compte rendu : code générique K-14, tranche B (données propres au poste ; §9.1 points 3, 8, 9)
+
+**Fait** (commits `46eafe6`, `16127c7`) :
+- `src/backend/modules/sync/station.ts` : à la préparation d'une **copie** (état initial du point : contexte
+  `initial-state` ; espace rejoint après `sync.join` : contexte `join`), lignes d'`events` des genres
+  `stationEventKinds` de tous les modules retirées ; déclencheur `events_no_delete` levé puis recréé à l'identique
+  dans la même transaction ; nombre et plages (suites de lignes retirées qu'aucune ligne gardée n'interrompt) écrits
+  sans contenu dans `sync_station_event_ranges` (cumulative : le relevé du point part avec l'espace rejoint) ;
+  historique du poste d'origine jamais modifié. `CONTENTS_DIR` refusé dans `stationFileDirs` (`isReservedFilesEntry` :
+  sans la casse, alias de Windows) — le retrait n'a pas lieu, état initial non chargé. Magasin des contenus de la
+  copie : seuls les fichiers nommés par une empreinte désignée par une ligne `managedFiles` restent ; tout autre
+  élément est retiré de la copie (K14L-13). Organisation du magasin choisie par K (contenu à
+  `files/.contents/<sha256>`, à plat ; choix réversible, à revoir avec le magasin C5).
+- `isStationHistory` (actions propres au poste **et** genres déclarés), employé dans `sync/service.ts` (écritures
+  après l'état du point, à l'inscription) et `sync-server/authority.ts` (dernier événement de contenu du point) (K14L-16).
+- Effet sur l'assemblage : la déclaration réelle de M (`RECORDINGS_STATION_EVENT_KINDS`) est désormais appliquée à
+  l'état initial et à la jonction.
+
+**Vérifié** :
+- `tests/integration/sync-historique-poste.test.ts` (nouveau, module de test `temoin`) : deux plages séparées par une
+  ligne de contenu ; déclencheur recréé (suppression refusée `IMMUTABLE`) ; origine intacte ; inscription concordante
+  avec une ligne de ce genre écrite après l'archive ; jonction : ligne du point retirée de la copie, relevé cumulé
+  (`initial-state` puis `join`) ; inscription refusée : lignes de ce genre ni comptées ni prises pour le dernier
+  événement du point ; aucune plage sans ligne ; `CONTENTS_DIR` sous quatre graphies refusé, aucun espace créé ;
+  magasin de la copie nettoyé, origine intacte.
+- Mutations (`mut-station.py`, worktree jetable de `16127c7`, 17:05:42Z → 17:06:48Z) : **10/10 détectées** (B9, non
+  détectée au premier passage sur `46eafe6` à 17:05:04Z, a demandé le test de l'inscription refusée).
+- `check-overlaps --chantier K` (17:06:54Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:06:58Z → 17:16:46Z) : **exit 0** ; vitest 243 fichiers réussis, 1
+  ignoré ; 2586 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : l'appel par `src/backend/modules/backup/audit.ts` (coordination) de `retiredStationEventRanges` n'est pas
+de K ; non vérifié ici. **Reste** : tranche C (poste : dépôt `published`+`active` seulement — règle 2 —, réception,
+`HEAD` par copie, exécuteur de file avec MC33-K-3 et MC32-K-3), magasin C5 et `FilesPort`, cinq chemins de K14-10,
+annonces, MC32-M-7, mention « (C4, C5) ».
+
+### 2026-10-02T17:43Z — Compte rendu : MC32-K-3, MC32-M-7, libellé de l'état
+
+**Fait** (commits `a25a86d` test MC32-M-7, `1806ae1` libellé, `8cbb36b` et `d5f6549` MC32-K-3, `e567b63` e2e) :
+- **MC32-K-3** (confirmation sans nouveau nœud) : la réponse de `GET /v1/ops` porte le compte du jeton employé
+  (`accountId`, ajout facultatif à `pullResponseSchema`, aucun autre schéma changé) ; le poste lève la suspension
+  **seulement** si ce compte est celui de l'inscription du nœud (secret du nœud) et si le jeton employé est encore le
+  jeton actuel du coffre ; le titulaire et l'empreinte du jeton sont alors réécrits dans le secret du nœud existant
+  (coffre du poste seulement). Autre compte, ancien secret sans titulaire : rien n'est levé. Écran du jeton : « Titulaire
+  du jeton non confirmé par le point : la file de ce poste n'est pas exécutée. Synchronisez … ; sinon, réinscription
+  nécessaire pour exécuter la file. » (`HolderNotice`).
+- **MC32-M-7** : l'historique d'un enregistrement (`recording` / `imported`, consentement) est retiré de la copie de
+  l'état initial par la tranche B, avec la déclaration réelle de M ; test ajouté.
+- Libellé de l'état : « … entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) »
+  (« (C4, C5) » retiré).
+
+**Vérifié** :
+- `tests/integration/sync-k14-contrat.test.ts` : Y3 réécrit (règle MC32-K-3) — `sync.test` ne confirme pas ;
+  `syncNow` confirme sur le **même nœud** ; jeton d'un autre compte jamais confirmé ; rotation réelle (nouveau jeton du
+  même compte, l'ancien révoqué) confirmée sur le même nœud ; libellé. `tests/unit-web/sync-titulaire.test.ts`
+  (nouveau). `tests/integration/sync-historique-poste.test.ts` : MC32-M-7 sur l'application réelle.
+  `tests/e2e/sync.spec.ts` : libellé aligné (le premier `verify` de 17:23:06Z → 17:33:10Z avait échoué sur ce seul
+  test e2e, ancien libellé : exit 1, 2588 tests vitest réussis, Playwright 96 réussis, 1 en échec).
+- Mutations (`mut-titulaire.py`, worktree jetable de `d5f6549`, 17:22:19Z → 17:22:57Z) : **7/7 détectées** (H4,
+  empreinte non réécrite, non détectée au premier passage sur `8cbb36b` à 17:21:24Z, a demandé le test de rotation
+  réelle).
+- `check-overlaps --chantier K` (lancé juste avant le premier `verify`, vers 17:23Z ; heure exacte non consignée par la commande) : 0 bloquant ; relancé à 17:43:49Z : **0 bloquant**.
+- `npm run verify` sur `e567b63`, environnement redirigé (17:33:36Z → 17:43:28Z) : **exit 0** ; vitest 244 fichiers
+  réussis, 1 ignoré ; 2588 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Reste** : MC33-K-3 (tri des envois par le titulaire du coffre) et tranche C (dépôt `published` + `active` — règle 2
+—, réception, `HEAD` par copie, exécuteur de file), magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-02T17:44Z — LIV-20261002-1800-K reçu (lu à 17:44Z ; MC35 : travail jusqu'à `8cc77d0` intégré, `sync.0009` figée, deux revues levées sous réserves ; relance MC35-K-E1, écran de l'empreinte et normalisation partagée, mineurs E2, E3, E4, E8, KR-1, KR-6, puis code générique K-14 avec KR-5 ; assemblage af86ecd fusionné). MC35-KR-6 : titres de 17:01Z et 17:44Z (postérieurs à leurs commits de 17:00:33Z et 17:43:56Z) ramenés à 17:00Z et 17:43Z ; règle tenue désormais (heure du titre lue avant l'écriture, jamais après le commit).
+
+### 2026-10-02T18:02Z — Compte rendu : suites MC35 (LIV-20261002-1800-K, points 1 à 3)
+
+**Fait** (commit `bdeed1b`) :
+- **MC35-K-E1** (réserve) : `sync.test` rend le message de l'épinglage (« … n'a pas l'empreinte épinglée sur ce
+  poste : certificat du point changé, ou point usurpé. Rien n'a été envoyé … »), jamais « Serveur injoignable ».
+- **Écran de l'empreinte** (MC35-K-E6) : champ facultatif « Empreinte du certificat du point » dans « Adresse du point »
+  (`SyncPage`) et « Point déménagé » (`PointMoveLeave`), composant `CertificateField.tsx` (nouveau) ; message exact sous
+  le champ si la saisie est illisible, bouton désactivé ; empreinte épinglée affichée (groupée par deux-points) avec
+  « Retirer l'empreinte » ; au déménagement, case « Aucune empreinte à la nouvelle adresse ».
+- **Normalisation partagée** (MC35-K-E5) : `normalizeCertificateSha256`, `CERTIFICATE_SHA256_INVALID_MESSAGE`,
+  `CERTIFICATE_SHA256_PATTERN` dans `src/core/sync/fingerprint.ts` (exportés par `src/core/sync`, sans dépendance :
+  importables par P dans `JoinWizard` depuis `src/core/sync/fingerprint`) ; 64 hexadécimaux, majuscules, deux-points,
+  espaces et fins de ligne, sortie d'OpenSSL (`sha256 Fingerprint=…`) admis ; contrat : chaîne bornée (300), le service
+  normalise (`pinOf`) et refuse `VALIDATION` avec le message exact, jamais « Paramètres invalides ».
+- **MC35-K-E8** (choix réversible, à revoir) : `null` admis dans `sync.configure` et `sync.movePoint` : épinglage
+  retiré, adresse, jeton et nœud gardés ; changement d'empreinte = configuration de la même adresse avec la nouvelle
+  empreinte (sans oublier l'adresse) ; message propre au cas de l'empreinte héritée vers une adresse sans HTTPS.
+- **MC35-K-E3** : commentaire orphelin retiré (`sync/index.ts`) ; limite de `sync.movePoint` récrite au contrat (avec
+  une empreinte, identité lue sur la connexion épinglée) et à l'écran.
+- **MC35-K-E4** : contrat (`sync.configure`) : « ni autorité, ni nom d'hôte, ni dates de validité contrôlés » ;
+  renouvellement du certificat = nouvelle empreinte à saisir sur chaque poste. Même phrase dans l'aide du champ.
+- **MC35-K-E2** : tests « dernier octet seulement » et chaîne réelle racine → intermédiaire → feuille (`openssl`) :
+  empreintes de l'intermédiaire et de la racine refusées sans aucune requête, celle de la feuille acceptée.
+- **MC35-KR-1** : page entière rendue (`tests/unit-web/sync-page-empreinte.test.ts`, API simulée) : « Écart avec le
+  point » affiché par `SyncPage`. **MC35-KR-3** (option prudente) : `realignAsPoint` réservé à `items.*`.
+  **MC35-KR-6** : voir l'accusé (titres corrigés). MC35-KR-2 : information, sans changement.
+
+**Vérifié** :
+- Tests : `sync-epinglage.test.ts` (E1, E2, E5, E8 ; quatre tests sur point HTTPS réel), `tests/unit/sync-empreinte.test.ts`
+  (nouveau), `tests/unit-web/sync-page-empreinte.test.ts` (nouveau), `sync-source-rejeu.test.ts` (KR-3).
+- Mutations (`mut-mc35.py`, worktree jetable de `bdeed1b`, 17:50:04Z → 17:51:12Z) : **12/12 détectées**, dont R1
+  (8 premiers octets) et R3 (empreinte de l'émetteur) du relecteur, E1, E5 (trois), E8 (deux), E6 (deux), KR-1, KR-3.
+- `check-overlaps --chantier K` (17:51:18Z) : **0 bloquant**.
+- `npm run verify`, environnement redirigé (17:51:22Z → 18:01:46Z) : **exit 0** ; vitest 246 fichiers réussis, 1
+  ignoré ; 2603 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : écrans vérifiés par rendu statique (API simulée) ; aucun parcours e2e ne saisit encore l'empreinte (le
+point des e2e est en http local). Ligne `UC42.epinglage-point` : utilisable depuis les écrans de K ; l'assistant de P
+reste à brancher (sa relance). **Reste** : point 4, code générique K-14 (tranche C : dépôt `published` d'un partage
+`active` lu dans la même transaction — MC35-KR-5 —, réception, `HEAD` par copie, exécuteur de file avec MC33-K-3),
+magasin C5 et `FilesPort`, cinq chemins de K14-10, annonces.
+
+### 2026-10-03T17:41Z — Compte rendu : code générique K-14, tranche C (côté poste ; LIV-20261002-1800-K point 4, MC35-KR-5, MC33-K-3)
+
+**Fait** (commits `d02f4ff`, `5fcd35c`, `278a9c3`) :
+- `src/backend/modules/sync/contents.ts` (nouveau) : **dépôt** des lignes `published` dont le partage est `active`
+  (jointure lue en une requête : la condition et la ligne dans le même état de la base, MC35-KR-5 ; un partage arrêté
+  ou purgé n'est jamais redéposé, même si sa ligne `published` reste) ; présence contrôlée par `HEAD`, `PUT` si absent
+  (chemin (4) de K14-10 : l'origine redépose d'elle-même) ; état du dépôt dans `sync_content_deposits`. **Réception**
+  pour le titulaire confirmé = compte choisi : copie `pending`, contenu reçu vérifié (empreinte et taille ; altéré :
+  jamais gardé) ; lecture du projet décidée par le dispatcher (aperçu des permissions, `projects.list`, puis
+  `projects.get` : aucun refus tracé). **État des copies** : ligne répliquée d'abord (arrêt, accord retiré : gardée et
+  signalée ; purge, retrait : supprimée) ; `HEAD` par copie ; `404` pour un lecteur : « contenu absent du point »,
+  copie gardée ; `404` pour un non-lecteur : retirée ; `pending` annoncée après 24 h (choix réversible, à revoir) ;
+  jeton refusé : copies masquées, contrôles du cycle arrêtés ; `410` : rien (la ligne décidera). **Sortie** : copies
+  reçues retirées (chemin (3)), dit avant la confirmation (écran C7 (e)) et dans le message.
+- `sync/service.ts` : dépôt **avant** l'envoi ; une publication dont le contenu n'est pas au point attend, avec les
+  opérations suivantes (ordre gardé) ; **MC33-K-3** : envois triés par le titulaire du coffre (compte de l'inscription,
+  empreinte du jeton actuel), jamais `token_account` ; nouveau jeton non confirmé : le point est interrogé d'abord
+  (confirmation MC32-K-3) ; **exécuteur de file** : appel de premier niveau (`session.outsideOperation`), seulement si
+  compte attendu = compte choisi = titulaire confirmé, méthode dans `outboxMethods` ; dernier essai et dernier refus
+  dans `sync_outbox_attempts`. Migration nouvelle **`sync.0010_shared_contents`** (trois tables propres au poste).
+- Réception **non branchée dans le cycle** (K-20, choix réversible) : `SyncService.receiveContents`.
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` : 14 tests (5 du point, 9 du poste : dépôt et règle 2 ; publication
+  et suites gardées puis envoyées ; MC33-K-3 ; lecteur / non-lecteur sans refus tracé ; arrêt ; purge ; contenu absent
+  du point puis redéposé ; attente annoncée ; jeton révoqué → masquée ; contenu altéré ; sortie ; file : exécuté,
+  autre compte, méthode non admise, titulaire non confirmé). Module de test : ligne `published` écrite comme M.
+- Essai : réception branchée → seul `recordings-shares.test.ts` (M) échoue (K-20) ; sans branchement, vert.
+- Mutations (`mut-poste.py`, worktree jetable de `5fcd35c`, 18:14:28Z → 18:17:07Z) : 15/16 ; C6 (contenu reçu non
+  vérifié) non détectée → test du contenu altéré (`278a9c3`) ; rejouée sur `278a9c3` (18:17:37Z → 18:17:47Z) :
+  détectée. **16/16**.
+- `check-overlaps --chantier K` (18:17:53Z) : **0 bloquant**.
+- `npm run verify` sur `278a9c3`, environnement redirigé (18:17:56Z → 18:28:12Z) : **exit 0** ; vitest 246 fichiers
+  réussis, 1 ignoré ; 2612 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : dépôt refusé pour droit d'écriture perdu non essayé (seul un compte qui écrit publie) ; écran de
+présentation des dépôts refusés et des éléments de file gardés : à faire (données tenues, `depositProblems`) ; magasin C5
+et `FilesPort` : à faire.
+
+### 2026-10-03T17:41Z — LIV-20261003-1739-K reçu (lu à 17:41Z ; MC36 : travail jusqu'à `441a0d4` intégré dans `0cc98c4`, trois revues ; relance KS-1 en premier, KP-1/2/6/7/8, lecture d'un refus pour M, captures, mineurs, puis tranche C — déjà poussée ci-dessus, verify de la veille)
+
+### 2026-10-03T18:07Z — Compte rendu : suites MC36 (LIV-20261003-1739-K, points 1 à 5 ; point 6 déjà poussé)
+
+**Fait** (commits `0afe4e4`, `f420c93`, `cf61309`, `4e7e8ca`, `3c5c655`, `85c37ec`) :
+- **MC36-KS-1** (réserve) : le compte du jeton sort du corps de `GET /v1/ops` ; le point le rend dans l'en-tête
+  `x-pos-account` (`POS_ACCOUNT_HEADER`) ; le poste le lit pour confirmer le titulaire (MC32-K-3). Corps identique à
+  0.8.0.
+- **MC36-KP-2, KP-3** : magasin plus récent → `PosError` au message exact (version lue par une connexion en lecture
+  seule avant toute ouverture en écriture : fichier inchangé) ; erreur du balayage consignée, le point démarre.
+  **KP-6** : `projectId` exigé en `GET`/`HEAD` d'un contenu partagé (désigné par une ligne de partage ; un contenu non
+  déclaré garde l'ancienne lecture). **KP-7** : après un `PUT`, couple retiré aussitôt si une ligne non active le
+  désigne et que plus rien ne le référence. **KP-5** : route `/deliveries` dite non codée. **KP-8** (limite) : le
+  « déposant » est le compte du **premier** dépôt du couple ; un auteur non administrateur dont le même contenu a
+  d'abord été déposé par un autre écrivain ne voit pas le nombre de remises. KP-9 : gardé.
+- **MC36-M-2** (pour M) : `sync.operationState { id } → { id, state, refusal }` (contrat `api/sync.ts`, catalogue :
+  toujours permise, motif écrit ; plafond des méthodes toujours permises relevé à 37 dans `tests/unit/access.test.ts`) :
+  état d'une opération locale et dernier refus du point ; `unknown` pour une opération reçue.
+- **MC36-C-7** : `shot(…, { hideNotifications: true })` sur les quatre captures de `sync-move-leave.spec.ts`.
+- Mineurs : **KS-2** (SQL des déclencheurs comparé ; erreur injectée entre la levée et la recréation : tout annulé,
+  `events_no_delete` présent, relevé vide) ; **KS-3** (jeton du coffre changé : suspension gardée) ; **KS-4**
+  (`SyncNode.legacyNode`, message « réinscription nécessaire » pour un nœud à l'ancien format) ; **KE-1** (`movePoint`
+  avec `null` sur le même point en http local : empreinte retirée, même nœud ; paramètres de « Retirer l'empreinte » et
+  du déménagement extraits en fonctions employées par les boutons, testées) ; **KE-4** (borne du schéma portée à 4000,
+  message exact au-delà de 300 ; `join` avec `null` : message exact) ; **KE-7** (commentaires) ; **KP-10** (une
+  assertion par motif) ; **MC36-P-6** (« d'écriture », « d'administration ») ; titres : 16:43Z → 16:42Z (KE-2),
+  tranche C → heure réelle de rédaction (2026-10-03T17:41Z).
+
+**Vérifié** :
+- Tests nouveaux ou étendus : `sync-compat-080.test.ts` (schéma strict de `af86ecd` figé, réponse réelle du point
+  acceptée, en-tête présent), `sync-point-magasin.test.ts` (processus réel du point : sortie 2, message exact, fichier
+  inchangé ; balayage en erreur : point démarré), `sync-contenus-point.test.ts` (KP-1 : couple arrêté + actif, deux
+  projets, état inconnu, nom SQL piégé, administrateur non déposant ; KP-6, KP-7, KP-10), `sync-source-rejeu.test.ts`
+  (M-2), `sync-epinglage.test.ts` (KE-1, KE-4), `sync-historique-poste.test.ts` (KS-2), `sync-k14-contrat.test.ts`
+  (KS-3, KS-4), `tests/unit-web/sync-page-empreinte.test.ts` et `sync-titulaire.test.ts` (KE-1, KS-4),
+  `tests/unit/access.test.ts` (P-6).
+- Mutations (`mut-mc36.py`, worktree jetable de `3c5c655`, 17:53:13Z → 17:55:43Z) : 19/21 ; M2 (refus sans message)
+  et KS3 (jeton actuel non comparé) survivantes → assertions resserrées (`85c37ec`) ; rejouées sur `85c37ec`
+  (17:56:11Z → 17:56:25Z) : détectées. **21/21**, dont les cinq survivantes du relecteur (KP-M2 à KP-M6), M2b et M3
+  (KS-2), M8 (KS-3), M6 et M7 (KE-1).
+- `check-overlaps --chantier K` (17:56:31Z) : **0 bloquant**.
+- `npm run verify` sur `85c37ec`, environnement redirigé (17:56:49Z → 18:07:17Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2643 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : boutons « Retirer l'empreinte » et case du déménagement vérifiés par leurs fonctions de paramètres (aucune
+bibliothèque de DOM dans le dépôt : en ajouter une demande une revue de licence) ; migration nouvelle `sync.0010`
+(tranche C) à figer à l'intégration ; réception non branchée dans le cycle (K-20). **Reste** : magasin C5 et
+`FilesPort`, écran des dépôts refusés et des éléments de file gardés, annonces du point.
+
+### 2026-10-03T18:18Z — LIV-20261003-1825-K reçu (lu à 18:17Z ; MC37 : tranche C non intégrée, bloquants KD-1 et KF-1 ; K-20 répondue, option (a) ; assemblage a6ecf1d fusionné ; suites MC36 déjà poussées en `1f1d7a7`)
+
+### 2026-10-03T18:47Z — Compte rendu : suites MC37 (LIV-20261003-1825-K)
+
+**Fait** (commits `da26eb0`, `acc33f9`, `9b01664`) :
+- **MC37-KD-1** (bloquant) : un `HEAD` en `410` ne mène à un dépôt que pour un partage dont la publication n'est **pas
+  encore acceptée** par le point (opération de publication non `applied` dont `created_ids` contient le partage) ;
+  sinon aucun `PUT`, aucun état écrit (le retrait vient d'ailleurs). Publications acceptées pendant le cycle : présence
+  contrôlée aussitôt et dépôt refait (le point retire un dépôt fait avant l'acceptation d'un texte déjà retiré,
+  MC36-KP-7).
+- **MC37-KF-1** (bloquant pour la coordination) : nœud à l'ancien format : le point est interrogé, le titulaire écrit
+  avec le nœud (`{ accountId, tokenSha }`) si le compte rendu est celui de l'inscription (`token_account`) ; test
+  MC33-K-2 : `sent: 2`, titulaire confirmé, plus d'ancien format. Message de l'écran adapté.
+- **MC37-KD-3 = KF-3** : seules les lignes `published` du titulaire du coffre (`sendingHolder()`) sont déposées ; rien
+  si inconnu.
+- **MC37-KD-2 = KF-2** : refus définitif du dépôt (`403 no_*`, `413`, `400` codé, contenu local absent ou altéré) :
+  présenté (journal : `contents.deposits`, bandeau « Contenus partagés et file »), la publication part et le point
+  décide ; `404 unknown_project` (projet créé hors ligne) : dépôt refait après l'envoi des opérations qui précèdent
+  (deuxième passe du même cycle) ; `429`, `5xx`, transport : nouvel essai, la publication attend (KD-9).
+- **MC37-KD-4, KD-5, KD-8** : état d'après la ligne répliquée pour **toutes** les copies reçues, même sans titulaire
+  confirmé ; réception et contrôles au point seulement si compte choisi = titulaire ; copie sans contenu d'un partage
+  devenu non actif retirée.
+- **K-20 (a)** : réception **branchée dans le cycle** (`CONTENT_RECEPTION_IN_CYCLE = true`), test « lecteur » adapté.
+- Exécuteur : comptes relus avant chaque appel, espace vérifié (KF-6) ; élément exécuté encore présent jamais refait,
+  présenté (KF-7 ; le module de test retire l'élément dans la transaction de l'appel) ; dernier refus gardé à part,
+  suivi retiré avec l'élément (KF-8). Contrôle de présence d'un partage accepté : au plus une fois par heure (KF-10).
+- `sync.0010` (pas encore figée) : `CHECK` sur les valeurs closes (tables propres au poste : la règle « aucun CHECK »
+  vise les tables répliquées), colonnes `refused_at`, `refusal` ; lignes sans objet retirées ; jointure complétée
+  (KD-11) ; empreinte contrôlée avant toute requête (KD-12) ; double compte du message retiré (KD-10, KF-5) ; commentaire
+  de `unconfirmHolder` corrigé (KF-5).
+
+**Vérité (MC37-KD-7, KF-9)** : (1) l'essai cité à l'appui de K-20 était inexact (voir K-20) ; (2) le compte rendu de
+la tranche C, d'abord titré à la veille, l'est à l'heure réelle d'écriture depuis `1f1d7a7` ; (3) la limite « seul un
+compte qui écrit publie » était fausse hors ligne (publication hors ligne puis droit retiré : essai E3 du relecteur,
+désormais un test) ; (4) script des mutations livré ci-dessous.
+
+**Vérifié** :
+- `tests/integration/sync-contenus-point.test.ts` : 31 tests (E1, E1b avec l'ordre « dépôt avant l'envoi », E2, ligne
+  d'un autre compte, E3 droit d'écriture perdu, 5xx puis reprise, une seule requête après un `HEAD` refusé, E4, E10,
+  copie jamais reçue d'un partage arrêté, masquage sans requête, file : comptes, titulaire inconnu, rotation, refus
+  gardé, exécuté jamais refait, dernier refus gardé, suivi retiré). `sync-k14-contrat.test.ts` (KF-1),
+  `tests/unit-web/sync-titulaire.test.ts`.
+- Mutations (`mut-mc37.py`, worktree jetable de `acc33f9`, 18:29:41Z → 18:34:13Z) : 16/21 ; D2, D3, D4, KD-M2, KF-8
+  non détectées → tests resserrés (`9b01664`) ; rejouées sur `9b01664` (18:35:05Z → 18:36:16Z) : 4/5, **D3
+  équivalente** (sans titulaire, la requête ne lit aucune ligne). Bilan **20/21 détectées, 1 équivalente**, dont les
+  mutations survivantes des relecteurs (KD-M2, KD-M4, KD-M5, KF M1, M2, M4, M5, M7 sous la forme D5, M8).
+- `check-overlaps --chantier K` (18:36:24Z) : **0 bloquant**.
+- `npm run verify` sur `9b01664`, environnement redirigé (18:36:28Z → 18:46:18Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2656 tests réussis, 34 ignorés ; Playwright 97 réussis.
+
+**Limites** : la file des modules n'est remplie que par le module de test (dans le produit, `enqueueShareCall` de M n'a
+pas d'appelant, information de MC37-KF-7 pour M) ; écrans vérifiés par rendu statique. **Reste** : magasin C5 et
+`FilesPort`, annonces du point, gel de `sync.0010` à l'intégration.
+
+Script des mutations (MC37-KF-9) — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC37 (dépôt, file, état des copies, réception dans le cycle). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée » que si au moins un test **échoue** (rapport JSON de vitest) ; une erreur de
+chargement ou d'environnement sans test en échec est dite « erreur », jamais « détectée »."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+ACC = 'src/backend/modules/access/service.ts'
+SYN = 'src/backend/modules/sync/service.ts'
+EXP = 'tests/integration/access-portfolio-export.test.ts'
+PAS = 'tests/unit/sync-passage.test.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+ACS = 'src/backend/modules/access/service.ts'
+U = 'tests/unit/access-recording-shares.test.ts'
+I = 'tests/integration/sync-k14-contrat.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+UI = 'src/renderer/features/sync/PointMoveLeave.tsx'
+P = 'tests/integration/sync-epinglage.test.ts'
+ML = 'tests/integration/sync-move-leave.test.ts'
+UW2 = 'tests/unit-web/sync-point-move-leave-erreur.test.ts'
+MUTS = [
+  ('D1 410 → dépôt (KD-1)', 'src/backend/modules/sync/contents.ts', '          if (head.status === CONTENT_GONE_STATUS && !pending) continue;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D2 410 jamais déposé (E1b)', 'src/backend/modules/sync/contents.ts', '          if (head.status === CONTENT_GONE_STATUS && !pending) continue;', '          if (head.status === CONTENT_GONE_STATUS) continue;', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D3 dépôt sans titulaire (KD-3)', 'src/backend/modules/sync/contents.ts', '    if (!opts.holder) return;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D4 lignes de tout compte (KD-3)', 'src/backend/modules/sync/contents.ts', "          WHERE c.direction = 'published' AND c.account_id = ? AND s.state = 'active' ORDER BY c.share_id`,", "          WHERE c.direction = 'published' AND (c.account_id = ? OR 1) AND s.state = 'active' ORDER BY c.share_id`,", ['tests/integration/sync-contenus-point.test.ts']),
+  ('D5 refus définitif qui retient (KD-2)', 'src/backend/modules/sync/contents.ts', "            this.noteDeposit(r.share_id, 'refused', messageOf(put) ?? `Dépôt refusé par le point (HTTP ${put.status}).`);\n            cycle.depositRefused.add(r.share_id);", "            this.noteDeposit(r.share_id, 'refused', messageOf(put) ?? `Dépôt refusé par le point (HTTP ${put.status}).`);\n            cycle.depositRefused.add(r.share_id);\n            hold();", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M2 HEAD refusé du dépôt ignoré', 'src/backend/modules/sync/contents.ts', '          if (refused(head.status)) {\n            cycle.tokenRefused = true;\n            hold();\n            continue;\n          }', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D6 projet inconnu non refait', 'src/backend/modules/sync/contents.ts', '            cycle.retryAfterPush = true;', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('D7 contrôle immédiat des acceptées retiré', 'src/backend/modules/sync/service.ts', '      if (flows && accepted.size) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: accepted });', '', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M4 réception pour un autre compte', 'src/backend/modules/sync/contents.ts', '      if (!holder || holder !== chosen) continue;', '      if (!holder) continue;', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-5 état des copies du seul titulaire', 'src/backend/modules/sync/contents.ts', "          WHERE c.direction = 'received'`,", "          WHERE c.direction = 'received' AND c.account_id = '-'`,", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-8 copie sans contenu gardée', 'src/backend/modules/sync/contents.ts', "        if (effect.copies === 'deleted' || !c.held) {", "        if (effect.copies === 'deleted') {", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-M5 HEAD poursuivis après un refus', 'src/backend/modules/sync/contents.ts', "        if (cycle.tokenRefused) {\n          if (c.state === 'held') this.setCopy(d, c.share_id, holder, { state: 'masked', notice: NOTICES.masked });\n          continue;\n        }\n        // Empreinte", '        // Empreinte', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KD-10 double compte', 'src/backend/modules/sync/service.ts', '    if (pendingOther - waiting - awaitingContent > 0)', '    if (pendingOther - waiting > 0)', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M1/M2 comptes non vérifiés', 'src/backend/modules/sync/service.ts', '        else if (r.account_id !== holder || r.account_id !== chosen) error =', '        else if (false) error =', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M4 tout envoyer si titulaire inconnu', 'src/backend/modules/sync/service.ts', '      const mine = rows.filter((r) => sender !== null && r.account_id === sender);', '      const mine = rows.filter((r) => sender === null || r.account_id === sender);', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-M5 point non interrogé avant l’envoi', 'src/backend/modules/sync/service.ts', "    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || node.legacyNode)) {", '    if (false) {', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-1 ancien nœud non confirmé', 'src/backend/modules/sync/service.ts', '    if (v.accountId === undefined) {\n      const registered', '    if (v.accountId === undefined) {\n      return;\n      const registered', ['tests/integration/sync-k14-contrat.test.ts']),
+  ('KF-M8 refus noté fait', 'src/backend/modules/sync/service.ts', "            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';\n            refusal = error;", "            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';\n            refusal = error;\n            outcome = 'done';", ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-7 élément exécuté refait', 'src/backend/modules/sync/service.ts', "        if (prior?.outcome === 'done') {", '        if (false) {', ['tests/integration/sync-contenus-point.test.ts']),
+  ('KF-8 dernier refus écrasé', 'src/backend/modules/sync/service.ts', '               refused_at = COALESCE(excluded.refused_at, sync_outbox_attempts.refused_at), refusal = COALESCE(excluded.refusal, sync_outbox_attempts.refusal)`,', '               refused_at = excluded.refused_at, refusal = excluded.refusal`,', ['tests/integration/sync-contenus-point.test.ts']),
+  ('K20 réception hors du cycle', 'src/backend/modules/sync/contents.ts', 'export const CONTENT_RECEPTION_IN_CYCLE = true;', 'export const CONTENT_RECEPTION_IN_CYCLE = false;', ['tests/integration/sync-contenus-point.test.ts']),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'}); print(f'{name}: motif introuvable', flush=True); continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report): os.remove(report)
+        try:
+            subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+        finally:
+            open(p, 'w').write(src)
+        failed = []
+        try:
+            data = json.load(open(report))
+            failed = [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed']
+        except Exception:
+            data = None
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if data is None or data.get('numFailedTestSuites') else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-03T19:35Z — LIV-20261003-1935-K reçu (lu à 19:35Z ; MC38 : travail jusqu'à `506f914` intégré dans `aacc224`, `sync.0010` figée, deux revues levées sous réserves ; relance K36-1, K37-1, K37-5, `sync.operationState` par identifiant créé, P-4, mineurs, puis C5 ; assemblage fusionné)
+
+### 2026-10-03T20:05Z — Compte rendu MC38 (LIV-20261003-1935-K) : K36-1, K37-1, K37-5, `sync.operationState` par identifiant créé, P-4, mineurs ; mutations 16/16
+
+**UC** : UC-42 (point, partage des transcriptions, épinglage). **Branche** : `claude/chantier-k-collaboration`.
+Assemblage `5db53ba` fusionné (`d947bc1`, livraisons seulement).
+
+**Fait** (décisions de la livraison appliquées ; choix réversibles R-42 signalés) :
+- **MC38-K36-1** : au point, `GET`/`HEAD` d'un contenu : projets candidats, puis décision de lecture (aucun projet
+  lisible → `404 unknown_content`), **puis** seulement `400 project_required` ; un non-lecteur reçoit la même réponse
+  que pour une empreinte inconnue. Test « Zoé sans projet ».
+- **MC38-K37-1** (choix R-42 de la coordination) : quand le point refuse une publication (`publishKeys` : `projectId` et
+  chaque empreinte de premier niveau des paramètres d'une méthode `publish` déclarée), il retire le contenu déposé
+  avant l'envoi si **aucune ligne `active` ni aucun fichier géré** ne le référence (compte des références, §9.1
+  point 3). Correction après les mutations : la première version gardait aussi le contenu désigné par une ligne
+  **arrêtée** du même couple (garde `designatedByShare`, retirée) ; un texte redéposé (E1b) puis refusé serait resté au
+  magasin jusqu'au balayage suivant. Tests : X5b (aucun `GET` 200, jamais redéposé), ligne arrêtée du même couple
+  (retiré, `410`), ligne active (gardé, servi).
+- **MC38-K37-5** : jeton refusé par le point (`FORBIDDEN` hors empreinte différente) dans le cycle réel `sync.syncNow` :
+  copies reçues `held` masquées sur ce poste (décision locale, sans réseau), message complété (« N copie(s) de
+  contenus partagés masquée(s) jusqu’à un jeton valable. ») ; lisibles de nouveau à la synchronisation suivante sous
+  un jeton valable. Test sur le chemin réel du cycle.
+- **MC38-M-2** : `sync.operationState { createdId }` (contrat : union stricte `{ id } | { createdId }`) : dernière
+  opération locale dont `created_ids` contient l'identifiant (`json_each`), sinon `unknown`. Test.
+- **MC38-P-4** : certificat non reconnu (`DEPTH_ZERO_SELF_SIGNED_CERT`, `SELF_SIGNED_CERT_IN_CHAIN`,
+  `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`, `CERT_HAS_EXPIRED`,
+  `ERR_TLS_CERT_ALTNAME_INVALID`) : « Certificat du point non reconnu (code) : … saisissez-la dans « Empreinte du
+  certificat du point » », dans les envois, l'émission de jeton, la jonction et l'essai de connexion ; jamais
+  « injoignable ». Tests : jonction sans empreinte vers un point autosigné (aucune requête), émission de jeton, essai
+  de connexion.
+- Mineurs :
+  - **K37-2** : contrôle immédiat après l'envoi pour une publication **appliquée par cet envoi** seulement, jamais
+    pour un doublon (test « accusé perdu » : un seul `HEAD`).
+  - **K37-3** : publication refusée par le point : plus aucun dépôt (ensemble `publications('refused')`) ; message
+    « N dépôt(s) de contenu partagé refusé(s) : motif au journal », compté une fois ; commentaire du test E3 corrigé.
+  - **K37-4** : limite écrite au commentaire de `notDeposited`.
+  - **K37-6** : commentaire de `confirmHolder` à jour (nœud ancien confirmé par `token_account`) ; nœud ancien sans
+    `token_account` : **un seul sondage du point par ouverture** (champ `legacyProbed`), test.
+  - **K37-7** : test de rendu de `ContentProblems` (dépôt refusé ou à refaire, élément gardé ou exécuté, dernier refus
+    dit une fois). Libellé : identifiant du partage seulement (titre réservé aux lecteurs, R-46 D ; libellé de M plus
+    tard).
+  - **K36-2** : e2e (`tests/e2e/sync.spec.ts`) : adresse https et empreinte saisies à l'écran, « Retirer
+    l’empreinte » : empreinte retirée, adresse et profil gardés (vérifiés après relance). Tue la mutation M7
+    (`sync.forget` au lieu de `sync.configure`).
+  - **K36-3** : commentaires de `SyncNode.legacyNode`, de `HolderNotice` et du catalogue (commentaire C4 remis avant
+    `sync.conflicts` ; description de `sync.operationState` complétée).
+  - **K36-4** (proposition reprise) : magasin du point verrouillé ou illisible à l'ouverture (lecture de la version ou
+    ouverture en écriture) : `PosError` au message exact (« Magasin des contenus du point verrouillé ou illisible
+    (chemin : cause) : point arrêté, rien n’est modifié. Arrêtez tout autre processus… ; s’il reste illisible,
+    restaurez le dossier du point d’une sauvegarde. »), jamais « Espace du point illisible ». Tests : fichier illisible
+    (inchangé), verrou exclusif, verrou d'écriture.
+  - **K36-8** : essai KP-3 en mode WAL : magasin plus récent en WAL refusé, fichier et mode du journal inchangés.
+  - **K36-5** (information, limite écrite ici) : le poste fait confiance à `x-pos-account` comme au reste de la réponse
+    du point ; un point usurpé ou une adresse `http` interceptée peut lever la suspension du titulaire (MC32-K-3) et
+    faire refuser une opération légitime (le point ne l'applique jamais sous un autre compte). Avec HTTPS validé ou une
+    empreinte épinglée, la réponse ne peut pas être forgée ; même modèle de confiance que toute la synchronisation.
+
+**Vérité du compte rendu MC37** :
+- « **D3 équivalente** » était inexact : sans la garde `if (!opts.holder) return;`, la requête ne lit aucune ligne,
+  mais le nettoyage (KD-11) retire alors **tout** le suivi des dépôts (refus présentés compris) quand le titulaire n'est
+  pas confirmé. Mutation non équivalente : test ajouté (« titulaire non confirmé : suivi des dépôts gardé »), D3
+  détectée. Bilan MC37 corrigé : 20/21 détectées, 1 **non détectée** (D3), aujourd'hui couverte.
+- Script MC37 : sa docstring nommait `mut-pin.py` et il portait des constantes inutilisées (`ACC`, `SYN`, `EXP`,
+  `PAS`, `CAT`, `PRO`, `ACS`, `U`, `IDX`, `UI`, `P`, `ML`, `UW2`, `I`) reprises d'un script antérieur, sans effet sur les
+  verdicts ; le script MC38 ci-dessous porte son nom et ses seules constantes.
+
+**Vérifié** :
+- Mutations (`mut-mc38.py`, worktree jetable de `55c6f18`, TMPDIR privé, 19:47:25Z → 19:50:28Z) : **12/16** ; non
+  détectées : garde `designatedByShare` (comportement corrigé, voir K37-1), K37-2 (doublon), P-4 dans l'essai de
+  connexion, K36-4 à l'ouverture en écriture → tests ajoutés et garde retirée (`976d20e`) ; rejouées sur `976d20e`
+  (19:51:33Z → 19:54:56Z) : **16/16 détectées** (mutation de la garde remplacée par « contenu retiré malgré une ligne
+  active »). E2e compris (K36-2, dossier temporaire par défaut du système pour Electron).
+- `check-overlaps --chantier K` (19:55:01Z) : **0 bloquant** ; 3 points « à examiner » (UC-36, UC-37, UC-42 partagés,
+  déjà connus) ; « vérification incomplète » : branches A à F, H, CTRL sans base commune avec l'assemblage.
+- `npm run verify` sur `976d20e`, environnement redirigé (19:55:20Z → 20:05:27Z) : **exit 0** ; vitest 250 fichiers
+  réussis, 1 ignoré ; 2671 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : écrans vérifiés par rendu statique et e2e d'un poste ; la file des modules reste remplie par le module de
+test (M). **Reste** : magasin C5 et `FilesPort` (suite de cette livraison), annonces du point.
+
+**Fichiers** : `src/backend/sync-server/{authority,shared-contents,contents}.ts`,
+`src/backend/modules/sync/{service,contents,index}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`,
+`src/renderer/features/sync/ReceivedDivergence.tsx`, `tests/integration/sync-{contenus-point,source-rejeu,epinglage,k14-contrat,point-magasin}.test.ts`,
+`tests/unit-web/sync-titulaire.test.ts`, `tests/e2e/sync.spec.ts`, cette fiche.
+
+Script des mutations MC38 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC38 (point, dépôt, jeton refusé, état par identifiant créé, certificat, nœud ancien, magasin,
+écran). Usage : TMPDIR=<dossier privé> python3 mut-mc38.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+STO = 'src/backend/sync-server/contents.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+CON = 'src/backend/modules/sync/contents.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+DIV = 'src/renderer/features/sync/ReceivedDivergence.tsx'
+PAGE = 'src/renderer/features/sync/SyncPage.tsx'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+T_K14 = 'tests/integration/sync-k14-contrat.test.ts'
+T_MAG = 'tests/integration/sync-point-magasin.test.ts'
+T_TIT = 'tests/unit-web/sync-titulaire.test.ts'
+E2E = 'tests/e2e/sync.spec.ts'
+MUTS = [
+  ('K36-1 project_required avant la décision de lecture', AUT,
+   "      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));",
+   "      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet exigé.');\n      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));", [T_CP]),
+  ('K37-1 contenu d’une publication refusée gardé', AUT,
+   "            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);",
+   '', [T_CP]),
+  ('K37-1 contenu retiré malgré une ligne active', AUT,
+   "            if (!contentReferenced(this.db, this.app.modules, key)) this.contents.remove(key.sha256, key.projectId);",
+   "            this.contents.remove(key.sha256, key.projectId);", [T_CP]),
+  ('K37-2 acceptées : tout statut', SVC,
+   "              if (r.status === 'applied' && publishMethods.has(op.method))",
+   "              if (publishMethods.has(op.method))", [T_CP]),
+  ('K37-3 publication refusée redéposée', CON,
+   "        if (opts.refused?.has(r.share_id)) continue;", '', [T_CP]),
+  ('K37-5 copies non masquées sur jeton refusé', SVC,
+   "        const masked = this.contentFlows(token)?.maskHeld() ?? 0;", "        const masked = 0;", [T_CP]),
+  ('M-2 état par identifiant créé ignoré', IDX,
+   "('createdId' in p ? svc().operationStateByCreated(p.createdId) : svc().operationState(p.id))",
+   "('createdId' in p ? svc().operationState(p.createdId) : svc().operationState(p.id))", [T_SR]),
+  ('P-4 message « certificat non reconnu » retiré (synchronisation)', SVC,
+   "  if (e.code && UNTRUSTED_CERT_CODES.has(e.code)) return untrustedCertificateMessage(e.code);", '', [T_EP]),
+  ('P-4 message « certificat non reconnu » retiré (essai)', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) return { ok: false, message: untrustedCertificateMessage(e.code), protocol: null, clockOffsetMs: null };",
+   '', [T_EP]),
+  ('K37-6 nœud ancien sondé à chaque cycle', SVC,
+   "    const legacyProbe = node.legacyNode && (this.stateGet('token_account') !== null || !this.legacyProbed);",
+   "    const legacyProbe = node.legacyNode;", [T_K14]),
+  ('K37-7 dernier refus répété', DIV,
+   "{o.refusal && o.refusal !== o.error ?", "{o.refusal ?", [T_TIT]),
+  ('K36-4 magasin illisible : erreur brute', STO,
+   "      db?.close();\n      throw unreadableStore(file, e);", "      db?.close();\n      throw e;", [T_MAG]),
+  ('K36-4 magasin illisible en lecture : erreur brute', STO,
+   "      } catch (e) {\n        throw unreadableStore(file, e);", "      } catch (e) {\n        throw e;", [T_MAG]),
+  ('K36-8 version lue après une ouverture en écriture (KP-3)', STO,
+   "        const ro = new SqliteDb(file, { readOnly: true });", "        const ro = new SqliteDb(file);", [T_MAG]),
+  ('D3 dépôt sans titulaire', CON, '    if (!opts.holder) return;', '', [T_CP]),
+  ('K36-2 « Retirer l’empreinte » oublie l’adresse (M7)', PAGE,
+   "onClick={() => run(() => call('sync.configure', removePinParams(s.point!)))}",
+   "onClick={() => run(() => call('sync.forget'))}", ['e2e', E2E]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-03T21:22Z — LIV-20261003-2120-K reçu (lu à 21:22Z ; MC40 : relance MC38 levée, tête `d85ed88` retenue pour intégration commune K×P (`team-setup.spec.ts` de P, MC40-S-3 : échec connu sur cette branche, non corrigé par K) ; extraits de message gelés ; relance MC40-K-1 à K-3 ; assemblage `0789d89` fusionné)
+
+### 2026-10-03T21:36Z — Compte rendu MC40 (LIV-20261003-2120-K) : MC40-K-1 à K-3 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `0789d89` fusionné (`41f4df2`). Extraits gelés (« Certificat du point non reconnu », « n’a pas
+l’empreinte épinglée sur ce poste », « Rien n’a été envoyé (ni jeton ni donnée). ») : non touchés.
+
+**Fait** :
+- **MC40-K-1** : au point, un renvoi d'une opération déjà **refusée** (réponse perdue, branche `duplicate`) retire
+  aussi le contenu redéposé avant le renvoi, d'après l'opération gardée au journal du point (`loggedOp`, jamais
+  d'après les paramètres renvoyés), même règle que le refus traité maintenant (`removeRefusedPublication` :
+  `publishKeys` + `contentReferenced`). Test Y3 : refus, opération remise « à envoyer », redépôt (`PUT`) puis doublon
+  refusé → magasin `[]`, `GET` de Lou `404`.
+- **MC40-K-2** : test du K37-5 complété : un cycle en échec `503` sur `/v1/ops` (pas un refus du jeton) laisse la copie
+  `held`, sans avis ; tue la mutation M5 (`if (true)`).
+- **MC40-K-3** (vérité) : la phrase du compte rendu MC38 « un texte redéposé (E1b) puis refusé serait resté au magasin
+  jusqu'au balayage suivant » est **inexacte** : au dépôt, KP-7 retire aussitôt un couple qui n'a qu'une ligne non
+  active (`goneCode`, `authority.ts`), avant que la publication n'atteigne le point ; la garde `designatedByShare`
+  retirée par `976d20e` était donc équivalente en pratique (sans effet sur le comportement, `976d20e` reste conforme au
+  §9.1 point 3). Le test « ligne arrêtée … retiré quand même », redondant avec KP-7, est **retiré**.
+- MC40-K-4 à K-6 : informations lues, sans suite. MC40-K-7 : après l'intégration commune K×P seulement (non fait).
+
+**Vérifié** :
+- `sync-contenus-point.test.ts` : 37 tests réussis (21:23Z).
+- Mutations (`mut-mc40.py`, worktree jetable de `4150ab7`, TMPDIR privé, 21:24:28Z → 21:25:13Z) : **3/3 détectées**
+  (retrait au doublon refusé, retrait au refus traité maintenant, garde du masquage M5).
+- `check-overlaps --chantier K` (21:26:05Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune,
+  comme à MC38).
+- `npm run verify` sur `4150ab7`, environnement redirigé (21:26:09Z → 21:36:15Z) : **sortie 1, échec connu seul** ;
+  vitest 251 fichiers réussis, 1 ignoré ; 2674 tests réussis, 34 ignorés ; Playwright 96 réussis, 1 ignoré, **1 en échec** :
+  `tests/e2e/team-setup.spec.ts:461` (P) attend « Point injoignable » et reçoit « Certificat du point non reconnu
+  (DEPTH_ZERO_SELF_SIGNED_CERT) … » (MC40-S-3, consigné, non corrigé par K : alignement par P, intégration commune).
+
+**Limites** : sur cette branche, `tests/e2e/team-setup.spec.ts` (P) échoue tant que P n'est pas intégré (MC40-S-3 :
+attente « Point injoignable » ; connu, non corrigé par K). **Reste** : MC40-K-7 après l'intégration commune ; magasin
+C5 et `FilesPort` (brouillon prêt, hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/sync-server/authority.ts`, `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC40 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC40 (retrait au doublon refusé, garde du masquage). Usage : TMPDIR=<dossier privé>
+python3 mut-mc40.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC40-K-1 doublon refusé : contenu gardé', AUT,
+   "            if (original) this.removeRefusedPublication(original.method, original.params);", '', [T_CP]),
+  ('MC40-K-1 refus traité maintenant : contenu gardé', AUT,
+   "        if (row.status === 'refused') this.removeRefusedPublication(op.method, op.params);", '', [T_CP]),
+  ('MC40-K-2 (M5) masquage sur tout échec du cycle', SVC,
+   "      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {", '      if (true) {', [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Correction** : le commit `5f86162` de ce compte rendu avait tronqué cette fiche (script d'ajout fautif : fichier ouvert en écriture avant sa lecture) ; contenu antérieur rétabli à l'identique par le commit suivant, sans réécriture d'historique (`git diff 5f86162~1` : ajouts seuls).
+
+### 2026-10-03T22:15Z — LIV-20261003-2220-K reçu (lu à 22:15Z ; MC41 : `4f8264a` intégré dans `73be456`, revue levée ; relance MC40-K-7 et MC41-K-2, MC41-K-1 facultatif ; extraits gardés à l’identique ; assemblage fusionné)
+
+### 2026-10-03T22:29Z — Compte rendu MC41 (LIV-20261003-2220-K) : MC40-K-7, MC41-K-2, MC41-K-1 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `73be456` fusionné.
+
+**Fait** :
+- **MC40-K-7** : refus d'empreinte différente à la **jonction** (`sync.join`, formulaire « Rejoindre une équipe ») :
+  message propre `PIN_MISMATCH_JOIN_MESSAGE`, dont la fin dit « Vérifiez l’empreinte auprès de la personne qui
+  administre le point, puis saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une
+  équipe ». » ; les extraits « n’a pas l’empreinte épinglée sur ce poste » et « Rien n’a été envoyé (ni jeton ni
+  donnée). » sont **identiques** (début du message inchangé). Sur un poste déjà configuré (synchronisation, essai,
+  dépôt, déménagement), `PIN_MISMATCH_MESSAGE` est inchangé. Test (`sync-epinglage`) : extraits, fin propre à la
+  jonction, plus de « configurez de nouveau l’adresse ».
+- **MC41-K-2** : test sur un point HTTPS réel (même autorité, second accès TLS épinglé par le poste B) : copie reçue
+  `held`, puis certificat remplacé au point (`setSecureContext`) → cycle refusé avec `PIN_MISMATCH_MESSAGE`, copie
+  toujours `held`, sans avis. Sauté si `sh`/OpenSSL manquent (comme les essais d'épinglage).
+- **MC41-K-1** (facultatif, fait) : essai Z2b en test : partage actif du même couple, refus puis réponse perdue et
+  renvoi : contenu gardé, `GET` de Lou `200`.
+- MC41-K-3 : information lue. (a) Les accusés sont commités dès la lecture de la livraison ; l'écart avec le commit de
+  la livraison dans l'assemblage n'est pas de mon fait (heure de lecture exacte).
+
+**Vérifié** :
+- `tests/e2e/team-setup.spec.ts` (P) joué avant la poussée (22:17:41Z → 22:17:59Z) : **1 réussi**.
+- `sync-contenus-point` et `sync-epinglage` : 44 tests réussis (22:17Z).
+- Mutations (`mut-mc41.py`, worktree jetable de `b154b8f`, TMPDIR privé, 22:18:10Z → 22:18:52Z) : **3/3 détectées**
+  (message de configuration à la jonction, masquage sur empreinte différente, retrait sans compte des références au
+  doublon refusé — K41-M3 de la revue).
+- `check-overlaps --chantier K` (22:18:59Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `b154b8f`, environnement redirigé (22:19:03Z → 22:29:02Z) : **exit 0** ; vitest 251 fichiers
+  réussis, 1 ignoré ; 2676 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré (`team-setup` compris).
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/{service,index}.ts`,
+`tests/integration/sync-{contenus-point,epinglage}.test.ts`, cette fiche.
+
+Script des mutations MC41 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC41 (message de jonction, garde du masquage sur empreinte différente, compte des références au
+doublon refusé). Usage : TMPDIR=<dossier privé> python3 mut-mc41.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+AUT = 'src/backend/sync-server/authority.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+IDX = 'src/backend/modules/sync/index.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+MUTS = [
+  ('MC40-K-7 message de configuration à la jonction', IDX,
+   "        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_JOIN_MESSAGE);", "        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);", [T_EP]),
+  ('MC41-K-2 masquage sur empreinte différente', SVC,
+   "      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {", "      if (PosError.is(e) && e.code === 'FORBIDDEN') {", [T_CP]),
+  ('MC41-K-1 doublon refusé : retrait sans compte des références', AUT,
+   "            if (original) this.removeRefusedPublication(original.method, original.params);",
+   "            if (original) for (const key of publishKeys(this.app.modules, original.method, original.params)) this.contents.remove(key.sha256, key.projectId);", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-03T23:16Z — LIV-20261003-2320-K reçu (lu à 23:16Z ; MC42 : `edaa71d` intégré dans `8cab0fa`, revue levée ; relance MC42-S-3 (certificat non reconnu au déménagement), MC42-K-2 facultatif ; assemblage fusionné)
+
+### 2026-10-03T23:28Z — Compte rendu MC42 (LIV-20261003-2320-K) : MC42-S-3, MC42-K-2 ; mutations 2/2
+
+**UC** : UC-42. Assemblage `8cab0fa` fusionné.
+
+**Fait** :
+- **MC42-S-3** (choix réversible de la coordination, R-42 ; principe de MC38-P-4) : au **déménagement du point**
+  (`sync.movePoint`, lecture de l'identité `identityAt`), un certificat non reconnu (codes de `UNTRUSTED_CERT_CODES`)
+  reçoit `untrustedCertificateMessage(code)` (`UNSUPPORTED`), le même message qu'à la configuration et à la jonction,
+  au lieu de « La nouvelle adresse ne répond pas comme un point de synchronisation Project OS… ». Rien n'est changé.
+  Test sur un point HTTPS autosigné réel (`sync-epinglage`) : déménagement sans empreinte → « Certificat du point non
+  reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) … Empreinte du certificat du point », adresse inchangée, aucune requête au
+  point. Extraits attendus par P inchangés.
+- **MC42-K-2** (facultatif, fait) : « Essayer la connexion » d'un poste configuré : message attendu **entier**
+  (`PIN_MISMATCH_MESSAGE`, fin « configurez de nouveau l’adresse » comprise) ; tue K42-M3 de la revue.
+- MC42-K-3 : information lue.
+
+**Vérifié** :
+- `tests/e2e/sync-move-leave.spec.ts` et `tests/e2e/team-setup.spec.ts` joués avant la poussée (23:17:24Z → 23:17:56Z) :
+  **2 réussis**.
+- `sync-epinglage.test.ts` : 5 tests réussis (23:17Z).
+- Mutations (`mut-mc42.py`, worktree jetable de `442966c`, TMPDIR privé, 23:18:06Z → 23:18:28Z) : **2/2 détectées**.
+- `check-overlaps --chantier K` (23:18:33Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `442966c`, environnement redirigé (23:18:41Z → 23:28:48Z) : **exit 0** ; vitest 251 fichiers
+  réussis, 1 ignoré ; 2676 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `tests/integration/sync-epinglage.test.ts`, cette fiche.
+
+Script des mutations MC42 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC42 (certificat non reconnu au déménagement, message entier du poste configuré). Usage :
+TMPDIR=<dossier privé> python3 mut-mc42.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+MUTS = [
+  ('MC42-S-3 certificat non reconnu au déménagement : « ne répond pas »', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;",
+   "      return null;", [T_EP]),
+  ('MC42-K-2 essai de connexion : fin de jonction (K42-M3)', SVC,
+   "      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };",
+   "      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_JOIN_MESSAGE, protocol: null, clockOffsetMs: null };", [T_EP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T00:17Z — LIV-20261004-0020-K reçu (lu à 00:17Z ; MC43 : `dbb065b` intégré dans `217ed52`, revue levée ; relance MC43-K-1, MC43-K-3, lecture groupée `sync.operationState { createdIds }` (MC43-M-1 (3), R-42) ; assemblage fusionné)
+
+### 2026-10-04T00:38Z — Compte rendu MC43 (LIV-20261004-0020-K) : lecture groupée `sync.operationState { createdIds }`, MC43-K-1, MC43-K-3 ; mutations 6/6
+
+**UC** : UC-42. Assemblage `217ed52` fusionné.
+
+**Fait** :
+- **MC43-M-1 (3)** (choix réversible de la coordination, R-42) : lecture groupée **additive**
+  `sync.operationState({ createdIds: string[] })` (1 à `OPERATION_STATE_BATCH_MAX` = 1000 identifiants ; doublons admis) :
+  **un seul parcours** de `sync_ops` (`json_each(created_ids)` joint à la liste, `ORDER BY local_seq DESC`, première
+  ligne par identifiant), réponse par identifiant dans le champ nouveau facultatif `byCreatedId` ; même règle que
+  `{ createdId }` (opération locale la plus récente qui l'a créé ; sinon `unknown` avec `id` égal à l'identifiant) ;
+  dernier refus relu par la même fonction (`refusalOf`, partagée avec `{ id }`). Mêmes règles de lecture : catalogue
+  `always`, description complétée (« un par un ou en liste »). **Choix de forme (R-42)** : le type de résultat de la
+  méthode reste `SyncOperationState` (champ `byCreatedId` ajouté, facultatif) pour ne casser aucun appelant typé (M lit
+  `.state` aujourd'hui) ; pour la lecture groupée, `id`, `state`, `refusal` de premier niveau sont sans objet (`''`,
+  `unknown`, `null`). Alternative, réversible : méthode distincte `sync.operationStates` — à la coordination si elle la
+  préfère.
+- **Mesure** (fichier d'essai temporaire, non commité ; espace réel, 23 000 opérations dans `sync_ops`, 300 identifiants
+  créés, 3 essais, 00:19:56Z → 00:20:04Z) : **un par un** (`{ createdId }` × 300) 908, 801, 901 ms ; **groupé**
+  (`{ createdIds }`, 1 appel) 14, 10, 10 ms ; réponses identiques.
+- **MC43-K-1** : déménagement vers un service HTTP qui n'est pas un point (`404`) et vers un port fermé : message exact
+  « La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé. » attendu,
+  adresse inchangée (`sync-epinglage`).
+- **MC43-K-3** : « Essayer la connexion » du poste configuré : fin du **texte** attendue (« … Rien n’a été envoyé (ni
+  jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau
+  l’adresse avec la nouvelle empreinte. »), plus seulement la constante.
+- MC43-K-2, K-4, K-5 : informations lues (MC43-K-2 facultatif non fait : autorité interne au déménagement).
+
+**Ligne proposée pour le journal de `docs/CONTRACTS.md`** (la coordination l'écrit) :
+| 2026-10-04 | `src/core/contracts/api/sync.ts` (K ; revue MC43-M-1 (3), choix R-42 de la coordination) | `sync.operationState` : troisième forme de paramètres `{ createdIds: string[] }` (1 à `OPERATION_STATE_BATCH_MAX` = 1000), champ facultatif `SyncOperationState.byCreatedId` (réponse par identifiant créé, même règle que `{ createdId }`) ; constante `OPERATION_STATE_BATCH_MAX` | Additif (forme et champ nouveaux, facultatifs ; `{ id }` et `{ createdId }` inchangés) ; catalogue inchangé (`always`, description complétée) ; protocole et migrations intacts |
+
+**Vérifié** :
+- `sync-source-rejeu` (4 tests) et `sync-epinglage` (5 tests) réussis (00:20Z, 00:22Z) ; `tests/unit/access.test.ts`
+  réussi (catalogue).
+- Mutations (`mut-mc43.py`, TMPDIR privé) : sur `2559e94` (00:20:49Z → 00:21:48Z) **5/6** (ordre « plus récente » de la
+  lecture groupée non tenu) → test ajouté (`78fd1de`) ; rejouées sur `78fd1de` (00:22:06Z → 00:22:58Z) : **6/6
+  détectées** (dont K43-M2, K43-M8, K43-M7 de la revue).
+- `check-overlaps --chantier K` (00:23:11Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `78fd1de`, environnement redirigé : premier passage (00:23:25Z → 00:27:32Z) **sortie 1** :
+  un seul échec, hors K, `tests/unit/xlsx-lignes-bornees.test.ts` (borne de durée « 1 536,9 ms < 1 500 ms » sous la
+  charge du passage complet ; fichier non touché par K) ; rejoué seul (00:27:45Z → 00:27:52Z) : 9 réussis ; second
+  passage complet (00:27:55Z → 00:37:53Z) : **exit 0** ; vitest 251 fichiers réussis, 1 ignoré ; 2677 tests réussis,
+  34 ignorés ; Playwright 97 réussis, 1 ignoré. Information pour la coordination : borne de durée sensible à la charge.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/backend/modules/sync/{service,index}.ts`,
+`src/core/access/catalog.ts`, `tests/integration/sync-{source-rejeu,epinglage}.test.ts`, cette fiche.
+
+Script des mutations MC43 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC43 (« ne répond pas comme un point », fin du message d'empreinte, lecture groupée). Usage :
+TMPDIR=<dossier privé> python3 mut-mc43.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+T_EP = 'tests/integration/sync-epinglage.test.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+MUTS = [
+  ('MC43-K-1 (K43-M2) toute erreur codée lue comme certificat', SVC,
+   "      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;",
+   "      if (e instanceof TransportError && e.code) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));\n      return null;", [T_EP]),
+  ('MC43-K-1 (K43-M8) message « ne répond pas » remplacé', SVC,
+   "'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.'",
+   "'Adresse sans point : rien n’est changé.'", [T_EP]),
+  ('MC43-K-3 (K43-M7) fin du message tronquée', SVC,
+   "puis configurez de nouveau l’adresse avec la nouvelle empreinte.';", "puis configurez de nouveau l’adresse.';", [T_EP]),
+  ('MC43-M-1 (3) groupé : opération la plus ancienne', SVC,
+   "        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,",
+   "        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq ASC`,", [T_SR]),
+  ('MC43-M-1 (3) groupé : refus non relu', SVC,
+   "byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };",
+   "byCreatedId[r.created] = { id: r.id, state: r.state, refusal: null };", [T_SR]),
+  ('MC43-M-1 (3) groupé : inconnus omis', SVC,
+   "    for (const c of createdIds) if (!(c in byCreatedId)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };\n", '', [T_SR]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T01:19Z — LIV-20261004-0120-K reçu (lu à 01:19Z ; MC44 : `c4bafa1` intégré dans `9db59ce`, revue levée ; relance MC44-K-3 (méthode distincte `sync.operationStates`), MC44-M-4 (a), MC44-K-1, MC44-K-2 ; assemblage fusionné)
+
+### 2026-10-04T01:34Z — Compte rendu MC44 (LIV-20261004-0120-K) : `sync.operationStates` (MC44-K-3), MC44-M-4 (a), MC44-K-1, MC44-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `9db59ce` fusionné.
+
+**Fait** (choix réversibles de la coordination, R-42) :
+- **MC44-K-3** : lecture groupée en **méthode distincte** `sync.operationStates({ createdIds }) → { byCreatedId }`
+  (type `SyncOperationStates`, 1 à `OPERATION_STATE_BATCH_MAX` = 1000 identifiants, doublons admis, un seul parcours de
+  `sync_ops`, même règle que `{ createdId }`) ; `sync.operationState` rendu à ses deux formes `{ id }` et
+  `{ createdId }` ; le champ « sans objet » `byCreatedId` de `SyncOperationState` (MC43) est **retiré** (aucun appelant :
+  la forme MC43 n'avait été intégrée que le temps d'un moment). Catalogue : entrée `always` nouvelle
+  `sync.operationStates` (nature lecture, motif écrit) ; plafond des méthodes toujours permises relevé de 37 à 38 dans
+  `tests/unit/access.test.ts`, motif écrit.
+- **MC44-K-2** : réponse par identifiant **sans prototype** (`Object.create(null)`, présence lue par `Object.hasOwn`) ;
+  test : prototype `null`, identifiant `constructor` répondu (`unknown`) comme un autre.
+- **MC44-K-1** : sonde sur `requireSession().db` (`all` et `get` enveloppés le temps de l'appel) : une liste de
+  six identifiants ne lit `sync_ops` qu'**une fois** (`['all']`).
+- **MC44-M-4 (a)** : étape 2 de la réception (`contents.ts`, partages `active` sans ligne `published`) : un partage créé
+  par une opération locale **refusée** d'une méthode `publish` déclarée est exclu ; le poste auteur ne reçoit plus de
+  copie de sa propre publication refusée. Test C2 : publication refusée, ligne `published` retirée (comme M), deux
+  cycles : aucune copie `received`.
+
+**Ligne proposée pour le journal de `docs/CONTRACTS.md`** (la coordination l'écrit ; elle remplace la ligne proposée à
+MC43) :
+| 2026-10-04 | `src/core/contracts/api/sync.ts` (K ; revues MC43-M-1 (3) et MC44-K-3, choix R-42 de la coordination) | Méthode nouvelle `sync.operationStates({ createdIds: string[] }) → SyncOperationStates { byCreatedId }` (1 à `OPERATION_STATE_BATCH_MAX` = 1000 ; même règle que `sync.operationState { createdId }` ; objet sans prototype) ; `sync.operationState` garde ses deux formes `{ id }`, `{ createdId }` (forme `{ createdIds }` et champ `byCreatedId` de MC43 retirés, sans appelant) | Additif par rapport à MC42 ; catalogue : `sync.operationStates` `always` (lecture) ; protocole et migrations intacts |
+
+**Vérifié** :
+- `sync-source-rejeu`, `sync-contenus-point` (40) et `tests/unit` : 1476 tests réussis, 5 ignorés (01:21Z).
+- Mutations (`mut-mc44.py`, worktree jetable de `e5333de`, TMPDIR privé) : premier passage (01:23:06Z → 01:23:42Z)
+  3/4 ; la mutation non détectée (`in` au lieu de `Object.hasOwn`) est **équivalente** sur un objet sans prototype
+  (même résultat pour toute clé), retirée du script ; rejouées (01:23:51Z → 01:24:22Z) : **3/3 détectées** (K44-M1 de
+  la revue : une lecture par identifiant ; réponse avec prototype ; copie reçue de sa publication refusée).
+- `check-overlaps --chantier K` (01:24:26Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `e5333de`, environnement redirigé (01:24:34Z → 01:34:22Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2680 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point. MC44-M-4 (b) : M.
+
+**Fichiers** : `src/core/contracts/api/sync.ts`, `src/backend/modules/sync/{service,index,contents}.ts`,
+`src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `tests/integration/sync-{source-rejeu,contenus-point}.test.ts`,
+cette fiche.
+
+Script des mutations MC44 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC44 (lecture groupée distincte, réponse sans prototype, réception de sa publication refusée).
+Usage : TMPDIR=<dossier privé> python3 mut-mc44.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+SVC = 'src/backend/modules/sync/service.ts'
+CON = 'src/backend/modules/sync/contents.ts'
+T_SR = 'tests/integration/sync-source-rejeu.test.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC44-K-1 (K44-M1) une lecture par identifiant', SVC,
+   "  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {\n",
+   "  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {\n    if (createdIds.length) return { byCreatedId: Object.assign(Object.create(null), Object.fromEntries(createdIds.map((c) => [c, this.operationStateByCreated(c)]))) };\n", [T_SR]),
+  ('MC44-K-2 réponse avec prototype', SVC,
+   "    const byCreatedId = Object.create(null) as Record<string, SyncOperationState>;",
+   "    const byCreatedId = {} as Record<string, SyncOperationState>;", [T_SR]),
+  ('MC44-M-4 (a) copie reçue de sa publication refusée', CON,
+   "               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))",
+   "               WHERE 0 AND o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T02:22Z — LIV-20261004-0225-K reçu (lu à 02:22Z ; MC45 : `e5333de`, `377c668` intégrés dans `58c52f0`, revue levée sous réserves ; relance MC45-K-1 (exclusion non corrélée, coût borné), MC45-K-2 (filtre de méthode testé) ; assemblage fusionné)
+
+### 2026-10-04T02:35Z — Compte rendu MC45 (LIV-20261004-0225-K) : MC45-K-1 (exclusion non corrélée), MC45-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `58c52f0` fusionné.
+
+**Fait** :
+- **MC45-K-1** (réserve) : l'exclusion de l'étape 2 de la réception (partages créés par une publication locale refusée,
+  MC44-M-4 (a)) est une sous-requête **non corrélée** :
+  `s.id NOT IN (SELECT j.value FROM sync_ops o, json_each(o.created_ids) j WHERE o.state = 'refused' AND o.method IN (…) AND j.value IS NOT NULL)`,
+  évaluée une fois (forme proposée par la revue). Mêmes lignes. **Essai de coût borné, indépendant de la machine** :
+  le test relève la requête réellement exécutée pendant le cycle (`sync.syncNow`) et relit son plan (`EXPLAIN QUERY
+  PLAN`) : le parcours de `sync_ops` est une `LIST SUBQUERY` (évaluée une fois), jamais une `CORRELATED SCALAR
+  SUBQUERY` ; la forme corrélée rétablie est détectée.
+- **Mesure** (fichier d'essai temporaire, non commité ; base en mémoire, 300 partages candidats, 02:23:34Z →
+  02:23:39Z) : 100 refusées : corrélée 19,3 ms, non corrélée 0,7 ms ; 1 000 : 76,3 ms / 0,9 ms ; 23 000 : 1 839 ms /
+  16,6 ms ; mêmes 300 lignes dans chaque cas.
+- **MC45-K-2** : même test : une opération **refusée d'une autre méthode** (`items.create`) qui porte l'identifiant d'un
+  partage légitime n'empêche pas sa copie (copie `held` attendue) ; tue K45-M5 (filtre de méthode retiré).
+- MC45-K-3 : information lue. MC45-K-4 : ligne au journal de `docs/CONTRACTS.md` écrite par la coordination.
+
+**Vérifié** :
+- `sync-contenus-point.test.ts` : 41 tests réussis (02:23Z).
+- Mutations (`mut-mc45.py`, worktree jetable de `27d99c1`, TMPDIR privé, 02:23:51Z → 02:24:44Z) : **3/3 détectées**
+  (forme corrélée rétablie, filtre de méthode retiré, exclusion retirée).
+- `check-overlaps --chantier K` (02:24:48Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `27d99c1`, environnement redirigé (02:24:56Z → 02:35:06Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2682 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `src/backend/modules/sync/contents.ts`, `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC45 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC45 (exclusion non corrélée, filtre de méthode, exclusion de sa publication refusée).
+Usage : TMPDIR=<dossier privé> python3 mut-mc45.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+CON = 'src/backend/modules/sync/contents.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC45-K-1 forme corrélée rétablie', CON,
+   "            AND s.id NOT IN (\n              SELECT j.value FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL\n            )`,",
+   "            AND NOT EXISTS (\n              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))\n            )`,", [T_CP]),
+  ('MC45-K-2 (K45-M5) filtre de méthode retiré', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND (o.method IN (SELECT value FROM json_each(?)) OR 1) AND j.value IS NOT NULL", [T_CP]),
+  ('MC44-M-4 (a) exclusion retirée', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE 0 AND o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T03:14Z — LIV-20261004-0320-K reçu (lu à 03:14Z ; MC46 : `27d99c1`, `1e0518a` intégrés dans `d52c9fd`, revue levée ; relance MC46-K-1 (plan : toute sous-requête corrélée refusée), MC46-K-2 (`IS NOT NULL` tenu) ; assemblage fusionné)
+
+### 2026-10-04T03:26Z — Compte rendu MC46 (LIV-20261004-0320-K) : MC46-K-1, MC46-K-2 ; mutations 3/3
+
+**UC** : UC-42. Assemblage `d52c9fd` fusionné. Aucun changement de code produit : tests seulement.
+
+**Fait** :
+- **MC46-K-1** : test du plan (`sync-contenus-point`, « MC45-K-1, K-2 ») : expression positive **ancrée**
+  (`(^| \| )LIST SUBQUERY \d+ \| SEARCH o`, jamais `CORRELATED LIST SUBQUERY`) ; négative élargie à **toute** sous-requête
+  corrélée sur `sync_ops` (`CORRELATED \w+ SUBQUERY \d+ \| SEARCH o`, proposition du relecteur). Tue K46-M2
+  (`AND j.value = s.id` ajouté dans le `NOT IN`).
+- **MC46-K-2** : même test : publication refusée dont `created_ids` vaut `[null]` ; la copie du partage légitime reste
+  attendue. Tue K46-M3 (`IS NOT NULL` retiré : `NOT IN` ne rendait plus aucune ligne).
+- MC46-K-3 : information lue.
+
+**Vérifié** :
+- Test ciblé réussi (03:14:54Z).
+- Mutations (`mut-mc46.py`, worktree jetable de `d3399a0`, TMPDIR privé, 03:15:11Z → 03:16:03Z) : **3/3 détectées**
+  (K46-M2, K46-M3, forme corrélée `NOT EXISTS` rétablie).
+- `check-overlaps --chantier K` (03:16:07Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `d3399a0`, environnement redirigé (03:16:15Z → 03:26:17Z) : **exit 0** ; vitest 252 fichiers
+  réussis, 1 ignoré ; 2682 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : magasin C5 et `FilesPort` (brouillon hors dépôt), annonces du point.
+
+**Fichiers** : `tests/integration/sync-contenus-point.test.ts`, cette fiche.
+
+Script des mutations MC46 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC46 (NOT IN corrélé, filtre IS NOT NULL, forme corrélée). Usage : TMPDIR=<dossier privé>
+python3 mut-mc46.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+CON = 'src/backend/modules/sync/contents.ts'
+T_CP = 'tests/integration/sync-contenus-point.test.ts'
+MUTS = [
+  ('MC46-K-1 (K46-M2) NOT IN corrélé', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL", [T_CP]),
+  ('MC46-K-2 (K46-M3) IS NOT NULL retiré', CON,
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL",
+   "               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?))", [T_CP]),
+  ('MC45-K-1 forme corrélée (NOT EXISTS) rétablie', CON,
+   "            AND s.id NOT IN (\n              SELECT j.value FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND o.method IN (SELECT value FROM json_each(?)) AND j.value IS NOT NULL\n            )`,",
+   "            AND NOT EXISTS (\n              SELECT 1 FROM sync_ops o, json_each(o.created_ids) j\n               WHERE o.state = 'refused' AND j.value = s.id AND o.method IN (SELECT value FROM json_each(?))\n            )`,", [T_CP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T04:22Z — LIV-20261004-0425-K reçu (lu à 04:22Z ; MC47 : `d3399a0`, `a813d38` intégrés dans `79cee3d`, revue levée, aucune relance ; MC47-K-1, K-2 : informations ; assemblage fusionné ; suite : magasin C5 et `FilesPort` (LIV-20261003-1935-K, point 7))
+
+### 2026-10-04T04:36Z — Compte rendu C5, première tranche : magasin des contenus de l'espace et `FilesPort` ; mutations 10/10
+
+**UC** : UC-42 (ligne `UC42.fichiers-c5`). Suite du point 7 de LIV-20261003-1935-K, après MC47 (aucune relance).
+
+**Fait** :
+- `src/backend/content-store/store.ts` : `WorkspaceContentStore` (constructeur : dossier de l'espace, modules),
+  implémentation de `FilesPort` (`src/backend/modules/types.ts`, contrat de la coordination) :
+  - contenus rangés **à plat** sous `CONTENTS_DIR` (`files/.contents/<sha256>`, forme déjà lue par la préparation de
+    l'état initial, `sync/station.ts`, K14L-13), en lecture seule, jamais modifiés ni déplacés ;
+  - `stage(chemin, { maxBytes })` : fichier absent → `NOT_FOUND` ; au-delà de `maxBytes` → `VALIDATION` avant toute
+    copie (et de nouveau pendant la copie, si le fichier grandit) ; empreinte calculée pendant la copie vers un fichier
+    temporaire du magasin (même volume), renommage atomique ; sans effet si le contenu y est déjà ; nom affiché rendu
+    portable (`portableFileName`), jamais un segment de chemin ;
+  - `has`, `pathOf` : présence par empreinte **et** taille ; référence contrôlée par `fileRefSchema` avant tout accès
+    au disque ;
+  - `materialize(ref, chemin, { readOnly })` : chemin `files/…` à séparateurs `/`, segments portables
+    (`isSafeFileRefName`), jamais sous `CONTENTS_DIR` ni ses alias (`isUnderContentsDir`, `isReservedFilesEntry`),
+    jamais dans un dossier propre au poste (`stationFileDirs` des modules), jamais hors de `files/` par un lien (chemin
+    réel contrôlé) ; copie vers un temporaire voisin, **empreinte et taille vérifiées**, renommage atomique ; fichier
+    en lecture seule déjà présent remplacé ; contenu absent du magasin → `NOT_FOUND` ;
+  - fichiers temporaires d'un arrêt brutal retirés à l'ouverture du magasin.
+- Fiche : `src/backend/content-store/**` et `tests/integration/sync-magasin-espace.test.ts` inscrits dans « Fichiers
+  attribués », d'après la ligne `UC42.fichiers-c5` du registre (« fichiers nouveaux à inscrire dans la fiche de K ») ;
+  demande **K-21** à la coordination : confirmer l'attribution et brancher `ModuleContext.files` dans `backend-app.ts`.
+- Aucune dépendance nouvelle (modules `node:` seulement).
+
+**Vérifié** :
+- `tests/integration/sync-magasin-espace.test.ts` : 5 tests réussis (04:23Z, 04:24Z) ; `typecheck`, `lint:boundaries`
+  conformes.
+- Mutations (`mut-c5.py`, TMPDIR privé) : sur `e17f83b` (04:23:55Z → 04:24:42Z) **9/10** ; refus avant copie au-delà de
+  `maxBytes` non détecté (la vérification pendant la copie refusait aussi, autre message) → message exact attendu
+  (`d9ae03b`) ; rejouées sur `d9ae03b` (04:24:56Z → 04:25:45Z) : **10/10 détectées**.
+- `check-overlaps --chantier K` (04:25:49Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `d9ae03b`, environnement redirigé (04:25:57Z → 04:35:55Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2691 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : magasin local seulement ; `ModuleContext.files` non branché (coordination, K-21) ; aucun module
+n'appelle `FilesPort` aujourd'hui. Essais faits sous Linux (root : la lecture seule est vérifiée par les bits de mode,
+pas par un refus d'écriture) ; Windows non essayé (remplacement d'un fichier en lecture seule prévu dans le code).
+**Reste (tranche suivante de K)** : présence des contenus au point avant l'envoi d'une opération qui porte un
+`FileRef` et sur le poste avant son rejeu (`retry` sinon), par le canal `/v1/contents`.
+
+**Fichiers** : `src/backend/content-store/store.ts` (nouveau), `tests/integration/sync-magasin-espace.test.ts`
+(nouveau), cette fiche.
+
+Script des mutations C5 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations du magasin des contenus de l'espace (C5, FilesPort). Usage : TMPDIR=<dossier privé> python3 mut-c5.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+MUTS = [
+  ('C5 magasin des contenus non refusé', STO,
+   "    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw",
+   "    if (false) throw", [T_MS]),
+  ('C5 dossier propre au poste admis', STO,
+   "    if (this.stationDirs.has(parts[1]!.toLowerCase())) throw", "    if (false) throw", [T_MS]),
+  ('C5 segment non portable admis', STO,
+   "      if (!isSafeFileRefName(seg) || seg.length > 255) throw", "      if (seg.length > 255) throw", [T_MS]),
+  ('C5 lien hors de files/ admis', STO,
+   "    if (parentReal !== filesReal && !parentReal.startsWith(filesReal + sep)) throw", "    if (false) throw", [T_MS]),
+  ('C5 empreinte non vérifiée à la copie', STO,
+   "      if (got.sha256 !== r.sha256 || got.size !== r.size) throw", "      if (false) throw", [T_MS]),
+  ('C5 lecture seule ignorée', STO,
+   "      if (opts.readOnly) chmodSync(tmp, 0o444);", "      if (false) chmodSync(tmp, 0o444);", [T_MS]),
+  ('C5 contenu rangé inscriptible', STO,
+   "      chmodSync(tmp, 0o444);\n      try {", "      try {", [T_MS]),
+  ('C5 au-delà de maxBytes copié', STO,
+   "    if (limit !== null && st.size > limit) throw", "    if (false) throw", [T_MS]),
+  ('C5 temporaires gardés à l’ouverture', STO,
+   "      for (const name of readdirSync(this.root)) if (name.startsWith(TMP_PREFIX)) removeQuietly(join(this.root, name));", "", [T_MS]),
+  ('C5 référence non validée', STO,
+   "  const r = fileRefSchema.safeParse(ref);\n  if (!r.success) throw", "  const r = { success: true as const, data: ref };\n  if (!r.success) throw", [T_MS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T05:16Z — LIV-20261004-0520-K reçu (lu à 05:16Z ; MC48 : C5 première tranche intégrée dans `e4eb614`, revue levée sous réserves ; K-21 répondue (a) ; relance MC48-K-1 à K-3, K-5 à K-12 et vérité du compte rendu ; assemblage fusionné)
+
+### 2026-10-04T05:35Z — Compte rendu MC48 (LIV-20261004-0520-K) : magasin C5 durci (MC48-K-1 à K-3, K-5 à K-12, K-14) ; mutations 21/21
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `e4eb614` fusionné. K-21 répondue (a) : attribution confirmée ;
+branchement de `ModuleContext.files` par la coordination après ces corrections et MC48-K-4 (règles d'alias, coordination).
+
+**Fait** (`src/backend/content-store/store.ts`) :
+- **MC48-K-1** : plus aucun `chmod` de la cible sous Linux et macOS (le renommage remplace un fichier en lecture seule
+  sans droit sur lui) ; sous Windows seulement, cible ordinaire à lien unique (`nlink === 1`) rendue inscriptible juste
+  avant. Test : cible liée physiquement à un fichier privé (`600`) : remplacée, le fichier privé garde mode et contenu ;
+  cible lien symbolique vers un fichier privé : refusée, mode inchangé.
+- **MC48-K-2** : parents contrôlés **un à un** (`lstat` : vrai dossier, jamais un lien) **avant** toute création, puis
+  créés segment par segment et relus. Test : `files/lien/sous/profond/a.txt` → refus, `dehors` vide.
+- **MC48-K-3** : chemin réel du parent comparé **exactement** à `realpath(files)/segments` juste avant **et** après le
+  renommage ; après, si le parent est sorti de `files/`, le fichier écrit (même `dev`/`ino` que le temporaire) est retiré
+  et l'appel refusé. Tests : dossier parent remplacé par un lien vers `dehors` pendant une copie de 8 Mo → refus exact
+  avant le renommage, rien d'écrit dehors ; même course vers un voisin `files-x` → refus. **Limite écrite** (code et
+  fiche) : Node n'a ni `openat` ni `renameat` ; un acteur local qui écrit dans `files/` et remplace un parent entre le
+  dernier contrôle et le renommage peut faire écrire un instant hors de `files/` ; le contrôle d'après retire alors le
+  fichier (chemin non essayé par un test : fenêtre non reproductible de façon sûre) ; les sauvegardes et l'état initial
+  refusent les liens : rien de tel n'arrive d'un autre poste.
+- **MC48-K-5** : nom affiché passé par la même classe de caractères que le contrat (`INVISIBLE_OR_CONTROL`, puis
+  `portableFileName`, puis contrôle `isSafeFileRefName` final, `fichier` sinon) : toute référence rendue est conforme à
+  `fileRefSchema` (test : U+202E, U+200B, U+2066, U+007F).
+- **MC48-K-6** : le contenu rangé est **toujours** remplacé par la copie vérifiée ; test : rangé altéré à taille égale
+  réparé par un nouveau `stage`, puis `materialize` réussi.
+- **MC48-K-7** : temporaires de `materialize` ouverts dans le magasin (`files/.contents/.pos-tmp-…`, même volume),
+  jamais sous `files/…` (test : aucun temporaire vu dans le dossier de destination pendant une copie) ; le constructeur
+  ne touche plus au disque ; nettoyage par `cleanTemporaries()` explicite (fichiers et dossiers `.pos-tmp-…` du magasin
+  seulement, jamais un contenu ; test : contenu réel gardé) — à appeler à l'ouverture (branchement de la coordination).
+- **MC48-K-8** : erreurs du système de fichiers rendues au contrat (`fsError` : `EEXIST`, `ENOTDIR`, `EISDIR` →
+  `VALIDATION` ; `ENOENT` → `NOT_FOUND` ; autres → `INTERNAL` avec le code, sans chemin) ; constructeur tolérant (test :
+  `.contents` fichier : construction sans erreur, dépôt refusé `VALIDATION`).
+- **MC48-K-9** : `stage` exige un chemin absolu. **MC48-K-11** : `fsync` du temporaire avant tout renommage.
+- **MC48-K-12** : le refus montre le segment **reçu**, échappé (JSON) et borné (`"CON"`).
+- **MC48-K-14** : `files/` et `files/.contents` doivent être de vrais dossiers (jamais des liens) ; test.
+- **MC48-K-10** : tests ajoutés (contenu réel gardé au nettoyage, lien et dossier à la cible, voisin `files-x`, chemin
+  au-delà de 1 024 caractères, `dehors` vide après refus, dépôts concurrents du même fichier).
+- Contrôle de cible fait avant la copie retiré (redondant avec celui d'avant le renommage).
+
+**Vérité du compte rendu C5 (première tranche)** : « jamais hors de `files/` par un lien » était faux (E5 : dossiers
+créés dehors ; E7 : course) ; « temporaires … jamais transmis » ne valait que pour le magasin (temporaires de
+`materialize` sous `files/…`) ; « nom affiché rendu portable » ne le rendait pas conforme au contrat (E2). Corrigés
+ci-dessus ; limite de course écrite.
+
+**Vérifié** :
+- `tests/integration/sync-magasin-espace.test.ts` : 8 tests réussis (05:23Z) ; `typecheck`, `lint:boundaries`
+  conformes.
+- Mutations (`mut-mc48.py`, TMPDIR privé) : sur `b7643e8` (05:20:35Z → 05:22:23Z) **16/22** ; non détectées : `chmod`
+  de la cible rétabli, cible lien admise avant la copie (redondant : contrôle retiré), contrôle avant renommage retiré
+  (le contrôle d'après refusait aussi, autre message), préfixe sans séparateur, temporaire sous `files/`, erreurs Node
+  brutes → tests resserrés (`e28d796`) ; rejouées sur `e28d796` (05:23:29Z → 05:25:15Z) : **21/21 détectées**.
+- `check-overlaps --chantier K` (05:25:21Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `e28d796`, environnement redirigé (05:25:29Z → 05:35:27Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2695 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : MC48-K-4 (règles d'alias durcies par la coordination dans `layout.ts` et `capture.ts`, appliquées ensuite) ;
+branchement de `ModuleContext.files` et appel de `cleanTemporaries()` à l'ouverture (coordination) ; présence des
+contenus au point et avant le rejeu (tranche `sync` de K). MC48-K-13 (règle de frontière nominative) : coordination.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC48 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations du magasin des contenus de l'espace durci (C5, FilesPort, revue MC48). Usage : TMPDIR=<dossier privé>
+python3 mut-mc48.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+MUTS = [
+  ('magasin des contenus non refusé', STO,
+   "    if (isUnderContentsDir(relativePath) || isReservedFilesEntry(parts[1]!)) throw", "    if (false) throw", [T_MS]),
+  ('dossier propre au poste admis', STO,
+   "    if (this.stationDirs.has(parts[1]!.toLowerCase())) throw", "    if (false) throw", [T_MS]),
+  ('segment non portable admis', STO,
+   "      if (seg.length > 255 || !isSafeFileRefName(seg)) throw", "      if (seg.length > 255) throw", [T_MS]),
+  ('empreinte non vérifiée à la copie', STO,
+   "      if (got.sha256 !== r.sha256 || got.size !== r.size) throw", "      if (false) throw", [T_MS]),
+  ('lecture seule ignorée', STO,
+   "      chmodSync(tmp, opts.readOnly ? 0o444 : 0o644);", "      chmodSync(tmp, 0o644);", [T_MS]),
+  ('rangé inscriptible', STO,
+   "      chmodSync(tmp, 0o444);\n      // Toujours", "      // Toujours", [T_MS]),
+  ('au-delà de maxBytes copié', STO,
+   "    if (limit !== null && st.size > limit) throw", "    if (false) throw", [T_MS]),
+  ('référence non validée', STO,
+   "  const r = fileRefSchema.safeParse(ref);\n  if (!r.success) throw", "  const r = { success: true as const, data: ref };\n  if (!r.success) throw", [T_MS]),
+  ('MC48-K-1 chmod de la cible rétabli', STO,
+   "      if (now && process.platform === 'win32' && now.nlink === 1) chmodSync(target, 0o644);",
+   "      if (lstatOrNull(target)) chmodSync(target, 0o644);", [T_MS]),
+  ('MC48-K-2 dossiers créés avant contrôle', STO,
+   "        if (!st) mkdirSync(cur);\n        requireRealDir(cur, `Le dossier ${shown(d)}`);",
+   "        mkdirSync(join(this.files, ...dirs), { recursive: true });\n        requireRealDir(cur, `Le dossier ${shown(d)}`);", [T_MS]),
+  ('MC48-K-3 contrôle avant renommage retiré', STO,
+   "      if (!this.parentIsExpected(filesReal, dirs)) throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien : refusé.');",
+   "", [T_MS]),
+  ('MC48-K-3 / K-10 préfixe sans séparateur', STO,
+   "      return realpathSync(join(this.files, ...dirs)) === join(filesReal, ...dirs);",
+   "      return realpathSync(join(this.files, ...dirs)).startsWith(filesReal);", [T_MS]),
+  ('MC48-K-5 nom non conforme rendu', STO,
+   "  const cleaned = portableFileName(name.replace(INVISIBLE_OR_CONTROL, ''), 'fichier', 255);",
+   "  const cleaned = portableFileName(name, 'fichier', 255);\n  return cleaned;", [T_MS]),
+  ('MC48-K-6 rangé présent gardé', STO,
+   "      renameSync(tmp, target);\n      tmp = null;\n      return",
+   "      if (existing) removeQuietly(tmp); else renameSync(tmp, target);\n      tmp = null;\n      return", [T_MS]),
+  ('MC48-K-7 temporaire de materialize sous files/', STO,
+   "      // Temporaire dans le magasin (même volume, jamais transmis), empreinte et taille vérifiées.\n      tmp = this.tempPath();",
+   "      tmp = join(this.files, ...dirs, `${TMP_PREFIX}x`);", [T_MS]),
+  ('MC48-K-7 nettoyage d’un contenu réel', STO,
+   "        if (!name.startsWith(TMP_PREFIX)) continue;", "", [T_MS]),
+  ('MC48-K-8 erreur Node brute', STO,
+   "  if (code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR') return", "  if (false) return", [T_MS]),
+  ('MC48-K-9 chemin relatif admis', STO,
+   "    if (typeof absolutePath !== 'string' || !isAbsolute(absolutePath)) throw", "    if (false) throw", [T_MS]),
+  ('MC48-K-10 longueur non contrôlée', STO,
+   "relativePath.length > MATERIALIZE_PATH_MAX || ", "", [T_MS]),
+  ('MC48-K-12 segment nettoyé montré', STO,
+   "throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(seg)}.`);",
+   "throw new PosError('VALIDATION', `Segment de chemin non portable : ${shown(portableFileName(seg, '?', 64))}.`);", [T_MS]),
+  ('MC48-K-14 magasin lien admis', STO,
+   "  if (st.isSymbolicLink()) throw", "  if (false) throw", [T_MS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T06:18Z — LIV-20261004-0620-K reçu (lu à 06:18Z ; MC49 : corrections MC48 intégrées dans `0e54547`, revue levée sous réserves ; branchement K-21 conditionné ; relance MC49-K-1, K-2, C-1, K-3, K-5, C-5, C-10, K-7 ; assemblage fusionné)
+
+### 2026-10-04T06:34Z — Compte rendu MC49 (LIV-20261004-0620-K) : magasin C5 (MC49-K-1, K-2, K-3, K-5, K-7, C-1, C-5, C-10) ; mutations 14/14
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `0e54547` fusionné (règles d'alias durcies de la coordination :
+`resolvedFilesSegment`, `isShortNameAlias`, `isSafeFileRefName` plus strict). Branchement K-21 : conditionné à cette
+relance (coordination).
+
+**Fait** :
+- **MC49-K-1** (`store.ts`) : le temporaire du magasin est créé (`wx`, `600`) et n'est plus touché **que par le
+  descripteur** de son écriture : écriture, `fsync`, mode final (`fchmod`), identité (`fstat`) ; juste avant le
+  renommage, `lstat` du temporaire : fichier ordinaire, même `dev`/`ino` que le descripteur, sinon refus « Fichier
+  temporaire du magasin remplacé pendant la copie : refusé. » et retrait du lien (jamais de sa cible). Test : temporaire
+  remplacé par un lien vers un fichier privé (`600`) pendant une copie de 16 Mo, au dépôt et à l'écriture dans `files/` :
+  refus, mode et contenu du fichier privé intacts, aucun temporaire laissé.
+- **MC49-K-2** (choix R-42 de la coordination) : sous POSIX, `materialize` refuse si `files/` ou un de ses parents (jusqu'à
+  la racine) est un lien, n'appartient ni à l'utilisateur ni à l'administrateur (`uid` 0), ou est inscriptible par
+  d'autres comptes (`mode & 0o022`) **sans bit collant** (exception choisie par K, R-42 : un dossier collant tel que
+  `/tmp` n'admet ni renommage ni retrait de nos entrées par un autre compte). Sous Windows : limite écrite seulement.
+  **Limite réécrite telle que constatée** (code et fiche) : écriture possible hors de `files/` par un acteur qui agit
+  sous le même compte, y compris pour un appel accepté (E7b-2, E16, E17) ; retrait d'après renommage **par chemin**,
+  qui peut viser un homonyme dehors si un nouveau remplacement survient entre la relecture et le retrait (E7b-3). Tests :
+  dossier de l'espace `777` → refus ; `1777` → accepté ; `files/` `775` → refus ; `files/` d'un autre `uid` (essai
+  sous root) → refus.
+- **MC49-C-1** : dossiers propres au poste comparés par `resolvedFilesSegment` à la construction et au test, dans le
+  magasin **et** dans `removeStationData` (`sync/station.ts`). Tests : `files/recordingſ/x`, `files/ｒｅｃｏｒｄｉｎｇｓ/x`,
+  `files/recordıngs/x`, `files/recordings` + U+FE0F `/x`, `files/.contentſ/x`, `files/RECORD~1/x`, `files/CONTEN~1/x`
+  refusés par `materialize` ; six dossiers d'alias retirés de la copie par `removeStationData`, un dossier ordinaire
+  gardé.
+- **MC49-C-5** : message propre aux noms courts 8.3 (« Nom court de Windows (forme 8.3, `~N`) refusé au premier niveau
+  de files/ ») dans `materialize` et dans `stationDataOf`.
+- **MC49-C-10** : segment borné aussi à 255 octets UTF-8 (`VALIDATION`, jamais `ENAMETOOLONG`).
+- **MC49-K-3** : `files` ou `files/.contents` fichier : `has` faux, `pathOf` et `materialize` `NOT_FOUND`, `stage`
+  `VALIDATION` ; jamais d'`ENOTDIR` brut.
+- **MC49-K-7** : `shown()` échappe aussi la classe des caractères invisibles et de contrôle (`‮`).
+- **MC49-K-5** : tests des garde-fous : `files/` remplacé par un lien (contenu lisible, écriture refusée, rien
+  dehors) ; `cleanTemporaries` sur un magasin lien (refus, rien retiré dehors) ; lien rangé à l'empreinte (`has` faux,
+  dépôt refusé, rien écrit dans sa cible) ; contrôle d'après le renommage par un crochet sur `renameSync` (parent
+  déplacé dehors juste après : fichier retiré, refus exact).
+- MC49-K-6 : information (choix laissé à K) : rien changé. À venir de la coordination (non fait par K) : fonction de
+  nettoyage du nom affiché (MC49-C-2, `displayName` l'emploiera), C-3, C-4, `cleanTemporaries()` à l'ouverture.
+
+**Vérifié** :
+- `sync-magasin-espace` (12 tests) et `sync-historique-poste` (8 tests) réussis (06:21Z, 06:22Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- Mutations (`mut-mc49.py`, worktree jetable de `475269f`, TMPDIR privé, 06:22:25Z → 06:23:40Z) : **14/14 détectées**.
+- `check-overlaps --chantier K` (06:23:45Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `475269f`, environnement redirigé (06:23:53Z → 06:33:55Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2701 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : essais sous Linux, en root (propriétaire contrôlé par `chown` d'essai) ; Windows non essayé (limite
+écrite) ; la fenêtre entre le dernier contrôle et le renommage reste ouverte à un acteur du même compte (limite ci-dessus).
+
+**Fichiers** : `src/backend/content-store/store.ts`, `src/backend/modules/sync/station.ts`,
+`tests/integration/sync-magasin-espace.test.ts`, `tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations MC49 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC49 du magasin C5 (descripteur du temporaire, parents de confiance, alias, octets, messages).
+Usage : TMPDIR=<dossier privé> python3 mut-mc49.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC49-K-1 temporaire non relu au dépôt', STO,
+   "      requireOurTemp(tmp, got);\n      // Toujours", "      // Toujours", [T_MS]),
+  ('MC49-K-1 temporaire non relu à l’écriture', STO,
+   "      requireOurTemp(tmp, got);\n      fs.renameSync(tmp, target);\n      tmp = null;\n      // Après", "      fs.renameSync(tmp, target);\n      tmp = null;\n      // Après", [T_MS]),
+  ('MC49-K-1 mode posé par chemin', STO,
+   "    fchmodSync(fd, finalMode);", "    chmodSync(to, finalMode);", [T_MS]),
+  ('MC49-K-2 contrôle des parents retiré', STO,
+   "      requireTrustedAncestry(this.files);\n", "", [T_MS]),
+  ('MC49-K-2 bit collant ignoré', STO,
+   "    if ((st.mode & 0o022) !== 0 && (st.mode & 0o1000) === 0) throw", "    if ((st.mode & 0o022) !== 0) throw", [T_MS]),
+  ('MC49-K-2 propriétaire non contrôlé', STO,
+   "    if (st.uid !== uid && st.uid !== 0) throw", "    if (false) throw", [T_MS]),
+  ('MC49-K-5 contrôle d’après renommage retiré', STO,
+   "      if (!this.parentIsExpected(filesReal, dirs)) {\n        const placed", "      if (false) {\n        const placed", [T_MS]),
+  ('MC49-C-1 magasin : casse seule', STO,
+   "if (this.stationDirs.has(resolvedFilesSegment(parts[1]!))) throw", "if (this.stationDirs.has(parts[1]!.toLowerCase())) throw", [T_MS]),
+  ('MC49-C-1 station.ts : casse seule', STA,
+   "    if (!wanted.has(resolvedFilesSegment(name))) continue;", "    if (!wanted.has(name.toLowerCase())) continue;", [T_HP]),
+  ('MC49-C-5 message 8.3 (magasin)', STO,
+   "    if (isShortNameAlias(parts[1]!)) throw", "    if (false) throw", [T_MS]),
+  ('MC49-C-5 message 8.3 (station.ts)', STA,
+   "      if (isShortNameAlias(d)) throw", "      if (false) throw", [T_HP]),
+  ('MC49-C-10 octets non bornés', STO,
+   " || Buffer.byteLength(seg, 'utf8') > 255", "", [T_MS]),
+  ('MC49-K-3 ENOTDIR brut', STO,
+   "    if (code === 'ENOENT' || code === 'ENOTDIR') return null;", "    if (code === 'ENOENT') return null;", [T_MS]),
+  ('MC49-K-7 message non échappé', STO,
+   "  const s = JSON.stringify(segment).replace(INVISIBLE_OR_CONTROL,", "  const s = JSON.stringify(segment).replace(/(?!)/g,", [T_MS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T07:26Z — LIV-20261004-0730-K reçu (lu à 07:26Z ; MC50 : relance MC49 levée sous réserves, non intégrée (MC50-C-1) ; relance MC50-C-1, K-1, K-2, BR-1, K-3 à K-6, C-2, C-3, CO-3 ; assemblage fusionné)
+
+### 2026-10-04T07:56Z — Compte rendu MC50 (LIV-20261004-0730-K) : C-1, K-1 à K-6, BR-1, C-2, C-3, CO-3 ; mutations 21/21
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `08e8783` (puis `10a9320`) fusionné : `withoutInvisibleChars`
+(coordination), `resolvedFilesSegment` idempotente. Relance MC49 levée sous réserves mais non intégrée (MC50-C-1).
+
+**Fait** (choix R-42 de la coordination appliqués tels qu'écrits ; mes choix signalés) :
+- **MC50-C-1** (`sync/station.ts`) : **retrait étroit** dans `removeStationData` : `normalize('NFC')` puis
+  `toUpperCase().toLowerCase()`, sans NFKC ni retrait d'ignorables, de points ou d'espaces ; le magasin, lui, **refuse**
+  toujours largement (`resolvedFilesSegment`, inchangé). Test (`sync-historique-poste`) : `Recordings`, `recordingſ`,
+  `recordıngs` retirés ; `ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `rec` U+00AD `ordings`, `recordings` U+FE0F,
+  ` recordings` (et un dossier ordinaire) **gardés** dans l'état initial.
+- **MC50-C-2** : déclaration non ASCII (`enregistrés`) : `Enregistrés`, `ENREGISTRÉS`, forme décomposée NFD retirés ;
+  `enregistrés.` et la forme pleine chasse gardés.
+- **MC50-K-1** (`content-store/store.ts`) : contrôle des **dossiers sûrs** appliqué au magasin et à `files/` (et leurs
+  parents) pour `stage`, `materialize` et `cleanTemporaries`, et à **chaque** dossier traversé ou créé par
+  `materialize` ; dossiers créés en 755 et magasin en 700 **quel que soit l'umask**. Tests : sous-dossier traversé en
+  777 → refus, rien d'écrit ; magasin en 777 → dépôt et écriture refusés ; sous-dossier d'un autre `uid` (essai sous
+  root) → refus ; umask 000 → `files/u0`, `files/u0/v0` en 755, `files/` en 755, magasin en 700.
+- **MC50-K-2** (choix R-42 révisé de la coordination, qui remplace MC49-K-2) : contrôle par le chemin donné **et** par le
+  chemin réel ; **jamais** de refus parce qu'un parent est un lien (test : espace ouvert par un parent lien, écriture
+  admise) ; refus seulement d'un dossier inscriptible **par tous** sans bit collant, ou d'un autre compte que
+  l'utilisateur et root ; écriture par le **groupe admise** (test : `files/` en 2775 admis). Message : le dossier en
+  cause, chemin entier ou sa **fin** (au-delà de 120 caractères), jamais coupé au milieu (test du message exact).
+  **Limite écrite** (code et fiche) : un acteur du même compte ou un membre du groupe d'un dossier inscriptible par le
+  groupe peut encore détourner une écriture entre deux contrôles ; le retrait d'après renommage se fait par chemin et
+  peut viser un homonyme, y compris par **réemploi du numéro d'inode** (observé sous Linux pendant l'écriture d'un test) ;
+  sous Windows, contrôles de propriété absents.
+- **MC50-BR-1** : `has` et `pathOf` passent par le même contrôle du magasin que `stage` et `materialize` : `files/` ou
+  `files/.contents` lien ou fichier → `VALIDATION`, jamais un chemin rendu hors de l'espace (tests).
+- **MC50-K-3** : la cible est relue **après** le renommage (`stage` et `materialize`) : notre fichier (`dev`/`ino`), sinon
+  un lien est retiré (jamais sa cible) et l'appel refusé (test par crochet sur `renameSync`) ; un **lien rangé à
+  l'empreinte est remplacé** par le dépôt (le renommage remplace le lien, jamais sa cible), le contenu n'est plus bloqué.
+- **MC50-K-4** : tests : temporaire remplacé par un **lien dur** vers un fichier privé (refus par `dev`/`ino`, fichier
+  privé intact) ; homonyme dehors **jamais retiré** (crochet sur `renameSync`) ; dépôt sous un `files/` lien sans magasin
+  préalable (refus, rien créé dehors).
+- **MC50-K-5** : `shown()` échappe aussi `\p{Default_Ignorable_Code_Point}` (U+00AD, U+2060, U+E0041 en `\u{e0041}`) et
+  **tronque avant d'échapper** (60 points de code ; jamais un échappement coupé).
+- **MC50-K-6** (choix R-42 de la coordination) : contenu rangé en **400**, sortie en 644 ou 444 en lecture seule ;
+  `stage` **ouvre** la source (sans blocage : `O_NONBLOCK`) puis la décrit par `fstat` du descripteur (une FIFO est
+  refusée sans attendre ; test avec un écrivain tardif de 2 s) ; `materialize` ouvre le contenu rangé sans suivre de lien
+  (`O_NOFOLLOW`) ; `dev`/`ino` en `bigint`.
+- **MC50-C-3** : segment de 255 octets UTF-8 admis et écrit (test). **MC50-CO-3** : `displayName` emploie
+  `withoutInvisibleChars` (fonction du contrat) avant `portableFileName` ; `rapport` U+FE0F `.txt` → `rapport.txt`,
+  `coo` U+00AD `pération.pdf` → `coopération.pdf`.
+- Fiche : **K-21 répondue** (MC48, option (a)).
+
+**Vérifié** :
+- `sync-magasin-espace` (15 tests) et `sync-historique-poste` (8 tests) réussis (07:31Z, 07:43Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- Mutations (`mut-mc50.py`, TMPDIR privé) : premier passage sur `81b6e86` (07:32:25Z → 07:43:00Z) **18/21** : deux
+  motifs mal indentés dans le script (« motif introuvable ») ; la mutation « source FIFO bloquante » a **bloqué** le
+  processus de test (ouverture bloquante sans écrivain) : arrêté par son numéro de processus à 07:42Z, verdict
+  « erreur » → test de la FIFO tenu par un écrivain tardif (`583321f`) ; rejouées sur `583321f` (07:43:24Z → 07:45:31Z) :
+  **21/21 détectées**.
+- `check-overlaps --chantier K` (07:45:39Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `583321f`, environnement redirigé (07:45:49Z → 07:55:59Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2707 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Reste** : MC50-CO-1 et le branchement de `ModuleContext.files` (coordination, après la levée de cette relance) ;
+présence des contenus au point et avant le rejeu (tranche `sync` de K).
+
+**Fichiers** : `src/backend/content-store/store.ts`, `src/backend/modules/sync/station.ts`,
+`tests/integration/sync-magasin-espace.test.ts`, `tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations MC50 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC50 (retrait étroit, dossiers sûrs, lectures, cible relue, modes, messages, noms).
+Usage : TMPDIR=<dossier privé> python3 mut-mc50.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC50-C-1 retrait large rétabli (station.ts)', STA,
+   "  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();",
+   "  const narrow = (name: string) => name.normalize('NFKC').replace(/[\\p{Default_Ignorable_Code_Point}]/gu, '').replace(/[. ]+$/, '').trim().toUpperCase().toLowerCase();", [T_HP]),
+  ('MC50-C-1 sans NFC (station.ts)', STA,
+   "name.normalize('NFC').toUpperCase().toLowerCase();", "name.toUpperCase().toLowerCase();", [T_HP]),
+  ('MC50-K-1 sous-dossier non contrôlé', STO,
+   "        requireRealDir(cur, `Le dossier ${shown(d)}`);\n        requireTrustedDir(cur);", "        requireRealDir(cur, `Le dossier ${shown(d)}`);", [T_MS]),
+  ('MC50-K-1 dépôt sans contrôle des dossiers', STO,
+   "      this.requireRoot(true);\n      requireTrustedAncestry(this.root);\n      tmp = this.tempPath();", "      this.requireRoot(true);\n      tmp = this.tempPath();", [T_MS]),
+  ('MC50-K-1 dossiers créés selon l’umask', STO,
+   "        if (!st) mkdirSync(cur, { mode: 0o755 });", "        if (!st) mkdirSync(cur);", [T_MS]),
+  ('MC50-K-1 magasin créé selon l’umask', STO,
+   "    if (!lstatOrNull(this.root)) mkdirSync(this.root, { mode: 0o700 });", "    if (!lstatOrNull(this.root)) mkdirSync(this.root);", [T_MS]),
+  ('MC50-K-2 groupe refusé', STO,
+   "  if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw", "  if ((st.mode & 0o022) !== 0 && (st.mode & 0o1000) === 0) throw", [T_MS]),
+  ('MC50-K-2 bit collant ignoré', STO,
+   "  if ((st.mode & 0o002) !== 0 && (st.mode & 0o1000) === 0) throw", "  if ((st.mode & 0o002) !== 0) throw", [T_MS]),
+  ('MC50-K-2 propriétaire non contrôlé', STO,
+   "  if (st.uid !== process.getuid() && st.uid !== 0) throw", "  if (false) throw", [T_MS]),
+  ('MC50-K-2 lien parent refusé', STO,
+   "  for (const start of [resolve(dir), realpathSync(dir)]) {",
+   "  if (resolve(dir) !== realpathSync(dir)) throw new PosError('VALIDATION', 'Chemin de l’espace par un lien : écriture refusée.');\n  for (const start of [resolve(dir), realpathSync(dir)]) {", [T_MS]),
+  ('MC50-K-2 message coupé au milieu', STO,
+   "  return cps.length > 120 ? `…${escaped(cps.slice(-119).join(''))}` : escaped(path);", "  return cps.length > 40 ? `${escaped(cps.slice(0, 40).join(''))}…` : escaped(path);", [T_MS]),
+  ('MC50-BR-1 lecture sans contrôle du magasin', STO,
+   "    const path = this.contentPath(r.sha256);\n    this.requireRoot(false);\n    return this.present(path, r.size);", "    const path = this.contentPath(r.sha256);\n    return this.present(path, r.size);", [T_MS]),
+  ('MC50-K-3 cible non relue après renommage', STO,
+   "      requireOurPlaced(target, got);\n    } catch (e) {\n      if (tmp) removeQuietly(tmp);\n      throw fsError", "    } catch (e) {\n      if (tmp) removeQuietly(tmp);\n      throw fsError", [T_MS]),
+  ('MC50-K-3 lien rangé bloquant', STO,
+   "      if (existing && !existing.isSymbolicLink() && !existing.isFile()) throw", "      if (existing && !existing.isFile()) throw", [T_MS]),
+  ('MC50-K-4 dev/ino du temporaire ignorés', STO,
+   "  return !!st && !st.isSymbolicLink() && st.isFile() && st.dev === written.dev && st.ino === written.ino;", "  return !!st && !st.isSymbolicLink() && st.isFile();", [T_MS]),
+  ('MC50-K-5 ignorables non échappés', STO,
+   "\\p{Default_Ignorable_Code_Point}", "", [T_MS]),
+  ('MC50-K-5 tronqué après échappement', STO,
+   "  return cps.length > 60 ? `${escaped(cps.slice(0, 60).join(''))}…` : escaped(segment);", "  const e = escaped(segment);\n  return e.length > 80 ? `${e.slice(0, 77)}…` : e;", [T_MS]),
+  ('MC50-K-6 rangé en 444', STO, "export const STORED_MODE = 0o400;", "export const STORED_MODE = 0o444;", [T_MS]),
+  ('MC50-K-6 source FIFO bloquante', STO,
+   "const READ_NONBLOCK = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);", "const READ_NONBLOCK = constants.O_RDONLY;", [T_MS]),
+  ('MC50-C-3 limite à 254 octets', STO, "Buffer.byteLength(seg, 'utf8') > 255", "Buffer.byteLength(seg, 'utf8') > 254", [T_MS]),
+  ('MC50-CO-3 liste propre au lieu du contrat', STO,
+   "portableFileName(withoutInvisibleChars(name), 'fichier', 255)", "portableFileName(name.replace(/[\\u200b-\\u200f\\u202a-\\u202e]/g, ''), 'fichier', 255)", [T_MS]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T09:26Z — LIV-20261004-0930-K reçu (lu à 09:26Z ; MC51 : relance MC50 intégrée dans `20eb940` avec le branchement de `ModuleContext.files` (K-21) ; revues levées sous réserves ; relance MC51-K-1 (lien du chemin donné d’un autre compte), K-2, K-3, K-4, K-6, K-7, K-8, C-1 ; assemblage fusionné)
+
+### 2026-10-04T09:40Z — Compte rendu MC51 (LIV-20261004-0930-K) : MC51-K-1 à K-4, K-6 à K-8, C-1 ; mutations 11/11
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `20eb940` (et livraison `4f263b0`) fusionné : `ModuleContext.files`
+branché par la coordination (K-21), aucun module ne l'appelle encore. Relance MC50 intégrée, revues levées sous réserves.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC51-K-1** (réserve, condition du premier appelant de `ctx.files`) : un **lien** du chemin donné doit appartenir à
+  l'utilisateur ou à l'administrateur ; sinon refus « Lien … d’un autre compte dans le chemin de l’espace ». Les liens
+  système de macOS et de Fedora Atomic (root) restent admis. Test (sous root) : lien de l'uid 4321 dans un dossier
+  collant `1777` → dépôt et lecture refusés ; même lien rendu à root → admis.
+- **MC51-K-2** : `has` et `pathOf` appliquent aussi le contrôle des dossiers sûrs (test : magasin 777 → refus).
+- **MC51-K-3** : tests des quatre garde-fous signalés : M1 (espace désigné par un lien posé dans un dossier 777 sans bit
+  collant → refus), M2 (chemin donné sûr, chemin réel sous un dossier 777 → refus), M3 (lectures sur un magasin non sûr
+  → refus), M6 (`cleanTemporaries` sur un magasin 777 → refus).
+- **MC51-K-4** : `stage` et `materialize` contrôlent les dossiers sûrs **avant** de créer `files/` et le magasin, puis de
+  nouveau (test : espace 777 sans `files/` → refus, rien de créé).
+- **MC51-K-6** : `stage` vérifie que le magasin est resté le **même vrai dossier** (chemin réel, aucun lien) juste avant
+  et après le renommage ; sinon refus (et retrait de notre fichier s'il est arrivé ailleurs). Test : magasin déplacé et
+  remplacé par un lien pendant une copie de 16 Mo → refus « Magasin des contenus remplacé pendant le dépôt : refusé. »,
+  aucun contenu nouveau arrivé dehors.
+- **MC51-K-7** : limite écrite (code et fiche) : disques NTFS montés sous Linux sans gestion des droits et `/mnt/c` de
+  WSL (tout en 777) : toutes les écritures du magasin y sont refusées ; l'ouverture reste possible.
+- **MC51-K-8** : `O_NOCTTY` à l'ouverture de la source ; socket (`ENXIO`) → « n’est pas un fichier » (test).
+- **MC51-C-1** : déclarations en majuscules et forme décomposée (`ENREGISTRE` + U+0301 + `S`) dans les tests de
+  `station.ts` (retrait étroit : formes composées et majuscules retirées) et du magasin (refus de
+  `files/enregistrés/x.txt`).
+- Informations lues : MC51-K-5, K-9 (parcours non root : les cas « autre propriétaire » ne s'exécutent que sous root,
+  limite de l'essai), C-2, C-3, C-4. MC51-K-10 et C-5 : coordination (non faits par K).
+
+**Vérifié** :
+- `sync-magasin-espace` (17 tests) et `sync-historique-poste` (8 tests) réussis (09:28Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- Mutations (`mut-mc51.py`, worktree jetable de `21e6f7a`, TMPDIR privé, 09:28:40Z → 09:29:47Z) : **11/11 détectées**
+  (dont M1, M2, M3, M6 du relecteur et ses mutations C-1 M1, M2).
+- `check-overlaps --chantier K` (09:29:53Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` sur `21e6f7a`, environnement redirigé (09:30:04Z → 09:40:26Z) : **exit 0** ; vitest 253 fichiers
+  réussis, 1 ignoré ; 2711 tests réussis, 34 ignorés ; Playwright 97 réussis, 1 ignoré.
+
+**Limites** : essais sous Linux, en root (cas « autre compte » par `chown`/`lchown`) ; `O_NOCTTY` sans test (aucun
+terminal de contrôle dans l'essai) ; Windows non essayé.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations MC51 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC51 (liens d'un autre compte, chaînes donnée et réelle, lectures, nettoyage, création, magasin,
+socket, déclarations NFD). Usage : TMPDIR=<dossier privé> python3 mut-mc51.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC51-K-1 lien d’un autre compte admis', STO,
+   "    if (l.isSymbolicLink() && l.uid !== uid && l.uid !== 0) throw", "    if (false) throw", [T_MS]),
+  ('MC51-K-3 (M1) chaîne du chemin donné retirée', STO,
+   "  const chains = new Set<string>(lexical);", "  const chains = new Set<string>();", [T_MS]),
+  ('MC51-K-3 (M2) chaîne du chemin réel retirée', STO,
+   "  for (let cur = realpathSync(existing); ; ) {\n    chains.add(cur);", "  for (let cur = realpathSync(existing); false; ) {\n    chains.add(cur);", [T_MS]),
+  ('MC51-K-2 (M3) has sans dossiers sûrs', STO,
+   "    // Lectures soumises au même contrôle des dossiers sûrs que les écritures (revue MC51-K-2).\n    requireTrustedAncestry(this.root);\n", "", [T_MS]),
+  ('MC51-K-2 pathOf sans dossiers sûrs', STO,
+   "    this.requireRoot(false);\n    requireTrustedAncestry(this.root);\n    if (!this.present(path, r.size))", "    this.requireRoot(false);\n    if (!this.present(path, r.size))", [T_MS]),
+  ('MC51-K-3 (M6) nettoyage sans dossiers sûrs', STO,
+   "      if (!lstatOrNull(this.root)) return 0;\n      requireTrustedAncestry(this.root);", "      if (!lstatOrNull(this.root)) return 0;", [T_MS]),
+  ('MC51-K-4 création avant contrôle', STO,
+   "      // Dossiers sûrs contrôlés **avant** toute création (revue MC51-K-4), puis de nouveau une fois créés.\n      requireTrustedAncestry(this.root);\n      this.requireRoot(true);",
+   "      this.requireRoot(true);", [T_MS]),
+  ('MC51-K-6 magasin non relu avant renommage', STO,
+   "      if (!this.rootIsExpected(rootReal)) throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : refusé.');", "", [T_MS]),
+  ('MC51-K-8 socket introuvable', STO,
+   "      if ((e as { code?: string }).code === 'ENXIO') throw", "      if (false) throw", [T_MS]),
+  ('MC51-C-1 (M1) magasin : casse seule à la déclaration', STO,
+   "map((d) => resolvedFilesSegment(d)));", "map((d) => d.toLowerCase()));", [T_MS]),
+  ('MC51-C-1 (M2) station.ts : casse seule à la déclaration', STA,
+   "  const wanted = new Set(fileDirs.map(narrow));", "  const wanted = new Set(fileDirs.map((d) => d.toLowerCase()));", [T_HP]),
+]
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T10:20Z — LIV-20261004-1020-K reçu (lu à 10:20Z ; MC52 : relance MC51 intégrée dans `3094d95`, revues levées sous réserves ; relance MC52-K-1 (lien d’un autre compte pendant la résolution), K-2, K-3, K-4, K-5, C-1, C-3 ; assemblage fusionné)
+
+### 2026-10-04T10:45Z — Compte rendu MC52 (LIV-20261004-1020-K) : MC52-K-1 à K-5, C-1, C-3 ; mutations 11/11
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `3094d95` (livraison `e8c5d62`) fusionné : relance MC51 intégrée,
+revues levées sous réserves ; `ModuleContext.files` branché, aucun module ne l'appelle encore.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC52-K-1** (réserve, condition du premier appelant de `ctx.files`) : le chemin du magasin est **résolu pas à pas**
+  (`lstat` puis `readlink` à chaque élément, cible absolue repartie de la racine, cible relative depuis le dossier du
+  lien, `..` sur le chemin réel) ; le propriétaire de **chaque lien rencontré pendant la résolution** est contrôlé
+  (utilisateur ou root), et chaque vrai dossier traversé passe le contrôle des dossiers sûrs (chemin donné **et** chemin
+  réel couverts par la même marche) ; au-delà de 40 liens enchaînés : refus (boucle de liens : refus borné, test).
+  Tests (sous root) : lien de l'uid 4321 dans un dossier collant, atteint directement, puis caché derrière un lien de
+  root à cible **absolue**, à cible **relative** et par une **chaîne** (`chaine` → `relatif` → lien de l'autre compte) :
+  dépôt, `has`, `pathOf` et `materialize` refusés, rien d'écrit ; même lien rendu à root : admis par les quatre chemins.
+- **MC52-K-3** : un espace désigné par un **lien sans cible** : `has` faux, `pathOf` et `materialize` `NOT_FOUND`
+  « Contenu absent du magasin de l’espace ("a.txt"). », `stage` `NOT_FOUND` « Dossier de l’espace introuvable (lien
+  sans cible ?) : rien n’est écrit. » ; la cible absente n'est jamais créée ; `files/` lien sans cible → `VALIDATION`
+  (lien). `materialize` cherche le contenu **dans** son bloc protégé ; les lectures rendent toute erreur au contrat
+  (`fsError`) ; le chemin est contrôlé **avant** tout `lstat` du magasin (une boucle de liens rendait `ELOOP` brut).
+- **MC52-K-5** : un refus de **lecture** (`has`, `pathOf`) dit « accès refusé (un autre compte pourrait substituer le
+  contenu) », jamais « écriture refusée » (tests : magasin 777, lien d'un autre compte) ; `materialize` reste contrôlé
+  comme une écriture.
+- **MC52-K-2** (= C-2) : socket créé par un **processus enfant** sous un chemin **relatif** (`cwd` = dossier de la
+  source) : l'essai ne dépend plus de la longueur de `TMPDIR` (il échouait avec le `TMPDIR` de ce poste, 107 octets
+  dépassés) ; le cas MC51-C-1 (déclaration en majuscules et forme décomposée) a son propre `it`.
+- **MC52-K-4** : tests des garde-fous dont les mutations survivaient : **M1** liens de root admis (cible relative et
+  absolue) pour un utilisateur ordinaire, `getuid` simulé (4321) ; **M4** magasin déplacé et remplacé par un lien juste
+  après le renommage (crochet sur `renameSync`) : refus « … contenu retiré, refusé. », contenu retiré du magasin déplacé,
+  ancien contenu gardé ; **M5** `files/` (parent du magasin) remplacé par un lien pendant une copie de 16 Mo : le magasin
+  reste un vrai dossier, seul son chemin réel change → refus, aucun contenu nouveau arrivé ; **M8** `files/` rendu
+  inscriptible par tous juste après sa création (crochet sur `mkdirSync`, désormais appelé par `fs.mkdirSync`) : le
+  second contrôle refuse, rien de rangé. **M7** (`O_NOCTTY`) : limite déclarée (code et fiche), sans test.
+- **MC52-C-1** : `files/.contents` lien vers un magasin extérieur qui contient le contenu : `has` et `pathOf` refusés
+  (`VALIDATION`, « est un lien »), jamais lu par le lien.
+- **MC52-C-3** : les cas « autre compte » (MC49-K-2, MC50-K-1, MC51-K-1, MC52-K-1) et M1 sont dans des `it.skipIf` :
+  **sautés** et comptés comme tels hors root, jamais réussis sans contrôle.
+- MC52-K-6 : information lue.
+
+**Vérifié** :
+- `sync-magasin-espace` (27 tests) et `sync-historique-poste` (8 tests) réussis (10:26Z) ; `typecheck` conforme.
+- Mutations (`mut-mc52.py`, worktree jetable de `2c5e55e`, TMPDIR privé, 10:27:12Z → 10:28:25Z) : **11/11 détectées**
+  (dont M1, M4, M5, M8 du relecteur ; liens cachés résolus d'un coup par `realpath` ; lien sans cible en `ENOENT` brut ;
+  « écriture refusée » pour une lecture). La boucle de liens n'est pas mutée (sans la borne, la marche ne s'arrête
+  pas : le test bloquerait le processus).
+- `check-overlaps --chantier K` (10:28:31Z, rejoué à 10:35:41Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (10:35:11Z → 10:45:21Z, sur `2c5e55e`) : réussi — vitest 253 fichiers réussis, 1 sauté ; 2 727 tests
+  réussis, 34 sautés ; Playwright 97 réussis, 1 sauté. Un premier passage (10:28:36Z → 10:34:47Z) avec `TMPDIR` long
+  (dossier de session) : vitest entièrement réussi, mais Electron n'a pas démarré (94 parcours en échec au lancement) ;
+  rejoué sans `TMPDIR` imposé, `scripts/run-e2e.mjs` créant son propre dossier temporaire privé (comme aux passes
+  précédentes).
+
+**Limites** : essais sous Linux, en root (cas « autre compte » par `chown`/`lchown`, sautés hors root) ; `O_NOCTTY`
+sans test ; Windows non essayé ; les limites de course écrites (même compte, groupe, réemploi d'inode) demeurent.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC52 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC52 (liens résolus pas à pas, liens de root, lien sans cible, accès refusé, magasin relu,
+chemin réel, second contrôle, magasin lien). Usage : TMPDIR=<dossier privé> python3 mut-mc52.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC52-K-1 propriétaire des liens non contrôlé', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (false) throw", [T_MS]),
+  ('MC52-K-1 liens cachés derrière un lien non contrôlés (realpath d’un coup)', STO,
+   "      const target = readlinkSync(next);", "      const target = realpathSync(next);", [T_MS]),
+  ('MC52-K-4 (M1) liens de root refusés', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (l.uid !== uid) throw", [T_MS]),
+  ('MC52-K-3 lien sans cible : ENOENT brut à la résolution', STO,
+   "    if (!l) return;", "    if (!l) {\n      realpathSync(next);\n      return;\n    }", [T_MS]),
+  ('MC52-K-3 dossier de l’espace absent : message brut au dépôt', STO,
+   "      if ((e as { code?: string }).code === 'ENOENT') throw", "      if (false) throw", [T_MS]),
+  ('MC52-K-5 lecture refusée « écriture refusée »', STO,
+   "    return this.located(validRef(ref), 'read') !== null;", "    return this.located(validRef(ref), 'write') !== null;", [T_MS]),
+  ('MC52-K-4 (M4) magasin non relu après le renommage', STO,
+   "      if (!this.rootIsExpected(rootReal)) {\n        if (isOurs(lstatBig(target), got)) unlinkSync(target);\n        throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.');\n      }\n", "", [T_MS]),
+  ('MC52-K-4 (M5) chemin réel du magasin non comparé', STO,
+   " && realpathSync(this.root) === rootReal;", ";", [T_MS]),
+  ('MC52-K-4 (M8) second contrôle du dépôt retiré', STO,
+   "      this.requireRoot(true);\n      requireTrustedAncestry(this.root);\n      const rootReal", "      this.requireRoot(true);\n      const rootReal", [T_MS]),
+  ('MC52-C-1 lectures sans contrôle du magasin (lien admis)', STO,
+   "      requireTrustedAncestry(this.root, purpose);\n      this.requireRoot(false);\n", "      requireTrustedAncestry(this.root, purpose);\n", [T_MS]),
+  ('MC52-K-1 dossiers traversés non contrôlés', STO,
+   "    real = next;\n    requireTrustedDir(real, purpose);", "    real = next;", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+def vitest_failed(report, tests):
+    subprocess.run(['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests], cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T11:22Z — LIV-20261004-1125-K reçu (lu à 11:22Z ; MC53 : relance MC52 intégrée dans `ee81618`, revues levées (sous réserves pour la marche) ; relance MC53-L-1, L-2 (réserves), K-1 à K-5, L-3, L-4, L-8, facultatifs K-6, L-7 ; assemblage fusionné)
+
+### 2026-10-04T11:45Z — Compte rendu MC53 (LIV-20261004-1125-K) : MC53-L-1, L-2 (réserves), K-1 à K-6, L-3, L-4, L-7, L-8 ; mutations 13/13 en root et hors root
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `ee81618` fusionné (simple avance) : relance MC52 intégrée, revues
+levées (`…-MC53-K.md`) et levée sous réserves (`…-MC53-K-liens.md`) ; `files/` restauré en 0o755 (MC52-CO-1,
+coordination). Aucun module n'appelle encore `ctx.files`.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC53-L-1** (réserve) : la marche **rend** son résultat (chemin réel atteint ; élément du chemin donné où elle s'est
+  arrêtée ; arrêt dans la cible d'un lien ou non). Marche **incomplète** : aucune lecture par le chemin donné — `has`
+  faux, `pathOf` et `materialize` `NOT_FOUND` ; `stage` rend `NOT_FOUND` si l'élément absent est le dossier de l'espace
+  ou un parent, sinon crée `files/` (755) et `files/.contents` (700) **par le chemin réel** rendu par la marche, puis
+  remarche (complète exigée). Le nettoyage rend 0 sur une marche incomplète. Tests : course (root) — le dossier d'un
+  autre compte (uid 4321, contenu substitué) bascule par renommages dans un dossier collant à la place de l'espace
+  absent, 1 000 `pathOf` + 1 000 `has` par le chemin direct et autant par un lien de l'utilisateur : **0 admis**
+  (refus et absences tous deux observés) ; espace absent : rien lu ni créé ; espace atteint par un lien sans `files/` :
+  `mkdirSync` appelé exactement sur `realpath(espace)/files` et `…/files/.contents` (crochet).
+- **MC53-L-2** (réserve) : cible lue en octets (`readlinkSync(…, { encoding: 'buffer' })`) ; si le décodage UTF-8 ne
+  rend pas les mêmes octets : `VALIDATION` « Lien … : nom de lien illisible (cible hors UTF-8), accès refusé » (ou
+  « écriture refusée »). Test : lien vers `caf\xe9` → `has`, `pathOf`, `stage`, `materialize` refusés, rien écrit.
+- **MC53-K-2** : hors Windows, `stage` prend le chemin réel du magasin **rendu par la marche**, `materialize` celui de
+  `files/` (parent du magasin dans la marche), et les gardes (`rootIsExpected`, `parentIsExpected`) comparent
+  `realpathSync.native` ; Windows inchangé (`realpathSync`). Test : `remonte` → `detour/../espace` (`detour` → la
+  source ; leurre vide `mes/espace` au chemin logique) : `realpathSync.native` = l'espace, `has` vrai, dépôt et écriture
+  admis dans le vrai espace, leurre intact, garde M5 toujours effective par ce chemin.
+- **MC53-L-3, K-1** : test hors root (`getuid` simulé pour le **premier** appel, celui de la marche ; les dossiers
+  restent comparés au vrai compte) : `/proc/self/root<espace>` admis, puis `/proc/self` (lien de root) admis et
+  `/proc/<pid>/root` (lien du compte courant) refusé « d’un autre compte … accès refusé » ; chaîne de 40 liens
+  admise, 41 refusée ; `..` physique (test K-2, partout) ; cas `remonte → detour/../espace` à travers le lien d'un
+  autre compte ajouté au test root (refus des quatre opérations ; rendu à root : admis).
+- **MC53-K-3** : message de `pathOf` refusé vérifié (« accès refusé », jamais « écriture »).
+- **MC53-K-4** : composant de 300 octets : `PosError` pour `has`, `pathOf`, `materialize`, `stage`, nettoyage.
+- **MC53-K-5** : « autre compte » retiré des titres des deux tests non sautés.
+- **MC53-L-4** : `EACCES`/`EPERM` → `VALIDATION` « accès refusé par le système (droits d’un dossier du chemin) »,
+  `ENAMETOOLONG` → « nom ou chemin trop long pour le système » (tests de `fsError`) ; libellé de `located` selon l'usage
+  (« Écriture du fichier » pour `materialize`) ; « Dossier de l’espace introuvable (déplacé, retiré, ou lien sans
+  cible) : rien n’est lu ni écrit. » quand l'espace entier manque (`pathOf`, `materialize`, `stage`).
+- **MC53-L-8** : limites écrites complétées (en-tête du magasin) : CIFS `dir_mode=0777`, NFSv4 `nobody`, sous-dossier
+  de groupe créé par un collègue, lien posé par un compte de service, [hypothèse] FAT/exFAT sous macOS ; lectures
+  comprises.
+- Facultatifs faits : **MC53-K-6** (nettoyage : marche avant `requireRoot`, boucle → `VALIDATION`, test), **MC53-L-7**
+  (le `lstat` de la marche est passé à `requireTrustedDir` : un appel système de moins par dossier).
+- Informations lues : MC53-K-7, K-8, L-5, L-6, L-9, L-10.
+
+**Vérifié** :
+- Root : `sync-magasin-espace` (33 tests : 32 réussis, 1 sauté — le test hors root), `sync-historique-poste` (8),
+  `contrat-c5` : 57 réussis, 1 sauté (11:29:39Z) ; après l'ajout du test du crochet (`264767b`), fichier seul : 32
+  réussis, 1 sauté (11:30Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- **Hors root** (uid 4321 sans privilège : `setpriv` dans un espace de montage privé, tmpfs `/mnt`, vitest
+  `--no-cache --configLoader runner`, 11:29:12Z) : 37 réussis, **4 sautés** (les quatre tests « (root) »), 41.
+- Mutations (`mut-mc53.py`, worktree jetable de `264767b`, TMPDIR privé) : root 11:31:22Z → 11:32:59Z **13/13
+  détectées** ; **hors root** (`MUT_UID=4321`, même script, 11:33:06Z → 11:34:21Z) **13/13 détectées**, dont L-M2
+  (`..` ignoré) et L-M3 (premier lien seulement), qui survivaient hors root, et L-M5 (refus dès 40 liens).
+- `check-overlaps --chantier K` (11:34:26Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (11:34:34Z → 11:45:02Z, sur `264767b`, `TMPDIR` laissé à `scripts/run-e2e.mjs`, qui crée son
+  dossier privé) : réussi — vitest 253 fichiers réussis, 1 sauté ; 2 733 tests réussis, 35 sautés (le test hors root
+  compte parmi les sautés en root) ; Playwright 97 réussis, 1 sauté.
+
+**Limites** : Linux seulement (Windows et macOS non essayés) ; la course L-1 est essayée en root (bascule par un
+processus root d'un dossier qui appartient à l'uid 4321 : le dossier d'essai, privé, n'est pas accessible à un autre
+compte) ; le test hors root du propriétaire des liens s'appuie sur `/proc/self/root` (Linux) ; `O_NOCTTY` sans test ;
+limites de course du même compte et du groupe inchangées.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC53 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
+tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC53 (marche incomplète, cible hors UTF-8, `..` physique, propriétaire de chaque lien, borne
+des liens, chemin réel du noyau, messages). Usage : TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc53.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC53-L-1 marche incomplète : lecture par le chemin donné', STO,
+   "      if (workspaceMissing(walk)) return { path: null, workspaceMissing: true, walk };\n      // `files/` ou le magasin : vrais dossiers (un lien sans cible y est refusé comme lien) ; marche incomplète : absent.\n      this.requireRoot(false);\n      if (walk && walk.stoppedAt !== null) return { path: null, workspaceMissing: false, walk };\n",
+   "      this.requireRoot(false);\n", [T_MS]),
+  ('MC53-L-1 files/ et magasin créés par le chemin donné', STO,
+   "      this.requireRoot(true, before);", "      this.requireRoot(true);", [T_MS]),
+  ('MC53-L-4 espace absent au dépôt : message du magasin disparu', STO,
+   "      if (workspaceMissing(before)) throw", "      if (false) throw", [T_MS]),
+  ('MC53-L-2 cible hors UTF-8 admise (décodage avec perte)', STO,
+   "      if (!Buffer.from(target, 'utf8').equals(raw)) throw", "      if (false) throw", [T_MS]),
+  ('MC53-L-3 (L-M2) `..` ignoré', STO,
+   "    if (part === '..') {\n      real = dirname(real);\n      continue;\n    }", "    if (part === '..') continue;", [T_MS]),
+  ('MC53-L-3 (L-M3) propriétaire du premier lien seulement', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (links === 0 && l.uid !== uid && l.uid !== 0) throw", [T_MS]),
+  ('MC53-L-3 (L-M5) refus dès 40 liens', STO,
+   "      if (links > MAX_LINKS) throw", "      if (links >= MAX_LINKS) throw", [T_MS]),
+  ('MC53-K-2 realpathSync en version JS (`..` logique)', STO,
+   "realpathSync(path) : realpathSync.native(path);", "realpathSync(path) : realpathSync(path);", [T_MS]),
+  ('MC53-K-2 chemin réel du dépôt non pris de la marche', STO,
+   "      const rootReal = after ? after.real : realPathOf(this.root);", "      const rootReal = realpathSync(this.root);", [T_MS]),
+  ('MC53-K-3 (MH) pathOf contrôlé comme une écriture', STO,
+   "    const found = this.located(r, 'read');", "    const found = this.located(r, 'write');", [T_MS]),
+  ('MC53-K-4 (MG) lectures : erreur Node brute', STO,
+   "      throw fsError(e, purpose === 'read' ? 'Lecture du magasin des contenus' : 'Écriture du fichier');", "      throw e;", [T_MS]),
+  ('MC53-K-6 nettoyage : magasin relu avant la marche', STO,
+   "      const walk = requireTrustedAncestry(this.root);\n      if (workspaceMissing(walk)) return 0;\n      this.requireRoot(false);",
+   "      this.requireRoot(false);\n      const walk = requireTrustedAncestry(this.root);\n      if (workspaceMissing(walk)) return 0;", [T_MS]),
+  ('MC53-L-4 EACCES brut', STO,
+   "  if (code === 'EACCES' || code === 'EPERM') return", "  if (false) return", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T12:35Z — LIV-20261004-1235-K reçu (lu à 12:35Z ; MC54 : relance MC53 intégrée dans `b280110`, revues levées sous réserves ; relance MC54-L-1, K-1 = L-2 (réserves), L-3, L-4, L-5, L-8, facultatif K-2 ; assemblage fusionné)
+
+### 2026-10-04T12:57Z — Compte rendu MC54 (LIV-20261004-1235-K) : MC54-L-1, K-1 = L-2 (réserves), L-3, L-4, L-5, L-8, K-2 ; mutations 11/11 en root, 10/11 hors root
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `b280110` fusionné (simple avance ; contrat de `FilesPort` précisé par la
+coordination, `3bf773b`). Relance MC53 intégrée, revues levées sous réserves. Aucun module n'appelle encore `ctx.files`.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC54-L-1** (réserve) : les gardes de `stage` et `materialize` comparent l'**identité** des dossiers (`dev`, `ino`
+  en `bigint` et nature, par `lstat` sans suivi), jamais des chaînes de chemin : chaîne gardée du dépôt = dossier de
+  l'espace (éventuellement un lien), `files/`, magasin ; de l'écriture = espace, `files/`, puis chaque parent de la cible
+  relevé au moment où il est contrôlé ou créé ; relue juste avant et après le renommage. `realpathSync` n'est plus
+  employé par le magasin. Tests : `realpathSync.native` simulé qui rend les noms du disque (casse changée, forme NFD) →
+  dépôt et écriture dans `files/Réunions/…` admis ; nouveau cas que la comparaison de chaînes ne voyait pas : magasin
+  remplacé par un **autre vrai dossier** au même chemin pendant une copie → refus « Magasin des contenus remplacé pendant
+  le dépôt », rien dans le nouveau dossier. Gardes M4, M5, MC48 (parent remplacé par un lien), MC53-K-2 (`..` physique)
+  toujours vérifiées.
+- **MC54-K-1 = MC54-L-2** (réserve) : test de course root : espace en 1777 sans `files/`, `files/` de l'uid 4321
+  (contenu substitué) basculé par renommages → 2 000 `pathOf` + 2 000 `has` : **0 admis** (refus et absences observés).
+- **MC54-L-3** : la marche prend `uid` en paramètre (compte dont les liens sont admis ; `process.getuid()` par défaut,
+  lu une fois ; dossiers toujours comparés au compte du processus) et est exportée pour l'essai. Test hors root par
+  `uid` explicite (plus de `mockReturnValueOnce`), sauté si `/proc/self` n'est pas un lien de root (espace de noms
+  utilisateur) ; variante root : lien de l'uid 4321 admis par une marche pour 4321, refusé par défaut.
+- **MC54-L-4** : limite écrite (en-tête) étendue : groupe **ou ACL nommée** (Linux : masque dans les bits du groupe ;
+  macOS : invisible dans le mode), écriture détournée **ou lecture substituée** (2 à 4 sur 2 000 mesurés par le relecteur).
+- **MC54-L-5** : `EROFS` → « système de fichiers en lecture seule » ; `EPERM`/`EBUSY` → « opération refusée par le
+  système (fichier ou dossier peut-être ouvert par un autre programme, ou droits insuffisants) », distinct d'`EACCES` ;
+  fichier ordinaire à la place du dossier de l'espace → `VALIDATION` « Le chemin de l’espace mène à un fichier, pas à
+  un dossier » (`pathOf`, `materialize`, `stage` ; `has` faux) ; sous Windows (marche éteinte), « Dossier de l’espace
+  introuvable » par un `lstat` de l'espace [non essayé sous Windows].
+- **MC54-L-8** : commentaires corrigés : dossiers créés « au plus » en 755 (`files/`, parents) et 700 (magasin), l'umask
+  s'applique.
+- **MC54-K-2** (facultatif) : chaîne dont le **deuxième** lien a une cible hors UTF-8 → refus nommant ce lien.
+- MC54-K-4 : commentaire de `located` complété (deux `lstat` sans suivi, aucune lecture de contenu). Informations lues :
+  MC54-K-3, K-5, K-6, K-7, L-6, L-7, L-9, L-10.
+
+**Vérifié** :
+- Root : `sync-magasin-espace` (38 tests : 37 réussis, 1 sauté — le test hors root), `sync-historique-poste` (8),
+  `contrat-c5` : **62 réussis, 1 sauté** (12:42:59Z) ; `typecheck` conforme.
+- Hors root (uid 4321 sans privilège, `setpriv`, espace de montage privé, 12:46Z) : **40 réussis, 6 sautés** (les six
+  tests « (root) »), le test hors root MC53-L-3/MC54-L-3 exécuté et réussi.
+- Mutations (`mut-mc54.py`, worktree jetable, TMPDIR privé) : root sur `de5b40c` (12:43:11Z → 12:44:41Z) **11/11
+  détectées** — un premier passage sur `cba4cba` (12:41:04Z → 12:42:35Z) donnait 10/11 : « liens comparés au compte du
+  processus » survivait en root (test hors root sauté) → test root du paramètre `uid` ajouté (`de5b40c`) ; hors root
+  (`MUT_UID=4321`, 12:44:49Z → 12:45:57Z) **10/11** : « marche arrêtée à `files/` : lecture » **non détectée** hors
+  root, son test de course exige un autre compte (root) ; détectée en root.
+- `check-overlaps --chantier K` (12:46:11Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (12:46:19Z → 12:57:07Z, sur `de5b40c`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2 738 tests réussis, 35 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Limites** : Linux seulement ; macOS simulé (`realpathSync.native` remplacé), jamais exécuté ; Windows : identités par
+`lstat` (numéro de fichier NTFS) non essayées, sur FAT l'identité peut être nulle (la garde ne voit alors que la nature
+lien/dossier) ; courses L-1/L-2 essayées en root seulement ; limites de course du même compte, du groupe et des ACL
+inchangées (écrites).
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC54 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
+tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC54 (gardes par identité des dossiers, marche arrêtée à files/, uid de la marche, messages,
+chaîne hors UTF-8). Usage : TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc54.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC54-L-1 garde du dépôt par chaîne de chemin (chemin réel du noyau contre la marche, état 3cb7bfe)', STO,
+   "      const storeIds = this.identsOf(this.storeChain());",
+   "      const storeIds = this.identsOf(this.storeChain());\n      if (after && fs.realpathSync.native(this.root) !== after.real) throw new PosError('VALIDATION', 'Magasin des contenus remplacé pendant le dépôt : refusé.');", [T_MS]),
+  ('MC54-L-1 identité ignorée (nature seule comparée)', STO,
+   "      return !!now && now.dev === was.dev && now.ino === was.ino && now.dir === was.dir;", "      return !!now && now.dir === was.dir;", [T_MS]),
+  ('MC54-L-1 parents de la cible hors de la chaîne gardée', STO,
+   "        chain.push(cur);\n        ids.push(...this.identsOf([this.files, cur]).slice(1));\n", "", [T_MS]),
+  ('MC54-K-1 = L-2 marche arrêtée à files/ : lecture par le chemin donné', STO,
+   "      if (walk && walk.stoppedAt !== null) return { path: null, workspace: null };\n", "", [T_MS]),
+  ('MC54-L-3 liens comparés au compte du processus, pas au paramètre', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (l.uid !== process.getuid!() && l.uid !== 0) throw", [T_MS]),
+  ('MC54-L-5 fichier à la place de l’espace dit « introuvable »', STO,
+   "  return w?.notDir ? new PosError('VALIDATION', WORKSPACE_NOT_DIR) :", "  return false ? new PosError('VALIDATION', WORKSPACE_NOT_DIR) :", [T_MS]),
+  ('MC54-L-5 EROFS brut', STO,
+   "  if (code === 'EROFS') return", "  if (false) return", [T_MS]),
+  ('MC54-L-5 EPERM confondu avec EACCES', STO,
+   "  if (code === 'EPERM' || code === 'EBUSY') return new PosError('VALIDATION', `${what} : opération refusée par le système (fichier ou dossier peut-être ouvert par un autre programme, ou droits insuffisants).`);",
+   "  if (code === 'EPERM' || code === 'EBUSY') return new PosError('VALIDATION', `${what} : accès refusé par le système (droits d’un dossier du chemin).`);", [T_MS]),
+  ('MC54-K-2 contrôle UTF-8 du premier lien seulement', STO,
+   "      if (!Buffer.from(target, 'utf8').equals(raw)) throw", "      if (links === 1 && !Buffer.from(target, 'utf8').equals(raw)) throw", [T_MS]),
+  ('MC53-L-3 (L-M3) propriétaire du premier lien seulement (rejouée)', STO,
+   "      if (l.uid !== uid && l.uid !== 0) throw", "      if (links === 0 && l.uid !== uid && l.uid !== 0) throw", [T_MS]),
+  ('MC53-L-1 marche incomplète au-dessus de files/ : lecture (rejouée)', STO,
+   "      if (workspaceMissing(walk)) return { path: null, workspace: workspaceError(walk) };\n", "", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T13:31Z — LIV-20261004-1335-K reçu (lu à 13:31Z ; recette Windows du propriétaire sur `54f961c` : RW-K-1 (attente du parcours `sync-move-leave` selon le coffre, et justesse de « aucun nœud à détacher »), RW-K-2 (`EPERM` au nettoyage de `sync-relance-lk3` : ressource non fermée) ; MC54 déjà poussé (`f2b94f2`) ; assemblage fusionné)
+
+### 2026-10-04T13:49Z — Compte rendu recette Windows (LIV-20261004-1335-K) : RW-K-1 (défaut du produit corrigé, attente selon le coffre), RW-K-2 (ressource non fermée trouvée et fermée) ; mutations 3/3
+
+**UC** : synchronisation C7 (e) (sortie de ce poste), tests du point. Assemblage `83e6c36` fusionné (rapport et tri de
+la recette Windows du propriétaire). Rien n'a pu être exécuté sous Windows ici : corrections faites d'après le constat et
+la cause, non-régression prouvée sous Linux ; ce qui reste à vérifier sous Windows est listé plus bas.
+
+**RW-K-1** (`tests/e2e/sync-move-leave.spec.ts:136`) :
+- **Cause établie** : l'inscription du second poste B est faite par le test dans un coffre **en mémoire** ; l'application
+  ouvre ensuite l'espace de B avec **son** coffre. Sous Linux sans trousseau, ce coffre est indisponible (état
+  `unavailable`) ; sous Windows (DPAPI), il est **lisible mais ne contient pas** le nœud (état `not-registered`). La
+  sortie disait alors « aucun nœud à détacher ».
+- **Juste ou non** : **faux**. L'espace a été inscrit au point (`token_account`, écrit par `register`), le nœud de B
+  existe au point et **n'est pas détaché** par cette sortie. C'est un **défaut du produit**, pas seulement une attente
+  de test : il touche tout poste dont le coffre a perdu le nœud (coffre réinitialisé, espace copié dans le même dossier
+  depuis un autre poste, réinstallation).
+- **Correction** (`src/backend/modules/sync/service.ts`, `leave`) : coffre lisible sans nœud **et** espace inscrit →
+  « nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son
+  administrateur peut révoquer le jeton de ce compte ». Le nœud n'est jamais déduit de l'espace (A3L-2) : seul le
+  message en dépend. Espace jamais inscrit : « aucun nœud à détacher » (juste, inchangé).
+- **Tests** : intégration (`sync-move-leave.test.ts`) — espace inscrit rouvert avec un coffre lisible et vide : état
+  `not-registered`, message exact, nœud toujours au point ; espace d'équipe jamais inscrit : « aucun nœud à détacher ».
+  e2e : l'état du nœud est lu par l'application (`sync.status`, son propre coffre) avant la sortie et choisit
+  l'attente (`unavailable` : « illisible ici » ; `not-registered` : « absent du coffre … non détaché ») ; les deux
+  branches refusent « aucun nœud à détacher ». Aucune attente affaiblie.
+
+**RW-K-2** (`tests/integration/sync-relance-lk3.test.ts`, `EPERM` au retrait du dossier d'essai) :
+- **Cause trouvée** : le test « contrat seul de la vague 7 » ouvrait une `PointAuthority` hors serveur (pour lire
+  `pointId`) sans la fermer ; son magasin des contenus, la base SQLite `point/contenus-du-point.sqlite`, restait ouvert
+  jusqu'à la fin du fichier (sous Windows, un fichier ouvert ne peut pas être retiré). Les autorités servies sont
+  fermées par la fermeture de leur serveur (`server.on('close')`).
+- **Correction** : autorité fermée dans un `finally`. **Preuve sous Linux** : contrôle ajouté au nettoyage du fichier
+  (`afterEach`) — aucun descripteur du processus ne doit rester ouvert sous le dossier d'essai (`/proc/self/fd`) ;
+  avant la correction il échoue exactement sur ce test (13:34:47Z), après il passe (13:35:27Z). Relevé ponctuel non
+  versionné sur les **32** fichiers `tests/integration/sync*` et `access*` (même contrôle par un fichier de
+  préparation) : aucun autre descripteur resté ouvert ; le relevé, rejoué sur un worktree de l'état d'avant, voit bien la
+  fuite (`contenus-du-point.sqlite (deleted)`, encore ouverte pendant les tests suivants du fichier).
+
+**Vérifié** :
+- `sync-move-leave` (intégration, 11 tests) et `sync-relance-lk3` (34) : 45 réussis (13:35:27Z) ; e2e
+  `sync-move-leave.spec.ts` réussi sous Linux, branche « coffre indisponible » (13:33:49Z → 13:34:05Z) ; `typecheck`
+  conforme.
+- Mutations (`mut-rw.py`, worktree jetable de `811f775`, TMPDIR privé, 13:38:08Z → 13:38:45Z) : **3/3 détectées**
+  (message « aucun nœud » rétabli ; marque d'inscription ignorée ; autorité non fermée — par le contrôle des
+  descripteurs).
+- `check-overlaps --chantier K` (13:38:49Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (13:38:58Z → 13:49:19Z, sur `811f775`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2 740 tests réussis, 35 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `node scripts/run-e2e.mjs tests/e2e/sync-move-leave.spec.ts`
+(branche « coffre lisible », attendu « absent du coffre … non détaché au point ») ; `npx vitest run
+tests/integration/sync-relance-lk3.test.ts` (plus d'`EPERM` au nettoyage ; le contrôle des descripteurs ne s'exécute que
+sous Linux). Les autres écarts de la recette (`point-package`, `save-dialog-export-target`, `extensions-*`) ne sont pas
+attribués à K.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `tests/integration/sync-move-leave.test.ts`,
+`tests/e2e/sync-move-leave.spec.ts`, `tests/integration/sync-relance-lk3.test.ts`, cette fiche.
+
+Script des mutations — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations de la recette Windows (RW-K-1 : message de sortie selon le coffre et l'inscription ; RW-K-2 : autorité
+fermée). Usage : TMPDIR=<dossier privé> python3 mut-rw.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+T_L3 = 'tests/integration/sync-relance-lk3.test.ts'
+MUTS = [
+  ('RW-K-1 nœud absent du coffre d’un espace inscrit dit « aucun nœud »', SVC,
+   "    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;", "    const registeredHere = false;", [T_ML]),
+  ('RW-K-1 inscription supposée sans marque (tout « non-registered » dit non détaché)', SVC,
+   "    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;", "    const registeredHere = node.state === 'not-registered';", [T_ML]),
+  ('RW-K-2 autorité ouverte hors serveur non fermée', T_L3,
+   "      again.close();\n", "", [T_L3]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T14:23Z — LIV-20261004-1425-K reçu (lu à 14:23Z ; MC55 : MC54 intégré dans `8008ee9`, revue levée, plus aucune réserve sur `ctx.files` ; relance MC55-K-1, K-2 (mineurs), K-5 (limite) ; RW-K-1, RW-K-2 déjà poussés (`c4ce86b`) ; assemblage fusionné)
+
+### 2026-10-04T14:39Z — Compte rendu MC55 (LIV-20261004-1425-K) : MC55-K-1, K-2, K-4, K-5, test K-3 ; mutations 5/7 (deux équivalentes hors course)
+
+**UC** : UC-42 (`UC42.fichiers-c5`). Assemblage `8008ee9` fusionné. MC54 intégré, revue levée : plus aucune réserve ne
+conditionne le premier module qui appellera `ctx.files`. RW-K-1 et RW-K-2 (recette Windows) déjà poussés (`c4ce86b`,
+compte rendu ci-dessus), non repris ici.
+
+**Fait** (`src/backend/content-store/store.ts`, choix R-42 de la coordination appliqués tels qu'écrits) :
+- **MC55-K-1** : l'identité (`dev`, `ino`, nature) est relevée par le **même** `lstat` (`bigint`) que le contrôle :
+  dans la marche, pour chaque élément du chemin donné (espace, `files/`, magasin : `stage` et `materialize` reprennent
+  ces identités) ; dans `materialize`, un seul `lstat` par parent sert à refuser un lien ou un fichier, au contrôle des
+  dossiers sûrs (`requireTrustedDir` sur ce `lstat`) et au relevé. Sous Windows (marche éteinte), relevé par `lstat`
+  comme avant. **Pas de test** : la différence n'apparaît qu'au cours d'une course entre deux `lstat` internes, sans
+  crochet possible ; les deux mutations « relevé distinct » sont **équivalentes hors course** et survivent (voir plus
+  bas). Le résidu mesuré par le relecteur (0 à 3 sur 2 000) relève de la limite écrite (Node n'a pas `renameat`).
+- **MC55-K-2** : messages exacts : « Dossier de destination remplacé **ou déplacé** » (avant et après renommage) ;
+  « fichier retiré » / « contenu retiré » **seulement** si notre fichier a été retiré, sinon « fichier laissé dans le
+  dossier déplacé » / « contenu laissé dans le magasin déplacé ». Test : `files/sous` puis le magasin remplacés par un
+  **vrai** dossier juste après le renommage (crochet) : message exact, notre fichier intact dans le dossier déplacé,
+  nouveau dossier vide.
+- **MC55-K-4** : marche éteinte, fichier ordinaire à la place de l'espace : « Le chemin de l’espace mène à un fichier ».
+- **MC55-K-3** (facultatif) : test de la marche éteinte (`process.getuid` retiré par `Object.defineProperty` le temps
+  de l'essai) : espace absent (`pathOf`, `materialize` : « Dossier de l’espace introuvable »), fichier à sa place,
+  dépôt, écriture et lecture ordinaires. MM4 (`dev` ignoré) : non testée (un seul système de fichiers dans l'essai).
+- **MC55-K-5** : limites écrites (en-tête) : réemploi d'un numéro d'inode par un parent vide retiré puis recréé (même
+  compte, groupe, ACL) ; faux refus théorique quand un numéro change entre deux `lstat` (FAT sous Linux, overlayfs
+  `xino=off`, CIFS `noserverino`), sans écriture à tort.
+- Informations lues : MC55-K-6.
+
+**Vérifié** :
+- Root : `sync-magasin-espace` (40 tests : 39 réussis, 1 sauté), `sync-historique-poste` (8), `contrat-c5` : **64
+  réussis, 1 sauté** (14:26:06Z) ; `typecheck` conforme. Hors root (uid 4321, `setpriv`, 14:26:33Z) : **42 réussis,
+  6 sautés** (les tests « (root) »).
+- Mutations (`mut-mc55.py`, worktree jetable de `4db80da`, TMPDIR privé) : root (14:26:47Z → 14:27:47Z) et hors root
+  (`MUT_UID=4321`, 14:27:48Z → 14:28:30Z) : **5/7 détectées** dans les deux modes ; non détectées : les deux mutations
+  « identité relevée par un `lstat` distinct » (parent de `materialize` ; identités du dépôt hors de la marche),
+  équivalentes hors course comme dit ci-dessus.
+- `check-overlaps --chantier K` (14:28:45Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (14:28:54Z → 14:39:35Z, sur `4db80da`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2 742 tests réussis, 36 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Limites** : Linux seulement ; MC55-K-1 sans test (course) ; limites du même compte, du groupe et des ACL inchangées.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC55 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
+tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC55 (identité relevée par le lstat du contrôle, messages exacts, marche éteinte). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc55.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+MUTS = [
+  ('MC55-K-1 identité d’un parent relevée par un lstat distinct (équivalent hors course)', STO,
+   "        ids.push(identOfStat(st));", "        ids.push(identOf(cur)!);", [T_MS]),
+  ('MC55-K-2 « par un lien » et « retiré » rétablis (écriture)', STO,
+   "        throw new PosError('VALIDATION', removed ? 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier retiré, refusé.' : 'Dossier de destination remplacé ou déplacé pendant l’écriture : fichier laissé dans le dossier déplacé, refusé.');",
+   "        throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien pendant l’écriture : fichier retiré, refusé.');", [T_MS]),
+  ('MC55-K-2 « contenu retiré » toujours dit (dépôt)', STO,
+   "        throw new PosError('VALIDATION', removed ? 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.' :",
+   "        throw new PosError('VALIDATION', true ? 'Magasin des contenus remplacé pendant le dépôt : contenu retiré, refusé.' :", [T_MS]),
+  ('MC55-K-2 avant renommage : « par un lien »', STO,
+   "      if (!sameIdents(chain, ids)) throw new PosError('VALIDATION', 'Dossier de destination remplacé ou déplacé : refusé.');",
+   "      if (!sameIdents(chain, ids)) throw new PosError('VALIDATION', 'Dossier de destination remplacé par un lien : refusé.');", [T_MS]),
+  ('MC55-K-4 marche éteinte : fichier à la place de l’espace non dit', STO,
+   "        if (!ws.isDirectory() && !ws.isSymbolicLink()) return", "        if (false) return", [T_MS]),
+  ('MC55-K-3 (MM7) marche éteinte : branche de l’espace retirée', STO,
+   "      if (!walk) {\n        const ws = lstatOrNull(dirname(this.files));", "      if (false) {\n        const ws = lstatOrNull(dirname(this.files));", [T_MS]),
+  ('MC55-K-1 identités du dépôt relevées hors de la marche (équivalent hors course)', STO,
+   "      const storeIds = after ? this.walkIdents(after, 3) : this.identsOf(this.storeChain());", "      const storeIds = this.identsOf(this.storeChain());", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T15:29Z — LIV-20261004-1530-K reçu (lu à 15:29Z ; MC56 : RW-K-1, RW-K-2 et MC55 intégrés dans `c1390ca`, revue levée ; relance MC56-K-1 (message de sortie après changement d'adresse), facultatif K-3 ; assemblage fusionné)
+
+### 2026-10-04T15:45Z — Compte rendu MC56 (LIV-20261004-1530-K) : MC56-K-1, facultatifs K-3, K-4, K-5 ; mutations 4/5
+
+**UC** : synchronisation C7 (e) (sortie de ce poste) et UC-42 (`UC42.fichiers-c5`). Assemblage `c1390ca` fusionné.
+RW-K-1, RW-K-2 et MC55 intégrés, revue levée sans réserve.
+
+**Fait** :
+- **MC56-K-1** (`src/backend/modules/sync/service.ts`, `leave`) : nœud encore dans le coffre mais lié à une **autre
+  adresse** de point (adresse changée vers un autre point par `sync.configure`, `readBoundSecret` → `other-address`) :
+  « nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut
+  révoquer le jeton de ce compte » (proposition du relecteur retenue, R-42 : message seulement, `sync.configure`
+  inchangé). Test (`sync-move-leave.test.ts`) : poste inscrit au premier point, adresse changée vers un autre point,
+  sortie : message exact, ni « absent du coffre » ni « aucun nœud à détacher », nœud toujours au premier point et jamais
+  au second.
+- **MC56-K-3** (facultatif, `sync-relance-lk3.test.ts`) : le contrôle des descripteurs compare au dossier d'essai
+  **résolu** (`realpathSync`), relevé avant le retrait ; un essai sans dossier propre n'est pas relevé.
+- **MC56-K-4** (facultatif, `src/backend/content-store/store.ts`) : marche éteinte (Windows) : `stage`, `pathOf`,
+  `materialize` disent « Dossier de l’espace introuvable » ou « Le chemin de l’espace mène à un fichier », nature lue en
+  **suivant** le lien (`statSync`) : fichier, lien vers un fichier ; espace atteint par un lien vers un dossier : admis
+  (test, `process.getuid` retiré le temps de l'essai).
+- **MC56-K-5** (facultatif, `tests/e2e/sync-move-leave.spec.ts`) : oracle indépendant : la disponibilité du
+  chiffrement d'Electron (`safeStorage.isEncryptionAvailable()`, et sous Linux le stockage choisi, `basic_text` ou
+  inconnu = indisponible) est lue dans le processus principal ; l'état rapporté par le produit doit y répondre
+  (`unavailable` ou `not-registered`).
+- MC56-K-2 (espace inscrit avant `token_account`) : non traité (rare, non essayé ; « aucun nœud à détacher » y reste
+  possible) — information. MC56-K-6 : limite écrite (déjà au compte rendu MC55).
+
+**Vérifié** :
+- `sync-magasin-espace`, `sync-move-leave`, `sync-relance-lk3`, `sync-historique-poste`, `contrat-c5` : **110 réussis, 1
+  sauté** (15:31:36Z) ; après l'ajout du lien vers un dossier (`f403a42`), `sync-magasin-espace` seul : 39 réussis, 1
+  sauté (15:32:57Z) ; `typecheck`, `lint:boundaries` conformes. e2e `sync-move-leave.spec.ts` (construction rejouée)
+  réussi sous Linux, branche « coffre indisponible » confirmée par l'oracle (15:32:06Z → 15:32:29Z).
+- Mutations (`mut-mc56.py`, worktree jetable de `f403a42`, TMPDIR privé, 15:33:16Z → 15:34:16Z) : **4/5 détectées** ;
+  non détectée : « dossier d'essai non résolu », **équivalente** ici (le `TMPDIR` de l'essai ne passe par aucun lien).
+- `check-overlaps --chantier K` (15:34:20Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (15:34:29Z → 15:45:01Z, sur `f403a42`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2 743 tests réussis, 36 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `sync-move-leave` (e2e et intégration) et `sync-relance-lk3`,
+comme au compte rendu de la recette Windows ; la marche éteinte n'y est essayée que par simulation.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `src/backend/content-store/store.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-relance-lk3.test.ts`,
+`tests/integration/sync-magasin-espace.test.ts`, `tests/e2e/sync-move-leave.spec.ts`, cette fiche.
+
+Script des mutations MC56 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC56 (nœud lié à une autre adresse, marche éteinte, dossier d'essai résolu). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc56.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+T_L3 = 'tests/integration/sync-relance-lk3.test.ts'
+MUTS = [
+  ('MC56-K-1 nœud lié à une autre adresse dit « absent du coffre »', SVC,
+   "    const otherAddress = typeof storedNode === 'string' &&", "    const otherAddress = false &&", [T_ML]),
+  ('MC56-K-4 marche éteinte : dépôt sans contrôle de l’espace', STO,
+   "      const off = before ? null : workspaceOffError(dirname(this.files));\n      if (off) throw off;", "", [T_MS]),
+  ('MC56-K-4 nature de l’espace lue sans suivre le lien', STO,
+   "    return statSync(workspace).isDirectory() ? null :", "    return lstatSync(workspace).isDirectory() ? null :", [T_MS]),
+  ('MC56-K-4 marche éteinte : lectures sans contrôle de l’espace', STO,
+   "      const off = walk ? null : workspaceOffError(dirname(this.files));\n      if (off) return { path: null, workspace: off, walk };", "", [T_MS]),
+  ('MC56-K-3 dossier d’essai non résolu (équivalent sans TMPDIR lien)', T_L3,
+   "  const resolved = existsSync(env.root) ? realpathSync(env.root) : null;", "  const resolved = existsSync(env.root) ? env.root : null;", [T_L3]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T16:15Z — LIV-20261004-1615-K reçu (lu à 16:15Z ; MC57 : MC56 intégré dans `a020ce1`, revue levée, aucune relance obligatoire ; facultatifs MC57-K-2, K-3 traités, K-1 laissé (information) ; assemblage fusionné)
+
+### 2026-10-04T16:27Z — Compte rendu MC57 (LIV-20261004-1615-K) : facultatifs MC57-K-2, K-3 ; mutations 2/2
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `a020ce1` fusionné. MC56 intégré, revue
+levée, aucune relance obligatoire.
+
+**Fait** (informations facultatives de la revue) :
+- **MC57-K-2** (`src/backend/modules/sync/service.ts`, `leave`) : secret du nœud **malformé** (valeur qui n'a pas la
+  forme d'un secret lié à une adresse) : « nœud de ce poste illisible ici : non détaché au point s’il était inscrit »,
+  jamais « lié à une autre adresse ». Test (`sync-move-leave.test.ts`) : coffre dont le secret du nœud devient malformé
+  à la réouverture : message exact, nœud toujours au point.
+- **MC57-K-3** (`src/backend/content-store/store.ts`, marche éteinte) : boucle de liens à la place de l'espace :
+  `VALIDATION` « Chemin de l’espace : boucle de liens, refusé. » (`pathOf`, `stage`), jamais `INTERNAL (ELOOP)` ;
+  test dans l'essai de la marche éteinte (`process.getuid` retiré). La marche éteinte reste exercée **seulement** par
+  cet essai simulé sous Linux (Windows non essayé).
+- **MC57-K-1** (nœud absent du coffre et adresse changée vers un autre point : « non détaché au point » ne dit pas
+  lequel) : **laissé** (information) ; le message de RW-K-1, déjà vérifié par la coordination et par l'e2e, n'est pas
+  réécrit.
+
+**Vérifié** :
+- `sync-magasin-espace`, `sync-move-leave`, `sync-relance-lk3` : **86 réussis, 1 sauté** (16:15:42Z) ; `typecheck`,
+  `lint:boundaries` conformes.
+- Mutations (`mut-mc57.py`, worktree jetable de `e5b0688`, TMPDIR privé, 16:16:18Z → 16:16:36Z) : **2/2 détectées**.
+- `check-overlaps --chantier K` (16:16:36Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (16:16:45Z → 16:27:10Z, sur `e5b0688`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2744 tests réussis, 36 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `sync-move-leave` et `sync-relance-lk3`.
+
+**Fichiers** : `src/backend/modules/sync/service.ts`, `src/backend/content-store/store.ts`,
+`tests/integration/sync-move-leave.test.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC57 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC57 (secret du nœud malformé, boucle de liens sans marche). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc57.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC57-K-2 secret malformé dit « lié à une autre adresse »', SVC,
+   "    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);", "    const malformed = false;", [T_ML]),
+  ('MC57-K-3 boucle de liens (marche éteinte) : erreur brute', STO,
+   "    if (code === 'ELOOP') return", "    if (false) return", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T17:38Z — LIV-20261004-1745-K reçu (lu à 17:38Z ; MC58 : MC57 intégré dans `1dead8e`, revue levée, aucune relance obligatoire ; facultatifs MC58-K-1, K-2 traités ; assemblage fusionné)
+
+### 2026-10-04T17:51Z — Compte rendu MC58 (LIV-20261004-1745-K) : facultatifs MC58-K-1, K-2 ; mutations 4/4
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `1dead8e` fusionné. MC57 intégré, revue
+levée, aucune relance obligatoire.
+
+**Fait** (informations facultatives de la revue) :
+- **MC58-K-1** (`tests/integration/sync-move-leave.test.ts`) : l'essai du secret du nœud malformé passe par **sept**
+  formes : valeur non JSON ; version `v` 2 ; `v` absent ; `secret` absent ; `origin` absent ; `origin` d'un autre type ;
+  `null`. Chacune : sortie « illisible », jamais « lié à une autre adresse », nœud toujours au point. Le retrait du
+  contrôle de `v`, d'`origin` ou de `secret` dans `isBindingShape` fait désormais échouer l'essai.
+- **MC58-K-2** (`src/backend/content-store/store.ts`, `cleanTemporaries`) : marche éteinte : boucle de liens à la
+  place de l'espace → `VALIDATION` « Chemin de l’espace : boucle de liens, refusé. », jamais `INTERNAL (ELOOP)` ;
+  espace absent ou fichier à sa place → 0 (rien à nettoyer). Test dans l'essai de la marche éteinte.
+
+**Vérifié** :
+- `sync-magasin-espace`, `sync-move-leave` : **58 réussis, 1 sauté** (17:39:32Z) ; `typecheck` conforme.
+- Mutations (`mut-mc58.py`, worktree jetable de `1c6d0fe`, TMPDIR privé, 17:39:58Z → 17:40:38Z) : **4/4 détectées**.
+- `check-overlaps --chantier K` (17:40:38Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (17:40:46Z → 17:51:21Z, sur `1c6d0fe`, `TMPDIR` laissé à `scripts/run-e2e.mjs`) : réussi — vitest
+  253 fichiers réussis, 1 sauté ; 2750 tests réussis, 36 sautés ; Playwright 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (propriétaire) : `sync-move-leave`, `sync-relance-lk3`, boucle de liens réelle à la
+place de l'espace.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-move-leave.test.ts`, cette fiche.
+
+Script des mutations MC58 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites MC58 (formes du secret lié, nettoyage en marche éteinte). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc58.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC58-K-1 contrôle de la version `v` retiré', SVC,
+   "    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';", "    return !!b && typeof b.secret === 'string' && typeof b.origin === 'string';", [T_ML]),
+  ('MC58-K-1 contrôle d’`origin` retiré', SVC,
+   "    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';", "    return !!b && b.v === 1 && typeof b.secret === 'string';", [T_ML]),
+  ('MC58-K-1 contrôle de `secret` retiré', SVC,
+   "    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';", "    return !!b && b.v === 1 && typeof b.origin === 'string';", [T_ML]),
+  ('MC58-K-2 nettoyage en marche éteinte sans contrôle de l’espace', STO,
+   "      const off = walk ? null : workspaceOffError(dirname(this.files));\n      if (off) {\n        if (off.code === 'NOT_FOUND' || off.message === WORKSPACE_NOT_DIR) return 0;\n        throw off;\n      }\n", "", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-04T19:11Z — LIV-20261004-1910-K reçu (lu à 19:11Z ; MC60 : MC58 intégré dans `f8bdd1e`, revue levée, aucune relance ; informations MC60-K-1, K-2 laissées en l'état (facultatives, choix R-42 de la coordination) ; restent à vérifier sous Windows par le propriétaire : `sync-move-leave`, `sync-relance-lk3`, boucle de liens réelle ; assemblage fusionné)
+
+### 2026-10-04T23:52Z — LIV-20261004-2355-K reçu (lu à 23:52Z ; nouvelle mission : étude ADR-K9, réplication partielle par projet et réunions partagées (R-48), documentation seule, aucun code avant l'accord du propriétaire ; assemblage fusionné)
+
+### 2026-10-04T23:58Z — ADR-K11 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, LIV-20261004-2355-K ; **non appliquée**, en attente de l'accord du propriétaire)
+
+**Statut** : étude seule (aucun code, aucune migration). La coordination la fait relire par un relecteur indépendant, puis la
+présente au propriétaire ; rien n'est construit avant son accord. Légende : **[V]** vérifié dans le code ou la
+documentation à `62d43be` ; **[H]** hypothèse ; **[P]** proposition de K ; **R-42** choix technique réversible noté ;
+**Q-n** question métier qui revient au propriétaire (non tranchée ici).
+
+**Numérotation (R-42)** : la livraison demande « ADR-K9 » ; ce numéro est déjà pris dans cette fiche (ADR-K9, conflits C4,
+appliquée ; ADR-K10, changement de point et sortie). L'étude est donc nommée **ADR-K11** ; à corriger dans la livraison et
+le registre si la coordination l'accepte.
+
+#### 0. Décision du propriétaire et faits vérifiés
+
+- **R-48 confirmée** (`docs/coordination/reponses/REP-20261004-2330-R-48.md`, registre § R-48) : (1) une réunion d'un
+  projet est vue par les comptes qui **lisent le projet** et par les **membres de l'équipe invités**, même sans accès au
+  projet ; (2) **option (b)** : un poste ne reçoit que les projets que ses comptes peuvent lire ; une réunion n'est copiée
+  que chez ses lecteurs et invités.
+- [V] **Le point ne filtre rien aujourd'hui** :
+  - le tirage `pull(after)` rend toutes les opérations appliquées, sans compte
+    (`src/backend/sync-server/authority.ts`, `pull`, requête `SELECT … FROM sync_authority_log WHERE status = 'applied'
+    AND seq > ?`) ;
+  - l'état initial `snapshot()` est l'archive de sauvegarde **entière** de l'espace du point (`backup.create`).
+- [V] Le point **sait déjà** quels objets chaque opération a touchés. La colonne `entities` de `sync_authority_log` est
+  remplie au rejeu à partir des événements de sa transaction (`journalInReplay`, revue MC10-K-1). La table `events` porte
+  un `project_id` (`core/migrations.ts`, index `events_project`). Le projet de chaque opération est donc calculable au
+  point.
+- [V] Contrôle « lit le projet » : `AccessService.accountReadsProject` (`access/service.ts:337`), déjà employé par le
+  point pour les contenus (C5, `authority.ts`, route `content`). Portées des droits : `workspace | project | type |
+  object` (`core/access/decision.ts`).
+- [V] **Réunions** :
+  - module `meetings`, responsable le chantier C, **clos** (registre, ligne C ; UC29–UC34) ;
+  - une réunion est une ligne `items` du noyau (`meetings/service.ts:412`), complétée par ses tables propres :
+    `meeting_details` (avec `project_id`), `meeting_agenda`, `meeting_participants` (`name TEXT NOT NULL`, **aucun
+    compte**), `meeting_attachments` (fichiers sous `files/meetings/<id>/`), `meeting_proposals`,
+    `meeting_minutes_drafts`, `meeting_minutes` (immuables par déclencheurs) ; une seule migration, `meetings.0001_init` ;
+  - le module **ne déclare pas de réplication** : ses méthodes sont « non déclarées », jamais captées
+    (`dispatcher.ts`, `types.ts`). Les réunions écrites après l'état initial ne vont donc vers aucun autre poste (limite
+    K10 de la recette, `RECETTE_WINDOWS_AGENT.md`) ;
+  - mais une réunion déjà présente dans l'archive d'état initial est copiée chez **tous** les postes qui rejoignent :
+    la sauvegarde contient toutes les tables.
+- [V] **Écart de documentation** : `CONTRACTS.md` §9.1 (1) (limite MC32-M-7) décrit l'objet réunion comme « copié comme
+  tout objet de projet sur tous les postes ». C'est vrai par l'état initial seulement ; c'est faux pour les écritures
+  suivantes. À corriger avec cette étude (coordination, responsable de `CONTRACTS.md`).
+- [V] Réplication déclarée aujourd'hui :
+  - **noyau** : `workspace_meta`, `method_versions`, `projects`, `ref_counters`, `items`, `links`, `proposals`,
+    `project_migrations`, `project_phases`, `milestone_decisions`, `project_baselines` ;
+  - **accès** : `access_settings`, `access_accounts`, `access_roles`, `access_assignments` ;
+  - **enregistrements** (M) : `recording_shares`, `recording_share_authorizations`, `recording_share_grants`, plus le
+    contenu partagé par le canal des contenus (R-46) ;
+  - tous les autres modules ne sont pas déclarés.
+- [V] La concordance (`sync/concordance.ts`) prend l'empreinte de **toutes** les lignes des tables répliquées, sans
+  notion de projet.
+
+#### (a) Modèle de réplication partielle
+
+**Où filtrer** : **au point** (**[P]**, R-42).
+- Un filtre au poste (tout recevoir, puis écarter) est exclu par R-48 : la donnée arriverait sur le disque du poste.
+- Le point détient l'espace entier (il rejoue toutes les opérations sous leur auteur) et décide déjà pour le compte du
+  jeton (contenus C5). Il reste la seule copie complète, avec ses sauvegardes : c'est la limite R-46 F, déjà dite.
+
+**Portée de réplication** : chaque ligne répliquée et chaque opération appliquée reçoit une portée, calculée au point.
+- **Espace** : lignes sans projet (`workspace_meta`, `method_versions`, `access_*`, compteurs de références sans
+  projet…). Elles vont à tous les postes.
+- **Projet P** : lignes rattachées à un projet (`projects` lui-même, `items`, `links`, `proposals`, phases, jalons,
+  référentiels, partages R-46…). Elles vont aux postes dont le compte lit P.
+- **Réunion R du projet P** : la ligne `items` de la réunion et ses tables `meeting_*`. Elles vont aux lecteurs de P
+  **et** aux invités de R.
+- **[P]** Déclaration au contrat (`ModuleReplication`, `types.ts`, responsable COORD) : pour chaque table répliquée,
+  la façon de trouver sa portée. Par exemple : colonne `project_id` ; ou parent `items` par une colonne `item_id` ou
+  `meeting_id` ; ou `workspace`. Une table sans déclaration de portée est refusée au démarrage (comme une table non
+  déclarée aujourd'hui).
+
+**Opérations** (journal du point) :
+- [P] Au rejeu, le point note la portée de l'opération. Elle se déduit des projets des événements de sa transaction (et
+  des réunions touchées). Nouvelle colonne `scopes` de `sync_authority_log`, migration `sync.0007` : une liste, car une
+  opération peut toucher plusieurs projets.
+- Tirage **par compte du jeton** : une opération est remise si sa portée est « espace », ou si le compte lit l'un de ses
+  projets, ou s'il est invité de l'une de ses réunions. Le numéro d'ordre reste global : le poste avance son numéro sur
+  les trous. Pour cela, le point rend `last` et le numéro de la dernière opération examinée.
+- **Opération sur plusieurs projets** (déplacement d'un objet de A vers B, lien entre deux projets) : remise aux lecteurs
+  de chacun. Un poste qui ne lit que A doit voir l'objet **sortir** de A, sans recevoir l'état de B. **[P]** Le point
+  remet alors une **opération de retrait synthétique** (« l'objet X sort de votre portée ») à la place de l'opération
+  d'origine, que ce poste ne pourrait pas rejouer : B lui manque. À l'inverse, un objet qui **entre** dans la portée
+  arrive par un état partiel (voir plus bas).
+
+**État initial (rejoindre)** : [P] le point construit une archive **réduite au compte** : copie de travail de l'espace,
+retrait des projets non lus et des réunions non visibles, puis archive. C'est le même procédé que le retrait des données
+propres au poste (`restoreWithoutStationData`, `station.ts`), appliqué côté point.
+
+**Perte d'accès** (rôle retiré, affectation retirée, compte désactivé, invitation retirée) — **[P]**, sur le modèle de
+R-46 C :
+- L'opération de droits (`access.*`, ou participant retiré) est de portée « espace » : tous les postes la reçoivent.
+- Chaque poste recalcule alors la portée de son compte et **retire** les projets et réunions sortis de sa portée :
+  - les lignes répliquées et leur historique (`events` de ces projets) ;
+  - les contenus reçus (C5, et les copies reçues R-46, déjà retirées par le chemin de sortie) ;
+  - les conflits ouverts sur ces objets.
+- Les opérations non envoyées sur ces projets sont **gardées et présentées** au journal, avec un nouveau motif « hors
+  de votre portée (accès retiré) ». Elles ne sont jamais envoyées : le point les refuserait.
+- Le point, lui, cesse aussitôt de remettre ces portées à ce compte.
+- **Limite** : un poste hors ligne garde ses copies jusqu'à sa prochaine synchronisation ; rien ne peut les retirer à
+  distance (**Q-5**).
+
+**Gain d'accès** : [P] le poste demande au point un **état partiel du projet** (nouvelle route, par exemple `GET
+/v1/snapshot?project=P`, décidée pour le compte du jeton). Il contient les lignes du projet au numéro n ; le poste
+l'applique, puis reprend le tirage après n pour ce projet.
+
+**Concordance et inscription** (LK3-3, LK3-4) : [P] empreintes **par portée**. Le poste et le point comparent l'espace
+et chaque projet lu, jamais un projet hors portée. Un poste d'origine dont le compte ne lit pas tout l'espace retire, à
+son inscription, les projets hors de sa portée (après avoir dit ce qui est retiré).
+
+**Protocole** : [P] `project-os-sync/2`. Le sens du tirage, l'état initial et le retrait synthétique changent : un
+poste ou un point de version 1 est refusé avec un message exact (§9.2 : même version supposée des deux côtés).
+
+#### (b) Réunions synchronisées vers lecteurs et invités
+
+- [P] Le module `meetings` déclare sa réplication :
+  - **tables répliquées** : `meeting_details`, `meeting_agenda`, `meeting_participants`, `meeting_proposals`,
+    `meeting_minutes` (immuables : le rejeu ne fait qu'insérer, à vérifier avec les déclencheurs) ;
+  - `meeting_minutes_drafts` : brouillon personnel ou partagé, **Q-7** ;
+  - **pièces jointes** : par les fichiers gérés C5 (`managedFiles`, contenu par empreinte au magasin du point), jamais
+    par `files/meetings/` copié en clair.
+- **Ce que voit un invité sans accès au projet** (proposition de la coordination [H], reprise par K **[P]**) : la
+  réunion seule :
+  - objet, date, type, participants, ordre du jour, notes, pièces jointes, compte rendu publié ;
+  - un point d'ordre du jour relié à un objet du projet (`meeting_agenda.item_id`) montre son titre **noté dans le
+    point d'ordre du jour**, jamais l'objet lui-même (« objet du projet, non accessible ») ;
+  - les propositions et décisions de la réunion (`meeting_proposals` → `proposals`, objets du projet) sont à trancher
+    (**Q-3**).
+- **Droits de l'invité** [P] :
+  - une permission **dérivée** de lecture, de portée `object` (la réunion), donnée par l'invitation : ni rôle ni
+    affectation enregistrés ;
+  - le moteur de décision (`decide`) la reçoit par un **port** que le module des réunions fournit (« comptes invités de
+    cet objet »). Le contrat est à ajouter dans `types.ts` (COORD) ; `access` ne lit jamais les tables `meeting_*`
+    lui-même ;
+  - lecture seule, ou contribution (notes, ordre du jour, compte rendu) : **Q-2**.
+- **Enregistrements et transcriptions** : inchangés (R-46, lecteurs du projet) tant que le propriétaire n'a pas dit que
+  les invités les reçoivent aussi (**Q-1**). Le titre et la date de la réunion, aujourd'hui « aux seuls lecteurs du
+  projet » (R-46 D), sont étendus aux invités (registre, suite de R-48).
+
+#### (c) Participant relié à un compte de l'équipe
+
+- [P] Migration `meetings.0002` : `meeting_participants.account_id TEXT NULL`. Le nom libre reste possible (personne
+  extérieure, sans accès) et reste écrit à côté. En espace individuel, la colonne reste vide.
+- Écran du participant : choisir un **membre de l'équipe** ou écrire un **nom libre**. Le nom affiché d'un membre est
+  celui de son compte (renommage suivi). Un compte désactivé garde la ligne mais n'a plus aucun accès.
+- **Invité = participant relié à un compte** (pas de liste d'invités distincte, [P]). Retirer le participant, ou délier
+  le compte, retire l'invitation : c'est une perte d'accès, voir (a).
+
+#### (d) Effets sur ce qui existe
+
+| Partie | Effet | Responsable [V registre] |
+|---|---|---|
+| Journal d'opérations (`sync_ops`, `journal.ts`) | Motif nouveau « hors de votre portée (accès retiré) » ; trous de numéro admis au tirage ; retrait synthétique reçu | K |
+| Conflits (C4, ADR-K9) | Conflit ouvert sur un objet sorti de la portée : retiré avec l'objet, sans arbitrage local ; au point, inchangé | K |
+| Fichiers par empreinte (C5) | Rattachés à un projet par la ligne qui les désigne ; contenu d'un projet hors portée jamais demandé, retiré du magasin local à la perte d'accès (plus rien ne le désigne) | K (magasin), modules déclarants |
+| Partage des enregistrements (R-46) | Règles inchangées (lecteurs du projet) ; titre et date étendus aux invités ; retrait déjà prévu (R-46 C), réemployé à la perte d'accès | M (module), K (flux) |
+| Droits (UC-36) | Permission dérivée « invité » (portée `object`) ; écran « Membres et rôles » : invitations listées ; catalogue des capacités : méthodes de lecture des réunions pour l'invité | K |
+| Point (O) | Le point reste complet ; tirage et état initial décidés par compte ; dossier et sauvegardes du point inchangés (limite R-46 F) ; `hosting.*` sans changement [H] | K (autorité), O (hébergement) |
+| Migration des espaces d'équipe existants | Mise à niveau du poste : calcul de sa portée, **retrait** des projets et réunions hors portée (dit avant, présenté après) ; point : colonne `scopes` remplie depuis `entities` et `events` ; opérations anciennes sans portée sûre jamais remises à un poste qui rejoint (il part de l'état initial réduit) | K, COORD (noyau) |
+| Contrat (`types.ts`, `CONTRACTS.md` §9) | Déclaration de portée par table ; port « invités d'un objet » ; protocole 2 ; écart §9.1 (1) corrigé | COORD |
+| Sauvegarde d'un poste | Ne contient que sa portée ; restaurée ailleurs, c'est un espace partiel (à dire dans l'écran de sauvegarde en équipe) | module `backup` (A, registre `UC03.sauvegarde`) |
+| Fuites résiduelles | Lignes de portée « espace » visibles de tous : noms des comptes et des rôles, identifiants de projets cités par une affectation de portée projet (UUID v7 datés, MC34-M-1), compteurs de références | **Q-6** |
+
+#### (e) Découpage en lots
+
+| Lot | Contenu | Fichiers (responsable) | Migrations | Tests | Risques |
+|---|---|---|---|---|---|
+| L0 Contrat | Déclaration de portée par table ; port « invités d'un objet » ; protocole 2 ; motif « hors portée » ; §9 réécrit | `src/backend/modules/types.ts`, `docs/CONTRACTS.md` (COORD) ; `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`, `journal.ts` (K) | aucune | contrat : déclaration complète de chaque table répliquée, refus d'une table sans portée | contrat touché par plusieurs chantiers : un seul responsable à la fois |
+| L1 Point | Portée de chaque opération ; tirage par compte ; retrait synthétique ; état initial réduit ; état partiel d'un projet | `src/backend/sync-server/**`, `src/backend/modules/sync/**` (K) | `sync.0007` (`scopes`) | deux comptes aux projets disjoints : rien de B chez A, au tirage comme à l'état initial ; opération sur deux projets ; numéros sautés | coût du calcul de portée par opération ; ordre entre une opération de droits et une opération de projet |
+| L2 Poste | Calcul de la portée locale ; retrait à la perte d'accès ; arrivée d'un projet ; concordance par portée ; journal « hors portée » | `src/backend/modules/sync/**`, `src/renderer/features/sync/**` (K) | `sync.0008` (projets présents et numéro d'arrivée) | perte d'accès : retrait complet (lignes, historique, contenus, conflits), opérations gardées ; gain d'accès ; poste hors ligne | retrait incomplet (une table oubliée) : test par empreinte de toutes les tables d'un projet retiré |
+| L3 Droits | Permission dérivée d'invité ; décision et filtres ; écran des invitations | `src/core/access/**`, `src/backend/modules/access/**`, `src/renderer/features/access/**` (K) | aucune | table de décision : invité lit la réunion, jamais le projet ; invitation retirée | élargissement involontaire d'une permission `object` |
+| L4 Réunions | Réplication déclarée ; participant relié à un compte ; vue de l'invité ; pièces jointes par C5 | `src/backend/modules/meetings/**`, `src/renderer/features/meetings/**` (**module du chantier C, clos : reprise à attribuer**, voir plus bas) | `meetings.0002` (`account_id`) | réunion créée sur A vue par un lecteur et un invité, jamais par un tiers ; compte rendu publié reçu ; pièce jointe | immuabilité du compte rendu au rejeu ; données existantes copiées par l'ancien état initial |
+| L5 Mise à niveau et preuve | Migration des espaces d'équipe existants ; parcours e2e à deux postes ; vérification à deux instances | K ; Q (`UC42.verif-deux-instances`, registre) | aucune nouvelle | e2e : deux postes, deux comptes, une réunion avec invité ; mise à niveau d'un espace 0.8 | données déjà copiées partout : le retrait doit être dit et vérifié |
+
+**Qui reprend le module des réunions** (C clos) — [P] **M**. M détient les enregistrements, qui sont liés aux réunions
+(`recording_share_grants.meeting_id`, R-46) et connaît le module. K garde la réplication, le point et les droits.
+Alternative : la coordination, qui entretient le module depuis la clôture de C. À décider par la coordination
+(attribution au registre, contrôle des chevauchements).
+
+#### (f) Chiffrage (ordre de grandeur [H])
+
+- Référence mesurée dans cette fiche :
+  - le partage R-46 / K-14 (contrat, point, poste, exécuteur) a pris une dizaine de moments C (MC28 à MC37) ;
+  - le magasin C5 seul, une douzaine (MC47 à MC58).
+- Estimation par lot, revues comprises :
+
+| Lot | Moments C |
+|---|---|
+| L0 | 1–2 |
+| L1 | 3–5 |
+| L2 | 4–6 |
+| L3 | 2–3 |
+| L4 | 3–5 |
+| L5 | 2–3 |
+| **Total** | **≈ 15 à 24** |
+
+- Ordre de grandeur : **deux à trois fois** le partage R-46. L1, L2 et L4 peuvent avancer en partie en parallèle une fois
+  L0 figé ; le chemin critique est L0 → L1 → L2 → L5.
+- Le délai sur la finalisation, déjà relevé par le propriétaire, est réel.
+
+#### (g) Questions au propriétaire (non tranchées)
+
+- **Q-1** Les invités reçoivent-ils aussi les **enregistrements et transcriptions** de la réunion ? Aujourd'hui : non,
+  lecteurs du projet seulement (R-46).
+- **Q-2** Un invité **lit-il seulement** la réunion, ou peut-il y **contribuer** (notes, ordre du jour, participants,
+  compte rendu) ?
+- **Q-3** L'invité voit-il les **propositions et décisions** prises pendant la réunion (objets du projet), et les titres
+  des objets du projet cités à l'ordre du jour ?
+- **Q-4** **Plusieurs comptes sur un même poste** (choix du compte non authentifié, limite écrite) : la portée du poste
+  est-elle celle du **titulaire du jeton** ([P] : oui, seul compte authentifié), ou l'union des comptes employés sur le
+  poste ?
+- **Q-5** **Perte d'accès** : retrait **définitif** des copies du poste à sa prochaine synchronisation, travail non
+  envoyé gardé au journal, sans envoi possible. Acceptez-vous qu'un poste **hors ligne** garde ses copies jusqu'à sa
+  reconnexion ?
+- **Q-6** **Métadonnées visibles de toute l'équipe** : noms des comptes et des rôles, identifiants des projets (dont la
+  date de création se lit dans l'identifiant), compteurs de références. Acceptez-vous ce résidu, ou faut-il des
+  identifiants opaques (changement plus lourd, non chiffré ici) ?
+- **Q-7** Le **brouillon de compte rendu** est-il personnel (reste sur le poste) ou partagé entre lecteurs et invités ?
+- **Q-8** Une **personne extérieure** à l'équipe reste un nom libre, sans accès : confirmez-vous ?
+- **Q-9** **Priorité** : faut-il construire R-48 avant la finalisation et la refonte d'ergonomie (R-50), ou après ?
+- **Coordination, pas propriétaire** : reprise du module des réunions (M proposé) ; numérotation ADR-K11 ; écart
+  `CONTRACTS.md` §9.1 (1).
+
+#### Choix réversibles notés (R-42)
+
+1. Filtre **au point**, pour le compte du **jeton**.
+2. Portée de chaque opération tirée des événements de sa transaction (colonne `scopes`).
+3. Retrait synthétique pour une opération qui fait sortir un objet de la portée.
+4. État partiel d'un projet à son arrivée.
+5. Concordance par portée.
+6. Protocole `project-os-sync/2`.
+7. Permission dérivée d'invité, de portée `object`, fournie par un port du module des réunions.
+8. Invité = participant relié à un compte.
+9. Pièces jointes des réunions par C5.
+10. Nom « ADR-K11 ».
+
+**Vérifié pour cette étude** : lecture du code et des documents cités, à `62d43be` (assemblage `5b3ee88` fusionné). Aucun
+essai exécuté : il n'y a ni code ni migration.
+
+**Fichiers** : cette fiche seulement.
+
+### 2026-10-05T01:02Z — LIV-20261005-0120-K reçu (lu à 01:02Z ; MC63 : étude ADR-K11 non recevable, non intégrée ; bloquants MC63-K-1, K-4 ; réserves K-2, K-3, K-5 à K-10 ; mineurs K-11 à K-14 ; étude à reprendre, documentation seule ; assemblage fusionné)
+
+### 2026-10-05T01:06Z — ADR-K11, version 2 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception reprise après la revue MC63, LIV-20261005-0120-K ; **non appliquée**, en attente de l'accord du propriétaire)
+
+**Statut** : étude seule, sans code ni migration. Elle **remplace la version 1** (entrée « 2026-10-04T23:58Z » de ce
+journal, `f2b515e`), jugée non recevable (revue `2026-10-05-moment-C-MC63-K-etude-R48.md`). La version 1 n'est pas
+réécrite : elle reste au journal, pour la trace.
+
+**Légende** :
+- **[V]** vérifié dans le code ou la documentation à `bd4ce87` (assemblage `d62bc16` fusionné ; même code que `f485ab8`
+  pour `src/`) ;
+- **[H]** hypothèse ;
+- **[P]** proposition de K ;
+- **R-42** choix technique réversible noté ;
+- **Q-n** question métier au propriétaire, non tranchée ;
+- **C-n** point qui revient à la coordination.
+
+**Ce que la revue juge solide est gardé** : la structure (a) à (g), le filtre au point, la portée de chaque opération
+calculée au rejeu, l'état initial réduit, Q-1 à Q-9 (Q-3 est fusionnée dans Q-14, MC63-K-4), et la reprise du module
+des réunions par M.
+
+**Correspondance avec la revue** :
+
+| Constat MC63 | Où il est traité |
+|---|---|
+| K-1 (bloquant) | §A |
+| K-2 | §C |
+| K-3 | §D |
+| K-4 (bloquant) | §E |
+| K-5, K-6 | §B |
+| K-7 | §F |
+| K-8 | §E.4 |
+| K-9 | §(f) |
+| K-10 | §G |
+| K-11 | §H |
+| K-12 | §0 et lots |
+| K-13 | §I |
+| K-14 | renvoi dans « ADR proposées » ; contrôle des chevauchements consigné en fin d'entrée |
+| K-15 | §A.5 |
+
+#### 0. Constat (corrigé, MC63-K-12)
+
+- Le §0 de la version 1 est repris tel quel, sauf trois corrections.
+- **Compteurs de références** : `ref_counters.project_id TEXT NOT NULL` (`core/migrations.ts:74-79`). Les compteurs sont
+  donc de portée **projet**, jamais « espace ».
+- **Réunions** : les méthodes `meetings.*` ne sont pas captées (module non déclaré). En revanche, les méthodes du noyau
+  `items.create`, `items.update` et `items.delete` appliquées à l'objet d'une réunion déjà au point le sont : rien
+  n'exclut le type réunion dans `core/items.ts`. Aujourd'hui, une réunion est donc **en partie** synchronisée : sa ligne
+  `items` l'est, ses tables `meeting_*` non. L'écart de `CONTRACTS.md` §9.1 (1) n'est donc que partiel.
+- **Écran de réunion** : `src/renderer/features/meetings/MeetingView.tsx` appartient à la **COORD** (registre,
+  `UC30.ecran-reunion`), pas au chantier C.
+- [V] Faits nouveaux, relevés par la revue et revérifiés ici :
+  - le poste applique ce qu'il reçoit en **rejouant la méthode**, en mode « le point fait foi »
+    (`sync/service.ts:1375`, `source: 'received'`). Le gestionnaire lit donc tout son contexte ;
+  - `access.assign` refuse un projet absent (`access/service.ts:1017`), comme la validation des rôles (`:831`) ;
+  - une **affectation** n'a que la portée espace ou projet (`api/access.ts:36`). Seule une **permission d'un rôle** peut
+    avoir la portée `type` ou `object` ;
+  - la règle (c) du masque des dépendances montre une extrémité dont le compte ne lit pas le projet (`:487-523`) ;
+  - un lien `depends_on` vise un objet d'un autre projet par une clé étrangère (`core/migrations.ts:105`, `foreign_keys
+    = ON`), et `foreign_key_check` refuse un état initial incohérent (`station.ts:125-129`) ;
+  - le compte rendu contient titres et faits des décisions et actions acceptées (`core/meetings/minutes.ts:80-97`) ;
+  - `meetings.get` rend objets produits et propositions (`meetings/service.ts:368-369`) ;
+  - le retrait d'historique n'est admis que dans la copie d'état initial et l'espace rejoint, « et nulle part
+    ailleurs » (`types.ts:248`).
+
+#### A. Comment un poste partiel applique ce qu'il reçoit (MC63-K-1)
+
+**Garantie offerte** [P] :
+- **aucune donnée nouvelle n'est remise** à un poste hors de la portée de son compte ;
+- le retrait de ce qui a déjà été remis est **coopératif** : un poste modifié, hors ligne ou restauré d'une sauvegarde
+  ancienne garde ce qu'il avait (§B, Q-16).
+
+**Portée d'un poste** : celle du compte titulaire du jeton (Q-4). Elle comprend :
+- l'**espace** : lignes sans projet (`workspace_meta`, `method_versions`, `access_*`) ;
+- les **projets entiers** : ceux que le compte lit (`projects.get` ; cas plus fins au §C) ;
+- les **copies reçues** : réunions où il est invité (§E), et, selon Q-10, objets isolés lisibles.
+
+**A.1 Deux modes de remise** [P, R-42] :
+
+| Mode | Pour | Ce que remet le point | Comment le poste l'applique |
+|---|---|---|---|
+| **Projet entier** | lecteurs du projet ; portée espace | les **opérations**, comme aujourd'hui | **rejeu de la méthode** (inchangé) : le poste a tout le contexte du projet |
+| **Copie reçue** | invités d'une réunion ; objets isolés si Q-10 (ii) | un **document d'état** de la réunion (ou de l'objet), construit par le point après chaque opération qui la touche, filtré selon les réponses à Q-14 | **remplacement entier** de la copie, gardée en **lecture seule** dans des tables de K propres au poste (comme les copies reçues de R-46 A), **jamais** dans `meeting_*`, `items` ou `projects` ; ni rejeu, ni clé étrangère vers le projet |
+
+**A.2 Remise d'une opération en mode projet entier** : une opération est remise à un poste seulement si **toutes** ses
+portées sont dans sa portée (espace ou projets entiers).
+- **Portée d'une opération** : projets des événements de sa transaction, **plus** projets des lignes qu'elle désigne,
+  dont les deux extrémités d'un lien (§D).
+- Une opération qui touche aussi un projet hors portée n'est **pas** remise. Ce qui en est visible arrive par le §D
+  (extrémités) ou par un nouvel état initial réduit (§B).
+
+**A.3 Opérations de portée espace** (droits `access.*`) : elles sont remises à tous et rejouées partout, ce qui garde
+`access_*` identique sur tous les postes (concordance de la portée espace).
+- [P] **Rejeu reçu toléré** : en rejeu reçu (`replaySource === 'received'`), les gestionnaires d'accès (K) ne contrôlent
+  plus l'existence locale d'un projet ou d'un objet cité. Le point l'a déjà fait, avec le même code.
+- Les contrôles restent entiers à l'origine et au point. C'est la règle déjà employée ailleurs (« le point fait foi »,
+  MC34-M-3).
+- L'opération qui **donne** l'accès à un projet absent s'applique donc. Le poste découvre ensuite sa nouvelle portée et
+  la prend par le §B.
+- Test : opération de droits sur un projet absent ; `access.assign` qui donne l'accès, puis arrivée du projet.
+
+**A.4 Réunions en mode copie reçue** :
+- [V] Les méthodes des réunions lisent le projet et sa méthode (`meetings/service.ts:395-411`), et en écrivent des
+  objets : `acceptProposal` crée une décision et un lien `decided_in` (`:817-824`).
+- Elles ne sont **jamais** rejouées chez un invité. Le **module des réunions** fournit au point un **port**
+  « document d'invité » (contrat COORD), que le point appelle après chaque opération qui touche la réunion.
+- Chez un lecteur du projet (mode projet entier), elles sont rejouées comme toute méthode, après la **vérification
+  méthode par méthode** que chacune donne le même résultat au rejeu (24 méthodes, lot L4).
+
+**A.5 Opération sans événement** (MC63-K-15) [P] : portée « origine seule ». Le point l'applique et la garde ; il ne la
+remet à aucun autre poste. C'est la portée par défaut prudente, à tester.
+
+#### B. Changement de portée : nouvel état initial réduit (MC63-K-5, K-6)
+
+[P, R-42] — la proposition de la revue, retenue :
+- **tout** changement de la portée « projets entiers » (gain ou perte) passe par un **nouvel état initial réduit** ;
+- il n'y a **ni retrait en place, ni curseur par projet**.
+
+1. **Signal** : le point garde, pour chaque nœud, l'empreinte de la portée qu'il lui a servie. Le tirage rend
+   `scopeChanged` dès qu'elle diffère de la portée calculée pour le compte du jeton. C'est le point qui en décide.
+2. **Réalignement de portée** : le poste demande un état initial réduit au numéro n, cohérent puisque le point travaille
+   en exclusion. Il le prépare dans un **dossier temporaire**, par le chemin de `sync.join` et
+   `restoreWithoutStationData` (`sync/index.ts:335`), puis y reporte :
+   - ses **données propres** (tables et dossiers déclarés par les modules), pour les projets encore en portée ; pour les
+     projets sortis, voir Q-16 ;
+   - ses **opérations non envoyées** : celles en portée repartent normalement ; celles hors portée sont gardées au
+     journal avec un motif nouveau, « hors de votre portée (accès retiré) », et ne sont **jamais** envoyées ;
+   - son **journal**.
+
+   Le dossier est échangé à la réouverture (renommage), et **l'ancienne copie est supprimée entière**. Aucun historique
+   n'est retiré d'un espace ouvert : le contrat de `types.ts:248` est tenu.
+3. **Curseur** : un seul, global, repris à n. Les opérations à plusieurs portées entre l'ancien curseur et n sont
+   comprises dans l'état réduit. L'ordre « opération de droits, puis état du projet » est garanti, puisque n est
+   postérieur à l'opération qui a changé la portée.
+4. **Copies reçues** (invitations) : leur changement **ne demande pas** de réalignement. Une invitation donnée amène un
+   document d'état ; une invitation retirée amène un retrait de la copie, dans les tables de K propres au poste, comme
+   le retrait R-46 C.
+5. **Limites dites** :
+   - les écritures locales en portée disparaissent un temps de l'écran, entre l'échange et leur retour du point ;
+   - le réalignement retélécharge toute la portée (fréquence faible, coût réseau à dire) ;
+   - les sauvegardes et exports déjà faits par le poste gardent les données (Q-16) ;
+   - un poste hors ligne garde sa copie jusqu'à sa reconnexion (Q-5).
+
+#### C. Droits plus fins que le projet (MC63-K-2)
+
+[V] UC-36 accorde des lectures par type, par objet et sous condition. `readsWithin` (`access/service.ts:548-557`) fait
+figurer dans la liste un projet dont le compte ne lit qu'un type ou un objet. Trois options, **à trancher par le
+propriétaire (Q-10)** :
+
+| Option | Effet | Coût |
+|---|---|---|
+| (i) projet entier dès qu'une lecture le touche | rien ne régresse dans UC-36 ; le compte reçoit **tout** le projet, contre l'esprit de R-48 | faible |
+| (ii) objets lisibles seulement, en **copies reçues** (mode A.1) | le plus fidèle aux droits ; lecture seule de ces objets sur le poste | **élevé** (+3 à 5 moments C, §f) |
+| (iii) projet entier seulement avec `projects.get` ; rien sinon | simple ; **régression** : les lectures par type ou objet ne servent plus d'un poste à l'autre | faible |
+
+- **Règles sous condition** (« @moi ») dans un projet lu : les objets cachés par la règle restent copiés et sont
+  masqués à l'écran (résidu, **Q-11**).
+- **Règle (c) du masque des dépendances** (MC24-K-1) : l'extrémité d'un projet hors portée n'est pas sur le poste. Elle
+  ne peut être montrée qu'en copie reçue d'extrémité (§D) ; sinon, la règle (c) ne montre plus rien en équipe
+  (**Q-12**).
+
+#### D. Objets entre projets (MC63-K-3)
+
+[V] Le seul cas réel est le lien `depends_on`, avec une clé étrangère active vers l'objet de l'autre projet. Il n'existe
+aucune méthode de déplacement d'un objet entre projets : le « déplacement » de la version 1 est retiré. Il touche
+l'historique des dépendances entrantes (`history.ts:43-48`) et le graphe du portefeuille. Deux techniques, selon **Q-13**
+(ce qu'un lecteur de A voit d'un objet de B) :
+- **(T1) rien** : un lien vers un objet hors portée n'est pas remis. Le lecteur de A ne voit pas la dépendance, et
+  l'état initial réduit retire ces liens, ce qui garde la cohérence des clés étrangères. Pas de migration du noyau.
+- **(T2) une extrémité de remplacement** : copie reçue minimale de l'objet de B (identité, et selon Q-13 : existence
+  seule, ou titre et état). Elle suppose de retirer la clé étrangère `links.to_id → items`, ou de la faire pointer vers
+  une table d'extrémités : **migration du noyau (COORD)**, lot L5.
+
+Dans les deux cas, l'historique « dépendances entrantes » et le portefeuille n'affichent que ce que le poste détient ;
+la règle (c) suit Q-12.
+
+#### E. Invités (MC63-K-4, K-8)
+
+**E.1 Ce que reçoit un invité** : une **copie reçue** de la réunion (A.1). Aucune ligne `projects`, `items` du projet ou
+`proposals` n'est posée sur son poste : il n'y a donc pas de clé étrangère à satisfaire. Le document est construit **au
+point** par le port du module des réunions, filtré selon Q-14 :
+- objet, date, type, participants ;
+- ordre du jour : titre de chaque point, noté dans le point lui-même ; l'objet du projet relié (`item_id`) n'est jamais
+  remis ;
+- notes ;
+- pièces jointes ;
+- compte rendu **publié**. [V] Il contient déjà titres et faits des décisions et actions acceptées
+  (`minutes.ts:80-97`) : le remettre, c'est remettre ce contenu du projet. **Q-14 fusionne donc Q-3 et le compte
+  rendu** ;
+- propositions et objets produits (rendus aujourd'hui par `meetings.get`) : seulement selon Q-14 ;
+- nom du projet : selon **Q-15**.
+
+**E.2 Écrans** : `meetings.list`, `meetings.get` et `meetings.preparation` montrent, chez l'invité, la copie reçue en
+lecture seule. C'est un chemin de lecture du module, fourni par le responsable des réunions (M proposé) ; l'écran
+`MeetingView.tsx` revient à la COORD. Si Q-2 permet à l'invité de **contribuer**, ses écritures sont envoyées au point,
+qui les rejoue sous son compte avec sa permission d'invité. Elles reviennent par un nouveau document d'état : **en ligne
+seulement**, sans application locale (**Q-19**).
+
+**E.3 Pièces jointes et contenus** [P] :
+- la route des contenus (`authority.ts:655`) sert aujourd'hui les seuls lecteurs du projet. Elle sert aussi l'invité
+  d'une réunion qui désigne le contenu, par le port « invités d'un objet » (K) ;
+- il faut une **colonne ou une règle de projet** pour `meeting_attachments` (migration du module des réunions) ;
+- les réunions seraient le **premier** module à déclarer des `managedFiles`, ce qui dépend du **reste ouvert de C5**
+  (registre `UC42.fichiers-c5` : présence au point avant l'envoi et le rejeu, K ; variantes `fileRef` des méthodes des
+  modules, non attribuées).
+
+**E.4 Qui invite** (MC63-K-8) — **à trancher par le propriétaire (Q-18)**. [V] Ajouter un participant est une capacité
+d'écriture de la réunion (`catalog.ts:235`). Une permission de rôle de portée `object` existe déjà ; une affectation
+n'a que la portée espace ou projet. Trois techniques :
+
+| Technique | Fonctionnement | Effet |
+|---|---|---|
+| (I1) participant relié = invité | toute personne qui écrit la réunion donne l'accès | simple ; donner un accès devient une écriture ordinaire |
+| (I2) capacité « Inviter à une réunion » (nouvelle règle UC-36, accordée par défaut aux administrateurs du projet) | le participant relié porte une marque « invité », posée seulement avec cette capacité ; permission dérivée de lecture, de portée `object` | droit d'inviter distinct, décidé par UC-36, tracé dans l'historique de la réunion |
+| (I3) permission de rôle de portée `object` existante | un rôle par réunion invitée, affecté au compte | aucune notion nouvelle ; lourd à l'écran (un rôle par réunion), et l'invitation n'apparaît pas dans la réunion |
+
+Préférence technique de K : **(I2)** (R-42). La décision métier (qui invite, et si participer donne l'accès) reste au
+propriétaire.
+
+#### F. Point hébergé sur un poste membre (MC63-K-7)
+
+[V] « Point de synchronisation lancé sur ce poste » (`hosting/service.ts:2-3`, O). Ce poste détient **tout** l'espace
+dans le dossier du point. L'application ne l'ouvre pas comme espace, mais les fichiers sont sur le disque de son
+utilisateur. Pour lui, R-48 (b) ne tient pas.
+- [P] Le dire à l'écran d'hébergement (O).
+- **Q-17** : qui peut héberger le point — un compte qui lit tout l'espace, ou une machine ou un compte du système
+  dédiés ?
+
+#### G. Résilience (MC63-K-10)
+
+Après R-48, **le point est la seule copie complète** de l'espace, souvent sur un poste (§F). Un projet qu'aucun poste ne
+lit n'existe qu'au point. Sa sauvegarde (UC-03, O) devient essentielle. C'est une limite de **durabilité**, distincte de
+R-46 F (confidentialité), que la version 1 citait à tort.
+- [P] Sauvegarde du point planifiée et dite à l'écran d'hébergement (O).
+- **Q-20** : le propriétaire en est informé et l'accepte.
+
+#### H. Espaces d'équipe existants (MC63-K-11)
+
+Choix réversible de la coordination, repris (R-42) : aucun espace réel n'est en équipe (R-46 E). Le protocole 2
+**refuse** les espaces d'équipe antérieurs et fait **rejoindre** de nouveau (`sync.join`). Il n'y a pas de mise à
+niveau sur place.
+- Les réunions créées localement et jamais envoyées (journal : « module sans synchronisation déclarée »), et leurs
+  risques de collision de références, sont ainsi hors sujet.
+- Le message dit que l'ancien espace peut être gardé, ouvert en mode individuel.
+
+#### I. Identifiants opaques (MC63-K-13)
+
+`CONTRACTS.md:440-441` promet des identifiants du partage rendus opaques en cas de réplication partielle.
+- [P] Avec R-48, les lignes de partage (`recording_shares`…) sont de portée **projet** : elles vont aux seuls lecteurs,
+  à qui R-46 D donne déjà titre et date. **La mesure devient sans objet pour le partage**. C'est à écrire au contrat
+  (COORD).
+- Le résidu reste dans les lignes de portée **espace** qui citent un projet : affectations et permissions de portée
+  projet, type ou objet, avec leur identifiant UUID v7 daté (MC34-M-1). **Q-6** demeure, précisée.
+
+#### (e) Lots (refaits)
+
+| Lot | Contenu | Fichiers (responsable au registre) | Migrations | Tests | Risques |
+|---|---|---|---|---|---|
+| L0 Contrat | Portée par table (dont lien à deux extrémités) ; port « document d'invité » ; port « invités d'un objet » ; règle du rejeu reçu toléré ; protocole 2 ; motif « hors portée » ; §9 réécrit (écart §9.1 (1), §I) | `src/backend/modules/types.ts`, `docs/CONTRACTS.md` (COORD) ; `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`, `journal.ts` (K) | — | contrat : chaque table répliquée a une portée ; refus d'une table sans portée | contrat partagé : un seul responsable à la fois |
+| L1 Point | Portée par opération (événements et lignes désignées) ; tirage par compte ; signal `scopeChanged` ; état initial réduit, clés étrangères cohérentes ; documents d'état ; route des contenus étendue | `src/backend/sync-server/**`, `src/backend/modules/sync/**` (K) | `sync.0007` (portées par opération ; portée servie par nœud) | rien hors portée au tirage ni à l'état initial ; lien entre deux projets ; opération sans événement ; signal après `access.assign` | coût du calcul par opération ; cohérence des clés étrangères de l'état réduit |
+| L2 Poste | Réalignement de portée (dossier temporaire, report des données propres et des opérations, échange) ; copies reçues (tables, retrait) ; journal « hors portée » ; concordance par portée ; refus des espaces du protocole 1 | `src/backend/modules/sync/**`, `src/renderer/features/sync/**` (K) | `sync.0008` (copies reçues) | perte puis gain d'accès ; opérations gardées ; ancienne copie supprimée ; invitation retirée | réalignement interrompu (reprise à la réouverture) ; disparition momentanée des écritures locales |
+| L3 Droits | Rejeu reçu toléré ; capacité d'invitation (selon Q-18) ; décision de la route des contenus ; option de Q-10 | `src/core/access/**`, `src/backend/modules/access/**`, `src/renderer/features/access/**` (K) | — (permissions dans `access_roles`) | table de décision de l'invité ; rejeu de droits sur projet absent ; option de Q-10 | élargissement involontaire d'une permission `object` |
+| L4 Réunions | Réplication déclarée (mode projet entier) ; vérification du rejeu méthode par méthode (24) ; port « document d'invité » ; participant relié à un compte ; lecture de la copie reçue ; pièces jointes par C5 | `src/backend/modules/meetings/**`, `src/core/meetings/**` (module du chantier C, clos : **M proposé**, C-1) ; `src/renderer/features/meetings/MeetingView.tsx` (**COORD**) | `meetings.0002` (`account_id`, marque d'invitation, colonne projet des pièces jointes) | réunion vue par lecteur et invité, jamais par un tiers ; `acceptProposal` vu de l'invité (document seul) ; compte rendu selon Q-14 ; pièce jointe servie à l'invité | **dépend du reste de C5** ; premier module à déclarer des `managedFiles` ; immuabilité du compte rendu au rejeu |
+| L5 Noyau | Extrémités entre projets selon Q-13 (T1 ou T2) ; dépendances entrantes ; portefeuille ; portée des compteurs | `src/backend/modules/core/**`, `src/core/domain/**` (COORD ; fichiers transférés à R : CH-40) | `core.00xx` si T2 (clé étrangère de `links.to_id`) | état réduit sans lien orphelin ; extrémité de remplacement | migration du noyau sur un contrat très employé |
+| L6 Hébergement et audit | Avertissement de l'hébergement (§F) ; sauvegarde du point (§G) ; contrôle d'intégrité du journal après réalignement | O (`src/backend/modules/hosting/**`) ; `src/backend/modules/backup/audit.ts` (A) | — | message d'hébergement ; intégrité après réalignement | — |
+| L7 Preuve | e2e : deux postes, deux comptes, un invité ; vérification à deux instances ; documentation | K ; Q (`UC42.verif-deux-instances`) | — | parcours complets | — |
+| Préalable C5 | Reste ouvert de `UC42.fichiers-c5` | K, et part non attribuée (C-2) | — | présence au point avant l'envoi et le rejeu | bloque la partie « pièces jointes » de L4 |
+
+#### (f) Chiffrage (refait, MC63-K-9 ; ordre de grandeur [H])
+
+- Références mesurées dans cette fiche : le partage R-46 / K-14 a pris une dizaine de moments C (MC28 à MC37) ; le
+  magasin C5 seul, une douzaine (MC47 à MC58).
+- Estimation par lot, revues comprises :
+
+| Lot | Moments C |
+|---|---|
+| L0 | 2–3 |
+| L1 | 5–8 |
+| L2 | 5–8 |
+| L3 | 2–4 |
+| L4 | 6–10 |
+| L5 (T1 : 1–2 ; T2 : 3–4) | 1–4 |
+| L6 | 1–2 |
+| L7 | 2–3 |
+| Préalable C5 | 2–4 |
+| **Total** | **≈ 26 à 46** |
+| Supplément si Q-10 retient (ii) | +3 à 5 |
+
+- **Fourchette d'incertitude large** : la borne haute tient compte des relances de revue observées (C5 : douze moments
+  pour un seul fichier). La médiane plausible est d'environ **35 moments C**, soit **trois à quatre fois** le partage
+  R-46.
+- Chemin critique : L0 → L1 → L2 → L7, avec L4 après le préalable C5. L3, L5 et L6 peuvent avancer en parallèle une
+  fois L0 figé.
+- Ce chiffrage dépend des réponses Q-10, Q-13, Q-14 et Q-18.
+
+#### (g) Questions au propriétaire (non tranchées)
+
+**Gardées de la version 1** :
+- **Q-1** Les invités reçoivent-ils aussi les **enregistrements et transcriptions** ? Aujourd'hui : non, lecteurs du
+  projet seulement (R-46).
+- **Q-2** Un invité **lit-il seulement**, ou peut-il **contribuer** (notes, ordre du jour, participants, compte rendu) ?
+- **Q-3** Fusionnée dans Q-14 (MC63-K-4).
+- **Q-4** **Plusieurs comptes sur un même poste** : la portée est-elle celle du **titulaire du jeton** ([P] : oui, seul
+  compte authentifié), ou l'union des comptes employés sur le poste ?
+- **Q-5** **Perte d'accès** : acceptez-vous qu'un poste **hors ligne** garde ses copies jusqu'à sa reconnexion ?
+- **Q-6** **Métadonnées visibles de toute l'équipe** : noms des comptes et des rôles ; identifiants des projets cités
+  par une affectation ou une permission (dont la date de création se lit dans l'identifiant). Acceptez-vous ce résidu,
+  ou faut-il des identifiants opaques (non chiffré) ?
+- **Q-7** Le **brouillon de compte rendu** est-il personnel (reste sur le poste) ou partagé entre lecteurs et invités ?
+- **Q-8** Une **personne extérieure** à l'équipe reste un nom libre, sans accès : confirmez-vous ?
+- **Q-9** **Priorité** : construire R-48 avant la finalisation et la refonte d'ergonomie (R-50), ou après ?
+
+**Nouvelles** (MC63-K-2 à K-10) :
+- **Q-10** (K-2) Un compte qui ne lit qu'**un type ou quelques objets** d'un projet reçoit-il le projet **entier**
+  (i), ces **objets seulement**, en lecture seule (ii, plus coûteux), ou **rien** (iii, régression des droits par type
+  ou objet en équipe) ?
+- **Q-11** (K-2) Dans un projet lu, les objets **cachés par une règle** (« @moi ») restent-ils copiés sur le poste,
+  masqués à l'écran seulement ?
+- **Q-12** (K-2) **Dépendances** d'un projet non lu (« Lire les dépendances ») : que montrer — rien, ou l'extrémité
+  seule (voir Q-13) ?
+- **Q-13** (K-3) Que voit un lecteur de A d'un **objet de B dont A dépend** : rien ; son existence seule ; ou son titre
+  et son état ?
+- **Q-14** (K-4) **Ce que voit un invité** (hypothèse de la coordination, « à confirmer ») : objet, date, participants,
+  ordre du jour (titres), notes, pièces jointes, **compte rendu publié** (qui contient les décisions et actions
+  acceptées du projet) ; voit-il aussi les **propositions** et les **objets produits** par la réunion ?
+- **Q-15** (K-4) L'invité voit-il le **nom du projet** ?
+- **Q-16** (K-5) Les **sauvegardes et exports** déjà faits sur un poste ne peuvent pas être retirés : l'acceptez-vous ?
+  Les **données propres** du poste (enregistrements personnels) liées à un projet dont l'accès est perdu sont-elles
+  gardées ou retirées ?
+- **Q-17** (K-7) Qui peut **héberger le point**, qui détient tout l'espace : un compte qui lit tout l'espace, ou une
+  machine ou un compte du système dédiés ?
+- **Q-18** (K-8) **Qui peut inviter** à une réunion ? Ajouter un membre comme participant lui donne-t-il l'accès
+  automatiquement ?
+- **Q-19** (E.2) Si l'invité peut contribuer (Q-2), acceptez-vous que ses contributions demandent d'être **en ligne** ?
+- **Q-20** (K-10) Le point devient la **seule copie complète** : sa sauvegarde devient essentielle. Est-ce accepté ?
+
+**À la coordination** :
+- **C-1** reprise du module des réunions (M proposé ; la coordination en alternative) ;
+- **C-2** attribution de la part non attribuée du reste de C5 ;
+- **C-3** numérotation ADR-K11 ;
+- **C-4** corrections de `CONTRACTS.md` §9.1 (1) et l. 440-441 ;
+- **C-5** choix de MC63-K-11, repris au §H.
+
+#### Choix réversibles notés (R-42)
+
+**Gardés de la version 1** :
+1. filtre au point, pour le compte du jeton ;
+2. portée de chaque opération calculée au rejeu ;
+3. état initial réduit ;
+4. protocole 2 ;
+5. nom ADR-K11.
+
+**Nouveaux** :
+6. deux modes de remise (projet entier par rejeu, copie reçue par document d'état) ;
+7. rejeu reçu toléré pour les droits ;
+8. tout changement de portée des projets passe par un nouvel état initial réduit (curseur global unique) ;
+9. portée par défaut « origine seule » ;
+10. préférence (I2) pour l'invitation ;
+11. refus des espaces d'équipe antérieurs.
+
+**Retirés** de la version 1 :
+- le retrait synthétique ;
+- le retrait en place avec suppression d'`events` ;
+- l'état partiel d'un projet avec curseur par projet ;
+- « invité = participant » tranché.
+
+**Vérifié pour cette étude** : lecture du code et des documents cités, à `bd4ce87`. Aucun essai exécuté (documentation
+seule, aucun code).
+
+**Fichiers** : cette fiche seulement (entrée ajoutée au journal, et renvoi dans « ADR proposées »).
+
+**Contrôle des chevauchements** (MC63-K-14) : `node scripts/controle/check-overlaps.mjs --chantier K` (01:06:04Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-05T02:13Z — LIV-20261005-0215-K reçu (lu à 02:13Z ; MC64 : ADR-K11 version 2 recevable sous réserves, intégrée comme proposition dans `7bd9b46` ; à corriger avant présentation : MC64-K-2 à K-5, K-7 ; à écrire : K-1, K-6, K-8, K-9 ; texte consolidé (version 3), documentation seule ; assemblage fusionné)
+
+### 2026-10-05T02:16Z — ADR-K11, version 3 (consolidée) — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, LIV-20261005-0215-K ; **non appliquée**, en attente de l'accord du propriétaire)
+
+**Statut** :
+- étude seule : ni code, ni migration ;
+- **texte autonome**, de §0 à (g) : il se lit sans les versions précédentes (MC64-K-5). Les versions 1 (« 2026-10-04T23:58Z ») et 2
+  (« 2026-10-05T01:06Z ») restent au journal pour la trace, et **ce texte les remplace entièrement** ;
+- une relecture indépendante des lignes corrigées suivra, puis la coordination présentera l'étude au propriétaire.
+
+**Légende** :
+- **[V]** vérifié dans le code ou la documentation à `b80e92e` (assemblage `7bd9b46` fusionné) ;
+- **[H]** hypothèse ;
+- **[P]** proposition de K ;
+- **R-42** choix technique réversible noté ;
+- **Q-n** question métier au propriétaire, non tranchée ;
+- **C-n** point qui revient à la coordination.
+
+**Constats des revues traités ici** :
+
+| Constat | Section |
+|---|---|
+| MC63-K-1 | §A |
+| MC63-K-2 | §C |
+| MC63-K-3 | §D |
+| MC63-K-4 | §E |
+| MC63-K-5, MC63-K-6 | §B |
+| MC63-K-7 | §F |
+| MC63-K-8 | §E.4 |
+| MC63-K-9 | §(f) |
+| MC63-K-10 | §G |
+| MC63-K-11 | §H |
+| MC63-K-12 | §0 |
+| MC63-K-13 | §I |
+| MC63-K-15 | §A.5 |
+| MC64-K-1 | §A.2 et §A.3 |
+| MC64-K-2 | §E.1 et Q-3, Q-14 |
+| MC64-K-3 | §B |
+| MC64-K-4 | §I et Q-6, Q-15 |
+| MC64-K-5 | ce texte autonome |
+| MC64-K-6 | §A.6 |
+| MC64-K-7 | §(f) |
+| MC64-K-8 | §B.4, §E.2, §E.4, Q-2 |
+| MC64-K-9 | §0 et §(e) |
+
+#### 0. Décision du propriétaire et constat
+
+**Décision R-48** (confirmée ; `docs/coordination/reponses/REP-20261004-2330-R-48.md`) :
+1. une réunion d'un projet, dans un espace d'équipe, est vue par les comptes qui **lisent le projet** et par les
+   **membres de l'équipe invités**, même sans accès au projet ;
+2. **option (b)** : un poste ne reçoit que les projets que ses comptes peuvent lire ; une réunion n'est copiée que chez
+   ses lecteurs et invités.
+
+**Constat [V]** :
+
+*Point et poste*
+- **Le point ne filtre rien** : le tirage `pull(after)` rend toutes les opérations appliquées
+  (`sync-server/authority.ts:612-623`) ; l'état initial est l'archive de sauvegarde **entière** (`backup.create`,
+  `:194-204`).
+- Le point note, pour chaque opération rejouée, les objets touchés (`entities`, `:562-587`). La table `events` porte un
+  `project_id` (`core/migrations.ts:137`).
+- **Le poste applique ce qu'il reçoit en rejouant la méthode** (`sync/service.ts:1375`, `source: 'received'`). Le rejeu
+  passe par **les mêmes contrôles d'accès** qu'un appel direct (`api/dispatcher.ts:118-124`, `:242-251`). Une cible
+  introuvable n'y accepte qu'une permission sur **tout l'espace** (`core/access/targets.ts:143`, `:152-159` ;
+  `decision.ts:199`). La délégation d'un rôle se décide par les objets présents (`delegation.ts:39-46`).
+- La réception **saute toute opération déjà connue** de `sync_ops` (`sync/service.ts:1367-1368`).
+- Le retrait d'historique n'est admis que dans la copie d'état initial et l'espace rejoint, « et nulle part ailleurs »
+  (`modules/types.ts:248`) ; il est relevé par le contrôle d'intégrité du journal.
+- La concordance prend l'empreinte de **toutes** les lignes répliquées, sans notion de projet (`sync/concordance.ts`).
+- Les migrations `sync.0001` à `sync.0010` existent ; les suivantes seront `sync.0011` et au-delà.
+
+*Droits (UC-36)*
+- Un **rôle** porte des permissions de portée `workspace | project | type | object`. Une **affectation** n'a que la
+  portée espace ou projet (`api/access.ts:36`).
+- `readsWithin` fait figurer un projet dont le compte ne lit qu'un type ou un objet (`access/service.ts:548-557`).
+- La règle (c) du masque des dépendances montre une extrémité dont le compte ne lit pas le projet (`:487-523`,
+  MC24-K-1).
+- `access.assign` refuse un projet absent (`:1017`), comme la validation d'un rôle (`:831`). Ses événements portent
+  `projectId: P` (`:998`, `:1043`).
+- Les événements de **rôle** sont d'espace (`projectId: null`) mais **citent le nom des projets** (« le projet
+  « *nom* » », `:861`, `:941-948`, `decision.ts:105-109`).
+
+*Noyau*
+- Le seul objet entre projets est le lien `depends_on`, avec une clé étrangère active vers l'objet de l'autre projet
+  (`core/migrations.ts:105`, `foreign_keys = ON`). `foreign_key_check` refuse un état initial incohérent
+  (`station.ts:125-129`).
+- L'historique des dépendances entrantes (`modules/core/history.ts:43-48`, confié à R par CH-40) et le graphe du
+  portefeuille utilisent les deux extrémités. Il n'existe aucune méthode de déplacement d'un objet entre projets.
+- Les compteurs de références sont de portée **projet** (`ref_counters.project_id TEXT NOT NULL`).
+
+*Réunions* (module du chantier C, **clos** ; registre UC29–UC34)
+- Une réunion est une ligne `items` du noyau, plus des tables propres :
+  - `meeting_details` (`project_id` → `projects`) ;
+  - `meeting_agenda` (`item_id` → `items`) ;
+  - `meeting_participants` (`name TEXT NOT NULL`, **aucun compte**) ;
+  - `meeting_attachments` (sous `files/meetings/`, **sans colonne projet**) ;
+  - `meeting_proposals` (`proposal_id` → `proposals`) ;
+  - `meeting_minutes_drafts` ;
+  - `meeting_minutes` (immuables).
+
+  Une seule migration existe, `meetings.0001_init`.
+- Le module **ne déclare pas de réplication**. Les **25** méthodes `meetings.*`, dont **18** écritures (catalogue), ne
+  sont pas captées. Les méthodes du noyau `items.*` appliquées à l'objet d'une réunion déjà au point le sont : une
+  réunion est donc **en partie** synchronisée, et l'écart de `CONTRACTS.md` §9.1 (1) n'est que partiel.
+- L'état initial copie toutes les réunions à tous ceux qui rejoignent.
+- Les méthodes lisent le projet et sa méthode (`meetings/service.ts:395-411`). `acceptProposal` crée une décision dans
+  le projet et un lien `decided_in` (`:817-824`). `meetings.get` rend propositions et objets produits (`:368-369`).
+- `meetings.list` exige un projet (`access/catalog.ts:225`).
+- **Titre d'un point d'ordre du jour** : par défaut, « référence — titre » de l'objet du projet (`service.ts:497`).
+- **Compte rendu publié** : selon le type de réunion, il contient les décisions et actions **validées**, les
+  propositions **en attente avec leurs extraits** (type par défaut, `core/meetings/config.ts:62`, `minutes.ts:89-93`)
+  et les propositions **écartées avec leur motif** (exemples, `examples.ts:22`).
+- Fichiers et responsables : `src/core/meetings/config.ts` et `similarity.ts` sont confiés à R (CH-40) ; l'écran
+  `src/renderer/features/meetings/MeetingView.tsx` appartient à la COORD (`UC30.ecran-reunion`).
+
+*Enregistrements (M)*
+- Tables répliquées de partage ; données propres au poste ; historique propre au poste (`stationEventKinds`,
+  `recordings/index.ts:104`) ; `recordings.project_id REFERENCES projects` (`recordings/migrations.ts:43`).
+- Partage en équipe par R-46 : contenu servi aux seuls lecteurs du projet ; retrait des copies reçues (R-46 C) ; titre
+  et date aux seuls lecteurs (R-46 D), étendus aux invités par R-48.
+
+*Hébergement (O)* : le point peut être lancé sur le poste d'un membre (`hosting/service.ts:2-3`).
+
+**Numérotation (C-3)** : ADR-K9 (conflits C4) et ADR-K10 (changement de point, sortie) existent déjà ; cette étude est
+donc ADR-K11.
+
+#### A. Modèle : ce que reçoit un poste, et comment il l'applique
+
+**Garantie offerte** [P] :
+- **aucune donnée nouvelle n'est remise** à un poste hors de la portée de son compte, y compris entre un changement de
+  portée et le réalignement (§A.6) ;
+- le retrait de ce qui a déjà été remis est **coopératif** : un poste modifié, hors ligne ou restauré d'une ancienne
+  sauvegarde garde ce qu'il avait (Q-5, Q-16).
+
+**Portée d'un poste** : celle du compte **titulaire du jeton** (Q-4). Elle comprend :
+- l'**espace** (lignes sans projet) ;
+- les **projets entiers** (`projects.get` ; cas plus fins au §C) ;
+- les **copies reçues** : réunions où le compte est invité (§E) et, selon Q-10, objets isolés lisibles.
+
+**A.1 Deux modes de remise** [P, R-42] :
+
+| Mode | Pour | Ce que remet le point | Application sur le poste |
+|---|---|---|---|
+| Projet entier | lecteurs du projet ; portée espace | les **opérations** | **rejeu de la méthode** ; le poste a tout le contexte du projet |
+| Copie reçue | invités d'une réunion ; objets isolés si Q-10 (ii) | un **document d'état** construit par le point après chaque opération qui touche la réunion (ou les objets retenus par Q-14), filtré selon Q-3 et Q-14 | **remplacement entier** de la copie, gardée en **lecture seule** dans des tables de K propres au poste ; jamais dans `meeting_*`, `items` ou `projects` ; ni rejeu, ni clé étrangère vers le projet |
+
+**A.2 Portée d'une opération** [P, R-42] :
+- c'est la portée **des lignes répliquées qu'elle écrit**, selon la déclaration de portée de chaque table (L0) ;
+- elle n'est jamais **élargie par ses événements** : `access.assign` écrit `access_assignments`, de portée espace, et
+  reste donc de portée espace même si son événement porte `projectId: P` (MC64-K-1) ;
+- un lien a la portée de ses **deux** extrémités (§D) ;
+- les lignes écrites sont relevées **au point**, pendant le rejeu, par un journal de modifications de la transaction :
+  - [H] l'extension « session » de SQLite par `node:sqlite`, si la version de Node embarquée l'offre ;
+  - sinon des déclencheurs propres au point, posés seulement dans l'espace du point.
+
+  À vérifier en tête du lot L1.
+- Une opération est remise en mode projet entier seulement si **toutes** ses portées sont dans la portée du poste.
+  Sinon, ce qui en est visible arrive par le §D ou par un réalignement (§B).
+
+**A.3 Opérations de portée espace** (`access.*`) : remises à tous et rejouées partout, ce qui garde `access_*` identique
+(concordance de la portée espace). [P] En rejeu **reçu** d'une opération de portée espace, le poste ne refait :
+- **ni la décision d'accès** (contrôle `guardApi` du module d'accès, K) ;
+- **ni la délégation** (`delegation.ts`) ;
+- **ni les contrôles d'existence** d'un projet ou d'un objet cité (`access/service.ts:831`, `:1017`).
+
+C'est la règle « le point fait foi » (MC34-M-3), étendue. Les contrôles restent entiers à l'origine et au point, avec le
+même code. Tests :
+- `access.assign` fait par un **administrateur de projet**, rejoué sur un poste sans P ;
+- rôle avec une permission de portée `object`, rejoué sur un poste sans l'objet ;
+- concordance de la portée espace ensuite ;
+- opération qui **donne** l'accès à un projet absent, puis réalignement (§B).
+
+**A.4 Réunions** :
+- **Chez un invité**, les méthodes des réunions ne sont **jamais** rejouées. Le module des réunions fournit au point un
+  port **« document d'invité »**, que le point appelle après chaque opération qui touche la réunion. Si Q-14 retient les
+  objets produits, il l'appelle aussi après une opération sur ces objets : le point garde la relation « objet produit →
+  réunion ».
+- **Chez un lecteur du projet**, elles sont rejouées comme toute méthode, après une **vérification méthode par
+  méthode** : les 18 écritures doivent donner le même résultat au rejeu (lot L4).
+
+**A.5 Opération qui n'écrit aucune ligne répliquée** (MC63-K-15) : portée « origine seule ». Le point l'applique et la
+garde ; il ne la remet à aucun autre poste.
+
+**A.6 Entre le changement de portée et le réalignement** (MC64-K-6) [P] :
+- dès que la portée calculée pour le compte diffère de celle qui a été servie au nœud, le point ne remet plus que les
+  opérations dont la portée tient dans **l'intersection** des deux, avec le signal `scopeChanged` ;
+- cela dure jusqu'au réalignement : rien de nouveau hors portée ne part.
+
+Tests : perte d'accès (plus rien du projet perdu après le signal) ; gain d'accès (rien du projet gagné avant l'état
+réduit).
+
+#### B. Changement de portée : réalignement par un nouvel état initial réduit
+
+[P, R-42] **Tout** changement de la portée « projets entiers » (gain ou perte) passe par un **nouvel état initial
+réduit**. Il n'y a **ni retrait en place, ni curseur par projet** : aucun historique n'est retiré d'un espace ouvert, le
+contrat (`types.ts:248`) est tenu, et un seul curseur global suffit.
+
+**B.1 Ordre** (MC64-K-3) :
+1. Signal `scopeChanged` reçu au tirage (§A.6).
+2. Le poste **envoie d'abord** ses opérations non envoyées, ce qu'il peut.
+3. Il demande l'état réduit au numéro **n**, qui suit les opérations acceptées. Cet état est cohérent : le point
+   travaille en exclusion. Il le prépare dans un **dossier temporaire**, par le chemin de `sync.join` et
+   `restoreWithoutStationData`.
+4. Il y **reporte** :
+   - **opérations encore en attente** (horloge, autre compte, ancien nœud, contenu à déposer) :
+     - [P, R-42] **réapplication locale** sur l'état n (rejeu du poste lui-même), puisque la réception saute plus tard
+       une opération connue (`sync/service.ts:1367`) ;
+     - si elle échoue, l'opération est gardée avec la marque **« à appliquer au retour »** : elle est rejouée quand le
+       point la renvoie, et la règle de saut l'excepte ;
+     - les opérations **hors portée** sont gardées au journal avec le motif « hors de votre portée (accès retiré) » et
+       ne sont **jamais** envoyées ;
+   - **historique propre au poste** (`stationEventKinds`) : ajouté dans la copie préparée, avant son ouverture, avec
+     sa plage relevée pour le contrôle d'intégrité du journal (extension du contrat `types.ts:248`, **C-6**, et de
+     `backup/audit.ts`, A) ;
+   - **conflits ouverts** sur des objets encore en portée. Ceux qui sont hors portée sont retirés, notés au journal ;
+   - **données propres du poste** des projets encore en portée. Pour les projets sortis : Q-16 ;
+   - **copies reçues** : gardées ; voir B.4.
+5. Échange du dossier à la réouverture (renommage). **L'ancienne copie est supprimée entière**.
+
+**B.2 Limites dites** :
+- le réalignement retélécharge toute la portée (fréquence faible, coût réseau à dire) ;
+- un réalignement interrompu reprend à la réouverture ;
+- les sauvegardes et exports déjà faits gardent les données (Q-16) ;
+- un poste hors ligne garde sa copie jusqu'à sa reconnexion (Q-5).
+
+**B.3 Données propres d'un projet perdu** (Q-16) :
+- **« retirées »** se fait sans migration ;
+- **« gardées »** demande une **migration de M**, car `recordings.project_id REFERENCES projects` serait refusé par
+  `foreign_key_check`. Elle est ajoutée au lot L4 et au chiffrage si le propriétaire la choisit.
+
+**B.4 Copies reçues et changement de rôle** (MC64-K-8) :
+- les copies reçues ne demandent pas de réalignement : une invitation donnée amène un document ; une invitation retirée
+  amène le retrait de la copie, comme R-46 C ;
+- au réalignement, elles sont **gardées** ;
+- **invité → lecteur** : le projet arrive par le réalignement, et la copie reçue de la réunion est retirée ensuite : la
+  réunion est désormais dans le projet ;
+- **lecteur → invité** : le projet part par le réalignement, et le point remet le document d'invité.
+
+#### C. Droits plus fins que le projet (Q-10 à Q-12)
+
+Trois options, **à trancher par le propriétaire (Q-10)** :
+
+| Option | Effet | Coût |
+|---|---|---|
+| (i) projet entier dès qu'une lecture le touche | rien ne régresse dans UC-36 ; le compte reçoit **tout** le projet, contre l'esprit de R-48 | faible |
+| (ii) objets lisibles seulement, en **copies reçues** | le plus fidèle aux droits ; lecture seule de ces objets | **élevé** (§f) |
+| (iii) projet entier seulement avec `projects.get` ; rien sinon | simple ; **régression** : les lectures par type ou objet ne servent plus d'un poste à l'autre | faible |
+
+- **Règles sous condition** (« @moi ») dans un projet lu : les objets cachés par la règle restent copiés et sont
+  masqués à l'écran (**Q-11**).
+- **Règle (c)** du masque des dépendances : une extrémité hors portée n'est pas sur le poste. Elle n'est montrée qu'en
+  extrémité de remplacement (§D) ; sinon la règle ne montre plus rien en équipe (**Q-12**).
+
+#### D. Objets entre projets (Q-13)
+
+Deux techniques, selon ce qu'un lecteur de A voit d'un objet de B dont A dépend :
+- **(T1) rien** : un lien vers un objet hors portée n'est pas remis, et l'état réduit retire ces liens, ce qui garde la
+  cohérence des clés étrangères. Pas de migration du noyau.
+- **(T2) une extrémité de remplacement** : copie reçue minimale (identité ; existence seule, ou titre et état). Elle
+  suppose de retirer ou de rediriger la clé étrangère `links.to_id → items` : **migration du noyau (COORD)**, lot L5.
+
+L'historique des dépendances entrantes et le portefeuille n'affichent que ce que le poste détient.
+
+#### E. Invités
+
+**E.1 Contenu du document d'invité** (selon Q-3 et Q-14) :
+- objet, date, type, participants, notes ;
+- **ordre du jour** : son titre reprend par défaut « référence — titre » d'un objet du projet. Q-3 demande s'il est
+  remis tel quel, remplacé par un intitulé neutre, ou laissé au choix de qui écrit l'ordre du jour. L'objet relié
+  (`item_id`) n'est jamais remis ;
+- **compte rendu publié** : selon le type de réunion, il contient les décisions et actions validées, les propositions
+  **en attente avec leurs extraits**, et les propositions **écartées avec leur motif**. Q-14 propose trois options :
+  compte rendu entier, compte rendu réduit pour l'invité (sections retenues), ou aucun compte rendu ;
+- **propositions et objets produits** rendus par `meetings.get` : seulement si Q-14 les retient ; le document est alors
+  recalculé après une opération sur ces objets (§A.4) ;
+- **pièces jointes** : E.3 ;
+- **nom du projet** : Q-15, en sachant que le nom d'un projet non lu est **déjà remis à toute l'équipe** par
+  l'historique des rôles, sauf mesure du §I.
+
+**E.2 Écrans et contrôle local** (MC64-K-8) :
+- chez l'invité, la copie reçue est lue par un **chemin de lecture** que fournit le module des réunions ;
+- la décision locale ne peut pas passer par la cible ordinaire, puisque le projet est introuvable sur le poste et
+  qu'il ne resterait qu'une permission d'espace (`targets.ts:152-159`). Elle est rendue **par l'invitation**, décidée
+  par le module d'accès (K, L3) ;
+- un **point d'entrée** « Réunions où je suis invité » est nécessaire, car `meetings.list` exige un projet. Il est
+  inscrit au lot L4 (écran de la COORD et du responsable des réunions).
+
+**E.3 Pièces jointes et contenus** :
+- la route des contenus du point (`authority.ts:655`) sert aussi l'invité d'une réunion qui désigne le contenu, par le
+  port « invités d'un objet » (§e, L0) ;
+- `meeting_attachments` reçoit une colonne ou une règle de projet (migration du module des réunions) ;
+- les réunions seraient le **premier** module à déclarer des `managedFiles`, ce qui dépend du **reste ouvert de C5**
+  (registre `UC42.fichiers-c5`).
+
+**E.4 Qui invite** (Q-18) :
+
+| Technique | Fonctionnement | Effet |
+|---|---|---|
+| (I1) participant relié = invité | toute personne qui écrit la réunion donne l'accès | simple ; si Q-2 permet à l'invité de modifier les participants, **un invité invite à son tour** |
+| (I2) capacité « Inviter à une réunion » (nouvelle règle UC-36, accordée par défaut aux administrateurs du projet) | le participant relié porte une marque « invité », posée seulement avec cette capacité ; permission dérivée de lecture, de portée `object` | droit d'inviter distinct, décidé par UC-36, tracé |
+| (I3) permission de rôle de portée `object` existante | un rôle par réunion invitée | aucune notion nouvelle ; lourd à l'écran ; invitation absente de la réunion |
+
+Préférence technique de K : **(I2)**. La décision métier reste au propriétaire.
+
+**E.5 Contribution d'un invité** (si Q-2 la permet) :
+- écritures envoyées au point **sans application locale** : l'invité n'a pas le projet ;
+- c'est un **chemin nouveau**, car il n'y a aucun identifiant créé à imposer (`dispatcher.ts:216`). Le point les
+  exécute comme un appel direct, sous le compte de l'invité et avec sa permission d'invité ;
+- le résultat revient par un nouveau document ; contribution **en ligne seulement** (Q-19) ;
+- les écritures qui créent des objets du projet, comme `acceptProposal`, sont **exclues par défaut** : à trancher avec
+  Q-2.
+
+#### F. Point hébergé sur un poste membre (Q-17)
+
+Ce poste détient **tout** l'espace dans le dossier du point, ce qui contredit R-48 (b) pour son utilisateur.
+- [P] Le dire à l'écran d'hébergement (O).
+- Q-17 : qui peut héberger le point ?
+
+#### G. Résilience (Q-20)
+
+Le point devient **la seule copie complète**. Un projet qu'aucun poste ne lit n'existe qu'au point, et sa sauvegarde
+(UC-03, O) devient essentielle. C'est une limite de **durabilité**, distincte de R-46 F, qui est une limite de
+confidentialité.
+- [P] Sauvegarde du point planifiée et dite à l'écran d'hébergement (O).
+
+#### H. Espaces d'équipe existants
+
+Choix réversible de la coordination, repris (R-42) : aucun espace réel n'est en équipe (R-46 E).
+- Le protocole 2 **refuse** les espaces d'équipe antérieurs et fait **rejoindre** de nouveau ; il n'y a pas de mise à
+  niveau sur place.
+- L'ancien espace peut être gardé, ouvert en mode individuel.
+- Les réunions locales jamais envoyées sont ainsi hors sujet.
+
+#### I. Métadonnées visibles de toute l'équipe (Q-6, Q-15)
+
+- **Identifiants opaques** (`CONTRACTS.md:440-441`) : avec R-48, les lignes de partage des enregistrements sont de
+  portée projet, remises aux seuls lecteurs. **La mesure devient sans objet pour le partage** (C-4).
+- **Résidu des lignes de portée espace** : noms des comptes et des rôles ; identifiants de projet cités par les
+  affectations et les permissions (UUID v7 datés, MC34-M-1) ; **noms des projets** cités dans les **textes des
+  événements de rôle** (`access/service.ts:861`, `:941-948`). Ces événements sont d'espace : l'état initial réduit les
+  garde.
+- Mesures possibles pour les noms (MC64-K-4) [P] :
+  - **(N1)** écrire désormais ces événements **sans nom** (identifiant seul), le nom étant composé à l'affichage pour
+    qui lit le projet. Les événements déjà écrits gardent leurs noms ; l'historique est en ajout seul ;
+  - **(N2)** accepter le résidu, et le dire.
+
+  Réécrire les textes dans la copie réduite n'est pas proposé : ce serait une modification d'historique hors du retrait
+  admis.
+- Q-6 couvre les **noms** comme les identifiants. Q-15 le rappelle.
+- Test (si N1) : un état réduit pour un compte qui ne lit pas P ne contient le nom de P dans aucun événement écrit
+  après la mesure.
+
+#### (b) Réunions synchronisées vers lecteurs et invités — synthèse
+
+- **Déclaration de réplication du module des réunions** (L4) :
+  - tables répliquées : `meeting_details`, `meeting_agenda`, `meeting_participants`, `meeting_proposals`,
+    `meeting_minutes` (insertion seule au rejeu, à vérifier avec les déclencheurs) ;
+  - `meeting_minutes_drafts` : Q-7 ;
+  - pièces jointes par les fichiers gérés C5.
+- **Lecteurs** : mode projet entier (§A).
+- **Invités** : copie reçue (§A.1, §E).
+- **Enregistrements et transcriptions** : inchangés (R-46, lecteurs du projet), sauf réponse contraire à **Q-1** ;
+  titre et date étendus aux invités (registre, suite de R-48).
+
+#### (c) Participant relié à un compte de l'équipe
+
+- [P] `meeting_participants.account_id TEXT NULL`, et selon E.4 une marque « invité » (migration `meetings.0002`). Le
+  **nom libre** reste possible pour une personne extérieure, sans accès (Q-8), et reste écrit à côté.
+- L'écran permet de choisir un **membre de l'équipe** ou d'écrire un **nom libre**. Le nom affiché d'un membre est celui
+  de son compte (renommage suivi). Un compte désactivé garde la ligne mais n'a plus aucun accès.
+- Retirer le participant, ou délier le compte, retire l'invitation (§B.4).
+
+#### (d) Effets sur ce qui existe
+
+| Partie | Effet | Responsable au registre |
+|---|---|---|
+| Journal d'opérations | Motif « hors de votre portée (accès retiré) » ; marque « à appliquer au retour » (§B.1) ; numéros sautés admis au tirage | K |
+| Conflits (C4, ADR-K9) | Conflits encore en portée reportés au réalignement ; les autres retirés et notés au journal ; inchangés au point | K |
+| Fichiers par empreinte (C5) | Contenu d'un projet hors portée jamais demandé ; magasin local refait par l'état réduit ; pièces jointes des réunions servies aux invités | K ; modules déclarants |
+| Partage des enregistrements (R-46) | Règles inchangées, sauf Q-1 ; titre et date étendus aux invités ; données propres d'un projet perdu selon Q-16 | M (module), K (flux) |
+| Droits (UC-36) | Rejeu reçu « le point fait foi » pour la portée espace ; invitation (E.4) ; décision locale de la copie reçue ; option de Q-10 ; règle (c) selon Q-12 | K |
+| Historique | Ajout seul tenu ; historique propre au poste reporté au réalignement (C-6) ; noms de projets dans les événements de rôle (§I) | K ; COORD (contrat) ; A (`backup/audit.ts`) |
+| Point (O) | Seule copie complète (§G) ; avertissement d'hébergement (§F) ; tirage et état initial par compte ; protocole 2 | K (autorité), O (hébergement) |
+| Espaces d'équipe existants | Refus et nouvelle jonction (§H) | K |
+| Contrat | Portée par table ; ports « document d'invité » et « invités d'un objet » ; protocole 2 ; extension du retrait et de l'ajout d'historique (C-6) ; `CONTRACTS.md` §9.1 (1) et l. 440-441 (C-4) | COORD |
+| Sauvegarde d'un poste | Ne contient que sa portée ; restaurée ailleurs, c'est un espace partiel (à dire) | A (`UC03.sauvegarde`) |
+
+#### (e) Lots
+
+**Port « invités d'un objet »** (un seul responsable par rôle) : **déclaré** au contrat (COORD, L0), **fourni** par le
+module des réunions (L4), **consommé** par le module d'accès et par le point (K, L1 et L3).
+
+| Lot | Contenu | Fichiers (responsable au registre) | Migrations | Tests | Risques |
+|---|---|---|---|---|---|
+| L0 Contrat | Portée par table (dont lien à deux extrémités) ; ports « document d'invité » et « invités d'un objet » ; règle du rejeu reçu de portée espace ; ajout d'historique propre au poste à la préparation (C-6) ; protocole 2 ; motifs du journal ; §9 réécrit | `src/backend/modules/types.ts`, `docs/CONTRACTS.md` (COORD) ; `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`, `src/core/sync/journal.ts` (K) ; déclarations de portée dans `src/backend/modules/core/index.ts` (COORD), `access/index.ts` (K), `recordings/index.ts` (**M**), `meetings/index.ts` (responsable des réunions) | — | chaque table répliquée a une portée ; refus d'une table sans portée | contrat partagé : un seul responsable à la fois |
+| L1 Point | Relevé des lignes écrites au rejeu ; portée par opération ; tirage par compte et intersection (§A.6) ; signal ; état réduit cohérent (clés étrangères) ; documents d'invité ; route des contenus étendue | `src/backend/sync-server/**`, `src/backend/modules/sync/**` (K) | `sync.0011` (portées par opération ; portée servie par nœud) | rien hors portée, au tirage comme à l'état initial ; `access.assign` reste d'espace ; lien entre deux projets ; opération sans ligne répliquée ; intersection pendant le changement | disponibilité du relevé des modifications dans `node:sqlite` [H] ; coût par opération |
+| L2 Poste | Réalignement (§B : envoi, état n, réapplication, marque « à appliquer au retour », report de l'historique propre, des conflits, des données propres et des copies reçues, échange) ; copies reçues ; journal ; concordance par portée ; refus des espaces du protocole 1 | `src/backend/modules/sync/**`, `src/renderer/features/sync/**` (K) ; `src/backend/modules/backup/audit.ts` (A) pour l'historique reporté | `sync.0012` (copies reçues ; marque des opérations) | perte puis gain ; opération en attente réappliquée ; échec de réapplication puis retour ; historique propre reporté et contrôle d'intégrité vert ; conflit reporté ; invité devenu lecteur et l'inverse | réalignement interrompu ; disparition momentanée d'écritures non réappliquées |
+| L3 Droits | Rejeu reçu « le point fait foi » (décision, délégation, existence) ; invitation (E.4) ; décision locale de la copie reçue ; décision de la route des contenus ; option de Q-10 ; règle (c) selon Q-12 | `src/core/access/**`, `src/backend/modules/access/**`, `src/renderer/features/access/**` (K) | — | table de décision de l'invité ; rejeu d'`access.assign` d'un administrateur de projet sans P ; rôle de portée objet sans l'objet | élargissement involontaire d'une permission `object` |
+| L4 Réunions | Réplication déclarée ; vérification du rejeu des 18 écritures ; port « document d'invité » ; port « invités d'un objet » ; participant relié à un compte ; lecture de la copie reçue ; « Réunions où je suis invité » ; pièces jointes par C5 ; contribution de l'invité si Q-2 | `src/backend/modules/meetings/**`, `src/core/meetings/**` **sauf** `config.ts` et `similarity.ts` (R, CH-40) — module du chantier C, clos : **M proposé** (C-1) ; `src/renderer/features/meetings/MeetingView.tsx` (**COORD**) ; `src/backend/modules/recordings/**` (M) si Q-16 « gardées » | `meetings.0002` (`account_id`, marque d'invitation, colonne projet des pièces jointes) ; migration de M si Q-16 « gardées » | réunion vue par lecteur et invité, jamais par un tiers ; document selon Q-3 et Q-14 ; recalcul après une opération sur un objet produit ; pièce jointe servie à l'invité | **dépend du reste de C5** ; premier module à déclarer des `managedFiles` ; immuabilité du compte rendu au rejeu |
+| L5 Noyau | Extrémités entre projets (T1 ou T2) ; dépendances entrantes ; portefeuille ; événements de rôle sans nom si N1 | `src/backend/modules/core/**`, `src/core/domain/**` (COORD) ; `src/backend/modules/core/history.ts` (R, CH-40) ; `access/service.ts` pour N1 (K) | migration du noyau si T2 | état réduit sans lien orphelin ; extrémité de remplacement ; aucun nom de P non lu (N1) | migration du noyau sur un contrat très employé |
+| L6 Hébergement | Avertissement ; sauvegarde du point | O (`src/backend/modules/hosting/**`) | — | message d'hébergement | — |
+| L7 Preuve | e2e : deux postes, deux comptes, un invité ; vérification à deux instances ; documentation | K ; Q (`UC42.verif-deux-instances`) | — | parcours complets | — |
+| Préalable C5 | Reste ouvert de `UC42.fichiers-c5` | K, et part non attribuée (C-2) | — | présence au point avant l'envoi et le rejeu | bloque les pièces jointes de L4 |
+
+#### (f) Chiffrage (ordre de grandeur [H])
+
+- Références de cette fiche : le partage R-46 / K-14 a pris une dizaine de moments C (MC28 à MC37) ; le magasin C5 seul,
+  une douzaine (MC47 à MC58).
+
+**Base** (réponses « minimales » : Q-1 non, Q-2 lecture seule, Q-10 (i) ou (iii), Q-13 T1, Q-14 sans objets produits,
+Q-16 « retirées ») :
+
+| Lot | Moments C |
+|---|---|
+| L0 | 2–3 |
+| L1 | 5–8 |
+| L2 | 6–9 (report de l'historique propre et réapplication compris) |
+| L3 | 2–4 |
+| L4 | 6–10 |
+| L5 | 1–2 |
+| L6 | 1–2 |
+| L7 | 2–3 |
+| Préalable C5 | 2–4 |
+| **Total de base** | **≈ 27 à 45** |
+
+**Suppléments selon les réponses** (MC64-K-7) :
+
+| Réponse | Supplément (moments C) | Raison |
+|---|---|---|
+| Q-1 « oui » | +3 à 5 | les flux R-46 servent les invités (M et K) |
+| Q-2 contribution (avec Q-19) | +3 à 5 | chemin nouveau d'écriture sans application locale, droits d'écriture de l'invité |
+| Q-10 (ii) | +3 à 5 | copies reçues d'objets |
+| Q-13 T2 | +2 | migration du noyau et extrémités |
+| Q-14 avec objets produits | +1 à 2 | recalcul du document |
+| Q-16 « gardées » | +1 à 2 | migration de M |
+| §I mesure N1 | +1 | événements de rôle sans nom |
+
+- **Fourchette** : de **27** (base basse) à **≈ 67** (base haute et toutes les options). La médiane plausible de la
+  base est d'environ **35** moments C, soit trois à quatre fois le partage R-46. L'incertitude est large : relances de
+  revue, relevé des modifications [H].
+- **Chemin critique** : L0 → L1 → L2 → L7, avec L4 après le préalable C5. L3, L5 et L6 peuvent avancer en parallèle une
+  fois L0 figé.
+
+#### (g) Questions au propriétaire (non tranchées)
+
+- **Q-1** Les invités reçoivent-ils aussi les **enregistrements et transcriptions** de la réunion ? Aujourd'hui : non,
+  lecteurs du projet seulement (R-46).
+- **Q-2** Un invité **lit-il seulement** la réunion, ou peut-il y **écrire** ? Si oui, lesquelles de ces écritures :
+  notes, ordre du jour, participants (sous I1, modifier les participants revient à inviter : voir Q-18), compte rendu,
+  examen des propositions (qui crée des objets du projet) ?
+- **Q-3** **Titres de l'ordre du jour** : un point repris d'un objet du projet porte par défaut sa référence et son
+  titre. Chez l'invité, ce titre est-il remis tel quel, remplacé par un intitulé neutre, ou laissé au choix de qui
+  écrit l'ordre du jour ?
+- **Q-4** **Plusieurs comptes sur un même poste** : la portée est-elle celle du **titulaire du jeton** ([P] : oui, seul
+  compte authentifié), ou l'union des comptes employés sur le poste ?
+- **Q-5** **Perte d'accès** : acceptez-vous qu'un poste **hors ligne** garde ses copies jusqu'à sa reconnexion ?
+- **Q-6** **Métadonnées visibles de toute l'équipe** : noms des comptes et des rôles ; identifiants des projets cités
+  par les affectations et permissions (dont la date de création se lit dans l'identifiant) ; **noms des projets** cités
+  dans l'historique des rôles. Acceptez-vous ce résidu ? Pour les noms, préférez-vous des événements désormais écrits
+  sans nom (N1, les anciens gardant le leur) ? Pour les identifiants, faut-il des identifiants opaques (non chiffré) ?
+- **Q-7** Le **brouillon de compte rendu** est-il personnel (reste sur le poste) ou partagé entre lecteurs et invités ?
+- **Q-8** Une **personne extérieure** à l'équipe reste un nom libre, sans accès : confirmez-vous ?
+- **Q-9** **Priorité** : construire R-48 avant la finalisation et la refonte d'ergonomie (R-50), ou après ?
+- **Q-10** Un compte qui ne lit qu'**un type ou quelques objets** d'un projet reçoit-il le projet **entier** (i), ces
+  **objets seulement**, en lecture seule (ii, plus coûteux), ou **rien** (iii, régression des droits par type ou objet
+  en équipe) ?
+- **Q-11** Dans un projet lu, les objets **cachés par une règle** (« @moi ») restent-ils copiés sur le poste, masqués à
+  l'écran seulement ?
+- **Q-12** **Dépendances** d'un projet non lu (« Lire les dépendances ») : que montrer — rien, ou l'extrémité seule
+  (selon Q-13) ?
+- **Q-13** Que voit un lecteur de A d'un **objet de B dont A dépend** : rien ; son existence seule ; ou son titre et son
+  état ?
+- **Q-14** **Compte rendu publié chez l'invité** : selon le type de réunion, il contient les décisions et actions
+  validées, les propositions **en attente avec leurs extraits**, et les propositions **écartées avec leur motif**.
+  L'invité reçoit-il le compte rendu entier, un compte rendu réduit (quelles sections), ou aucun compte rendu ? Voit-il
+  aussi les **propositions** et les **objets produits** par la réunion ?
+- **Q-15** L'invité voit-il le **nom du projet** ? Sachez que, sans la mesure N1 (Q-6), toute l'équipe reçoit déjà les
+  noms des projets par l'historique des rôles.
+- **Q-16** Les **sauvegardes et exports** déjà faits sur un poste ne peuvent pas être retirés : l'acceptez-vous ? Les
+  **données propres** du poste (enregistrements personnels) liées à un projet dont l'accès est perdu sont-elles
+  **retirées**, ou **gardées** ? « Gardées » demande une migration du module des enregistrements (coût au §f).
+- **Q-17** Qui peut **héberger le point**, qui détient tout l'espace : un compte qui lit tout l'espace, ou une machine ou
+  un compte du système dédiés ?
+- **Q-18** **Qui peut inviter** à une réunion ? Ajouter un membre comme participant lui donne-t-il l'accès
+  automatiquement ?
+- **Q-19** Si l'invité peut écrire (Q-2), acceptez-vous que ses écritures demandent d'être **en ligne** ?
+- **Q-20** Le point devient la **seule copie complète** : sa sauvegarde devient essentielle. Est-ce accepté ?
+
+**À la coordination** :
+- **C-1** reprise du module des réunions (M proposé ; la coordination en alternative) ;
+- **C-2** attribution de la part non attribuée du reste de C5 ;
+- **C-3** numérotation ADR-K11 ;
+- **C-4** `CONTRACTS.md` §9.1 (1) (synchronisation partielle des réunions) et l. 440-441 (mesure sans objet pour le
+  partage) ;
+- **C-5** refus des espaces d'équipe antérieurs (§H) ;
+- **C-6** extension du contrat de l'historique propre au poste : **ajout** dans la copie préparée au réalignement, et
+  son contrôle d'intégrité (A).
+
+#### Choix réversibles notés (R-42)
+
+1. Filtre au point, pour le compte du jeton.
+2. Portée d'une opération = portée des **lignes répliquées écrites**, relevées au rejeu, jamais élargie par ses
+   événements.
+3. Deux modes de remise : projet entier par rejeu ; copie reçue par document d'état.
+4. Rejeu reçu « le point fait foi » pour la portée espace : ni décision, ni délégation, ni contrôle d'existence.
+5. Tout changement de portée des projets passe par un nouvel état initial réduit, avec un curseur global unique.
+6. Intersection des portées entre le signal et le réalignement.
+7. Réapplication locale des opérations en attente, sinon marque « à appliquer au retour ».
+8. Historique propre au poste reporté dans la copie préparée.
+9. Portée « origine seule » d'une opération sans ligne répliquée.
+10. Préférence (I2) pour l'invitation.
+11. Refus des espaces d'équipe antérieurs.
+12. Événements de rôle sans nom (N1), proposé.
+13. Protocole 2.
+14. Nom ADR-K11.
+
+**Vérifié pour cette étude** : lecture du code et des documents cités, à `b80e92e`. Aucun essai exécuté
+(documentation seule).
+
+**Fichiers** : cette fiche seulement (entrée ajoutée au journal ; renvoi mis à jour dans « ADR proposées »).
+
+**Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --chantier K` (02:16:47Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-05T03:10Z — LIV-20261005-0310-K reçu (lu à 03:10Z ; MC65 : ADR-K11 v3 recevable sous réserves, intégrée comme proposition dans `902f5ef` et présentée au propriétaire ; aucune relance : attente de ses réponses ; MC65-K-1 à K-6 à reprendre en tête des lots L0 à L2 après ses réponses ; C-3 accepté ; assemblage fusionné ; `check-overlaps --chantier K` 03:10:50Z : 0 bloquant)
+
+### 2026-10-05T06:57Z — LIV-20261005-0700-K reçu (lu à 06:57Z ; recette Windows du 2026-10-05 sur `755e5bf3` : RW-K-1, RW-K-2 confirmés sous Windows ; neuf assertions des essais C5 en échec, RW2-K-1 à K-4 ; assemblage fusionné)
+
+### 2026-10-05T07:13Z — Compte rendu LIV-20261005-0700-K : recette Windows RW2-K-1 à RW2-K-4 ; mutations 4/4
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `f76fbd9` fusionné (`8658813`) *(corrigé, revue MC66-K-4 : `755e5bf3` était déjà dans la branche)*. Code et
+essais : `8b257a4`.
+
+**Fait** (choix R-42 de la coordination suivis ; un choix tranché pour RW2-K-4) :
+- **RW2-K-1** (`tests/integration/sync-historique-poste.test.ts`) : les dossiers sont créés un à un ; chaque entrée
+  réellement créée est rattachée au nom demandé qui l'a créée (`createEntries`), et chaque nom qui n'a rien créé est
+  rattaché à l'entrée qu'il désigne (même inode). **Attente stricte et littérale inchangée** là où le dossier d'essai
+  distingue tous les noms (Linux). Sinon (`expectNarrowRemoval`) : une **sonde de casse** du dossier d'essai doit
+  confirmer qu'il est insensible à la casse (une fusion sous Linux fait échouer l'essai) ; chaque entrée réelle est
+  jugée par le nom qui l'a créée ; aucun double retrait ; dossiers gardés présents ; un nom fondu dans une entrée doit
+  appartenir à la même catégorie (retiré avec un retiré), sauf un nom à point final si le système le retire à la création
+  (issue possible, non affirmée : revue MC66-KW-1). Le
+  produit n'est pas modifié : `removeStationData` lit les noms réels (`readdirSync`) et compare par
+  `NFC → majuscules → minuscules`.
+- **RW2-K-2** (`sync-magasin-espace.test.ts`, `expectMode`) : hors Windows, mode POSIX exact (14 attentes, inchangées) ;
+  sous win32, l'attribut que Windows garde : lecture seule (`0o444`) si le mode attendu n'a pas d'écriture, sinon
+  `0o666`, comme RW-R-1.
+- **RW2-K-3** (`trySwap`, MC51-K-6, MC52-K-4 M5, MC54-L-1) : l'échange du dossier pendant la copie est tenté ; s'il
+  réussit (POSIX, ou Windows s'il le permet), **toutes les attentes d'origine** s'appliquent. Seul un refus du système
+  sous win32 (`EPERM`, `EBUSY`, `EACCES`) mène à l'autre branche, qui prouve : copie intacte (empreinte des 16 Mio
+  attendue, `has` vrai), rien écrit dehors. Toute autre erreur, ou un refus hors Windows, fait échouer l'essai. Aucune
+  garde nouvelle : là où le système refuse, l'échange n'a pas lieu ; là où il l'accepte, les gardes existantes sont
+  exercées par les attentes d'origine.
+- **RW2-K-4** (`src/backend/content-store/store.ts`, `requireComponentLengths`) : **choix : le magasin borne lui-même**
+  chaque composant du chemin de l'espace à **255 octets UTF-8** (même règle que les segments de `materialize`), au
+  début de `located`, `stage` et `cleanTemporaries`. Même réponse sur tous les systèmes : `VALIDATION` « … : nom ou
+  chemin trop long pour le système. » Raison : une réponse « absent » sous Windows et une erreur ailleurs pour le même
+  chemin serait un comportement de produit différent selon le poste ; l'essai MC53-K-4 reste inchangé et strict.
+  ~~Limite écrite : sous Windows, un nom non ASCII de 128 à 255 caractères…~~ *(inexacte, revue MC66-K-2 : le refus
+  commençait dès 86 caractères de 3 octets et 64 emojis ; la règle exacte était « plus de 255 octets UTF-8 et au plus 255
+  unités UTF-16 ». Limite levée par MC66-K-1 : borne selon le système, voir le compte rendu MC66.)*
+
+**Essais qui tournent différemment sous win32** (aucun sauté, aucun affaibli sous POSIX) :
+| Essai | Linux / POSIX | win32 |
+|---|---|---|
+| MC50-C-1, C-2, MC49-C-5 (`sync-historique-poste`) | attente stricte littérale (tous les noms distincts) | attente sur les entrées réelles après sonde de casse : `ENREGISTRÉS` fondu dans `Enregistrés` ; `enregistrés.` gardé à part ou fondu selon ce que fait Windows (non affirmé, MC66-KW-1) ; retirés `Enregistrés`, `Enregistrés` ; gardé `ｅｎｒｅｇｉｓｔｒéｓ` |
+| 14 attentes de mode (`sync-magasin-espace`, `expectMode`) | mode exact (`0o600`, `0o400`, …) | `0o444` si lecture seule attendue, sinon `0o666` |
+| MC51-K-6, MC52-K-4 (M5), MC54-L-1 (`trySwap`) | échange réalisé, attentes d'origine | si le système refuse l'échange : copie intacte, rien dehors ; sinon attentes d'origine |
+| MC53-K-4 | inchangé | inchangé (même `VALIDATION`, par la borne du magasin) |
+
+**Vérifié** (Linux seulement) :
+- `typecheck` conforme ; `sync-magasin-espace`, `sync-historique-poste` : **47 réussis, 1 sauté** (root, 07:01:38Z) ;
+  sous un compte sans privilège (uid 4321, `setpriv`) : **42 réussis, 6 sautés** (sauts existants « root » et
+  « win32 », 07:03:28Z) ; `contrat-c5`, `sync-contents`, `sync-point-magasin` : **26 réussis**.
+- Mutations (`mut-rw2.py`, worktree jetable de `8b257a4`, TMPDIR privé, 07:02:50Z → 07:03:18Z) : **4/4 détectées**.
+- ~~Non observable sous Linux : le retrait de l'appel de `requireComponentLengths`~~ *(inexact, revue MC66-K-3 :
+  observable avec un dossier parent absent avant le composant long ; essai ajouté au compte rendu MC66)* ; l'élargissement de `trySwap` à tout système (l'échange n'échoue pas sous
+  Linux). La mutation 4 prouve seulement que la borne est branchée sur les trois entrées.
+- `check-overlaps --chantier K` (07:03:35Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (07:03:48Z → 07:13:47Z, sur `8b257a4`) : **vert** — vitest 253 fichiers réussis, 1 sauté ; 2750 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (prochaine recette ; non affirmable d'ici) : les quatre lignes du tableau ; en
+particulier que NTFS refuse bien l'échange dans les trois essais (sinon les attentes d'origine s'appliquent et
+diront si une garde manque), et que la sonde de casse rend vrai.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations RW2 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites RW2 (recette Windows du 2026-10-05 : sonde de casse, modes, borne des composants). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-rw2.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('RW2-K-1 sonde : fusion supposée partout (attente stricte jamais appliquée)', T_HP,
+   "  const distinct = merged.length === 0 && [...creator].every(([entry, name]) => entry === name);", "  const distinct = false;", [T_HP]),
+  ('RW2-K-1 produit : comparaison sans repli de casse', STA,
+   "  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();", "  const narrow = (name: string) => name.normalize('NFC');", [T_HP]),
+  ('RW2-K-2 attente du mode : branche Windows appliquée hors Windows', T_MS,
+   "  if (process.platform === 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", "  if (process.platform !== 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", [T_MS]),
+  ('RW2-K-4 borne des composants portée à 20 octets (garde branchée sur les entrées)', STO,
+   "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 255))", "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 20))", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-05T08:22Z — LIV-20261005-0830-K reçu (lu à 08:23Z ; MC66 : `9e9fa8d` intégré, levée sous réserves ; MC66-K-1 borne selon le système, K-2 à K-4 fiche, KW-1, KW-2, KW-6/K-7 ; assemblage `6730ecd` fusionné)
+
+### 2026-10-05T08:36Z — Compte rendu LIV-20261005-0830-K (MC66) : borne des composants selon le système ; mutations 6/6
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `6730ecd` fusionné (avance rapide). Code et
+essais : `cbf87b3`.
+
+**Fait** (choix R-42 de la coordination suivis) :
+- **MC66-K-1** (`src/backend/content-store/store.ts`) : `componentTooLong(composant, plateforme)` exportée, fonction
+  pure : sous `win32`, refus au-delà de **255 unités UTF-16** (`String.length`, règle de NTFS, FAT, exFAT) ; ailleurs,
+  au-delà de **255 octets UTF-8** (inchangé). `requireComponentLengths` l'applique à chaque composant du chemin de
+  l'espace, avant tout accès au disque, au début de `located` (`has`, `pathOf`, `materialize`), `stage` et
+  `cleanTemporaries`. Même `VALIDATION` partout, exactement quand le système refuserait ; message qui nomme la règle et
+  le remède : « … : un nom de dossier du chemin de l’espace dépasse la longueur admise par le système (255 caractères
+  sous Windows, 255 octets ailleurs) ; raccourcissez ce nom. » (`COMPONENT_TOO_LONG_MESSAGE`). Le cas de 300 caractères
+  de la recette reste refusé partout (MC53-K-4 inchangé). Un nom admis par le système fonctionne partout.
+  **Limite écrite** (revue MC66-K-6, sans suite demandée) : un volume monté sous Linux ou macOS qui compte en UTF-16
+  (vfat, exfat, ntfs3, CIFS, HFS+) peut admettre un nom de plus de 255 octets ; le magasin le refuse avec ce message.
+- **MC66-K-3** (`sync-magasin-espace.test.ts`) : deux essais. (1) Règle pure pour `linux`, `darwin` et `win32` :
+  255/256 « a », 127/128 « é », 85/86 « ’ », 64 emojis, 127 emojis + « a » (255 unités), 128 emojis, 256 « é ».
+  (2) Borne épinglée sous Linux : dossier parent absent avant un composant de 300 « x » : `has`, `pathOf`,
+  `cleanTemporaries`, `stage`, `materialize` rendent la `VALIDATION` exacte (code et message par opération) ; sans la
+  borne, `has` rendrait faux et `cleanTemporaries` 0. Limite : 255 « x » admis (`has` faux, 0 nettoyé), 256 refusé ;
+  128 « é » refusé hors Windows, admis (`has` faux) sous Windows. Rien n'est créé.
+- **MC66-K-2, K-3, K-4, KW-1** (fiche) : compte rendu RW2 corrigé en place, passages inexacts barrés et renvoyés à la
+  revue : assemblage réellement fusionné par `8658813` (`f76fbd9`) ; limite écrite inexacte, levée par K-1 ; borne
+  observable sous Linux ; `enregistrés.` non affirmé.
+- **MC66-KW-1** (`sync-historique-poste.test.ts`) : les commentaires n'annoncent plus que Windows retire le point final ;
+  les deux issues restent admises, la prochaine recette dira laquelle a lieu.
+- **MC66-KW-2** : `createEntries` compare l'identité par `statSync(…, { bigint: true })`, `dev` et `ino`.
+- **MC66-KW-6, K-7** : `trySwap(pending, de, vers, ensuite)` : le renommage puis l'étape suivante (lien ou dossier).
+  Seul un refus du **renommage** sous win32 mène à la branche « refusé par le système » ; toute autre erreur est
+  relancée avec l'étape nommée (« Échange du dossier, étape « après le renommage » : … »), après attente de la copie
+  en cours (plus de copie qui continue pendant le nettoyage).
+- **MC66-KW-7** : indentation corrigée.
+- **MC66-K-5** (information) : borne fixée par ce commit ; la coordination peut compléter le commentaire du contrat
+  `FilesPort` (`src/backend/modules/types.ts`, hors de mes fichiers) : `has`, `pathOf`, `stage` et `materialize`
+  rendent `VALIDATION` (`COMPONENT_TOO_LONG_MESSAGE`) pour un composant du chemin de l'espace au-delà de 255 unités
+  UTF-16 sous Windows, 255 octets UTF-8 ailleurs, même si un dossier du chemin est absent.
+
+**Essais qui tournent différemment sous win32** (complément du tableau RW2) :
+| Essai | Linux / POSIX | win32 |
+|---|---|---|
+| MC66-K-1 (règle pure) | identique : les trois plateformes sont passées en paramètre | identique |
+| MC66-K-3 | 128 « é » derrière un dossier absent : `VALIDATION` | 128 « é » : admis, `has` faux |
+| `trySwap` | toute erreur relancée avec l'étape | refus du renommage seul admis ; erreur de l'étape suivante relancée |
+
+**Vérifié** (Linux seulement) :
+- `typecheck` conforme ; `sync-magasin-espace`, `sync-historique-poste`, `contrat-c5`, `sync-contents`,
+  `sync-point-magasin` : **75 réussis, 1 sauté** (root, 08:25:09Z) ; les deux premiers sous le compte sans privilège
+  (uid 4321) : **44 réussis, 6 sautés** (sauts existants « root » et « win32 », 08:25:18Z).
+- Mutations (`mut-mc66.py`, worktree jetable de `cbf87b3`, TMPDIR privé, 08:25:38Z → 08:26:19Z) : **6/6 détectées**
+  (borne éteinte ; `>=` hors Windows ; unités au lieu d'octets hors Windows ; octets au lieu d'unités sous Windows ;
+  `>=` sous Windows ; message générique au lieu de la règle).
+- Non mutable utilement sous Linux (dit, non compté) : la condition « étape = renommage » de `trySwap` (l'échange ne
+  lève pas sous Linux).
+- `check-overlaps --chantier K` (08:26:23Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (08:26:27Z → 08:36:37Z, sur `cbf87b3`) : **vert** — vitest 255 fichiers réussis, 1 sauté ; 2762 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (prochaine recette ; non affirmable d'ici) : MC66-K-1 et K-3 sous win32 (128 « é »
+admis), en plus de la liste RW2 et de MC66-KW-3 à KW-5.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations MC66 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations de la borne des composants selon le système (revue MC66-K-1, MC66-K-3). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc66.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC66-K-1 borne éteinte', STO,
+   "  if (resolve(path).split(/[\\\\/]+/).some((c) => componentTooLong(c))) {", "  if (resolve(path).split(/[\\\\/]+/).some(() => false)) {", [T_MS]),
+  ('MC66-K-1 borne hors Windows à 255 octets inclus (>=)', STO,
+   "Buffer.byteLength(component, 'utf8') > 255;", "Buffer.byteLength(component, 'utf8') >= 255;", [T_MS]),
+  ('MC66-K-1 hors Windows : unités UTF-16 au lieu d’octets', STO,
+   "Buffer.byteLength(component, 'utf8') > 255;", "component.length > 255;", [T_MS]),
+  ('MC66-K-1 sous Windows : octets UTF-8 au lieu d’unités', STO,
+   "platform === 'win32' ? component.length > 255 :", "platform === 'win32' ? Buffer.byteLength(component, 'utf8') > 255 :", [T_MS]),
+  ('MC66-K-1 sous Windows à 255 unités incluses (>=)', STO,
+   "platform === 'win32' ? component.length > 255 :", "platform === 'win32' ? component.length >= 255 :", [T_MS]),
+  ('MC66-K-1 message de la règle remplacé par le message générique', STO,
+   "return new PosError('VALIDATION', `${what} : ${COMPONENT_TOO_LONG_MESSAGE}`);", "return new PosError('VALIDATION', `${what} : nom ou chemin trop long pour le système.`);", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+### 2026-10-05T09:12Z — LIV-20261005-0915-K reçu (lu à 09:12Z ; MC67 : `b1ffdae` intégré, levée sans réserve, MC66-K-1 levée ; mineurs MC67-K-1, K-2 ; réponses du propriétaire à R-48 (Q-1 à Q-20) : ADR-K11 v4, cohérence Q-3/Q-14, Q-3/Q-13, Q-7, plan de lots ; assemblage `841b386` fusionné)
+
+### 2026-10-05T09:19Z — ADR-K11, version 4 — Réplication partielle par projet et réunions partagées (R-48), limitée aux réponses du propriétaire (étude de conception, LIV-20261005-0915-K ; **non appliquée** : rien n'est construit avant le moment A)
+
+**Statut** :
+- étude seule : ni code, ni migration ;
+- **texte autonome** : il remplace la version 3 (« 2026-10-05T02:16Z », présentée au propriétaire) en ne gardant que les
+  **branches retenues** par ses réponses du 2026-10-05 vers 09:00Z (`docs/coordination/reponses/REP-20261005-0900-R-48-choix.md`) ;
+  les versions 1 à 3 restent au journal pour la trace ;
+- traite les réserves MC65-K-1 à K-7 et K-9, chiffre Q-3, Q-7 et Q-11, examine les trois points de cohérence de la
+  coordination et propose un plan de lots pour le moment A.
+
+**Légende** : **[V]** vérifié dans le code à `08eba24` (assemblage `841b386` fusionné) ; **[H]** hypothèse ; **[P]**
+proposition de K ; **R-42** choix technique réversible ; **Q-n** question au propriétaire ; **C-n** point de la
+coordination.
+
+**Constats et demandes traités ici** :
+
+| Constat ou demande | Section |
+|---|---|
+| MC65-K-1 (historique propre au poste complet au réalignement) | §B.1, §B.4, L2 |
+| MC65-K-2 (quatre tables de M) | §B.3 |
+| MC65-K-3 (historique de l'état réduit, relevé des lacunes, C-6) | §B.2, L1, C-6 |
+| MC65-K-4 (« titre et date étendus aux invités ») | §E.2 |
+| MC65-K-5 (termes simples) | Q-21 |
+| MC65-K-6 (fourchette) | §H |
+| MC65-K-7 (limites à dire) | §B.5 |
+| MC65-K-9 (portée d'une opération reçue) | §A.3 |
+| Chiffrer Q-3, Q-7, Q-11 | §H |
+| Cohérence Q-3/Q-14, Q-3/Q-13, Q-7 | §F |
+| Plan de lots, frontière avec l'ergonomie (R-50) | §G |
+
+#### 0. Décisions et constat
+
+**Décisions confirmées** : R-48 (`REP-20261004-2330-R-48.md`) : une réunion est vue par les lecteurs du projet et par les
+membres de l'équipe **invités** ; un poste ne reçoit que ce que son compte peut lire (option b). Puis, sur l'étude :
+
+| Question | Réponse retenue | Effet sur la conception |
+|---|---|---|
+| Q-18, Q-2, Q-19 | toute personne qui peut modifier la réunion invite, en ajoutant un membre comme participant ; l'invité **lit seulement** ; Q-19 sans objet | invitation = participant relié à un compte (§E.1) ; aucun chemin d'écriture de l'invité |
+| Q-3 | point repris d'un élément : **intitulé neutre** chez l'invité | §E.2, §F.1 |
+| Q-14 | **compte rendu entier**, plus les **décisions et actions créées par la réunion** | §E.2 |
+| Q-7 | **brouillon partagé** avec les participants, invités compris | §E.3, §F.3 |
+| Q-1 | ni enregistrements ni transcriptions aux invités | flux R-46 inchangés |
+| Q-8 | personne extérieure = simple nom, sans accès | inchangé |
+| Q-10 | accès partiel : **seulement sa partie, en lecture seule** | §C |
+| Q-11 | éléments cachés par une règle : **non copiés** | §C |
+| Q-13, Q-12 | dépendance vers un projet non lu : **titre et état** de l'élément | §D |
+| Q-6, Q-15 | reste visible de toute l'équipe accepté ; l'invité voit le nom du projet | §E.2 ; aucune mesure « événements sans nom » |
+| Q-5, Q-16, Q-20 | limites acceptées ; enregistrements personnels d'un projet perdu **effacés** du poste | §B.3, §B.5 |
+| Q-4 | portée = ce que lit le compte qui synchronise | §A |
+| Q-17 | point seulement sur une machine ou un compte **réservés** | §G, L6 |
+| Q-9 | construction **en parallèle** de l'ergonomie (R-50) | §G (frontière) |
+
+**Constat [V]** (repris de la v3 et revérifié à `08eba24`) :
+- **Le point ne filtre rien aujourd'hui** : `pull(after)` rend toutes les opérations appliquées
+  (`sync-server/authority.ts:612`) ; l'état initial est une sauvegarde entière (`backup.create`, `:200`). Le point relève
+  les objets touchés par opération (`entities`, `:568-578`).
+- **Le poste rejoue la méthode** reçue (`sync/service.ts:1375`, `source: 'received'`), avec les mêmes contrôles qu'un
+  appel direct ; une cible introuvable n'admet qu'une permission sur tout l'espace (`core/access/targets.ts:143`). Le
+  drapeau de rejeu reçu est lisible par les modules (`workspace/session.ts:68`, `:167` ; déjà employé par M,
+  `recordings/index.ts:164`).
+- **Historique** : `events` est **reproduit** par le rejeu, jamais copié (`modules/core/index.ts:11`, `:29`). Le retrait
+  n'est admis que dans la copie d'état initial ou de jonction, « et nulle part ailleurs » (`modules/types.ts:248`). Le
+  relevé des retraits n'admet que deux contextes (`sync/index.ts:176`, `CHECK (context IN ('initial-state', 'join'))`).
+- **Historique propre au poste** = actions du poste **ou** genres déclarés (`isStationHistory`,
+  `sync/station.ts:46-48`) ; actions du poste : `sync.*`, `backup.*`, `workspace.*`, `app.*`, `profile.*`, `shell.*`,
+  `access.account_selected`, `access.account_left`, `access.denied` (`core/sync/journal.ts:85-90`).
+- **Noyau** : `links.to_id … REFERENCES items` (`modules/core/migrations.ts:105`) ; `foreign_key_check` refuse un état
+  incohérent (`sync/station.ts:125`).
+- **Droits** : permission = sélecteur × portée (espace, projet, type, objet) × **règle facultative** sur l'objet visé
+  (`@moi` = nom du compte) (`contracts/api/access.ts:10`, `:50-56`) ; une permission à règle n'accorde que les objets
+  qui la vérifient (`core/access/decision.ts:225-233`) ; `readsWithin` fait figurer un projet lu par type ou objet
+  seulement (`access/service.ts:548-557`).
+- **Réunions** (module du chantier C, clos) :
+  - un point d'ordre du jour ne peut viser qu'un élément **du même projet** (`meetings/service.ts:491`) ; son intitulé
+    est un **texte enregistré**, par défaut « référence — titre » de l'élément au moment de l'ajout (`:497`) ;
+  - le **brouillon** du compte rendu (une ligne par réunion, `meeting_minutes_drafts`, avec `rev`) est produit par
+    `buildMinutes` (`:853-865`) ; ses sections « ordre du jour », « faits » et « points incertains » **recopient les
+    intitulés** des points (`core/meetings/minutes.ts:70-78`, `:99-103`) ; la section « validé » cite la référence et
+    le titre des objets créés (`:79-88`) ; « en attente » et « écarté » citent titres, extraits et motifs (`:89-98`) ;
+  - l'enregistrement d'un brouillon refuse une révision dépassée (`CONFLICT`, `meetings/service.ts:909-910`) ;
+  - la **publication** fige les sections du brouillon, avec une empreinte (`:938-966`, insertion `:956`, table `meeting_minutes`,
+    déclencheurs d'immuabilité) ;
+  - les objets créés par la réunion sont retrouvés par le lien `produced_by` (`:338-341`) ;
+  - `meetings.list` exige un projet (`core/access/catalog.ts:225`) ; « modifier la réunion » = écritures `meetings.*`
+    de portée `item('meetingId')` ou `entity()` (`:227-246`).
+- **Enregistrements (M)** : quatre tables propres au poste portent `project_id … REFERENCES projects` :
+  `recording_consents` (`recordings/migrations.ts:22`), `recordings` (`:43`), `recording_transcripts` (`:62`),
+  `recording_captures` (`:112`) ; les tables répliquées du partage sont des « métadonnées seulement, sans texte ni
+  titre » (`recordings/index.ts:67-68`).
+
+#### A. Ce que reçoit un poste
+
+**Garantie** [P] : aucune donnée nouvelle n'est remise hors de la portée du **compte qui synchronise** (Q-4), y compris
+entre un changement de portée et le réalignement (§A.6). Le retrait de ce qui a déjà été remis est coopératif (Q-5, Q-16).
+
+**A.1 Trois modes de remise** [P, R-42] :
+
+| Mode | Pour | Ce que remet le point | Sur le poste |
+|---|---|---|---|
+| **Projet entier** | comptes qui lisent tout le projet (lecture sans règle, de portée espace ou projet) ; portée espace | les **opérations** | rejeu de la méthode |
+| **Copie de réunion** | invités (§E) | un **document d'état** de la réunion, recalculé par le point après chaque opération qui la touche | remplacement entier, **lecture seule**, dans des tables de K propres au poste |
+| **Copie partielle** | comptes qui ne lisent qu'une partie du projet : par type, par objet, ou sous règle (Q-10, Q-11) | un document d'état **par objet lisible**, recalculé après chaque opération sur l'objet | idem ; jamais dans `items` ou `projects` |
+
+Un compte qui lit **tout** le projet sans règle est en mode projet entier, même s'il détient aussi des permissions à
+règle (l'union des permissions accorde tout). [P] « Lisible » pour un objet = ce que décide `items.get` sur cet objet
+pour ce compte, par le **même code de décision** au point (§C).
+
+**A.2 Portée d'une opération** [P, R-42] (inchangé depuis la v3, levé par MC65) : portée des **lignes répliquées qu'elle
+écrit**, selon la portée déclarée de chaque table (L0), jamais élargie par ses événements ; un lien a la portée de ses
+deux extrémités ; relevé au point pendant le rejeu (`createSession` de `node:sqlite`, présent dans le Node d'Electron
+selon MC65-K-8 [V par la revue] ; à confirmer en tête de L1 avec les déclencheurs). Remise en mode projet entier
+seulement si **toutes** ses portées sont dans celle du poste.
+
+**A.3 Opérations de portée espace** (`access.*`) : remises à tous et rejouées partout. En rejeu reçu d'une opération de
+portée espace, le poste ne refait ni la décision d'accès, ni la délégation, ni les contrôles d'existence (« le point
+fait foi »). **Comment le poste le sait** (MC65-K-9) [P] : le point transmet la portée de chaque opération dans le
+protocole 2 (L0) ; le module d'accès lit `callInfo().replaySource === 'received'` et cette portée. Jamais déduit du seul
+nom de la méthode.
+
+**A.4 Réunions chez un lecteur du projet** : méthodes `meetings.*` captées et rejouées, après vérification méthode par
+méthode du rejeu des 18 écritures (L4). **Chez un invité** : jamais de rejeu ; seulement la copie de réunion.
+
+**A.5 Opération sans ligne répliquée** : portée « origine seule » ; gardée au point, remise à aucun autre poste.
+
+**A.6 Entre le signal et le réalignement** : le point ne remet que les opérations dont la portée tient dans
+l'**intersection** de l'ancienne et de la nouvelle portée, avec le signal `scopeChanged`.
+
+#### B. Changement de portée : réalignement par un état initial réduit
+
+[P, R-42] Tout gain ou perte d'un **projet entier** passe par un nouvel état initial réduit au numéro **n**, préparé dans
+un dossier temporaire par le chemin de `sync.join`. Un seul curseur global. Les copies de réunion et les copies
+partielles ne demandent pas de réalignement : elles arrivent et partent par document.
+
+**B.1 Ordre** :
+1. signal `scopeChanged` au tirage ;
+2. le poste envoie d'abord ses opérations non envoyées ;
+3. il demande l'état réduit au numéro n ;
+4. il y **reporte** :
+   - opérations encore en attente : réapplication locale sur l'état n ; en cas d'échec, marque « à appliquer au
+     retour » (exception à la règle de saut, `sync/service.ts:1367`) ; opérations hors portée : gardées au journal
+     avec le motif « hors de votre portée (accès retiré) », jamais envoyées ;
+   - **tout l'historique propre au poste** (MC65-K-1) : chaque ligne `events` pour laquelle `isStationHistory` est
+     vrai (actions du poste **et** genres déclarés), dans l'ordre, avec la plage relevée pour le contrôle
+     d'intégrité. Les traces de synchronisation, de sauvegarde, de choix du compte et **de refus d'accès** survivent
+     ainsi au réalignement ;
+   - conflits ouverts sur des objets encore en portée ; les autres retirés, notés au journal ;
+   - données propres au poste des projets encore en portée (§B.3 pour les autres) ;
+   - copies de réunion et copies partielles : gardées ;
+5. échange du dossier à la réouverture ; l'ancienne copie est supprimée entière.
+
+**B.2 Historique de l'état réduit** (MC65-K-3) [P, R-42] :
+- l'état réduit, construit **par le point**, garde les lignes `events` de portée espace (`project_id` nul) et celles des
+  projets **en portée** ; il retire celles des projets hors portée ;
+- le point relève ces retraits par **plages** (projet, nombre, premier et dernier numéro), dans une table nouvelle de la
+  copie, comme l'historique propre au poste aujourd'hui ; contexte nouveau `scope` : le `CHECK` de `sync/index.ts:176`
+  ne l'admet pas, d'où une migration (`sync.0011`, L1) ;
+- le contrôle d'intégrité du journal (`backup/audit.ts`, A) lit ces plages comme des lacunes admises ;
+- **C-6 aligné** : extension du contrat de l'historique (`types.ts:248`) à **deux** gestes : (1) **retrait** de
+  l'historique des projets hors portée dans l'état réduit, relevé par plages ; (2) **ajout** de l'historique propre au
+  poste dans la copie préparée ; contrôle d'intégrité des deux (A).
+
+**B.3 Enregistrements personnels d'un projet perdu** (Q-16 « effacés », MC65-K-2) : les lignes des quatre tables de M
+citées au §0 pour ce projet, les lignes qui en dépendent par clé étrangère, et leurs fichiers sous
+`files/recordings`, **ne sont pas reportées** dans la copie préparée ; l'ancienne copie est supprimée entière. Aucune
+migration de M. [H] La liste exacte des tables dépendantes (transcriptions, extractions, citations, captures, contenus
+de partage) se lit sur les clés étrangères de `recordings/migrations.ts` ; à confirmer avec M en tête de L2. Effacement
+**dit avant** la confirmation à l'écran de synchronisation, comme R-46 C.
+
+**B.4 Invité devenu lecteur, et l'inverse** : invité → lecteur : le projet arrive par le réalignement, puis la copie de
+réunion est retirée ; lecteur → invité : le projet part par le réalignement, puis le point remet la copie de réunion.
+Même règle entre copie partielle et projet entier.
+
+**B.5 Limites dites** (Q-5, Q-16, Q-20 acceptées ; MC65-K-7) :
+- un poste hors ligne garde sa copie jusqu'à sa reconnexion ;
+- sauvegardes et exports déjà faits gardent les données ;
+- le réalignement retélécharge toute la portée ;
+- **des écritures faites hors ligne sur un projet dont l'accès a été retiré ne sont jamais transmises** : elles restent
+  au journal, avec leur motif ;
+- **une écriture dont la réapplication échoue disparaît de l'écran** jusqu'à son retour du point ;
+- le point est la seule copie complète ; sa sauvegarde est indispensable (Q-20, L6).
+
+#### C. Accès partiel (Q-10 « seulement sa partie, en lecture seule » ; Q-11 « non copiés »)
+
+- **Qui** : un compte qui lit un projet seulement par type, par objet ou sous règle (`readsWithin`, ou une lecture à
+  règle de portée espace ou projet).
+- **Ce qu'il reçoit** [P] : pour chaque objet que `items.get` lui accorde, un document d'état (champs, état, titre,
+  référence), plus l'en-tête du projet (nom) et la part de méthode nécessaire à l'affichage (types et champs de ces
+  objets). Rien d'autre du projet : ni historique, ni liens vers des objets non lisibles, ni réunions (sauf invitation).
+- **Règles** (« @moi ») : le point évalue la règle de chaque objet **après chaque opération** qui le touche ; un objet
+  qui cesse de la vérifier est **retiré** de la copie (document de retrait), un objet qui la vérifie arrive. C'est le
+  sens de « non copiés » : un objet caché par la règle n'est jamais sur le poste.
+- **Lecture seule** : aucune écriture locale sur une copie partielle ; une permission d'écriture que le compte détiendrait
+  sur ces objets ne sert pas d'un poste à l'autre (limite dite à l'écran des droits, L3).
+- **Coût et risque** : décision d'accès au point pour chaque objet touché × chaque compte partiel ; à mesurer en L1
+  (risque de performance pour un grand projet et beaucoup de comptes partiels) [H].
+
+#### D. Dépendances vers un projet non lu (Q-13 « titre et état » ; Q-12)
+
+- Un lien `depends_on` de A vers un objet de B non lu arrive avec une **extrémité de remplacement** : référence, titre,
+  état (champ d'état de la méthode de B), recalculée après chaque opération sur l'objet de B.
+- Clé étrangère `links.to_id → items` (`modules/core/migrations.ts:105`) : l'objet de B n'est pas dans `items` du poste. Il faut
+  donc une **migration du noyau (COORD)** qui permette à un lien de viser une extrémité de remplacement (L5).
+- Q-12 : « Lire les dépendances » d'un projet non lu montre ces mêmes extrémités, rien de plus.
+- L'historique des dépendances entrantes et le portefeuille n'affichent que ce que le poste détient, extrémités de
+  remplacement comprises.
+
+#### E. Invités
+
+**E.1 Invitation** (Q-18, Q-2) [P] :
+- `meeting_participants.account_id TEXT NULL` (migration `meetings.0002`) : un participant relié à un compte actif de
+  l'équipe **est invité** ; un nom libre reste possible, sans accès (Q-8) ;
+- inviter = `meetings.addParticipant` avec un compte, donc réservé à qui peut modifier la réunion ; retirer le
+  participant, ou délier le compte, retire l'invitation (document de retrait) ;
+- l'invité ne lit que sa copie : aucune écriture, aucune invitation par lui ;
+- un participant relié qui lit déjà le projet n'a pas de copie : il a le projet ;
+- nom affiché = nom du compte ; compte désactivé : ligne gardée, plus aucun accès.
+
+**E.2 Contenu de la copie de réunion** :
+- objet, **date**, type de réunion, participants, notes générales, nom du projet (Q-15) ;
+- **ordre du jour** : un point qui vise un élément (`item_id` non nul) porte un **intitulé neutre** [P, R-42 :
+  « Point n — élément du projet »], quel que soit le texte écrit ; l'élément visé n'est jamais remis ; un point sans
+  élément garde son intitulé ;
+- **compte rendu publié, entier** (toutes ses versions) : voir §F.1 pour les intitulés qu'il recopie ;
+- **décisions et actions créées par la réunion** (supplément de Q-14) : référence, type, titre, état et dates clés de
+  chaque objet relié par `produced_by`, recalculés après chaque opération sur l'un d'eux (le point garde la relation
+  objet → réunion) ;
+- **brouillon partagé** (Q-7) : §E.3 ;
+- **pas d'enregistrement ni de transcription** (Q-1) ; aucune ligne de partage de M n'est remise à l'invité ;
+- **MC65-K-4** : la règle R-46 D porte sur le **titre et la date de la réunion** (« le titre et la date de la réunion
+  ne sont transmis qu'aux personnes qui peuvent lire le projet », `REP-20261002-1250-R-46.md:15`) ; son extension aux
+  invités est réalisée par la copie de réunion elle-même (objet et date ci-dessus). Les tables de partage de M,
+  « sans texte ni titre », ne sont pas concernées. Aucun mécanisme de M n'est nécessaire.
+- **pièces jointes** : servies à l'invité par la route des contenus du point, qui consulte le port « invités d'un
+  objet » ; dépend du reste ouvert de C5 (préalable, `UC42.fichiers-c5`).
+
+**E.3 Brouillon partagé (Q-7)** :
+- `meeting_minutes_drafts` devient une **table répliquée** de portée projet : les lecteurs du projet reçoivent le
+  brouillon par rejeu de `generateMinutes` et `saveMinutesDraft` ;
+- **concurrence** : deux postes qui enregistrent depuis la même révision : la seconde écriture est refusée au point par
+  le contrôle existant (`CONFLICT`, `meetings/service.ts:909-910`) et revient en conflit au poste qui l'a faite (C4) ;
+  [H] le traitement exact du refus au point suit ADR-K9, à vérifier en L4 ;
+- **chez l'invité** : le brouillon (sections, révision, auteur et date de la dernière modification) fait partie de la
+  copie de réunion, recalculée après chaque enregistrement ; lecture seule ;
+- **ce que voient les lecteurs du projet** : le brouillon, comme aujourd'hui sur un poste (lecture de la réunion) ; ils
+  le voient tous, participants ou non : le mode projet entier ne filtre pas une ligne par participant. Q-7 dit
+  « partagé avec les autres participants, invités compris » ; elle ne demande pas de le cacher aux lecteurs non
+  participants. Pas de conflit [P] ; si le propriétaire voulait le cacher aux lecteurs non participants, ce serait une
+  autre conception (non chiffrée).
+
+#### F. Points de cohérence demandés par la coordination
+
+**F.1 Q-3 avec Q-14 — conflit réel** [V] :
+- le compte rendu **recopie les intitulés de l'ordre du jour** dans trois sections (« ordre du jour », « faits »,
+  « points incertains », `minutes.ts:70-78`, `:99-103`) ; un point repris d'un élément porte par défaut
+  « référence — titre » (`service.ts:497`) ;
+- la version publiée est **figée** avec son empreinte (`service.ts:938-966`) ;
+- donc « intitulé neutre » (Q-3) et « compte rendu entier » (Q-14) se contredisent : l'invité lirait dans le compte
+  rendu le titre que l'ordre du jour lui cache. Le brouillon partagé (Q-7) a le même effet ;
+- deux issues techniques : (a) l'invité reçoit une **version adaptée** du compte rendu et du brouillon, où ces intitulés
+  sont remplacés par l'intitulé neutre ; la version des membres reste inchangée et l'empreinte ne vaut que pour elle ;
+  la copie de l'invité est signalée « version pour invité » ; (b) l'invité reçoit le compte rendu **tel que publié** ;
+  l'intitulé neutre ne vaut que pour l'ordre du jour ;
+- dans les deux cas, ce que les participants écrivent dans les **notes** n'est jamais réécrit : un titre cité dans
+  une note reste lisible. À dire ;
+- question au propriétaire : **Q-21** ci-dessous.
+
+**F.2 Q-3 avec Q-13 — pas de contradiction** [V] :
+- un point d'ordre du jour ne vise qu'un élément **du même projet** que la réunion (`service.ts:491`) ; l'invité ne lit
+  pas ce projet ;
+- Q-13 montre le titre et l'état d'un élément de B aux **lecteurs d'un projet A qui dépend** de cet élément ;
+- deux publics différents. Une même personne peut appartenir aux deux (invitée à une réunion de B **et** lectrice de A
+  qui dépend d'un élément de B) : elle lit alors le titre de cet élément par la dépendance, et un intitulé neutre dans
+  l'ordre du jour, sans pouvoir relier les deux. Elle n'apprend rien de plus que ce que Q-13 lui accorde déjà. Rien ne
+  se contredit ; à dire comme précision.
+
+**F.3 Q-7 — copie chez les invités et lecteurs** : §E.3. Pas de conflit ; seule la question F.1 touche aussi le
+brouillon.
+
+#### G. Lots pour le moment A
+
+**Frontière avec l'ergonomie (R-50, en parallèle)** [P] : **K** : backend, contrats d'API, synchronisation, droits ;
+écrans de K (`src/renderer/features/sync/**`, `src/renderer/features/access/**`). **Ergonomie** : présentation de tous
+les autres écrans. Quand R-48 demande un changement visible dans un écran qui n'est pas à K, K fournit la méthode
+d'API et la donnée, et le fichier d'écran reste à un seul responsable désigné par la coordination (liste ci-dessous).
+
+**Réserves MC65 en tête** : MC65-K-9 en L0 ; MC65-K-3 en L1 ; MC65-K-1, K-2, K-7 en L2 ; MC65-K-4 en L4 (aucun
+mécanisme de M) ; MC65-K-5 et K-6 dans cette version.
+
+**Contrats à figer d'abord (L0)**, un seul responsable à la fois :
+1. `src/backend/modules/types.ts` (COORD) : portée déclarée par table répliquée (espace, projet, lien à deux
+   extrémités) ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 (retrait par
+   portée, ajout de l'historique propre au poste) ;
+2. `docs/CONTRACTS.md` §9 (COORD) : réécrit (C-4) ;
+3. `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`, `src/core/sync/journal.ts` (K) : protocole 2 (portée
+   transmise par opération, signal, documents de copie, retrait), motifs du journal, méthodes de lecture des copies ;
+4. `src/core/contracts/api/meetings.ts` (responsable des réunions, C-1) : participant relié à un compte, liste
+   « réunions où je suis invité », lecture d'une copie de réunion ;
+5. `src/core/contracts/api/access.ts` (K) : conséquences « projet entier / partie / invité » rendues par les droits.
+
+| Lot | Contenu | Fichiers (responsable) | Migrations | Essais | Moments C [H] |
+|---|---|---|---|---|---|
+| **L0 Contrats** | les cinq contrats ci-dessus ; portée de chaque table répliquée (noyau, accès, M, réunions) | ci-dessus ; déclarations dans `modules/core/index.ts` (COORD), `access/index.ts` (K), `recordings/index.ts` (M), `meetings/index.ts` (C-1) | — | toute table répliquée a une portée ; table sans portée refusée ; portée transmise par opération | 2–3 |
+| **L1 Point** | relevé des lignes écrites ; portée par opération ; tirage par compte et intersection ; état réduit (historique retiré par plages, MC65-K-3) ; copies de réunion, copies partielles avec évaluation des règles, extrémités de remplacement ; documents de retrait ; route des contenus pour invités | `src/backend/sync-server/**`, `src/backend/modules/sync/**` (K) | `sync.0011` (portées par opération ; portée servie par nœud ; plages `scope`) | rien hors portée, au tirage ni à l'état initial ; `access.assign` d'espace ; lien entre deux projets ; objet qui entre puis sort d'une règle ; intersection ; plages lues par le contrôle d'intégrité | 9–14 |
+| **L2 Poste** | réalignement complet (§B), dont **tout** l'historique propre au poste (MC65-K-1) et l'effacement des enregistrements d'un projet perdu (MC65-K-2) ; tables des copies ; journal ; concordance par portée ; limites dites (MC65-K-7) ; refus des espaces du protocole 1 | `src/backend/modules/sync/**`, `src/renderer/features/sync/**` (K) ; `src/backend/modules/backup/audit.ts` (A) | `sync.0012` (copies ; marque des opérations) | perte puis gain ; réapplication et retour ; **refus d'accès tracé avant le réalignement encore présent après** ; enregistrement d'un projet perdu effacé, d'un projet gardé reporté ; contrôle d'intégrité vert | 6–9 |
+| **L3 Droits** | rejeu reçu « le point fait foi » ; décision locale des copies (invitation, partie) ; décision de la route des contenus ; conséquences affichées (partie en lecture seule) | `src/core/access/**`, `src/backend/modules/access/**`, `src/renderer/features/access/**` (K) | — | table de décision de l'invité et du compte partiel ; rejeu d'`access.assign` d'un administrateur de projet sans le projet ; rôle de portée objet sans l'objet | 3–6 |
+| **L4 Réunions** | réplication déclarée (dont le brouillon, Q-7) ; rejeu des 18 écritures vérifié ; participant relié et invitation ; document pour invité (intitulé neutre, compte rendu selon Q-21, objets produits, brouillon) ; liste des réunions où l'on est invité ; pièces jointes par C5 | `src/backend/modules/meetings/**`, `src/core/meetings/**` sauf `config.ts` et `similarity.ts` (R, CH-40, à confirmer), `src/core/contracts/api/meetings.ts` : **responsable à désigner (C-1)** | `meetings.0002` (`account_id` ; pièces jointes rattachées) | réunion vue par lecteur et invité, jamais par un tiers ; intitulé neutre ; recalcul après une opération sur un objet produit ; brouillon concurrent refusé puis rechargé ; pièce jointe servie à l'invité | 8–15 |
+| **L5 Noyau** | extrémités de remplacement (Q-13) ; dépendances entrantes ; portefeuille | `src/backend/modules/core/**`, `src/core/domain/**` (COORD) ; `history.ts` (R, CH-40) ; `src/core/portfolio/dependencies.ts` (F) | migration du noyau (lien vers une extrémité de remplacement) | état réduit sans lien orphelin ; extrémité mise à jour ; dépendances d'un projet non lu | 3–4 |
+| **L6 Hébergement** | point seulement sur machine ou compte réservés (Q-17) : confirmation explicite à l'écran, refus de lancer le point sous un compte du système qui a ouvert un espace d'équipe de la même équipe [P] ; sauvegarde du point planifiée et dite (Q-20) | `src/backend/modules/hosting/**`, `src/renderer/features/hosting/**` (O) | — | lancement refusé ou confirmé ; sauvegarde planifiée | 1–3 |
+| **L7 Preuve** | e2e : deux postes, un lecteur, un invité, un compte partiel ; vérification à deux instances ; documentation | K ; Q (`UC42.verif-deux-instances`) | — | parcours complets | 2–3 |
+| **Préalable C5** | reste ouvert de `UC42.fichiers-c5` | K, part non attribuée (C-2) | — | présence au point avant l'envoi et le rejeu | 2–4 |
+
+**Fichiers d'écran que R-48 doit modifier hors des écrans de K** (pour un seul responsable par fichier, à fixer par la
+coordination avec l'ergonomie) :
+
+| Fichier | Responsable au registre | Changement demandé par R-48 | Donnée fournie par |
+|---|---|---|---|
+| `src/renderer/features/meetings/SessionPanel.tsx` | C (clos ; `UC30.tenue`) | ajout d'un participant : « membre de l'équipe » ou « nom libre » ; mention « invité (lecture) » | `meetings.addParticipant` (L4) |
+| `src/renderer/features/meetings/MeetingView.tsx` | COORD (`UC30.ecran-reunion`) | vue en lecture seule d'une copie de réunion (invité) ; mention « version pour invité » si Q-21 (a) | méthode de lecture de la copie (L4) |
+| `src/renderer/features/meetings/MeetingsTab.tsx` | C (clos) | entrée « Réunions où je suis invité » (la liste actuelle exige un projet) | liste des réunions invitées (L4) |
+| `src/renderer/features/meetings/MinutesPanel.tsx` | C (clos ; `UC32.compte-rendu`) | mention « brouillon partagé avec les participants, invités compris » ; rechargement après un refus de révision | brouillon répliqué (L4) |
+| `src/renderer/features/projects/ItemEditor.tsx` | COORD (`UC35`, `UC08`) | dépendance vers un objet non lu : extrémité de remplacement (titre, état), non ouvrable | lien et extrémité (L5) |
+| `src/renderer/features/portfolio/DependenciesTab.tsx` | F (`UC21.dependances`) | idem dans l'onglet des dépendances | L5 |
+| écrans de projet (`src/renderer/features/projects/**`) | COORD | projet en **copie partielle** : lecture seule, objets lisibles seulement | voir C-7 |
+| écran « Mon travail » (R-50, à créer) | ergonomie | réunions de la semaine : inclure les réunions où l'on est invité | liste des réunions invitées (L4) |
+
+#### H. Chiffrage (ordre de grandeur [H])
+
+Base de l'étude (réponses minimales) : 27 à 45 moments C. Ajustements selon les réponses retenues :
+
+| Réponse | Supplément | Raison |
+|---|---|---|
+| Q-14 objets produits | +1 à 2 | recalcul du document après une opération sur un objet produit |
+| Q-10 (ii) partie en lecture seule | +3 à 5 | copies partielles, lecture des copies |
+| Q-13 titre et état | +2 | migration du noyau, extrémités |
+| **Q-3** intitulé neutre | **+0 à 1** | remplacement à la construction du document ; essais |
+| **Q-7** brouillon partagé | **+1 à 2** | table répliquée, concurrence par révision, brouillon dans la copie de l'invité |
+| **Q-11** non copiés | **+2 à 3** | évaluation des règles au point après chaque opération, arrivée et retrait d'objets, coût à mesurer |
+| Q-17 hébergement réservé | +0 à 1 | confirmation et refus de lancement (O) |
+| Q-16 « effacés », Q-1 non, Q-2 lecture, Q-6 accepté | 0 | aucune branche nouvelle (« événements sans nom » retiré) |
+| **Q-21 (a)** si retenue | +1 à 2 | version du compte rendu et du brouillon pour l'invité |
+
+- **Répartition par lot** : celle du tableau du §G (suppléments rangés dans leur lot : Q-14, Q-3, Q-7 en L4 ; Q-10
+  en L1 et L3 ; Q-11 en L1 ; Q-13 en L5 ; Q-17 en L6) ; somme des lots : 36 à 61.
+- **Total** : de **36** (27 + 1 + 3 + 2 + 0 + 1 + 2 + 0) à **61** (45 + 2 + 5 + 2 + 1 + 2 + 3 + 1) moments C, et **63**
+  avec Q-21 (a). La coordination annonçait 33 à 54 sans Q-3, Q-7, Q-11 et Q-17.
+- **Limites** (MC65-K-6) : la fourchette ne contient plus de branche non chiffrée ; restent [H] le relevé des
+  modifications (L1), le coût des règles au point (Q-11) et le responsable du module des réunions (C-1).
+- **Chemin critique** : L0 → L1 → L2 → L7 ; L4 après le préalable C5 ; L3, L5, L6 en parallèle une fois L0 figé.
+  Contrainte d'ergonomie : les fichiers d'écran du §G se modifient après L4 (ou L5), par leur responsable unique.
+
+#### I. Question au propriétaire
+
+- **Q-21** Le compte rendu d'une réunion **recopie les intitulés de l'ordre du jour**, donc le titre des éléments du
+  projet repris à l'ordre du jour. Vous avez choisi un intitulé neutre pour l'invité (Q-3) **et** le compte rendu
+  entier (Q-14). Pour l'invité, faut-il :
+  - **(a)** remplacer aussi ces titres par l'intitulé neutre dans le compte rendu et le brouillon qu'il reçoit (les
+    membres du projet gardent le compte rendu publié ; l'invité reçoit une copie adaptée, signalée comme telle ;
+    +1 à 2 moments C) ;
+  - **(b)** lui remettre le compte rendu tel qu'il est publié, titres compris (l'intitulé neutre ne vaut que pour
+    l'ordre du jour ; aucun coût) ?
+
+  Dans les deux cas, un titre que quelqu'un écrit dans les **notes** reste lisible.
+
+**À la coordination** :
+- **C-1** responsable du module des réunions pour R-48 (backend, contrat d'API) : K peut le prendre, puisque
+  l'ergonomie ne touche que la présentation ; ou M, ou la coordination. Les écrans des réunions restent à l'ergonomie
+  ou à leur responsable actuel (§G) ;
+- **C-2** part non attribuée du reste de C5 ;
+- **C-4** `CONTRACTS.md` §9.1 (1) et l. 440-441 ;
+- **C-5** refus des espaces d'équipe antérieurs (inchangé : aucun espace réel en équipe, R-46 E) ;
+- **C-6** extension du contrat de l'historique, alignée (§B.2) : retrait par portée relevé par plages **et** ajout de
+  l'historique propre au poste ; contrôle d'intégrité (A) ;
+- **C-7** **lecture d'un projet en copie partielle** : (A) [P, préférence de K] les méthodes de lecture du noyau
+  (`projects.get`, `items.get`, `items.list`) lisent les copies quand le projet est partiel, ce qui laisse les écrans de
+  projet inchangés, boutons d'écriture refusés par les droits (fichiers du noyau, COORD) ; ou (B) un écran de lecture
+  séparé (plus d'écran, ergonomie). À trancher avant L4 ;
+- un seul responsable par fichier d'écran du §G.
+
+#### Choix réversibles notés (R-42)
+
+1. Filtre au point, pour le compte qui synchronise.
+2. Portée d'une opération = portée des lignes répliquées écrites, jamais élargie par ses événements.
+3. Trois modes : projet entier par rejeu ; copie de réunion ; copie partielle par objet.
+4. « Lisible » = décision d'`items.get` au point, même code.
+5. Rejeu reçu « le point fait foi » pour la portée espace, portée transmise par le point.
+6. Tout changement de projets entiers par un état initial réduit, curseur global unique ; intersection entre le signal
+   et le réalignement.
+7. Réapplication locale des opérations en attente, sinon « à appliquer au retour ».
+8. Report de **tout** l'historique propre au poste ; retrait de l'historique hors portée relevé par plages `scope`.
+9. Intitulé neutre « Point n — élément du projet » pour tout point qui vise un élément.
+10. Brouillon répliqué, concurrence par la révision existante.
+11. Invitation = participant relié à un compte.
+12. Refus des espaces d'équipe antérieurs ; protocole 2.
+
+**Vérifié pour cette version** : relecture du code cité à `08eba24` (lignes du §0, de §E et de §F relues une à une).
+Aucun essai exécuté (documentation seule).
+
+**Fichiers** : cette fiche seulement (entrée au journal ; renvoi mis à jour dans « ADR proposées »).
+
+### 2026-10-05T09:30Z — Compte rendu LIV-20261005-0915-K : MC67-K-1, K-2 (code) et ADR-K11 v4 (documentation) ; mutations 2/2
+
+**UC** : UC-42 (`UC42.fichiers-c5`) pour MC67 ; R-48 pour l'étude. Assemblage `841b386` fusionné (avance rapide).
+
+**Fait** :
+- **MC67-K-1** (`src/backend/content-store/store.ts`, `08eba24`) : `pathComponentTooLong(chemin, plateforme)`, exportée :
+  découpe par `path.win32` et `[\\/]` sous Windows, par `path.posix` et `/` seul ailleurs ; `\` est alors un caractère
+  du nom, compté dans son composant. `requireComponentLengths` l'emploie.
+- **MC67-K-2** (`sync-magasin-espace.test.ts`) : texte de `COMPONENT_TOO_LONG_MESSAGE` épinglé par une attente
+  littérale. Essais ajoutés : règle pure de découpe (contre-oblique sous `linux` et `win32`, séparateurs mêlés, 255
+  admis) ; sous Linux, composant `a×200 + \ + a×100` derrière un dossier absent : `VALIDATION` (sous Windows : deux
+  composants, `has` faux).
+- **ADR-K11 v4** (`24b4d3e`, entrée 09:19Z) : branches non retenues retirées ; MC65-K-1 à K-7 et K-9 traités ; Q-3, Q-7,
+  Q-11 chiffrés ; cohérence : Q-3/Q-14 **conflit réel** (le compte rendu recopie les intitulés de l'ordre du jour,
+  `minutes.ts:70-78`) → **Q-21** au propriétaire ; Q-3/Q-13 sans contradiction ; Q-7 sans conflit ; plan de lots avec
+  frontière d'ergonomie et liste des fichiers d'écran ; C-7 nouveau (lecture d'un projet en copie partielle).
+
+**Vérifié** :
+- `typecheck` conforme ; `sync-magasin-espace`, `sync-historique-poste`, `contrat-c5` : **66 réussis, 1 sauté**
+  (09:13:29Z).
+- Mutations (`mut-mc67.py`, worktree jetable de `08eba24`, TMPDIR privé, 09:13:39Z → 09:13:56Z) : **2/2 détectées**
+  (contre-oblique comptée comme séparateur hors Windows ; règles inversées dans le texte du message).
+- `check-overlaps --chantier K` (09:19:56Z, après `24b4d3e`) : **0 bloquant** ; « vérification incomplète » (branches
+  sans base commune).
+- `npm run verify` (09:20:00Z → 09:30:32Z, sur `24b4d3e`) : **vert** — vitest 255 fichiers réussis, 1 sauté ; 2762 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté (attentes MC67 ajoutées dans des essais existants : nombre d'essais inchangé).
+- Étude : relecture du code cité à `08eba24` ; aucun essai (documentation seule).
+
+**Reste à vérifier sous Windows** (prochaine recette) : MC67-K-1 sous win32 (contre-oblique = séparateur).
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`, cette fiche.
+
+Script des mutations MC67 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations MC67 (découpe du chemin selon le système, texte du message). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc67.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('MC67-K-1 contre-oblique comptée comme séparateur hors Windows', STO,
+   ": posix.resolve(path).split('/');", ": posix.resolve(path).split(/[\\\\/]+/);", [T_MS]),
+  ('MC67-K-2 texte du message : règles inversées', STO,
+   "(255 caractères sous Windows, 255 octets ailleurs)", "(255 octets sous Windows, 255 caractères ailleurs)", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```

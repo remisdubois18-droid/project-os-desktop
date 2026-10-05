@@ -5,6 +5,7 @@
  *     project-os-workspace.json   manifeste (format, version, identifiant)
  *     workspace.sqlite            données structurées (SQLite)
  *     files/                      fichiers gérés (documents, pièces jointes) — modules
+ *       .contents/                magasin des contenus de l'espace, adressés par empreinte (C5, K) — nom réservé
  *     .project-os.lock            verrou d'ouverture (présent tant que l'espace est ouvert)
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,6 +19,81 @@ export const MANIFEST_FILE = 'project-os-workspace.json';
 export const DB_FILE = 'workspace.sqlite';
 export const FILES_DIR = 'files';
 export const LOCK_FILE = '.project-os.lock';
+
+/**
+ * Magasin des contenus de l'espace (C5, lot de contrat K-14 du 2026-10-02 ; `docs/CONTRACTS.md` §9), relatif au dossier
+ * de l'espace : contenus des fichiers gérés, adressés par leur empreinte (`FileRef`), rangés et lus par K seulement
+ * (organisation interne de K ; les modules passent par `ModuleContext.files`). **Nom réservé** : jamais déclaré dans
+ * `ReplicationDeclaration.stationFileDirs` (le retrait des données propres au poste emporterait le magasin), jamais
+ * désigné par un fichier géré (`managedFiles`) ni par `materialize`. Un contenu partagé hors du journal
+ * (`sharedContent`, ADR-K8) n'y est **jamais** rangé : il vit dans la table propre au poste du module.
+ */
+export const CONTENTS_DIR = 'files/.contents';
+/** Nom de premier niveau de `files/` réservé au magasin des contenus (`CONTENTS_DIR`). */
+export const CONTENTS_DIR_NAME = '.contents';
+
+/** Points de code ignorables (Unicode `Default_Ignorable_Code_Point`) : invisibles, et ignorés par HFS+ pour une partie. */
+const IGNORABLE_CODE_POINTS = /\p{Default_Ignorable_Code_Point}/gu;
+
+/**
+ * Nom d'un segment tel qu'un système de fichiers peut le résoudre (K14L-7, revue MC48-K-4) : forme de compatibilité NFKC
+ * (`ſ` U+017F vaut `s`, lettres pleine chasse), points de code ignorables retirés (U+200B, U+206A, U+00AD, U+FEFF…), flux
+ * NTFS retiré (tout ce qui suit `:`), points et espaces finaux retirés, espaces de tête retirés (prudent), casse repliée
+ * (`toLowerCase().toUpperCase().toLowerCase()` : `ı` vaut `i`, `ẞ` et `ß` valent `ss`), puis NFKC à nouveau (le retrait
+ * et le repli peuvent défaire la forme normale ; revues MC49-C-4 et C-8). `.contents.`, `.Contents `, `.contents::$DATA`,
+ * `.contentſ` et `.con\u206Atents` désignent le même dossier que `.contents`. Le repli est volontairement large : il ne
+ * sert qu'à **refuser**. La fonction est idempotente (vérifié pour chaque point de code par `tests/unit/contrat-c5.test.ts`).
+ */
+export function resolvedFilesSegment(segment: string): string {
+  const s = segment.normalize('NFKC').replace(IGNORABLE_CODE_POINTS, '').normalize('NFKC');
+  const colon = s.indexOf(':');
+  const folded = (colon < 0 ? s : s.slice(0, colon)).toLowerCase().toUpperCase().toLowerCase().normalize('NFKC');
+  return folded.replace(IGNORABLE_CODE_POINTS, '').replace(/[. ]+$/, '').trimStart();
+}
+
+/**
+ * Vrai si `segment` a la forme d'un nom court 8.3 de Windows (`CONTEN~1`, `RECORD~1`, `CO1A2B~1`, `NOTE~12.TXT`) : sur
+ * NTFS, un tel nom peut désigner un dossier au nom long quelconque, dont le magasin des contenus ou un dossier propre au
+ * poste (revue MC48-K-4). Il est donc refusé comme nom de premier niveau de `files/` (`isReservedFilesEntry`).
+ */
+export function isShortNameAlias(segment: string): boolean {
+  const m = /^([^.~]{1,6})~([0-9]{1,6})(\.[^.]{1,3})?$/.exec(resolvedFilesSegment(segment));
+  return m !== null && m[1]!.length + 1 + m[2]!.length <= 8;
+}
+
+/**
+ * Vrai si `name` (nom de premier niveau de `files/`, tel que déclaré dans `stationFileDirs` ou désigné par un chemin)
+ * désigne **ou peut désigner** le magasin des contenus : comparaison **sans la casse**, comme le retrait des dossiers
+ * propres au poste (revue LK4-4), après résolution des alias (`resolvedFilesSegment` : NFKC, ignorables, flux, points et
+ * espaces finaux) ; tout nom court 8.3 (`isShortNameAlias`) est tenu pour réservé, faute de pouvoir savoir quel nom long
+ * il désigne (revue MC48-K-4).
+ */
+export function isReservedFilesEntry(name: string): boolean {
+  return resolvedFilesSegment(name) === CONTENTS_DIR_NAME || isShortNameAlias(name);
+}
+
+/**
+ * Vrai si `relativePath` (relatif au dossier de l'espace, séparateurs `/` ou `\\`) est le magasin des contenus ou se
+ * trouve dessous, sans la casse, **après normalisation** (K14L-7) : `.` retirés, `..` appliqués, autres segments
+ * résolus (`resolvedFilesSegment` ; un segment fait seulement de points vaut `.`) ; un nom court 8.3 au premier niveau de
+ * `files/` est tenu pour le magasin (`isShortNameAlias`, revue MC48-K-4). Un chemin qui sortirait
+ * du dossier de l'espace rend faux : il est refusé avant, par la règle des chemins de l'espace. K normalise de même avant
+ * toute décision (`materialize`, retrait des données propres au poste).
+ */
+export function isUnderContentsDir(relativePath: string): boolean {
+  const parts: string[] = [];
+  for (const raw of relativePath.split(/[\\/]+/)) {
+    const t = raw.trim();
+    if (t === '..') {
+      if (!parts.length) return false;
+      parts.pop();
+      continue;
+    }
+    const seg = resolvedFilesSegment(t);
+    if (seg !== '') parts.push(seg);
+  }
+  return parts.length >= 2 && parts[0] === FILES_DIR && (parts[1] === CONTENTS_DIR_NAME || isShortNameAlias(parts[1]!));
+}
 
 export const ManifestSchema = z.object({
   format: z.literal(WORKSPACE_FORMAT),
@@ -33,6 +109,7 @@ export function workspacePaths(directory: string) {
     manifest: join(directory, MANIFEST_FILE),
     db: join(directory, DB_FILE),
     files: join(directory, FILES_DIR),
+    contents: join(directory, FILES_DIR, CONTENTS_DIR_NAME),
     lock: join(directory, LOCK_FILE),
   };
 }

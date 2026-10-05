@@ -4,14 +4,21 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
+import { isIP } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { checkTransition } from '../../../core/domain/workflow';
+import { evaluateRules } from '../../../core/domain/rules';
+import type { FieldValues } from '../../../core/contracts/entities';
+import type { WorkflowDef } from '../../../core/contracts/method';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -19,13 +26,18 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import {
   baseRevsOf,
   finalState,
-  isStationEvent,
   formatHlc,
   initialHlc,
   JOURNAL_REASON_LABELS,
   JOURNAL_STATE_LABELS,
   parseHlc,
   CONTENT_ROUTE_PREFIX,
+  CONTENT_GONE_STATUS,
+  CERTIFICATE_SHA256_INVALID_MESSAGE,
+  normalizeCertificateSha256,
+  POS_ACCOUNT_HEADER,
+  POS_DELIVERIES_HEADER,
+  POS_REASON_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
   pullResponseSchema,
@@ -46,7 +58,9 @@ import {
 } from '../../../core/sync';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
+import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, type ContentCycle } from './contents';
 import type { SecretStore } from '../../app/secrets';
+import { isStationHistory, stationDataOf } from './station';
 import type { WorkspaceSession } from '../../workspace/session';
 
 
@@ -86,6 +100,8 @@ interface PointRow {
   profile: SyncHostingProfile;
   updated_at: string;
   updated_by: string;
+  /** Empreinte SHA-256 épinglée du certificat du point (UC42.epinglage-point, O-3) ; `null` : validation habituelle. */
+  certificate_sha256: string | null;
 }
 
 type FetchFn = Parameters<typeof boundedFetch>[0];
@@ -147,6 +163,103 @@ export const plainLocalhostFetch: FetchFn = (url, init) =>
     req.end();
   });
 
+
+/** Cause d'un refus de l'épinglage (empreinte du certificat présenté différente de l'empreinte épinglée). */
+export const PIN_MISMATCH_CODE = 'POS_CERT_PIN_MISMATCH';
+export const PIN_MISMATCH_MESSAGE =
+  'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
+
+/**
+ * Même refus à la jonction (« Rejoindre une équipe », revue MC40-K-7) : rien n'est encore configuré sur ce poste, la
+ * fin dit de saisir l'empreinte vérifiée dans le formulaire. Extraits communs gardés à l'identique (attendus par
+ * `team-setup.spec.ts` et cités par le guide).
+ */
+export const PIN_MISMATCH_JOIN_MESSAGE =
+  'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une équipe ».';
+
+/**
+ * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
+ * illisible : refus `VALIDATION` au message exact, jamais « Paramètres invalides ».
+ */
+export function pinOf(input: string): string {
+  const pin = normalizeCertificateSha256(input);
+  if (!pin) throw new PosError('VALIDATION', CERTIFICATE_SHA256_INVALID_MESSAGE, [{ path: 'certificateSha256', message: CERTIFICATE_SHA256_INVALID_MESSAGE }]);
+  return pin;
+}
+
+/** Vrai si l'erreur de transport vient d'un refus de l'épinglage. */
+export function isPinMismatch(e: unknown): boolean {
+  return e instanceof TransportError && e.code === PIN_MISMATCH_CODE;
+}
+
+/**
+ * Transport épinglé (O-3, UC42.epinglage-point, choix de la coordination R-42) : la connexion TLS est ouverte **avant**
+ * toute requête ; le certificat feuille présenté est accepté **si et seulement si** son empreinte SHA-256 égale
+ * l'empreinte épinglée (comparaison à temps constant) ; la requête HTTP (en-têtes, jeton, corps) n'est écrite qu'après.
+ * Avec une empreinte, ni l'autorité, ni le nom d'hôte, ni les dates de validité ne sont exigés (certificat autosigné, adresse IP) : l'empreinte
+ * seule fait foi. Même forme que `fetch`, pour `boundedFetch` (délai, taille, aucune redirection suivie).
+ */
+export function pinnedFetch(fingerprint: string): FetchFn {
+  const want = Buffer.from(fingerprint.toLowerCase(), 'hex');
+  return (url, init) =>
+    new Promise((resolve, reject) => {
+      let u: URL;
+      try {
+        u = new URL(url);
+      } catch {
+        reject(new TypeError('Adresse illisible.'));
+        return;
+      }
+      if (u.protocol !== 'https:') {
+        reject(new TypeError('Épinglage : adresse https attendue.'));
+        return;
+      }
+      const host = u.hostname.replace(/^\[|\]$/g, '');
+      const port = u.port ? Number(u.port) : 443;
+      const socket = tlsConnect({ host, port, ...(isIP(host) ? {} : { servername: host }), rejectUnauthorized: false, ALPNProtocols: ['http/1.1'] });
+      const fail = (cause: unknown) => {
+        socket.destroy();
+        reject(Object.assign(new TypeError('fetch failed'), { cause }));
+      };
+      const onAbort = () => fail({ code: 'ABORT_ERR' });
+      init.signal?.addEventListener('abort', onAbort, { once: true });
+      socket.once('error', (e) => fail(e));
+      socket.once('secureConnect', () => {
+        const raw = socket.getPeerCertificate(false)?.raw;
+        const got = raw ? createHash('sha256').update(raw).digest() : Buffer.alloc(0);
+        if (got.length !== want.length || !timingSafeEqual(got, want)) {
+          fail({ code: PIN_MISMATCH_CODE });
+          return;
+        }
+        // Requête HTTP écrite sur **cette** connexion TLS déjà vérifiée : sans `agent` (un agent ignorerait
+        // `createConnection` et ouvrirait une seconde connexion, non vérifiée) ; aucune seconde validation.
+        const req = httpRequest(
+          { host, port, path: `${u.pathname}${u.search}`, method: init.method, headers: { ...init.headers, host: u.host }, createConnection: () => socket },
+          (res) => {
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: {
+                get: (name: string) => {
+                  const v = res.headers[name.toLowerCase()];
+                  return v === undefined ? null : Array.isArray(v) ? v.join(', ') : String(v);
+                },
+              },
+              body: Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>,
+            });
+          },
+        );
+        req.on('error', (e) => fail(e));
+        if (init.body !== undefined) req.write(init.body);
+        req.end();
+      });
+    });
+}
+
+/** Empreinte d'un jeton, gardée **dans le coffre du poste** avec le nœud (revue MC32-K-1) ; jamais ailleurs. */
+function tokenDigest(token: string): string {
+  return createHash('sha256').update(`project-os-sync/jeton\u0000${token}`).digest('hex');
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -157,6 +270,11 @@ export class SyncService {
     private readonly replay: ((op: ReplayRequest) => Promise<ApiResponse>) | null = null,
     /** Modules de l'application : déclarations de réplication (concordance fondée sur les tables répliquées, LK3-3). */
     private readonly modules: readonly BackendModule[] = [],
+    /**
+     * Appel **de premier niveau** par le dispatcher, hors de toute opération en cours (`session.outsideOperation`) :
+     * exécuteur de la file des modules (K14-8, §9.1 point 5).
+     */
+    private readonly topCall: ((method: string, params: unknown) => Promise<unknown>) | null = null,
   ) {}
 
   /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
@@ -168,9 +286,31 @@ export class SyncService {
     }
   }
 
+  /**
+   * Titulaire du jeton de ce poste (lot K-14, K14V-2 ; revues MC31-K14C-1, MC32-K-1) : compte confirmé par le point à
+   * l'inscription, gardé **avec le nœud dans le coffre**, valable seulement si le jeton actuel du coffre est celui de
+   * cette inscription et si aucune suspension n'est posée ; sinon `null` (nouveau jeton, jeton effacé, ancien secret de
+   * nœud sans titulaire). `nodeSecret` : secret du nœud déjà lu.
+   */
+  private holderOf(nodeSecret: { accountId?: unknown; tokenSha?: unknown }): string | null {
+    try {
+      if (this.stateGet('token_holder_unconfirmed') !== null) return null;
+      if (typeof nodeSecret.accountId !== 'string' || typeof nodeSecret.tokenSha !== 'string') return null;
+      const p = this.point();
+      const stored = this.readSecret(this.secretKey);
+      if (!p || stored === UNREADABLE) return null;
+      const bound = readBoundSecret(stored, originOf(p.url));
+      return bound.state === 'ok' && tokenDigest(bound.secret) === nodeSecret.tokenSha ? nodeSecret.accountId : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
+  /** Sondage d'un nœud ancien sans `token_account` déjà fait depuis l'ouverture (revue MC38-K37-6). */
+  private legacyProbed = false;
 
   private get nodeKey(): string {
     return `sync/node-${this.s.info.id}-${this.copyId()}`;
@@ -224,13 +364,31 @@ export class SyncService {
     }
   }
 
+  /**
+   * Transport vers une adresse du point : `localhost` en clair par `127.0.0.1` ; adresse https avec une empreinte épinglée
+   * (celle de l'adresse configurée, ou `pin` pour une adresse nouvelle) : transport épinglé ; sinon validation habituelle.
+   */
+  private viaFor(url: string, pin: string | null = this.point()?.certificate_sha256 ?? null): FetchFn {
+    if (plainLocalhostTarget(url)) return this.localhostFetch;
+    return pin && url.startsWith('https:') ? pinnedFetch(pin) : this.fetchFn;
+  }
+
   private point(): PointRow | null {
-    return this.s.db.get<PointRow>(`SELECT url, profile, updated_at, updated_by FROM sync_point WHERE id = 'point'`) ?? null;
+    return this.s.db.get<PointRow>(`SELECT url, profile, updated_at, updated_by, certificate_sha256 FROM sync_point WHERE id = 'point'`) ?? null;
   }
 
   private requireTeam(): void {
     if (!this.isTeam()) {
       throw new PosError('VALIDATION', 'Le point de synchronisation de l’équipe ne concerne qu’un espace d’équipe : rien n’est activé pour un espace individuel.');
+    }
+  }
+
+  /** Identité du point gardée sur ce poste (inscription, jonction, déménagement ; lot K-14 §9.3, C7 (d)). */
+  private pointIdKnown(): boolean {
+    try {
+      return this.stateGet('point_id') !== null;
+    } catch {
+      return false;
     }
   }
 
@@ -264,30 +422,50 @@ export class SyncService {
             destination: destinationLabel(checkPointEndpoint(p.url)),
             updatedAt: p.updated_at,
             updatedBy: p.updated_by,
+            certificateSha256: p.certificate_sha256,
           }
         : null,
       token,
       node: this.node(),
       clockOffsetMs: this.clockOffset(),
+      pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
-      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau et droits de l’équipe (C3) ; conflits, créations concurrentes et fichiers non synchronisés (C4, C5)`,
+      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
     };
   }
 
-  configure(url: string, profile: SyncHostingProfile): SyncStatus {
+  /**
+   * Adresse du point. `certificateSha256` (O-3, UC42.epinglage-point) : empreinte du certificat à épingler (adresse https
+   * seulement) ; `null` : aucune ; absente : celle déjà gardée pour la même origine est conservée (un nouvel
+   * enregistrement de la même adresse ne retire jamais l'épinglage en silence), aucune pour une autre origine. Un
+   * changement d'empreinte exige donc une nouvelle configuration explicite avec la nouvelle empreinte.
+   */
+  configure(url: string, profile: SyncHostingProfile, certificateSha256?: string | null): SyncStatus {
     this.requireTeam();
     // HTTPS toujours exigé hors de la boucle locale (M2-K-2, M2R1-K-2) : aucun accord « liaison non chiffrée ».
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const before = this.point();
+    const pin =
+      certificateSha256 === undefined
+        ? before && originOf(before.url) === originOf(check.url)
+          ? before.certificate_sha256
+          : null
+        : certificateSha256 === null
+          ? null
+          : pinOf(certificateSha256);
+    if (pin && !check.url.startsWith('https:')) {
+      throw new PosError('VALIDATION', 'Empreinte de certificat donnée pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.', [{ path: 'certificateSha256', message: 'adresse https attendue' }]);
+    }
     this.s.tx(() => {
       this.s.db.run(
-        `INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        `INSERT INTO sync_point (id, url, profile, updated_at, updated_by, certificate_sha256) VALUES ('point', ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, updated_at = excluded.updated_at, updated_by = excluded.updated_by, certificate_sha256 = excluded.certificate_sha256`,
         check.url,
         profile,
         this.s.now(),
         this.s.actor.name,
+        pin,
       );
       this.s.record({
         projectId: null,
@@ -297,6 +475,8 @@ export class SyncService {
         changes: [
           { field: 'url', before: before?.url ?? null, after: check.url },
           { field: 'profile', before: before?.profile ?? null, after: profile },
+          // Empreinte publique du certificat (aucun secret) : son changement est tracé.
+          ...((before?.certificate_sha256 ?? null) !== pin ? [{ field: 'certificateSha256', before: before?.certificate_sha256 ?? null, after: pin }] : []),
         ],
         data: { summary: `Point de synchronisation de l’équipe : ${destinationLabel(check)} (profil « ${HOSTING_PROFILES.find((x) => x.key === profile)!.label} »)` },
       });
@@ -326,14 +506,206 @@ export class SyncService {
     if (!p) throw new PosError('VALIDATION', 'Indiquez d’abord l’adresse du point : le jeton est lié à cette adresse.');
     const origin = originOf(p.url);
     if (!origin) throw new PosError('VALIDATION', 'Adresse du point illisible.');
-    // Coffre du poste seulement (refus explicite si le poste ne sait pas chiffrer) ; l'historique ne dit rien du jeton.
+    // Suspension posée **avant** l'écriture du jeton (revue MC32-K-5) : le cas inverse, suspension sans jeton écrit, est
+    // prudent. Coffre du poste seulement (refus explicite si le poste ne sait pas chiffrer) ; l'historique ne dit rien du
+    // jeton.
+    this.unconfirmHolder();
     this.secrets.set(this.secretKey, bindSecret(token, origin));
     return this.status();
   }
 
   clearToken(): SyncStatus {
     this.secrets.delete(this.secretKey);
+    this.unconfirmHolder();
     return this.status();
+  }
+
+  /**
+   * Nouveau jeton (ou jeton effacé) : titulaire inconnu jusqu'à la confirmation suivante par le point (inscription,
+   * jonction ou synchronisation ; revues MC31-K14C-1, MC32-K-3). `tokenAccountId` vaut alors `null` : aucun élément de
+   * file n'est exécuté, aucun contenu déposé, il est gardé et présenté ; les envois sont triés par le titulaire du coffre
+   * (`sendingHolder`, MC33-K-3), jamais par `token_account` (revue MC37-KF-5).
+   */
+  private unconfirmHolder(): void {
+    this.s.tx(() => this.stateSet('token_holder_unconfirmed', '1'));
+    this.nodeCache = null;
+  }
+
+  /**
+   * Réception des contenus partagés et état des copies détenues pour le titulaire confirmé du jeton (lot K-14, §9.1
+   * point 6) ; rend le bilan du cycle. Appelée par la synchronisation quand `CONTENT_RECEPTION_IN_CYCLE` le dit.
+   */
+  async receiveContents(): Promise<ContentCycle> {
+    this.requireTeam();
+    const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
+    const flows = this.contentFlows(this.tokenFor());
+    if (flows) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
+    return cycle;
+  }
+
+  /** Flux des contenus partagés (lot K-14) ; `null` si aucun module ne déclare `sharedContent`. */
+  private contentFlows(token: string): ContentFlows | null {
+    if (!this.modules.some((m) => m.replication?.sharedContent)) return null;
+    return new ContentFlows(
+      this.s,
+      this.modules,
+      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 }),
+      // Lecture du projet décidée par le dispatcher (contrôle d'accès réel, état d'accès répliqué de ce poste), pour le
+      // compte choisi seulement : les copies ne sont reçues que pour le compte choisi, titulaire confirmé du jeton.
+      // Projets listés d'abord (résultat filtré par l'accès, aucun refus tracé), puis lecture du projet lui-même ; une
+      // décision par projet et par cycle.
+      (() => {
+        const decided = new Map<string, boolean>();
+        let listed: Set<string> | null = null;
+        return async (accountId: string, projectId: string) => {
+          if (accountId !== this.s.actor.id || !this.topCall) return false;
+          if (decided.has(projectId)) return decided.get(projectId)!;
+          let ok = false;
+          try {
+            if (!listed) {
+              // Aperçu des permissions (toujours permis) : sans aucune lecture des projets, rien n'est demandé.
+              const mine = (await this.topCall('access.myPermissions', {})) as { capabilities: { method: string; decision: string }[] };
+              const canList = mine.capabilities.find((x) => x.method === 'projects.list')?.decision;
+              listed = canList === 'denied' || canList === undefined ? new Set() : new Set(((await this.topCall('projects.list', {})) as { id: string }[]).map((x) => x.id));
+            }
+            if (listed.has(projectId)) {
+              await this.topCall('projects.get', { id: projectId });
+              ok = true;
+            }
+          } catch {
+            ok = false;
+          }
+          decided.set(projectId, ok);
+          return ok;
+        };
+      })(),
+    );
+  }
+
+  /**
+   * Titulaire pour le tri des envois (revue MC33-K-3) : compte de l'inscription gardé avec le nœud, valable seulement si
+   * le jeton actuel du coffre est celui de l'inscription (même contrôle d'empreinte que `holderOf`) ; sinon `null`.
+   */
+  private sendingHolder(): string | null {
+    try {
+      const p = this.point();
+      const origin = p ? originOf(p.url) : null;
+      if (!origin) return null;
+      const node = this.readSecret(this.nodeKey);
+      const current = this.readSecret(this.secretKey);
+      if (node === UNREADABLE || current === UNREADABLE) return null;
+      const n = readBoundSecret(node, origin);
+      const t = readBoundSecret(current, origin);
+      if (n.state !== 'ok' || t.state !== 'ok') return null;
+      const v = JSON.parse(n.secret) as { accountId?: unknown; tokenSha?: unknown };
+      return typeof v.accountId === 'string' && v.tokenSha === tokenDigest(t.secret) ? v.accountId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Exécuteur de la file des modules (K14-8, §9.1 point 5) : chaque élément est un **appel de premier niveau** par le
+   * dispatcher (schémas, contrôle d'accès, capture), hors de toute opération en cours, seulement si le compte attendu
+   * est le compte choisi **et** le titulaire confirmé du jeton ; sinon gardé et présenté. Méthode hors
+   * `outboxMethods`, refus ou erreur : gardé et présenté, jamais perdu. Dernier essai et dernier refus tenus par K
+   * (`sync_outbox_attempts`). Le module retire l'élément dans la transaction de l'appel qui l'exécute.
+   */
+  private async runOutbox(): Promise<number> {
+    if (!this.topCall) return 0;
+    let executed = 0;
+    const present = new Set<string>();
+    for (const m of this.modules) {
+      const d = m.replication?.sharedContent;
+      if (!d || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(d.outboxTable)) continue;
+      for (const r of this.s.db.all<{ id: string; method: string; params: string; account_id: string }>(`SELECT id, method, params, account_id FROM ${d.outboxTable} ORDER BY created_at, id`)) {
+        present.add(r.id);
+        // Compte choisi et titulaire relus avant **chaque** appel (revue MC37-KF-6).
+        const holder = this.node().tokenAccountId ?? null;
+        const chosen = this.s.actor.id;
+        const prior = this.s.db.get<{ outcome: string }>('SELECT outcome FROM sync_outbox_attempts WHERE element_id = ?', r.id);
+        let outcome: 'done' | 'kept' = 'kept';
+        let error: string | null = null;
+        let refusal: string | null = null;
+        if (prior?.outcome === 'done') {
+          // Exécuté, mais encore dans la file (le module ne l'a pas retiré) : jamais exécuté une seconde fois (MC37-KF-7).
+          outcome = 'done';
+          error = 'Élément exécuté mais toujours dans la file du module : gardé, jamais exécuté de nouveau.';
+        } else if (!d.outboxMethods.includes(r.method)) error = 'Méthode non admise dans la file : élément gardé, jamais exécuté.';
+        else if (!holder) error = 'Titulaire du jeton non confirmé par le point : élément gardé jusqu’à la confirmation.';
+        else if (r.account_id !== holder || r.account_id !== chosen) error = 'Élément d’un autre compte que le compte choisi et titulaire du jeton : gardé, exécuté sous son compte seulement.';
+        else {
+          try {
+            await this.topCall(r.method, JSON.parse(r.params) as unknown);
+            outcome = 'done';
+            executed += 1;
+          } catch (e) {
+            error = PosError.is(e) ? e.message : 'Erreur à l’exécution : élément gardé.';
+            refusal = error;
+          }
+        }
+        const now = new Date().toISOString();
+        this.s.tx(() =>
+          this.s.db.run(
+            `INSERT INTO sync_outbox_attempts (element_id, method, tried_at, outcome, error, refused_at, refusal) VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (element_id) DO UPDATE SET tried_at = excluded.tried_at, outcome = excluded.outcome, error = excluded.error,
+               refused_at = COALESCE(excluded.refused_at, sync_outbox_attempts.refused_at), refusal = COALESCE(excluded.refusal, sync_outbox_attempts.refusal)`,
+            r.id,
+            r.method,
+            now,
+            outcome,
+            error,
+            refusal ? now : null,
+            refusal,
+          ),
+        );
+      }
+    }
+    // Éléments retirés de la file par leur module : leur suivi aussi (MC37-KF-8).
+    this.s.tx(() => {
+      for (const a of this.s.db.all<{ element_id: string }>('SELECT element_id FROM sync_outbox_attempts')) {
+        if (!present.has(a.element_id)) this.s.db.run('DELETE FROM sync_outbox_attempts WHERE element_id = ?', a.element_id);
+      }
+    });
+    return executed;
+  }
+
+  /**
+   * Confirmation du titulaire du jeton **sans nouveau nœud** (revue MC32-K-3, choix réversible) : le point a rendu le
+   * compte du jeton employé (`GET /v1/ops`) ; la suspension n'est levée que si ce compte est **celui de l'inscription**
+   * du nœud (rotation du jeton d'un même compte) et si le jeton employé est encore le jeton actuel du coffre. Le
+   * titulaire est alors réécrit dans le secret du nœud existant (`{ accountId, tokenSha }`, coffre du poste seulement).
+   * Ancien secret de nœud sans titulaire (`{ node, since }`, revue MC37-KF-1) : titulaire écrit si le compte rendu est
+   * celui de l'inscription lu dans `token_account` (revue MC38-K37-6). Autre compte, `token_account` absent, coffre
+   * illisible : rien n'est levé (réinscription nécessaire).
+   */
+  private confirmHolder(accountId: string, token: string): void {
+    const p = this.point();
+    const origin = p ? originOf(p.url) : null;
+    if (!origin) return;
+    const node = this.readSecret(this.nodeKey);
+    const current = this.readSecret(this.secretKey);
+    if (node === UNREADABLE || current === UNREADABLE) return;
+    const boundNode = readBoundSecret(node, origin);
+    const boundToken = readBoundSecret(current, origin);
+    if (boundNode.state !== 'ok' || boundToken.state !== 'ok' || boundToken.secret !== token) return;
+    let v: { node?: unknown; accountId?: unknown };
+    try {
+      v = JSON.parse(boundNode.secret) as { node?: unknown; accountId?: unknown };
+    } catch {
+      return;
+    }
+    if (typeof v.node !== 'string') return;
+    // Nœud à l'ancien format (sans titulaire, revue MC37-KF-1) : compte de l'inscription lu dans `token_account`
+    // (écrit par cette inscription ; une archive restaurée ne peut que le faire refuser, jamais confirmer un autre compte
+    // que celui du jeton actuel, rendu par le point). Sinon : suspension posée et compte de l'inscription exigés.
+    if (v.accountId === undefined) {
+      const registered = (JSON.parse(this.stateGet('token_account') ?? 'null') as { id?: string } | null)?.id;
+      if (registered !== accountId) return;
+    } else if (this.stateGet('token_holder_unconfirmed') === null || v.accountId !== accountId) return;
+    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ ...v, accountId, tokenSha: tokenDigest(token) }), origin));
+    this.s.tx(() => this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`));
+    this.nodeCache = null;
   }
 
   /** Essai de connexion : protocole et heure du point, rien d'autre. Le jeton n'apparaît jamais dans un message. */
@@ -352,7 +724,7 @@ export class SyncService {
     const sentAt = Date.now();
     try {
       const target = `${check.url}/v1/health`;
-      const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+      const via = this.viaFor(target);
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { authorization: `Bearer ${bound.secret}`, accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
       if (res.status === 401 || res.status === 403) return { ok: false, message: 'Le point refuse ce jeton : vérifiez-le auprès de la personne qui l’administre.', protocol: null, clockOffsetMs: null };
       if (res.status === 429) return { ok: false, message: 'Trop d’essais refusés : le point bloque temporairement ce poste.', protocol: null, clockOffsetMs: null };
@@ -367,6 +739,9 @@ export class SyncService {
       const offset = typeof body.time === 'number' ? Math.round(body.time - (sentAt + Date.now()) / 2) : null;
       return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
     } catch (e) {
+      // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
+      if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) return { ok: false, message: untrustedCertificateMessage(e.code), protocol: null, clockOffsetMs: null };
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
     }
@@ -380,7 +755,7 @@ export class SyncService {
     const key = `${this.isTeam()}|${this.point()?.url ?? ''}`;
     if (this.nodeCache && this.nodeCacheKey === key) return this.nodeCache;
     this.nodeCacheKey = key;
-    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null });
+    const none = (state: SyncNode['state']): SyncNode => ({ state, node: null, since: null, tokenAccountId: null });
     let result: SyncNode;
     if (!this.isTeam()) result = none('individual');
     else if (!this.secrets.available()) result = none('unavailable');
@@ -400,8 +775,17 @@ export class SyncService {
         if (bound.state !== 'ok') result = none('not-registered');
         else {
           try {
-            const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown };
-            result = typeof v.node === 'string' ? { state: 'registered', node: v.node, since: typeof v.since === 'string' ? v.since : null } : none('unreadable');
+            const v = JSON.parse(bound.secret) as { node?: unknown; since?: unknown; accountId?: unknown; tokenSha?: unknown };
+            result =
+              typeof v.node === 'string'
+                ? {
+                    state: 'registered',
+                    node: v.node,
+                    since: typeof v.since === 'string' ? v.since : null,
+                    tokenAccountId: this.holderOf(v),
+                    ...(typeof v.accountId === 'string' ? {} : { legacyNode: true }),
+                  }
+                : none('unreadable');
           } catch {
             result = none('unreadable');
           }
@@ -539,12 +923,18 @@ export class SyncService {
   }
 
   /** Opérations reçues en cours de rejeu : la réception est écrite dans la transaction du rejeu (revue M3-K-2). */
-  private readonly receiving = new Map<string, { seq: number; method: string; accountName: string; refs: Record<string, string> | undefined }>();
+  private readonly receiving = new Map<string, { seq: number; method: string; accountId: string; accountName: string; refs: Record<string, string> | undefined }>();
 
   private receiveInReplay(tx: CaptureTransaction): void {
     if (!tx.operationId) return;
     const r = this.receiving.get(tx.operationId);
-    if (!r || this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
+    if (!r) return;
+    // Objets touchés et compte auteur de l'opération reçue (EC-56, revue EC56-1) : seule source du compte emprunté au
+    // réalignement ; une écriture de réalignement n'est jamais une opération reçue, donc jamais retenue.
+    for (const id of new Set(tx.notices.map((n) => n.entityId))) {
+      this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);
+    }
+    if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
       `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, 'applied', NULL, ?)`,
       tx.operationId,
@@ -595,24 +985,27 @@ export class SyncService {
   }
 
   /** Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. */
-  private async pointRequest(method: 'GET' | 'POST', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
+  private async pointRequest(method: 'GET' | 'POST' | 'HEAD' | 'PUT', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
     const url = `${check.url}${path}`;
-    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(url);
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    // Contenu partagé (`PUT`, lot K-14) : octets bruts ; autres routes : JSON.
+    if (body instanceof Uint8Array) headers['content-type'] = 'application/octet-stream';
+    else if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
     // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
-    const idempotent = method === 'GET' || path === '/v1/ops';
+    const idempotent = method === 'GET' || method === 'HEAD' || method === 'PUT' || path === '/v1/ops';
     for (let attempt = 0; ; attempt++) {
       try {
-        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
+        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: body instanceof Uint8Array ? body : JSON.stringify(body) } : {}) }, limits);
       } catch (e) {
         if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
         // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
+        if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
         throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
       }
     }
@@ -684,12 +1077,17 @@ export class SyncService {
     if (concordant) this.assertConcordance(r.lastEventId, r.replicated);
     const p = this.point()!;
     const since = new Date().toISOString();
-    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since }), originOf(p.url)!));
+    // Titulaire gardé avec le nœud dans le coffre (revue MC32-K-1) : compte confirmé par le point et empreinte du jeton
+    // employé (coffre du poste seulement, jamais dans l'espace, une sauvegarde ou l'historique) ; coffre et titulaire ne
+    // divergent plus, même après une restauration dans le même dossier.
+    this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since, accountId: r.accountId, tokenSha: tokenDigest(token) }), originOf(p.url)!));
     this.nodeCache = null;
     this.s.tx(() => {
       if (r.pointId) this.stateSet('point_id', r.pointId);
       if (lastSeq === null) this.stateSet('last_seq', String(r.seq));
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
+      // Titulaire confirmé par le point (MC31-K14C-1).
+      this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`);
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
       // Inscription d'origine concordante (revue LK3-4) : les écritures « poste non inscrit » sont déjà dans l'état
       // initial du point (mêmes tables répliquées) ; elles sont closes, jamais renvoyées.
@@ -713,8 +1111,9 @@ export class SyncService {
       throw new PosError('VALIDATION', `Cet espace ne correspond pas à l’état initial du point (contenu différent : ${tables} ; dernier événement du point introuvable ici) : inscription refusée.`, { differingTables: differing });
     }
     const after = this.s.db
-      .all<{ action: string; entity_id: string }>('SELECT action, entity_id FROM events WHERE seq > ? ORDER BY seq', ref.seq)
-      .filter((e) => !isStationEvent(e.action));
+      .all<{ action: string; entity_id: string; entity_kind: string }>('SELECT action, entity_id, entity_kind FROM events WHERE seq > ? ORDER BY seq', ref.seq)
+      // Historique propre au poste : actions du poste et genres `stationEventKinds` (K14L-16), jamais comptés.
+      .filter((e) => !isStationHistory(e, new Set(stationDataOf(this.modules).eventKinds)));
     const shown = after.slice(0, 5).map((e) => e.action).join(', ');
     throw new PosError(
       'VALIDATION',
@@ -747,7 +1146,27 @@ export class SyncService {
     }
     const token = this.tokenFor();
     const retired = this.retireOtherNodes(node.node);
-    const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
+    // Tri des envois par le titulaire **du coffre** (revue MC33-K-3) : compte de l'inscription gardé avec le nœud, si le
+    // jeton actuel est celui de l'inscription ; jamais `token_account`, qui peut venir d'une archive restaurée. Nouveau
+    // jeton pas encore confirmé : le point est d'abord interrogé (confirmation sans nouveau nœud, MC32-K-3).
+    let sender = this.sendingHolder();
+    // Nœud à l'ancien format (`{ node, since }`, revue MC37-KF-1) : le point est aussi interrogé, et le titulaire écrit
+    // avec le nœud s'il est le compte de l'inscription.
+    // Sans `token_account`, un nœud ancien ne peut pas être confirmé : un seul sondage par ouverture (revue MC38-K37-6).
+    const legacyProbe = node.legacyNode && (this.stateGet('token_account') !== null || !this.legacyProbed);
+    if (!sender && (this.stateGet('token_holder_unconfirmed') !== null || legacyProbe)) {
+      if (node.legacyNode) this.legacyProbed = true;
+      try {
+        const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
+        if (probe.status === 200) {
+          const holder = probe.headers.get(POS_ACCOUNT_HEADER);
+          if (holder) this.confirmHolder(holder, token);
+        }
+      } catch {
+        /* point injoignable : l'envoi échouera de même, message ci-dessous */
+      }
+      sender = this.sendingHolder();
+    }
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
     if (resend.length) {
@@ -790,10 +1209,37 @@ export class SyncService {
     let receivedFailed = 0;
     let waiting = 0;
     let resetProposals = 0;
+    let awaitingContent = 0;
+    let executed = 0;
+    const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
     try {
+      const flows = this.contentFlows(token);
+      const accepted = new Set<string>();
+      const publishMethods = new Set(this.modules.flatMap((m) => m.replication?.sharedContent?.methods.publish ?? []));
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
+      // Deux passes au plus : un dépôt refusé pour un projet encore inconnu du point (créé hors ligne) est refait après
+      // l'envoi des opérations qui précèdent la publication (revue MC37-KF-2).
+      for (let pass = 0; pass < 2; pass++) {
+      const sentBefore = sent;
+      cycle.notDeposited.clear();
+      cycle.retryAfterPush = false;
+      awaitingContent = 0;
       const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
-      const mine = rows.filter((r) => !tokenAccount || r.account_id === tokenAccount.id);
+      const mine = rows.filter((r) => sender !== null && r.account_id === sender);
+      // Contenus publiés déposés **avant** l'envoi (§9.1 point 9, K-14), sous le titulaire du coffre seulement (MC37-KD-3) :
+      // une publication dont le contenu n'est pas au point attend, avec les opérations suivantes (ordre gardé) ; un refus
+      // définitif ne retient rien (la publication part, le point décide, MC37-KD-2).
+      // Publications en attente d'envoi (seules « non acceptées », revue MC38-K37-1) ; publications refusées par le point :
+      // plus aucun dépôt (MC38-K37-3).
+      const publications = (state: 'pending' | 'refused') =>
+        new Set(
+          this.s.db
+            .all<{ created_ids: string; method: string }>(`SELECT created_ids, method FROM sync_ops WHERE state = ?`, state)
+            .filter((r) => publishMethods.has(r.method))
+            .flatMap((r) => JSON.parse(r.created_ids) as string[]),
+        );
+      const unsent = publications('pending');
+      if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -812,6 +1258,10 @@ export class SyncService {
       let batch: OpRow[] = [];
       let size = 0;
       for (const r of mine) {
+        if (awaitingContent || (publishMethods.has(r.method) && (JSON.parse(r.created_ids) as string[]).some((id) => cycle.notDeposited.has(id)))) {
+          awaitingContent += 1;
+          continue;
+        }
         const bytes = Buffer.byteLength(JSON.stringify(toOp(r)));
         if (bytes > MAX_BATCH_BYTES) {
           this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'too-large', updated_at = ? WHERE id = ?`, new Date().toISOString(), r.id));
@@ -844,6 +1294,9 @@ export class SyncService {
               this.s.db.run(`UPDATE sync_ops SET error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: r.code, message: r.message }), now, r.id);
             } else if (r.status === 'applied' || (r.status === 'duplicate' && r.original === 'applied')) {
               sent += 1;
+              // Contrôle immédiat seulement pour une publication acceptée par cet envoi, jamais pour un doublon (accusé
+              // perdu : le partage peut déjà être retiré ailleurs, revue MC38-K37-2).
+              if (r.status === 'applied' && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               if (r.seq !== null) {
                 this.s.db.run(
@@ -889,6 +1342,11 @@ export class SyncService {
           break;
         }
       }
+      if (!(cycle.retryAfterPush && sent > sentBefore)) break;
+      }
+      // Publications acceptées pendant ce cycle : présence de leur contenu contrôlée aussitôt (un dépôt fait avant
+      // l'acceptation, pour un texte d'un partage retiré, est retiré par le point, MC36-KP-7 : déposé de nouveau ici).
+      if (flows && accepted.size) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: accepted });
       // 2. Réception, par réponses bornées en octets par le point (revue LK3-1) : nouvelle demande tant que le numéro
       // d'ordre reçu avance et reste en deçà du dernier numéro du point ; bornée en nombre de réponses et en durée
       // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin).
@@ -901,15 +1359,20 @@ export class SyncService {
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
+        // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu en en-tête (MC36-KS-1).
+        const holder = res.headers.get(POS_ACCOUNT_HEADER);
+        if (holder) this.confirmHolder(holder, token);
         if (!pull.ops.length) break;
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
-            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountName: op.accountName, refs: op.refs });
+            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
             let r: ApiResponse;
             try {
               r = this.replay
-                ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
+                ? // Opération acceptée au point : « le point fait foi » (MC34-M-3) ; les modules n'y refont pas les contrôles de
+                  // l'état local (`callInfo().replaySource === 'received'`).
+                  await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' })
                 : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
               // Réalignement (C4, ADR-K9) : l'état du point fait foi. Une opération reçue que ce poste ne peut pas appliquer
               // à cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la
@@ -952,20 +1415,37 @@ export class SyncService {
         const reached = Number(this.stateGet('last_seq') ?? '0');
         if (reached <= after || reached >= pull.last) break;
       }
+      // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis file des modules.
+      if (flows && CONTENT_RECEPTION_IN_CYCLE) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
+      executed = await this.runOutbox();
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
+      // Jeton refusé par le point (revue MC38-K37-5) : copies reçues masquées sur ce poste (décision locale, sans réseau),
+      // jusqu'à une synchronisation sous un jeton valable.
+      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
+        const masked = this.contentFlows(token)?.maskHeld() ?? 0;
+        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+      }
       return { ok: false, message, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
     }
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
+    if (awaitingContent) parts.push(`${awaitingContent} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
+    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
+    if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
+    if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
+    if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
+    if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
     if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
       const offset = this.clockOffset();
       parts.push(`${waiting} gardée(s) à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
     }
-    if (pendingOther - waiting > 0) parts.push(`${pendingOther - waiting} en attente (autre compte ou ancien nœud)`);
+    // Opérations gardées pour l'horloge ou le dépôt d'un contenu : dites une seule fois (revue MC37-KD-10).
+    if (pendingOther - waiting - awaitingContent > 0) parts.push(`${pendingOther - waiting - awaitingContent} en attente (autre compte ou ancien nœud)`);
     // Objets du point absents de ce poste (MC16-K-8) : dits à chaque synchronisation tant qu'ils manquent, même après
     // « prendre acte ».
     if (resetProposals) parts.push(`${resetProposals} proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste`);
@@ -1056,7 +1536,7 @@ export class SyncService {
       if (!q || (q.kind !== 'update' && q.kind !== 'transition') || typeof q.itemId !== 'string') return first;
       const item = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', q.itemId);
       if (!item || item.deleted_at || item.rev === q.baseRev) return first;
-      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
     }
     // Acceptation reçue d'une proposition périmée ici (objet modifié sur ce poste depuis la réception de la proposition) :
     // jamais un échec silencieux (revue MC13-K-2) ; les clés dont la valeur ici diffère de celle du point sont présentées.
@@ -1069,7 +1549,7 @@ export class SyncService {
     let rev = local.rev;
     if (local.deleted_at && op.method !== 'items.delete' && op.method !== 'items.restore') {
       // Supprimé ici seulement (suppression de ce poste non retenue par le point) : restauré localement d'abord.
-      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at });
+      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
       if (!restored.ok) return first;
       rev = this.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', p.id)!.rev;
     }
@@ -1079,7 +1559,7 @@ export class SyncService {
     if (op.method === 'items.transition' && this.s.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', p.id)?.state === to) {
       return { ok: true, data: null } as ApiResponse;
     }
-    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
   }
 
   /**
@@ -1134,7 +1614,7 @@ export class SyncService {
     };
     if (point === 'accepted' && previous === 'rejected') {
       this.s.proposals.resetReplicatedDecision({ id: prop.id, pointOperationId: op.id, decidedBy: { accountId: op.accountId, name: op.accountName }, at: op.at });
-      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
+      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
       if (again.ok) {
         decision();
         return again;
@@ -1198,7 +1678,7 @@ export class SyncService {
     const expected = (prop.expected ? JSON.parse(prop.expected) : {}) as { title?: unknown; fields?: Record<string, unknown>; state?: unknown };
     if (prop.kind === 'transition') {
       if (!prop.to_state || prop.to_state === item.state) return;
-      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${prop.to_state} ; statut ici : ${item.state}. Arbitrage à faire sur ce poste.`, {
+      this.recordConflict(op.id, null, `Proposition de changement de statut ${by}, non appliquée ici (${why}). Statut du point : ${stateLabelOf(this.s, prop.target_item_id, prop.to_state)} ; statut ici : ${stateLabelOf(this.s, prop.target_item_id, item.state)}. Arbitrage à faire sur ce poste.`, {
         kind: 'transition-invalid',
         entityKind: 'item',
         entityId: prop.target_item_id,
@@ -1232,31 +1712,42 @@ export class SyncService {
   /**
    * Écriture de réalignement de ce poste sur le point (« garder celle du point », revue MC12-K-3), quand le compte choisi
    * n'écrit plus dans le projet : rejouée localement **comme la réception**, jamais captée ni envoyée. Contrôle d'accès du
-   * rejeu : compte auteur de la dernière écriture d'un autre compte sur cet objet ; historique : nom du compte qui
-   * arbitre, avec la mention « réalignement sur le point (sans droit d'écriture) » (MC13-K-3). Rend le résultat du rejeu.
+   * rejeu : compte auteur de la dernière **opération reçue du point** qui a touché cet objet (journal de réception, EC-56,
+   * revue EC56-1 : jamais un réalignement antérieur, donc jamais un arbitre sans droit). Historique : auteur distinct
+   * (`actorId`/`actorName`, EC-56), le compte qui arbitre, avec la mention « réalignement sur le point (sans droit
+   * d'écriture) » (MC13-K-3) ; `accountName` garde ce même texte (colonnes d'auteur du contenu inchangées). Limite : un
+   * objet reçu avant la version qui tient ce journal n'a pas d'auteur connu (« prendre acte » reste offert).
    */
   async realignAsPoint(method: string, params: Record<string, unknown>, entityId: string): Promise<ApiResponse> {
-    const author = this.s.db.get<{ actor_id: string; actor_name: string | null }>(
-      'SELECT actor_id, actor_name FROM events WHERE entity_id = ? AND actor_id IS NOT NULL AND actor_id <> ? ORDER BY seq DESC LIMIT 1',
+    // Réalignement d'un objet du noyau seulement (revue MC35-KR-3) : la source `received` ne couvre jamais une autre
+    // méthode choisie par ce poste.
+    if (!method.startsWith('items.')) return { ok: false, error: { code: 'FORBIDDEN', message: 'Réalignement réservé aux objets du noyau.' } } as ApiResponse;
+    const author = this.s.db.get<{ account_id: string }>(
+      'SELECT account_id FROM sync_received_entities WHERE entity_id = ? AND account_id <> ? ORDER BY seq DESC LIMIT 1',
       entityId,
       this.s.actor.id,
     );
     if (!this.replay || !author) return { ok: false, error: { code: 'FORBIDDEN', message: 'Aucun auteur d’une valeur du point sur cet objet.' } } as ApiResponse;
-    // Historique (revue MC13-K-3) : l'écriture est nommée au compte qui arbitre, avec la mention du réalignement ; le
-    // compte auteur d'une valeur du point ne sert qu'au contrôle d'accès du rejeu.
-    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.actor_id, accountName: `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)` });
+    const mention = `${this.s.actor.name} — réalignement sur le point (sans droit d’écriture)`;
+    // Jamais repris d'une opération reçue : l'auteur inscrit est toujours le compte qui arbitre sur ce poste.
+    return this.replay({ id: newId(), method, params, createdIds: [], accountId: author.account_id, accountName: mention, actorId: this.s.actor.id, actorName: mention, source: 'received' });
   }
 
   /** Identité d'un point lue sans jeton (`/v1/identity`, C7 (d)) ; `null` si l'adresse ne répond pas en point. */
-  private async identityAt(url: string): Promise<string | null> {
+  private async identityAt(url: string, pin: string | null): Promise<string | null> {
     const target = `${url}/v1/identity`;
-    const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(target, pin);
     try {
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 4096 });
       if (res.status !== 200) return null;
       const body = identityResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
       return body.success && body.data.protocol === SYNC_PROTOCOL ? body.data.pointId : null;
-    } catch {
+    } catch (e) {
+      // Empreinte différente (O-3) : dit tel quel, jamais « ne répond pas ».
+      if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
+      // Certificat non reconnu (revue MC42-S-3, choix R-42 ; principe de MC38-P-4) : même message qu'à la configuration
+      // et à la jonction, jamais « ne répond pas comme un point ».
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));
       return null;
     }
   }
@@ -1266,15 +1757,27 @@ export class SyncService {
    * vue à l'inscription (ou lue à l'adresse actuelle), l'adresse change et le jeton et le nœud sont reliés de nouveau à
    * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
    */
-  async movePoint(url: string, profile?: SyncHostingProfile): Promise<SyncStatus> {
+  async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string | null): Promise<SyncStatus> {
     this.requireTeam();
     const current = this.point();
     if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
     const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
-    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url));
+    const known = this.stateGet('point_id') ?? (await this.identityAt(checkPointEndpoint(current.url).url ?? current.url, current.certificate_sha256));
+    // Empreinte à la nouvelle adresse (O-3) : celle donnée, sinon celle déjà épinglée (même certificat attendu) ; `null` :
+    // aucune (MC35-K-E8).
+    const pin = certificateSha256 === null ? null : certificateSha256 !== undefined ? pinOf(certificateSha256) : current.certificate_sha256;
+    if (pin && !check.url.startsWith('https:')) {
+      throw new PosError(
+        'VALIDATION',
+        certificateSha256 === undefined
+          ? 'Une empreinte de certificat est épinglée pour l’adresse actuelle ; elle ne vaut que pour une adresse https. Pour suivre le point à une adresse sans HTTPS, retirez l’empreinte (champ vidé, « aucune empreinte »).'
+          : 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.',
+        [{ path: 'certificateSha256', message: 'adresse https attendue' }],
+      );
+    }
     if (!known) throw new PosError('VALIDATION', 'Identité du point actuel inconnue sur ce poste (inscription antérieure, point injoignable) : déménagement impossible à vérifier ; rejoignez l’espace à la nouvelle adresse.');
-    const found = await this.identityAt(check.url);
+    const found = await this.identityAt(check.url, pin);
     if (!found) throw new PosError('UNSUPPORTED', 'La nouvelle adresse ne répond pas comme un point de synchronisation Project OS : rien n’est changé.');
     if (found !== known) {
       throw new PosError('VALIDATION', 'La nouvelle adresse est un autre point (identité différente) : rien n’est changé, aucun jeton n’y est envoyé. Pour un point créé depuis une archive, rejoignez l’espace de nouveau.');
@@ -1283,7 +1786,7 @@ export class SyncService {
     const newOrigin = originOf(check.url)!;
     const token = this.readSecret(this.secretKey);
     const node = this.readSecret(this.nodeKey);
-    this.configure(check.url, profile ?? current.profile);
+    this.configure(check.url, profile ?? current.profile, pin);
     // Jeton et nœud reliés à la nouvelle origine (même point : vérifié ci-dessus).
     for (const [key, stored] of [[this.secretKey, token], [this.nodeKey, node]] as const) {
       if (typeof stored !== 'string') continue;
@@ -1296,13 +1799,58 @@ export class SyncService {
   }
 
   /**
+   * Remises d'un contenu partagé (lot K-14, §9.3) : `HEAD` du couple (empreinte, projet) au point. Présent : `200` ;
+   * absent, retiré ou non lisible par ce compte : `404` ou `410`, `present: false`. Nombre de remises : en-tête
+   * `x-pos-deliveries` (déposant ou administrateur) ; `null` si le point ne le dit pas.
+   */
+  async contentDeliveries(sha256: string, projectId: string): Promise<{ deliveries: number | null; present: boolean }> {
+    this.requireTeam();
+    const res = await this.pointRequest('HEAD', `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`, this.tokenFor(), undefined, { timeoutMs: 30_000, maxBytes: 4096 });
+    if (res.status === 404 || res.status === CONTENT_GONE_STATUS) return { deliveries: null, present: false };
+    // Refus du jeton (revue MC31-K14C-4) : jamais lu comme « absent » (un nouveau dépôt n'est fondé que sur `present`) ;
+    // un `HEAD` n'a pas de corps : motif lu dans l'en-tête `x-pos-reason`.
+    if (res.status === 401 || res.status === 403) {
+      const why =
+        res.headers.get(POS_REASON_HEADER) === 'account_disabled'
+          ? 'compte désactivé au point'
+          : res.headers.get(POS_REASON_HEADER) === 'token_refused'
+            ? 'jeton révoqué ou jeton d’un autre point'
+            : 'jeton révoqué, compte désactivé ou jeton d’un autre point';
+      throw new PosError('FORBIDDEN', `Le point refuse le jeton de ce poste (${why}) : remises inconnues, rien n’est déposé de nouveau.`);
+    }
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    const n = Number(res.headers.get(POS_DELIVERIES_HEADER));
+    return { deliveries: res.headers.get(POS_DELIVERIES_HEADER) !== null && Number.isInteger(n) && n >= 0 ? n : null, present: true };
+  }
+
+  /**
    * Sortie de ce poste (C7 (e), ADR-K10) : le point détache le nœud (s'il répond), puis nœud, jeton et adresse sont
    * effacés ici ; les opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues.
    */
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    let told = 'aucun nœud à détacher';
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point. Coffre
+    // lisible mais sans nœud alors que l'espace a été inscrit au point (`token_account`, écrit à l'inscription ; recette
+    // Windows RW-K-1 : coffre d'un autre poste ou réinitialisé, espace copié dans le même dossier) : le nœud existe au
+    // point et n'est pas détaché, jamais « aucun nœud à détacher ». Le nœud lui-même n'est jamais déduit de l'espace
+    // (A3L-2) : seul le message en dépend.
+    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;
+    // Nœud toujours dans le coffre mais lié à une autre adresse de point (adresse changée par `sync.configure` vers un
+    // autre point, revue MC56-K-1) : ni « absent », ni attribué au point de l'adresse actuelle.
+    const current = this.point();
+    const storedNode = node.state === 'not-registered' ? this.readSecret(this.nodeKey) : null;
+    // Secret du nœud malformé (revue MC57-K-2) : illisible, jamais « lié à une autre adresse ».
+    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);
+    const otherAddress = !malformed && typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
+    let told =
+      node.state === 'unavailable' || node.state === 'unreadable' || malformed
+        ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
+        : otherAddress
+          ? 'nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte'
+          : registeredHere
+            ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
+            : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
@@ -1333,8 +1881,14 @@ export class SyncService {
       this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id')`);
       return n;
     });
+    // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la
+    // confirmation à l'écran C7 (e)).
+    const copies = this.modules.some((m) => m.replication?.sharedContent) ? new ContentFlows(this.s, this.modules, () => Promise.reject(new Error('hors ligne')), () => Promise.resolve(false)).removeReceived() : 0;
     this.forget();
-    return { status: this.status(), message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal.` };
+    return {
+      status: this.status(),
+      message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal ; ${copies} copie(s) de contenus partagés reçue(s) retirée(s) de ce poste.`,
+    };
   }
 
   /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
@@ -1499,7 +2053,7 @@ export class SyncService {
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems.join(' '));
     const token = this.tokenFor();
     const url = `${check.url}${CONTENT_ROUTE_PREFIX}${sha256}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`;
-    const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
+    const via = this.viaFor(url);
     try {
       return await boundedFetch(
         via,
@@ -1507,6 +2061,7 @@ export class SyncService {
         { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
       );
     } catch (e) {
+      if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
       throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
     }
   }
@@ -1576,7 +2131,49 @@ export class SyncService {
     const divergences = this.s.db
       .all<{ op_id: string; entity_id: string; local_ref: string | null; point_ref: string; detected_at: string }>('SELECT op_id, entity_id, local_ref, point_ref, detected_at FROM sync_divergences ORDER BY id')
       .map((d) => ({ opId: d.op_id, entityId: d.entity_id, localRef: d.local_ref, pointRef: d.point_ref, detectedAt: d.detected_at }));
-    return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last) };
+    const deposits = this.s.db
+      .all<{ share_id: string; state: 'refused' | 'retry'; error: string | null; tried_at: string }>(`SELECT share_id, state, error, tried_at FROM sync_content_deposits WHERE state <> 'present' ORDER BY tried_at`)
+      .map((r) => ({ shareId: r.share_id, state: r.state, error: r.error, triedAt: r.tried_at }));
+    const outbox = this.s.db
+      .all<{ element_id: string; method: string; outcome: 'done' | 'kept'; error: string | null; tried_at: string; refusal: string | null }>(
+        'SELECT element_id, method, outcome, error, tried_at, refusal FROM sync_outbox_attempts WHERE error IS NOT NULL ORDER BY tried_at',
+      )
+      .map((r) => ({ elementId: r.element_id, method: r.method, outcome: r.outcome, error: r.error, triedAt: r.tried_at, refusal: r.refusal }));
+    return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last), contents: { deposits, outbox } };
+  }
+
+  /** Opération locale qui a créé une entité (`sync.operationState { createdId }`, revue MC38-M-2). */
+  operationStateByCreated(createdId: string): SyncOperationState {
+    const r = this.s.db.get<{ id: string }>(
+      'SELECT id FROM sync_ops WHERE EXISTS (SELECT 1 FROM json_each(sync_ops.created_ids) WHERE value = ?) ORDER BY local_seq DESC LIMIT 1',
+      createdId,
+    );
+    return r ? this.operationState(r.id) : { id: createdId, state: 'unknown', refusal: null };
+  }
+
+  /**
+   * Lecture groupée `sync.operationStates` (revues MC43-M-1 (3), MC44-K-3, choix R-42) : pour chaque identifiant créé
+   * demandé, l'opération locale la plus récente qui l'a créé, en **un seul parcours** de `sync_ops` (même règle que
+   * `operationStateByCreated`).
+   */
+  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {
+    // Objet sans prototype (revue MC44-K-2) : un identifiant tel que « constructor » a sa réponse comme les autres.
+    const byCreatedId = Object.create(null) as Record<string, SyncOperationState>;
+    const rows = this.s.db.all<{ created: string; id: string; state: SyncOperationState['state']; error: string | null }>(
+      `SELECT c.value AS created, o.id, o.state, o.error FROM sync_ops o, json_each(o.created_ids) c
+        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,
+      JSON.stringify([...new Set(createdIds)]),
+    );
+    for (const r of rows) if (!Object.hasOwn(byCreatedId, r.created)) byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };
+    for (const c of createdIds) if (!Object.hasOwn(byCreatedId, c)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };
+    return { byCreatedId };
+  }
+
+  /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
+  operationState(id: string): SyncOperationState {
+    const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
+    if (!r) return { id, state: 'unknown', refusal: null };
+    return { id, state: r.state, refusal: refusalOf(r.state, r.error) };
   }
 
   /** Jeton d'un compte émis par le point (jeton d'amorçage du premier administrateur, jamais conservé). */
@@ -1614,6 +2211,47 @@ export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
 /** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
 const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
 
+/** Workflow de l'objet (méthode de son projet sur ce poste), ou `null`. */
+function itemWorkflow(session: WorkspaceSession, itemId: string): { workflow: WorkflowDef; typeKey: string } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const workflow = findWorkflow(session.projects.methodOf(session.projects.get(row.project_id)), row.type_key);
+    return workflow ? { workflow, typeKey: row.type_key } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Libellé d'un statut d'objet (workflow de sa méthode), sinon sa clé (revue MC20-K-3 : messages lisibles). */
+export function stateLabelOf(session: WorkspaceSession, itemId: string, key: string): string {
+  return itemWorkflow(session, itemId)?.workflow.states.find((st) => st.key === key)?.label ?? key;
+}
+
+/**
+ * Passage du statut du point au statut visé, évalué sur ce poste comme le point le ferait (revues MC20-K-3, MC21-K-3) :
+ * workflow de l'objet (transition prévue **et** ses conditions sur les valeurs actuelles de l'objet) et règles du type.
+ * `allowed` faux : raisons des faits ; le commentaire exigé n'empêche pas (il est joint à l'envoi). `null` : inconnu.
+ */
+export function passageCheck(session: WorkspaceSession, itemId: string, from: string, to: string): { allowed: boolean; reasons: string[]; commentRequired: boolean } | null {
+  try {
+    const row = session.db.get<{ project_id: string; type_key: string; title: string; fields: string }>('SELECT project_id, type_key, title, fields FROM items WHERE id = ?', itemId);
+    if (!row) return null;
+    const def = session.projects.methodOf(session.projects.get(row.project_id));
+    const type = findType(def, row.type_key);
+    const workflow = findWorkflow(def, row.type_key);
+    if (!type || !workflow) return null;
+    const fields = JSON.parse(row.fields) as FieldValues;
+    const check = checkTransition(workflow, { title: row.title, state: from, fields }, to, type.fields, row.type_key);
+    if (!check.allowed) return { allowed: false, reasons: check.reasons, commentRequired: false };
+    const rules = evaluateRules(type, { title: row.title, state: to, fields }).errors;
+    if (rules.length) return { allowed: false, reasons: rules.map((e) => e.message), commentRequired: false };
+    return { allowed: true, reasons: [], commentRequired: check.commentRequired };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Réponse du point lue (revue MC17-K-3) : une réponse illisible (JSON invalide, ou conflit d'une sorte connue mais mal
  * formé) est dite avec sa cause, jamais « Synchronisation interrompue. » seule. Hypothèse : point et postes de même
@@ -1630,8 +2268,32 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 }
 
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
+/** Causes TLS d'un certificat refusé par la validation habituelle (revue MC38-P-4, MC36-KE-6). */
+const UNTRUSTED_CERT_CODES = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID']);
+
+/** Dernier refus du point d'après la ligne du journal (`sync.operationState`). */
+function refusalOf(state: string, error: string | null): SyncOperationState['refusal'] {
+  let refusal: SyncOperationState['refusal'] = null;
+  if (state === 'refused' && error) {
+    try {
+      const e = JSON.parse(error) as { code?: unknown; message?: unknown };
+      refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
+    } catch {
+      refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+    }
+  } else if (state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+  return refusal;
+}
+
+/** Message d'un certificat du point non reconnu (aucun envoi : la connexion a été refusée avant toute requête). */
+export function untrustedCertificateMessage(code: string): string {
+  return `Certificat du point non reconnu (${code}) : certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé. Si l’administrateur du point vous a donné l’empreinte de son certificat, saisissez-la dans « Empreinte du certificat du point ».`;
+}
+
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
   if (!(e instanceof TransportError)) return 'Point injoignable : erreur de connexion.';
+  if (isPinMismatch(e)) return PIN_MISMATCH_MESSAGE;
+  if (e.code && UNTRUSTED_CERT_CODES.has(e.code)) return untrustedCertificateMessage(e.code);
   const detail = scrubSecrets(e.message, secrets);
   if (e.kind === 'timeout') return `Le point n’a pas répondu à temps : ${detail}`;
   if (e.kind === 'too_large') return `Réponse du point trop volumineuse pour ce poste : ${detail}`;
@@ -1723,4 +2385,14 @@ interface OpRow {
   origin_at: string | null;
   changes: string | null;
   base_seq: number | null;
+}
+
+/** Valeur du coffre à la forme d'un secret lié à une adresse (`bindSecret`), quelle que soit l'adresse (revue MC57-K-2). */
+function isBindingShape(stored: string): boolean {
+  try {
+    const b = JSON.parse(stored) as { v?: unknown; secret?: unknown; origin?: unknown } | null;
+    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';
+  } catch {
+    return false;
+  }
 }
