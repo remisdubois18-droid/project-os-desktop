@@ -13,6 +13,12 @@ import { NavigationContext, type Route } from './navigation';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [route, setRoute] = useState<Route>({ kind: 'projects' });
+  // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
+  const [reselected, setReselected] = useState(0);
+  const openSection = (key: string) => {
+    if (route.kind === 'section' && route.key === key) setReselected((n) => n + 1);
+    else setRoute({ kind: 'section', key });
+  };
   const sections = useMemo(() => workspaceSections(), []);
   const profile = useQuery(() => call('profile.get'), []);
   // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
@@ -49,7 +55,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     }
   };
 
-  const nav = { route, navigate: setRoute };
+  const nav = { route, navigate: setRoute, reselected };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
 
   return (
@@ -91,7 +97,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   type="button"
                   className={route.kind === 'section' && route.key === s.key ? 'nav-item active' : 'nav-item'}
                   aria-current={route.kind === 'section' && route.key === s.key ? 'page' : undefined}
-                  onClick={() => setRoute({ kind: 'section', key: s.key })}
+                  onClick={() => openSection(s.key)}
                 >
                   {s.label}
                 </button>

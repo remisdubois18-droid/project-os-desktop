@@ -10,6 +10,12 @@ export type Route =
 export interface NavigationApi {
   route: Route;
   navigate(route: Route): void;
+  /**
+   * Nombre de clics sur l'entrée du menu de la rubrique déjà ouverte (R12 du chantier U ; ajout, facultatif). Une
+   * rubrique peut le suivre pour revenir à son écran de départ **en gardant ses propres confirmations** (saisie non
+   * enregistrée) ; le cadre de l'espace ne recharge jamais la rubrique (revue MC69-U-1).
+   */
+  reselected?: number;
 }
 
 export const NavigationContext = createContext<NavigationApi | null>(null);
