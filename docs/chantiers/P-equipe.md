@@ -501,3 +501,8 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   (2 674 tests réussis, 34 ignorés) ; `npm run test:e2e` terminé à 22:26Z : 97 réussis, 1 ignoré ;
   `check-overlaps --chantier P` à 22:26Z : 0 bloquant (`HOME`, `XDG_*`, `TMPDIR`, `npm_config_cache` redirigés).
   **Reste** : recette Windows.
+- 2026-10-05T10:41Z : **LIV-20261005-1015-P reçu** (lu à 10:41Z ; déclencheur à 10:40:51Z). Noté : transfert CH-48 au chantier U
+  (`Welcome.tsx`, `welcome-actions.tsx`, `navigation.tsx`, `WorkspaceLayout.tsx`, `styles.css`, `components/**`,
+  essai `welcome-actions.test.ts`) ; fichiers de P inchangés. Proposition R7 (mode compact de `JoinWizard` à l'accueil,
+  e2e de l'accueil) : rien à faire avant la demande de la coordination ; `team-setup.spec.ts` reste à P. Aucun changement
+  de code ; accusé non poussé (consigne), commité localement.
