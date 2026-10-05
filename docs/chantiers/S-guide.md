@@ -709,3 +709,11 @@
   17:36Z, code 0 (2844 tests, 36 ignorés ; 102 e2e, 1 ignoré ; redirections comme avant) ; `verifier-guide.mjs` inchangé
   (référence 0a52027) ; `check-overlaps --chantier S` : 0 bloquant, « vérification incomplète ». **Reste** : décrire U3
   (estimé à un cycle) ; citations d'enregistrement.
+- 2026-10-05T18:21Z (heure du commit) : **LIV-20261005-1810-S**, reçu à 18:10Z — accusé : `43558e3` conforme ;
+  assemblage `aa52a57` fusionné (avance rapide). Noté : l'application arrive maintenant sur « Mon travail » (U
+  `c09d144`) ; ma mention d'une arrivée provisoire sur « Projets » sera remplacée dans le lot du guide qui décrira U3.
+  Aucune phrase du guide devenue fausse (« Nouveau projet » présent sur « Mon travail »). Pas de texte ni de capture
+  changés. **Vérifié** : `npm run verify` de 18:10Z à 18:21Z, code 0 (2844 tests, 36 ignorés ; 102 e2e, 1 ignoré ;
+  redirections comme avant) ; `verifier-guide.mjs` inchangé (référence 0a52027). `check-overlaps --chantier S` est
+  lancé après la poussée ; heure et résultat ajoutés à la ligne suivante. **Reste** : décrire U3 (un cycle) ; citations
+  d'enregistrement.
