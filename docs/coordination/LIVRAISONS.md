@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC79 — coordination (suites de MC78 : EC-60, recette de nuit), aucune livraison (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC79.md` (deux relecteurs indépendants) : `coord-ec60c` `530a949` (base en lecture seule, disque plein, entrée-sortie ; sauvegarde préalable à une mise à jour expliquée), `dc2e708` (extrait des essais en échec, masquage du nom DNS du poste et des domaines) **levés sous réserves** (MC79-CO-3, levée par `87771ec`) ; `87771ec` **levé sous réserves** (mineurs MC79-B-2 à B-4). Aucun bloquant.
+- Intégration poussée : fusion `5ea7d98` (`npm run verify` de 20:45Z à 20:57Z sur l'arbre identique `d3352a7` : 2850 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0).
+- Aucune livraison. Restes à la coordination, sans urgence : MC79-B-2 à B-4, MC79-CO-5 ; MC78-CO-4 à K avec sa prochaine livraison. Recette de nuit (02:00, heure de Paris) : prendra cet assemblage.
+
 ### Moment C MC78 — coordination (EC-60 suite, recette de nuit) et N, aucune livraison (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC78.md` (deux relecteurs indépendants) : coordination `coord-ec60b` (`86a4085` EC-60 : ouverture dont la première écriture est refusée expliquée, nom de dossier de plus de 255 rendu `ENAMETOOLONG` ; `79853b7` : rapport de la recette de nuit qui nomme les essais en échec) **levée sous réserves** (MC78-CO-1, CO-2) ; N `8751bd9` (MC77-N-1) **levé**, fiche `df5d912` ajoutée sans relecture séparée (MC78-N-1 levée). Aucun bloquant. `check-overlaps --chantier N` : 0 bloquant.
 - Origine : reprise de recette Windows sur `eef4ffcf` et premier essai de nuit (`claude/recette-windows` `16f5f25`) ; tri `docs/qualite/recette-windows-2026-10-05-eef4ffcf-suites.md`.
