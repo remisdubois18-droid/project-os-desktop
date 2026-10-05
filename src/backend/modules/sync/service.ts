@@ -9,7 +9,7 @@ import { request as httpRequest } from 'node:http';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
@@ -168,6 +168,14 @@ export const plainLocalhostFetch: FetchFn = (url, init) =>
 export const PIN_MISMATCH_CODE = 'POS_CERT_PIN_MISMATCH';
 export const PIN_MISMATCH_MESSAGE =
   'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis configurez de nouveau l’adresse avec la nouvelle empreinte.';
+
+/**
+ * Même refus à la jonction (« Rejoindre une équipe », revue MC40-K-7) : rien n'est encore configuré sur ce poste, la
+ * fin dit de saisir l'empreinte vérifiée dans le formulaire. Extraits communs gardés à l'identique (attendus par
+ * `team-setup.spec.ts` et cités par le guide).
+ */
+export const PIN_MISMATCH_JOIN_MESSAGE =
+  'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste : certificat du point changé, ou point usurpé. Rien n’a été envoyé (ni jeton ni donnée). Vérifiez l’empreinte auprès de la personne qui administre le point, puis saisissez-la dans « Empreinte du certificat du point » du formulaire « Rejoindre une équipe ».';
 
 /**
  * Empreinte saisie normalisée (revue MC35-K-E5, `normalizeCertificateSha256`, fonction partagée avec les écrans) ;
@@ -1737,6 +1745,9 @@ export class SyncService {
     } catch (e) {
       // Empreinte différente (O-3) : dit tel quel, jamais « ne répond pas ».
       if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
+      // Certificat non reconnu (revue MC42-S-3, choix R-42 ; principe de MC38-P-4) : même message qu'à la configuration
+      // et à la jonction, jamais « ne répond pas comme un point ».
+      if (e instanceof TransportError && e.code && UNTRUSTED_CERT_CODES.has(e.code)) throw new PosError('UNSUPPORTED', untrustedCertificateMessage(e.code));
       return null;
     }
   }
@@ -1819,11 +1830,27 @@ export class SyncService {
   async leave(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
-    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point.
+    // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point. Coffre
+    // lisible mais sans nœud alors que l'espace a été inscrit au point (`token_account`, écrit à l'inscription ; recette
+    // Windows RW-K-1 : coffre d'un autre poste ou réinitialisé, espace copié dans le même dossier) : le nœud existe au
+    // point et n'est pas détaché, jamais « aucun nœud à détacher ». Le nœud lui-même n'est jamais déduit de l'espace
+    // (A3L-2) : seul le message en dépend.
+    const registeredHere = node.state === 'not-registered' && this.stateGet('token_account') !== null;
+    // Nœud toujours dans le coffre mais lié à une autre adresse de point (adresse changée par `sync.configure` vers un
+    // autre point, revue MC56-K-1) : ni « absent », ni attribué au point de l'adresse actuelle.
+    const current = this.point();
+    const storedNode = node.state === 'not-registered' ? this.readSecret(this.nodeKey) : null;
+    // Secret du nœud malformé (revue MC57-K-2) : illisible, jamais « lié à une autre adresse ».
+    const malformed = typeof storedNode === 'string' && !isBindingShape(storedNode);
+    const otherAddress = !malformed && typeof storedNode === 'string' && readBoundSecret(storedNode, current ? originOf(current.url) : null).state === 'other-address';
     let told =
-      node.state === 'unavailable' || node.state === 'unreadable'
+      node.state === 'unavailable' || node.state === 'unreadable' || malformed
         ? 'nœud de ce poste illisible ici : non détaché au point s’il était inscrit ; son administrateur peut révoquer le jeton de ce compte'
-        : 'aucun nœud à détacher';
+        : otherAddress
+          ? 'nœud de ce poste lié à une autre adresse de point : non détaché à cette adresse-là ; son administrateur peut révoquer le jeton de ce compte'
+          : registeredHere
+            ? 'nœud de ce poste absent du coffre de ce poste alors que l’espace a été inscrit au point : non détaché au point ; son administrateur peut révoquer le jeton de ce compte'
+            : 'aucun nœud à détacher';
     if (node.state === 'registered' && node.node) {
       try {
         const res = await this.pointRequest('POST', '/v1/leave', this.tokenFor(), { node: node.node });
@@ -2124,20 +2151,29 @@ export class SyncService {
     return r ? this.operationState(r.id) : { id: createdId, state: 'unknown', refusal: null };
   }
 
+  /**
+   * Lecture groupée `sync.operationStates` (revues MC43-M-1 (3), MC44-K-3, choix R-42) : pour chaque identifiant créé
+   * demandé, l'opération locale la plus récente qui l'a créé, en **un seul parcours** de `sync_ops` (même règle que
+   * `operationStateByCreated`).
+   */
+  operationStatesByCreated(createdIds: readonly string[]): SyncOperationStates {
+    // Objet sans prototype (revue MC44-K-2) : un identifiant tel que « constructor » a sa réponse comme les autres.
+    const byCreatedId = Object.create(null) as Record<string, SyncOperationState>;
+    const rows = this.s.db.all<{ created: string; id: string; state: SyncOperationState['state']; error: string | null }>(
+      `SELECT c.value AS created, o.id, o.state, o.error FROM sync_ops o, json_each(o.created_ids) c
+        WHERE c.value IN (SELECT value FROM json_each(?)) ORDER BY o.local_seq DESC`,
+      JSON.stringify([...new Set(createdIds)]),
+    );
+    for (const r of rows) if (!Object.hasOwn(byCreatedId, r.created)) byCreatedId[r.created] = { id: r.id, state: r.state, refusal: refusalOf(r.state, r.error) };
+    for (const c of createdIds) if (!Object.hasOwn(byCreatedId, c)) byCreatedId[c] = { id: c, state: 'unknown', refusal: null };
+    return { byCreatedId };
+  }
+
   /** État d'une opération locale et son dernier refus (`sync.operationState`, revue MC36-M-2). */
   operationState(id: string): SyncOperationState {
     const r = this.s.db.get<{ state: SyncOperationState['state']; error: string | null }>('SELECT state, error FROM sync_ops WHERE id = ?', id);
     if (!r) return { id, state: 'unknown', refusal: null };
-    let refusal: SyncOperationState['refusal'] = null;
-    if (r.state === 'refused' && r.error) {
-      try {
-        const e = JSON.parse(r.error) as { code?: unknown; message?: unknown };
-        refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
-      } catch {
-        refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
-      }
-    } else if (r.state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
-    return { id, state: r.state, refusal };
+    return { id, state: r.state, refusal: refusalOf(r.state, r.error) };
   }
 
   /** Jeton d'un compte émis par le point (jeton d'amorçage du premier administrateur, jamais conservé). */
@@ -2234,6 +2270,20 @@ function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
 /** Causes TLS d'un certificat refusé par la validation habituelle (revue MC38-P-4, MC36-KE-6). */
 const UNTRUSTED_CERT_CODES = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID']);
+
+/** Dernier refus du point d'après la ligne du journal (`sync.operationState`). */
+function refusalOf(state: string, error: string | null): SyncOperationState['refusal'] {
+  let refusal: SyncOperationState['refusal'] = null;
+  if (state === 'refused' && error) {
+    try {
+      const e = JSON.parse(error) as { code?: unknown; message?: unknown };
+      refusal = { code: typeof e.code === 'string' ? e.code : 'CONFLICT', message: typeof e.message === 'string' ? e.message : 'Refusée par le point.' };
+    } catch {
+      refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+    }
+  } else if (state === 'refused') refusal = { code: 'CONFLICT', message: 'Refusée par le point.' };
+  return refusal;
+}
 
 /** Message d'un certificat du point non reconnu (aucun envoi : la connexion a été refusée avant toute requête). */
 export function untrustedCertificateMessage(code: string): string {
@@ -2335,4 +2385,14 @@ interface OpRow {
   origin_at: string | null;
   changes: string | null;
   base_seq: number | null;
+}
+
+/** Valeur du coffre à la forme d'un secret lié à une adresse (`bindSecret`), quelle que soit l'adresse (revue MC57-K-2). */
+function isBindingShape(stored: string): boolean {
+  try {
+    const b = JSON.parse(stored) as { v?: unknown; secret?: unknown; origin?: unknown } | null;
+    return !!b && b.v === 1 && typeof b.secret === 'string' && typeof b.origin === 'string';
+  } catch {
+    return false;
+  }
 }
