@@ -2409,6 +2409,11 @@ compte réel, R-26) :
 - **LIV-20261005-1630-M reçu** (heure lue par `date -u`). Fusion de l'assemblage `0ab185e`. Revue
   `revues/2026-10-05-moment-C-MC73.md`, partie C et suites, lue.
 
+### 2026-10-05T17:35Z — moment C MC74
+- **LIV-20261005-1740-M reçu** (lu à 17:25Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `f82e8ab`. Revue `revues/2026-10-05-moment-C-MC74.md`, partie A et suites, lue. Décision R-52 (règles 14 et 15)
+  prise en compte.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3528,3 +3533,20 @@ Revue : levée ; un mineur, une information.
   **2 828 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré. `check-overlaps --chantier M` (16:49Z) :
   **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil « vérification incomplète » (chantiers sans base
   commune avec l'assemblage). Typecheck et frontières conformes.
+
+## Moment C MC74 (LIV-20261005-1740-M, 2026-10-05) — compte rendu
+
+Revue : levée ; trois informations.
+
+- **MC74-M-2** (information, suite faite) : la suppression d'une référence en fin de parenthèse est répétée jusqu'à
+  stabilité : « (avec les comptes, R-21, R-22) » → « (avec les comptes) », références R-21 puis R-22. Essai unitaire
+  ajouté au cas MC73-M-1 ; mutation (une seule passe) détectée (1 échec).
+- MC74-M-1, M-3 : aucune action.
+- **R-52, règle 15 (reprise d'abord)** : `splitTechnical` et `badgeText` (`features/providers/technical.ts`) sont deux
+  expressions régulières et une mise en majuscule, propres au format des références de décision du dépôt ; aucune
+  bibliothèque ne fait ce découpage, et en ajouter une coûterait une revue de licence pour quelques lignes : **non
+  reprise**. Aucune adoption proposée (Q-23 ouverte).
+- **Vérifié** : `npm run verify` (17:25Z → 17:35Z, dossier temporaire court redirigé, retiré ensuite) → **code 0** ;
+  **2 844 tests réussis**, 36 ignorés (le cas ajouté est dans un essai existant) ; e2e **102 réussis**, 1 ignoré.
+  `check-overlaps --chantier M` (17:35Z) : **0 bloquant**, 5 à examiner (UC partagés) ; verdict de l'outil
+  « vérification incomplète » (chantiers sans base commune avec l'assemblage). Typecheck conforme.
