@@ -41,9 +41,9 @@ const U_FILES = [
 const KEPT: Record<string, number> = { 'src/renderer/features/portfolio/ExportDependenciesAction.tsx': 2 };
 
 /**
- * « (s) » collé à une lettre minuscule (« élément(s) », « retard (élément(s)) »), sauf un appel de code d'une variable
- * nommée `s` (« new Set(s) », « .has(s) ») : exclusion limitée aux appels `\w(s)` suivis de `;`, `,` ou d'une parenthèse
- * fermante **sans** espace ni lettre avant le mot (MC71-UB-5).
+ * « (s) » collé à un mot qui finit par une minuscule (« élément(s) », « retard (élément(s)) »). Exclus : un mot précédé
+ * d'un point ou d'un caractère de mot (« x.has(s) ») et les appels de code nommés (`Set`, `has`, `add`, `delete`, `get`,
+ * `push`, `includes`, `map`, `filter`, `find`) d'une variable `s` (MC71-UB-5, MC72-U-6).
  */
 const PLURAL_IN_TEXT = /(?<![.\w])(?!(?:Set|has|add|delete|get|push|includes|map|filter|find)\(s\))[\p{L}]*\p{Ll}\(s\)/gu;
 

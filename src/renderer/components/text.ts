@@ -1,10 +1,6 @@
 /**
- * Accords des textes de l'interface (R10 du chantier U, guide du ton `docs/ergonomie/TON.md`) : une seule fonction
- * `plural()` pour l'interface ; plus de pluriel entre parenthèses. Le noyau garde sa propre fonction (il n'importe pas l'interface).
+ * Accords des textes de l'interface (R10 du chantier U, guide du ton `docs/ergonomie/TON.md`) : une seule règle de
+ * pluriel, celle du noyau (`src/core/domain/text.ts`), réexportée pour l'interface (MC72-R-6) ; plus de pluriel entre
+ * parenthèses.
  */
-
-/** « 1 élément », « 3 éléments » ; `zero` (facultatif) pour 0 : « Aucun élément ». */
-export function plural(n: number, one: string, many: string, zero?: string): string {
-  if (n === 0 && zero !== undefined) return zero;
-  return `${n} ${n > 1 ? many : one}`;
-}
+export { plural } from '../../core/domain/text';
