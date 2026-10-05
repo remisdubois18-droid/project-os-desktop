@@ -82,4 +82,9 @@ describe('libellés d’historique (MC18-R-3)', () => {
     const missing = [...actions].filter(([a]) => !JOURNAL_LABELS[a] || actionLabel(event(a)) === a).map(([a, f]) => `${a} (${f})`);
     expect(missing).toEqual([]);
   });
+  it('modèles d’équipe de l’interface (U3) : libellés propres, jamais le code interne (REP-20261005-1415-U, U-13 (2))', () => {
+    expect(journalActionText('ui.template.published', 'ui_template')).toBe('Modèle d’équipe publié');
+    expect(journalActionText('ui.template.retired', 'ui_template')).toBe('Modèle d’équipe retiré');
+    expect(actionLabel(event('ui.template.published'))).toBe('modèle d’équipe publié');
+  });
 });
