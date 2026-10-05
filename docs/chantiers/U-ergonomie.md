@@ -178,6 +178,15 @@
 - Un panneau propre à K ou à M passe par le point d'extension `meetingPanels` de la coordination, dans **leurs**
   dossiers.
 - U intègre son lot « Réunions » **avant** le lot L4 de K.
+- **Changements d'écran demandés par R-48** (étude ADR-K11 v4, §G, tableau « Fichiers d'écran que R-48 doit modifier
+  hors des écrans de K ») : U en est le **seul responsable** pendant sa mission (CH-48), et les réalise **après** que
+  K, ou le responsable du lot L4, a livré la méthode d'API et la donnée (L4 pour les réunions, L5 pour les extrémités
+  de dépendance, C-7 pour un projet en copie partielle). Fichiers concernés : `SessionPanel.tsx` (participant
+  « membre de l'équipe » ou « nom libre », mention « invité (lecture) »), `MeetingView.tsx` (copie d'une réunion en
+  lecture seule pour l'invité), `MeetingsTab.tsx` (« Réunions où je suis invité »), `MinutesPanel.tsx` (brouillon
+  partagé avec les participants), `ItemEditor.tsx` et `portfolio/DependenciesTab.tsx` (extrémité de remplacement :
+  titre et état, non ouvrable), écrans du projet (copie partielle en lecture seule), « Mon travail » (réunions où l'on
+  est invité). Ordre : l'écran refait par U d'abord, les ajouts de R-48 ensuite, sur cet écran refait.
 
 ## Fichiers attribués (seuls modifiables)
 
