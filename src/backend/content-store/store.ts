@@ -60,7 +60,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, lstatSync, openSync, readdirSync, readlinkSync, rmSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, posix, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, withoutInvisibleChars, type FileRef } from '../../core/contracts/capture';
 import { portableFileName } from '../../core/domain/archive-paths';
@@ -381,12 +381,21 @@ export function componentTooLong(component: string, platform: NodeJS.Platform = 
 }
 
 /**
+ * Un composant du chemin dépasse la borne du système ? Chemin découpé selon le système (revue MC67-K-1) : `\` n'est un
+ * séparateur que sous Windows ; ailleurs c'est un caractère du nom, compté dans son composant.
+ */
+export function pathComponentTooLong(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  const parts = platform === 'win32' ? win32.resolve(path).split(/[\\/]+/) : posix.resolve(path).split('/');
+  return parts.some((c) => componentTooLong(c, platform));
+}
+
+/**
  * Composants du chemin de l'espace contrôlés avant tout accès au disque (recette Windows RW2-K-4) : même `VALIDATION`
  * sur tous les systèmes, exactement quand le système refuserait (revue MC66-K-1), y compris quand un dossier du chemin
  * est absent (le système rendrait alors « absent », revue MC66-K-3). Message par `fsError`.
  */
 function requireComponentLengths(path: string): void {
-  if (resolve(path).split(/[\\/]+/).some((c) => componentTooLong(c))) {
+  if (pathComponentTooLong(path)) {
     throw Object.assign(new Error('Composant du chemin de l’espace trop long.'), { code: 'ENAMETOOLONG', [COMPONENT_TOO_LONG]: true });
   }
 }
