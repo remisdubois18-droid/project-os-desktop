@@ -763,8 +763,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 - Lu à 17:25Z : `7c1a9ed` levé sans réserve, intégré dans `f82e8ab` ; assemblage `f82e8ab` fusionné.
 - **U-15** : correction de N (`10dd4d6`) intégrée → `DEFAULT_LANDING` = « Mon travail » (R-50 Q2) ;
-  `ux-personnalisation.spec.ts` et `ux-droits-sans-trace.spec.ts` attendent « Mon travail » à l'arrivée ; capture
-  `u3-01` reprise.
+  `ux-personnalisation.spec.ts` et `ux-droits-sans-trace.spec.ts` attendent « Mon travail » à l'arrivée ; captures
+  `u3-01`, `u3-05` et `u3-07` reprises (précision MC75-UA-2).
 - **MC74-UC-2** : règle « même écran » (même entrée du cadre, même rubrique ou même projet) écrite au commentaire de
   `setLeaveGuard` (`shell/navigation.tsx`). UC-1 : rien à faire (e2e de la coordination avec le Studio). UC-3 : noté
   pour plus tard (source unique des documents d'un modèle dans `src/core/ui/`).
@@ -776,6 +776,19 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   avec l'inventaire de Q-23.
 - Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 268 fichiers d'essais, 2844 essais
   réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,7 min). Non vérifié sous Windows.
+
+### 2026-10-05T18:25Z — LIV-20261005-1810-U reçu (moment C MC75)
+
+- Lu à 18:10Z : `c09d144` levé sous réserves, intégré dans `aa52a57` ; assemblage fusionné.
+- **MC75-UA-1** : `ux-personnalisation.spec.ts` choisit « Projets » comme arrivée (autre que le défaut), l'attend après
+  relance (titre et carte du projet), puis ouvre « Mon travail » (encart des retards) avant la suite ; en-tête de
+  l'essai mis d'accord. Mutation « arrivée personnelle jamais appliquée » (`WorkspaceLayout.tsx`) **détectée**.
+- **MC75-UA-2** : précision ajoutée à l'entrée MC74 ; pointeur écarté avant la capture `u3-01` ; captures `u3-*` reprises.
+- **MC75-UA-4** : glossaire : « bibliothèque générique » (modèles de documents) distinguée de la bibliothèque des packs
+  (proposition). UA-3, L-2 : aucune action.
+- Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 268 fichiers d'essais, 2844 essais
+  réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 7,6 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
 
 ## Compte rendu
 
