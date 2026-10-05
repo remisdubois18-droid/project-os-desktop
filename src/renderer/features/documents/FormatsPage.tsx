@@ -47,7 +47,8 @@ export function FormatsPage() {
   const [family, setFamily] = useState<FormatFamily | 'all'>('all');
   const [state, setState] = useState<StateFilter>('all');
   const shown = rows.filter((r) => (family === 'all' || r.format.family === family) && (state === 'all' || (state === 'covered' ? covers(r) : !covers(r))));
-  const coveredRows = rows.filter(covers);
+  // Formats distincts (un format peut avoir une ligne par module) ayant au moins une opération couverte (MC73-L-1).
+  const coveredFormats = new Set(rows.filter(covers).map((r) => r.format.key)).size;
 
   return (
     <div className="page documents-formats">
@@ -65,7 +66,7 @@ export function FormatsPage() {
       <ConverterStatusBlock />
       <div className="documents-block">
         <p className="small" data-formats-summary>
-          {plural(coveredRows.length, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
+          {plural(coveredFormats, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
         </p>
         <div className="documents-inline">
           <FormField label="Famille" htmlFor="formats-family">
@@ -141,7 +142,10 @@ export function FormatsPage() {
                   <tbody>
                     {familyRows.map((r) => (
                       <tr key={`${r.format.key}/${r.module}`} data-format={r.format.key} data-module={r.module}>
-                        <td>{r.format.label}</td>
+                        <td>
+                          {r.format.label}
+                          {r.format.technicalNote && r.first && <div className="muted small">{r.format.technicalNote}</div>}
+                        </td>
                         <td className="small">
                           {FORMAT_MODULES[r.module].label}
                           <div className="muted">{FORMAT_MODULES[r.module].owner}</div>
