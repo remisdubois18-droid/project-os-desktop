@@ -6,8 +6,8 @@
  */
 
 const DECISION_REF = /\s*\(((?:[A-Z]{1,3}\d?-\d+(?:\s*[,;]\s*)?)+)\)/g;
-/** Référence placée en fin d'une parenthèse ordinaire : « (avec les comptes, R-21) » → « (avec les comptes) ». */
-const TRAILING_REF = /\s*[,;]\s*([A-Z]{1,3}\d?-\d+)(?=\))/g;
+/** Références placées en fin d'une parenthèse ordinaire : « (avec les comptes, R-21, R-22) » → « (avec les comptes) ». */
+const TRAILING_REFS = /((?:\s*[,;]\s*[A-Z]{1,3}\d?-\d+)+)(?=\))/g;
 
 /** Texte visible sans les références de décision entre parenthèses, et ces références, dans l'ordre, sans doublon. */
 export function splitTechnical(text: string): { visible: string; refs: string[] } {
@@ -16,15 +16,13 @@ export function splitTechnical(text: string): { visible: string; refs: string[] 
     for (const r of inner.split(/\s*[,;]\s*/)) if (r && !refs.includes(r)) refs.push(r);
     return '';
   });
-  // Répété jusqu'à stabilité : « (avec les comptes, R-21, R-22) » perd ses deux références (MC74-M-2).
+  // Toute la liste finale d'une parenthèse est retirée d'un coup : « (avec les comptes, R-21, R-22) » perd ses deux
+  // références (MC74-M-2), et l'ordre du texte est gardé entre plusieurs parenthèses (MC75-M-1).
   const trailing: string[] = [];
-  for (let prev = ''; prev !== visible; ) {
-    prev = visible;
-    visible = visible.replace(TRAILING_REF, (_m, r: string) => {
-      trailing.unshift(r);
-      return '';
-    });
-  }
+  visible = visible.replace(TRAILING_REFS, (_m, list: string) => {
+    for (const r of list.split(/\s*[,;]\s*/)) if (r) trailing.push(r);
+    return '';
+  });
   for (const r of trailing) if (!refs.includes(r)) refs.push(r);
   // Seul l'espace qui précède la référence est retiré : la typographie du reste (espace avant « ; ») est gardée.
   return { visible: visible.trim(), refs };

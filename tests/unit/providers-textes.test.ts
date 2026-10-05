@@ -25,6 +25,9 @@ describe('textes d’écran des fournisseurs', () => {
   it('retire une référence placée en fin de parenthèse ordinaire (MC73-M-1)', () => {
     expect(splitTechnical('personnes, ressources (avec les comptes, R-21)')).toEqual({ visible: 'personnes, ressources (avec les comptes)', refs: ['R-21'] });
     expect(splitTechnical('personnes (avec les comptes, R-21, R-22)')).toEqual({ visible: 'personnes (avec les comptes)', refs: ['R-21', 'R-22'] });
+    // Deux parenthèses (MC75-M-1) : l'ordre du texte est gardé.
+    expect(splitTechnical('a (x, R-1) b (y, R-2)')).toEqual({ visible: 'a (x) b (y)', refs: ['R-1', 'R-2'] });
+    expect(splitTechnical('a (x, R-1, R-2) b (y, R-3, R-4)')).toEqual({ visible: 'a (x) b (y)', refs: ['R-1', 'R-2', 'R-3', 'R-4'] });
   });
 
   it('aucun texte des catalogues ne montre une référence de décision à l’écran', () => {
