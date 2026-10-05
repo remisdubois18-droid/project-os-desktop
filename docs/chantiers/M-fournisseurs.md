@@ -3571,3 +3571,8 @@ Revue : levée ; un mineur, deux informations.
 - **Vérifié** : `npm run verify` (**18:11:15Z** → 18:20:58Z, dossier temporaire court redirigé, retiré ensuite) →
   **code 0** ; **2 844 tests réussis**, 36 ignorés (cas ajoutés dans un essai existant) ; e2e **102 réussis**,
   1 ignoré. Typecheck conforme. `check-overlaps` : lancé après la poussée (ligne suivante).
+- `check-overlaps --chantier M` **après la poussée** de `bfe084a` (18:21:19Z) : **0 bloquant**, 5 à examiner (UC
+  partagés) ; M lu sur sa branche (`bfe084a`, 1 commit non intégré) ; verdict de l'outil « vérification incomplète »
+  (chantiers sans base commune avec l'assemblage). Consigné par un commit de fiche seule.
+- Avant la poussée de ce commit de fiche : `npm run verify` (18:21:30Z → 18:31:11Z) → **code 0** ; 2 844 réussis,
+  36 ignorés ; e2e 102 réussis, 1 ignoré.
