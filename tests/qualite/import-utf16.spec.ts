@@ -6,7 +6,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { anomalie, api, createWorkspace, launch, nav, sandbox, stubOpenDialog } from './aides';
+import { anomalie, api, createWorkspace, espaceRouvert, launch, nav, sandbox, stubOpenDialog } from './aides';
 
 const ROWS = [
   ['Intitulé', 'Responsable', 'Échéance', 'Statut'],
@@ -55,6 +55,7 @@ test('UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détect�
   await app.close();
 
   ({ app, page } = await launch(s));
+  await espaceRouvert(page);
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', undefined);
   const project = projects.find((p) => p.name === 'Reprise Unicode')!;
   expect(project).toBeTruthy();

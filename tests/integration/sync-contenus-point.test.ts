@@ -9,10 +9,12 @@
  * - en-têtes `x-pos-error` (toute erreur des contenus, `HEAD` compris), `x-pos-reason` et `reason` (refus d'un jeton),
  *   `x-pos-deliveries` (déposant ou administrateur seulement).
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -22,8 +24,11 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { ContentStore, CONTENT_STORE_VERSION } from '../../src/backend/sync-server/contents';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { PosError } from '../../src/core/contracts/errors';
 import type { SyncService } from '../../src/backend/modules/sync/service';
 import { NOTICES } from '../../src/backend/modules/sync/contents';
+import { certificateSha256 } from '../../src/backend/point-admin/certificate';
+import { PIN_MISMATCH_MESSAGE } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -74,7 +79,9 @@ export const partagesModule: BackendModule = {
     // Noms des méthodes du contrat (`recordingShares.*`), gestionnaires de test : le dispatcher n'admet que des méthodes
     // du contrat ; ceux de M sont retirés de cette application d'essai (`MODULES`).
     return {
-      'recordingShares.publish': (p: { projectId: string; contentSha256: string; sizeBytes: number }) => {
+      'recordingShares.publish': (p: { projectId: string; contentSha256: string; sizeBytes: number; version: number }) => {
+        // Refus témoin au point (version 99) : publication refusée au rejeu du point, après le dépôt (essai X5b).
+        if (p.version === 99 && s().callInfo().replaySource === 'point') throw new PosError('FORBIDDEN', 'Publication refusée au point (témoin).');
         const id = s().newEntityId();
         s().tx(() => {
           s().db.run(
@@ -253,6 +260,14 @@ describe('K-14, point : 410 d’après la ligne de partage et retrait par compte
     expect([noProject.status, noProject.headers.get('x-pos-error')]).toEqual([400, 'project_required']);
     const zoe = await w.req(w.tokens.zoe, 'GET', KEY);
     expect([zoe.status, zoe.headers.get('x-pos-error')]).toEqual([404, 'unknown_content']);
+    // MC38-K36-1 : non-lectrice sans projet : même réponse qu'une empreinte jamais vue (statut, en-têtes, corps).
+    const unknown = 'e'.repeat(64);
+    for (const method of ['GET', 'HEAD']) {
+      const a1 = await w.req(w.tokens.zoe, method, KEY, null);
+      const a2 = await w.req(w.tokens.zoe, method, unknown, null);
+      const view = async (r: Response) => [r.status, r.headers.get('x-pos-error'), r.headers.get('content-type'), r.headers.get('content-length'), await r.text()];
+      expect(await view(a1), method).toEqual(await view(a2));
+    }
 
     // Purge ensuite : code d'après le changement d'état le plus récent.
     await w.act('recordingShares.purge', { shareId: s1 });
@@ -699,6 +714,127 @@ describe('MC37 : dépôt', () => {
     expect(w.stored()).toEqual([]);
   });
 
+  it('MC38 (D3) : titulaire non confirmé : suivi des dépôts gardé (rien n’est décidé sans titulaire)', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
+    await w.a.call('sync.syncNow');
+    const tracked = w.a.requireSession().db.all('SELECT share_id, state FROM sync_content_deposits');
+    expect(tracked).toEqual([expect.objectContaining({ state: 'present' })]);
+    await w.a.call('sync.setToken', { token: w.tokens.lou });
+    await w.a.call('sync.syncNow');
+    expect(w.a.requireSession().db.all('SELECT share_id, state FROM sync_content_deposits')).toEqual(tracked);
+  });
+
+  it('MC38-K37-1 (X5b) : publication refusée au point après le dépôt : contenu retiré, jamais servi, jamais redéposé', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    const run = await w.a.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, refused: 1 });
+    expect(w.p.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM partages_shares')).toEqual({ n: 0 });
+    expect(w.stored()).toEqual([]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(404);
+    const before = w.log.filter((l) => l.includes('/v1/contents/')).length;
+    await w.a.call('sync.syncNow');
+    expect(w.log.filter((l) => l.includes('/v1/contents/')).length).toBe(before);
+  });
+
+  it('MC40-K-1 (Y3) : réponse du refus perdue, publication renvoyée : contenu redéposé puis retiré au doublon refusé', async () => {
+    const w = await world();
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([]);
+    // Réponse perdue (simulée) : l'opération redevient « à envoyer » sur l'origine.
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', error = NULL WHERE method = 'recordingShares.publish'");
+    const from = w.log.length;
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.log.slice(from)).toContain('PUT /v1/contents/' + KEY);
+    expect(w.stored()).toEqual([]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(404);
+  });
+
+  it('MC41-K-1 (Z2b) : partage actif du même couple, réponse du refus perdue puis renvoi : contenu gardé et servi', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', error = NULL WHERE method = 'recordingShares.publish' AND state = 'refused'");
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
+  it('MC44-M-4 (a) (C2) : publication refusée, ligne `published` retirée : le poste auteur n’en reçoit aucune copie', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    const { id: refused } = (await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 })) as unknown as { id: string };
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    // Retrait de la ligne `published` de la publication refusée (comme M), le partage reste `active` sur ce poste.
+    w.a.requireSession().db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", refused);
+    await w.a.call('sync.syncNow');
+    await w.a.call('sync.syncNow');
+    expect(copies(w.a).filter((c) => c.share_id === refused)).toEqual([]);
+  });
+
+  it('MC45-K-1, K-2 : exclusion non corrélée (plan de la requête), filtre de méthode tenu', async () => {
+    const w = await world();
+    const legit = await w.publish(KEY, TEXT.length);
+    const db = w.a.requireSession().db;
+    // MC45-K-2 : opération refusée d'une **autre** méthode qui porte l'identifiant d'un partage légitime : copie attendue.
+    db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-autre', 'items.create', '{}', ?, ?, 'Camille', '2026-10-04T00:00:00Z', 'refused', '2026-10-04T00:00:00Z')`,
+      JSON.stringify([legit]),
+      w.camille.id,
+    );
+    // MC46-K-2 : publication refusée dont `created_ids` porte `null` : sans `IS NOT NULL`, `NOT IN` ne rendrait aucune ligne.
+    db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, account_id, account_name, at, state, updated_at) VALUES ('op-nulle', 'recordingShares.publish', '{}', '[null]', ?, 'Camille', '2026-10-04T00:00:00Z', 'refused', '2026-10-04T00:00:00Z')`,
+      w.camille.id,
+    );
+    db.run("DELETE FROM partages_contents WHERE share_id = ? AND direction = 'published'", legit);
+    // MC45-K-1 : requête de l'étape 2 relevée pendant le cycle, plan relu : aucune sous-requête corrélée.
+    const seen: { sql: string; args: unknown[] }[] = [];
+    const raw = db as unknown as { all: (sql: string, ...a: unknown[]) => unknown };
+    const all = raw.all;
+    raw.all = function (this: unknown, sql: string, ...a: unknown[]) {
+      if (/NOT IN \(\s*SELECT j\.value FROM sync_ops/.test(sql)) seen.push({ sql, args: a });
+      return all.call(this, sql, ...a);
+    };
+    try {
+      await w.a.call('sync.syncNow');
+    } finally {
+      raw.all = all;
+    }
+    expect(copies(w.a).filter((c) => c.share_id === legit)).toEqual([expect.objectContaining({ state: 'held' })]);
+    expect(seen.length).toBeGreaterThan(0);
+    const plan = db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${seen[0]!.sql}`, ...(seen[0]!.args as never[]));
+    // Le parcours de `sync_ops` est une sous-requête de liste évaluée une fois, jamais une sous-requête corrélée (les deux
+    // autres, sur `partages_contents`, sont corrélées et indexées : une recherche par partage).
+    const detail = plan.map((p) => p.detail).join(' | ');
+    // MC46-K-1 : expression positive ancrée (jamais `CORRELATED LIST SUBQUERY`), négative pour toute sorte corrélée.
+    expect(detail).toMatch(/(^| \| )LIST SUBQUERY \d+ \| SEARCH o\b/);
+    expect(detail).not.toMatch(/CORRELATED \w+ SUBQUERY \d+ \| SEARCH o\b/);
+  });
+
+  it('MC38-K37-1 : publication refusée d’un texte déjà partagé (ligne active) : contenu gardé et servi', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    await w.a.call('recordingShares.publish', { ...shareParams(w, w.alpha, KEY, TEXT.length), version: 99 });
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    expect(w.stored()).toEqual([`${KEY.slice(0, 6)}:alpha`]);
+    expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(200);
+  });
+
+  it('MC38-K37-2 : publication renvoyée (accusé perdu, doublon) : aucun contrôle immédiat de plus', async () => {
+    const w = await world();
+    await w.publish(KEY, TEXT.length);
+    // Accusé perdu : l'opération redevient « à envoyer » ; le point répond par un doublon de l'opération appliquée.
+    w.a.requireSession().db.run("UPDATE sync_ops SET state = 'pending', point_seq = NULL WHERE method = 'recordingShares.publish'");
+    const from = w.log.length;
+    expect(await w.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    // Un seul `HEAD` (contrôle d'une publication en attente, avant l'envoi) ; le doublon n'en déclenche pas un second.
+    expect(w.log.slice(from).filter((l) => l === 'HEAD /v1/contents/' + KEY)).toHaveLength(1);
+  });
+
   it('KD-3 : ligne publiée d’un autre compte que le titulaire confirmé : jamais déposée', async () => {
     const w = await world();
     await w.a.call('recordingShares.publish', shareParams(w, w.alpha, KEY, TEXT.length));
@@ -734,8 +870,10 @@ describe('MC37 : dépôt', () => {
     const journal = await c.call('sync.journal');
     expect(journal.contents!.deposits).toEqual([expect.objectContaining({ state: 'refused', error: expect.stringMatching(/n’écrit pas dans ce projet/) })]);
     expect(w.stored()).toEqual([]);
-    // Cycle suivant : rien n'attend, plus de dépôt tenté (partage jamais accepté).
+    // Cycle suivant : rien n'attend, plus aucun dépôt tenté (publication refusée par le point, MC38-K37-3).
+    const before = puts(w);
     expect(await c.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
+    expect(puts(w)).toBe(before);
   });
 
   it('KD-6 : point injoignable au dépôt (5xx) : publication et suites gardées, puis envoyées ; jeton refusé au `HEAD` du dépôt : aucun `PUT`', async () => {
@@ -838,6 +976,74 @@ describe('MC37 : état des copies', () => {
     expect(w.log.filter((l) => l.includes('/v1/contents/')).length - before).toBe(1);
     expect(copies(b).map((c) => c.state)).toEqual(['masked', 'masked']);
     CONTENTS.delete(sha(other));
+  });
+});
+
+describe('MC38-K37-5 : jeton refusé dans le cycle réel', () => {
+  it('`sync.syncNow` sous un jeton révoqué : copies masquées (contenu gardé) ; jeton valable : copies de nouveau lisibles', async () => {
+    const w = await world();
+    const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
+    await w.publish(KEY, TEXT.length);
+    await b.call('sync.syncNow');
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held' })]);
+    // Échec du cycle qui n'est pas un refus du jeton (point indisponible, `503`) : copies jamais masquées (MC40-K-2).
+    const outage = (method: string, path: string) => (method === 'GET' && path === '/v1/ops' ? 503 : null);
+    w.faults.push(outage);
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: false });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+    w.faults.splice(w.faults.indexOf(outage), 1);
+    await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
+    const run = await b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/1 copie\(s\) de contenus partagés masquée\(s\)/) });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'masked', notice: NOTICES.masked, content: expect.anything() })]);
+    const fresh = (await w.a.call('sync.issueAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT })).token;
+    await b.call('sync.setToken', { token: fresh });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+  });
+});
+
+const hasOpenssl = (() => {
+  if (process.platform === 'win32') return false;
+  try {
+    execFileSync('openssl', ['version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe('MC41-K-2 : empreinte différente dans le cycle réel', () => {
+  it.skipIf(!hasOpenssl)('certificat du point changé (empreinte épinglée différente) : cycle refusé, copies jamais masquées', async () => {
+    const w = await world();
+    const cert = (name: string) => {
+      const dir = join(env.root, `certificat-${name}`);
+      execFileSync('sh', [resolve('deploy/point/generer-certificat.sh'), '127.0.0.1', dir], { stdio: 'ignore' });
+      const c = readFileSync(join(dir, 'point.crt'), 'utf8');
+      return { cert: c, key: readFileSync(join(dir, 'point.key'), 'utf8'), sha: certificateSha256(c) };
+    };
+    const c1 = cert('un');
+    const c2 = cert('deux');
+    // Second accès HTTPS au même point (même autorité), épinglé par le poste B.
+    const secure = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: authorities[0]!, tls: { cert: c1.cert, key: c1.key } }) as unknown as import('node:https').Server;
+    await new Promise<void>((r) => secure.listen(0, '127.0.0.1', () => r()));
+    try {
+      const url = `https://127.0.0.1:${(secure.address() as AddressInfo).port}`;
+      const b = app('B');
+      await b.call('sync.join', { url, profile: 'serveur-local', token: w.tokens.lou, directory: join(env.root, 'espaces', 'B'), certificateSha256: c1.sha });
+      await b.call('access.selectAccount', { accountId: w.lou.id });
+      await w.publish(KEY, TEXT.length);
+      expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+      expect(copies(b)).toEqual([expect.objectContaining({ state: 'held' })]);
+      // Certificat remplacé au point (autre empreinte) : refus `FORBIDDEN` du cycle, copies gardées lisibles.
+      secure.setSecureContext({ cert: c2.cert, key: c2.key });
+      secure.closeAllConnections?.();
+      expect(await b.call('sync.syncNow')).toMatchObject({ ok: false, message: PIN_MISMATCH_MESSAGE });
+      expect(copies(b)).toEqual([expect.objectContaining({ state: 'held', notice: null })]);
+    } finally {
+      secure.closeAllConnections?.();
+      await new Promise<void>((r) => secure.close(() => r()));
+    }
   });
 });
 

@@ -42,6 +42,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { findType } from '../../../core/domain/method-model';
 import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
+import { OPERATION_STATE_BATCH_MAX } from '../../../core/contracts/api/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 
 type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
@@ -142,6 +143,7 @@ export function shareRefusal(cause: RecordingShareRefusal, code: 'FORBIDDEN' | '
 }
 
 const STOPPABLE: readonly SharedContentState[] = ['active'];
+const NONE: ReadonlySet<string> = new Set();
 /**
  * Rang des états d'un partage (MC35-M-1) : actif, puis arrêté (arrêt ou accord retiré), puis final (purgé, retiré). Au
  * rejeu reçu, seules les transitions vers un rang supérieur s'appliquent ; un état final n'est jamais quitté.
@@ -196,9 +198,40 @@ export class RecordingShareService {
     return !!c && (c.decision === 'always' || c.decision === 'granted');
   }
 
-  /** Autorisation en vigueur : la ligne la plus récente (heure de l'opération, puis identifiant : même ordre partout). */
-  private currentAuthorization(): AuthorizationRow | null {
-    return this.s.db.get<AuthorizationRow>('SELECT * FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1') ?? null;
+  /**
+   * Autorisation en vigueur : la ligne la plus récente (heure de l'opération, puis identifiant : même ordre partout),
+   * **hors lignes dont l'opération locale a été refusée par le point** (MC36-M-2, choix MC38-M-2 : lues par
+   * `refusedAuthorizations`).
+   */
+  private currentAuthorization(refused: ReadonlySet<string> = NONE): AuthorizationRow | null {
+    if (refused.size === 0) return this.s.db.get<AuthorizationRow>('SELECT * FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1') ?? null;
+    return this.s.db.all<AuthorizationRow>('SELECT * FROM recording_share_authorizations ORDER BY set_at DESC, id DESC').find((r) => !refused.has(r.id)) ?? null;
+  }
+
+  /**
+   * L'opération locale qui a créé cette ligne a-t-elle été refusée par le point ? Lecture de K par identifiant créé
+   * (`sync.operationState { createdId }`, choix MC38-M-2), faite **hors de l'opération en cours** (méthode `sync.*`,
+   * propre au poste : imbriquée, elle rendrait l'opération non captée). Ligne non créée ici, point, ou lecture
+   * impossible : non refusée.
+   */
+  private async refusedHere(createdId: string): Promise<boolean> {
+    if (this.s.callInfo().replaySource === 'point') return false;
+    try {
+      const st = await this.s.outsideOperation(() => this.call('sync.operationState', { createdId }));
+      return st.state === 'refused';
+    } catch {
+      return false;
+    }
+  }
+
+  /** Lignes d'autorisation refusées au point, de la plus récente à la première qui ne l'est pas (MC36-M-2). */
+  private async refusedAuthorizations(): Promise<Set<string>> {
+    const out = new Set<string>();
+    for (const r of this.s.db.all<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC')) {
+      if (!(await this.refusedHere(r.id))) break;
+      out.add(r.id);
+    }
+    return out;
   }
 
   private share(id: string): ShareRow {
@@ -236,9 +269,9 @@ export class RecordingShareService {
    * Portées qui couvrent l'enregistrement, avec la référence de l'autorisation en vigueur (origine seulement : la date de
    * création de l'enregistrement ne part pas). Ordre : à venir, anciens, enregistrement choisi.
    */
-  private coverings(rec: LocalRecording, projectId: string): { scope: RecordingShareCoveringScope; ref: string }[] {
+  private coverings(rec: LocalRecording, projectId: string, refused: ReadonlySet<string>): { scope: RecordingShareCoveringScope; ref: string }[] {
     const out: { scope: RecordingShareCoveringScope; ref: string }[] = [];
-    const a = this.currentAuthorization();
+    const a = this.currentAuthorization(refused);
     if (a?.future_active && a.future_since && rec.created_at >= a.future_since) out.push({ scope: 'future', ref: a.id });
     if (a?.past_active && a.past_since && rec.created_at < a.past_since) out.push({ scope: 'past', ref: a.id });
     const g = this.s.db.get<{ id: string }>(
@@ -256,14 +289,14 @@ export class RecordingShareService {
    * d'effet** (MC33-M-4 (a) : un réglage de l'autre portée ne périme pas la référence ; une portée retirée puis
    * réactivée, si) ; pour `grant`, la demande référencée doit être acceptée pour cet enregistrement et ce projet.
    */
-  private checkNamedScope(scope: RecordingShareCoveringScope, ref: string, recordingId: string, projectId: string): void {
+  private checkNamedScope(scope: RecordingShareCoveringScope, ref: string, recordingId: string, projectId: string, refused: ReadonlySet<string>): void {
     if (scope === 'grant') {
       const g = this.s.db.get<GrantRow>('SELECT * FROM recording_share_grants WHERE id = ?', ref);
       if (!g || g.recording_id !== recordingId || g.project_id !== projectId) throw shareRefusal('scope');
       if (g.state !== 'accepted') throw shareRefusal('no_authorization');
       return;
     }
-    const a = this.currentAuthorization();
+    const a = this.currentAuthorization(refused);
     const active = (row: AuthorizationRow | null | undefined) => !!row && (scope === 'future' ? row.future_active === 1 : row.past_active === 1);
     const since = (row: AuthorizationRow) => (scope === 'future' ? row.future_since : row.past_since);
     if (!active(a)) throw shareRefusal('no_authorization');
@@ -401,7 +434,7 @@ export class RecordingShareService {
 
   async setAuthorization(p: { future: boolean; past: boolean; futureSince: string | null; pastSince: string | null }): Promise<RecordingShareAuthorization> {
     await this.requireTeam();
-    const prev = this.currentAuthorization();
+    const prev = this.currentAuthorization(await this.refusedAuthorizations());
     // Réglage identique : rien n'est écrit (une nouvelle ligne remplacerait la référence des partages en préparation).
     // Au rejeu, la ligne est écrite quand même (même réglage, dates d'effet gardées) : l'origine l'a créée (MC34-M-7).
     if (!this.replayed && prev && (prev.future_active === 1) === p.future && (prev.past_active === 1) === p.past) return this.toAuthorization(prev);
@@ -524,14 +557,16 @@ export class RecordingShareService {
     }
     // Application automatique : réglage du responsable pas encore disponible (choix réversible, à revoir).
     if (p.retention.automatic) throw new PosError('VALIDATION', 'L’application automatique de la conservation d’un partage n’est pas encore disponible.');
+    // Lignes d'autorisation refusées au point (MC36-M-2), lues avant toute transaction.
+    const refused = await this.refusedAuthorizations();
     let bytes: Uint8Array | null = null;
     if (!this.replayed) {
       const rec = this.localRecording(p.recordingId);
       if (rec.project_id !== p.projectId) throw new PosError('VALIDATION', 'Cet enregistrement n’appartient pas au projet indiqué.');
       this.requireAuthor(rec);
       if (!this.consentInForce(rec.meeting_id)) throw shareRefusal('consent_withdrawn');
-      const covering = this.coverings(rec, p.projectId);
-      if (covering.length === 0) throw shareRefusal(this.currentAuthorization() ? 'scope' : 'no_authorization');
+      const covering = this.coverings(rec, p.projectId, refused);
+      if (covering.length === 0) throw shareRefusal(this.currentAuthorization(refused) ? 'scope' : 'no_authorization');
       if (!covering.some((c) => c.scope === p.coveringScope && c.ref === p.authorizationRef)) throw shareRefusal('scope');
       bytes = await this.envelopeOf(rec, p.version);
       if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw shareRefusal('too_large', 'VALIDATION');
@@ -545,7 +580,7 @@ export class RecordingShareService {
     this.s.tx(() => {
       // Portée nommée relue dans la transaction (origine et rejeu, MC32-M-1).
       // Au rejeu reçu du point, le point fait foi (MC34-M-3) : portée non recontrôlée sur l'état local.
-      if (this.checkedHere) this.checkNamedScope(p.coveringScope, p.authorizationRef, p.recordingId, p.projectId);
+      if (this.checkedHere) this.checkNamedScope(p.coveringScope, p.authorizationRef, p.recordingId, p.projectId, refused);
       this.s.db.run(
         `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_due_at, retention_auto,
            recording_id, version, covering_scope, authorization_ref, retention_days, retention_justification, created_at)
@@ -589,10 +624,23 @@ export class RecordingShareService {
   private async changeState(
     shareId: string,
     to: SharedContentState,
-    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean },
+    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean },
   ): Promise<RecordingShare> {
     const t = await this.requireTeam();
+    // Balayage attendu **avant** de lire le partage (MC46-M-1) : la ligne lue ensuite n'est jamais périmée par une autre
+    // opération faite pendant le balayage (deux arrêts simultanés : le second est refusé).
+    if (opts.notIfRefused && !this.replayed) {
+      await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+      if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé.');
+    }
     const r = this.share(shareId);
+    // Partage dont la publication locale est connue refusée par le point (MC45-M-4, choix réversible) : arrêt et purge
+    // refusés à l'origine, comme l'affichage (`refused_at_point`). Issue illisible au dernier balayage (MC46-M-4, état
+    // prudent, choix réversible) : refusés aussi, pour ne jamais perdre l'information « refusé ».
+    if (opts.notIfRefused && !this.replayed && r.state === 'active') {
+      if (isRefusedAtPoint(this.s, r.id)) throw shareRefusal('not_active', 'CONFLICT', 'La publication de ce partage a été refusée par le point : il n’existe que sur ce poste.');
+      if (isUnreadHere(this.s, r.id)) throw shareRefusal('not_active', 'CONFLICT', 'L’issue de la publication de ce partage n’a pas pu être lue : réessayez plus tard.');
+    }
     if (opts.author && r.author_account_id !== this.s.actor.id) throw shareRefusal('not_author');
     // « File seulement » contrôlé avant l'échéance : tout appel direct est refusé `queue_only` (MC34-M-9).
     let element: string | null = null;
@@ -630,19 +678,19 @@ export class RecordingShareService {
   }
 
   stop(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, author: true });
+    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, author: true, notIfRefused: true });
   }
 
   stopAsManager(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE });
+    return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, notIfRefused: true });
   }
 
   purge(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true });
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true });
   }
 
   purgeAsManager(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE });
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, notIfRefused: true });
   }
 
   flagConsentWithdrawn(p: { shareId: string }): Promise<RecordingShare> {
@@ -655,8 +703,8 @@ export class RecordingShareService {
 
   /* ------------------------------------------------------------------------------ Lectures */
 
-  authorization(): RecordingShareAuthorization | null {
-    const a = this.currentAuthorization();
+  async authorization(): Promise<RecordingShareAuthorization | null> {
+    const a = this.currentAuthorization(await this.refusedAuthorizations());
     return a ? this.toAuthorization(a) : null;
   }
 
@@ -681,6 +729,10 @@ export class RecordingShareService {
 
   async list(p: { projectId?: string | undefined; recordingId?: string | undefined } = {}): Promise<RecordingShare[]> {
     const t = await this.team();
+    // Lecture de premier niveau non captée : les lignes `published` des publications refusées au point sont retirées.
+    if (!this.replayed) await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+    // Espace fermé pendant le balayage (la main a été rendue) : refus propre, jamais une erreur interne (MC44-M-2).
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé pendant la lecture des partages.');
     const rows = this.s.db
       .all<ShareRow>('SELECT * FROM recording_shares ORDER BY created_at DESC, id DESC')
       .filter((r) => (!p.projectId || r.project_id === p.projectId) && (!p.recordingId || r.recording_id === p.recordingId));
@@ -695,7 +747,9 @@ export class RecordingShareService {
         const rec = this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM recordings WHERE id = ?', r.recording_id);
         if (rec) meetingDate = await this.call('meetings.get', { meetingId: rec.meeting_id }).then((m) => m.date, () => null);
       }
-      out.push(this.toShare(r, { masked, canManage: t.canManage, meetingDate }));
+      const shown = this.toShare(r, { masked, canManage: t.canManage, meetingDate });
+      // Publication locale refusée par le point : montrée comme telle, jamais « active », sans action (MC44-M-4 (b)).
+      out.push(r.state === 'active' && isRefusedAtPoint(this.s, r.id) ? { ...shown, state: 'refused_at_point', actions: { stop: false, stopAsManager: false, purge: false, purgeAsManager: false } } : shown);
     }
     return out;
   }
@@ -779,8 +833,9 @@ export class RecordingShareService {
     const bytes = await this.envelopeOf(rec, version);
     const sized = { ...base, version, sizeBytes: bytes.length, contentSha256: createHash('sha256').update(bytes).digest('hex') };
     if (bytes.length > SHARED_CONTENT_MAX_BYTES) return { ...sized, refusal: 'too_large' };
-    const covering = this.coverings(rec, rec.project_id)[0];
-    if (!covering) return { ...sized, refusal: this.currentAuthorization() ? 'scope' : 'no_authorization' };
+    const refused = await this.refusedAuthorizations();
+    const covering = this.coverings(rec, rec.project_id, refused)[0];
+    if (!covering) return { ...sized, refusal: this.currentAuthorization(refused) ? 'scope' : 'no_authorization' };
     return { ...sized, allowed: true, coveringScope: covering.scope, authorizationRef: covering.ref };
   }
 }
@@ -867,4 +922,99 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
       }
     });
   });
+}
+
+/**
+ * Partages dont l'issue de la publication est **définitive** pour ce poste (MC42-M-1 (a), choix réversible) : `applied`
+ * (acceptée au point), `refused` (ligne déjà retirée) ou `unknown` (aucune opération locale ne l'a créée : jamais
+ * refusée ici). Mémoire propre à la session : ils ne sont plus relus.
+ */
+const settledShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Identifiants par lecture groupée `sync.operationStates` ; la main est rendue entre deux lots (MC45-M-1). */
+export const SWEEP_BATCH = OPERATION_STATE_BATCH_MAX;
+
+/** Partages relus par le dernier balayage (mesure, MC42-M-1). */
+export function sweepReadsOf(s: WorkspaceSession): number {
+  return sweepReads.get(s) ?? 0;
+}
+const sweepReads = new WeakMap<WorkspaceSession, number>();
+
+/**
+ * Lignes `published` des partages dont la publication locale a été **refusée par le point** (MC36-M-2, MC41-M-1) :
+ * retirées hors rejeu, comme celles des partages non actifs (§9.1 point 4). États lus par la lecture groupée de K
+ * `sync.operationStates({ createdIds })` (MC45-M-1), par lots de 1 000 au plus, main rendue entre les lots, hors de toute
+ * opération, et seulement pour les publications dont l'issue n'est pas encore définitive (MC42-M-1 (a)). Un seul balayage
+ * à la fois par session (promesse partagée, MC44-M-1). **Fait sur appel** (MC43-M-1 (1)) : à la création du service du
+ * partage de la session, au début de `recordingShares.list`, et avant l'arrêt ou la purge d'un partage (MC45-M-4) ;
+ * jamais à chaque changement de l'espace. Rend le nombre de lignes retirées.
+ */
+export function sweepRefusedPublished(s: WorkspaceSession, call: Call): Promise<number> {
+  // Un seul balayage à la fois par session (MC44-M-1 (b)) : un appel qui arrive pendant un balayage attend le même.
+  const running = sweepsInFlight.get(s);
+  if (running) return running;
+  const sweep = runSweep(s, call).finally(() => sweepsInFlight.delete(s));
+  sweepsInFlight.set(s, sweep);
+  return sweep;
+}
+
+const sweepsInFlight = new WeakMap<WorkspaceSession, Promise<number>>();
+
+/** Partages dont la publication locale a été refusée par le point, connus de la session (MC44-M-4 (b)). */
+const refusedShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Partages dont l'issue n'a pas pu être lue au dernier balayage (MC46-M-4). */
+const unreadShares = new WeakMap<WorkspaceSession, Set<string>>();
+
+/** Vrai si l'issue de la publication de ce partage n'a pas pu être lue au dernier balayage (MC46-M-4). */
+export function isUnreadHere(s: WorkspaceSession, shareId: string): boolean {
+  return unreadShares.get(s)?.has(shareId) ?? false;
+}
+
+/** Vrai si la publication locale de ce partage a été refusée par le point (lu par le dernier balayage). */
+export function isRefusedAtPoint(s: WorkspaceSession, shareId: string): boolean {
+  return refusedShares.get(s)?.has(shareId) ?? false;
+}
+
+async function runSweep(s: WorkspaceSession, call: Call): Promise<number> {
+  if (s.isClosed) return 0;
+  let settled = settledShares.get(s);
+  if (!settled) settledShares.set(s, (settled = new Set()));
+  let refusedHere = refusedShares.get(s);
+  if (!refusedHere) refusedShares.set(s, (refusedHere = new Set()));
+  let unread = unreadShares.get(s);
+  if (!unread) unreadShares.set(s, (unread = new Set()));
+  // Partages actifs d'un enregistrement de ce poste (seuls à avoir pu être publiés ici), ligne `published` présente ou
+  // déjà retirée (pour les montrer refusés dans une session suivante, MC44-M-4 (b)).
+  const rows = s.db
+    // Identifiants de plus de 64 caractères écartés (MC46-M-8) : refusés par la lecture de K, ils bloqueraient leur lot.
+    .all<{ share_id: string }>("SELECT r.id AS share_id FROM recording_shares r JOIN recordings g ON g.id = r.recording_id WHERE r.state = 'active' AND length(r.id) <= 64")
+    .filter((r) => !settled.has(r.share_id));
+  sweepReads.set(s, rows.length);
+  let removed = 0;
+  // Lecture groupée de K (`sync.operationStates`, MC45-M-1) par lots de `OPERATION_STATE_BATCH_MAX` au plus, main rendue
+  // à la boucle entre les lots (MC43-M-1 (2)) : le balayage ne gèle pas l'interface.
+  for (let from = 0; from < rows.length; from += OPERATION_STATE_BATCH_MAX) {
+    if (from > 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    if (s.isClosed) break;
+    const batch = rows.slice(from, from + OPERATION_STATE_BATCH_MAX).map((r) => r.share_id);
+    let states: Record<string, { state: string }> = {};
+    try {
+      states = (await s.outsideOperation(() => call('sync.operationStates', { createdIds: batch }))).byCreatedId;
+    } catch {
+      // Lecture impossible : rien n'est décidé ; relu au balayage suivant (repli : partage montré `active`, fiche).
+      states = {};
+    }
+    for (const id of batch) {
+      const state = states[id]?.state ?? 'unread';
+      if (state === 'unread') unread.add(id);
+      else unread.delete(id);
+      if (state === 'applied' || state === 'unknown') settled.add(id);
+      if (state !== 'refused' || s.isClosed) continue;
+      removed += s.outsideOperation(() => s.tx(() => s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", id).changes));
+      refusedHere.add(id);
+      settled.add(id);
+    }
+  }
+  return removed;
 }

@@ -19,6 +19,15 @@ export interface StoredContent {
   projectId: string;
 }
 
+/**
+ * Magasin verrouillé ou illisible à l'ouverture (revue MC38-K36-4) : message exact au démarrage du point, jamais
+ * « Espace du point illisible » (l'espace peut être sain). Cause technique entre parenthèses, sans contenu.
+ */
+function unreadableStore(file: string, e: unknown): PosError {
+  const cause = e instanceof Error ? e.message : String(e);
+  return new PosError('VALIDATION', `Magasin des contenus du point verrouillé ou illisible (${file} : ${cause}) : point arrêté, rien n’est modifié. Arrêtez tout autre processus qui l’ouvre (autre instance du point), puis redémarrez ; s’il reste illisible, restaurez le dossier du point d’une sauvegarde.`);
+}
+
 export class ContentStore {
   private readonly db: SqliteDb;
 
@@ -28,37 +37,48 @@ export class ContentStore {
     // MC36-KP-3 : l'ouverture en écriture change le mode du journal) ; un magasin plus récent n'est jamais ouvert.
     let version = 0;
     if (existsSync(file)) {
-      const ro = new SqliteDb(file, { readOnly: true });
       try {
-        version = ro.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
-      } finally {
-        ro.close();
+        const ro = new SqliteDb(file, { readOnly: true });
+        try {
+          version = ro.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+        } finally {
+          ro.close();
+        }
+      } catch (e) {
+        throw unreadableStore(file, e);
       }
     }
     if (version > CONTENT_STORE_VERSION) {
       // Message exact au démarrage du point (revue MC36-KP-2), jamais « espace illisible ».
       throw new PosError('VALIDATION', `Magasin des contenus du point d’une version plus récente (${version}, attendue ${CONTENT_STORE_VERSION} au plus) : point arrêté, rien n’est modifié. Démarrez la version du point qui l’a écrit.`);
     }
-    this.db = new SqliteDb(file);
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS contents (
-        sha256 TEXT NOT NULL,
-        project_id TEXT NOT NULL,
-        size INTEGER NOT NULL,
-        account_id TEXT NOT NULL,
-        uploaded_at TEXT NOT NULL,
-        data BLOB NOT NULL,
-        PRIMARY KEY (sha256, project_id)
-      );
-      CREATE TABLE IF NOT EXISTS deliveries (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        sha256 TEXT NOT NULL,
-        project_id TEXT NOT NULL,
-        account_id TEXT NOT NULL,
-        delivered_at TEXT NOT NULL
-      );
-    `);
-    if (version < CONTENT_STORE_VERSION) this.db.exec(`PRAGMA user_version = ${CONTENT_STORE_VERSION}`);
+    let db: SqliteDb | null = null;
+    try {
+      db = new SqliteDb(file);
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS contents (
+          sha256 TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          account_id TEXT NOT NULL,
+          uploaded_at TEXT NOT NULL,
+          data BLOB NOT NULL,
+          PRIMARY KEY (sha256, project_id)
+        );
+        CREATE TABLE IF NOT EXISTS deliveries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          sha256 TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          delivered_at TEXT NOT NULL
+        );
+      `);
+      if (version < CONTENT_STORE_VERSION) db.exec(`PRAGMA user_version = ${CONTENT_STORE_VERSION}`);
+    } catch (e) {
+      db?.close();
+      throw unreadableStore(file, e);
+    }
+    this.db = db;
   }
 
   static digest(bytes: Uint8Array): string {

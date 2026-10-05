@@ -87,8 +87,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // `sync.resolveConflict` (conflits de ses propres écritures, présentés même après un retrait de droits). 34 à
     // l'intégration de R (`shell.chooseSaveTarget`, R-6, même motif que `shell.chooseSaveFile`). 36 (P-8, coordination) :
     // `shell.copySecret` et `shell.clearCopiedSecret` (presse-papiers du poste, nature écriture). 37 (MC36-M-2) :
-    // `sync.operationState` (état d'une opération locale lu par un module, comme `sync.node`).
-    expect(always.length).toBeLessThanOrEqual(37);
+    // `sync.operationState` (état d'une opération locale lu par un module, comme `sync.node`). 38 (MC44-K-3) :
+    // `sync.operationStates` (même lecture pour une liste, méthode distincte).
+    expect(always.length).toBeLessThanOrEqual(38);
     for (const m of ['shell.copySecret', 'shell.clearCopiedSecret']) {
       const r = RULES.get(m)!;
       expect(r, m).toBeDefined();

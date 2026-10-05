@@ -17,6 +17,12 @@ import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+// RW-N-1 (recette Windows du 2026-10-04) : essai de charge (500 appels, chacun tracé dans SQLite en `synchronous FULL`).
+// Mesuré sous Linux, suite complète en concurrence par défaut : ~2 à 3 s ; sous Windows (NTFS, 4 processus d'essai), plus
+// de 20 s. Délai propre à cet essai, plus long sous `win32` ; ailleurs, délai global de `vitest.config.mts` (MC56-N-3).
+// La charge et la propriété vérifiée restent les mêmes. La durée est écrite sur la sortie, sans assertion (MC56-N-1).
+const LOAD_TEST_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : undefined;
+
 let env: TestEnv;
 let app: BackendApp;
 let host: FakeHost;
@@ -690,6 +696,7 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
   });
 
   it('épuisement : limite d’appels atteinte, exécution arrêtée, propositions bornées', async () => {
+    const started = performance.now();
     await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
     host.program = async (ctx) => {
       // Révision lue d'abord (LN3-1) : les propositions sont réellement créées, puis bornées par la limite d'appels.
@@ -702,7 +709,8 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
     const created = (await app.call('proposals.list', { projectId: p1 })).length;
     expect(created).toBeGreaterThan(400);
     expect(created).toBeLessThanOrEqual(500);
-  });
+    console.info(`RW-N-1, épuisement : ${Math.round(performance.now() - started)} ms (délai : ${LOAD_TEST_TIMEOUT_MS === undefined ? 'global' : `${LOAD_TEST_TIMEOUT_MS} ms`}, ${process.platform})`);
+  }, LOAD_TEST_TIMEOUT_MS);
 });
 
 describe('correspondance avec la liste commune des opérations sensibles (D3-4)', () => {
