@@ -39,6 +39,9 @@ describe('pack d’éléments apporté par une extension (mission 4)', () => {
     expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
     const c = i.contributions.find((x) => x.kind === 'pack')!;
     expect(c).toMatchObject({ action: 'add', pack: { key: 'suivi_actions', version: '1.0.0', name: 'Suivi des actions', counts: { workflows: 1, forms: 0, templates: 0 } } });
+    // Glossaire (MC77-N-1) : texte affiché par la fenêtre d'installation ; « bibliothèque des packs », jamais seul.
+    expect(c.message).toContain('ajouté à la bibliothèque des packs');
+    expect(c.message).toContain('il reste dans la bibliothèque des packs si l’extension est désactivée');
     expect(await app.call('packs.list')).toEqual([]);
     const r = await app.call('extensions.install', { path, checksum: i.checksum });
     expect(r.extension.capabilities).toMatchObject({ pack: 1 });

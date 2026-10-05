@@ -965,6 +965,12 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T19:46Z — `check-overlaps --chantier N` après la poussée de `8751bd9` (MC77)
+- Lancé à 19:35:39Z, après la poussée de `8751bd9` (19:35:30Z) ; assemblage lu : `4b6add2` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 19:45:51Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
+
+### 2026-10-05T19:35Z — LIV-20261005-1915-N reçu (`4b6add2` fusionnée ; MC77 levée sous réserves ; MC77-N-1)
+- Lu à 19:24Z (notification de 19:23Z). Détail : « Suites de la revue MC77 » en fin de fiche. Poussée tenant lieu d'accusé.
+
 ### 2026-10-05T19:12Z — `check-overlaps --chantier N` après la poussée de `eab7d04` (MC76)
 - Lancé à 19:01:40Z, après la poussée de `eab7d04` (19:01:33Z) ; assemblage lu : `003bbab` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 19:11:53Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
 
@@ -2468,12 +2474,27 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
     bibliothèque générique »), `tests/unit/extensions.test.ts` (modèle ajouté, modèle identique),
     `tests/integration/extensions-packs.test.ts` (pack en conflit, assertion ajoutée). **Contre-épreuve** : anciens
     textes remis → 3 échecs (unitaire et intégration) et l'e2e en échec ; nouveaux textes → verts.
-  - Restent, hors écran : commentaires de code et en-têtes d'essais (« la bibliothèque de l'espace ») ; aucun texte
-    affiché.
+  - **Inexact (MC77-N-1)** : un texte affiché restait (« il reste dans la bibliothèque si l'extension est désactivée »,
+    `plan.ts`, fenêtre d'installation) ; corrigé dans « Suites de la revue MC77 ». Restent seulement des commentaires de
+    code et des en-têtes d'essais.
 - **Vérifié** : `npm run verify` fini à 19:00:38Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (19:01:23Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
   `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` lancé après la poussée (résultat au passage
   suivant de la fiche et dans le compte rendu).
+
+### Suites de la revue MC77 (LIV-20261005-1915-N) — 2026-10-05
+
+- **MC77-N-1** : `plan.ts` (pack ajouté, affiché par la fenêtre d'installation) : « il reste dans la bibliothèque des
+  packs si l'extension est désactivée ou désinstallée ». Assertion ajoutée dans `tests/integration/extensions-packs.test.ts`
+  (« ajouté à la bibliothèque des packs », « il reste dans la bibliothèque des packs si l'extension est désactivée ») ;
+  contre-épreuve : ancien texte remis → 1 échec ; restauré → 3 réussis. Cause de l'oubli : ma recherche écartait toute
+  ligne contenant déjà « bibliothèque des packs », or cette ligne en avait une seconde occurrence seule. Nouvelle
+  recherche par occurrence (`grep -o`) sur `plan.ts`, les écrans et le service : seuls des commentaires restent.
+  Phrase inexacte de la fiche (« aucun texte affiché ») corrigée.
+- **MC77-N-2** : pratique gardée (`check-overlaps` après la poussée, consigné par un commit de fiche).
+- **Vérifié** : `npm run verify` fini à 19:34:35Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (19:35:20Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
+  `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` après la poussée : entrée suivante du journal.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 
