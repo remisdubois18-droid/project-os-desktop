@@ -21,9 +21,7 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // Sans disposition enregistrée, arrivée provisoire sur « Projets » (demande U-15) ; « Mon travail » en tête du menu.
-  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
-  await entry(page, 'Mon travail').click();
+  // Sans disposition enregistrée, arrivée sur « Mon travail » (R-50 Q2, U-15), en tête du menu.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
   await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Réglages' })).toBeVisible();

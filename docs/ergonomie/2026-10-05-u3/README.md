@@ -6,7 +6,7 @@
 
 | Capture | Écran |
 |---|---|
-| `captures/u3-01-mon-travail-vide.png` | « Mon travail » dans un espace neuf (arrivée provisoire sur « Projets », U-15), menu rangé « Complet » |
+| `captures/u3-01-mon-travail-vide.png` | arrivée sur « Mon travail » (espace neuf), menu rangé « Complet » |
 | `captures/u3-02-mon-travail.png` | « Mon travail » : retard, réunion de la semaine, décision, propositions |
 | `captures/u3-03-menu-essentiel.png` | modèle « Essentiel » : menu court, « Toutes les rubriques » et « Aide » en bas |
 | `captures/u3-04-toutes-les-rubriques.png` | « Toutes les rubriques » : rubrique retirée du menu, avec sa raison |
