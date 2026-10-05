@@ -27,6 +27,15 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 const MODULE_IMPORT_EXCEPTIONS = [
   { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
 ];
+// Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
+// fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
+// de code ; ni sous-dossier ni autre extension).
+const GUIDE_DIR = resolve('docs', 'guide');
+function guideTextAllowed(layer, fromFile, spec, file) {
+  if (layer !== 'renderer' || !fromFile.startsWith('renderer/features/help/') || !spec.endsWith('?raw')) return false;
+  const target = resolve(dirname(file), spec.slice(0, -'?raw'.length));
+  return dirname(target) === GUIDE_DIR && target.endsWith('.md');
+}
 const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
 function exceptionAllows(statement, fromFile, toFile) {
   const rule = MODULE_IMPORT_EXCEPTIONS.find((e) => e.from === fromFile && e.to === toFile);
@@ -60,6 +69,7 @@ for (const file of walk(ROOT)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];
     const where = relative('.', file);
     if (spec.startsWith('.')) {
+      if (guideTextAllowed(layer, segments(file).join('/'), spec, file)) continue;
       const target = resolve(dirname(file), spec);
       const targetLayer = layerOf(target);
       if (!INTERNAL[layer].includes(targetLayer)) {
