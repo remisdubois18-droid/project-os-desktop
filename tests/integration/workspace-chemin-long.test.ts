@@ -110,13 +110,16 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const app2 = env.makeApp();
     // Base fermée et verrou libéré après le refus (revue MC78-CO-3).
     const close = vi.spyOn(SqliteDb.prototype, 'close');
-    await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: 'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
-      details: expect.objectContaining({ directory: dir, code: 'SQLITE_CANTOPEN' }),
-    });
-    expect(close).toHaveBeenCalled();
-    close.mockRestore();
+    try {
+      await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+        code: 'VALIDATION',
+        message: 'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
+        details: expect.objectContaining({ directory: dir, code: 'SQLITE_CANTOPEN' }),
+      });
+      expect(close).toHaveBeenCalled();
+    } finally {
+      close.mockRestore();
+    }
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
     rmSync(journal);
     await expect(app2.call('workspace.open', { directory: dir })).resolves.toMatchObject({ name: 'Journal' });
@@ -158,30 +161,59 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(io.message).toContain('Erreur de lecture ou d’écriture sur le support');
     expect(io.message).toContain(`Le chemin du dossier est long (${longDir.length} caractères)`);
     expect(io.details).toMatchObject({ code: 'SQLITE_IOERR' });
-    // Base lue mais endommagée (SQLITE_CORRUPT = 11, SQLITE_NOTADB = 26) : défaut de contenu, rendu tel quel.
-    for (const errcode of [11, 26]) {
+    // Base lue mais endommagée (SQLITE_CORRUPT = 11, SQLITE_NOTADB = 26) : défaut de contenu, rendu tel quel ; manque
+    // de mémoire (SQLITE_IOERR_NOMEM = 3082) : pas une faute du support (MC79-CO-7).
+    for (const errcode of [11, 26, 3082]) {
       const corrupt = sqlite(errcode, 'file is not a database');
       expect(explainWorkspaceFsFailure(corrupt, '/Espaces/E', 'ouvert')).toBe(corrupt);
     }
   });
 
-  it('sauvegarde préalable à une mise à jour : instantané refusé par SQLite sur un chemin long, refus expliqué, rien laissé (MC78-CO-2)', async () => {
-    const dir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
-    mkdirSync(join(dir, 'files'), { recursive: true });
-    const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
-    const db = {
-      run: () => {
-        throw cantOpen;
-      },
-    } as unknown as Db;
-    await expect(backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test' })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: expect.stringMatching(
-        /^La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié\. La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement .* Le chemin du dossier de l’espace est long \(\d+ caractères\)/,
-      ),
-      details: expect.objectContaining({ code: 'SQLITE_CANTOPEN', pending: ['demo.0001_table'] }),
+  describe('sauvegarde préalable à une mise à jour (MC78-CO-2, MC79-CO-2, MC79-CO-9)', () => {
+    const longDir = () => join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
+    const failing = (error: unknown) =>
+      ({
+        run: () => {
+          throw error;
+        },
+      }) as unknown as Db;
+    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace n’a pas pu être écrite dans son sous-dossier « files/backup/auto » : ouverture annulée, l’espace n’a pas été modifié. ';
+
+    it('instantané refusé par SQLite sur un chemin long : refus expliqué, longueur citée une fois, rien laissé', async () => {
+      const dir = longDir();
+      mkdirSync(join(dir, 'files'), { recursive: true });
+      const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+      const err = await backupBeforeMigrate({ directory: dir, db: failing(cantOpen), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+        () => null,
+        (e: unknown) => e as PosError,
+      );
+      expect(err).toMatchObject({ code: 'VALIDATION', details: expect.objectContaining({ code: 'SQLITE_CANTOPEN', pending: ['demo.0001_table'] }) });
+      expect(err!.message.startsWith(`${prefix}La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement`)).toBe(true);
+      expect(err!.message.match(/caractères\)/g)).toHaveLength(1);
+      expect(err!.message).toContain(`Le chemin du dossier de l’espace est long (${dir.length} caractères)`);
+      expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
     });
-    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+
+    it('cause sans lien avec le chemin (un fichier à la place du dossier) : expliquée, longueur non citée', async () => {
+      const dir = longDir();
+      mkdirSync(join(dir, 'files'), { recursive: true });
+      writeFileSync(join(dir, 'files', 'backup'), 'obstacle');
+      const err = await backupBeforeMigrate({ directory: dir, db: failing(new Error('inutilisé')), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+        () => null,
+        (e: unknown) => e as PosError,
+      );
+      expect(err).toMatchObject({ code: 'VALIDATION', message: `${prefix}Le chemin indiqué contient un fichier là où un dossier est attendu.` });
+      expect(err!.message).not.toContain('caractères');
+    });
+
+    it('défaut du logiciel : reste une erreur interne', async () => {
+      const dir = longDir();
+      mkdirSync(join(dir, 'files'), { recursive: true });
+      await expect(
+        backupBeforeMigrate({ directory: dir, db: failing(new TypeError('Cannot read properties of undefined')), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }),
+      ).rejects.toMatchObject({ code: 'INTERNAL' });
+      expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    });
   });
 
   it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas', () => {
