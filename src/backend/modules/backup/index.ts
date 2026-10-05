@@ -10,6 +10,7 @@ import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
+import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
@@ -25,6 +26,9 @@ function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string)
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
 const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
+
+/** Causes liées à la longueur du chemin, pour lesquelles la longueur est citée (revue MC79-CO-9). */
+const PATH_CAUSES = new Set(['ENOENT', 'SQLITE_CANTOPEN', 'SQLITE_IOERR']);
 
 /** Étape affichée à l'ouverture pendant la sauvegarde automatique (EC-25). */
 export const BEFORE_MIGRATE_PHASE = 'Sauvegarde de sécurité avant mise à jour';
@@ -68,6 +72,30 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         'CANCELLED',
         'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’espace n’a pas été modifié.',
         { cancelled: true, pending: input.pending },
+      );
+    }
+    // Refus du système (droits, chemin trop long, disque plein) : expliqué, jamais une erreur interne (revue MC78-CO-2) ;
+    // le sous-dossier de la sauvegarde est nommé, la longueur du chemin citée seulement pour une cause liée au chemin
+    // (revue MC79-CO-9).
+    const failure = systemFailure(e, input.directory, 'ouvert', false);
+    const archived = PosError.is(e) && e.code === 'VALIDATION' ? e : null;
+    if (failure || archived) {
+      const details = (archived?.details ?? {}) as Record<string, unknown>;
+      const code = failure?.code ?? details.code;
+      const length = input.directory.length;
+      const long =
+        length > LONG_WORKSPACE_PATH && typeof code === 'string' && PATH_CAUSES.has(code)
+          ? ` Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque.`
+          : '';
+      throw new PosError(
+        'VALIDATION',
+        `La sauvegarde automatique préalable à la mise à jour de l’espace n’a pas pu être écrite dans son sous-dossier « ${AUTO_BACKUP_DIR} » : ouverture annulée, l’espace n’a pas été modifié. ${failure?.reason ?? archived?.message ?? ''}${long}`,
+        {
+          ...details,
+          ...(failure ? { code: failure.code, ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}), message: e instanceof Error ? e.message : String(e) } : {}),
+          directory: input.directory,
+          pending: input.pending,
+        },
       );
     }
     throw new PosError(
