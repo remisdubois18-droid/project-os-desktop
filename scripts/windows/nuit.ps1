@@ -20,6 +20,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\verifier-win
 $code = $LASTEXITCODE
 
 $date = Get-Date -Format 'yyyy-MM-dd-HHmm'
+# Seule une copie masquée quitte le poste (nom du compte et du poste remplacés, R-49).
+$anonyme = Join-Path $env:TEMP 'pos-verification-anonyme.txt'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt $anonyme
+$masque = ($LASTEXITCODE -eq 0)
+if (-not $masque) {
+  Set-Content -Path $anonyme -Encoding UTF8 -Value "Recette Windows nocturne $date sur $commit : rapport gardé sur le poste (absent, ou masquage du nom du compte en échec). Rien d'autre n'est publié."
+}
 $dossier = Join-Path $env:TEMP 'pos-rapports'
 if (Test-Path $dossier) { Remove-Item -Recurse -Force $dossier }
 $origine = git remote get-url origin
@@ -29,12 +36,14 @@ if ($LASTEXITCODE -ne 0) {
   Push-Location $dossier; git checkout -q --orphan claude/recette-windows; git rm -rfq .; Pop-Location
 }
 New-Item -ItemType Directory -Force (Join-Path $dossier 'rapports') | Out-Null
-Copy-Item verification-windows.txt (Join-Path $dossier "rapports\$date-$commit.txt")
-Copy-Item verification-windows.txt (Join-Path $dossier 'DERNIER.txt')
+Copy-Item $anonyme (Join-Path $dossier "rapports\$date-$commit.txt")
+Copy-Item $anonyme (Join-Path $dossier 'DERNIER.txt')
+Remove-Item $anonyme
 Push-Location $dossier
 git add -A
-$etat = if ($code -eq 0) { 'OK' } else { 'ÉCHEC' }
-git commit -qm "Recette Windows nocturne $date sur $commit : $etat"
+$etat = if (-not $masque) { 'BLOQUÉ (masquage)' } elseif ($code -eq 0) { 'OK' } else { 'ÉCHEC' }
+# Identité neutre : ni le nom ni l'adresse configurés sur le poste dans l'historique publié.
+git -c "user.name=Recette Windows" -c "user.email=recette-windows@invalid" commit -qm "Recette Windows nocturne $date sur $commit : $etat"
 git push -q origin claude/recette-windows
 Pop-Location
 exit $code
