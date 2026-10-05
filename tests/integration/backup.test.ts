@@ -583,9 +583,10 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     writeFileSync(join(dir, 'files', 'backup'), 'obstacle');
 
     const v2 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    // Refus du système expliqué, jamais une erreur interne (revue MC78-CO-2).
     await expect(v2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
-      code: 'INTERNAL',
-      message: expect.stringMatching(/sauvegarde automatique.*ouverture annulée/),
+      code: 'VALIDATION',
+      message: expect.stringMatching(/sauvegarde automatique.*ouverture annulée.*Le chemin indiqué contient un fichier là où un dossier est attendu\./),
     });
     expect(v2.currentSession).toBeNull();
     v2.dispose();

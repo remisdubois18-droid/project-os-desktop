@@ -10,6 +10,7 @@ import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
+import { LONG_WORKSPACE_PATH, explainWorkspaceFsFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
@@ -68,6 +69,20 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         'CANCELLED',
         'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’espace n’a pas été modifié.',
         { cancelled: true, pending: input.pending },
+      );
+    }
+    // Refus du système (droits, chemin trop long, disque plein) : expliqué, jamais une erreur interne (revue MC78-CO-2).
+    const explained = explainWorkspaceFsFailure(e, input.directory, 'ouvert');
+    if (PosError.is(explained) && explained.code === 'VALIDATION') {
+      const length = input.directory.length;
+      const long =
+        length > LONG_WORKSPACE_PATH && !explained.message.includes('Le chemin du dossier est long')
+          ? ` Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde y écrit des fichiers au chemin plus long encore : déplacez l’espace plus près de la racine du disque.`
+          : '';
+      throw new PosError(
+        'VALIDATION',
+        `La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié. ${explained.message}${long}`,
+        { ...(explained.details as Record<string, unknown> | undefined), pending: input.pending },
       );
     }
     throw new PosError(

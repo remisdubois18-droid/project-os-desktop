@@ -5,9 +5,11 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { DB_FILE, LOCK_FILE } from '../../src/backend/workspace/layout';
+import { SqliteDb, type Db } from '../../src/backend/db/sqlite';
+import { backupBeforeMigrate } from '../../src/backend/modules/backup';
 import { LONG_WORKSPACE_PATH, explainWorkspaceFsFailure } from '../../src/backend/workspace/fs-failure';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -106,11 +108,15 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const journal = join(dir, `${DB_FILE}-journal`);
     symlinkSync(join(dir, 'absent', 'journal'), journal);
     const app2 = env.makeApp();
+    // Base fermée et verrou libéré après le refus (revue MC78-CO-3).
+    const close = vi.spyOn(SqliteDb.prototype, 'close');
     await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
       code: 'VALIDATION',
       message: 'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
       details: expect.objectContaining({ directory: dir, code: 'SQLITE_CANTOPEN' }),
     });
+    expect(close).toHaveBeenCalled();
+    close.mockRestore();
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
     rmSync(journal);
     await expect(app2.call('workspace.open', { directory: dir })).resolves.toMatchObject({ name: 'Journal' });
@@ -133,6 +139,49 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(court.message).toContain('Dossier ou fichier introuvable');
     expect(court.details).toMatchObject({ code: 'ENOENT' });
     expect(court.details).not.toHaveProperty('systemCode');
+  });
+
+  it('autres refus du système rendus par SQLite (lecture seule, disque plein, entrée-sortie) expliqués ; base endommagée non (MC78-CO-1)', () => {
+    const sqlite = (errcode: number, message: string) => Object.assign(new Error(message), { code: 'ERR_SQLITE_ERROR', errcode });
+    const readOnly = explainWorkspaceFsFailure(sqlite(8, 'attempt to write a readonly database'), '/Espaces/E', 'ouvert') as PosError;
+    expect(readOnly.message).toBe(
+      'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier workspace.sqlite et les droits sur le dossier.',
+    );
+    expect(readOnly.details).toMatchObject({ code: 'SQLITE_READONLY', message: 'attempt to write a readonly database' });
+    // Code étendu (SQLITE_READONLY_DBMOVED = 1032) : même famille.
+    expect((explainWorkspaceFsFailure(sqlite(1032, 'x'), '/Espaces/E', 'ouvert') as PosError).details).toMatchObject({ code: 'SQLITE_READONLY' });
+    const full = explainWorkspaceFsFailure(sqlite(13, 'database or disk is full'), '/Espaces/E', 'créé') as PosError;
+    expect(full.message).toBe('L’espace n’a pas pu être créé dans ce dossier. Espace disque insuffisant à l’emplacement choisi. Libérez de la place ou choisissez un autre support.');
+    expect(full.details).toMatchObject({ code: 'SQLITE_FULL' });
+    const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
+    const io = explainWorkspaceFsFailure(sqlite(266, 'disk I/O error'), longDir, 'ouvert') as PosError;
+    expect(io.message).toContain('Erreur de lecture ou d’écriture sur le support');
+    expect(io.message).toContain(`Le chemin du dossier est long (${longDir.length} caractères)`);
+    expect(io.details).toMatchObject({ code: 'SQLITE_IOERR' });
+    // Base lue mais endommagée (SQLITE_CORRUPT = 11, SQLITE_NOTADB = 26) : défaut de contenu, rendu tel quel.
+    for (const errcode of [11, 26]) {
+      const corrupt = sqlite(errcode, 'file is not a database');
+      expect(explainWorkspaceFsFailure(corrupt, '/Espaces/E', 'ouvert')).toBe(corrupt);
+    }
+  });
+
+  it('sauvegarde préalable à une mise à jour : instantané refusé par SQLite sur un chemin long, refus expliqué, rien laissé (MC78-CO-2)', async () => {
+    const dir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
+    mkdirSync(join(dir, 'files'), { recursive: true });
+    const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+    const db = {
+      run: () => {
+        throw cantOpen;
+      },
+    } as unknown as Db;
+    await expect(backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(
+        /^La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié\. La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement .* Le chemin du dossier de l’espace est long \(\d+ caractères\)/,
+      ),
+      details: expect.objectContaining({ code: 'SQLITE_CANTOPEN', pending: ['demo.0001_table'] }),
+    });
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
   });
 
   it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas', () => {
