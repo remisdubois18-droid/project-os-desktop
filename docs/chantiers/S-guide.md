@@ -700,3 +700,12 @@
   `check-overlaps --chantier S` (16:37Z) : 0 bloquant, « vérification incomplète ». **Reste** : décrire U3 (« Mon
   travail », « Toutes les rubriques », « Personnaliser le menu », « Réunions », tableau de bord personnalisable, Aide ;
   arrivée provisoire sur « Projets » ; préférences non synchronisées ; Windows non vérifié) ; citations d'enregistrement.
+- 2026-10-05T17:36Z (heure du commit) : **LIV-20261005-1740-S**, reçu à 17:25Z — accusé : `314a183` conforme ;
+  assemblage `f82e8ab` fusionné (avance rapide). Noté : l'Aide affiche `etats.md` tel quel (essai
+  `ux-aide-etats.test.ts`) ; toute correction de ce fichier reste à S. R-52 noté : estimations en heures ou en cycles ;
+  « reprise d'abord » : S n'écrit que le texte du guide et ses deux scripts de contrôle (`verifier-guide.mjs`,
+  `reduire-captures.mjs`), sans nouvelle fonction prévue ; une bibliothèque sera cherchée avant toute fonction nouvelle,
+  sans adoption avant la réponse à Q-23. Pas de texte ni de capture changés. **Vérifié** : `npm run verify` de 17:26Z à
+  17:36Z, code 0 (2844 tests, 36 ignorés ; 102 e2e, 1 ignoré ; redirections comme avant) ; `verifier-guide.mjs` inchangé
+  (référence 0a52027) ; `check-overlaps --chantier S` : 0 bloquant, « vérification incomplète ». **Reste** : décrire U3
+  (estimé à un cycle) ; citations d'enregistrement.
