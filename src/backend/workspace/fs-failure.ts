@@ -1,18 +1,25 @@
 /**
  * Échec du système pendant la création ou l'ouverture d'un espace (EC-60, recette Windows du 2026-10-05, W2) : jamais
- * « Erreur interne inattendue » sans explication. Seules les erreurs du système de fichiers (code `E…`) et l'ouverture
- * refusée de la base SQLite sont traduites ; toute autre erreur reste telle quelle (un défaut du logiciel reste
- * `INTERNAL`, sans être déguisé en faute de l'utilisateur).
+ * « Erreur interne inattendue » sans explication. Seules les erreurs du système de fichiers (code `E…`) et les refus
+ * du système rendus par SQLite (ouverture, lecture seule, disque plein, erreur d'entrée-sortie) sont traduits ; toute
+ * autre erreur reste telle quelle (un défaut du logiciel reste `INTERNAL`, sans être déguisé en faute de
+ * l'utilisateur).
  */
 import { posix, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fsErrorMessage } from '../../core/backup/errors';
+import { DB_FILE } from './layout';
 
 /** Au-delà, la longueur est citée dans le message (Windows : 260 caractères par défaut pour un chemin complet). */
 export const LONG_WORKSPACE_PATH = 200;
 
-/** Code SQLite « impossible d'ouvrir la base » (`SQLITE_CANTOPEN`). */
-const SQLITE_CANTOPEN = 14;
+/**
+ * Codes SQLite (octet bas d'`errcode`) qui viennent du système et non du logiciel : base impossible à ouvrir, en lecture
+ * seule, disque plein, erreur d'entrée-sortie (revue MC78-CO-1). Une base lue mais endommagée (`SQLITE_CORRUPT`,
+ * `SQLITE_NOTADB`) n'en fait pas partie.
+ */
+const SQLITE_SYSTEM: Readonly<Record<number, string>> = { 8: 'SQLITE_READONLY', 10: 'SQLITE_IOERR', 13: 'SQLITE_FULL', 14: 'SQLITE_CANTOPEN' };
+const SQLITE_IOERR_NOMEM = 3082;
 
 /** Code du système (`ENAMETOOLONG`…), y compris celui porté par une `SystemError` de Node (`ERR_FS_EISDIR` → `EISDIR`). */
 function systemCode(e: unknown): string | null {
@@ -31,9 +38,38 @@ function componentTooLong(directory: string): boolean {
   return parts.some((c) => (windows ? c.length : Buffer.byteLength(c, 'utf8')) > 255);
 }
 
-function sqliteCantOpen(e: unknown): boolean {
+/** Nom du refus du système rendu par SQLite (`SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_FULL`, `SQLITE_IOERR`), sinon `null`. */
+export function sqliteSystemCode(e: unknown): string | null {
   const x = e as { code?: unknown; errcode?: unknown } | null;
-  return x?.code === 'ERR_SQLITE_ERROR' && typeof x.errcode === 'number' && (x.errcode & 0xff) === SQLITE_CANTOPEN;
+  if (x?.code !== 'ERR_SQLITE_ERROR' || typeof x.errcode !== 'number') return null;
+  // Manque de mémoire (SQLITE_IOERR_NOMEM) : pas une faute du support (revue MC79-CO-7).
+  if (x.errcode === SQLITE_IOERR_NOMEM) return null;
+  return SQLITE_SYSTEM[x.errcode & 0xff] ?? null;
+}
+
+/** Cause système d'un échec : code retenu, code d'origine et phrase d'explication ; `null` pour une autre erreur. */
+export interface SystemFailure {
+  code: string;
+  reported: string;
+  reason: string;
+}
+
+/**
+ * Explication d'un échec du système sur le dossier d'un espace, sans préfixe (réutilisée par la sauvegarde préalable à
+ * une mise à jour, revue MC79-CO-9). `withLength` : citer la longueur d'un chemin long dans la phrase.
+ */
+export function systemFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert', withLength = true): SystemFailure | null {
+  if (PosError.is(e)) return null;
+  const reported = systemCode(e) ?? sqliteSystemCode(e);
+  if (!reported) return null;
+  // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
+  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
+  const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
+  const long =
+    withLength && directory.length > LONG_WORKSPACE_PATH
+      ? ` Le chemin du dossier est long (${directory.length} caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court.`
+      : '';
+  return { code, reported, reason: reason(code, verb, long).trim() };
 }
 
 /**
@@ -41,31 +77,30 @@ function sqliteCantOpen(e: unknown): boolean {
  * « ouvert ». Le chemin et la cause d'origine restent dans les détails (journal, aide au diagnostic).
  */
 export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: 'créé' | 'ouvert'): unknown {
-  if (PosError.is(e)) return e;
-  const reported = systemCode(e);
-  const cantOpen = sqliteCantOpen(e);
-  if (!reported && !cantOpen) return e;
-  // Un nom de dossier du chemin au-delà de la borne du système est la cause, quel que soit le code rendu : Windows rend
-  // `ENOENT` là où Linux rend `ENAMETOOLONG` (recette Windows du 2026-10-05 sur eef4ffcf). Code d'origine en détail.
-  const original = reported ?? 'SQLITE_CANTOPEN';
-  const code = componentTooLong(directory) ? 'ENAMETOOLONG' : reported;
-  const length = directory.length;
-  const cause = e instanceof Error ? e.message : String(e);
-  const long =
-    length > LONG_WORKSPACE_PATH
-      ? ` Le chemin du dossier est long (${length} caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court.`
-      : '';
-  const known = code ? fsErrorMessage(code) : null;
-  const reason = known
-    ? ` ${known}${code === 'ENAMETOOLONG' ? '' : long}`
-    : cantOpen
-      ? ` La base de données de l’espace n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}`
-      : ` Le système a refusé l’opération (${code}).${long}`;
-  return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier.${reason}`, {
+  const failure = systemFailure(e, directory, verb);
+  if (!failure) return e;
+  return new PosError('VALIDATION', `L’espace n’a pas pu être ${verb} dans ce dossier. ${failure.reason}`, {
     directory,
-    length,
-    code: code ?? original,
-    ...(code && code !== original ? { systemCode: original } : {}),
-    message: cause,
+    length: directory.length,
+    code: failure.code,
+    ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}),
+    message: e instanceof Error ? e.message : String(e),
   });
+}
+
+function reason(code: string, verb: 'créé' | 'ouvert', long: string): string {
+  const known = fsErrorMessage(code);
+  if (known) return ` ${known}${code === 'ENAMETOOLONG' ? '' : long}`;
+  switch (code) {
+    case 'SQLITE_CANTOPEN':
+      return ` La base de données de l’espace n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}`;
+    case 'SQLITE_READONLY':
+      return ` La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier ${DB_FILE} et les droits sur le dossier.`;
+    case 'SQLITE_FULL':
+      return ` ${fsErrorMessage('ENOSPC') ?? ''}`;
+    case 'SQLITE_IOERR':
+      return ` ${fsErrorMessage('EIO') ?? ''}${long}`;
+    default:
+      return ` Le système a refusé l’opération (${code}).${long}`;
+  }
 }
