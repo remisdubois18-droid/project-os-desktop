@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC70 — S et accusé de K intégrés, aucune livraison (journal réduit, R-42)
+- Revue : `revues/2026-10-05-moment-C-MC70-S-K.md`, S `b7c09af` (MC69-S-1 : seconde recette Windows par un agent citée dans le guide, référence `a5b43a0`) **levé** et accusé K `cfa8a62` **levé**, aucun bloquant ni réserve. `check-overlaps --chantier S` et `--chantier K` : 0 bloquant.
+- Intégration poussée : fusions `5a95690` (K) et `78365dc` (S) (`npm run verify` de 12:54Z à 13:05Z sur `78365dc` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
+- Aucune livraison : K n'a rien à faire ; les trois points d'information MC70-S-1 à S-3 (facultatifs) partent avec la prochaine livraison à S (liste des écrans changés par le lot U1, MC69-S-2), choix réversible noté dans la revue. U (`3019e60`) inchangé, relance LIV-20261005-1230-U en cours.
+
 ### LIV-20261005-1230-U, -K, -S — Moment C MC69 (journal réduit, R-42)
 - Revues : `revues/2026-10-05-moment-C-MC69-K-S-accuses.md` (K `11e790a` **levé sous réserves**, ADR-K11 v5 ; S `f7ffa9f` **levé** ; accusés de LIV-20261005-1015 de O, P, M, R, L, Q, N, G **levés**) et `revues/2026-10-05-moment-C-MC69-U.md` (U : documents U0 `abcb05f` levés sous réserves, ADR-U1 **recevable sous réserves**, version 2 avant U3 ; code U1 `3019e60` **à corriger avant intégration**, bloquants MC69-U-1 et MC69-U-2). Réponses aux demandes U-1 à U-10 : `reponses/REP-20261005-1230-U.md` (choix réversibles R-42). Textes : `scratchpad/gen/mc69/liv/*.txt` de la session de coordination.
 - Intégration poussée : `a5b43a0` (fusions jusqu'à `b82ed1d` ; U exclu ; `npm run verify` de 12:14Z à 12:25Z sur `b82ed1d` : 2762 tests réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré ; sortie 0).
