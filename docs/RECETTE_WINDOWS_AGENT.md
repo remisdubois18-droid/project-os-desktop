@@ -5,6 +5,9 @@
 > Libellés contrôlés dans le code à la tête `107c7ce` puis `32639d5` ; outils d'automatisation détaillés dans
 > `docs/RECETTE_WINDOWS_OUTILS.md` du même dépôt.
 > **Mis à jour le 2026-10-04 vers 23:30Z** après la recette du 2026-10-04 (révision `54f961c`) : lis d'abord le §0.
+> **Mis à jour le 2026-10-05** après la recette du 2026-10-05 (révision `755e5bf3`, nuit `BLOQUÉ` pour confidentialité) :
+> le rapport de nuit est désormais masqué avant publication. Si cette recette complète est déjà faite, ne refais que le
+> §0.3, sur un clone où `scripts\windows\anonymiser.ps1` existe.
 
 ## 0. Mise à jour du 2026-10-04 (à lire en premier)
 
@@ -52,11 +55,19 @@ rapport.
 Le propriétaire a autorisé le 2026-10-04 (R-49) : le remplacement répété de l'installation de Project OS chaque nuit, et la
 publication automatique des rapports sur la branche `claude/recette-windows`.
 
-1. **Contrôle de confidentialité d'abord.** Le rapport de nuit publie tel quel `verification-windows.txt`. Cherche
-   dans celui de ta phase 1 le nom du compte Windows :
-   `Select-String -SimpleMatch -Path verification-windows.txt -Pattern $env:USERNAME`.
-   - S'il apparaît : **n'installe pas** la recette de nuit. Écris-le dans le rapport (`BLOQUÉ`, « nom du compte dans
-     le rapport de nuit ») : la coordination corrigera le script.
+1. **Contrôle de confidentialité d'abord.** Depuis le 2026-10-05, le script de nuit ne publie plus
+   `verification-windows.txt` tel quel. Il en publie une copie masquée par `scripts\windows\anonymiser.ps1` : nom du
+   compte et nom du poste remplacés. Si le masquage échoue, rien d'autre qu'un avis n'est publié. Le fichier brut
+   peut donc contenir le nom du compte : ce n'est pas un écart, il ne quitte pas le poste. Contrôle la copie masquée
+   de ta phase 1 :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt "$env:TEMP\verif-masquee.txt"
+   $LASTEXITCODE
+   Select-String -SimpleMatch -Path "$env:TEMP\verif-masquee.txt" -Pattern $env:USERNAME, $env:COMPUTERNAME
+   Remove-Item "$env:TEMP\verif-masquee.txt"
+   ```
+   - Code différent de `0`, ou une ligne trouvée : **n'installe pas** la recette de nuit. Écris-le dans le rapport
+     (`BLOQUÉ`, « nom du compte dans le rapport de nuit »), sans recopier la ligne.
    - Sinon : continue.
 2. **Clone dédié**, jamais `TRAVAIL\depot` ni un dossier du propriétaire. Le script de nuit écrase chaque nuit toute
    modification locale de ce clone.
@@ -75,8 +86,10 @@ publication automatique des rapports sur la branche `claude/recette-windows`.
    - Attends la fin (`LastTaskResult`, jusqu'à 3 h).
    - Vérifie qu'un commit « Recette Windows nocturne … » est arrivé sur `claude/recette-windows` et que
      `DERNIER.txt` a changé.
-   - Relis ce `DERNIER.txt` publié : il ne doit contenir ni le nom du compte, ni l'adresse électronique. Sinon,
-     `Disable-ScheduledTask ProjectOS-Recette` et signale-le.
+   - Relis ce `DERNIER.txt` publié : il ne doit contenir ni le nom du compte, ni le nom du poste, ni l'adresse
+     électronique. L'auteur du commit publié doit être « Recette Windows <recette-windows@invalid> »
+     (`git log -1 --format='%an <%ae>' origin/claude/recette-windows`). Sinon, `Disable-ScheduledTask
+     ProjectOS-Recette` et signale-le.
 6. **Conditions à dire au propriétaire** (ne change rien toi-même) :
    - la tâche ne tourne que si sa session Windows est ouverte (verrouillée, c'est suffisant) et le PC allumé ou en
      veille ;
@@ -512,7 +525,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | « Extensions » → « Installer une extension… » → « Parcourir… » → `lecture.posext` | « Rapport d’inspection » : « Signée par « Éditeur de démonstration » », « Code : un fichier (code/main.js) » |
-| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Propre à ce poste » |
+| L2 | Accorder « Lire des données », choisir la portée → « Installer l’extension » | Installée ; accord marqué « Accord de l’espace » : dans un espace individuel, seuls les accords de l’espace existent (« Propre à ce poste » n’apparaît que sur un poste inscrit à un point ; attente corrigée le 2026-10-05) |
 | L3 | Lire la région « Exécution isolée » | « **Aucun environnement isolé vérifié sur ce poste :** Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables. » |
 | L4 | « Exécuter » | « Échec explicite : Exécution impossible : Windows : l’isolation … » ; « Activité » : « Refusée : aucun environnement isolé vérifié ». **Écart grave** si le code s'exécute |
 | L5 | Installer une extension **de contenu** (guide `docs/guide/11-extensions.md`) | Installation normale |
