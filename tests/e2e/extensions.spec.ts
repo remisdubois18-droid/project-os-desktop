@@ -82,14 +82,14 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await expect(report).toContainText('Code exécutable : aucun signalé');
   await expect(report.locator('tbody tr')).toHaveCount(2);
   await expect(report.locator('tbody')).toContainText('Méthode « Suivi léger » 1.0.0 ajoutée');
-  await expect(report.locator('tbody')).toContainText('bibliothèque de l’espace');
+  await expect(report.locator('tbody')).toContainText('bibliothèque générique de l’espace');
   await shot(page, 'extensions-02-inspection');
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(dialog).toBeHidden();
   const detail = page.getByRole('region', { name: 'Extension Suivi léger (exemple)' });
   await expect(detail).toContainText('Active');
   await expect(detail).toContainText('Issue de l’extension « Suivi léger (exemple) » 1.0.0');
-  await expect(detail).toContainText('Dans la bibliothèque');
+  await expect(detail).toContainText('Dans la bibliothèque générique');
   await shot(page, 'extensions-03-installee');
 
   // La méthode apportée est choisie dans l'assistant de projet.
