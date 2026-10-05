@@ -29,7 +29,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   // Préparation par l'API (données fictives) : deux projets, une réunion dans Alpha, un compte « Bob » responsable d'Alpha.
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });

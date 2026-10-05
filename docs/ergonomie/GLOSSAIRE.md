@@ -11,7 +11,7 @@
 | Sorte d'élément définie par la méthode | **type d'élément** | type d'objet, trait | « trait » n'apparaît jamais à l'écran |
 | Façon de travailler d'un projet | **méthode** | méthodologie, template | « Méthode simple », « Méthode par phases » : noms fixés par les méthodes fournies |
 | Écran de conception des méthodes | **Méthodes** (rubrique) | Studio | « Studio » reste un nom interne ; l'écran dit « dans Méthodes » |
-| Ensemble réutilisable d'éléments de méthode | **pack d'éléments** | bibliothèque | |
+| Ensemble réutilisable d'éléments de méthode | **pack d'éléments** | bibliothèque | « bibliothèque » ne désigne jamais un pack ; il reste admis pour la **collection** des packs de l'espace (« la bibliothèque des packs », rubrique « Packs d'éléments ») (MC74-G-1, proposition de U) |
 | Disposition de départ du menu et de « Mon travail » | **modèle** (« Essentiel », « Complet », modèle d'équipe) | template, mode | « mode » seulement dans la phrase « deux modes, Essentiel et Complet » de l'Aide |
 | Modèle de document (Word, tableur) | **modèle de document** | gabarit | toujours avec « de document » pour le distinguer du modèle d'interface |
 | Entrée du menu de gauche | **rubrique** | section, onglet | |
