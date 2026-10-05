@@ -1,6 +1,6 @@
 # Reprise de recette Windows — 2026-10-05 — eef4ffcf
 
-Révision vérifiée : **eef4ffcf7403ee294eb2a1f2214b54d1a3cc7fcb**, clone neuf de `claude/cool-curie-c6snmd`, postérieure à ec39a26. Produit 0.8.0 ; N07 = **18**. Aucun changement au produit ni aux tests ; état Git propre après les essais. Période documentée : réponse initiale à 19:58, Option B à 20:10–20:17, suite jusqu’à 20:41, contrôles complémentaires ensuite ; heures Europe/Paris. Édition du rapport : 2026-10-05T19:10:34.906Z.
+Révision vérifiée : **eef4ffcf7403ee294eb2a1f2214b54d1a3cc7fcb**, clone neuf de `claude/cool-curie-c6snmd`, postérieure à ec39a26. Produit 0.8.0 ; N07 = **18**. Aucun changement au produit ni aux tests ; état Git propre après les essais. Période documentée : réponse initiale à 19:58, Option B à 20:10–20:17, suite jusqu’à 20:41, contrôles complémentaires ensuite ; heures Europe/Paris. Édition du rapport : 2026-10-05T19:28:58.345Z.
 
 ## Corrections du 2026-10-05 revérifiées
 
@@ -112,10 +112,25 @@ Chaque ligne HUMAIN signifie **HUMAIN — non fait** pour le jugement réservé 
 
 | N° | Action | Attendu | Observé | Verdict | Preuve |
 |---|---|---|---|---|---|
-| Nuit-0 | Publier la reprise avant la nuit | Rapport publié | Cette édition précède le lancement de l’essai nocturne ; sera complétée après observation. | NON FAIT | Publication en cours |
-| Nuit-1 à 6 | Masquage, clone, droits, tâche, essai, contrôle | Appliquer §0.3 entièrement | Pas encore exécutés dans cette édition initiale. | NON FAIT | Aucune anticipation de résultat |
+| Nuit-0 | Publication initiale | Rapport avant la nuit | Commit 373872e7067f13f6a8ae8b4705d0f965f98ac282 publié sur claude/recette-windows | OK | Rapport et preuves anonymisés |
+| Nuit-1 | Copie masquée de la phase 1 | Code 0 ; compte et poste absents | Code 0 ; compte présent dans copie : False ; poste présent : False. Brut conservé localement. | OK | [nuit-controle.json](2026-10-05-eef4ffcf-preuves/nuit-controle.json) |
+| Nuit-2 | Clone dédié | Clone autonome de coordination | Clone neuf ProjectOS-nuit ; révision f8f649db3d36f8f13d60321348ad60023d120676 | OK | [nuit-controle.json](2026-10-05-eef4ffcf-preuves/nuit-controle.json) |
+| Nuit-3 | Droits de publication | Sans mot de passe | Push dry-run réussi, aucune saisie de secret | OK | [nuit-controle.json](2026-10-05-eef4ffcf-preuves/nuit-controle.json) |
+| Nuit-4 | Installation de tâche | 02:00 ; réveil ; limite 3 h | WakeToRun=True ; limite PT3H ; prochaine exécution 2026-10-06T02:00:00.0000000+02:00 | OK | [nuit-controle.json](2026-10-05-eef4ffcf-preuves/nuit-controle.json) |
+| Nuit-5a | Premier essai réel | Fin de tâche observée | Lancement 2026-10-05T21:13:07.9516585+02:00 ; fin observée 2026-10-05T21:27:52.1032363+02:00 ; LastTaskResult=1 ; révision f8f649db3d36f8f13d60321348ad60023d120676. Le rapport du script indique un échec des tests unitaires, donc arrêt avant E2E et installation nocturnes. Le script ne conserve pas la sortie détaillée de ces tests. | ÉCART | [nuit-suivi.json](2026-10-05-eef4ffcf-preuves/nuit-suivi.json) ; [nuit-verification.txt](2026-10-05-eef4ffcf-preuves/nuit-verification.txt) |
+| Nuit-5b | Publication automatique | Commit nocturne et DERNIER modifié | Commit ce2e0147504bbba49e9b653ebdfd5e124e1c197c ; sujet « Recette Windows nocturne 2026-10-05-2127 sur f8f649db : ÉCHEC » ; DERNIER changé : true ; fichiers rapports/2026-10-05-2127-f8f649db.txt. | OK | [nuit-premier-essai.json](2026-10-05-eef4ffcf-preuves/nuit-premier-essai.json) |
+| Nuit-5c | Confidentialité publiée | Compte/poste/email absents ; auteur neutre | Compte présent=false ; poste présent=false ; adresse réelle présente=false ; auteur neutre=true ; copie de rapport vérifiée=true. | OK | [nuit-premier-essai.json](2026-10-05-eef4ffcf-preuves/nuit-premier-essai.json) |
+| Nuit-6 | Conditions de fonctionnement | Expliquées sans changer alimentation | Session ouverte, PC allumé ou en veille, minuteurs de réveil à autoriser par le propriétaire ; sauvegarde avant première ouverture personnelle après nouvelle version ; retrait possible. | OK | Section Recette de nuit du rapport |
 La tâche est autorisée par la mission et l’accord antérieur de remplacement répété. Conditions : session Windows ouverte (verrouillée possible), PC allumé ou en veille ; le réveil dépend des minuteurs autorisés dans les options d’alimentation, sans modification de ces options par l’agent. Chaque nuit peut remplacer l’application ; sauvegarder les espaces avant leur première ouverture avec une nouvelle version. Retrait possible par `Unregister-ScheduledTask ProjectOS-Recette`.
 
+## Clôture et remise
+
+| N° | Action | Attendu | Observé | Verdict | Preuve |
+|---|---|---|---|---|---|
+| C-1 | Sauvegarde personnelle avant remplacement | Copies vérifiées, originales intactes | Un espace enregistré : copie et archive .posbackup restaurée comme copie ; inventaire privé exclu. | OK | [sauvegarde-confirmee.json](2026-10-05-eef4ffcf-preuves/sauvegarde-confirmee.json) |
+| C-2 | Instances fictives et point | Fermer les essais et arrêter le point | Fenêtres Project OS de nos pilotes fermées ; point K10 arrêté ; présentations Office correctes fermées. Application conservée installée. | OK | [cloture-reprise.json](2026-10-05-eef4ffcf-preuves/cloture-reprise.json) |
+| C-3 | Premier pilote Word mal encodé | Fermer son message sans arrêter un programme du propriétaire | Seul le message Word signalant Document Word gÃ©nÃ©rÃ©.docx reste ouvert ; clic OK demandé au propriétaire, sans réponse. Aucun arrêt forcé d’Office. | HUMAIN | [cloture-reprise.json](2026-10-05-eef4ffcf-preuves/cloture-reprise.json) |
+| C-4 | Preuves partageables | Masquage, limites, archive | Copies UTF-8 contrôlées, moins de 5 Mo ; captures inspectées, moins de 20 Mo et largeur ≤1600 ; archive locale du rapport et des preuves, aucun Office ni sauvegarde personnelle. | OK | Contrôle de publication local et archive remise |
 ## Décompte des constats de cette édition
 
 | Tableau | OK | ÉCART | BLOQUÉ | HUMAIN | NON FAIT |
@@ -125,7 +140,8 @@ La tâche est autorisée par la mission et l’accord antérieur de remplacement
 | Partie 1 — W2, messages exacts et traces laissées | 6 | 1 | 0 | 0 | 0 |
 | Partie 2 — B1 à B12, C1 à C5, F1 à F11 | 16 | 0 | 0 | 12 | 0 |
 | Partie 2 — Contrôles réservés au propriétaire | 0 | 0 | 0 | 5 | 4 |
-| Recette de nuit | 0 | 0 | 0 | 0 | 2 |
+| Recette de nuit | 8 | 1 | 0 | 0 | 0 |
+| Clôture et remise | 3 | 0 | 0 | 1 | 0 |
 
 Ce décompte porte sur les lignes des tableaux, dont certaines se recoupent : le même échec unitaire est vu dans Option B et son rejeu, le même W2 figure dans la synthèse et le détail. Il ne s’agit pas de défauts indépendants supplémentaires.
 
