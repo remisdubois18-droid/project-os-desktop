@@ -5,7 +5,20 @@ export type Route =
   | { kind: 'projects' }
   /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet. */
   | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined }
-  | { kind: 'section'; key: string };
+  | { kind: 'section'; key: string }
+  /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Toutes les
+   * rubriques », « Aide ». */
+  | { kind: 'my-work' }
+  | { kind: 'meetings' }
+  | { kind: 'all-sections' }
+  | { kind: 'help' };
+
+/**
+ * Garde de sortie (MC71-UA-5 ; ajout) : appelée avant de quitter l'écran courant (autre rubrique, projet, nouveau clic
+ * sur la rubrique ouverte). Rend `false` pour rester (saisie non enregistrée que la personne garde) ; la garde affiche
+ * elle-même sa confirmation. Une seule garde à la fois : la plus récente remplace la précédente.
+ */
+export type LeaveGuard = () => boolean;
 
 export interface NavigationApi {
   route: Route;
@@ -18,6 +31,8 @@ export interface NavigationApi {
    * (MC71-UA-3).
    */
   reselected?: number;
+  /** Pose (ou retire, `null`) la garde de sortie de l'écran courant ; facultatif pour les contextes de test. */
+  setLeaveGuard?(guard: LeaveGuard | null): void;
 }
 
 export const NavigationContext = createContext<NavigationApi | null>(null);

@@ -1,0 +1,277 @@
+/**
+ * « Mon travail », écran d'arrivée (chantier U, lot U3 ; R-50 Q2) : retards, réunions de la semaine, décisions à
+ * prendre, propositions à valider, tous projets actifs lisibles. Encarts personnalisables (ordre, affichage), selon la
+ * disposition du compte (ADR-U1 v3). Le bouton « Nouveau projet » garde son nom ; les panneaux d'espace des extensions
+ * restent affichés (jamais masqués, R-51).
+ */
+import { useState, type ReactNode } from 'react';
+import type { HomeLayout } from '../../../core/ui/layout';
+import { formatDateFr } from '../../../core/domain/dates';
+import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
+import { useQuery } from '../../api/hooks';
+import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
+import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { usePrefs } from '../../shell/menu/usePreferences';
+import { useNavigation } from '../../shell/navigation';
+import { requestMeeting } from '../../shell/menu/meeting-request';
+import { ModulePanels } from '../projects/module-panels';
+import { NewProjectWizard } from '../projects/NewProjectWizard';
+import { loadMyWork, type MyWork } from './data';
+
+const ENCART_LABELS: Record<string, string> = {
+  overdue: 'En retard',
+  'meetings-week': 'Réunions de la semaine',
+  decisions: 'Décisions à prendre',
+  proposals: 'Propositions à valider',
+};
+
+/** Encarts à afficher, dans l'ordre de la disposition ; un encart inconnu de l'application est ignoré. */
+export function visibleEncarts(home: HomeLayout): string[] {
+  const known = new Set<string>(MY_WORK_ENCARTS);
+  const listed = home.encarts.filter((e) => known.has(e.key));
+  const missing = MY_WORK_ENCARTS.filter((k) => !listed.some((e) => e.key === k)).map((key) => ({ key, hidden: false }));
+  return [...listed, ...missing].filter((e) => !e.hidden).map((e) => e.key);
+}
+
+function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
+  const initial = MY_WORK_ENCARTS.map((key) => ({ key, hidden: !!home.encarts.find((e) => e.key === key)?.hidden }));
+  const ordered = [...initial].sort((a, b) => {
+    const ia = home.encarts.findIndex((e) => e.key === a.key);
+    const ib = home.encarts.findIndex((e) => e.key === b.key);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  const [list, setList] = useState(ordered);
+  const move = (i: number, d: number) => {
+    const next = [...list];
+    const [x] = next.splice(i, 1);
+    next.splice(i + d, 0, x!);
+    setList(next);
+  };
+  return (
+    <section className="my-work-customize" aria-labelledby="my-work-customize-h" data-testid="my-work-customize">
+      <h2 id="my-work-customize-h">Personnaliser cette page</h2>
+      {!canSave && reason && <p className="muted small">{reason}</p>}
+      <ul className="plain-list">
+        {list.map((e, i) => (
+          <li key={e.key} className="my-work-customize-row">
+            <label className="checkbox">
+              <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
+              {ENCART_LABELS[e.key]}
+            </label>
+            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
+              ↑
+            </Button>
+            <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
+              ↓
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div className="my-work-customize-actions">
+        <Button variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: list.map((e) => (e.hidden ? { key: e.key, hidden: true } : { key: e.key })) })}>
+          Enregistrer la disposition
+        </Button>
+        <Button disabled={!canSave} onClick={onReset}>
+          Revenir au modèle
+        </Button>
+        <Button variant="ghost" onClick={onClose}>
+          Fermer
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function MyWorkPage() {
+  const { navigate } = useNavigation();
+  const prefs = usePrefs();
+  const toast = useToast();
+  const data = useQuery(loadMyWork, [], (n) => n.some((x) => x.entityKind !== 'ui_template'));
+  const [creating, setCreating] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  const home = prefs?.home;
+  const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
+  const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
+  const w: MyWork | undefined = data.data;
+
+  const render: Record<string, () => ReactNode> = {
+    overdue: () => {
+      const rows = w?.projects.flatMap((p) => p.overdue.map((e) => ({ p, e }))) ?? [];
+      return (
+        <DashboardCard title="En retard" count={rows.length} testId="my-work-overdue">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucun élément en retard.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.slice(0, 12).map(({ p, e }) => (
+                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
+                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
+                    <span className="ref">{e.ref}</span> {e.title}
+                  </button>
+                  <span className="small muted">
+                    {[p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
+                  </span>
+                </li>
+              ))}
+              {rows.length > 12 && <li className="small muted">… et {plural(rows.length - 12, 'autre', 'autres')}</li>}
+            </ul>
+          )}
+        </DashboardCard>
+      );
+    },
+    'meetings-week': () => {
+      const rows = (w?.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))) ?? []).sort((a, b) => (a.m.date! < b.m.date! ? -1 : 1));
+      return (
+        <DashboardCard title="Réunions de la semaine" count={rows.length} testId="my-work-meetings">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucune réunion dans les sept prochains jours.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.map(({ p, m }) => (
+                <li key={m.item.id} className="cockpit-entry" data-item-ref={m.item.ref}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => {
+                      requestMeeting(p.project.id, m.item.id);
+                      navigate({ kind: 'project', projectId: p.project.id, tab: 'tab:meetings' });
+                    }}
+                  >
+                    <span className="ref">{m.item.ref}</span> {m.item.title}
+                  </button>
+                  <span className="small muted">
+                    {p.project.name} · {formatDateFr(m.date!)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardCard>
+      );
+    },
+    decisions: () => {
+      const rows = w?.projects.flatMap((p) => p.decisions.map((e) => ({ p, e }))) ?? [];
+      return (
+        <DashboardCard title="Décisions à prendre" count={rows.length} testId="my-work-decisions">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucune décision en attente.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.slice(0, 12).map(({ p, e }) => (
+                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
+                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
+                    <span className="ref">{e.ref}</span> {e.title}
+                  </button>
+                  <span className="small muted">{[p.project.name, e.stateLabel].filter(Boolean).join(' · ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardCard>
+      );
+    },
+    proposals: () => {
+      const rows = w?.projects.filter((p) => p.proposals.length > 0) ?? [];
+      const total = rows.reduce((n, p) => n + p.proposals.length, 0);
+      return (
+        <DashboardCard title="Propositions à valider" count={total} testId="my-work-proposals">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucune proposition en attente.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.map((p) => (
+                <li key={p.project.id} className="cockpit-entry">
+                  <button type="button" className="link-button" onClick={() => navigate({ kind: 'project', projectId: p.project.id, tab: 'proposals' })}>
+                    {p.project.name}
+                  </button>
+                  <span className="small muted">{plural(p.proposals.length, 'proposition en attente', 'propositions en attente')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardCard>
+      );
+    },
+  };
+
+  const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
+
+  return (
+    <div className="page my-work">
+      <header className="page-header">
+        <div>
+          <h1>Mon travail</h1>
+          <p className="muted">Ce qui demande votre attention dans vos projets actifs.</p>
+        </div>
+        <div className="page-header-actions">
+          <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
+            Personnaliser
+          </Button>
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Nouveau projet
+          </Button>
+        </div>
+      </header>
+      {customizing && home && prefs && (
+        <Customizer
+          home={home}
+          canSave={prefs.canSave}
+          reason={prefs.cannotSaveReason}
+          onClose={() => setCustomizing(false)}
+          onSave={(h) =>
+            void prefs
+              .save('home', h)
+              .then(() => {
+                toast.success('Disposition enregistrée');
+                setCustomizing(false);
+              })
+              .catch((e: Error) => toast.error('Impossible d’enregistrer la disposition', [e.message]))
+          }
+          onReset={() =>
+            void prefs
+              .reset('home')
+              .then(() => setCustomizing(false))
+              .catch((e: Error) => toast.error('Impossible de revenir au modèle', [e.message]))
+          }
+        />
+      )}
+      <ErrorBanner error={data.error} />
+      {data.loading && !w && <Spinner />}
+      {w && w.activeCount === 0 && (
+        <EmptyState
+          title="Aucun projet pour l’instant"
+          action={
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Créer mon premier projet
+            </Button>
+          }
+        >
+          Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
+        </EmptyState>
+      )}
+      {w && w.activeCount > 0 && (
+        <div className="cockpit-grid cockpit-grid-2 my-work-grid">
+          {encarts.map((k) => (
+            <div key={k}>{render[k]?.()}</div>
+          ))}
+        </div>
+      )}
+      {skipped > 0 && (
+        <p className="muted small" role="status">
+          {plural(skipped, 'projet est lu en partie', 'projets sont lus en partie')} : votre compte n’a pas le droit de lire tout son contenu.
+        </p>
+      )}
+      <ModulePanels placement="workspace" projectId={null} openItem={openItem} />
+      {creating && (
+        <NewProjectWizard
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            navigate({ kind: 'project', projectId: id });
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -4,15 +4,19 @@
  * composer son tableau de bord (UC-08, écart EC-13 : encarts choisis et ordonnés, listes de vues) ; sinon, disposition
  * par défaut.
  */
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import { computeCockpit, viewCardEntries, type CockpitEntry } from '../../../core/domain/cockpit';
 import { DEFAULT_VIEW_CARD_LIMIT } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { DashboardCard, formatDateTime } from '../../components/ui';
+import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
+import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
+import type { DashboardOverlay } from '../../../core/ui/layout';
+import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
+import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
@@ -106,7 +110,141 @@ function cockpitTabAvailable(ctx: ProjectContext, key: string): boolean {
   return projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
 }
 
+const BUILTIN_LABELS: Record<DashboardBuiltinCard, string> = {
+  avancement: 'Avancement',
+  'prochaine-action': 'Prochaine action',
+  'prochaine-reunion': 'Prochaine réunion',
+  'prochain-jalon': 'Prochain jalon',
+  retards: 'En retard',
+  blocages: 'Blocages',
+  decisions: 'Décisions attendues',
+  alertes: 'À vérifier',
+  propositions: 'Propositions à valider',
+  activite: 'Dernières modifications',
+};
+const MODULE_CARD_LABELS: Record<string, string> = { risks: 'Risques principaux', finance: 'Budget', documents: 'Documents' };
+
+function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
+  if (card.kind === 'builtin') return BUILTIN_LABELS[card.key];
+  if (card.kind === 'module') return MODULE_CARD_LABELS[card.key] ?? card.key;
+  return card.label ?? ctx.method.definition.views.find((v) => v.key === card.view)?.label ?? card.view;
+}
+
+/**
+ * Personnalisation du tableau de bord (chantier U, lot U3 ; ADR-U1 v3 §7) : surcouche par méthode, pour le compte
+ * courant ; ordre et affichage des encarts que la méthode et les modules fournissent ; « Revenir à la méthode ». À une
+ * mise à jour de méthode, un bandeau le signale ; un encart retiré est compté, un encart nouveau est marqué.
+ */
+function DashboardPersonalization({
+  ctx,
+  cards,
+  overlay,
+  applied,
+  prefs,
+}: {
+  ctx: ProjectContext;
+  cards: { id: string; label: string }[];
+  overlay: DashboardOverlay | null;
+  applied: AppliedOverlay;
+  prefs: Preferences;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const initial = [...applied.shown, ...applied.hidden].map((id) => ({ id, hidden: applied.hidden.includes(id) }));
+  const [list, setList] = useState(initial);
+  const scope = `dashboard:${ctx.method.key}`;
+  const label = (id: string) => cards.find((c) => c.id === id)?.label ?? id;
+  const save = async (next: DashboardOverlay) => {
+    try {
+      await prefs.save(scope, next);
+      toast.success('Tableau de bord enregistré');
+      setOpen(false);
+    } catch (e) {
+      toast.error('Impossible d’enregistrer le tableau de bord', [String((e as Error).message)]);
+    }
+  };
+  const build = (l: typeof list): DashboardOverlay => ({
+    format: 'project-os/ui-dashboard',
+    version: 1,
+    methodKey: ctx.method.key,
+    seenMethodVersion: ctx.method.version,
+    order: l.map((x) => x.id),
+    hidden: l.filter((x) => x.hidden).map((x) => x.id),
+    known: cards.map((c) => c.id),
+  });
+  const move = (i: number, d: number) => {
+    const next = [...list];
+    const [x] = next.splice(i, 1);
+    next.splice(i + d, 0, x!);
+    setList(next);
+  };
+  return (
+    <>
+      {overlay && applied.methodChanged && (
+        <div className="banner banner-info" role="status" data-testid="dashboard-method-changed">
+          La méthode a changé depuis votre personnalisation : vérifiez votre tableau de bord.{' '}
+          <Button size="sm" disabled={!prefs.canSave} onClick={() => void save({ ...overlay, seenMethodVersion: ctx.method.version, known: cards.map((c) => c.id) })}>
+            Compris
+          </Button>
+        </div>
+      )}
+      <div className="cockpit-personal-bar">
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
+          Personnaliser le tableau de bord
+        </Button>
+      </div>
+      {open && (
+        <section className="my-work-customize" aria-labelledby="dashboard-customize-h" data-testid="dashboard-customize">
+          <h2 id="dashboard-customize-h">Personnaliser le tableau de bord</h2>
+          <p className="muted small">Pour tous vos projets de la méthode « {ctx.method.name} ». La méthode reste inchangée.</p>
+          {!prefs.canSave && prefs.cannotSaveReason && <p className="muted small">{prefs.cannotSaveReason}</p>}
+          {applied.removed > 0 && (
+            <p className="muted small">{plural(applied.removed, 'encart n’existe plus dans cette version de la méthode', 'encarts n’existent plus dans cette version de la méthode')}.</p>
+          )}
+          <ul className="plain-list">
+            {list.map((x, i) => (
+              <li key={x.id} className="my-work-customize-row" data-card-id={x.id}>
+                <label className="checkbox">
+                  <input type="checkbox" checked={!x.hidden} onChange={(e) => setList(list.map((y) => (y.id === x.id ? { ...y, hidden: !e.target.checked } : y)))} />
+                  {label(x.id)}
+                  {applied.added.includes(x.id) && <span className="badge badge-info"> Nouveau dans la méthode</span>}
+                </label>
+                <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${label(x.id)} »`}>
+                  ↑
+                </Button>
+                <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${label(x.id)} »`}>
+                  ↓
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="my-work-customize-actions">
+            <Button variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
+              Enregistrer le tableau de bord
+            </Button>
+            <Button
+              disabled={!prefs.canSave || !overlay}
+              onClick={() =>
+                void prefs
+                  .reset(scope)
+                  .then(() => setOpen(false))
+                  .catch((e: Error) => toast.error('Impossible de revenir à la méthode', [e.message]))
+              }
+            >
+              Revenir à la méthode
+            </Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Fermer
+            </Button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+  const prefs = usePrefs();
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -254,7 +392,9 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         ) : (
-          <p className="muted small">Aucune proposition en attente de validation.</p>
+          <p className="muted small">
+            {pending.data === null ? 'Votre compte ne lit pas les propositions de ce projet.' : 'Aucune proposition en attente de validation.'}
+          </p>
         )}
       </DashboardCard>
     ),
@@ -277,28 +417,75 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         ) : (
-          <p className="muted small">Aucune activité.</p>
+          <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : 'Aucune activité.'}</p>
         )}
       </DashboardCard>
     ),
   };
 
   const composed = ctx.method.definition.dashboard;
+  // Encarts du tableau de bord, identifiés (ADR-U1 §7) : composé par la méthode, sinon tableau de bord par défaut.
+  const renderComposed = (card: DashboardCardDef, index: number): ReactNode => {
+    if (card.kind === 'builtin') return builtin[card.key]();
+    if (card.kind === 'module') {
+      const moduleCard = cockpitCards().find((c) => c.key === card.key);
+      return moduleCard && moduleCard.isAvailable(ctx) ? moduleCard.render(ctx) : null;
+    }
+    return <ViewListCard card={card} index={index} ctx={ctx} />;
+  };
+  const cards: { id: string; label: string; render: () => ReactNode }[] = composed
+    ? composedCardIds(composed.cards).map((id, i) => {
+        const card = composed.cards[i]!;
+        return { id, label: cardLabel(card, ctx), render: () => renderComposed(card, i) };
+      })
+    : [
+        ...(['avancement', 'prochaine-action', 'prochaine-reunion', 'prochain-jalon', 'retards', 'blocages', 'decisions'] as const).map((k) => ({
+          id: `builtin:${k}`,
+          label: BUILTIN_LABELS[k],
+          render: builtin[k],
+        })),
+        ...moduleCards.map((c) => ({ id: `module:${c.key}`, label: MODULE_CARD_LABELS[c.key] ?? c.key, render: () => c.render(ctx) })),
+        ...(['alertes', 'propositions', 'activite'] as const).map((k) => ({ id: `builtin:${k}`, label: BUILTIN_LABELS[k], render: builtin[k] })),
+      ];
+  const overlay = prefs?.dashboard(ctx.method.key) ?? null;
+  const applied = applyOverlay(
+    cards.map((c) => c.id),
+    overlay,
+    ctx.method.version,
+  );
+  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const personalBar = prefs && (
+    <DashboardPersonalization ctx={ctx} cards={cards} overlay={overlay} applied={applied} prefs={prefs} />
+  );
+
+  // Surcouche personnelle : un seul quadrillage, dans l'ordre de la personne.
+  if (overlay) {
+    return (
+      <div className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal="true">
+        <GettingStarted ctx={ctx} />
+        {personalBar}
+        <div className="cockpit-grid">
+          {applied.shown.map((id) => (
+            <Fragment key={id}>
+              {applied.added.includes(id) && <span className="sr-only">Nouveau dans la méthode : </span>}
+              <div className={applied.added.includes(id) ? 'cockpit-card-new' : undefined} data-card-id={id}>
+                {cardById.get(id)!.render()}
+              </div>
+            </Fragment>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   if (composed) {
-    const renderCard = (card: DashboardCardDef, index: number): ReactNode => {
-      if (card.kind === 'builtin') return builtin[card.key]();
-      if (card.kind === 'module') {
-        const moduleCard = cockpitCards().find((c) => c.key === card.key);
-        return moduleCard && moduleCard.isAvailable(ctx) ? moduleCard.render(ctx) : null;
-      }
-      return <ViewListCard card={card} index={index} ctx={ctx} />;
-    };
     return (
       <div className="cockpit cockpit-composed" data-dashboard="composed">
         <GettingStarted ctx={ctx} />
+        {personalBar}
         <div className="cockpit-grid">
           {composed.cards.map((card, i) => (
-            <Fragment key={`${i}-${card.kind}`}>{renderCard(card, i)}</Fragment>
+            <Fragment key={`${i}-${card.kind}`}>{renderComposed(card, i)}</Fragment>
           ))}
         </div>
       </div>
@@ -308,6 +495,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="cockpit">
       <GettingStarted ctx={ctx} />
+      {personalBar}
       {builtin.avancement()}
 
       <div className="cockpit-grid">

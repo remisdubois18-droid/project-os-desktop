@@ -1,0 +1,136 @@
+/**
+ * Chantier U, lot U3 (R-50 Q2, Q3 ; R-51 ; ADR-U1 v3), sur l'application réelle : « Mon travail » (retards,
+ * décisions, réunions de la semaine) ; menu rangé par groupes (« Complet » par défaut) ; « Toutes les rubriques » et
+ * « Aide » toujours en bas ; modèle « Essentiel » (rubriques retirées du menu mais dans « Toutes les rubriques ») ;
+ * rubrique retirée puis remise ; retour au modèle ; « Mon travail » personnalisé ; tableau de bord personnalisé ;
+ * disposition gardée après relance, avec l'écran d'arrivée choisi ; entrée « Réunions » vers la réunion choisie. Captures : `test-results/screens/u3-*`.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { addDays } from '../../src/core/domain/dates';
+import { isoToday, launch, sandbox, shot } from './app';
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
+
+test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubriques, tableau de bord, relance', async () => {
+  const s = sandbox();
+  const today = isoToday();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Personnalisation');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+  // Sans disposition enregistrée, arrivée provisoire sur « Projets » (demande U-15) ; « Mon travail » en tête du menu.
+  await expect(page.getByRole('heading', { name: 'Projets', exact: true })).toBeVisible();
+  await entry(page, 'Mon travail').click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
+  await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Réglages' })).toBeVisible();
+  for (const name of ['Mon travail', 'Projets', 'Réunions', 'Portefeuille', 'Méthodes', 'Journal', 'Toutes les rubriques', 'Aide']) await expect(entry(page, name)).toBeVisible();
+  await shot(page, 'u3-01-mon-travail-vide', { hideNotifications: true });
+
+  // Un projet avec une action en retard, une décision et une réunion dans la semaine.
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Continuer' }).click();
+  await dialog.getByLabel('Nom du projet').fill('Projet de démonstration');
+  await dialog.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
+  await dialog.getByLabel('Échéance').fill(addDays(today, -2));
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('menuitem', { name: 'Décision' }).click();
+  await dialog.getByLabel('Titre').fill('Choisir le prestataire');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await dialog.getByLabel('Objet').fill('Comité de suivi');
+  await dialog.getByLabel('Date de la réunion').fill(addDays(today, 2));
+  await dialog.getByRole('button', { name: 'Planifier' }).click();
+  await expect(dialog).toBeHidden();
+
+  await entry(page, 'Mon travail').click();
+  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Relancer le fournisseur');
+  await expect(page.locator('[data-cockpit="my-work-decisions"]')).toContainText('Choisir le prestataire');
+  await expect(page.locator('[data-cockpit="my-work-meetings"]')).toContainText('Comité de suivi');
+  await shot(page, 'u3-02-mon-travail', { hideNotifications: true });
+
+  // Entrée « Réunions » : la réunion de la semaine ; elle ouvre la réunion dans son projet.
+  await entry(page, 'Réunions').click();
+  await expect(page.getByTestId('meetings-all')).toContainText('Comité de suivi');
+  await page.getByTestId('meetings-all').getByRole('button', { name: /Comité de suivi/ }).click();
+  await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
+
+  // Modèle « Essentiel » : « Méthodes » quitte le menu, reste dans « Toutes les rubriques ».
+  await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
+  await dialog.getByRole('button', { name: 'Essentiel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(entry(page, 'Méthodes')).toHaveCount(0);
+  await expect(entry(page, 'Toutes les rubriques')).toBeVisible();
+  await expect(entry(page, 'Aide')).toBeVisible();
+  await shot(page, 'u3-03-menu-essentiel', { hideNotifications: true });
+  await entry(page, 'Toutes les rubriques').click();
+  await page.getByLabel('Rechercher une rubrique').fill('Méth');
+  const row = page.locator('.all-sections-row[data-section="studio"]');
+  await expect(row).toContainText('Retirée de votre menu.');
+  await shot(page, 'u3-04-toutes-les-rubriques', { hideNotifications: true });
+  await row.getByRole('button', { name: 'Ouvrir' }).click();
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+  await entry(page, 'Toutes les rubriques').click();
+  await page.locator('.all-sections-row[data-section="studio"]').getByRole('button', { name: 'Remettre dans mon menu' }).click();
+  await expect(entry(page, 'Méthodes')).toBeVisible();
+
+  // Retour au modèle par défaut (« Complet ») : toutes les rubriques reviennent dans le menu.
+  await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
+  await dialog.getByRole('button', { name: 'Revenir au modèle' }).click();
+  await expect(entry(page, 'Journal')).toBeVisible();
+
+  // Menu personnalisé : « Journal » retiré, groupe « Réglages » renommé.
+  await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
+  await dialog.locator('li[data-entry="journal"]').getByLabel('Retirer du menu').check();
+  await dialog.locator('fieldset[data-group="reglages"]').getByLabel('Nom du groupe').fill('Outils');
+  await dialog.locator('#menu-landing').selectOption({ label: 'Mon travail' });
+  await shot(page, 'u3-05-personnaliser-le-menu', { hideNotifications: true });
+  await dialog.getByRole('button', { name: 'Enregistrer le menu' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(entry(page, 'Journal')).toHaveCount(0);
+  await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Outils' })).toBeVisible();
+
+  // « Mon travail » personnalisé (après les modèles, qui remplacent aussi « Mon travail ») : propositions masquées.
+  await entry(page, 'Mon travail').click();
+  await page.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await page.getByTestId('my-work-customize').getByRole('checkbox', { name: 'Propositions à valider' }).uncheck();
+  await page.getByRole('button', { name: 'Enregistrer la disposition' }).click();
+  await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toBeVisible();
+
+  // Tableau de bord personnalisé : « Dernières modifications » masqué.
+  await nav(page).getByRole('button', { name: 'Projet de démonstration' }).click();
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
+  await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
+  await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
+  await expect(page.locator('[data-personal="true"]')).toBeVisible();
+  await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-1');
+  await shot(page, 'u3-06-tableau-de-bord-personnalise', { hideNotifications: true });
+
+  // Aide toujours accessible.
+  await entry(page, 'Aide').click();
+  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
+
+  // Relance : la disposition est gardée (menu, « Mon travail », tableau de bord).
+  await app.close();
+  ({ app, page } = await launch(s));
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(entry(page, 'Journal')).toHaveCount(0);
+  await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Outils' })).toBeVisible();
+  await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
+  await nav(page).getByRole('button', { name: 'Projet de démonstration' }).click();
+  await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
+  await app.close();
+});

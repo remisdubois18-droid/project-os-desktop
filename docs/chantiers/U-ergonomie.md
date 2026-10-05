@@ -475,6 +475,34 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
 - Historique des réponses : aucune
 
+### U-14 — Aide › État de vérification : import du guide depuis `docs/guide/` (contrôle des frontières, coordination)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base aca002c — 2026-10-05T15:10Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle d'ajouter à `scripts/check-boundaries.mjs` une exception nominative permettant à `src/renderer/features/help/**` (U) d'importer `docs/guide/*.md?raw` (lecture du texte à la construction, REP-20261005-1230-U, U-9 (b)), ou préfère-t-elle une copie de `docs/guide/etats.md` dans `src/` produite par `scripts/build.mjs` ? »
+- Contexte : U-9 (b) retenue (import `?raw` à la construction, aucune méthode nouvelle). Le contrôle des frontières refuse un import hors de `src/` (« la couche renderer ne peut pas importer « .. » »). Le lecteur Markdown sans bibliothèque est prêt (`features/help/markdown.tsx`) ; l'écran d'Aide dit aujourd'hui que l'état de vérification n'est pas encore affiché (limite, jamais un faux état).
+- Options : (a) exception nominative dans `check-boundaries.mjs` ; (b) copie produite par `scripts/build.mjs` dans un fichier ignoré par git sous `src/renderer/features/help/` ; (c) autre.
+- Bloqué : affichage d'Aide › État de vérification.
+- Peut continuer : tout le reste de U3.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### U-15 — « Mon travail » à l'arrivée par défaut : essais d'autres chantiers qui attendent « Projets »
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 0a52027 — 2026-10-05T15:40Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination accepte-t-elle, au moment B du lot T (ou plus tôt), de faire remplacer dans `tests/e2e/extensions-panels-droit.spec.ts` (N, ligne 31) l'attente du titre « Projets » juste après « Créer l'espace » par une attente indépendante de l'écran d'arrivée (par exemple le bouton « Projets » du menu), pour que U passe l'écran d'arrivée par défaut à « Mon travail » (R-50 Q2) ? »
+- Contexte : U3 construit « Mon travail » ; les modèles fournis y arrivent. Cet essai de N, arrivé avec l'assemblage `0a52027` après la construction de U3, attend « Projets » à l'arrivée ; U ne modifie pas le fichier de N. En attendant, sans disposition enregistrée, l'arrivée reste « Projets » (`DEFAULT_LANDING`, choix réversible de U) ; « Mon travail » est la première entrée du menu et l'arrivée de toute disposition adoptée.
+- Options : (a) ajustement de l'essai de N maintenant ; (b) au moment B du lot T ; (c) garder « Projets » à l'arrivée par défaut (contraire à R-50 Q2, à présenter au propriétaire).
+- Bloqué : l'arrivée par défaut sur « Mon travail ».
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 ### 2026-10-05T10:43Z — LIV-20261005-LANCE-U reçu
@@ -573,7 +601,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 
 - Lu à 14:18Z : `b8bbc9e` **intégré** dans l'assemblage `d29d65f` (fusion `e108028`) ; parties A et B levées sous
   réserves ; ADR-U1 v2 recevable sous réserves ; réponses REP-20261005-1415-U à U-11, U-12, U-13 (statuts passés à
-  « répondue ») ; **construction de U3 autorisée** aux conditions de la réponse. Assemblage `d29d65f` fusionné.
+  « répondue ») ; **construction de U3 autorisée** aux conditions de la réponse. Assemblage fusionné par avance rapide jusqu'à `0c34137` (successeur de `d29d65f`, qui le contient ; précision MC72).
 - Corrections (fichiers de U) :
   - **MC71-UA-1** : planning : colonne en flex, pastille `flex: none`, bouton avec l'ellipse ; essai : marque et `.ref`
     de l'élément en retard au titre long entièrement visibles dans la colonne ;
@@ -607,6 +635,74 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   e2e : 100 réussis, 1 ignoré, en 6,1 min). Non vérifié sous Windows.
 - Reste à faire : **U3** (autorisé : contrat `ui.*`, résolveur, gestionnaires, menu, « Mon travail », Aide, tableaux de
   bord, garde de sortie ; déclaration `replication` après accord de K), puis U5, U4, U6, T.
+
+### 2026-10-05T15:10Z — U3 : personnalisation construite (menu, « Mon travail », tableaux de bord, Aide, Réunions)
+
+- Fait (fichiers de U ; conditions de REP-20261005-1415-U) :
+  - **contrat** `src/core/contracts/api/ui.ts` (huit méthodes, portée construite sur `METHOD_KEY_PATTERN`, MC71-UC-13) ;
+    **documents et résolveur** `src/core/ui/` (`layout.ts`, `templates.ts` : « Essentiel » et « Complet »,
+    `resolve.ts`, `dashboard.ts` : identifiants `view:<vue>#<rang>`, surcouche gardée, adaptée, signalée) ;
+  - **module** `src/backend/modules/ui/` : migration `ui.0001_preferences` (quatre tables dont
+    `ui_station_preferences`, MC71-UC-2 ; fait `installed_at`, aucune lecture de `projects`, MC71-UC-5), gestionnaires
+    (garde de poste par `sync.node` pour un appel direct seulement, jamais au rejeu, MC71-UC-1, UC-3, fonction
+    `writeTarget` essayée) ; **aucune déclaration `replication`** (accord écrit de K attendu, MC71-UC-4) : les
+    préférences ne sont donc pas encore synchronisées entre postes ;
+  - **menu rangé** (`shell/WorkspaceLayout.tsx`, `shell/menu/**`) : groupes du modèle, « Autres rubriques »,
+    masquage par défaut des rubriques refusées (capacité témoin ; `partial` affichée ; « Membres et rôles » jamais
+    masquée car elle porte « Choisir mon compte ») ; « Toutes les rubriques » (recherche, raison, « Ouvrir »,
+    « Remettre dans mon menu ») et « Aide » toujours en bas ; « Personnaliser le menu » (modèles, groupes, retrait,
+    écran d'arrivée, retour au modèle, publication d'un modèle d'équipe si le droit est acquis) ;
+  - **garde de sortie** `NavigationApi.setLeaveGuard` (MC71-UA-5), consultée à chaque changement d'écran et au
+    nouveau clic ; le Studio s'y branchera (coordination) ;
+  - **« Mon travail »** (`features/my-work/`), écran d'arrivée : retards et décisions par `computeCockpit`, réunions de
+    la semaine par `meetings.list`, propositions par `proposals.list`, par projet, droits lus une fois par projet sans
+    trace ; « Nouveau projet », état vide « Aucun projet pour l'instant », panneaux d'espace des extensions ; encarts
+    personnalisables ;
+  - **entrée « Réunions »** (`features/meetings/AllMeetingsPage.tsx`, lot U5 avancé) : réunions de tous les projets
+    actifs lisibles, périodes, recherche ; ouvre la réunion dans son projet ;
+  - **tableau de bord personnalisable** (`CockpitView.tsx`) : surcouche par méthode, bandeau à la mise à jour de
+    méthode, « Revenir à la méthode » ;
+  - **Aide** (`features/help/`) : « Pour commencer » ; « État de vérification » **non affiché** tant que l'import du
+    guide n'est pas permis par le contrôle des frontières (demande U-14).
+- **Choix réversible de U (R-42)** : modèle par défaut **« Complet » partout** tant que le propriétaire n'a pas choisi
+  (ADR-U1 §6.1) : toutes les rubriques restent dans le menu ; les e2e des autres chantiers ne changent pas.
+- **Limites** : en espace d'équipe, tant que K n'a pas inscrit les précisions d'accès de `ui.*` au catalogue, un compte
+  qui n'a pas toutes les capacités voit le modèle par défaut et ne peut pas enregistrer de disposition (aucun appel
+  refusé n'est fait, la raison est dite) ; préférences non synchronisées (pas de déclaration) ; mesure à 30 projets de
+  « Mon travail » non faite ; Windows non vérifié.
+- Essais : `tests/unit/ui-documents.test.ts`, `tests/integration/ui-preferences.test.ts`,
+  `tests/unit-web/ux-cles-reservees.test.ts`, `tests/e2e/ux-personnalisation.spec.ts` (nouveaux) ;
+  `ux-droits-sans-trace.spec.ts` (arrivée sur « Mon travail »).
+- Captures : `docs/ergonomie/2026-10-05-u3/`.
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 260 fichiers d'essais, 2800 essais réussis, 36 ignorés ;
+  e2e : 101 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
+- Reste à faire : accord de K et déclaration de réplication ; précisions d'accès `ui.*` (K) ; Aide › État de
+  vérification (U-14) ; questions au propriétaire (modèle par défaut, repli des panneaux) ; mesure à 30 projets ; U4,
+  U5 (Portefeuille, Documents, Méthodes), U6, T.
+
+### 2026-10-05T15:15Z — LIV-20261005-1530-U reçu (moment C MC72)
+
+- Lu à 15:15Z : `aca002c` levée sous réserves, intégré dans `0a52027` ; charte présentée au propriétaire (Q-22, rien à
+  appliquer avant sa réponse) ; transmissions U-4 et guide du ton faites. Assemblage `0a52027` fusionné.
+- Corrections (fichiers de U) :
+  - **MC72-U-1** : essai du planning : le bouton (référence et titre) doit tenir dans la colonne ;
+  - **MC72-U-2** : `ui_meta` **propre au poste** (ADR-U1 §3.3, §4.1, §6.1, §10 ; commentaire de la migration) : aucun
+    écart de concordance ; poste qui rejoint : fait absent, défaut d'un espace existant ;
+  - **MC72-U-3** : projet à phases « Gamma » lu par Carole sans `phases.overview` ; **rouge vérifié** sans la garde ;
+  - **MC72-U-4** : règle « enregistrer d'abord » et texte d'aide extraits (`saveBeforeTransition`,
+    `dirtyTransitionHint`), essai `tests/unit-web/ux-fiche-statut.test.ts` (refus certain, `partial`, droit inconnu) ;
+  - **MC72-U-5** : sans droit de lecture, les encarts « Propositions à valider », « Dernières modifications » et
+    l'historique de la fiche le disent (« Votre compte ne lit pas … ») au lieu de « Aucune … » ;
+  - **MC72-U-6** : longueur de la portée bornée (90) ; règle CSS sans effet retirée ; commentaire de la règle des
+    pluriels aligné ;
+  - **MC72-R-5** : « Sans objet » seul (libellé visible et raison sans redite) ; `portfolio.spec.ts` aligné ;
+  - **MC72-R-6** : `components/text.ts` réexporte le pluriel du noyau (une seule règle) ;
+  - champ **`PortfolioTotal.exclusion`** affiché hors du repli « Comment est-ce calculé ? » (dès que R le remplit).
+- Écart trouvé par `npm run verify` après la fusion : `extensions-panels-droit.spec.ts` (N, nouveau) attend « Projets »
+  à l'arrivée. **Arrivée par défaut provisoirement « Projets »** sans disposition enregistrée (`DEFAULT_LANDING`, choix
+  réversible de U) ; « Mon travail » reste la première entrée et l'arrivée des modèles adoptés ; demande **U-15**.
+- Vérifié : `npm run verify` vert (chevauchements : aucun ; 264 fichiers d'essais, 2807 essais réussis, 36 ignorés ;
+  e2e : 102 réussis, 1 ignoré, en 6,4 min). Non vérifié sous Windows.
 
 ## Compte rendu
 
