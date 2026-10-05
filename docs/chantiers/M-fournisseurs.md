@@ -2397,6 +2397,9 @@ compte réel, R-26) :
   partagés (`styles.css`, `components/**`, `shell/navigation.tsx`…) tenus par U, exports par ajouts seulement ; demandes
   sur ces fichiers par la coordination ; panneaux de réunion de M inchangés, toujours par `meetingPanels`, accords R-31
   jamais masqués. Fichiers attribués à M inchangés.
+- **Vérifié avant poussée** : `npm run verify` (10:43Z → 10:52Z, dossier temporaire court redirigé, retiré ensuite) →
+  **code 0** ; **2 762 tests réussis**, 36 ignorés ; e2e **97 réussis**, 1 ignoré. `check-overlaps --chantier M`
+  (10:52Z) : **0 bloquant**.
 
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
