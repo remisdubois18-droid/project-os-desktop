@@ -1417,6 +1417,11 @@ permissions que l'API ; parcours `tests/e2e/sync-move-leave.spec.ts`. Linux seul
   la réponse du point (`left`, MC11-K-4) : « nœud détaché au point » seulement si le point l'a détaché ; sinon « le
   point n'avait pas ce nœud attribué à ce compte ». Un compte ne détache jamais le nœud d'un autre compte.
 
+### ADR-K11 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception, **non appliquée** ; en attente de l'accord du propriétaire)
+
+Étude au journal : **version 2**, entrée « 2026-10-05T01:06Z — ADR-K11, version 2 », qui remplace la version 1 (entrée
+« 2026-10-04T23:58Z », non recevable, revue MC63). Numéro choisi parce qu'ADR-K9 et ADR-K10 sont déjà pris (C-3).
+
 ## Journal
 
 ### 2026-09-28T07:47Z — LIV-20260928-0746-K reçu
@@ -8684,3 +8689,374 @@ essai exécuté : il n'y a ni code ni migration.
 **Fichiers** : cette fiche seulement.
 
 ### 2026-10-05T01:02Z — LIV-20261005-0120-K reçu (lu à 01:02Z ; MC63 : étude ADR-K11 non recevable, non intégrée ; bloquants MC63-K-1, K-4 ; réserves K-2, K-3, K-5 à K-10 ; mineurs K-11 à K-14 ; étude à reprendre, documentation seule ; assemblage fusionné)
+
+### 2026-10-05T01:06Z — ADR-K11, version 2 — Réplication partielle par projet et réunions partagées (R-48) (étude de conception reprise après la revue MC63, LIV-20261005-0120-K ; **non appliquée**, en attente de l'accord du propriétaire)
+
+**Statut** : étude seule, sans code ni migration. Elle **remplace la version 1** (entrée « 2026-10-04T23:58Z » de ce
+journal, `f2b515e`), jugée non recevable (revue `2026-10-05-moment-C-MC63-K-etude-R48.md`). La version 1 n'est pas
+réécrite : elle reste au journal, pour la trace.
+
+**Légende** :
+- **[V]** vérifié dans le code ou la documentation à `bd4ce87` (assemblage `d62bc16` fusionné ; même code que `f485ab8`
+  pour `src/`) ;
+- **[H]** hypothèse ;
+- **[P]** proposition de K ;
+- **R-42** choix technique réversible noté ;
+- **Q-n** question métier au propriétaire, non tranchée ;
+- **C-n** point qui revient à la coordination.
+
+**Ce que la revue juge solide est gardé** : la structure (a) à (g), le filtre au point, la portée de chaque opération
+calculée au rejeu, l'état initial réduit, Q-1 à Q-9 (Q-3 est fusionnée dans Q-14, MC63-K-4), et la reprise du module
+des réunions par M.
+
+**Correspondance avec la revue** :
+
+| Constat MC63 | Où il est traité |
+|---|---|
+| K-1 (bloquant) | §A |
+| K-2 | §C |
+| K-3 | §D |
+| K-4 (bloquant) | §E |
+| K-5, K-6 | §B |
+| K-7 | §F |
+| K-8 | §E.4 |
+| K-9 | §(f) |
+| K-10 | §G |
+| K-11 | §H |
+| K-12 | §0 et lots |
+| K-13 | §I |
+| K-14 | renvoi dans « ADR proposées » ; contrôle des chevauchements consigné en fin d'entrée |
+| K-15 | §A.5 |
+
+#### 0. Constat (corrigé, MC63-K-12)
+
+- Le §0 de la version 1 est repris tel quel, sauf trois corrections.
+- **Compteurs de références** : `ref_counters.project_id TEXT NOT NULL` (`core/migrations.ts:74-79`). Les compteurs sont
+  donc de portée **projet**, jamais « espace ».
+- **Réunions** : les méthodes `meetings.*` ne sont pas captées (module non déclaré). En revanche, les méthodes du noyau
+  `items.create`, `items.update` et `items.delete` appliquées à l'objet d'une réunion déjà au point le sont : rien
+  n'exclut le type réunion dans `core/items.ts`. Aujourd'hui, une réunion est donc **en partie** synchronisée : sa ligne
+  `items` l'est, ses tables `meeting_*` non. L'écart de `CONTRACTS.md` §9.1 (1) n'est donc que partiel.
+- **Écran de réunion** : `src/renderer/features/meetings/MeetingView.tsx` appartient à la **COORD** (registre,
+  `UC30.ecran-reunion`), pas au chantier C.
+- [V] Faits nouveaux, relevés par la revue et revérifiés ici :
+  - le poste applique ce qu'il reçoit en **rejouant la méthode**, en mode « le point fait foi »
+    (`sync/service.ts:1375`, `source: 'received'`). Le gestionnaire lit donc tout son contexte ;
+  - `access.assign` refuse un projet absent (`access/service.ts:1017`), comme la validation des rôles (`:831`) ;
+  - une **affectation** n'a que la portée espace ou projet (`api/access.ts:36`). Seule une **permission d'un rôle** peut
+    avoir la portée `type` ou `object` ;
+  - la règle (c) du masque des dépendances montre une extrémité dont le compte ne lit pas le projet (`:487-523`) ;
+  - un lien `depends_on` vise un objet d'un autre projet par une clé étrangère (`core/migrations.ts:105`, `foreign_keys
+    = ON`), et `foreign_key_check` refuse un état initial incohérent (`station.ts:125-129`) ;
+  - le compte rendu contient titres et faits des décisions et actions acceptées (`core/meetings/minutes.ts:80-97`) ;
+  - `meetings.get` rend objets produits et propositions (`meetings/service.ts:368-369`) ;
+  - le retrait d'historique n'est admis que dans la copie d'état initial et l'espace rejoint, « et nulle part
+    ailleurs » (`types.ts:248`).
+
+#### A. Comment un poste partiel applique ce qu'il reçoit (MC63-K-1)
+
+**Garantie offerte** [P] :
+- **aucune donnée nouvelle n'est remise** à un poste hors de la portée de son compte ;
+- le retrait de ce qui a déjà été remis est **coopératif** : un poste modifié, hors ligne ou restauré d'une sauvegarde
+  ancienne garde ce qu'il avait (§B, Q-16).
+
+**Portée d'un poste** : celle du compte titulaire du jeton (Q-4). Elle comprend :
+- l'**espace** : lignes sans projet (`workspace_meta`, `method_versions`, `access_*`) ;
+- les **projets entiers** : ceux que le compte lit (`projects.get` ; cas plus fins au §C) ;
+- les **copies reçues** : réunions où il est invité (§E), et, selon Q-10, objets isolés lisibles.
+
+**A.1 Deux modes de remise** [P, R-42] :
+
+| Mode | Pour | Ce que remet le point | Comment le poste l'applique |
+|---|---|---|---|
+| **Projet entier** | lecteurs du projet ; portée espace | les **opérations**, comme aujourd'hui | **rejeu de la méthode** (inchangé) : le poste a tout le contexte du projet |
+| **Copie reçue** | invités d'une réunion ; objets isolés si Q-10 (ii) | un **document d'état** de la réunion (ou de l'objet), construit par le point après chaque opération qui la touche, filtré selon les réponses à Q-14 | **remplacement entier** de la copie, gardée en **lecture seule** dans des tables de K propres au poste (comme les copies reçues de R-46 A), **jamais** dans `meeting_*`, `items` ou `projects` ; ni rejeu, ni clé étrangère vers le projet |
+
+**A.2 Remise d'une opération en mode projet entier** : une opération est remise à un poste seulement si **toutes** ses
+portées sont dans sa portée (espace ou projets entiers).
+- **Portée d'une opération** : projets des événements de sa transaction, **plus** projets des lignes qu'elle désigne,
+  dont les deux extrémités d'un lien (§D).
+- Une opération qui touche aussi un projet hors portée n'est **pas** remise. Ce qui en est visible arrive par le §D
+  (extrémités) ou par un nouvel état initial réduit (§B).
+
+**A.3 Opérations de portée espace** (droits `access.*`) : elles sont remises à tous et rejouées partout, ce qui garde
+`access_*` identique sur tous les postes (concordance de la portée espace).
+- [P] **Rejeu reçu toléré** : en rejeu reçu (`replaySource === 'received'`), les gestionnaires d'accès (K) ne contrôlent
+  plus l'existence locale d'un projet ou d'un objet cité. Le point l'a déjà fait, avec le même code.
+- Les contrôles restent entiers à l'origine et au point. C'est la règle déjà employée ailleurs (« le point fait foi »,
+  MC34-M-3).
+- L'opération qui **donne** l'accès à un projet absent s'applique donc. Le poste découvre ensuite sa nouvelle portée et
+  la prend par le §B.
+- Test : opération de droits sur un projet absent ; `access.assign` qui donne l'accès, puis arrivée du projet.
+
+**A.4 Réunions en mode copie reçue** :
+- [V] Les méthodes des réunions lisent le projet et sa méthode (`meetings/service.ts:395-411`), et en écrivent des
+  objets : `acceptProposal` crée une décision et un lien `decided_in` (`:817-824`).
+- Elles ne sont **jamais** rejouées chez un invité. Le **module des réunions** fournit au point un **port**
+  « document d'invité » (contrat COORD), que le point appelle après chaque opération qui touche la réunion.
+- Chez un lecteur du projet (mode projet entier), elles sont rejouées comme toute méthode, après la **vérification
+  méthode par méthode** que chacune donne le même résultat au rejeu (24 méthodes, lot L4).
+
+**A.5 Opération sans événement** (MC63-K-15) [P] : portée « origine seule ». Le point l'applique et la garde ; il ne la
+remet à aucun autre poste. C'est la portée par défaut prudente, à tester.
+
+#### B. Changement de portée : nouvel état initial réduit (MC63-K-5, K-6)
+
+[P, R-42] — la proposition de la revue, retenue :
+- **tout** changement de la portée « projets entiers » (gain ou perte) passe par un **nouvel état initial réduit** ;
+- il n'y a **ni retrait en place, ni curseur par projet**.
+
+1. **Signal** : le point garde, pour chaque nœud, l'empreinte de la portée qu'il lui a servie. Le tirage rend
+   `scopeChanged` dès qu'elle diffère de la portée calculée pour le compte du jeton. C'est le point qui en décide.
+2. **Réalignement de portée** : le poste demande un état initial réduit au numéro n, cohérent puisque le point travaille
+   en exclusion. Il le prépare dans un **dossier temporaire**, par le chemin de `sync.join` et
+   `restoreWithoutStationData` (`sync/index.ts:335`), puis y reporte :
+   - ses **données propres** (tables et dossiers déclarés par les modules), pour les projets encore en portée ; pour les
+     projets sortis, voir Q-16 ;
+   - ses **opérations non envoyées** : celles en portée repartent normalement ; celles hors portée sont gardées au
+     journal avec un motif nouveau, « hors de votre portée (accès retiré) », et ne sont **jamais** envoyées ;
+   - son **journal**.
+
+   Le dossier est échangé à la réouverture (renommage), et **l'ancienne copie est supprimée entière**. Aucun historique
+   n'est retiré d'un espace ouvert : le contrat de `types.ts:248` est tenu.
+3. **Curseur** : un seul, global, repris à n. Les opérations à plusieurs portées entre l'ancien curseur et n sont
+   comprises dans l'état réduit. L'ordre « opération de droits, puis état du projet » est garanti, puisque n est
+   postérieur à l'opération qui a changé la portée.
+4. **Copies reçues** (invitations) : leur changement **ne demande pas** de réalignement. Une invitation donnée amène un
+   document d'état ; une invitation retirée amène un retrait de la copie, dans les tables de K propres au poste, comme
+   le retrait R-46 C.
+5. **Limites dites** :
+   - les écritures locales en portée disparaissent un temps de l'écran, entre l'échange et leur retour du point ;
+   - le réalignement retélécharge toute la portée (fréquence faible, coût réseau à dire) ;
+   - les sauvegardes et exports déjà faits par le poste gardent les données (Q-16) ;
+   - un poste hors ligne garde sa copie jusqu'à sa reconnexion (Q-5).
+
+#### C. Droits plus fins que le projet (MC63-K-2)
+
+[V] UC-36 accorde des lectures par type, par objet et sous condition. `readsWithin` (`access/service.ts:548-557`) fait
+figurer dans la liste un projet dont le compte ne lit qu'un type ou un objet. Trois options, **à trancher par le
+propriétaire (Q-10)** :
+
+| Option | Effet | Coût |
+|---|---|---|
+| (i) projet entier dès qu'une lecture le touche | rien ne régresse dans UC-36 ; le compte reçoit **tout** le projet, contre l'esprit de R-48 | faible |
+| (ii) objets lisibles seulement, en **copies reçues** (mode A.1) | le plus fidèle aux droits ; lecture seule de ces objets sur le poste | **élevé** (+3 à 5 moments C, §f) |
+| (iii) projet entier seulement avec `projects.get` ; rien sinon | simple ; **régression** : les lectures par type ou objet ne servent plus d'un poste à l'autre | faible |
+
+- **Règles sous condition** (« @moi ») dans un projet lu : les objets cachés par la règle restent copiés et sont
+  masqués à l'écran (résidu, **Q-11**).
+- **Règle (c) du masque des dépendances** (MC24-K-1) : l'extrémité d'un projet hors portée n'est pas sur le poste. Elle
+  ne peut être montrée qu'en copie reçue d'extrémité (§D) ; sinon, la règle (c) ne montre plus rien en équipe
+  (**Q-12**).
+
+#### D. Objets entre projets (MC63-K-3)
+
+[V] Le seul cas réel est le lien `depends_on`, avec une clé étrangère active vers l'objet de l'autre projet. Il n'existe
+aucune méthode de déplacement d'un objet entre projets : le « déplacement » de la version 1 est retiré. Il touche
+l'historique des dépendances entrantes (`history.ts:43-48`) et le graphe du portefeuille. Deux techniques, selon **Q-13**
+(ce qu'un lecteur de A voit d'un objet de B) :
+- **(T1) rien** : un lien vers un objet hors portée n'est pas remis. Le lecteur de A ne voit pas la dépendance, et
+  l'état initial réduit retire ces liens, ce qui garde la cohérence des clés étrangères. Pas de migration du noyau.
+- **(T2) une extrémité de remplacement** : copie reçue minimale de l'objet de B (identité, et selon Q-13 : existence
+  seule, ou titre et état). Elle suppose de retirer la clé étrangère `links.to_id → items`, ou de la faire pointer vers
+  une table d'extrémités : **migration du noyau (COORD)**, lot L5.
+
+Dans les deux cas, l'historique « dépendances entrantes » et le portefeuille n'affichent que ce que le poste détient ;
+la règle (c) suit Q-12.
+
+#### E. Invités (MC63-K-4, K-8)
+
+**E.1 Ce que reçoit un invité** : une **copie reçue** de la réunion (A.1). Aucune ligne `projects`, `items` du projet ou
+`proposals` n'est posée sur son poste : il n'y a donc pas de clé étrangère à satisfaire. Le document est construit **au
+point** par le port du module des réunions, filtré selon Q-14 :
+- objet, date, type, participants ;
+- ordre du jour : titre de chaque point, noté dans le point lui-même ; l'objet du projet relié (`item_id`) n'est jamais
+  remis ;
+- notes ;
+- pièces jointes ;
+- compte rendu **publié**. [V] Il contient déjà titres et faits des décisions et actions acceptées
+  (`minutes.ts:80-97`) : le remettre, c'est remettre ce contenu du projet. **Q-14 fusionne donc Q-3 et le compte
+  rendu** ;
+- propositions et objets produits (rendus aujourd'hui par `meetings.get`) : seulement selon Q-14 ;
+- nom du projet : selon **Q-15**.
+
+**E.2 Écrans** : `meetings.list`, `meetings.get` et `meetings.preparation` montrent, chez l'invité, la copie reçue en
+lecture seule. C'est un chemin de lecture du module, fourni par le responsable des réunions (M proposé) ; l'écran
+`MeetingView.tsx` revient à la COORD. Si Q-2 permet à l'invité de **contribuer**, ses écritures sont envoyées au point,
+qui les rejoue sous son compte avec sa permission d'invité. Elles reviennent par un nouveau document d'état : **en ligne
+seulement**, sans application locale (**Q-19**).
+
+**E.3 Pièces jointes et contenus** [P] :
+- la route des contenus (`authority.ts:655`) sert aujourd'hui les seuls lecteurs du projet. Elle sert aussi l'invité
+  d'une réunion qui désigne le contenu, par le port « invités d'un objet » (K) ;
+- il faut une **colonne ou une règle de projet** pour `meeting_attachments` (migration du module des réunions) ;
+- les réunions seraient le **premier** module à déclarer des `managedFiles`, ce qui dépend du **reste ouvert de C5**
+  (registre `UC42.fichiers-c5` : présence au point avant l'envoi et le rejeu, K ; variantes `fileRef` des méthodes des
+  modules, non attribuées).
+
+**E.4 Qui invite** (MC63-K-8) — **à trancher par le propriétaire (Q-18)**. [V] Ajouter un participant est une capacité
+d'écriture de la réunion (`catalog.ts:235`). Une permission de rôle de portée `object` existe déjà ; une affectation
+n'a que la portée espace ou projet. Trois techniques :
+
+| Technique | Fonctionnement | Effet |
+|---|---|---|
+| (I1) participant relié = invité | toute personne qui écrit la réunion donne l'accès | simple ; donner un accès devient une écriture ordinaire |
+| (I2) capacité « Inviter à une réunion » (nouvelle règle UC-36, accordée par défaut aux administrateurs du projet) | le participant relié porte une marque « invité », posée seulement avec cette capacité ; permission dérivée de lecture, de portée `object` | droit d'inviter distinct, décidé par UC-36, tracé dans l'historique de la réunion |
+| (I3) permission de rôle de portée `object` existante | un rôle par réunion invitée, affecté au compte | aucune notion nouvelle ; lourd à l'écran (un rôle par réunion), et l'invitation n'apparaît pas dans la réunion |
+
+Préférence technique de K : **(I2)** (R-42). La décision métier (qui invite, et si participer donne l'accès) reste au
+propriétaire.
+
+#### F. Point hébergé sur un poste membre (MC63-K-7)
+
+[V] « Point de synchronisation lancé sur ce poste » (`hosting/service.ts:2-3`, O). Ce poste détient **tout** l'espace
+dans le dossier du point. L'application ne l'ouvre pas comme espace, mais les fichiers sont sur le disque de son
+utilisateur. Pour lui, R-48 (b) ne tient pas.
+- [P] Le dire à l'écran d'hébergement (O).
+- **Q-17** : qui peut héberger le point — un compte qui lit tout l'espace, ou une machine ou un compte du système
+  dédiés ?
+
+#### G. Résilience (MC63-K-10)
+
+Après R-48, **le point est la seule copie complète** de l'espace, souvent sur un poste (§F). Un projet qu'aucun poste ne
+lit n'existe qu'au point. Sa sauvegarde (UC-03, O) devient essentielle. C'est une limite de **durabilité**, distincte de
+R-46 F (confidentialité), que la version 1 citait à tort.
+- [P] Sauvegarde du point planifiée et dite à l'écran d'hébergement (O).
+- **Q-20** : le propriétaire en est informé et l'accepte.
+
+#### H. Espaces d'équipe existants (MC63-K-11)
+
+Choix réversible de la coordination, repris (R-42) : aucun espace réel n'est en équipe (R-46 E). Le protocole 2
+**refuse** les espaces d'équipe antérieurs et fait **rejoindre** de nouveau (`sync.join`). Il n'y a pas de mise à
+niveau sur place.
+- Les réunions créées localement et jamais envoyées (journal : « module sans synchronisation déclarée »), et leurs
+  risques de collision de références, sont ainsi hors sujet.
+- Le message dit que l'ancien espace peut être gardé, ouvert en mode individuel.
+
+#### I. Identifiants opaques (MC63-K-13)
+
+`CONTRACTS.md:440-441` promet des identifiants du partage rendus opaques en cas de réplication partielle.
+- [P] Avec R-48, les lignes de partage (`recording_shares`…) sont de portée **projet** : elles vont aux seuls lecteurs,
+  à qui R-46 D donne déjà titre et date. **La mesure devient sans objet pour le partage**. C'est à écrire au contrat
+  (COORD).
+- Le résidu reste dans les lignes de portée **espace** qui citent un projet : affectations et permissions de portée
+  projet, type ou objet, avec leur identifiant UUID v7 daté (MC34-M-1). **Q-6** demeure, précisée.
+
+#### (e) Lots (refaits)
+
+| Lot | Contenu | Fichiers (responsable au registre) | Migrations | Tests | Risques |
+|---|---|---|---|---|---|
+| L0 Contrat | Portée par table (dont lien à deux extrémités) ; port « document d'invité » ; port « invités d'un objet » ; règle du rejeu reçu toléré ; protocole 2 ; motif « hors portée » ; §9 réécrit (écart §9.1 (1), §I) | `src/backend/modules/types.ts`, `docs/CONTRACTS.md` (COORD) ; `src/core/contracts/api/sync.ts`, `src/core/sync/protocol.ts`, `journal.ts` (K) | — | contrat : chaque table répliquée a une portée ; refus d'une table sans portée | contrat partagé : un seul responsable à la fois |
+| L1 Point | Portée par opération (événements et lignes désignées) ; tirage par compte ; signal `scopeChanged` ; état initial réduit, clés étrangères cohérentes ; documents d'état ; route des contenus étendue | `src/backend/sync-server/**`, `src/backend/modules/sync/**` (K) | `sync.0007` (portées par opération ; portée servie par nœud) | rien hors portée au tirage ni à l'état initial ; lien entre deux projets ; opération sans événement ; signal après `access.assign` | coût du calcul par opération ; cohérence des clés étrangères de l'état réduit |
+| L2 Poste | Réalignement de portée (dossier temporaire, report des données propres et des opérations, échange) ; copies reçues (tables, retrait) ; journal « hors portée » ; concordance par portée ; refus des espaces du protocole 1 | `src/backend/modules/sync/**`, `src/renderer/features/sync/**` (K) | `sync.0008` (copies reçues) | perte puis gain d'accès ; opérations gardées ; ancienne copie supprimée ; invitation retirée | réalignement interrompu (reprise à la réouverture) ; disparition momentanée des écritures locales |
+| L3 Droits | Rejeu reçu toléré ; capacité d'invitation (selon Q-18) ; décision de la route des contenus ; option de Q-10 | `src/core/access/**`, `src/backend/modules/access/**`, `src/renderer/features/access/**` (K) | — (permissions dans `access_roles`) | table de décision de l'invité ; rejeu de droits sur projet absent ; option de Q-10 | élargissement involontaire d'une permission `object` |
+| L4 Réunions | Réplication déclarée (mode projet entier) ; vérification du rejeu méthode par méthode (24) ; port « document d'invité » ; participant relié à un compte ; lecture de la copie reçue ; pièces jointes par C5 | `src/backend/modules/meetings/**`, `src/core/meetings/**` (module du chantier C, clos : **M proposé**, C-1) ; `src/renderer/features/meetings/MeetingView.tsx` (**COORD**) | `meetings.0002` (`account_id`, marque d'invitation, colonne projet des pièces jointes) | réunion vue par lecteur et invité, jamais par un tiers ; `acceptProposal` vu de l'invité (document seul) ; compte rendu selon Q-14 ; pièce jointe servie à l'invité | **dépend du reste de C5** ; premier module à déclarer des `managedFiles` ; immuabilité du compte rendu au rejeu |
+| L5 Noyau | Extrémités entre projets selon Q-13 (T1 ou T2) ; dépendances entrantes ; portefeuille ; portée des compteurs | `src/backend/modules/core/**`, `src/core/domain/**` (COORD ; fichiers transférés à R : CH-40) | `core.00xx` si T2 (clé étrangère de `links.to_id`) | état réduit sans lien orphelin ; extrémité de remplacement | migration du noyau sur un contrat très employé |
+| L6 Hébergement et audit | Avertissement de l'hébergement (§F) ; sauvegarde du point (§G) ; contrôle d'intégrité du journal après réalignement | O (`src/backend/modules/hosting/**`) ; `src/backend/modules/backup/audit.ts` (A) | — | message d'hébergement ; intégrité après réalignement | — |
+| L7 Preuve | e2e : deux postes, deux comptes, un invité ; vérification à deux instances ; documentation | K ; Q (`UC42.verif-deux-instances`) | — | parcours complets | — |
+| Préalable C5 | Reste ouvert de `UC42.fichiers-c5` | K, et part non attribuée (C-2) | — | présence au point avant l'envoi et le rejeu | bloque la partie « pièces jointes » de L4 |
+
+#### (f) Chiffrage (refait, MC63-K-9 ; ordre de grandeur [H])
+
+- Références mesurées dans cette fiche : le partage R-46 / K-14 a pris une dizaine de moments C (MC28 à MC37) ; le
+  magasin C5 seul, une douzaine (MC47 à MC58).
+- Estimation par lot, revues comprises :
+
+| Lot | Moments C |
+|---|---|
+| L0 | 2–3 |
+| L1 | 5–8 |
+| L2 | 5–8 |
+| L3 | 2–4 |
+| L4 | 6–10 |
+| L5 (T1 : 1–2 ; T2 : 3–4) | 1–4 |
+| L6 | 1–2 |
+| L7 | 2–3 |
+| Préalable C5 | 2–4 |
+| **Total** | **≈ 26 à 46** |
+| Supplément si Q-10 retient (ii) | +3 à 5 |
+
+- **Fourchette d'incertitude large** : la borne haute tient compte des relances de revue observées (C5 : douze moments
+  pour un seul fichier). La médiane plausible est d'environ **35 moments C**, soit **trois à quatre fois** le partage
+  R-46.
+- Chemin critique : L0 → L1 → L2 → L7, avec L4 après le préalable C5. L3, L5 et L6 peuvent avancer en parallèle une
+  fois L0 figé.
+- Ce chiffrage dépend des réponses Q-10, Q-13, Q-14 et Q-18.
+
+#### (g) Questions au propriétaire (non tranchées)
+
+**Gardées de la version 1** :
+- **Q-1** Les invités reçoivent-ils aussi les **enregistrements et transcriptions** ? Aujourd'hui : non, lecteurs du
+  projet seulement (R-46).
+- **Q-2** Un invité **lit-il seulement**, ou peut-il **contribuer** (notes, ordre du jour, participants, compte rendu) ?
+- **Q-3** Fusionnée dans Q-14 (MC63-K-4).
+- **Q-4** **Plusieurs comptes sur un même poste** : la portée est-elle celle du **titulaire du jeton** ([P] : oui, seul
+  compte authentifié), ou l'union des comptes employés sur le poste ?
+- **Q-5** **Perte d'accès** : acceptez-vous qu'un poste **hors ligne** garde ses copies jusqu'à sa reconnexion ?
+- **Q-6** **Métadonnées visibles de toute l'équipe** : noms des comptes et des rôles ; identifiants des projets cités
+  par une affectation ou une permission (dont la date de création se lit dans l'identifiant). Acceptez-vous ce résidu,
+  ou faut-il des identifiants opaques (non chiffré) ?
+- **Q-7** Le **brouillon de compte rendu** est-il personnel (reste sur le poste) ou partagé entre lecteurs et invités ?
+- **Q-8** Une **personne extérieure** à l'équipe reste un nom libre, sans accès : confirmez-vous ?
+- **Q-9** **Priorité** : construire R-48 avant la finalisation et la refonte d'ergonomie (R-50), ou après ?
+
+**Nouvelles** (MC63-K-2 à K-10) :
+- **Q-10** (K-2) Un compte qui ne lit qu'**un type ou quelques objets** d'un projet reçoit-il le projet **entier**
+  (i), ces **objets seulement**, en lecture seule (ii, plus coûteux), ou **rien** (iii, régression des droits par type
+  ou objet en équipe) ?
+- **Q-11** (K-2) Dans un projet lu, les objets **cachés par une règle** (« @moi ») restent-ils copiés sur le poste,
+  masqués à l'écran seulement ?
+- **Q-12** (K-2) **Dépendances** d'un projet non lu (« Lire les dépendances ») : que montrer — rien, ou l'extrémité
+  seule (voir Q-13) ?
+- **Q-13** (K-3) Que voit un lecteur de A d'un **objet de B dont A dépend** : rien ; son existence seule ; ou son titre
+  et son état ?
+- **Q-14** (K-4) **Ce que voit un invité** (hypothèse de la coordination, « à confirmer ») : objet, date, participants,
+  ordre du jour (titres), notes, pièces jointes, **compte rendu publié** (qui contient les décisions et actions
+  acceptées du projet) ; voit-il aussi les **propositions** et les **objets produits** par la réunion ?
+- **Q-15** (K-4) L'invité voit-il le **nom du projet** ?
+- **Q-16** (K-5) Les **sauvegardes et exports** déjà faits sur un poste ne peuvent pas être retirés : l'acceptez-vous ?
+  Les **données propres** du poste (enregistrements personnels) liées à un projet dont l'accès est perdu sont-elles
+  gardées ou retirées ?
+- **Q-17** (K-7) Qui peut **héberger le point**, qui détient tout l'espace : un compte qui lit tout l'espace, ou une
+  machine ou un compte du système dédiés ?
+- **Q-18** (K-8) **Qui peut inviter** à une réunion ? Ajouter un membre comme participant lui donne-t-il l'accès
+  automatiquement ?
+- **Q-19** (E.2) Si l'invité peut contribuer (Q-2), acceptez-vous que ses contributions demandent d'être **en ligne** ?
+- **Q-20** (K-10) Le point devient la **seule copie complète** : sa sauvegarde devient essentielle. Est-ce accepté ?
+
+**À la coordination** :
+- **C-1** reprise du module des réunions (M proposé ; la coordination en alternative) ;
+- **C-2** attribution de la part non attribuée du reste de C5 ;
+- **C-3** numérotation ADR-K11 ;
+- **C-4** corrections de `CONTRACTS.md` §9.1 (1) et l. 440-441 ;
+- **C-5** choix de MC63-K-11, repris au §H.
+
+#### Choix réversibles notés (R-42)
+
+**Gardés de la version 1** :
+1. filtre au point, pour le compte du jeton ;
+2. portée de chaque opération calculée au rejeu ;
+3. état initial réduit ;
+4. protocole 2 ;
+5. nom ADR-K11.
+
+**Nouveaux** :
+6. deux modes de remise (projet entier par rejeu, copie reçue par document d'état) ;
+7. rejeu reçu toléré pour les droits ;
+8. tout changement de portée des projets passe par un nouvel état initial réduit (curseur global unique) ;
+9. portée par défaut « origine seule » ;
+10. préférence (I2) pour l'invitation ;
+11. refus des espaces d'équipe antérieurs.
+
+**Retirés** de la version 1 :
+- le retrait synthétique ;
+- le retrait en place avec suppression d'`events` ;
+- l'état partiel d'un projet avec curseur par projet ;
+- « invité = participant » tranché.
+
+**Vérifié pour cette étude** : lecture du code et des documents cités, à `bd4ce87`. Aucun essai exécuté (documentation
+seule, aucun code).
+
+**Fichiers** : cette fiche seulement (entrée ajoutée au journal, et renvoi dans « ADR proposées »).
+
+**Contrôle des chevauchements** (MC63-K-14) : `node scripts/controle/check-overlaps.mjs --chantier K` (01:06:04Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
