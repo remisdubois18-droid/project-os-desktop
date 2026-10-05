@@ -398,6 +398,57 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 02:32Z (`date -u`) sur `58c52f0` + O (`3815b75`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (252 fichiers réussis, 1 ignoré ; 2 681 réussis, 34 ignorés ; e2e 97 réussis) ;
   `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 03:14Z : **LIV-20261004-0320-O reçu** (MC46 : intégré dans `d52c9fd`, levée ; aucune relance ; MC46-O-1 : information). Fusion de `d52c9fd`.
+  Vérifié à 03:25Z (`date -u`) sur `d52c9fd` + O (`064a4ce`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 682 réussis, 34 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 13:35Z : **LIV-20261004-1335-O reçu** (recette Windows du propriétaire sur `54f961c`). Fusion de `83e6c36`.
+  Traités, d'après le constat (rien exécuté sous Windows ici) :
+  - **RW-O-1** (`point-package.test.ts`, arrêt par SIGTERM) : l'attente dépend de `process.platform`. POSIX : code 0,
+    verrou retiré. Windows : pas de signaux POSIX, `kill` = fin du processus (`TerminateProcess`) sans code ni crochet
+    de sortie ; attendu code `null`, signal `SIGTERM`. Sur les deux systèmes, ce que le système garantit est vérifié :
+    processus terminé, verrou **non tenu** (`heldPointLock` nul : processus disparu), **redémarrage à la même adresse**
+    (port retenu, `/v1/health` répond), puis arrêt sans signal par demande `point-admin.stop` portant le nonce (code 0,
+    verrou et demande retirés ; même chemin que l'application pour un point qu'elle n'a pas lancé). **Arrêt par
+    l'application, sous Windows comme ailleurs** : ligne `STOP` sur l'entrée standard (`process.ts`), jamais de signal ;
+    arrêt forcé de son propre processus seulement après le délai (sous Windows : fin du processus, verrou laissé non
+    tenu). Documentation : §4.2 et §9 de `POINT_SYNCHRONISATION.md`.
+  - **RW-O-2** (battement) : essai indépendant, avec son propre dossier et sa propre archive d'état initial
+    (`initialArchive`) ; passé seul (`-t battement`) : 1 réussi.
+  - **RW-O-3** (cible `<c>/lien-depot/../neuf-lien`) : choix R-42 de la coordination appliqué (choix réversible, à
+    revoir) : `build-point.mjs` refuse sur tous les systèmes une cible hors de `dist/` dont le chemin écrit contient un
+    segment `.` ou `..` (séparateurs `/` et `\`), code 64, « chemin sans segment « . » ni « .. » ». Test commun : quatre
+    cibles (`/../` après un lien, `\..\` après un lien, `/./`, `x/../`), même message, rien écrit à la cible, dans le
+    dépôt factice ni à côté ; inventaire du dépôt réel inchangé. Mutation (garde retirée) → **détectée**, 1 failed.
+  Commande et journal : `npx vitest run --no-cache --reporter=verbose tests/integration/point-package.test.ts` (13:33:07Z,
+  environnement redirigé) → 6 réussis (« lancé seul … 5178ms », « battement … 22219ms », « build-point.mjs … 6658ms »).
+  **Reste à vérifier sous Windows** : point 11 de « À regarder en recette Windows ».
+  Vérifié à 13:45Z (`date -u`) sur `83e6c36` + O (`c3bfa50`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 733 réussis, 35 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 14:25Z : **LIV-20261004-1425-O reçu** (MC55 : intégré dans `8008ee9`, levée). Fusion de `8008ee9`. Traités
+  (commit `41005a4`, 14:25:30Z ; cette entrée suit dans un second commit, oubliée du premier par une erreur de script) :
+  MC55-O-1 — l'entrée du 13:33Z surestimait l'essai : sous Linux, après SIGTERM, le verrou est retiré par l'arrêt
+  propre, le cas « verrou laissé, non tenu » n'était pas parcouru. Ajouté dans « lancé seul », sous POSIX : arrêt brutal
+  `SIGKILL` du point redémarré → code `null`, signal `SIGKILL`, fichier du verrou présent, `heldPointLock` nul,
+  redémarrage au même port (`/v1/health`). Mutation M5 (`alive()` toujours vrai) → **détectée** (l. 131, « expected
+  { pid: … } to be null »). MC55-O-6 — assertion toujours vraie retirée ; sous `win32`, le fichier du verrou laissé est
+  désormais exigé (à vérifier sous Windows). MC55-O-3 — §4.2 : arrêt du service Windows par Ctrl+C (SIGINT émulé par
+  Node, écouté par le point ; non vérifié), code d'un arrêt forcé nuancé. MC55-O-4 — point 11 de « À regarder en
+  recette Windows » complété (suite de l'essai `build-point` jamais exécutée sous Windows ; 5 réussis et 1 ignoré
+  sans `openssl`). MC55-O-5 — §9 : arrêt et redémarrage depuis l'écran constatés par la recette Windows, arrêt propre
+  non distingué. MC55-O-2 : information. Commande et journal : `npx vitest run --no-cache --reporter=verbose
+  tests/integration/point-package.test.ts` (14:24:04Z, environnement redirigé) → 6 réussis (« lancé seul … 5291ms »).
+  Vérifié à 14:35Z (`date -u`) sur `8008ee9` + O (`0587ac1`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (253 fichiers réussis, 1 ignoré ; 2 738 réussis, 36 ignorés ; e2e 97 réussis) ;
+  `check-overlaps --chantier O` : 0 bloquant (4 à examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-04 15:29Z : **LIV-20261004-1530-O reçu** (MC56 : intégré dans `c1390ca`, levée). Fusion de `c1390ca`. Informations
+  traitées : MC56-O-1 (commentaire de `point-package.test.ts` accordé à l'assertion : sous `win32`, le fichier du
+  verrou laissé est exigé) ; MC56-O-2 (§4.2 : code de sortie d'un arrêt forcé « fixé par l'outil qui arrête, non
+  vérifié : vraisemblablement −1 pour WinSW, 1 pour une fin de tâche »). Commentaire et documentation seulement.
+  Vérifié à 15:39Z (`date -u`) sur `c1390ca` + O (`1f46436`), clone sous `/tmp`, environnement redirigé : `npm run
+  verify` **vert** (2 742 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
+  examiner, les mêmes), « aucun chevauchement trouvé ».
 
 ## Compte rendu (mission de la vague 7)
 
@@ -482,3 +533,11 @@ intégré (`c893e7b`).
    `%TEMP%\neuf` : 0, message « Point construit : » avec le chemin long (sans `~1`) ; le test `point-package.test.ts`
    passe avec un `%TEMP%` en nom court ; `node scripts/build.mjs` depuis la racine, puis depuis une invite dont le chemin
    courant a une autre casse (`cd c:\…`) : construit (MC19-O-5).
+11. recette du 2026-10-04 (RW-O-1 à RW-O-3, corrigés sous Linux le 2026-10-04, **à vérifier sous Windows**) :
+   `npx vitest run tests/integration/point-package.test.ts --maxWorkers=1` ; attendu : 6 réussis (ou 5 réussis et 1
+   ignoré sans `openssl` ; l'essai du script de certificat exige aussi `sh`). Arrêt forcé (`kill`) : code `null`,
+   signal `SIGTERM`, fichier du verrou laissé mais non tenu, redémarrage à la même adresse puis arrêt par demande
+   portant le nonce (code 0, verrou retiré) ; la **suite** de l'essai `build-point.mjs` (après les cibles avec `..` :
+   fermeture par `TMPDIR`/`TMP`/`TEMP`, `dist` lien, lancement depuis un autre dossier, construction échouée) n'a
+   **jamais été exécutée sous Windows** (MC55-O-4) ; service WinSW : arrêt par Ctrl+C (SIGINT émulé) ; essai du battement seul (`-t battement`) : réussi ; cibles avec `..` ou `.`
+   (`…\lien-depot\..\neuf-lien`, `…/lien-depot/../neuf-lien`) : sortie 64 « sans segment « . » ni « .. » », rien écrit.

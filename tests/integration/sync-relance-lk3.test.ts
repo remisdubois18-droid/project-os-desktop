@@ -4,7 +4,7 @@
  * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
  * tests manquants (LK3-5 : L8, L11, L20, K9).
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -33,12 +33,35 @@ beforeAll(async () => {
   assistant = await startSimulatedAssistantServer({ key: KEY });
 });
 afterAll(() => assistant.close());
+/**
+ * Recette Windows RW-K-2 : un fichier resté ouvert sous le dossier d'essai empêche son retrait sous Windows (`EPERM`).
+ * Sous Linux, les descripteurs du processus encore ouverts sous ce dossier après le nettoyage sont relevés
+ * (`/proc/self/fd`) : il ne doit en rester aucun.
+ */
+function openUnder(dir: string): string[] {
+  if (process.platform !== 'linux' || !existsSync('/proc/self/fd')) return [];
+  return readdirSync('/proc/self/fd')
+    .map((fd) => {
+      try {
+        return readlinkSync(`/proc/self/fd/${fd}`);
+      } catch {
+        return '';
+      }
+    })
+    .filter((target) => target.startsWith(`${dir}/`));
+}
+
 afterEach(async () => {
   for (const s of servers.splice(0)) {
     s.closeAllConnections?.();
     await new Promise<void>((r) => s.close(() => r()));
   }
+  // Essai sans dossier propre (aucun `setup`) : le dossier du précédent est déjà retiré, rien à relever.
+  const resolved = existsSync(env.root) ? realpathSync(env.root) : null;
   env.cleanup();
+  // Dossier résolu (revue MC56-K-3) : les cibles de `/proc/self/fd` sont des chemins réels, même si `TMPDIR` passe par
+  // un lien.
+  if (resolved) expect(openUnder(resolved), 'fichiers restés ouverts sous le dossier d’essai (retrait refusé sous Windows)').toEqual([]);
 });
 
 /**
@@ -692,7 +715,14 @@ describe('contrat seul de la vague 7 (C4, C6 (d), C7 (d))', () => {
     await expect(s.a.call('sync.configure', { url: s.url, profile: 'poste', certificateSha256: 'a'.repeat(64) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/l’épinglage ne vaut que pour une adresse https/) });
     const health = (await (await fetch(`${s.url}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } })).json()) as { pointId: string };
     expect(health.pointId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(new PointAuthority(s.p, join(root, 'point')).pointId).toBe(health.pointId);
+    // Autorité ouverte hors serveur : fermée ici (RW-K-2 : son magasin des contenus, une base SQLite, restait ouvert et
+    // empêchait le retrait du dossier d'essai sous Windows).
+    const again = new PointAuthority(s.p, join(root, 'point'));
+    try {
+      expect(again.pointId).toBe(health.pointId);
+    } finally {
+      again.close();
+    }
   });
 });
 
