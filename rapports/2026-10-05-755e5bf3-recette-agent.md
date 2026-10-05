@@ -21,7 +21,7 @@ Preuves : [rw-unitaires.txt](2026-10-05-755e5bf3-journaux/rw-unitaires.txt), [rw
 
 ## En-tête et portée
 
-Début : 2026-10-05 vers 01:33 Europe/Paris (+02:00). Fin des contrôles/rapport : 05/10/2026 08:21:46 Europe/Paris. Révision exacte **755e5bf3e2058c116f634cc6a5e236ed10998d15**, branche source `claude/cool-curie-c6snmd`, version affichée native **0.8.0**, ancien témoin **95d065a3 (0.7.0)**. N07=**17**. Publication uniquement sur `claude/recette-windows`, aucune demande de fusion.
+Début : 2026-10-05 vers 01:33 Europe/Paris (+02:00). Fin des contrôles/rapport : 05/10/2026 08:25:10 Europe/Paris. Révision exacte **755e5bf3e2058c116f634cc6a5e236ed10998d15**, branche source `claude/cool-curie-c6snmd`, version affichée native **0.8.0**, ancien témoin **95d065a3 (0.7.0)**. N07=**17**. Publication uniquement sur `claude/recette-windows`, aucune demande de fusion.
 
 Windows 10 Famille 22H2, build19045,64bits,fr-FR ; Ryzen 7 5800X, 8 cœurs / 16 threads ; 31.93 Gio RAM visible ; 454.0 Gio libres C: au départ. Node 24.21.0, npm 11.19.0, Git 2.55.0, PowerShell 7.6.5 (pilotes également exécutés sous Windows PowerShell 5.1). Word/Excel/PowerPoint 16.0.17932.21000 ; Edge 154.0.4258.53. LibreOffice absent ; Visio/Draw/MSProject non disponibles pour les parcours prévus. Documents local, pas OneDrive, aucun lecteur réseau constaté.
 
@@ -602,11 +602,11 @@ Les dates du dossier racine du profil habituel sont restées identiques aux cont
 
 ## Recette de nuit
 
-La section attend le contrôle formel de confidentialité après cette première publication. Le rapport brut reste inchangé ; aucune tâche de nuit n’a été installée à ce stade.
+Contrôle formel réalisé **après la première publication** à 2026-10-05T08:23:26.1206476+02:00. Le rapport brut de phase1 contient le nom du compte Windows. Résultat imposé par la mission : **BLOQUÉ — « nom du compte dans le rapport de nuit »**. Le fait que la copie publiée manuellement soit anonymisée ne corrige pas le script automatique qui publie le brut.
 
 | Point §0.3 | Verdict | Observé |
 | --- | --- | --- |
-| 1 confidentialité | NON FAIT | À exécuter après publication, sans transformer le brut. |
+| 1 confidentialité | BLOQUÉ | nom du compte dans le rapport de nuit ; match réel dans verification-windows.txt brut. |
 | 2 clone dédié | NON FAIT | Dépend du passage du contrôle1 ; ProjectOS-nuit non créé. |
 | 3 droits | NON FAIT | Pas de contrôle depuis un clone nuit ; dry-run publication manuelle réussi sur branche rapports. |
 | 4 tâche02:00 | NON FAIT | Installer-nuit non lancé, aucune tâche créée/modifiée par cette recette. |
@@ -681,5 +681,6 @@ Si la coordination corrige la fuite puis installe ultérieurement la tâche : se
 - [sources-exit.json](2026-10-05-755e5bf3-journaux/sources-exit.json)
 - [statique-exit.json](2026-10-05-755e5bf3-journaux/statique-exit.json)
 - [cloture.json](2026-10-05-755e5bf3-journaux/cloture.json)
+- [controle-confidentialite-nuit.json](2026-10-05-755e5bf3-journaux/controle-confidentialite-nuit.json)
 
 Copie anonymisée du rapport option B : [2026-10-05-755e5bf3-option-b.txt](2026-10-05-755e5bf3-option-b.txt). Originaux privés conservés dans journaux ; dossiers de recette laissés en place. Les captures dont le toast montre un chemin nominatif (M3/J2…) et la capture B3 avec auteur Office ne sont pas publiées. Pas de correctif .patch puisqu’aucun code produit changé. Les tableaux donnent des constats et des vérifications restantes, aucune validation à la place du propriétaire.
