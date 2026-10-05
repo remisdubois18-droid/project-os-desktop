@@ -130,7 +130,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       const p = f.preview;
       const pack = { key: p.pack.key, version: p.pack.version, name: p.pack.name, counts: p.pack.counts };
       if (p.state === 'conflict') {
-        const message = `La version ${p.pack.version} du pack « ${p.pack.key} » existe déjà dans la bibliothèque avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
+        const message = `La version ${p.pack.version} du pack « ${p.pack.key} » existe déjà dans la bibliothèque des packs avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
         findings.push({ severity: 'blocking', code: 'element_pack_conflict', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, pack, action: 'refused', message };
       }
@@ -241,14 +241,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       return { ...base, template, action: 'refused', message };
     }
     if (f.existingTemplateId) {
-      return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque de l’espace à l’identique : aucun doublon.` };
+      return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque générique de l’espace à l’identique : aucun doublon.` };
     }
     const stripped = f.inspection.identifying.length > 0 ? ` ; métadonnées identifiantes retirées de la copie (${f.inspection.identifying.join(', ')})` : '';
     return {
       ...base,
       template,
       action: 'add',
-      message: `Modèle « ${c.name} » ajouté à la bibliothèque de l’espace (générique, sans association, ${f.inspection.slots} emplacement(s))${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
+      message: `Modèle « ${c.name} » ajouté à la bibliothèque générique de l’espace (sans association, ${f.inspection.slots} emplacement(s))${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
     };
   });
   return { mode, contributions, findings };

@@ -63,6 +63,8 @@ describe('pack d’éléments apporté par une extension (mission 4)', () => {
     const path = withPack('conflit.posext');
     const i = await app.call('extensions.inspect', { path });
     expect(i.findings.find((f) => f.code === 'element_pack_conflict')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('ne la remplace pas et ne l’importe pas sous une autre clé') });
+    // Glossaire (MC76-UB-2) : « bibliothèque des packs », jamais « bibliothèque » seul.
+    expect(i.findings.find((f) => f.code === 'element_pack_conflict')!.message).toContain('existe déjà dans la bibliothèque des packs avec un autre contenu');
     await expect(app.call('extensions.install', { path, checksum: i.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('packs.list')).map((p) => [p.key, p.name])).toEqual([['suivi_actions', 'Autre contenu']]);
     const broken = buildExtension(file('illisible.posext'), { elementPacks: [{ name: 'Illisible', text: '{"format":"project-os/element-pack","formatVersion":1}' }] });
