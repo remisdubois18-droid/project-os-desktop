@@ -3,7 +3,7 @@
  * (chemin trop long, parent qui est un fichier, base impossible à ouvrir) est refusé avec une explication, jamais par
  * « Erreur interne inattendue », et rien n'est laissé derrière. Un défaut du logiciel reste une erreur interne.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
@@ -70,7 +70,8 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect((short as PosError).message).toBe(
       'L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
     );
-    const longDir = `C:\\${'Dossier très long\\'.repeat(20)}Espace`;
+    // Chemin long fait de noms courts (séparateur du système) : un seul nom au-delà de 255 relèverait de « chemin trop long ».
+    const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
     expect(longDir.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
     const long = explainWorkspaceFsFailure(cantOpen, longDir, 'ouvert') as PosError;
     expect(long.message).toContain('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.');
@@ -91,6 +92,47 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       message: expect.stringContaining('La base de données de l’espace n’a pas pu être ouverte à cet emplacement.'),
     });
     app2.dispose();
+  });
+
+  // Recette Windows du 2026-10-05 sur eef4ffcf (W2, ouverture à 238 caractères) : base ouverte et lue, mais journal SQLite
+  // (`workspace.sqlite-journal`) au-delà de la borne d'un chemin Windows à la première écriture. Simulé par un lien vers
+  // un emplacement absent : lecture possible, journal impossible à créer (`SQLITE_CANTOPEN`). Liens réservés aux
+  // administrateurs sous Windows : essai sous Linux et macOS ; Windows vérifié par la recette W2.
+  it.skipIf(process.platform === 'win32')('ouverture : base lue mais journal impossible à créer à la première écriture : refus expliqué, verrou libéré', async () => {
+    const app = env.makeApp();
+    const dir = await app.call('workspace.suggestDirectory', { name: 'Journal' });
+    await app.call('workspace.create', { directory: dir, name: 'Journal' });
+    app.dispose();
+    const journal = join(dir, `${DB_FILE}-journal`);
+    symlinkSync(join(dir, 'absent', 'journal'), journal);
+    const app2 = env.makeApp();
+    await expect(app2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace n’a pas pu être ouverte à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
+      details: expect.objectContaining({ directory: dir, code: 'SQLITE_CANTOPEN' }),
+    });
+    expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
+    rmSync(journal);
+    await expect(app2.call('workspace.open', { directory: dir })).resolves.toMatchObject({ name: 'Journal' });
+    app2.dispose();
+  });
+
+  it('nom de dossier du chemin au-delà de 255 : « chemin trop long » quel que soit le code du système (Windows : ENOENT)', () => {
+    const dir = join(env.root, 'x'.repeat(300), 'Espace');
+    const enoent = explainWorkspaceFsFailure(Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' }), dir, 'créé') as PosError;
+    expect(enoent.message).toBe(
+      'L’espace n’a pas pu être créé dans ce dossier. Chemin trop long pour le système. Choisissez un emplacement plus proche de la racine du disque ou un nom plus court.',
+    );
+    expect(enoent.details).toMatchObject({ code: 'ENAMETOOLONG', systemCode: 'ENOENT', length: dir.length });
+    const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+    expect((explainWorkspaceFsFailure(cantOpen, dir, 'ouvert') as PosError).details).toMatchObject({ code: 'ENAMETOOLONG', systemCode: 'SQLITE_CANTOPEN' });
+    const tooLong = explainWorkspaceFsFailure(Object.assign(new Error('ENAMETOOLONG'), { code: 'ENAMETOOLONG' }), dir, 'créé') as PosError;
+    expect(tooLong.details).not.toHaveProperty('systemCode');
+    // Sans nom de dossier trop long, le code du système est gardé.
+    const court = explainWorkspaceFsFailure(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }), join(env.root, 'Espace'), 'ouvert') as PosError;
+    expect(court.message).toContain('Dossier ou fichier introuvable');
+    expect(court.details).toMatchObject({ code: 'ENOENT' });
+    expect(court.details).not.toHaveProperty('systemCode');
   });
 
   it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas', () => {
