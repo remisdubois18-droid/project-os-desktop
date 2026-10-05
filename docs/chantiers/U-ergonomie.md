@@ -4,7 +4,9 @@
 - **UC** : transversal (ergonomie de tous les écrans ; aucune fonction métier nouvelle)
 - **Écrans prioritaires** (R-50 Q8) : réunions, portefeuille, documents (avec L), méthodes (Studio) ; décisions R-50,
   R-51 (et R-26, R-31, R-16 pour ce qui ne doit jamais être masqué)
-- **État** : actif, lancé le 2026-10-05 à 10:43Z (LIV-20261005-LANCE-U) ; moment A du 2026-10-05
+- **État** : actif, lancé le 2026-10-05 à 10:42:47Z (LIV-20261005-LANCE-U ; `session_01WbM7LBBHw2vnKr7Ap5gqPh`, base
+  `4b34514`) ; moment A du 2026-10-05 (revue `controle/revues/2026-10-05-moment-A-U.md` : levée sous réserves) ; moment
+  C MC69 (U1 à corriger avant intégration)
 - **Dépend de** (lecture seule) :
   - contrats d'interface de la coordination : `src/renderer/features/types.ts`, `src/renderer/features/registry.ts`,
     `src/renderer/App.tsx` ;
