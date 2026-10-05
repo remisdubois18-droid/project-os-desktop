@@ -9584,3 +9584,183 @@ Q-16 « retirées ») :
 **Fichiers** : cette fiche seulement (entrée ajoutée au journal ; renvoi mis à jour dans « ADR proposées »).
 
 **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --chantier K` (02:16:47Z, avant ce commit) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-05T03:10Z — LIV-20261005-0310-K reçu (lu à 03:10Z ; MC65 : ADR-K11 v3 recevable sous réserves, intégrée comme proposition dans `902f5ef` et présentée au propriétaire ; aucune relance : attente de ses réponses ; MC65-K-1 à K-6 à reprendre en tête des lots L0 à L2 après ses réponses ; C-3 accepté ; assemblage fusionné ; `check-overlaps --chantier K` 03:10:50Z : 0 bloquant)
+
+### 2026-10-05T06:57Z — LIV-20261005-0700-K reçu (lu à 06:57Z ; recette Windows du 2026-10-05 sur `755e5bf3` : RW-K-1, RW-K-2 confirmés sous Windows ; neuf assertions des essais C5 en échec, RW2-K-1 à K-4 ; assemblage fusionné)
+
+### 2026-10-05T07:13Z — Compte rendu LIV-20261005-0700-K : recette Windows RW2-K-1 à RW2-K-4 ; mutations 4/4
+
+**UC** : synchronisation C7 (e) et UC-42 (`UC42.fichiers-c5`). Assemblage `755e5bf3` fusionné (`8658813`). Code et
+essais : `8b257a4`.
+
+**Fait** (choix R-42 de la coordination suivis ; un choix tranché pour RW2-K-4) :
+- **RW2-K-1** (`tests/integration/sync-historique-poste.test.ts`) : les dossiers sont créés un à un ; chaque entrée
+  réellement créée est rattachée au nom demandé qui l'a créée (`createEntries`), et chaque nom qui n'a rien créé est
+  rattaché à l'entrée qu'il désigne (même inode). **Attente stricte et littérale inchangée** là où le dossier d'essai
+  distingue tous les noms (Linux). Sinon (`expectNarrowRemoval`) : une **sonde de casse** du dossier d'essai doit
+  confirmer qu'il est insensible à la casse (une fusion sous Linux fait échouer l'essai) ; chaque entrée réelle est
+  jugée par le nom qui l'a créée ; aucun double retrait ; dossiers gardés présents ; un nom fondu dans une entrée doit
+  appartenir à la même catégorie (retiré avec un retiré), sauf le point final que Windows retire à la création. Le
+  produit n'est pas modifié : `removeStationData` lit les noms réels (`readdirSync`) et compare par
+  `NFC → majuscules → minuscules`.
+- **RW2-K-2** (`sync-magasin-espace.test.ts`, `expectMode`) : hors Windows, mode POSIX exact (14 attentes, inchangées) ;
+  sous win32, l'attribut que Windows garde : lecture seule (`0o444`) si le mode attendu n'a pas d'écriture, sinon
+  `0o666`, comme RW-R-1.
+- **RW2-K-3** (`trySwap`, MC51-K-6, MC52-K-4 M5, MC54-L-1) : l'échange du dossier pendant la copie est tenté ; s'il
+  réussit (POSIX, ou Windows s'il le permet), **toutes les attentes d'origine** s'appliquent. Seul un refus du système
+  sous win32 (`EPERM`, `EBUSY`, `EACCES`) mène à l'autre branche, qui prouve : copie intacte (empreinte des 16 Mio
+  attendue, `has` vrai), rien écrit dehors. Toute autre erreur, ou un refus hors Windows, fait échouer l'essai. Aucune
+  garde nouvelle : là où le système refuse, l'échange n'a pas lieu ; là où il l'accepte, les gardes existantes sont
+  exercées par les attentes d'origine.
+- **RW2-K-4** (`src/backend/content-store/store.ts`, `requireComponentLengths`) : **choix : le magasin borne lui-même**
+  chaque composant du chemin de l'espace à **255 octets UTF-8** (même règle que les segments de `materialize`), au
+  début de `located`, `stage` et `cleanTemporaries`. Même réponse sur tous les systèmes : `VALIDATION` « … : nom ou
+  chemin trop long pour le système. » Raison : une réponse « absent » sous Windows et une erreur ailleurs pour le même
+  chemin serait un comportement de produit différent selon le poste ; l'essai MC53-K-4 reste inchangé et strict.
+  **Limite écrite** : sous Windows, un nom non ASCII de 128 à 255 caractères (plus de 255 octets UTF-8), admis par
+  NTFS, est refusé comme espace.
+
+**Essais qui tournent différemment sous win32** (aucun sauté, aucun affaibli sous POSIX) :
+| Essai | Linux / POSIX | win32 |
+|---|---|---|
+| MC50-C-1, C-2, MC49-C-5 (`sync-historique-poste`) | attente stricte littérale (tous les noms distincts) | attente sur les entrées réelles après sonde de casse : `ENREGISTRÉS` et `enregistrés.` fondus dans `Enregistrés` ; retirés `Enregistrés`, `Enregistrés` ; gardé `ｅｎｒｅｇｉｓｔｒéｓ` |
+| 14 attentes de mode (`sync-magasin-espace`, `expectMode`) | mode exact (`0o600`, `0o400`, …) | `0o444` si lecture seule attendue, sinon `0o666` |
+| MC51-K-6, MC52-K-4 (M5), MC54-L-1 (`trySwap`) | échange réalisé, attentes d'origine | si le système refuse l'échange : copie intacte, rien dehors ; sinon attentes d'origine |
+| MC53-K-4 | inchangé | inchangé (même `VALIDATION`, par la borne du magasin) |
+
+**Vérifié** (Linux seulement) :
+- `typecheck` conforme ; `sync-magasin-espace`, `sync-historique-poste` : **47 réussis, 1 sauté** (root, 07:01:38Z) ;
+  sous un compte sans privilège (uid 4321, `setpriv`) : **42 réussis, 6 sautés** (sauts existants « root » et
+  « win32 », 07:03:28Z) ; `contrat-c5`, `sync-contents`, `sync-point-magasin` : **26 réussis**.
+- Mutations (`mut-rw2.py`, worktree jetable de `8b257a4`, TMPDIR privé, 07:02:50Z → 07:03:18Z) : **4/4 détectées**.
+- **Non observable sous Linux** (dit, non compté) : le retrait de l'appel de `requireComponentLengths` (Linux refuse
+  déjà par `ENAMETOOLONG`, même message) ; l'élargissement de `trySwap` à tout système (l'échange n'échoue pas sous
+  Linux). La mutation 4 prouve seulement que la borne est branchée sur les trois entrées.
+- `check-overlaps --chantier K` (07:03:35Z) : **0 bloquant** ; « vérification incomplète » (branches sans base commune).
+- `npm run verify` (07:03:48Z → 07:13:47Z, sur `8b257a4`) : **vert** — vitest 253 fichiers réussis, 1 sauté ; 2750 essais réussis, 36 sautés ; e2e 97 réussis, 1 sauté.
+
+**Reste à vérifier sous Windows** (prochaine recette ; non affirmable d'ici) : les quatre lignes du tableau ; en
+particulier que NTFS refuse bien l'échange dans les trois essais (sinon les attentes d'origine s'appliquent et
+diront si une garde manque), et que la sonde de casse rend vrai.
+
+**Fichiers** : `src/backend/content-store/store.ts`, `tests/integration/sync-magasin-espace.test.ts`,
+`tests/integration/sync-historique-poste.test.ts`, cette fiche.
+
+Script des mutations RW2 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des suites RW2 (recette Windows du 2026-10-05 : sonde de casse, modes, borne des composants). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-rw2.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+MUTS = [
+  ('RW2-K-1 sonde : fusion supposée partout (attente stricte jamais appliquée)', T_HP,
+   "  const distinct = merged.length === 0 && [...creator].every(([entry, name]) => entry === name);", "  const distinct = false;", [T_HP]),
+  ('RW2-K-1 produit : comparaison sans repli de casse', STA,
+   "  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();", "  const narrow = (name: string) => name.normalize('NFC');", [T_HP]),
+  ('RW2-K-2 attente du mode : branche Windows appliquée hors Windows', T_MS,
+   "  if (process.platform === 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", "  if (process.platform !== 'win32') expect(mode, path).toBe(posixMode & 0o200 ? 0o666 : 0o444);", [T_MS]),
+  ('RW2-K-4 borne des composants portée à 20 octets (garde branchée sur les entrées)', STO,
+   "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 255))", "  if (parts.some((c) => Buffer.byteLength(c, 'utf8') > 20))", [T_MS]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
