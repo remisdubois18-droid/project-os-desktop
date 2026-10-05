@@ -34,6 +34,11 @@ if ($gitCommande) {
 $rapport = Join-Path $racine 'verification-windows.txt'
 $resultats = New-Object System.Collections.Generic.List[string]
 
+# Le rapport est publié (recette de nuit) : le dossier du profil n'y figure jamais en clair.
+function SansProfil([string]$chemin) {
+  [regex]::Replace($chemin, [regex]::Escape($env:USERPROFILE), '%USERPROFILE%', 'IgnoreCase')
+}
+
 function Ecrire([string]$texte) {
   Write-Host $texte
   Add-Content -Path $rapport -Value $texte -Encoding UTF8
@@ -50,8 +55,9 @@ function Etape([string]$nom, [scriptblock]$bloc) {
     $resultats.Add("OK     $nom ($duree s)")
     Ecrire "-> OK ($duree s)"
   } catch {
-    $resultats.Add("ÉCHEC  $nom : $($_.Exception.Message)")
-    Ecrire "-> ÉCHEC : $($_.Exception.Message)"
+    $message = SansProfil $_.Exception.Message
+    $resultats.Add("ÉCHEC  $nom : $message")
+    Ecrire "-> ÉCHEC : $message"
     Resume
     exit 1
   }
@@ -61,7 +67,7 @@ function Resume {
   Ecrire ''
   Ecrire '=== Résumé ==='
   foreach ($r in $resultats) { Ecrire $r }
-  Ecrire "Rapport : $rapport"
+  Ecrire "Rapport : $(SansProfil $rapport)"
 }
 
 Set-Content -Path $rapport -Value "Vérification Project OS sur Windows — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -Encoding UTF8
@@ -92,7 +98,7 @@ if (-not $SansInstallateur) {
     if ($p.ExitCode -ne 0) { throw "l'installateur a renvoyé $($p.ExitCode)" }
     $script:exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $script:exe) { throw 'application installée introuvable' }
-    Ecrire "Installée : $($script:exe.FullName)"
+    Ecrire "Installée : $(SansProfil $script:exe.FullName)"
     $global:LASTEXITCODE = 0
   }
   Etape 'Parcours de bout en bout (application installée)' {
