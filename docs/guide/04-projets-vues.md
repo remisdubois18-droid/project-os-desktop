@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a5b43a0`) |
+| Fonction | État (source : `STATUS.md`, commit `d29d65f`) |
 |---|---|
 | Actions en Liste, Kanban, Planning, Calendrier — UC-16 | Vérifié sous Linux (e2e `tranche1.spec.ts`, `kanban-scroll.spec.ts`) |
 | Transition bloquée expliquée | Vérifié sous Linux (e2e `tranche1.spec.ts`, `studio.spec.ts`) |
@@ -15,18 +15,25 @@ La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.
-L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **▾** placé à côté (« Créer un autre type d’élément »).
+L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre… ▾** placé à côté (Échap ferme le menu).
 
 ![Liste des actions](images/03-liste.webp)
 
 Cliquez sur un titre pour ouvrir la fiche, modifier, puis **Enregistrer**. Les champs calculés (par exemple une durée)
 s’affichent en lecture seule. Si un champ obligatoire d’une section repliée manque, la section s’ouvre.
 
+Dans la fiche, les boutons de **Statut** restent utilisables pendant une saisie non enregistrée : ils enregistrent
+d’abord vos modifications, vérifient à nouveau les conditions, puis changent le statut, sans fermer la fiche. Les
+raisons d’un statut refusé sont précédées de « Selon la version enregistrée : ». Un compte qui ne peut pas enregistrer
+change le statut de la version enregistrée, et la fiche le dit.
+
 ![Formulaire en sections](images/16-formulaire-sections.webp)
 
 ## Les vues
 
-La même action apparaît, **sous la même référence**, dans toutes les vues :
+La même action apparaît, **sous la même référence**, dans toutes les vues. Un élément ouvert dont l’échéance est
+passée porte la pastille **En retard** dans la liste, le Kanban et le planning, et le mot « En retard » dans le
+calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
 - **Kanban** : glissez une carte d’une colonne à l’autre pour changer son état ; un tableau large défile de lui-même
   près du bord ;
