@@ -700,3 +700,11 @@
   erreur ; `npm run verify` vert sur `f76fbd98` + travaux de Q, HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés
   (2 750 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` :
   0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule à 07:13Z : `f76fbd98`, déjà fusionnée.
+- 2026-10-05T08:22Z : **LIV-20261005-0830-Q reçu** (revue MC66-Q : levée sans réserve ; MC66-Q-1 facultative). Assemblage `6730ecd7` fusionné.
+- 2026-10-05T08:35Z : passage 36 (compte rendu écrit à cette heure) : **MC66-Q-1** (facultatif, fait) : `docs/qualite/passage-2026-09-30.md`
+  § 16 annoté : retour des `test.fail()` après la correction de QA-04 fait (`73095d4`) ; recherche d'`anomalie(` et de
+  `test.fail(` dans `tests/qualite/*.spec.ts` : aucune occurrence. Avant poussée (08:23Z à 08:35Z, documentation seule) :
+  `npm run typecheck` sans erreur ; `npm run verify` vert sur `6730ecd7` + travaux de Q, HOME, XDG_*, TMPDIR et
+  `npm_config_cache` redirigés (2 760 tests unitaires et d'intégration réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ;
+  `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41). Tête contrôlée seule ensuite : `ec39a26f` (seul
+  `docs/coordination/LIVRAISONS.md` en plus), fusionnée après ce commit, sans nouveau `verify`.
