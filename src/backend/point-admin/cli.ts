@@ -1,7 +1,7 @@
 /**
  * Outil d'administration du point hors de l'application (chantier O, UC-42, lot C6) : construit par
  * `scripts/build-point.mjs` en `dist/point/point-admin.js`. Pour un point installé chez un exploitant (conteneur,
- * systemd, service Windows) ; mêmes fonctions que l'écran « Point de synchronisation sur ce poste ».
+ * systemd, service Windows) ; mêmes fonctions que l'écran « Point sur ce poste ».
  *
  *   node point-admin.js sauvegarder <dossier du point> <archive.zip>   (point arrêté)
  *   node point-admin.js restaurer <archive.zip> <dossier vide ou absent>

@@ -1,5 +1,5 @@
 /**
- * Section « Point de synchronisation sur ce poste » (chantier O, UC-42, lot C6) : créer, démarrer, arrêter le point de
+ * Section « Point sur ce poste » (chantier O, UC-42, lot C6) : créer, démarrer, arrêter le point de
  * l'équipe sur ce poste ; jeton d'amorçage affiché **une seule fois** (jamais relu) ; sauvegarde et restauration du
  * dossier du point. Aucun hébergement n'est obligatoire ; l'adresse se configure ensuite dans « Point de
  * synchronisation de l'équipe » (chantier K). L'assistant de mise en place de l'équipe (chantier P) renvoie ici.
@@ -17,6 +17,19 @@ const TONES: Record<HostingLocalStatus['state'], string> = {
   starting: 'warning',
   running: 'success',
   failed: 'danger',
+};
+
+/**
+ * Badge court de l'état de vérification (guide du ton, règle 6 : « Conçu », « Testé sur serveur simulé », « Non vérifié
+ * sous Windows », jamais confondus ; demande U-4, choix réversible, à revoir). Le point de ce poste est un vrai point
+ * exercé par les essais automatisés, pas un serveur simulé : son état court est « Non vérifié sous Windows » (arrêt
+ * propre, deux postes, HTTPS et installation chez un exploitant non vérifiés sous Windows). Le détail reste dans
+ * l'infobulle jusqu'à la page Aide › État de vérification (second temps).
+ */
+const VERIFICATION_BADGE: Record<HostingLocalStatus['status'], string> = {
+  designed: 'Conçu',
+  simulated: 'Non vérifié sous Windows',
+  verified: 'Vérifié',
 };
 
 const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
@@ -103,7 +116,7 @@ export function HostingPage() {
     <div className="page hosting">
       <header className="page-header">
         <div>
-          <h1>Point de synchronisation sur ce poste</h1>
+          <h1>Point sur ce poste</h1>
           <p className="muted">
             Facultatif : ce poste peut servir de point de synchronisation à l’équipe. Il doit alors rester allumé et joignable ; l’application reste utilisable
             sans point. Un point installé ailleurs (serveur de l’équipe, exploitant choisi) se décrit dans « Point de synchronisation de l’équipe ».
@@ -116,7 +129,10 @@ export function HostingPage() {
       {s && (
         <>
           <p>
-            État du point : <Badge tone={TONES[s.state]}>{s.stateLabel}</Badge> <span className="small muted">({s.statusLabel})</span>
+            État du point : <Badge tone={TONES[s.state]}>{s.stateLabel}</Badge>{' '}
+            <Badge tone="warning" title={s.statusLabel}>
+              {VERIFICATION_BADGE[s.status]}
+            </Badge>
           </p>
           {s.lastError && (
             <p className="banner banner-error" role="alert">
