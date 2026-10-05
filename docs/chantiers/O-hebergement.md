@@ -457,6 +457,17 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 10:53Z (`date -u`) sur `4b34514` + O (`8fe9655`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 762 réussis, 36 ignorés ; e2e 97 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-05 15:18Z : **LIV-20261005-1530-O reçu** (demande U-4 du chantier U, premier temps ; guide du ton `TON.md`).
+  Fusion de `0a52027`. Fait dans `HostingPage.tsx` : titre « Point sur ce poste », identique à l'entrée du menu ; état
+  de vérification en **badge court** (règle 6), le détail (`statusLabel`) seulement en infobulle jusqu'à Aide › État de
+  vérification (second temps, après l'Aide de U). Badge retenu (choix réversible, à revoir) : « Non vérifié sous
+  Windows » — le point de ce poste est un vrai point exercé par les essais, pas un serveur simulé ; la recette Windows du
+  2026-10-04 a constaté localement création, arrêt et redémarrage, mais ni l'arrêt propre, ni deux postes en H15:18ZPS, ni
+  l'installation chez un exploitant. « Conçu » si l'état devenait `designed`. Libellés des boutons inchangés. Mentions
+  « Point de synchronisation sur ce poste » remplacées dans les commentaires, `cli.ts`, le contrat (commentaire seul) et
+  `hosting.spec.ts` ; e2e : titre exact, badge visible, détail absent de l'écran. Commande et journal : `node
+  scripts/build.mjs && node scripts/run-e2e.mjs tests/e2e/hosting.spec.ts` (15:17:44Z, environnement redirigé) →
+  « ✓ point sur ce poste : création, jeton affiché une seule fois, … (26.5s) », 1 passed ; `npx tsc --noEmit` vert.
 
 ## Compte rendu (mission de la vague 7)
 

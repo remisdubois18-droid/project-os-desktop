@@ -1,5 +1,5 @@
 /**
- * Chantier O (UC-42, lot C6) — écran « Point de synchronisation sur ce poste » dans l'application assemblée : point
+ * Chantier O (UC-42, lot C6) — écran « Point sur ce poste » dans l'application assemblée : point
  * du chantier K lancé en processus séparé par l'exécutable de l'application (`ELECTRON_RUN_AS_NODE`), jeton
  * d'amorçage affiché une seule fois, arrêt, sauvegarde du dossier du point, relance à la même adresse, arrêt du point
  * à la fermeture de l'application.
@@ -26,7 +26,10 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
 
   // Espace individuel : création refusée avec un message clair.
   await nav(page, 'Point sur ce poste');
-  await expect(page.getByRole('heading', { name: 'Point de synchronisation sur ce poste' })).toBeVisible();
+  // Titre identique à l'entrée du menu ; état de vérification en badge court, sans détail à l'écran (U-4, guide du ton).
+  await expect(page.getByRole('heading', { name: 'Point sur ce poste', exact: true })).toBeVisible();
+  await expect(page.locator('.badge', { hasText: 'Non vérifié sous Windows' })).toBeVisible();
+  await expect(page.getByText('tests automatisés du dépôt')).toHaveCount(0);
   await expect(page.getByText('aucun point sur ce poste')).toBeVisible();
   const dir = join(s.root, 'point');
   await page.getByLabel('Dossier du point').fill(dir);
