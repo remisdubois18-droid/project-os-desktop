@@ -11,10 +11,10 @@ import type { ExtensionAppliedWrites, ExtensionPanelView } from '../../../core/c
 import { panelDescriptionSchema, panelTextProblem, type PanelBlock, type PanelDescription } from '../../../core/extensions/panel';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
 import { AppliedWritesNotice } from './AppliedWrites';
+import { loadExtensionPanels } from './panels-load';
 import { RUN_OUTCOME_LABELS } from './labels';
 
 /** Nom d'extension affiché dans le cadre : caractères interdits d'un texte de panneau remplacés par « ? » (ADRN8-6). */
@@ -25,9 +25,8 @@ function safeName(name: string): string {
 }
 
 export function ExtensionPanels({ ctx }: { ctx: ModulePanelContext }) {
-  // Droit lu sans trace avant l'appel (MC71-UB-7, U-12) : en espace d'équipe, un compte sans le droit n'appelle pas la
-  // méthode, donc aucun refus n'est inscrit au Journal ; rien n'est affiché (une décision « partielle » vaut refus ici).
-  const list = useQuery(() => callIfAllowed('extensions.panels', { placement: ctx.placement, projectId: ctx.projectId }, ctx.projectId), [ctx.placement, ctx.projectId]);
+  // Droit lu sans trace avant l'appel (MC71-UB-7, U-12) : voir `panels-load.ts`.
+  const list = useQuery(() => loadExtensionPanels(ctx), [ctx.placement, ctx.projectId]);
   if (!list.data || list.data.length === 0) return null;
   return (
     <section className="extension-panels" aria-label="Panneaux d’extension">

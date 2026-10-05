@@ -965,7 +965,12 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-05T15:32Z — LIV-20261005-1530-N reçu (`75986dd` fusionnée ; MC72 levée sous réserves ; MC72-N-1 à N-3)
+- Lu à 15:16Z (notification de 15:15Z). Détail : « Suites de la revue MC72 » en fin de fiche.
+
 ### 2026-10-05T14:32Z — LIV-20261005-1430-N reçu (`d29d65f` fusionnée ; MC71-UB-7, U-12 : refus `extensions.panels` au Journal)
+- Lu vers 14:19Z (notification de 14:18Z) ; l'heure du titre est celle du commit (`aabb39b`). Détail : « Suites de
+  MC71-UB-7 » en fin de fiche (MC72-N-3).
 
 ### 2026-10-05T10:53Z — LIV-20261005-1015-N reçu (`4b34514` fusionnée ; chantier U, CH-48, R-50, R-51 : information ; fichiers de N inchangés ; `extensions-panel.test.ts` et le harnais d'interface restent à N, sans modification)
 - Vérifié : `npm run verify` fini à 10:52:36Z, sortie 0 (2762 réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; non root 2 réussis (10:53:21Z) ; `check-overlaps --chantier N` (10:53:33Z) : 0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
@@ -2330,6 +2335,35 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   `extensions-apply.spec.ts` toujours verts.
 - **Vérifié** : `npm run verify` fini à 14:31:31Z, sortie 0 (2773 réussis, 36 ignorés ; 100 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (14:32:17Z) ; `check-overlaps --chantier N` (14:32:28Z) :
+  0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
+
+### Suites de la revue MC72 (LIV-20261005-1530-N) — 2026-10-05
+
+- **MC72-N-1** (réserve) : garantie « le panneau n'est jamais masqué par l'interface quand le droit est acquis ».
+  - **Constat en essayant** : dans ce conteneur, l'application Electron n'a pas de coffre de poste (`sync.node` :
+    `unavailable`) ; en espace d'équipe, l'accord `ui.panel` de l'espace y est donc **inerte** (EC-46, aucun repli) et
+    le service ne rend aucun panneau, même au propriétaire. Le chemin « équipe + droit acquis » ne peut pas être montré
+    par un e2e ici. Le service, lui, rend bien le panneau en équipe (essai d'intégration ponctuel : 1 avant, 1 après
+    `access.enableTeam`, coffre de test disponible).
+  - **Choix réversible, à revoir (R-42)** : chargement sorti dans `src/renderer/features/extensions/panels-load.ts`
+    (`loadExtensionPanels`, utilisé par `ExtensionPanels`) et éprouvé par `tests/unit/extensions-panels-load.test.ts`
+    (pont simulé) : équipe + droit `granted` ou `always` → `extensions.panels` appelée, liste rendue telle quelle ;
+    `partial`, `denied` ou absent → aucun appel, rien ; panneau de projet → droit lu pour ce projet ; mode individuel →
+    appel direct. **Mutations** : M1 (rien en équipe) → 2 échecs ; M2 (appel sans lire le droit) → 3 échecs ; M3 (droit
+    lu pour l'espace seulement) → 1 échec ; fichier restauré.
+  - **e2e** `extensions-panels-droit.spec.ts` : une extension `ui.panel` (fictive, non signée) est installée ; pour le
+    propriétaire en équipe, l'écran « Projets » affiche **exactement** ce que rend le service (1 panneau si l'accord est
+    en vigueur sur le poste, sinon 0) ; Bob ne voit aucun panneau d'espace.
+  - **Limite** : une mutation placée dans le rendu de `ExtensionPanels` (et non dans `panels-load.ts`) ne serait vue
+    que par un e2e avec coffre de poste ; à rejouer sur un poste où le coffre est disponible (recette).
+- **MC72-N-2** : attente fixe retirée ; Bob fait inscrire un refus témoin (`access.roles`), attendu au Journal
+  (`expect.poll`) avant la recherche de `extensions.panels`. Contre-épreuve : code d'avant (appel direct) → rouge
+  (« Received array: ["access.roles", "extensions.panels"] ») ; restauré → vert.
+- **MC72-N-3** : entrée de 14:32Z complétée (heure de lecture, renvoi).
+- **Point 3 (guide du ton, glossaire, U-4)** : non traité dans ce passage (rien d'obligatoire maintenant ; les mentions de
+  vérification iront dans Aide › État de vérification après l'Aide de U) ; panneaux toujours affichés.
+- **Vérifié** : `npm run verify` fini à 15:31:31Z, sortie 0 (2784 réussis, 36 ignorés ; 101 e2e réussis, 1 ignoré) ;
+  parcours non root `extensions-host.spec.ts` 2 réussis (15:32:15Z) ; `check-overlaps --chantier N` (15:32:20Z) :
   0 bloquant, 1 « à examiner » (UC-38) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
