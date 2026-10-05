@@ -714,3 +714,13 @@
   réussis, 36 ignorés ; 97 e2e réussis, 1 ignoré) ; `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner »
   (CH-41). Tête contrôlée seule ensuite : `13ab78e6` (documentation seule en plus), fusionnée après ce commit, sans
   nouveau `verify`.
+- 2026-10-05T17:49Z : **LIV-20261005-1740-Q reçu** (lu à 17:25Z ; MC74 information ; MC74-N-2 noté : `avec-trousseau.sh` passe ses
+  arguments à la configuration de Q seulement, aucune demande ; décision R-52 notée : estimations en heures ou en cycles,
+  recherche d'une bibliothèque éprouvée avant d'écrire une fonction, raison écrite dans la fiche, aucune adoption avant la
+  réponse à Q-23). Assemblage `eef4ffcf` fusionné. Avant poussée : premier `npm run verify` (17:27Z à 17:34Z) **rouge** :
+  1 essai en échec dans `tests/integration/sync-magasin-espace.test.ts` (fichier de K ; nom de l'essai non relevé, journal
+  retiré avec le dossier temporaire avant lecture : limite de ma commande) ; ce fichier seul, 3 passages : « 41 passed,
+  1 skipped » chacun ; `verify` rejoué une fois (17:35Z à 17:49Z) : vert (2 844 tests unitaires et d'intégration réussis,
+  36 ignorés ; 102 e2e réussis, 1 ignoré). Échec intermittent sous charge, non reproduit : non retenu comme anomalie faute
+  de preuve, signalé à la coordination pour K. `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
+  HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés. Tête contrôlée seule à 17:49Z : `eef4ffcf`, déjà fusionnée.
