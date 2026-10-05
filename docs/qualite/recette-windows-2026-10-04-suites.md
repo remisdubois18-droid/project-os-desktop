@@ -59,7 +59,7 @@
 - **Micro physique** : statut BLOQUÉ, aucun micro physique sur le poste.
 - **Mesure de la transcription** (R-34) : couper le réseau, puis relancer `2-mesurer.cmd`. La mesure a refusé de
   démarrer avec le réseau actif, comme prévu.
-- **Recette nocturne** : non activée. Elle demande une autorisation explicite pour le remplacement répété de
+- **Recette nocturne** : **autorisée par le propriétaire le 2026-10-04 (R-49)** ; mise en place demandée à l'agent de la prochaine recette (§0.3 du prompt). Avant cette autorisation : non activée. Elle demande une autorisation explicite pour le remplacement répété de
   l'installation **et** pour la publication des rapports.
 - **Espaces personnels** : les sauvegarder avant de les ouvrir avec 0.8. La migration empêche le retour à 0.7.
 - **Nouvelle recette** : la relancer sur la tête de l'assemblage, une fois les corrections ci-dessus intégrées.
