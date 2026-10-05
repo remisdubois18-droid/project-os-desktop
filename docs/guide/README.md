@@ -3,8 +3,8 @@
 Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
 jamais vu l’application.
 
-> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `d29d65f` de la branche de coordination
-> (`claude/cool-curie-c6snmd`), le 2026-10-05 ; captures produites sur l’assemblage `d29d65f` (lot U1 du chantier U compris), sauf `studio-04-simulation`, gardée d’un passage précédent (`0fefc1a`) parce que la nouvelle capture montrait un état transitoire ; l’écran est le même. Guide rédigé par le chantier S
+> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `0a52027` de la branche de coordination
+> (`claude/cool-curie-c6snmd`), le 2026-10-05 ; captures produites sur l’assemblage `0a52027` (lot U1 du chantier U compris), sauf `studio-04-simulation`, gardée d’un passage précédent (`0fefc1a`) parce que la nouvelle capture montrait un état transitoire ; l’écran est le même. Guide rédigé par le chantier S
 > à partir du 2026-09-30. L’interface change encore pendant l’échéance : une relecture sur la dernière intégration est
 > prévue avant la remise.
 
