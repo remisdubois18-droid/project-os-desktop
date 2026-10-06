@@ -31,8 +31,11 @@ describe('port d’impression en PDF', () => {
     expect(printer.calls).toEqual([]);
   });
 
-  it('sans imprimeur (hors de l’application de bureau) : UNSUPPORTED', async () => {
+  it('sans imprimeur (hors de l’application de bureau) : UNSUPPORTED, refus en français (MC89-L-5)', async () => {
     expect(await codeOf(scopedPrintPort(null, 'documents').htmlToPdf(DOC, A4))).toBe('UNSUPPORTED');
+    await expect(scopedPrintPort(null, 'documents').htmlToPdf(DOC, A4)).rejects.toThrow(
+      'Impression en PDF indisponible ici : elle demande l’application de bureau.',
+    );
   });
 
   it('contrôle les entrées avant l’imprimeur : orientation, format, texte, taille', async () => {
