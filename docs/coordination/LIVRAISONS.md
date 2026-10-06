@@ -1333,6 +1333,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261006-0735-M, -U — Moment C MC82 (et suites de MC81) (journal réduit, R-42)
+- Revue : `revues/2026-10-06-moment-C-MC82.md` (un relecteur indépendant) : M `50e1287` **levé sous réserves** (MC82-M-1 : cause de l'échec intermittent de l'e2e `ux-droits-sans-trace` non établie ; MC82-M-2 : autres lectures de M sans contrôle du droit ; mineurs M-3, M-4) ; `268ad28` (fiche) contrôlé par la coordination. Aucun bloquant. Textes : `scratchpad/gen/mc82/liv/*.txt` de la session de coordination.
+- Intégration poussée : fusion `6e4b3af`, revue `233d859` (`npm run verify` de 07:19:49Z à 07:33:21Z sur `6e4b3af` : 2855 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
+- Livraisons : deux déclencheurs créés à 07:34:19Z, tirés une fois chacun à 07:34:23Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les deux, puis supprimés.
+- Demandes portées : M (MC82-M-1 fiche corrigée, MC82-M-2 lectures sous condition de droit, M-3, M-4 ; MC81-M-1 à M-3) ; U (piste de la course dans « Mon travail », essai `ux-droits-sans-trace` rendu déterministe et explicite en cas d'échec). Choix réversibles : une seule livraison à M pour MC81 et MC82 ; piste confiée à U sans la tenir pour établie.
+
 ### Moment C MC81 — M (RW3-M-1, un seul accord d'enregistrement en vigueur), livraison reportée après MC82 (journal réduit, R-42)
 - Revue : `revues/2026-10-06-moment-C-MC81.md` (un relecteur indépendant) : M `1456833` **levé** (mineurs MC81-M-1 à M-3, informations M-4, M-5). Aucun bloquant.
 - Intégration poussée : fusion `3a89cc2` (`npm run verify` de 06:56:45Z à 07:09:59Z sur `3a89cc2` : 2855 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
