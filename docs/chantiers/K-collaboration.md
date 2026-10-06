@@ -10729,3 +10729,294 @@ ou (b) lui remettre le compte rendu et le brouillon tels quels, titres compris (
 ### 2026-10-05T16:28Z — LIV-20261005-1630-K reçu (lu à 16:27Z ; MC73, information : accusé `fb61cbb` conforme ; lot U3 intégré, module `ui` sans réplication ; notés pour le moment A : MC73-UA-1 (U déclare seulement `stationTables` `ui_station_preferences`, `ui_meta` et `uncapturedMethods` `ui.*`) et MC73-UA-5 (précisions d'accès `ui.*` à inscrire dans `src/core/access/catalog.ts` avant la déclaration de réplication du module `ui`, avec MC71-UC-15) ; accord écrit sur l'ADR-U1 §4.1 à §5 toujours attendu (MC71-UC-4) ; aucun lot avant le moment A ; assemblage `1172911` fusionné ; `check-overlaps --chantier K` 16:27:26Z : 0 bloquant)
 
 ### 2026-10-05T17:26Z — LIV-20261005-1740-K reçu (lu à 17:25Z ; MC74, information : accusé `f7da7bc` conforme ; déclaration limitée du module `ui` intégrée, réplication toujours suspendue à mon accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4), au moment A ; décision R-52 notée : estimations en heures ou en cycles seulement, recherche d'une bibliothèque éprouvée avant d'écrire une fonction et raison écrite dans cette fiche, aucune adoption avant la réponse à Q-23 ; relecture dès la poussée ; aucun lot avant le moment A ; assemblage `f82e8ab` fusionné ; `check-overlaps --chantier K` 17:26:00Z : 0 bloquant)
+
+### 2026-10-06T14:50Z — LIV-20261006-1450-K reçu (lu à 14:49Z ; mission 4 lancée : construction de R-48, moment A du 2026-10-06 ; Q-21 (b) et Q-23 (`node-diff3` 3.2.1, ajouté par la coordination) notés ; C-1 à C-7 répondus (`REP-20261006-1400-K-R48.md`), module des réunions à K (CH-49), autorisation ponctuelle `types.ts` et `CONTRACTS.md` §9 pendant L0 ; je commence par L0 ; assemblage `bedb968` fusionné, `npm install` fait)
+
+### 2026-10-06T15:12Z — Compte rendu R-48 lot L0 (LIV-20261006-1450-K) : contrats, portées, protocole 2, copie de réunion, `ui.*` ; étude courte ; mutations 11/11
+
+**UC** : UC-42, UC-29 à UC-33, UC-36. Assemblage `bedb968` fusionné, `npm install` fait (`node-diff3` présent, non
+employé en L0). Code et essais : `f4eaacd`, `19c57e5`. **Contrat seul** : rien n'est branché au point ni au poste ;
+mode individuel et équipe actuels inchangés.
+
+#### Fait
+
+- **`src/backend/modules/types.ts`** (autorisation ponctuelle de L0 ; ajouts seulement, plus le seul commentaire de
+  règle de `stationEventKinds`) :
+  - `TableScope` : `workspace`, `project` (chemin `ProjectPath` vers le projet, étapes `via`), `link` (deux
+    extrémités), `account` (colonne du compte ; `noAccountValues` jamais remises, MC71-UC-11) ; `TableScopes` ;
+  - `BackendModule.tableScopes`, **distinct de `replication`** : n'active jamais la capture (MA48-1, MA48B-2) ;
+  - `MeetingGuestPorts` (`guestsOf`, `guestDocument`) et `BackendModule.meetingGuests`, fournis en L4 ;
+  - C-6 dans le commentaire de `stationEventKinds` : retrait par portée dans l'état réduit (plages, contexte
+    `scope`) ; report de tout l'historique propre au poste (`isStationHistory`) au réalignement ; jamais dans un espace
+    ouvert. Types et signatures existants inchangés.
+- **`src/backend/modules/sync/scopes.ts`** (nouveau) : `checkTableScopes` (nom, table propre au poste, double
+  déclaration, colonnes et chemins réels) ; liste des tables répliquées ou reproduites sans portée (refus en L2).
+- **Portées déclarées des modules de K** : `access` (quatre tables, espace : MC64-K-1), `sync`
+  (`sync_station_event_ranges`, espace), `meetings` (sept tables, projet, par la réunion). Le module des réunions **ne
+  déclare pas sa réplication** (L4) : il reste non capté (essai).
+- **`src/core/sync/protocol.ts`** : protocole 2 figé, non branché (`SYNC_PROTOCOL_V2`, `rowScopeSchema`,
+  `pulledOperationV2Schema`, `servedScopeSchema`, `scopeChangedSchema`, documents de copie de réunion, d'objet et
+  d'en-tête de projet, retrait, `pullResponseV2Schema` strict).
+- **`src/core/contracts/api/meetings.ts`** (CH-49) : `GuestMeetingDocument` (Q-14 avec objets produits, Q-7, Q-15, Q-1,
+  **Q-21 (b)** : compte rendu et brouillon tels quels) ; `meetingsR48Params` (`meetings.listInvited` filtrable par dates,
+  pensée pour `listAcross`, MA48-13 ; `meetings.getGuestCopy`) et `accountId` de `addParticipant`, **figés, non
+  branchés** (ajoutés à `meetingsParams` en L4 avec leurs gestionnaires). En-tête : responsable K pendant la mission 4.
+- **`src/core/meetings/guest.ts`** (nouveau, nommé par C-1) : `neutralAgendaTitle`, `guestAgendaTitle`.
+- **`src/core/contracts/api/access.ts`** : `ProjectReach` (`entire`, `partial`, `guest`, `none`), calculé en L3.
+- **Catalogue** (`src/core/access/catalog.ts`, MC71-UC-15, MC73-UA-5) : groupe « Disposition de l'interface » ; six
+  méthodes `ui.*` du compte courant ou du poste **toujours permises** (motif écrit) ; `ui.publishTeamTemplate` et
+  `ui.retireTeamTemplate` de nature **administration**. Le plafond des méthodes toujours permises de
+  `tests/unit/access.test.ts` passe de 38 à 44, avec la liste exacte des six et leur motif épinglés.
+- **`docs/CONTRACTS.md` §9** (C-4) : §9.1 (1) « Limite générale » réécrit (R-46 D inchangée, moyen changé, MA48-12 ;
+  identifiants opaques sans objet pour le partage ; résidu Q-6, Q-15) ; §9.7 nouveau (R-48).
+
+#### Étude courte de L0
+
+**1. Portées proposées des tables des autres modules** (à transmettre par la coordination ; texte à copier dans
+chaque `index.ts`, champ `tableScopes`, jamais `replication`). « Poste » = à déclarer propre au poste
+(`stationTables`) plutôt qu'avec une portée ; [?] = à confirmer par le responsable.
+
+| Module (responsable) | Table | Portée proposée |
+|---|---|---|
+| core (COORD) | `workspace_meta`, `method_versions` | `{ kind: 'workspace' }` |
+| core | `projects` | `{ kind: 'project', project: { column: 'id' } }` |
+| core | `ref_counters`, `items`, `proposals`, `project_migrations`, `project_phases`, `milestone_decisions`, `project_baselines` | `{ kind: 'project', project: { column: 'project_id' } }` |
+| core | `links` | `{ kind: 'link', ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }] }` |
+| core | `events` (reproduite) | `{ kind: 'project', project: { column: 'project_id' } }` (nul : espace ; sert au retrait par portée, C-6) |
+| recordings (M) | `recording_shares`, `recording_share_grants` | `{ kind: 'project', project: { column: 'project_id' } }` |
+| recordings | `recording_share_authorizations` | `{ kind: 'workspace' }` |
+| documents (L) | `document_templates`, `document_template_versions` | `{ kind: 'workspace' }` |
+| documents | `document_details` | `{ kind: 'project', project: { column: 'project_id' } }` |
+| documents | `document_versions` | projet par `document_id` → `items.project_id` |
+| packs (G) | `packs_versions` | `{ kind: 'workspace' }` |
+| connectors (M) | `connector_connections`, `connector_syncs`, `connector_mail_accounts` [?] | projet par `project_id` |
+| connectors | `connector_links` | projet par `connection_id` → `connector_connections.project_id` |
+| connectors | `connector_mail_proposals`, `connector_mail_sends` | projet par `account_id` → `connector_mail_accounts.project_id` [?] |
+| providers (M) | `provider_configs`, `provider_tests` | **poste** [?] (configuration d'un fournisseur et ses essais, propres à ce poste) ; sinon espace |
+| providers | `provider_runs` | **poste** [?] (traces d'appels de ce poste) ; sinon projet par `project_id` |
+| finance (COORD) | `finance_capacities` | projet par `project_id` |
+| portfolio (COORD) | `portfolio_capacities` | `{ kind: 'workspace' }` |
+| imports (COORD) | `import_batches` | projet par `project_id` |
+| imports | `import_rows` | projet par `batch_id` → `import_batches.project_id` |
+| ui (U) | `ui_preferences` | `{ kind: 'account', column: 'account_key', noAccountValues: ['local'] }` |
+| ui | `ui_team_templates` | `{ kind: 'workspace' }` |
+| extensions (N) | `extensions`, `extension_versions`, `extension_contributions`, `extension_policy` | `{ kind: 'workspace' }` |
+| extensions | `extension_runs`, `extension_calls` | **poste** [?] (exécutions sur ce poste) |
+
+Limite dite (MA48-14) : jusqu'aux déclarations et à L2, ces tables gardent le comportement actuel ; entre L1/L2 et
+L5, les liens entre projets hors portée manquent de l'état réduit et une copie partielle n'est pas lisible par les
+écrans.
+
+**2. Accord écrit de K sur l'ADR-U1 §4.1 à §5** (MC71-UC-4) : **accordé**, aux conditions suivantes, vérifiées au
+moment C de la déclaration répliquée du module `ui` :
+- §4.1 : forme conforme à la v5 §4 et à `TableScope` (`account_key`, `noAccountValues: ['local']`) ;
+- §4.2 : passage par la portée espace puis compte **confirmé** (MC69-UA-8) ; la déclaration de U se fait par
+  `tableScopes` (U modifie `src/backend/modules/ui/index.ts` dans le même cycle que L1 ; MC71-UC-7 : ajouté à la liste
+  des déclarations) ;
+- §4.3 : garde de l'appel direct seulement, jamais au rejeu ; **`sync.node` suffit** (MC71-UC-9 : `state` et
+  `tokenAccountId` confirmé par l'en-tête `x-pos-account`) ;
+- §4.4 : option A (`data.changed`, aussi au rejeu reçu) ; **concordance par portée « compte »** avancée au **lot L1**
+  (MC71-UC-6 : les empreintes du point et du poste ne comptent, pour une table de portée compte, que les lignes du
+  compte du jeton ; +0 à 1 cycle, compté dans la portée « compte ») ;
+- §5 : préférences personnelles « dernière écriture acceptée par le point gagne » : **admis**, à condition que
+  `ui.setPreferences` ne contrôle **aucune révision au rejeu** (rejeu identique partout) et que le poste qui perd soit
+  prévenu par la notification de l'option A ; modèles d'équipe : contrôle de révision (`CONFLICT`), présenté comme un
+  conflit C4 (ADR-K9) à l'auteur.
+
+**3. Liste fermée de MC71** :
+- UC-2 : disposition gardée sur le poste (`ui_station_preferences`) : **reportée** au réalignement avec les données
+  propres au poste (B.1) ; perdue à `sync.join` (nouvelle jonction) : **limite écrite**, comme toute table propre au
+  poste.
+- UC-11 : **confirmé** : `local` n'est remise à aucun poste et reste au point.
+- UC-16 : **confirmé** : le retrait des copies devenues hors portée vient du réalignement (état réduit, L1, L2) et du
+  refus des espaces du protocole 1 (C-5, L2).
+- UC-6, UC-7, UC-9 : ci-dessus.
+
+**4. Étude U-16 (a), garde par compte attendu** (`REP-20261006-0845-U.md`) : **retenue par K**, à construire en L3 :
+- l'appel direct porte, **hors des paramètres** (jamais capté), le compte sous lequel l'écran a lu ses droits
+  (`expectedAccountId`, contrat d'appel du pont : à ajouter par la coordination) ;
+- la garde d'accès de K compare, **avant** la décision : compte courant différent → refus `CONFLICT`, détail
+  `{ reason: 'account_changed' }`, message « Le compte de ce poste a changé : rechargez l'écran. », **sans** inscription
+  au Journal (aucun appel n'a été fait au nom du nouveau compte) ; aucun code d'erreur nouveau ;
+- au rejeu : champ absent, aucun contrôle ;
+- coût : +0,5 à 1 cycle en L3, après l'ajout du champ par la coordination.
+
+**5. Chiffrage en cycles** (règle 14) :
+- reprise du module des réunions (C-1) : la part propre au module (déclaration, rejeu des écritures, invitation,
+  document, liste, fusion) est déjà dans L4 (8 à 15) ; la prise en main du module et de ses essais s'y ajoute : **+1
+  cycle** ;
+- déclarations de portée des autres modules : texte fourni ci-dessus (fait en L0) ; leur intégration par chaque
+  responsable : 0 cycle de K ; essais de L2 sur toutes les tables : compris dans L2 ;
+- part lancée (L0 à L4 et C5) : **32 à 55 cycles** (31 à 54 + 1 pour C-1) ; L0 lui-même : 2 à 3, comme prévu.
+
+**6. Bibliothèques (R-52, règle 15)** : rien de nouveau écrit qu'une bibliothèque fait déjà ; formes du protocole par
+`zod` (déjà employé) ; `node-diff3` réservé à L4.
+
+**7. Corrections demandées par MC69 (pour mémoire, dans cette version)** : limite 1 de Q-21 (a) et MC69-K-3 sans objet
+(Q-21 (b) retenue) ; MC69-K-4 : la base L4 garde 8 à 15, `MeetingView.tsx` étant à U (double compte possible, dit) ;
+MC69-K-5 : fourchette avec C-7 (B) sans objet (C-7 (A) retenue) ; MC69-K-7 : phrase commune tirée de
+LIV-20261005-1015-K.
+
+#### Vérifié
+
+- `typecheck`, `lint:boundaries` conformes.
+- Essais nouveaux : `tests/unit/sync-portees.test.ts`, `tests/integration/sync-portees-declarees.test.ts`,
+  `tests/integration/access-ui-precisions.test.ts` ; suites accès, `ui`, réunions : 28 fichiers, 199 essais, 1 échec
+  (plafond du nombre de méthodes toujours permises) corrigé comme dit ci-dessus.
+- Mutations (`mut-l0.py`, worktree jetable de `19c57e5`, TMPDIR privé, 15:00:33Z → 15:01:37Z) : **11/11 détectées**.
+- `npm run verify` (15:00:00Z → 15:12:16Z, code de `19c57e5`) : **vert** — vitest 278 fichiers réussis, 1 sauté ; 2928 essais réussis, 36 sautés (2921 de l'assemblage + 7 nouveaux) ; e2e 103 réussis, 1 sauté.
+- `check-overlaps --chantier K` : **après la poussée**, consigné dans l'entrée qui suit.
+
+**Fichiers** : `src/backend/modules/types.ts`, `src/backend/modules/sync/scopes.ts`, `src/backend/modules/access/index.ts`,
+`src/backend/modules/sync/index.ts`, `src/backend/modules/meetings/index.ts`, `src/core/sync/protocol.ts`,
+`src/core/contracts/api/meetings.ts`, `src/core/contracts/api/access.ts`, `src/core/meetings/guest.ts`,
+`src/core/access/catalog.ts`, `docs/CONTRACTS.md` (§9 seulement), essais ci-dessus, `tests/unit/access.test.ts`, cette
+fiche. La coordination n'a touché ni `types.ts` ni le §9 depuis `bedb968` (vérifié par `git log bedb968..HEAD`).
+
+**Demandes à la coordination** :
+- transmettre les portées du point 1 aux responsables (COORD, M, L, G, N, U) ;
+- U-16 (a) : ajouter `expectedAccountId` au contrat d'appel du pont si la coordination retient la proposition ;
+- prévenir U : accord ADR-U1 donné ; précisions `ui.*` inscrites.
+
+Script des mutations L0 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
+
+```python
+#!/usr/bin/env python3
+"""Mutations du lot L0 de R-48 (portées, protocole 2, copie de réunion, précisions ui.*). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-l0.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+SCO = 'src/backend/modules/sync/scopes.ts'
+CAT = 'src/core/access/catalog.ts'
+PRO = 'src/core/sync/protocol.ts'
+GST = 'src/core/meetings/guest.ts'
+MEE = 'src/backend/modules/meetings/index.ts'
+T_SP = 'tests/unit/sync-portees.test.ts'
+T_SD = 'tests/integration/sync-portees-declarees.test.ts'
+T_UI = 'tests/integration/access-ui-precisions.test.ts'
+T_AC = 'tests/unit/access.test.ts'
+MUTS = [
+  ('L0 table propre au poste admise avec une portée', SCO,
+   "      if (station.has(table)) add('table propre au poste : jamais de portée');\n", "", [T_SP]),
+  ('L0 double déclaration admise', SCO,
+   "      if (other) add(`portée déjà déclarée par le module « ${other} »`);\n", "", [T_SP]),
+  ('L0 colonnes des étapes du chemin non contrôlées', SCO,
+   "      hasColumn(step.table, step.column, `${what}, colonne`);\n", "", [T_SP]),
+  ('L0 tables reproduites oubliées dans les tables sans portée', SCO,
+   "[...(m.replication?.replicatedTables ?? []), ...(m.replication?.reproducedTables ?? [])]", "[...(m.replication?.replicatedTables ?? [])]", [T_SP, T_SD]),
+  ('L0 réunions : chemin du projet par une colonne inexistante', MEE,
+   "    meeting_agenda: { kind: 'project', project: viaMeeting('meeting_id') },", "    meeting_agenda: { kind: 'project', project: viaMeeting('meeting') },", [T_SD]),
+  ('L0 réunions : une table sans portée', MEE,
+   "    meeting_minutes: { kind: 'project', project: viaMeeting('meeting_id') },\n", "", [T_SD]),
+  ('L0 réunions : réplication déclarée (capture activée)', MEE,
+   "  resolveAccessTarget: resolveMeetingsAccessTarget,\n", "  resolveAccessTarget: resolveMeetingsAccessTarget,\n  replication: {},\n", [T_SD]),
+  ('L0 publication d’un modèle d’équipe sous la règle par défaut', CAT,
+   "  'ui.publishTeamTemplate': a('Proposer ou modifier un modèle de disposition à l’équipe', 'interface'),\n", "", [T_UI]),
+  ('L0 disposition du compte sous la règle par défaut', CAT,
+   "  'ui.setPreferences': always('Enregistrer sa disposition de l’interface', 'interface', OWN_LAYOUT, 'write'),\n", "", [T_UI, T_AC]),
+  ('L0 tirage du protocole 2 non strict', PRO,
+   "export const pullResponseV2Schema = z.strictObject({", "export const pullResponseV2Schema = z.object({", [T_SP]),
+  ('L0 intitulé neutre aussi pour un point libre', GST,
+   "  return point.itemId ? neutralAgendaTitle(point.position) : point.title;", "  return neutralAgendaTitle(point.position);", [T_SP]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
+
+**Contrôle des chevauchements du lot L0** : `node scripts/controle/check-overlaps.mjs --chantier K` (15:12:35Z, **après** la poussée de `902282b`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` (UC-21, UC-29 à UC-33, UC-36, UC-37, UC-42 : UC partagés sans découpage au registre, ligne UC de la mission 4) ; 6 informations `FICHIER_ATTRIBUE_AILLEURS · CH-49` (`types.ts`, autorisation ponctuelle de L0) ; « vérification incomplète » (branches sans base commune).
