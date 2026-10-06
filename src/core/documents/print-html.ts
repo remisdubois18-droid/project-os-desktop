@@ -30,7 +30,7 @@ export interface PrintDocument {
   orientation?: 'portrait' | 'landscape';
 }
 
-/** Bornes du document (choix réversible, à revoir avec le port de la coordination). */
+/** Bornes du document (choix réversible, à revoir avec le port de la coordination) ; `maxBytes` : 20 Mio (MC86-L-9). */
 export const PRINT_HTML_LIMITS = { maxCells: 200_000, maxCellChars: 32_767, maxBytes: 20 * 1024 * 1024 };
 
 /** Politique de contenu du document : rien n'est chargé, aucun script ; seuls les styles en ligne s'appliquent. */
@@ -64,25 +64,36 @@ export function printHtml(doc: PrintDocument): string {
     }
     return escapeXml(text);
   };
-  const tables = doc.tables
-    .map((t) => {
-      const heading = t.heading ? `<h2>${cell(t.heading)}</h2>` : '';
-      if (t.rows.length === 0) return `${heading}<p class="empty">Aucune ligne.</p>`;
-      const head = `<thead><tr>${t.columns.map((c) => `<th>${cell(c)}</th>`).join('')}</tr></thead>`;
-      const body = `<tbody>${t.rows.map((r) => `<tr>${t.columns.map((_, i) => `<td>${cell(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
-      return `${heading}<table>${head}${body}</table>`;
-    })
-    .join('');
-  const html =
-    `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">` +
-    `<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">` +
-    `<title>${cell(doc.title)}</title><style>${STYLE(doc.orientation ?? 'landscape')}</style></head>` +
-    `<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}${tables}<footer>${cell(doc.footer)}</footer></body></html>`;
-  const bytes = new TextEncoder().encode(html).length;
-  if (bytes > PRINT_HTML_LIMITS.maxBytes) {
-    throw new PosError('VALIDATION', `Impression impossible : le document dépasse ${Math.round(PRINT_HTML_LIMITS.maxBytes / 1024 / 1024)} Mo. Réduisez le contenu, puis recommencez.`, { bytes, maxBytes: PRINT_HTML_LIMITS.maxBytes });
+  // Document construit par morceaux avec un compteur d'octets cumulé (MC86-L-2) : refus nommé dès que la borne est
+  // dépassée, avant toute chaîne géante (jamais une `RangeError` du moteur JavaScript).
+  const parts: string[] = [];
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  const push = (part: string) => {
+    bytes += encoder.encode(part).length;
+    if (bytes > PRINT_HTML_LIMITS.maxBytes) {
+      throw new PosError('VALIDATION', `Impression impossible : le document dépasse ${Math.round(PRINT_HTML_LIMITS.maxBytes / 1024 / 1024)} Mio. Réduisez le contenu, puis recommencez.`, { maxBytes: PRINT_HTML_LIMITS.maxBytes });
+    }
+    parts.push(part);
+  };
+  // Orientation en liste blanche à l'exécution (MC86-L-4) : une valeur hors type n'entre jamais dans la feuille de style.
+  const orientation = doc.orientation === 'portrait' ? 'portrait' : 'landscape';
+  push(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">`);
+  push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
+  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}</style></head>`);
+  push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
+  for (const t of doc.tables) {
+    if (t.heading) push(`<h2>${cell(t.heading)}</h2>`);
+    if (t.rows.length === 0) {
+      push('<p class="empty">Aucune ligne.</p>');
+      continue;
+    }
+    push(`<table><thead><tr>${t.columns.map((c) => `<th>${cell(c)}</th>`).join('')}</tr></thead><tbody>`);
+    for (const r of t.rows) push(`<tr>${t.columns.map((_, i) => `<td>${cell(r[i] ?? '')}</td>`).join('')}</tr>`);
+    push('</tbody></table>');
   }
-  return html;
+  push(`<footer>${cell(doc.footer)}</footer></body></html>`);
+  return parts.join('');
 }
 
 /** Vue de la méthode : tableau tel qu'exporté (en-têtes et cellules de `viewTable`, la règle unique du noyau). */

@@ -180,6 +180,9 @@ const INTEGRATED: Record<string, string> = {
   // préférences gardées sur le poste ; aucune lecture de table (empreinte « lectures » identique). Limites écrites au gel :
   // `ui_meta` propre au poste (MC72-U-2) ; une colonne de compte refusée par K se corrigerait par `ui.0002`, jamais ici.
   'ui.0001_preferences': '3c852880c04e4d0329a7145f46ca3648822d263e6e5669023234f20b2032f899',
+  // Moment C MC88 (2026-10-06, N) : exécutions et journal des appels propres au poste (R-48) ; déclencheurs « aucune
+  // suppression » retirés pour le retrait générique (`extension_calls_no_update` gardé ; réserve MC88-N-1).
+  'extensions.0007_station_runs': 'f37623fde8caa5318da158fdc9729de339387b25d3cc5785bc6fb46ddd218da5',
 };
 
 /**

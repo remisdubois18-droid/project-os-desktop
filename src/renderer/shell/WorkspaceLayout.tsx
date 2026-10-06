@@ -106,6 +106,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (!navigator.current!.leaveWorkspace()) return;
     try {
       await call('workspace.close');
+      // Garde retirée seulement après une fermeture réussie (MC86-U-1) ; refusée, l'écran reste gardé.
+      navigator.current!.setGuard(null);
     } catch (e) {
       toast.error('Impossible de fermer l’espace', [String((e as Error).message)]);
     }
