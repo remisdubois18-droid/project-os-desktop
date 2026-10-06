@@ -472,6 +472,25 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : rien.
 - Peut continuer : tout.
 
+### L-17 — Port d'impression en PDF (`webContents.printToPDF`) : contrat demandé (décision Q-23)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (contrat, `src/main/**`, `src/backend/modules/types.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — base 0412a43 — 2026-10-06T15:00Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Pouvez-vous ajouter au `ModuleContext` un port d'impression, écrit côté `main`, de la forme proposée ci-dessous, pour que L branche l'export PDF des vues et des plannings sans bibliothèque ni convertisseur ? »
+- Proposition de contrat [P] :
+  - `print: PrintPort` dans `ModuleContext` ; `PrintPort.htmlToPdf(html: string, options: { orientation: 'portrait' | 'landscape'; pageSize: 'A4' }): Promise<Uint8Array>` ; réservé aux modules autorisés (au moins `documents`), `FORBIDDEN` sinon, comme `media` et `capture`.
+  - Entrée : **HTML autonome produit par le module** (pour L : `printHtml()` de `src/core/documents/print-html.ts`), jamais un chemin ni une adresse ; `UNSUPPORTED` hors d'Electron (essais vitest, assistant hors ligne), avec un double d'essai fourni par la coordination (`tests/helpers`) qui rend des octets PDF factices et garde le HTML reçu.
+  - Sûreté côté `main` : `BrowserWindow` **cachée**, `show: false`, session **en mémoire propre** (`partition` sans `persist:`), `javascript: false`, `sandbox: true`, `contextIsolation: true`, sans `preload`, `webSecurity: true` ; **toute requête refusée** (`session.webRequest.onBeforeRequest` → `cancel`, sauf l'adresse `data:` du document) ; chargement par `loadURL('data:text/html;charset=utf-8,…')` (jamais un fichier de la personne) ; navigation et nouvelles fenêtres refusées (`will-navigate`, `setWindowOpenHandler`) ; délai borné (proposé : 30 s, fenêtre détruite au-delà, `INTERNAL` expliqué) ; HTML borné en entrée (20 Mio, `PRINT_HTML_LIMITS.maxBytes`) et PDF borné en sortie (`MAX_DOCUMENT_BYTES`) ; une impression à la fois (file d'attente) ; fenêtre toujours détruite (`finally`).
+  - `printToPDF({ landscape, pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: par la feuille d'impression })`.
+- Essais attendus [P] : côté coordination, e2e dans l'application assemblée : un HTML qui tente une image, une feuille et une police distantes, un script et une redirection → PDF produit, **aucune requête sortie** (serveur local témoin sans aucun appel), aucun script exécuté ; délai dépassé ; entrée trop grande ; module non autorisé `FORBIDDEN`. Côté L (après le contrat) : `documents.exportViewPdf` et `documents.exportPlanningPdf` (ou un format `pdf` de `documents.exportView`) par `prepareExportTarget`/`writeExportFile` (R-41) et `shell.chooseSaveTarget`, essais d'API avec le double d'essai, e2e sur le vrai port.
+- Déjà prêt chez L (vérifié) : `src/core/documents/print-html.ts` (document autonome, texte échappé, politique de contenu `default-src 'none'`, bornes ; vue et planning de la lecture de R) ; essais `tests/unit/documents-print-html.test.ts` et `tests/integration/documents-print-pdf-chromium.test.ts` (impression réelle par le Chromium des essais, même moteur que `printToPDF` : PDF produit, aucune requête, aucun script ; ne prouve pas `printToPDF` lui-même).
+- Contexte : LIV-20261006-1450-L ; décision Q-23 (`docs/coordination/reponses/REP-20261006-1347-R-52-Q23.md`) ; inventaire des bibliothèques, ligne 10.
+- Options : (a) port `print` du `ModuleContext` (recommandé) ; (b) méthode d'API du `main` appelée par l'interface, le module ne rendant que le HTML (plus simple, mais le PDF passerait par l'interface et l'export ne serait pas une opération du module) ; (c) autre.
+- Bloqué : le branchement des exports PDF (vues, plannings).
+- Peut continuer : HTML imprimable, essais, préparation des actions d'interface.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1867,3 +1886,15 @@ LibreOffice sous Linux »).
 - **MC75-L-2** : noté (infobulle du tableau principal : libellé complet avec la fidélité ; voulu, pour qui survole la case).
 - `npm run verify` (fini à 18:20:47Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 268 fichiers réussis, 1 ignoré ; 2 873 tests réussis, 7 ignorés ; e2e 102 réussis. Fichier : cette fiche.
 - `check-overlaps --chantier L` **après la poussée** de `a16b6f8` (tête distante vérifiée égale, 18:21:03Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible.
+
+### 2026-10-06T15:08Z — LIV-20261006-1450-L reçu (lue à 14:51:05Z) : décision Q-23, PDF par `printToPDF`
+
+- **Reçu** ; contrôle des chevauchements **après** la poussée précédente (tête distante `619fb5a`, 14:51:45Z) : 0 bloquant. Fusion de l'assemblage `0412a43` (plus récent que `bedb968`) ; `npm install` (28 paquets ajoutés par la coordination).
+- **Étude** (R-52) : aucune bibliothèque ajoutée ; `webContents.printToPDF` d'Electron, déjà distribué (décision Q-23) ; DOCX → PDF reste au convertisseur facultatif. Frontière respectée : rien dans `src/main/**`, aucun import d'`electron` dans le backend.
+- **Demande de contrat L-17** écrite (section « Demandes au coordinateur ») : port `print` du `ModuleContext`, règles de sûreté, essais attendus, options.
+- **Préparé dans mes fichiers** : `src/core/documents/print-html.ts` (fonction pure) : `printHtml` (document autonome, en-tête répété à chaque page, A4 paysage par défaut, texte échappé, politique de contenu `default-src 'none'` en tête, bornes : 200 000 cellules, 32 767 caractères par cellule, 20 Mio) ; `viewPrintDocument` (vue de la méthode : en-têtes et cellules de `viewTable`) ; `planningPrintDocument` (planning de la lecture de R : tâches avec retrait du plan, dates, durée, avancement, ressources, prédécesseurs ; ressources). Choix réversibles, à revoir avec le port (bornes, mise en page).
+  - « Rapport » : aucun rapport n'est produit par le module Documents aujourd'hui ; à définir (compte rendu de réunion ou rapport de projet relèvent d'autres modules) : point ouvert pour la coordination.
+  - Nom de fichier et remplacement par `chooseSaveTarget` (R-41) : à brancher avec le contrat (même chemin que mes autres exports).
+- **Essais** : `tests/unit/documents-print-html.test.ts` (5 : balises du gabarit seulement malgré un texte hostile, aucune adresse ni gestionnaire, feuille sans `url(`, politique de contenu en tête, table vide, bornes, vue, planning XML et MPX du corpus) ; `tests/integration/documents-print-pdf-chromium.test.ts` (1 : impression réelle par le Chromium des essais, PDF produit, **aucune requête**, aucun dialogue de script, texte hostile affiché comme texte ; ignoré sans Chromium ; ne prouve pas `printToPDF`). Mutations (14:55Z, copie restaurée) : échappement retiré → 2 essais en échec ; politique de contenu retirée → 1 essai en échec : **détectées**.
+- **Estimation** (R-52) : branchement après le contrat : 1 à 2 cycles (hypothèse).
+- `npm run verify` (fini à 15:07:56Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 277 fichiers réussis, 1 ignoré ; 2 956 tests réussis, 7 ignorés ; e2e 103 réussis. Fichiers : `src/core/documents/print-html.ts` (nouveau), `tests/unit/documents-print-html.test.ts` (nouveau), `tests/integration/documents-print-pdf-chromium.test.ts` (nouveau), cette fiche (L-17, journal). Non vérifié sous Windows.
