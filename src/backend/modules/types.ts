@@ -312,7 +312,10 @@ export interface ProjectPathStep {
  * ou réduit, selon le **compte qui synchronise** ce poste (Q-4) :
  * - `workspace` : tous les postes de l'équipe ;
  * - `project` : les postes dont le compte lit ce projet (projet entier ; copies partielles : ADR-K11 v4 §C) ;
- * - `link` : une ligne qui relie deux projets a la portée de **ses deux** extrémités (lien `depends_on` entre projets) ;
+ * - `link` : une ligne qui relie deux projets (lien `depends_on` entre projets) a **deux** portées, une par extrémité,
+ *   jamais leur union : elle n'est remise qu'aux postes qui lisent **les deux** projets (ADR-K11 v4 §A.2 ; un lecteur
+ *   d'une seule extrémité la reçoit au lot L5 par l'extrémité de remplacement, Q-13) ; une extrémité « origine seule »
+ *   rend la ligne entière « origine seule » (texte de K, MC87-A-3, recopié au moment C MC88) ;
  * - `account` : les postes dont le compte qui synchronise est la valeur de `column` (préférences de U, R-51) ; une valeur
  *   de `noAccountValues` (par exemple `local`, préférences d'un espace individuel) ne désigne aucun compte : la ligne
  *   n'est remise à **aucun** poste et reste gardée au point (MC71-UC-11).
