@@ -9,7 +9,7 @@ import type { AssistantPreview, AssistantRunResult } from '../../../core/contrac
 import type { Proposal } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { assistantsReads } from './reads';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
 
@@ -52,15 +52,15 @@ export function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectCont
 export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const uid = useId();
   const projectId = ctx.project.id;
-  const configs = useQuery(() => call('providers.list'), [], (n) => n.some((x) => x.entityKind === 'provider'));
-  const proposals = useQuery(() => callIfAllowed('proposals.list', { projectId, sourceKind: 'ai' }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
-  const runs = useQuery(() => call('providers.runs', { projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
+  const configs = useQuery(() => assistantsReads.configs(), [], (n) => n.some((x) => x.entityKind === 'provider'));
+  const proposals = useQuery(() => assistantsReads.proposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
+  const runs = useQuery(() => assistantsReads.runs(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
   const enabled = (configs.data ?? []).filter((c) => c.enabled);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
   // Réunion source (QA-04) : l'action validée est reliée à la réunion dont les notes ont été envoyées.
   const meetingTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key);
   const meetings = useQuery(
-    () => (meetingTypes.length ? call('items.list', { projectId, typeKeys: meetingTypes }) : Promise.resolve([])),
+    () => assistantsReads.meetings(projectId, meetingTypes),
     [projectId, meetingTypes.join(',')],
     (n) => n.some((x) => x.entityKind === 'item'),
   );
@@ -96,7 +96,9 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         <p className="muted small">
           Facultatif : propose des actions à partir d’un compte rendu. Chaque action est une proposition à valider ou rejeter ; rien n’est créé sans vous.
         </p>
-        {enabled.length === 0 ? (
+        {configs.data === null ? (
+          <p className="muted small">Votre compte ne peut pas lire les connexions des fournisseurs.</p>
+        ) : enabled.length === 0 ? (
           <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Fournisseurs » (données envoyées acceptées).</EmptyState>
         ) : actionTypes.length === 0 ? (
           <EmptyState title="Aucun type d’action">La méthode de ce projet ne définit pas de type d’action.</EmptyState>
@@ -240,8 +242,12 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
       </section>
 
       <section className="card" aria-labelledby={`${uid}-props`}>
-        <h2 id={`${uid}-props`}>Propositions des assistants à valider ({pending.length})</h2>
-        {pending.length === 0 ? (
+        <h2 id={`${uid}-props`}>Propositions des assistants à valider{proposals.data === null ? '' : ` (${pending.length})`}</h2>
+        {proposals.data === null ? (
+          <p className="muted small" data-unreadable="proposals">
+            Votre compte ne peut pas lire les propositions de ce projet.
+          </p>
+        ) : pending.length === 0 ? (
           <p className="muted small">Aucune proposition en attente.</p>
         ) : (
           <ul className="providers-proposals">
@@ -254,7 +260,9 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
 
       <section className="card" aria-labelledby={`${uid}-runs`}>
         <h2 id={`${uid}-runs`}>Envois</h2>
-        {(runs.data ?? []).length === 0 ? (
+        {runs.data === null ? (
+          <p className="muted small">Votre compte ne peut pas lire les envois de ce projet.</p>
+        ) : (runs.data ?? []).length === 0 ? (
           <p className="muted small">Aucun envoi.</p>
         ) : (
           <table className="table providers-table">
