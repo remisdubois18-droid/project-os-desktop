@@ -115,4 +115,59 @@ describe('export en PDF par le port d’impression', () => {
       PRINT_HTML_LIMITS.maxRows = saved;
     }
   });
+
+  it('vue en PDF, règle R-41 (MC89-L-3) : fichier existant non confirmé refusé avant toute impression, fichier intact ; confirmé : remplacé', async () => {
+    const taken = join(env.root, 'vue-existante.pdf');
+    writeFileSync(taken, 'à garder');
+    await expect(app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'pdf', targetPath: taken })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(taken, 'utf8')).toBe('à garder');
+    expect(printer.calls).toHaveLength(0);
+    expect(await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'pdf', targetPath: taken, overwrite: true })).toMatchObject({ replaced: true });
+    expect(readFileSync(taken).equals(Buffer.from(FAKE_PDF))).toBe(true);
+  });
+
+  it('planning en PDF : borne en lignes contrôlée avant l’impression (MC89-L-3) ; tâches et ressources comptées', async () => {
+    const documentId = await importPiece('pieces/planning.mpx');
+    const saved = PRINT_HTML_LIMITS.maxRows;
+    PRINT_HTML_LIMITS.maxRows = 2;
+    try {
+      const out = join(env.root, 'planning-trop.pdf');
+      await expect(app.call('documents.exportPlanningPdf', { documentId, targetPath: out })).rejects.toMatchObject({
+        code: 'VALIDATION',
+        message: 'Impression impossible : 3 lignes, au-delà de 2 lignes par impression. Réduisez le contenu (recherche, filtre), puis recommencez.',
+      });
+      expect(printer.calls).toHaveLength(0);
+      expect(existsSync(out)).toBe(false);
+    } finally {
+      PRINT_HTML_LIMITS.maxRows = saved;
+    }
+  });
+
+  it('vue volumineuse par le produit (MC89-L-1) : refus nommé « 20 Mio » (VALIDATION, jamais une erreur interne), port jamais appelé, rien d’écrit', async () => {
+    // Espace distinct : méthode avec une vue qui montre la description (texte long).
+    const env3 = testEnv();
+    try {
+      const printer3 = fakePrinter();
+      const big = env3.makeApp({ printer: printer3 });
+      await big.call('workspace.create', { directory: join(env3.workspacesDir, 'ws'), name: 'WS' });
+      const definition = noteMethod();
+      definition.views.push({ key: 'actions_detail', label: 'Actions détaillées', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'description'] });
+      await big.call('methods.importDefinition', { definition });
+      const p3 = (await big.call('projects.create', { name: 'Volumineux', code: 'VOL', methodKey: NOTE_METHOD_KEY })).id;
+      // 140 descriptions de 32 767 « & » (échappés en « &amp; », 5 octets) : plus de 20 Mio une fois imprimables.
+      const amp = '&'.repeat(32_767);
+      for (let k = 0; k < 140; k++) await big.call('items.create', { projectId: p3, typeKey: 'action', title: `A${k}`, fields: { description: amp } });
+      const out = join(env3.root, 'volumineux.pdf');
+      const started = Date.now();
+      await expect(big.call('documents.exportView', { projectId: p3, viewKey: 'actions_detail', format: 'pdf', targetPath: out })).rejects.toMatchObject({
+        code: 'VALIDATION',
+        message: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.',
+      });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(printer3.calls).toHaveLength(0);
+      expect(existsSync(out)).toBe(false);
+    } finally {
+      env3.cleanup();
+    }
+  }, 60_000);
 });
