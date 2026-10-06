@@ -1,0 +1,128 @@
+{
+  "id": "E12-retirer",
+  "status": "préparé",
+  "date": "2026-10-05T23:51:43.023Z",
+  "detail": {
+    "recordingConsent": null,
+    "consents": [
+      {
+        "id": "01a10e6f-69ec-79af-8f81-deda1d1ed4bc",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "granted",
+        "participantsInformed": true,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:39:05.069Z",
+        "by": "Agent recette"
+      },
+      {
+        "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "granted",
+        "participantsInformed": true,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:39:49.026Z",
+        "by": "Agent recette"
+      },
+      {
+        "id": "01a10e7a-f9cb-7fb6-b067-d0c32dc3ce0c",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "withdrawn",
+        "participantsInformed": false,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:51:42.796Z",
+        "by": "Agent recette"
+      }
+    ],
+    "recordings": [
+      {
+        "id": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "meetingTitle": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "fileName": "capture-2026-10-05-23-41.webm",
+        "mimeType": "audio/webm",
+        "size": 849125,
+        "sha256": "4b34b70bf6a06ef6cf5789a49efff6e605390f424817712fdcf893b6101764ea",
+        "createdAt": "2026-10-05T23:42:32.279Z",
+        "createdBy": "Agent recette",
+        "audioDeletedAt": null,
+        "transcripts": []
+      },
+      {
+        "id": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "meetingTitle": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "fileName": "capture-2026-10-05-23-43.webm",
+        "mimeType": "audio/webm",
+        "size": 72361,
+        "sha256": "25a76c4b2bdc11ac494465071f51bf4a1281083d0179ad8a18fac30ef8a52abc",
+        "createdAt": "2026-10-05T23:43:06.386Z",
+        "createdBy": "Agent recette",
+        "audioDeletedAt": null,
+        "transcripts": []
+      },
+      {
+        "id": "01a10e73-336b-7bab-8680-a720a53fafa4",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "meetingTitle": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "fileName": "capture-2026-10-05-23-43.webm",
+        "mimeType": "audio/webm",
+        "size": 91045,
+        "sha256": "67112462a00d08817741c663aed7a4fefe2a51ffc7f6e14ef910ca78b367eb1b",
+        "createdAt": "2026-10-05T23:43:13.259Z",
+        "createdBy": "Agent recette",
+        "audioDeletedAt": null,
+        "transcripts": []
+      },
+      {
+        "id": "01a10e76-a4af-7024-a962-c867a401320b",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "meetingTitle": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "fileName": "capture-2026-10-05-23-46.webm",
+        "mimeType": "audio/webm",
+        "size": 101687,
+        "sha256": "34f06e016466d14646348c0586afb79b01403076575d012c649d043a1ebea73f",
+        "createdAt": "2026-10-05T23:46:58.863Z",
+        "createdBy": "Agent recette",
+        "audioDeletedAt": null,
+        "transcripts": []
+      },
+      {
+        "id": "01a10e7a-e896-73d4-958a-f7d213a08954",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "meetingTitle": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "fileName": "capture-2026-10-05-23-50-partielle.webm",
+        "mimeType": "audio/webm",
+        "size": 11308,
+        "sha256": "845823e494bd11faf9c10a16b18e94610d231abdc6fe5a1d1b11c244d93196ee",
+        "createdAt": "2026-10-05T23:51:38.390Z",
+        "createdBy": "Agent recette",
+        "audioDeletedAt": null,
+        "transcripts": []
+      }
+    ],
+    "text": "Enregistrements\n\nFacultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et aucune durée de conservation n’est réglée par défaut. Les actions tirées d’une transcription sont des propositions à valider.\n\nRéglages\nAucune durée de conservation n’est réglée par défaut : sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.\nAppliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.\nL’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.\nTant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.\nL’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.\nEn mode équipe, les accords, les enregistrements, les transcriptions et les règles appartiennent à l’espace (partagés entre les postes) ; les clés des moteurs restent dans le coffre de chaque poste.\nNotice aux participants\n\nRédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.\n\nFinalité\nResponsable\nDestinataires (dont un moteur de transcription externe, s’il est utilisé)\nÀ qui s’adresser\nAutres informations\nEnregistrer la notice\nConservation — Audio des enregistrements\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nConservation — Transcriptions\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nChoisir une réunion\nProjet\n— Choisir —\nRecette Word\nEssai\nRéunion\n— Choisir —\nR-1 — Réunion enregistrée\nRéunion « Réunion enregistrée »\nAccord d’enregistrement\nFinalité\nEssai de recette\nResponsable\nAgent recette\nDestinataires\nParticipants fictifs ; aucun moteur externe\nÀ qui s’adresser\nAgent recette\nAutres informations\nSeule la phrase fictive essai de recette, un, deux, trois sera prononcée pendant les phases actives.\n\nParticipants : aucun inscrit.\n\nAucun accord d’enregistrement en vigueur\n\nLes participants ont reçu l’information ci-dessus\nAccorder l’enregistrement\nRefuser\nAudio\n\nImportez un fichier audio existant (.wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac), 500 Mo au plus ; la capture du micro se fait depuis la réunion (panneau « Enregistrement »).\n\nImporter un fichier audio…\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 71 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 89 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-46.webm — 100 Ko — importé le 06/10/2026 01:46 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-50-partielle.webm — 12 Ko — importé le 06/10/2026 01:51 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\nHistorique des accords (3)"
+  }
+}

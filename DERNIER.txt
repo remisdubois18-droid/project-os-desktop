@@ -1,4 +1,4 @@
-﻿Vérification Project OS sur Windows — 2026-10-06 02:00:05
+Vérification Project OS sur Windows — 2026-10-06 02:00:05
 Système : Microsoft Windows 10 Famille 10.0.19045
 Node : v24.21.0 · npm : 11.19.0
 Révision : cfcafd63 (recette-locale)
@@ -39,3 +39,4 @@ OK     Contrôle des types (6 s)
 OK     Frontières d'architecture (1 s)
 ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
 Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
+Contrôles visuels 2026-10-06 : sources cfcafd63, application installée eef4ffcf (0.8.0) ; ouvertures réelles et réponses propriétaire consignées ; captures natives BLOQUÉ ; rapport rapports/2026-10-06-cfcafd63-controles-visuels.md

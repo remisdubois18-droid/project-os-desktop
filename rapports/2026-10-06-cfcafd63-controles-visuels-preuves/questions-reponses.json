@@ -1,0 +1,97 @@
+[
+  {
+    "id": "B6",
+    "question": "Le document « DOC-1 Modèle recette » est ouvert dans Word. Voyez-vous « Projet : Recette Word » et le marqueur « [Valeur absente : Document — Rédacteur] » surligné, sans message de réparation ? Jugez-vous l’affichage correct ?",
+    "reponse": null
+  },
+  {
+    "id": "B12",
+    "question": "La « Note générique recette » est ouverte dans Word. Dans Fichier → Informations, que voyez-vous pour Auteur et Société ? L’affichage est-il correct, sans message de réparation ?",
+    "reponse": null
+  },
+  {
+    "id": "C2",
+    "question": "Outlook affiche « Chargement du profil » après l’ouverture d’agenda-essai.ics. Voyez-vous ensuite A-1 le 5 octobre 2026 en journée entière, ou une demande de compte ? Ne créez pas de compte pour cet essai.",
+    "reponse": null
+  },
+  {
+    "id": "C5",
+    "question": "« suivi-essai » est ouvert dans Excel : A2 indique A-1, C2 « En cours » et D2 affiche 2. Voyez-vous la ligne 1 en gras et un affichage correct, sans message de réparation ? En sélectionnant D2, la barre de formule doit montrer =1+1.",
+    "reponse": null
+  },
+  {
+    "id": "F2",
+    "question": "Word affiche maintenant « DOC-3 Modèle recette dotx ». Le document montre-t-il « Projet : Recette Word », avec un affichage correct et sans message de réparation ?",
+    "reponse": null
+  },
+  {
+    "id": "F4",
+    "question": "« DOC-4 Classeur recette » est ouvert dans Excel. Voyez-vous B1 « Recette Word », B2 « [Valeur absente : Document — Rédacteur] » sans surlignage, B3 = 2 et la colonne A en gras, sans réparation ? Jugez-vous l’affichage correct ?",
+    "reponse": null
+  },
+  {
+    "id": "F6",
+    "question": "Le document ODT « DOC-5 Modèle recette odt » est ouvert dans Word. Son affichage vous paraît-il correct, sans erreur ni demande de réparation ?",
+    "reponse": null
+  },
+  {
+    "id": "F7",
+    "question": "« DOC-6 Présentation recette » est ouvert dans PowerPoint ; le texte de la diapositive est « Recette Word ». L’affichage vous paraît-il correct, sans message de réparation ?",
+    "reponse": null
+  },
+  {
+    "id": "F8",
+    "question": "Le fichier RTF « DOC-7 Modèle recette RTF » est ouvert dans Word en mode de compatibilité. Son affichage vous paraît-il correct, sans erreur ni demande de réparation ?",
+    "reponse": "Oui, affichage correct"
+  },
+  {
+    "id": "F9",
+    "question": "L’export « actions » est ouvert dans Excel : six colonnes, puis A-1 / Première action / En cours. L’affichage vous paraît-il correct, sans message de réparation ?",
+    "reponse": "Oui, affichage correct"
+  },
+  {
+    "id": "F10-ODS",
+    "question": "L’export ODS « actions » est maintenant ouvert dans Excel. Voyez-vous les six colonnes et A-1 avec un affichage correct, sans erreur ni demande de réparation ?",
+    "reponse": "Oui, affichage correct"
+  },
+  {
+    "id": "F10-CSV",
+    "question": "Le CSV « actions » est ouvert dans Excel. Voyez-vous une colonne par champ, notamment « Réf. », « Priorité », « Échéance » et « Première action », avec des accents corrects et un affichage correct ?",
+    "reponse": "Oui, colonnes et accents corrects"
+  },
+  {
+    "id": "F11",
+    "question": "L’export XLSX a demandé la fenêtre Windows « Enregistrer sous », mais elle n’est pas accessible à mon outil. Si elle est visible, choisissez le fichier fictif outputs/controles-visuels-2026-10-06-cfcafd63/fichiers/actions.xlsx. Windows demande-t-il de le remplacer ? Vous pouvez répondre « Oui », puis recopier le message affiché par Project OS.",
+    "reponse": null
+  },
+  {
+    "id": "M6",
+    "question": "« journal » est ouvert dans Excel. Voyez-vous les colonnes séparées, « Action » en français et « Code de l’action » en dernière colonne, avec des accents corrects ? Jugez-vous l’affichage correct ?",
+    "reponse": null
+  },
+  {
+    "id": "A1-page1",
+    "question": "L’installateur affiche « Pour qui cette application doit-elle être installée ? » et « Juste pour moi », avec une installation personnelle déjà présente. Voyez-vous cette page avec un affichage correct ? Je passerai ensuite à la page du dossier, puis j’annulerai sans installer.",
+    "reponse": "pour tous les utilsiateurs ou juste pour toi"
+  },
+  {
+    "id": "A1-page2",
+    "question": "La page du dossier affiche C:\\Users\\<COMPTE_ANONYMISE>\\AppData\\Local\\Programs\\Project OS. Voyez-vous ce chemin et un affichage correct ? Ne cliquez pas sur Installer ou Suivant : je vais annuler.",
+    "reponse": "Oui, chemin et affichage corrects"
+  },
+  {
+    "id": "Version",
+    "question": "Dans Project OS, ouvrez le menu « Aide » tout en haut, puis « À propos de Project OS ». Quelle version voyez-vous dans cette boîte ?",
+    "reponse": "Project OS 0.8.0"
+  },
+  {
+    "id": "E-micro",
+    "question": "La réunion fictive R-1 est affichée, sans enregistrement démarré. Confirmez-vous un vrai micro physique (pas Steam ni un micro virtuel), votre présence et votre accord pour prononcer seulement « essai de recette, un, deux, trois » pendant l’essai, puis écouter le fichier local ?",
+    "reponse": "Oui, micro physique et je suis prêt"
+  },
+  {
+    "id": "E9",
+    "question": "Le premier fichier audio est ouvert dans Edge InPrivate (nom terminé par 23-41-16.webm). Lancez sa lecture. Entendez-vous votre phrase avant et après la pause, sans voix pendant la pause ?",
+    "reponse": "Oui, la voix est correcte avant et après"
+  }
+]

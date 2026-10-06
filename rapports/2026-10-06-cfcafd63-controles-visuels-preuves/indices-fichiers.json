@@ -1,0 +1,183 @@
+[
+  {
+    "formulas": [
+      "1+1"
+    ],
+    "id": "C5",
+    "mode": "Lecture technique du fichier : aucune preuve du rendu natif",
+    "cells": [
+      {
+        "style": "1",
+        "ref": "A1",
+        "type": "s",
+        "text": "0"
+      },
+      {
+        "style": "1",
+        "ref": "B1",
+        "type": "s",
+        "text": "1"
+      },
+      {
+        "style": "1",
+        "ref": "C1",
+        "type": "s",
+        "text": "2"
+      },
+      {
+        "style": "1",
+        "ref": "D1",
+        "type": "s",
+        "text": "3"
+      },
+      {
+        "style": "",
+        "ref": "A2",
+        "type": "inlineStr",
+        "text": "A-1"
+      },
+      {
+        "style": "",
+        "ref": "B2",
+        "type": "s",
+        "text": "4"
+      },
+      {
+        "style": "",
+        "ref": "C2",
+        "type": "inlineStr",
+        "text": "En cours"
+      },
+      {
+        "style": "",
+        "ref": "D2",
+        "type": "",
+        "text": "1+12"
+      }
+    ]
+  },
+  {
+    "formulas": [
+      "1+1"
+    ],
+    "id": "F4",
+    "mode": "Lecture technique du fichier : aucune preuve du rendu natif",
+    "cells": [
+      {
+        "style": "1",
+        "ref": "A1",
+        "type": "s",
+        "text": "0"
+      },
+      {
+        "style": "",
+        "ref": "B1",
+        "type": "inlineStr",
+        "text": "Recette Word"
+      },
+      {
+        "style": "1",
+        "ref": "A2",
+        "type": "s",
+        "text": "2"
+      },
+      {
+        "style": "",
+        "ref": "B2",
+        "type": "inlineStr",
+        "text": "[Valeur absente : Document — Rédacteur]"
+      },
+      {
+        "style": "1",
+        "ref": "A3",
+        "type": "s",
+        "text": "4"
+      },
+      {
+        "style": "",
+        "ref": "B3",
+        "type": "",
+        "text": "1+12"
+      }
+    ]
+  },
+  {
+    "formulas": [],
+    "id": "F9",
+    "mode": "Lecture technique du fichier : aucune preuve du rendu natif",
+    "cells": [
+      {
+        "style": "",
+        "ref": "A1",
+        "type": "inlineStr",
+        "text": "Réf."
+      },
+      {
+        "style": "",
+        "ref": "B1",
+        "type": "inlineStr",
+        "text": "Titre"
+      },
+      {
+        "style": "",
+        "ref": "C1",
+        "type": "inlineStr",
+        "text": "Statut"
+      },
+      {
+        "style": "",
+        "ref": "D1",
+        "type": "inlineStr",
+        "text": "Responsable"
+      },
+      {
+        "style": "",
+        "ref": "E1",
+        "type": "inlineStr",
+        "text": "Priorité"
+      },
+      {
+        "style": "",
+        "ref": "F1",
+        "type": "inlineStr",
+        "text": "Échéance"
+      },
+      {
+        "style": "",
+        "ref": "A2",
+        "type": "inlineStr",
+        "text": "A-1"
+      },
+      {
+        "style": "",
+        "ref": "B2",
+        "type": "inlineStr",
+        "text": "Première action"
+      },
+      {
+        "style": "",
+        "ref": "C2",
+        "type": "inlineStr",
+        "text": "En cours"
+      },
+      {
+        "style": "",
+        "ref": "E2",
+        "type": "inlineStr",
+        "text": "Normale"
+      },
+      {
+        "style": "",
+        "ref": "F2",
+        "type": "inlineStr",
+        "text": "05/10/2026"
+      }
+    ]
+  },
+  {
+    "company": [],
+    "author": [],
+    "id": "B12",
+    "mode": "Métadonnées du fichier, pas les propriétés affichées dans Word"
+  }
+]

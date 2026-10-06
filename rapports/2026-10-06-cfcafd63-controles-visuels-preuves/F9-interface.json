@@ -1,0 +1,19 @@
+{
+  "id": "F9",
+  "title": "actions - Excel",
+  "values": [
+    "\t\t\t\t\t\t195 Élément (selectable, settable, string) A1 Value: Réf. ID: A1",
+    "\t\t\t\t\t\t196 Élément (selectable, settable, string) B1 Value: Titre ID: B1",
+    "\t\t\t\t\t\t197 Élément (selectable, settable, string) C1 Value: Statut ID: C1",
+    "\t\t\t\t\t\t198 Élément (selectable, settable, string) D1 Value: Responsable ID: D1",
+    "\t\t\t\t\t\t199 Élément (selectable, settable, string) E1 Value: Priorité ID: E1",
+    "\t\t\t\t\t\t200 Élément (selectable, settable, string) F1 Value: Échéance ID: F1",
+    "\t\t\t\t\t\t214 Élément (selectable, settable, string) A2 Value: A-1 ID: A2",
+    "\t\t\t\t\t\t215 Élément (selectable, settable, string) B2 Value: Première action ID: B2",
+    "\t\t\t\t\t\t216 Élément (selectable, settable, string) C2 Value: En cours ID: C2",
+    "\t\t\t\t\t\t218 Élément (selectable, settable, string) E2 Value: Normale ID: E2",
+    "\t\t\t\t\t\t219 Élément (selectable, settable, string) F2 Value: 05/10/2026 ID: F2"
+  ],
+  "capture": "BLOQUÉ : captures natives indisponibles",
+  "exportMethod": "API publique documents.exportView, sans dialogue Windows ; fichier véritable ouvert par association"
+}
