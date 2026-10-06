@@ -1,0 +1,30 @@
+{
+  "copie": {
+    "id": "J11-copier",
+    "status": "préparé",
+    "date": "2026-10-05T23:51:47.277Z",
+    "detail": {
+      "copied": {
+        "clearAfterSeconds": 60
+      },
+      "date": "2026-10-05T23:51:47.276Z",
+      "historyRead": false,
+      "tokenPublished": false
+    }
+  },
+  "nettoyage": {
+    "id": "J11-effacer",
+    "status": "préparé",
+    "date": "2026-10-05T23:55:14.409Z",
+    "detail": {
+      "clear": {
+        "cleared": false
+      },
+      "date": "2026-10-05T23:55:14.409Z",
+      "historyRead": false
+    }
+  },
+  "historyRead": false,
+  "ownerAbsent": true,
+  "conclusiveClipboardResult": false
+}

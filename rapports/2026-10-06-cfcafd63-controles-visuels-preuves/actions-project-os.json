@@ -1,0 +1,1170 @@
+[
+  {
+    "id": "B6",
+    "status": "préparé",
+    "date": "2026-10-05T22:35:51.261Z",
+    "detail": {
+      "ref": "DOC-1",
+      "template": "B5 DOCX Word",
+      "regeneratedToRestoreFictitiousProjectValue": true,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-8809-7dab-a1b0-c717d1c9b9b4\\DOC-1 Modèle recette.docx",
+      "version": 4,
+      "projectOsText": "DOC-1 Modèle recette\nEn rédaction\nDocument\nVersion 4\nModèle « Modèle recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv4\tGénérée depuis le modèle\t06/10/2026 00:35\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv3\tModifiée hors application\t05/10/2026 20:42\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv2\tModifiée hors application\t05/10/2026 20:42\nAgent recette · 13,0 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 4)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 4)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v4)."
+    }
+  },
+  {
+    "id": "info",
+    "status": "préparé",
+    "date": "2026-10-05T22:37:16.586Z",
+    "detail": {
+      "info": {
+        "name": "Project OS",
+        "version": "0.8.0",
+        "platform": "win32",
+        "desktop": true
+      },
+      "nightState": "Ready",
+      "installedRevision": "eef4ffcf",
+      "sourceRevision": "cfcafd63"
+    }
+  },
+  {
+    "id": "B12",
+    "status": "préparé",
+    "date": "2026-10-05T22:38:28.761Z",
+    "detail": {
+      "ref": "DOC-2",
+      "template": "B12 générique",
+      "regeneratedToRestoreFictitiousProjectValue": false,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-8a9a-7fd5-9dee-91f0e6eb73c5\\DOC-2 Note générique recette.docx",
+      "version": 1,
+      "projectOsText": "DOC-2 Note générique recette\nEn rédaction\nDocument\nVersion 1\nModèle « Note (modèle générique) »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 1,4 Ko\n\tEn rédaction\t3\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 4 emplacement(s) rempli(s)\n\n3 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nDocument — Description — Donnée non renseignée\nProjet — Description — Donnée non renseignée\nÉcarts avec les données de référence (version 1)\n\n1 écart(s) détecté(s) par rapport à la génération v1. Aucune correction n’est faite automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les données.\n\nEmplacement\tNature de l’écart\tDans le document\tDonnée de référence\tÀ la génération\tProvenance\t\nActions\n\nDate de génération\tDonnée de référence modifiée\t05/10/2026\t06/10/2026\t05/10/2026\tGénération du document\t\nLa donnée de référence a évolué : régénérez le document pour la reprendre."
+    }
+  },
+  {
+    "id": "info",
+    "status": "préparé",
+    "date": "2026-10-05T22:58:32.890Z",
+    "detail": {
+      "info": {
+        "name": "Project OS",
+        "version": "0.8.0",
+        "platform": "win32",
+        "desktop": true
+      },
+      "nightState": "Ready",
+      "installedRevision": "eef4ffcf",
+      "sourceRevision": "cfcafd63"
+    }
+  },
+  {
+    "id": "F2",
+    "status": "préparé",
+    "date": "2026-10-05T23:00:23.498Z",
+    "detail": {
+      "ref": "DOC-3",
+      "template": "F1",
+      "regeneratedToRestoreFictitiousProjectValue": false,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9cba-71e4-8031-00b35b02d545\\DOC-3 Modèle recette dotx.docx",
+      "version": 1,
+      "projectOsText": "DOC-3 Modèle recette dotx\nEn rédaction\nDocument\nVersion 1\nModèle « Modèle recette dotx »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 10,9 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 1)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v1)."
+    }
+  },
+  {
+    "id": "F4",
+    "status": "préparé",
+    "date": "2026-10-05T23:01:40.313Z",
+    "detail": {
+      "ref": "DOC-4",
+      "template": "F3",
+      "regeneratedToRestoreFictitiousProjectValue": true,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9d53-7903-b46e-22fef6a61de8\\DOC-4 Classeur recette.xlsx",
+      "version": 3,
+      "projectOsText": "DOC-4 Classeur recette\nEn rédaction\nDocument\nVersion 3\nModèle « Classeur recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv3\tGénérée depuis le modèle\t06/10/2026 01:01\nAgent recette · 7,0 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv2\tModifiée hors application\t05/10/2026 20:42\nAgent recette · 9,4 Ko\n\tEn rédaction\t—\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 7,0 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 3)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 3)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v3)."
+    }
+  },
+  {
+    "id": "exports-techniques",
+    "status": "préparé",
+    "date": "2026-10-05T23:02:26.354Z",
+    "detail": {
+      "mode": "API publiques; aucun dialogue natif simulé ni confirmé",
+      "exports": [
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\controles-visuels-2026-10-06-cfcafd63\\fichiers\\actions.xlsx",
+          "format": "xlsx",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "ebaafb1fef05eb295cbbbdd034ce2459d9b9a14b1387163652f7972fefff69f9",
+          "replaced": false
+        },
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\controles-visuels-2026-10-06-cfcafd63\\fichiers\\actions.ods",
+          "format": "ods",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "1c35b3f56c1bf3c5bdb3d0327bc3ffc6d883fcc9ee429dc8e3a148750a6e07ed",
+          "replaced": false
+        },
+        {
+          "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\controles-visuels-2026-10-06-cfcafd63\\fichiers\\actions.csv",
+          "format": "csv",
+          "columns": 6,
+          "rows": 1,
+          "truncated": 0,
+          "sha256": "f7743e82019f7eefbd2a7347e941c72df07d36ad72cc5df37f79fdf94a4122ce",
+          "replaced": false
+        }
+      ],
+      "journal": {
+        "path": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\outputs\\controles-visuels-2026-10-06-cfcafd63\\fichiers\\journal.csv",
+        "rows": 61
+      }
+    }
+  },
+  {
+    "id": "F6",
+    "status": "préparé",
+    "date": "2026-10-05T23:03:21.560Z",
+    "detail": {
+      "ref": "DOC-5",
+      "template": "F6",
+      "regeneratedToRestoreFictitiousProjectValue": false,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9ddb-7fb2-ae0b-8a4d2af29fcf\\DOC-5 Modèle recette odt.odt",
+      "version": 1,
+      "projectOsText": "DOC-5 Modèle recette odt\nEn rédaction\nDocument\nVersion 1\nModèle « Modèle recette odt »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 5,0 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 1)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v1)."
+    }
+  },
+  {
+    "id": "F7",
+    "status": "préparé",
+    "date": "2026-10-05T23:05:04.473Z",
+    "detail": {
+      "ref": "DOC-6",
+      "template": "F7",
+      "regeneratedToRestoreFictitiousProjectValue": false,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9e70-7c77-8752-af21d3706da7\\DOC-6 Présentation recette.pptx",
+      "version": 1,
+      "projectOsText": "DOC-6 Présentation recette\nEn rédaction\nDocument\nVersion 1\nModèle « Présentation recette »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 29,1 Ko\n\tEn rédaction\t0\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\nToutes les valeurs étaient renseignées.\n\nÉcarts avec les données de référence (version 1)\n\nLa relecture des valeurs d’un document .pptx n’est pas prise en charge : comparez le document avec les données dans son éditeur."
+    }
+  },
+  {
+    "id": "F8",
+    "status": "préparé",
+    "date": "2026-10-05T23:11:14.928Z",
+    "detail": {
+      "ref": "DOC-7",
+      "template": "F8",
+      "regeneratedToRestoreFictitiousProjectValue": false,
+      "workingPath": "C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\parcours-final\\A\\espaces\\Recette 0.8\\files\\documents\\01a10d59-9f1e-77b5-a48a-315ddf2b5c94\\DOC-7 Modèle recette RTF.rtf",
+      "version": 1,
+      "projectOsText": "DOC-7 Modèle recette RTF\nEn rédaction\nDocument\nVersion 1\nModèle « Modèle recette RTF »\nOuvrir pour modifier\nFiche et statut\nRégénérer depuis le modèle\nImporter une version…\nArchiver\nVersions\nVersion\tOrigine\tCréée\tStatut\tAbsentes\t\nActions\n\nv1\tGénérée depuis le modèle\t05/10/2026 20:35\nAgent recette · 48,8 Ko\n\tEn rédaction\t1\t\nConsulter\nComparer\nAperçu du texte\nAperçu fidèle (PDF)\nExporter en PDF…\nCompte rendu de génération (version 1)\n\nModèle v1, méthode exemple.simple_documents 1.0.0 · 1 emplacement(s) rempli(s)\n\n1 valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :\n\nDocument — Rédacteur — Donnée non renseignée\nÉcarts avec les données de référence (version 1)\n\nAucun écart : le document correspond aux données de référence (comparaison avec la génération v1)."
+    }
+  },
+  {
+    "id": "F11-natif",
+    "status": "BLOQUÉ",
+    "error": "Error: expect(locator).toHaveCount(expected) failed\n\nLocator:  getByRole('dialog')\nExpected: 0\nReceived: 1\nTimeout:  150000ms\n\nCall log:\n  - Expect \"toHaveCount\" getByRole('dialog') with timeout 150000ms\n  - waiting for getByRole('dialog')\n    300 × locator resolved to 1 element\n        - unexpected value \"1\"\n\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toHaveCount (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:17:667",
+    "date": "2026-10-05T23:18:36.521Z"
+  },
+  {
+    "id": "M6",
+    "status": "préparé",
+    "date": "2026-10-05T23:23:15.896Z",
+    "detail": {
+      "text": "Journal\n\nTous les événements de l’espace : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.\n\nExporter en CSV…\n\nIntégrité vérifiée Protections actives : la base refuse toute modification ou suppression d’événement. Numérotation continue : 61 événement(s), sans lacune.\n\nProjet\nTous\nHors projet (espace, méthodes)\nEssai\nRecette Word\nType d’élément\nTous\nconnector\nconnector_sync\nDocument\nModèle de document\nObjet — Action\nObjet — Document\nMéthode\nProjet\nprovider\nEspace\nAuteur\nTous\nAgent recette\nDu\nAu\nTexte\nRéinitialiser les filtres\n\n61 événements\n\nN°\tDate\tAuteur\tProjet\tÉlément\tAction\t\nDétail\n\n61\t06/10/2026 01:01\tAgent recette\tRecette Word\tDocument · 01a10d59-9d53-7903-b46e-22fef6a61de8\tDocument\tDétail\nde l’événement 61\n\n60\t06/10/2026 00:35\tAgent recette\tRecette Word\tDocument · 01a10d59-8809-7dab-a1b0-c717d1c9b9b4\tDocument\tDétail\nde l’événement 60\n\n59\t05/10/2026 20:42\tAgent recette\tRecette Word\tDocument · 01a10d59-8809-7dab-a1b0-c717d1c9b9b4\tDocument\tDétail\nde l’événement 59\n\n58\t05/10/2026 20:42\tAgent recette\tRecette Word\tDocument · 01a10d59-9d53-7903-b46e-22fef6a61de8\tDocument\tDétail\nde l’événement 58\n\n57\t05/10/2026 20:42\tAgent recette\tRecette Word\tDocument · 01a10d59-8809-7dab-a1b0-c717d1c9b9b4\tDocument\tDétail\nde l’événement 57\n\n56\t05/10/2026 20:35\tAgent recette\tRecette Word\tDocument · 01a10d59-9f1e-77b5-a48a-315ddf2b5c94\tDocument\tDétail\nde l’événement 56\n\n55\t05/10/2026 20:35\tAgent recette\tRecette Word\tObjet · DOC-7 « Modèle recette RTF »\tCréation\tDétail\nde l’événement 55\n\n54\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9ea6-76a4-b961-74bca3ed5bd5\tDocument\tDétail\nde l’événement 54\n\n53\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9ea6-76a4-b961-74bca3ed5bd5\tDocument\tDétail\nde l’événement 53\n\n52\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9ea6-76a4-b961-74bca3ed5bd5\tDocument\tDétail\nde l’événement 52\n\n51\t05/10/2026 20:35\tAgent recette\tRecette Word\tDocument · 01a10d59-9e70-7c77-8752-af21d3706da7\tDocument\tDétail\nde l’événement 51\n\n50\t05/10/2026 20:35\tAgent recette\tRecette Word\tObjet · DOC-6 « Présentation recette »\tCréation\tDétail\nde l’événement 50\n\n49\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9e0a-7602-9bf3-54823245d048\tDocument\tDétail\nde l’événement 49\n\n48\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9e0a-7602-9bf3-54823245d048\tDocument\tDétail\nde l’événement 48\n\n47\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9e0a-7602-9bf3-54823245d048\tDocument\tDétail\nde l’événement 47\n\n46\t05/10/2026 20:35\tAgent recette\tRecette Word\tDocument · 01a10d59-9ddb-7fb2-ae0b-8a4d2af29fcf\tDocument\tDétail\nde l’événement 46\n\n45\t05/10/2026 20:35\tAgent recette\tRecette Word\tObjet · DOC-5 « Modèle recette odt »\tCréation\tDétail\nde l’événement 45\n\n44\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9d8e-7d21-8fb3-0b7073fd9502\tDocument\tDétail\nde l’événement 44\n\n43\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9d8e-7d21-8fb3-0b7073fd9502\tDocument\tDétail\nde l’événement 43\n\n42\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9d8e-7d21-8fb3-0b7073fd9502\tDocument\tDétail\nde l’événement 42\n\n41\t05/10/2026 20:35\tAgent recette\tRecette Word\tDocument · 01a10d59-9d53-7903-b46e-22fef6a61de8\tDocument\tDétail\nde l’événement 41\n\n40\t05/10/2026 20:35\tAgent recette\tRecette Word\tObjet · DOC-4 « Classeur recette »\tCréation\tDétail\nde l’événement 40\n\n39\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9cee-7b48-9fc5-9745b195e19c\tDocument\tDétail\nde l’événement 39\n\n38\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9cee-7b48-9fc5-9745b195e19c\tDocument\tDétail\nde l’événement 38\n\n37\t05/10/2026 20:35\tAgent recette\tEspace\tModèle de document · 01a10d59-9cee-7b48-9fc5-9745b195e19c\tDocument\tDétail\nde l’événement 37\nPrécédent\nPage 1 sur 3\nSuivant",
+      "mode": "Journal réellement affiché; export sera effectué depuis son bouton"
+    }
+  },
+  {
+    "id": "M6-natif",
+    "status": "BLOQUÉ",
+    "error": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: true\nReceived: false\n\nCall Log:\n- Timeout 120000ms exceeded while waiting on the predicate\n    at captureRawStack (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright-core\\lib\\coreBundle.js:8588:17)\n    at callMatcherAsStep (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13310:57)\n    at Object.toBe (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\depot\\node_modules\\playwright\\lib\\matchers\\expect.js:13302:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:14:290",
+    "date": "2026-10-05T23:26:50.264Z"
+  },
+  {
+    "id": "E-info",
+    "status": "préparé",
+    "date": "2026-10-05T23:35:27.306Z",
+    "detail": {
+      "meetings": [],
+      "text": "Essai\nMéthode simple · v1.3.0\n1 élément\n+ Action\nAutre… ▾\nPILOTAGE\nTableau de bord\nDépendances\nVUES\nActions\nKanban\nPlanning\nCalendrier\nDécisions\nRegistre des réunions\nSUIVI\nRéunions\nPROJET\nFiche projet\nHistorique\nImports\nConnecteurs\nPlanifier une réunion\nÀ venir\n\nAucune réunion à venir.\n\nPassées\n\nAucune réunion passée.\n\nAucune réunion pour l’instant\n\nPlanifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et rédiger le compte rendu.",
+      "audioStarted": false
+    }
+  },
+  {
+    "id": "E-preparer",
+    "status": "BLOQUÉ",
+    "error": "locator.fill: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Objet', { exact: true })\u001b[22m\n\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:20:243",
+    "date": "2026-10-05T23:36:21.273Z"
+  },
+  {
+    "id": "E-preparer",
+    "status": "préparé",
+    "date": "2026-10-05T23:36:57.951Z",
+    "detail": {
+      "text": "Essai\nMéthode simple · v1.3.0\n2 éléments\n+ Action\nAutre… ▾\nPILOTAGE\nTableau de bord\nDépendances\nVUES\nActions\nKanban\nPlanning\nCalendrier\nDécisions\nRegistre des réunions\nSUIVI\nRéunions\nPROJET\nFiche projet\nHistorique\nImports\nConnecteurs\nPlanifier une réunion\nÀ venir\nR-1 Réunion enregistrée\n06/10/2026 · Réunion\nPlanifiée\nPassées\n\nAucune réunion passée.\n\nR-1 Réunion enregistrée\n06/10/2026\nPlanifiée\nRéunion\nFiche et statut\nEnregistrement\n\nAucun accord d’enregistrement en vigueur L’accord se donne après la notice aux participants, dans la section « Enregistrements ».\n\nDémarrer l’enregistrement\nLe micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.\nPréparation (0)\nTenue\nPropositions\nCompte rendu\nOrdre du jour\n\nAucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du dossier ci-dessous.\n\nNouveau point\nAjouter le point\nDossier de préparation\n\nCalculé à partir des données du projet au 06/10/2026.\n\nActions en retard (1)\nA-1 Première action — Action · En cours · Échéance : 05/10/2026\nAjouter à l’ordre du jour\nActions à échéance dans les 14 jours (0)\n\nAucun élément.\n\nAutres actions ouvertes (0)\n\nAucun élément.\n\nDécisions à instruire (0)\n\nAucun élément.\n\nPropositions en attente d’examen (0)\n\nAucun élément.",
+      "audioStarted": false
+    }
+  },
+  {
+    "id": "E-peripheriques",
+    "status": "préparé",
+    "date": "2026-10-05T23:38:16.381Z",
+    "detail": {
+      "inputs": [
+        {
+          "label": "",
+          "default": false
+        }
+      ],
+      "audioStarted": false
+    }
+  },
+  {
+    "id": "E-accorder",
+    "status": "BLOQUÉ",
+    "error": "locator.screenshot: Timeout 11995.262999999999ms exceeded.\nCall log:\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:22:933",
+    "date": "2026-10-05T23:39:17.131Z"
+  },
+  {
+    "id": "E-revenir",
+    "status": "BLOQUÉ",
+    "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(m)\n\n    at file:///C:/Users/<COMPTE_ANONYMISE>/Documents/Codex/2026-10-04/files-pasted-by-the-user-tu/work/reprise-2026-10-05/visuels-session.mjs:23:227",
+    "date": "2026-10-05T23:40:12.145Z"
+  },
+  {
+    "id": "E-revenir",
+    "status": "préparé",
+    "date": "2026-10-05T23:40:44.084Z",
+    "detail": {
+      "meeting": {
+        "id": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "title": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "date": "2026-10-06"
+      },
+      "participants": [],
+      "notice": {
+        "purpose": "Essai de recette",
+        "controller": "Agent recette",
+        "recipients": "Participants fictifs ; aucun moteur externe",
+        "contact": "Agent recette",
+        "other": "Seule la phrase fictive essai de recette, un, deux, trois sera prononcée pendant les phases actives."
+      },
+      "recordingConsent": {
+        "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "granted",
+        "participantsInformed": true,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:39:49.026Z",
+        "by": "Agent recette"
+      },
+      "consents": [
+        {
+          "id": "01a10e6f-69ec-79af-8f81-deda1d1ed4bc",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:05.069Z",
+          "by": "Agent recette"
+        },
+        {
+          "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:49.026Z",
+          "by": "Agent recette"
+        }
+      ],
+      "recordings": [],
+      "captures": []
+    }
+  },
+  {
+    "id": "E6-demarrer",
+    "status": "préparé",
+    "date": "2026-10-05T23:41:17.564Z",
+    "detail": {
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\n● Enregistrement en cours\n— 00:01 — 0 Ko écrits\n(au plus 500 Mo et 4 h par capture)\nPause\nArrêter et conserver\nAbandonner",
+      "devices": [
+        {
+          "label": "Default - Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": true
+        },
+        {
+          "label": "Communications - Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": false
+        },
+        {
+          "label": "Microphone (Steam Streaming Microphone)",
+          "default": false
+        },
+        {
+          "label": "Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "E7-pause",
+    "status": "préparé",
+    "date": "2026-10-05T23:41:46.809Z",
+    "detail": {
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\n❚❚ Capture en pause (micro coupé)\n— 00:29 — 460 Ko écrits\n(au plus 500 Mo et 4 h par capture)\nReprendre\nArrêter et conserver\nAbandonner",
+      "devices": [
+        {
+          "label": "",
+          "default": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "E8-reprendre",
+    "status": "préparé",
+    "date": "2026-10-05T23:42:09.834Z",
+    "detail": {
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\n● Enregistrement en cours\n— 00:30 — 460 Ko écrits\n(au plus 500 Mo et 4 h par capture)\nPause\nArrêter et conserver\nAbandonner",
+      "devices": [
+        {
+          "label": "Default - Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": true
+        },
+        {
+          "label": "Communications - Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": false
+        },
+        {
+          "label": "Microphone (Steam Streaming Microphone)",
+          "default": false
+        },
+        {
+          "label": "Casque (Beoplay H4 Hands-Free AG Audio) (Bluetooth)",
+          "default": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "E8-arreter",
+    "status": "préparé",
+    "date": "2026-10-05T23:42:33.329Z",
+    "detail": {
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\nDémarrer l’enregistrement\nLe micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.",
+      "devices": [
+        {
+          "label": "",
+          "default": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "E-revenir",
+    "status": "préparé",
+    "date": "2026-10-05T23:43:34.702Z",
+    "detail": {
+      "meeting": {
+        "id": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "title": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "date": "2026-10-06"
+      },
+      "participants": [],
+      "notice": {
+        "purpose": "Essai de recette",
+        "controller": "Agent recette",
+        "recipients": "Participants fictifs ; aucun moteur externe",
+        "contact": "Agent recette",
+        "other": "Seule la phrase fictive essai de recette, un, deux, trois sera prononcée pendant les phases actives."
+      },
+      "recordingConsent": {
+        "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "granted",
+        "participantsInformed": true,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:39:49.026Z",
+        "by": "Agent recette"
+      },
+      "consents": [
+        {
+          "id": "01a10e6f-69ec-79af-8f81-deda1d1ed4bc",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:05.069Z",
+          "by": "Agent recette"
+        },
+        {
+          "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:49.026Z",
+          "by": "Agent recette"
+        }
+      ],
+      "recordings": [
+        {
+          "id": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-41.webm",
+          "mimeType": "audio/webm",
+          "size": 849125,
+          "sha256": "4b34b70bf6a06ef6cf5789a49efff6e605390f424817712fdcf893b6101764ea",
+          "createdAt": "2026-10-05T23:42:32.279Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 72361,
+          "sha256": "25a76c4b2bdc11ac494465071f51bf4a1281083d0179ad8a18fac30ef8a52abc",
+          "createdAt": "2026-10-05T23:43:06.386Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 91045,
+          "sha256": "67112462a00d08817741c663aed7a4fefe2a51ffc7f6e14ef910ca78b367eb1b",
+          "createdAt": "2026-10-05T23:43:13.259Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        }
+      ],
+      "captures": [
+        {
+          "id": "01a10e71-6b2b-7af6-8d63-b2b5e9d40ea5",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 849125,
+          "chunks": 54,
+          "seconds": 53,
+          "startedAt": "2026-10-05T23:41:16.463Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:42:32.280Z",
+          "recordingId": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-068f-76b3-9beb-080ed7025e9c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 72361,
+          "chunks": 5,
+          "seconds": 5,
+          "startedAt": "2026-10-05T23:43:01.777Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:06.386Z",
+          "recordingId": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-1cfe-7ed8-84b8-cf956da07709",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 91045,
+          "chunks": 6,
+          "seconds": 6,
+          "startedAt": "2026-10-05T23:43:07.519Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:13.259Z",
+          "recordingId": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "note": null,
+          "keepable": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "E10-abandonner",
+    "status": "BLOQUÉ",
+    "error": "locator.click: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-recording-panel]').getByRole('button', { name: 'Démarrer l’enregistrement', exact: true })\u001b[22m\n\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:25:385",
+    "date": "2026-10-05T23:48:19.925Z"
+  },
+  {
+    "id": "E10-abandonner",
+    "status": "préparé",
+    "date": "2026-10-05T23:49:01.535Z",
+    "detail": {
+      "before": 4,
+      "after": 4,
+      "captures": [
+        {
+          "id": "01a10e71-6b2b-7af6-8d63-b2b5e9d40ea5",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 849125,
+          "chunks": 54,
+          "seconds": 53,
+          "startedAt": "2026-10-05T23:41:16.463Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:42:32.280Z",
+          "recordingId": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-068f-76b3-9beb-080ed7025e9c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 72361,
+          "chunks": 5,
+          "seconds": 5,
+          "startedAt": "2026-10-05T23:43:01.777Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:06.386Z",
+          "recordingId": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-1cfe-7ed8-84b8-cf956da07709",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 91045,
+          "chunks": 6,
+          "seconds": 6,
+          "startedAt": "2026-10-05T23:43:07.519Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:13.259Z",
+          "recordingId": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-5c4b-756a-bb1a-6b90ef7ceb0c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "aborted",
+          "mimeType": "audio/webm",
+          "bytes": 0,
+          "chunks": 0,
+          "seconds": 11,
+          "startedAt": "2026-10-05T23:46:40.332Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:51.087Z",
+          "recordingId": null,
+          "note": "abandonnée par l’utilisateur, fichier partiel retiré",
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-8986-77f1-b5f9-f4b68d094115",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 101687,
+          "chunks": 7,
+          "seconds": 7,
+          "startedAt": "2026-10-05T23:46:51.911Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:58.863Z",
+          "recordingId": "01a10e76-a4af-7024-a962-c867a401320b",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e78-7748-7cb3-8a4b-bd26cb2b9c47",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "interrupted",
+          "mimeType": "audio/webm",
+          "bytes": 893,
+          "chunks": 3,
+          "seconds": 3,
+          "startedAt": "2026-10-05T23:48:58.313Z",
+          "startedBy": "Agent recette",
+          "endedAt": null,
+          "recordingId": null,
+          "note": null,
+          "keepable": true
+        }
+      ],
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\nDémarrer l’enregistrement\nLe micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.\nCapture démarrée le 06/10/2026 01:48 restée ouverte (0 Ko).\nTerminer et conserver\nAbandonner\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 71 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 89 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-46.webm — 100 Ko — importé le 06/10/2026 01:46 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative."
+    }
+  },
+  {
+    "id": "E10-nettoyer",
+    "status": "BLOQUÉ",
+    "error": "page.evaluate: Error: VALIDATION: Cette capture n’est pas interrompue.\n    at eval (eval at evaluate (:311:30), <anonymous>:1:74)\n    at async <anonymous>:337:30\n    at api (C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:5:23)\n    at C:\\Users\\<COMPTE_ANONYMISE>\\Documents\\Codex\\2026-10-04\\files-pasted-by-the-user-tu\\work\\reprise-2026-10-05\\visuels-session.mjs:29:277",
+    "date": "2026-10-05T23:50:12.824Z"
+  },
+  {
+    "id": "E11-demarrer",
+    "status": "préparé",
+    "date": "2026-10-05T23:50:17.151Z",
+    "detail": {
+      "captures": [
+        {
+          "id": "01a10e71-6b2b-7af6-8d63-b2b5e9d40ea5",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 849125,
+          "chunks": 54,
+          "seconds": 53,
+          "startedAt": "2026-10-05T23:41:16.463Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:42:32.280Z",
+          "recordingId": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-068f-76b3-9beb-080ed7025e9c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 72361,
+          "chunks": 5,
+          "seconds": 5,
+          "startedAt": "2026-10-05T23:43:01.777Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:06.386Z",
+          "recordingId": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-1cfe-7ed8-84b8-cf956da07709",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 91045,
+          "chunks": 6,
+          "seconds": 6,
+          "startedAt": "2026-10-05T23:43:07.519Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:13.259Z",
+          "recordingId": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-5c4b-756a-bb1a-6b90ef7ceb0c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "aborted",
+          "mimeType": "audio/webm",
+          "bytes": 0,
+          "chunks": 0,
+          "seconds": 11,
+          "startedAt": "2026-10-05T23:46:40.332Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:51.087Z",
+          "recordingId": null,
+          "note": "abandonnée par l’utilisateur, fichier partiel retiré",
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-8986-77f1-b5f9-f4b68d094115",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 101687,
+          "chunks": 7,
+          "seconds": 7,
+          "startedAt": "2026-10-05T23:46:51.911Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:58.863Z",
+          "recordingId": "01a10e76-a4af-7024-a962-c867a401320b",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e78-7748-7cb3-8a4b-bd26cb2b9c47",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "aborted",
+          "mimeType": "audio/webm",
+          "bytes": 893,
+          "chunks": 3,
+          "seconds": 3,
+          "startedAt": "2026-10-05T23:48:58.313Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:49:01.433Z",
+          "recordingId": null,
+          "note": "abandonnée par l’utilisateur, fichier partiel retiré",
+          "keepable": false
+        },
+        {
+          "id": "01a10e79-aaf3-764d-8924-bfe2c418b789",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "active",
+          "mimeType": "audio/webm",
+          "bytes": 0,
+          "chunks": 0,
+          "seconds": 0,
+          "startedAt": "2026-10-05T23:50:17.076Z",
+          "startedBy": "Agent recette",
+          "endedAt": null,
+          "recordingId": null,
+          "note": null,
+          "keepable": false
+        }
+      ],
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\n● Enregistrement en cours\n— 00:00 — 0 Ko écrits\n(au plus 500 Mo et 4 h par capture)\nPause\nArrêter et conserver\nAbandonner\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 71 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 89 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-46.webm — 100 Ko — importé le 06/10/2026 01:46 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative."
+    }
+  },
+  {
+    "id": "E-revenir",
+    "status": "préparé",
+    "date": "2026-10-05T23:51:14.357Z",
+    "detail": {
+      "meeting": {
+        "id": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "title": "Réunion enregistrée",
+        "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+        "date": "2026-10-06"
+      },
+      "participants": [],
+      "notice": {
+        "purpose": "Essai de recette",
+        "controller": "Agent recette",
+        "recipients": "Participants fictifs ; aucun moteur externe",
+        "contact": "Agent recette",
+        "other": "Seule la phrase fictive essai de recette, un, deux, trois sera prononcée pendant les phases actives."
+      },
+      "recordingConsent": {
+        "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+        "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+        "kind": "recording",
+        "decision": "granted",
+        "participantsInformed": true,
+        "note": null,
+        "recordingId": null,
+        "configId": null,
+        "destination": null,
+        "dataSent": [],
+        "used": false,
+        "at": "2026-10-05T23:39:49.026Z",
+        "by": "Agent recette"
+      },
+      "consents": [
+        {
+          "id": "01a10e6f-69ec-79af-8f81-deda1d1ed4bc",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:05.069Z",
+          "by": "Agent recette"
+        },
+        {
+          "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:49.026Z",
+          "by": "Agent recette"
+        }
+      ],
+      "recordings": [
+        {
+          "id": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-41.webm",
+          "mimeType": "audio/webm",
+          "size": 849125,
+          "sha256": "4b34b70bf6a06ef6cf5789a49efff6e605390f424817712fdcf893b6101764ea",
+          "createdAt": "2026-10-05T23:42:32.279Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 72361,
+          "sha256": "25a76c4b2bdc11ac494465071f51bf4a1281083d0179ad8a18fac30ef8a52abc",
+          "createdAt": "2026-10-05T23:43:06.386Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 91045,
+          "sha256": "67112462a00d08817741c663aed7a4fefe2a51ffc7f6e14ef910ca78b367eb1b",
+          "createdAt": "2026-10-05T23:43:13.259Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e76-a4af-7024-a962-c867a401320b",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-46.webm",
+          "mimeType": "audio/webm",
+          "size": 101687,
+          "sha256": "34f06e016466d14646348c0586afb79b01403076575d012c649d043a1ebea73f",
+          "createdAt": "2026-10-05T23:46:58.863Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        }
+      ],
+      "captures": [
+        {
+          "id": "01a10e71-6b2b-7af6-8d63-b2b5e9d40ea5",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 849125,
+          "chunks": 54,
+          "seconds": 53,
+          "startedAt": "2026-10-05T23:41:16.463Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:42:32.280Z",
+          "recordingId": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-068f-76b3-9beb-080ed7025e9c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 72361,
+          "chunks": 5,
+          "seconds": 5,
+          "startedAt": "2026-10-05T23:43:01.777Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:06.386Z",
+          "recordingId": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e73-1cfe-7ed8-84b8-cf956da07709",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 91045,
+          "chunks": 6,
+          "seconds": 6,
+          "startedAt": "2026-10-05T23:43:07.519Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:43:13.259Z",
+          "recordingId": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-5c4b-756a-bb1a-6b90ef7ceb0c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "aborted",
+          "mimeType": "audio/webm",
+          "bytes": 0,
+          "chunks": 0,
+          "seconds": 11,
+          "startedAt": "2026-10-05T23:46:40.332Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:51.087Z",
+          "recordingId": null,
+          "note": "abandonnée par l’utilisateur, fichier partiel retiré",
+          "keepable": false
+        },
+        {
+          "id": "01a10e76-8986-77f1-b5f9-f4b68d094115",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "finished",
+          "mimeType": "audio/webm",
+          "bytes": 101687,
+          "chunks": 7,
+          "seconds": 7,
+          "startedAt": "2026-10-05T23:46:51.911Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:46:58.863Z",
+          "recordingId": "01a10e76-a4af-7024-a962-c867a401320b",
+          "note": null,
+          "keepable": false
+        },
+        {
+          "id": "01a10e78-7748-7cb3-8a4b-bd26cb2b9c47",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "aborted",
+          "mimeType": "audio/webm",
+          "bytes": 893,
+          "chunks": 3,
+          "seconds": 3,
+          "startedAt": "2026-10-05T23:48:58.313Z",
+          "startedBy": "Agent recette",
+          "endedAt": "2026-10-05T23:49:01.433Z",
+          "recordingId": null,
+          "note": "abandonnée par l’utilisateur, fichier partiel retiré",
+          "keepable": false
+        },
+        {
+          "id": "01a10e79-aaf3-764d-8924-bfe2c418b789",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "status": "interrupted",
+          "mimeType": "audio/webm",
+          "bytes": 11308,
+          "chunks": 44,
+          "seconds": 0,
+          "startedAt": "2026-10-05T23:50:17.076Z",
+          "startedBy": "Agent recette",
+          "endedAt": null,
+          "recordingId": null,
+          "note": "capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque",
+          "keepable": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "E11-conserver",
+    "status": "préparé",
+    "date": "2026-10-05T23:51:38.506Z",
+    "detail": {
+      "text": "Enregistrement\n\nEnregistrement accordé le 06/10/2026 01:39 par Agent recette\n\nDémarrer l’enregistrement\nLe micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 71 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 89 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-46.webm — 100 Ko — importé le 06/10/2026 01:46 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-50-partielle.webm — 12 Ko — importé le 06/10/2026 01:51 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative."
+    }
+  },
+  {
+    "id": "E12-retirer",
+    "status": "préparé",
+    "date": "2026-10-05T23:51:43.023Z",
+    "detail": {
+      "recordingConsent": null,
+      "consents": [
+        {
+          "id": "01a10e6f-69ec-79af-8f81-deda1d1ed4bc",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:05.069Z",
+          "by": "Agent recette"
+        },
+        {
+          "id": "01a10e70-15a2-73f8-b575-c50e525a7003",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "granted",
+          "participantsInformed": true,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:39:49.026Z",
+          "by": "Agent recette"
+        },
+        {
+          "id": "01a10e7a-f9cb-7fb6-b067-d0c32dc3ce0c",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "kind": "recording",
+          "decision": "withdrawn",
+          "participantsInformed": false,
+          "note": null,
+          "recordingId": null,
+          "configId": null,
+          "destination": null,
+          "dataSent": [],
+          "used": false,
+          "at": "2026-10-05T23:51:42.796Z",
+          "by": "Agent recette"
+        }
+      ],
+      "recordings": [
+        {
+          "id": "01a10e72-9357-7f3d-ba92-1e9160fb9327",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-41.webm",
+          "mimeType": "audio/webm",
+          "size": 849125,
+          "sha256": "4b34b70bf6a06ef6cf5789a49efff6e605390f424817712fdcf893b6101764ea",
+          "createdAt": "2026-10-05T23:42:32.279Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-1892-718e-823e-2edb8b3e5e20",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 72361,
+          "sha256": "25a76c4b2bdc11ac494465071f51bf4a1281083d0179ad8a18fac30ef8a52abc",
+          "createdAt": "2026-10-05T23:43:06.386Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e73-336b-7bab-8680-a720a53fafa4",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-43.webm",
+          "mimeType": "audio/webm",
+          "size": 91045,
+          "sha256": "67112462a00d08817741c663aed7a4fefe2a51ffc7f6e14ef910ca78b367eb1b",
+          "createdAt": "2026-10-05T23:43:13.259Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e76-a4af-7024-a962-c867a401320b",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-46.webm",
+          "mimeType": "audio/webm",
+          "size": 101687,
+          "sha256": "34f06e016466d14646348c0586afb79b01403076575d012c649d043a1ebea73f",
+          "createdAt": "2026-10-05T23:46:58.863Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        },
+        {
+          "id": "01a10e7a-e896-73d4-958a-f7d213a08954",
+          "meetingId": "01a10e6d-78e9-7d1e-99cb-0a5bda9a2b52",
+          "meetingTitle": "Réunion enregistrée",
+          "projectId": "01a10d59-7ff9-7826-a5d7-d9968145e8d8",
+          "fileName": "capture-2026-10-05-23-50-partielle.webm",
+          "mimeType": "audio/webm",
+          "size": 11308,
+          "sha256": "845823e494bd11faf9c10a16b18e94610d231abdc6fe5a1d1b11c244d93196ee",
+          "createdAt": "2026-10-05T23:51:38.390Z",
+          "createdBy": "Agent recette",
+          "audioDeletedAt": null,
+          "transcripts": []
+        }
+      ],
+      "text": "Enregistrements\n\nFacultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et aucune durée de conservation n’est réglée par défaut. Les actions tirées d’une transcription sont des propositions à valider.\n\nRéglages\nAucune durée de conservation n’est réglée par défaut : sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.\nAppliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.\nL’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.\nTant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.\nL’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.\nEn mode équipe, les accords, les enregistrements, les transcriptions et les règles appartiennent à l’espace (partagés entre les postes) ; les clés des moteurs restent dans le coffre de chaque poste.\nNotice aux participants\n\nRédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.\n\nFinalité\nResponsable\nDestinataires (dont un moteur de transcription externe, s’il est utilisé)\nÀ qui s’adresser\nAutres informations\nEnregistrer la notice\nConservation — Audio des enregistrements\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nConservation — Transcriptions\n\nRègle en vigueur : aucune (rien n’est supprimé)\n\nDurée (jours) — vide : aucune règle\nJustification (finalité)\nEnregistrer la règle\nAperçu de ce qui serait supprimé\n\nApplication automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.\n\nChoisir une réunion\nProjet\n— Choisir —\nRecette Word\nEssai\nRéunion\n— Choisir —\nR-1 — Réunion enregistrée\nRéunion « Réunion enregistrée »\nAccord d’enregistrement\nFinalité\nEssai de recette\nResponsable\nAgent recette\nDestinataires\nParticipants fictifs ; aucun moteur externe\nÀ qui s’adresser\nAgent recette\nAutres informations\nSeule la phrase fictive essai de recette, un, deux, trois sera prononcée pendant les phases actives.\n\nParticipants : aucun inscrit.\n\nAucun accord d’enregistrement en vigueur\n\nLes participants ont reçu l’information ci-dessus\nAccorder l’enregistrement\nRefuser\nAudio\n\nImportez un fichier audio existant (.wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac), 500 Mo au plus ; la capture du micro se fait depuis la réunion (panneau « Enregistrement »).\n\nImporter un fichier audio…\n\ncapture-2026-10-05-23-41.webm — 830 Ko — importé le 06/10/2026 01:42 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 71 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-43.webm — 89 Ko — importé le 06/10/2026 01:43 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-46.webm — 100 Ko — importé le 06/10/2026 01:46 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\ncapture-2026-10-05-23-50-partielle.webm — 12 Ko — importé le 06/10/2026 01:51 par Agent recette\n\nTranscrire\n\nAucun moteur de transcription activé (section « Fournisseurs »). La transcription reste facultative.\n\nHistorique des accords (3)"
+    }
+  },
+  {
+    "id": "J11-copier",
+    "status": "préparé",
+    "date": "2026-10-05T23:51:47.277Z",
+    "detail": {
+      "copied": {
+        "clearAfterSeconds": 60
+      },
+      "date": "2026-10-05T23:51:47.276Z",
+      "historyRead": false,
+      "tokenPublished": false
+    }
+  },
+  {
+    "id": "J11-effacer",
+    "status": "préparé",
+    "date": "2026-10-05T23:55:14.409Z",
+    "detail": {
+      "clear": {
+        "cleared": false
+      },
+      "date": "2026-10-05T23:55:14.409Z",
+      "historyRead": false
+    }
+  }
+]

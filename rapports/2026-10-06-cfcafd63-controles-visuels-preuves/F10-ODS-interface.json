@@ -1,0 +1,21 @@
+{
+  "id": "F10-ODS",
+  "title": "actions - Excel",
+  "values": [
+    "\t\t\t177 volet actions ID: actions.ods",
+    "\t\t\t\t178 tabulation actions ID: actions.ods",
+    "\t\t\t\t\t\t205 Élément (selectable, settable, string) A1 Value: Réf. ID: A1",
+    "\t\t\t\t\t\t206 Élément (selectable, settable, string) B1 Value: Titre ID: B1",
+    "\t\t\t\t\t\t207 Élément (selectable, settable, string) C1 Value: Statut ID: C1",
+    "\t\t\t\t\t\t208 Élément (selectable, settable, string) D1 Value: Responsable ID: D1",
+    "\t\t\t\t\t\t209 Élément (selectable, settable, string) E1 Value: Priorité ID: E1",
+    "\t\t\t\t\t\t210 Élément (selectable, settable, string) F1 Value: Échéance ID: F1",
+    "\t\t\t\t\t\t224 Élément (selectable, settable, string) A2 Value: A-1 ID: A2",
+    "\t\t\t\t\t\t225 Élément (selectable, settable, string) B2 Value: Première action ID: B2",
+    "\t\t\t\t\t\t226 Élément (selectable, settable, string) C2 Value: En cours ID: C2",
+    "\t\t\t\t\t\t228 Élément (selectable, settable, string) E2 Value: Normale ID: E2",
+    "\t\t\t\t\t\t229 Élément (selectable, settable, string) F2 Value: 05/10/2026 ID: F2"
+  ],
+  "capture": "BLOQUÉ : captures natives indisponibles",
+  "opening": "Association Windows du fichier .ods (équivalent double-clic)"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "F11",
+  "action": "Export réel depuis Essai → Actions → Exporter… → Classeur Excel (.xlsx) → Choisir l’emplacement et exporter ; vrai dialogue Enregistrer sous",
+  "filenameVerified": "outputs/controles-visuels-2026-10-06-cfcafd63/fichiers/actions.xlsx",
+  "observed": "Champ Nom du fichier : chemin fictif complet effectivement saisi ; Return envoyé ; aucune confirmation remplacer accessible. Empreinte inchangée au relevé suivant. Escape envoyé pour annuler.",
+  "replacementConfirmed": false,
+  "expected": "Vue exportée : 1 ligne(s), 6 colonne(s) ; fichier existant remplacé — <chemin>",
+  "capture": "BLOQUÉ : FrameArrived timed out: timed out waiting on channel",
+  "ownerReply": null
+}

@@ -1,0 +1,8 @@
+{
+  "id": "C2",
+  "action": "Ouverture réelle de agenda-essai.ics par son association Windows",
+  "observed": "Ouverture -Microsoft Outlook ; Office LTSC ; Chargement du profil",
+  "eventShown": false,
+  "expected": "A-1 — Première action, 5 octobre 2026, journée entière",
+  "capture": "BLOQUÉ : capture native indisponible"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "F2",
+  "title": "DOC-3 Modèle recette dotx - Word",
+  "documentText": "[Valeur absente : Document — Rédacteur]",
+  "relevant": [
+    "Window: \"DOC-3 Modèle recette dotx - Word\", App: WINWORD.EXE.",
+    "\t0 fenêtre DOC-3 Modèle recette dotx - Word Secondary Actions: Raise",
+    "\t\t\t\t\t\t\t\t16 Barre de titre ‪DOC-3 Modèle recette dotx‬ - Enregistré dans ce PC",
+    "\t\t\t\t\t\t\t\t\t17 Élément de menu (disabled) ‪DOC-3 Modèle recette dotx‬ - Enregistré dans ce PC",
+    "\t\t\t128 volet DOC-3 Modèle recette dotx",
+    "\t\t\t\t129 document DOC-3 Modèle recette dotx",
+    "\t\t\t\t\t\t\t132 Contrôle de contenu de texte enrichi Projet — Nom",
+    "\t\t\t\t\t\t\t133 Contrôle de contenu de texte enrichi Document — Rédacteur",
+    "\t\t137 barre de titre (settable, string) Value: DOC-3 Modèle recette dotx - Word",
+    "[Valeur absente : Document — Rédacteur]"
+  ],
+  "capture": "BLOQUÉ : outil de capture natif indisponible",
+  "selectedText": "Projet : Recette Word\nRédacteur : [Valeur absente : Document — Rédacteur]"
+}

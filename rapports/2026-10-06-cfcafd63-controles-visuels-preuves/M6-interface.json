@@ -1,0 +1,32 @@
+{
+  "id": "M6",
+  "title": "journal - Excel",
+  "values": [
+    "\t\t\t167 volet journal ID: journal.csv",
+    "\t\t\t\t168 tabulation journal ID: journal.csv",
+    "\t\t\t\t\t\t195 Élément (selectable, settable, string) A1 Value: N° ID: A1",
+    "\t\t\t\t\t\t196 Élément (selectable, settable, string) B1 Value: Date (UTC) ID: B1",
+    "\t\t\t\t\t\t197 Élément (selectable, settable, string) C1 Value: Auteur ID: C1",
+    "\t\t\t\t\t\t198 Élément (selectable, settable, string) D1 Value: Projet ID: D1",
+    "\t\t\t\t\t\t199 Élément (selectable, settable, string) E1 Value: Genre ID: E1",
+    "\t\t\t\t\t\t200 Élément (selectable, settable, string) F1 Value: Type d’objet ID: F1",
+    "\t\t\t\t\t\t201 Élément (selectable, settable, string) G1 Value: Élément ID: G1",
+    "\t\t\t\t\t\t202 Élément (selectable, settable, string) H1 Value: Action ID: H1",
+    "\t\t\t\t\t\t203 Élément (selectable, settable, string) I1 Value: Changements ID: I1",
+    "\t\t\t\t\t\t204 Élément (selectable, settable, string) J1 Value: Données ID: J1",
+    "\t\t\t\t\t\t205 Élément (selectable, settable, string) K1 Value: Identifiant de l’élément ID: K1",
+    "\t\t\t\t\t\t206 Élément (selectable, settable, string) L1 Value: Code de l’action ID: L1",
+    "\t\t\t\t\t\t221 Élément (selectable, settable, string) H2 Value: Document ID: H2",
+    "\t\t\t\t\t\t240 Élément (selectable, settable, string) H3 Value: Document ID: H3",
+    "\t\t\t\t\t\t259 Élément (selectable, settable, string) H4 Value: Document ID: H4",
+    "\t\t\t\t\t\t278 Élément (selectable, settable, string) H5 Value: Document ID: H5",
+    "\t\t\t\t\t\t297 Élément (selectable, settable, string) H6 Value: Document ID: H6",
+    "\t\t\t\t\t\t316 Élément (selectable, settable, string) H7 Value: Document ID: H7",
+    "\t\t\t\t\t\t335 Élément (selectable, settable, string) H8 Value: Création ID: H8",
+    "\t\t\t\t\t\t354 Élément (selectable, settable, string) H9 Value: Document ID: H9"
+  ],
+  "capture": "BLOQUÉ : captures natives indisponibles",
+  "method": "Export réel backup.auditExportCsv du Journal fictif, ouvert dans Excel ; navigation native de sauvegarde non réalisée",
+  "rows": 61,
+  "nativeSaveAttempt": "Bouton Exporter en CSV… réellement activé ; Enregistrer sous lu. Saisie refusée deux fois : element 527 is not available in cached app state for Project OS.exe ; Escape envoyé, aucun journal-interface.csv créé. Le CSV journal.csv exporté via API est celui effectivement ouvert dans Excel."
+}

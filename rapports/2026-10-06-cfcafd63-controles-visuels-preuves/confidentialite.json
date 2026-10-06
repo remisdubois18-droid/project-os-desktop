@@ -1,0 +1,131 @@
+{
+  "textes": [
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/debut.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/actions-project-os.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/B6-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/B12-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/C2-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/C5-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F2-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F4-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F6-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F7-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F8-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F9-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F10-ODS-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F10-CSV-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/F11-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/M6-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/A1-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/version-affichee.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/captures-natives.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/cloture.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/J11-interface.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/E-micro.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/E9-ouverture.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/E11-arret.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/E12-final.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/cloture-systeme.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/nuit-reprise.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/questions-reponses.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels-preuves/indices-fichiers.json",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "rapports/2026-10-06-cfcafd63-controles-visuels.md",
+      "anonymiserExit": 0
+    },
+    {
+      "file": "DERNIER.txt",
+      "anonymiserExit": 0
+    }
+  ],
+  "copyOnly": true,
+  "imagesInspected": true,
+  "captureBytes": 581741
+}
