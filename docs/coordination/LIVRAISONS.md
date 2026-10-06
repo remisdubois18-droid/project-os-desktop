@@ -1333,6 +1333,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261006-0845-U — Moment C MC84 (M et U intégrés) et réponse à U-16 (journal réduit, R-42)
+- Revue : `revues/2026-10-06-moment-C-MC84.md` (deux relecteurs indépendants en parallèle) : M `0b5aa41` + `d14aa46` **levé** (mineur MC84-M-1) ; U `8a2643c` + `52bc841` **levé** (mineurs MC84-U-1 à U-4). Aucun bloquant. Réponse à U-16 : `reponses/REP-20261006-0845-U.md`. Texte : `scratchpad/gen/mc84/liv/U.txt` de la session de coordination.
+- Intégration poussée : fusions `1fcc28e` (M), `71b34af` (U), revue `9ff6386` (`npm run verify` de 08:26:40Z à 08:39:20Z sur `71b34af` : 2867 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
+- Livraison : déclencheur créé à 08:40:08Z, tiré une fois à 08:40:11Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. **Aucune livraison à M** (choix réversible R-42 : un seul mineur, MC84-M-1, porté à sa prochaine livraison).
+- Demandes portées : U (U-16 répondue ; MC84-U-1 à U-5). Proposition U-16 (a) à porter à K avec le moment A de la construction de R-48.
+
 ### LIV-20261006-0800-M — Moment C MC83, M non intégré (journal réduit, R-42)
 - Revue : `revues/2026-10-06-moment-C-MC83.md` (un relecteur indépendant) : M `0b5aa41` **levé sous réserves** par le relecteur, **non intégré** par la coordination : MC83-M-1, régression (garde de `recordings.meeting` au niveau du projet : un compte au droit porté par la réunion seule perd le panneau d'enregistrement). Mineurs MC83-M-2 à M-4. Texte : `scratchpad/gen/mc83/liv/M.txt` de la session de coordination.
 - Aucune intégration de code (assemblage inchangé, `2a51662` pour le code) ; revue et registre poussés (`d53d6b0`). `npm run verify` non lancé.
