@@ -892,7 +892,9 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   (autres chantiers) ne suivent pas encore les jetons.
 - Vérifié : `npm install` puis `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 276 fichiers
   d'essais, 2926 essais réussis, 36 ignorés ; e2e : 103 réussis, 1 ignoré, en 6,8 min). Non vérifié sous Windows.
-- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
+- Contrôle des chevauchements après la poussée de `33e34fce` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  15:12Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
 
 ## Compte rendu
 
