@@ -11088,3 +11088,5 @@ après L1 (L3 commence au plus tôt au moment C de L1).
 - portée non déclarée à `8146830` (lot de M non intégré) : `connector_mail_sends_no_delete`, `connector_syncs_no_delete`.
 Le retrait par portée de L2 se fait, comme le retrait générique, dans la copie de préparation avec la même levée et
 recréation des déclencheurs ; aucun déclencheur n'est levé dans un espace ouvert.
+
+**Contrôle des chevauchements** (accusé MC88) : `check-overlaps --chantier K` (17:51:28Z, après la poussée de `6432bae`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
