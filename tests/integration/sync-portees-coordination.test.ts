@@ -44,14 +44,32 @@ describe('portées des modules de la coordination', () => {
     expect(Object.keys(moduleOf('portfolio').tableScopes ?? {}).sort()).toEqual(tablesLike('portfolio'));
     expect(Object.keys(moduleOf('imports').tableScopes ?? {}).sort()).toEqual(tablesLike('import'));
 
-    // Formes attendues des chemins (lien à deux extrémités, ligne d'import par son lot).
-    expect(core.tableScopes?.links).toEqual({
-      kind: 'link',
-      ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }],
+    // Portées exactes, table par table (MC87-A-1 : une portée « espace » passe le contrôle sur toute table ; seule la
+    // comparaison complète verrait une table de projet déclarée par erreur avec la portée espace).
+    const ws = { kind: 'workspace' } as const;
+    const byProject = { kind: 'project', project: { column: 'project_id' } } as const;
+    expect(core.tableScopes).toEqual({
+      workspace_meta: ws,
+      method_versions: ws,
+      projects: { kind: 'project', project: { column: 'id' } },
+      ref_counters: byProject,
+      items: byProject,
+      proposals: byProject,
+      project_migrations: byProject,
+      project_phases: byProject,
+      milestone_decisions: byProject,
+      project_baselines: byProject,
+      links: {
+        kind: 'link',
+        ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }],
+      },
+      events: byProject,
     });
-    expect(moduleOf('imports').tableScopes?.import_rows).toEqual({
-      kind: 'project',
-      project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] },
+    expect(moduleOf('finance').tableScopes).toEqual({ finance_capacities: byProject });
+    expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws });
+    expect(moduleOf('imports').tableScopes).toEqual({
+      import_batches: byProject,
+      import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
     });
 
     // Capture inchangée : les modules sans réplication déclarée restent non captés.
