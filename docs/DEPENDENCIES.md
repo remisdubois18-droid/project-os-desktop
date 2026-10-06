@@ -16,7 +16,7 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 | lucide-react | 1.52.0 | ISC (icônes dérivées de Feather : MIT, dans le même fichier de licence) | Icônes du menu et des pages (Q-22) ; seul `renderer/components/icons.tsx` l'importe | 2026-10-06 |
 | node-diff3 | 3.2.1 | MIT | Fusion à trois points du brouillon partagé (R-48, lot L4) ; noyau ou backend | 2026-10-06 |
 | imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
-| nodemailer | 10.0.15 | MIT-0 | Client SMTP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
+| nodemailer | 10.0.15 | MIT-0 | **Non employé** (réponse M-18, `docs/coordination/reponses/REP-20261006-1630-M-18.md` : la bibliothèque remet le message aux destinataires acceptés quand un autre est refusé, contraire à la règle « tout ou rien » de l'envoi ; le client SMTP du projet est gardé) ; ni regroupé ni distribué ; seul `backend/modules/connectors/` pourrait l'importer ; retiré à la prochaine révision des paquets si aucun besoin n'apparaît | 2026-10-06 |
 
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
