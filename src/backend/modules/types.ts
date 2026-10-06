@@ -13,6 +13,7 @@ import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
 import type { MediaGate } from '../app/media-gate';
+import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
 
@@ -98,6 +99,13 @@ export interface ModuleContext {
    * rattachement de la session). Les temporaires d'un arrêt brutal sont retirés à chaque ouverture.
    */
   files: FilesPort;
+  /**
+   * Impression en PDF d'un document HTML autonome produit par le module (demande L-17, `REP-20261006-1630-L-17.md`) :
+   * **seul le module `documents`** peut imprimer ; tout autre module reçoit `FORBIDDEN` ; hors de l'application de
+   * bureau, `UNSUPPORTED`. Entrées contrôlées (`src/backend/app/print-gate.ts`), rendu par le processus principal dans
+   * une fenêtre cachée et isolée (`src/main/print-host.ts`).
+   */
+  print: PrintPort;
 }
 
 /* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
@@ -281,8 +289,13 @@ export interface ReplicationDeclaration {
 
 /**
  * Chemin d'une ligne vers son projet : valeur de `column` dans la ligne, puis, pour chaque étape de `via`, valeur de
- * `column` dans la ligne de `table` dont `key` vaut la valeur courante. Valeur nulle à une étape : la ligne est de
- * portée **espace** (par exemple un événement sans projet). Noms : identifiants SQL simples.
+ * `column` dans la ligne de `table` dont `key` vaut la valeur courante. Noms : identifiants SQL simples.
+ * - Valeur **nulle dans la colonne propre** de la ligne (`column`, avant toute étape) : la ligne est de portée
+ *   **espace** (par exemple un événement sans projet).
+ * - **Jonction absente** (aucune ligne de `table` dont `key` vaut la valeur courante) **ou valeur nulle à une étape
+ *   `via`** : la ligne est de portée **« origine seule »** : gardée au point, remise à **aucun** autre poste, et relevée
+ *   au journal du point comme anomalie (table, identifiant) ; jamais la portée espace (le projet est inconnu), jamais
+ *   le refus de l'opération (réserve MC86-K-1 ; règle écrite par K en tête du lot L1, recopiée par la coordination).
  */
 export interface ProjectPath {
   column: string;
