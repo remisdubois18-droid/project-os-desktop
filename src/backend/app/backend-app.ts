@@ -20,6 +20,7 @@ import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
+import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -39,6 +40,12 @@ export interface BackendAppOptions {
    * n'en reçoit que sa vue (`ModuleContext.secrets`).
    */
   secrets?: SecretStore;
+  /**
+   * Imprimeur en PDF du processus principal (`src/main/print-host.ts`, demande L-17) ; sans lui (essais, assistant hors
+   * ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seul le module `documents` l'atteint,
+   * par `ModuleContext.print`.
+   */
+  printer?: HtmlPrinter;
 }
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
@@ -65,7 +72,7 @@ export class BackendApp {
   readonly settings: AppSettingsStore;
   readonly dispatcher = new ApiDispatcher();
   /** Options de lancement, **sans** le coffre des secrets (jamais conservé sur l'application, voir le constructeur). */
-  readonly opts: Omit<BackendAppOptions, 'secrets'>;
+  readonly opts: Omit<BackendAppOptions, 'secrets' | 'printer'>;
   /**
    * Accès de l'interface au micro (P3-3) : armé seulement par le module `recordings` pendant une capture ; consulté par
    * les gestionnaires de permissions du processus principal (`allows`).
@@ -100,7 +107,7 @@ export class BackendApp {
   };
 
   constructor(options: BackendAppOptions) {
-    const { secrets, ...opts } = options;
+    const { secrets, printer, ...opts } = options;
     this.opts = opts;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.modules = opts.modules ?? BACKEND_MODULES;
@@ -123,6 +130,7 @@ export class BackendApp {
           capture: this.capturePortFor(m.id),
           writes: this.writesPortFor(m.id),
           files: this.filesPort,
+          print: scopedPrintPort(printer ?? null, m.id),
         },
       ]),
     );
