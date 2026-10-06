@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
 
 let mail: SimulatedMail;
 let env: TestEnv;
@@ -131,7 +132,8 @@ describe('messagerie IMAP/SMTP', () => {
     expect(l.messages[1]!.snippet).toBe('Le comité retient l’option B pour le budget révisé. Fin.');
     expect(l.messages[2]!.snippet).toBe('Merci de relancer le prestataire avant vendredi.');
     expect(l.messages.every((m) => m.proposalId === null)).toBe(true);
-    expect(mail.imapLog.some((l) => /^\S+ EXAMINE "INBOX"$/.test(l))).toBe(true);
+    // Boîte ouverte en lecture seule ; le nom est envoyé entre guillemets ou en atome selon le client (imapflow, Q-23).
+    expect(mail.imapLog.some((l) => /^\S+ EXAMINE "?INBOX"?$/.test(l))).toBe(true);
     expect(mail.imapLog.filter((l) => /FETCH/i.test(l)).every((l) => /BODY\.PEEK\[HEADER\.FIELDS/.test(l) && /BODY\.PEEK\[TEXT\]/.test(l) && !/BODY\[/.test(l))).toBe(true);
     expect(mail.imapLog.filter((l) => MODIFYING.test(l))).toEqual([]);
     expect(await app.call('connectors.mailMessages', { id: a.id, limit: 1 })).toMatchObject({ messages: [{ key: '7/13' }] });
@@ -268,6 +270,41 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect(t.error).not.toContain(mail.password);
     await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toSatisfy((e: Error) => !e.message.includes(mail.password));
     mail.mode = {};
+  });
+
+  it('Q-23 (imapflow) : retour à la ligne dans le mot de passe, l’identifiant ou la boîte refusé avant tout appel ; aucune connexion', async () => {
+    const server = { host: '127.0.0.1', port: mail.imapPort, security: 'none' as const, username: mail.user };
+    const before = mail.imapLog.length;
+    await expect(imapList(server, 'a\r\nA9 DELETE INBOX', 'INBOX', 5)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(imapProbe({ ...server, username: 'x\r\nA9 DELETE INBOX' }, mail.password, 'INBOX')).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(imapList(server, mail.password, 'INBOX\r\nA9 DELETE INBOX', 5)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(mail.imapLog.length).toBe(before);
+  });
+
+  it('Q-23 (imapflow) : aucun journal de la bibliothèque ; aucun secret écrit sur la sortie, même quand le serveur cite le mot de passe', async () => {
+    const written: string[] = [];
+    const keep = (out: NodeJS.WriteStream) => {
+      const orig = out.write.bind(out);
+      return vi.spyOn(out, 'write').mockImplementation(((chunk: unknown, ...rest: unknown[]) => {
+        written.push(String(chunk));
+        return (orig as (...a: unknown[]) => boolean)(chunk, ...rest);
+      }) as typeof out.write);
+    };
+    const spies = [keep(process.stdout), keep(process.stderr), ...(['log', 'info', 'warn', 'error', 'debug'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void written.push(a.map(String).join(' '))))];
+    try {
+      const server = { host: '127.0.0.1', port: mail.imapPort, security: 'none' as const, username: mail.user };
+      await imapList(server, mail.password, 'INBOX', 5);
+      mail.mode = { echoSecretOnExamine: true };
+      await expect(imapProbe(server, mail.password, 'INBOX')).rejects.toSatisfy((e: Error) => !e.message.includes(mail.password));
+      mail.mode = { echoSecret: true };
+      await expect(imapProbe(server, 'faux-mot-de-passe-xyz', 'INBOX')).rejects.toMatchObject({ message: 'Identification : refusé par le serveur IMAP.' });
+    } finally {
+      mail.mode = {};
+      for (const sp of spies) sp.mockRestore();
+    }
+    expect(written.filter((w) => /imap|LOGIN|EXAMINE|FETCH/i.test(w))).toEqual([]);
+    expect(written.join('\n')).not.toContain(mail.password);
+    expect(written.join('\n')).not.toContain('faux-mot-de-passe-xyz');
   });
 
   it('nom de boîte avec retour à la ligne refusé à la création (injection)', async () => {

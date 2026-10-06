@@ -1,7 +1,9 @@
 /**
  * Serveurs de messagerie simulés locaux (127.0.0.1, aucun identifiant réel ; mission 4 (b)) :
- * - IMAP : accueil, `LOGIN`, `EXAMINE`, `SELECT`, `UID SEARCH ALL`, `UID FETCH` (UID, RFC822.SIZE, en-têtes choisis,
- *   début du texte en littéral), `LOGOUT` ; toute commande est journalisée (pour vérifier qu'aucune ne modifie la boîte) ;
+ * - IMAP : accueil, `CAPABILITY`, `LOGIN`, `LIST`, `NOOP`/`ID`/`ENABLE`/`NAMESPACE` (sans effet), `EXAMINE`, `SELECT`,
+ *   `UID SEARCH ALL`, `UID FETCH` (UID, RFC822.SIZE, en-têtes choisis, début du texte en littéral ; ensemble d'UID en
+ *   liste ou en intervalles), `LOGOUT` ; toute commande est journalisée (pour vérifier qu'aucune ne modifie la boîte).
+ *   Commandes émises par la bibliothèque `imapflow` (Q-23) comprises ;
  * - SMTP : `EHLO`, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (points doublés retirés), `QUIT` ; messages reçus gardés.
  * Pannes : identifiant refusé, destinataire refusé, fin de message refusée, coupure ou réponse choisie après le texte.
  */
@@ -95,17 +97,27 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         if (!authed && state.mode.echoSecret) return w(`${tag} NO [AUTHENTICATIONFAILED] identifiants refusés : ${rest}\r\n`);
         return w(authed ? `${tag} OK LOGIN completed\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       }
+      if (cmd === 'CAPABILITY') {
+        w('* CAPABILITY IMAP4rev1 STARTTLS\r\n');
+        return w(`${tag} OK CAPABILITY completed\r\n`);
+      }
+      if (cmd === 'NOOP' || cmd.startsWith('ID ') || cmd.startsWith('ENABLE ') || cmd === 'NAMESPACE') return w(`${tag} OK done\r\n`);
       if (cmd === 'LOGOUT') {
         w('* BYE\r\n');
         w(`${tag} OK LOGOUT completed\r\n`);
         return void sock.end();
       }
       if (!authed) return w(`${tag} BAD not authenticated\r\n`);
+      if (cmd.startsWith('LIST ')) {
+        if (/""\s*""$/.test(rest!)) w('* LIST (\\Noselect) "/" ""\r\n');
+        else if (/INBOX"?$/i.test(rest!)) w('* LIST () "/" INBOX\r\n');
+        return w(`${tag} OK LIST completed\r\n`);
+      }
       if (cmd.startsWith('EXAMINE ') || cmd.startsWith('SELECT ')) {
         // Chaîne : texte placé avant le mot de passe (position choisie par l'essai, MC17-M-1).
         if (typeof state.mode.echoSecretOnExamine === 'string') return w(`${tag} NO ${state.mode.echoSecretOnExamine}${state.password}\r\n`);
         if (state.mode.echoSecretOnExamine) return w(`${tag} NO boîte indisponible pour le mot de passe ${state.password}\r\n`);
-        if (!/"INBOX"/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
+        if (!/^(EXAMINE|SELECT) "?INBOX"?(\s|$)/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
         w(`* ${state.inbox.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
         return w(`${tag} OK [${cmd.startsWith('EXAMINE') ? 'READ-ONLY' : 'READ-WRITE'}] done\r\n`);
       }
@@ -121,13 +133,25 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         return w(`${tag} OK FETCH completed\r\n`);
       }
       if (cmd.startsWith('UID FETCH ')) {
-        const set = rest!.split(' ')[2]!.split(',').map(Number);
+        const max = Math.max(0, ...state.inbox.map((x) => x.uid));
+        const set = rest!
+          .split(' ')[2]!
+          .split(',')
+          .flatMap((part) => {
+            const [a, b] = part.split(':').map((v) => (v === '*' ? max : Number(v)));
+            if (b === undefined) return [a!];
+            const out: number[] = [];
+            for (let u = Math.min(a!, b); u <= Math.max(a!, b); u++) out.push(u);
+            return out;
+          });
+        // Section d'en-têtes rendue telle que demandée (la bibliothèque relie la réponse à sa demande).
+        const fields = /BODY\.PEEK\[(HEADER\.FIELDS \([^)]*\))\]/i.exec(rest!)?.[1] ?? 'HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)';
         state.inbox.forEach((msg, i) => {
           if (!set.includes(msg.uid)) return;
           const head = Buffer.from(msg.headers + '\r\n', 'utf8');
           const body = Buffer.from(msg.body, 'utf8').subarray(0, 16384);
           const size = head.length + Buffer.byteLength(msg.body, 'utf8');
-          sock.write(`* ${i + 1} FETCH (UID ${msg.uid} RFC822.SIZE ${size} BODY[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] {${head.length}}\r\n`);
+          sock.write(`* ${i + 1} FETCH (UID ${msg.uid} RFC822.SIZE ${size} BODY[${fields}] {${head.length}}\r\n`);
           sock.write(head);
           sock.write(` BODY[TEXT]<0> {${body.length}}\r\n`);
           sock.write(body);

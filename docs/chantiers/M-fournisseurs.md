@@ -446,6 +446,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : LIV-20261003-1935-M (option (a) : libellés ajoutés par la coordination à son prochain passage ; M passe l'écart à `gap` après leur intégration)
 - Historique des réponses : LIV-20261003-1935-M
 
+### M-18 — SMTP par nodemailer : un destinataire refusé n'empêche plus la remise aux autres
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (règle du produit : propriétaire si besoin)
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-06 (LIV-20261006-1450-M, Q-23)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « nodemailer 10.0.15 envoie `DATA` dès qu'un destinataire au moins est accepté (`smtp-connection/index.js`, `_actionRCPT` : « if (envelope.rejected.length < envelope.to.length) … DATA ») ; aucune option ne l'empêche, et l'importation racine `nodemailer` (seule permise, `scripts/dependency-scopes.mjs`) n'offre pas de commande SMTP au détail. La règle actuelle du produit est « un refus du serveur signifie que rien n'est remis » (un destinataire refusé arrête l'envoi avant le texte). Que retenir ? »
+- Contexte : `src/backend/modules/connectors/mail-wire.ts` (`smtpSendSession`) ; essais `tests/integration/connectors-mail.test.ts` (refus du destinataire, MC13-M-1) ; décision Q-23 (« la politique du produit ne se délègue pas »). Le reste de la politique SMTP se garde avec nodemailer : grammaire stricte relue sur `err.response`, issue inconnue après la fin du texte (flux du message entièrement lu), masquage des secrets, délai, liaison.
+- Options : (a) garder le client SMTP du projet (nodemailer non employé pour l'envoi) ; (b) nodemailer, en acceptant la remise partielle, avec un résultat qui nomme les destinataires refusés et une trace exacte ; (c) nodemailer avec un seul destinataire par envoi (l'écran l'imposerait) ; (d) autre.
+- Bloqué : le passage de SMTP à nodemailer seulement.
+- Peut continuer : tout le reste (IMAP passé à imapflow dans ce lot ; SMTP inchangé en attendant, choix réversible R-42).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -2431,6 +2445,12 @@ compte réel, R-26) :
   `d53d6b0`. Revue `revues/2026-10-06-moment-C-MC83.md` lue, suites comprises. `check-overlaps --chantier M` après
   la poussée de `0b5aa41` (07:47:16Z) : 0 bloquant, 5 à examiner, verdict « vérification incomplète ».
 
+### 2026-10-06T15:11Z — Q-23 : IMAP par imapflow ; MC84-M-1
+- **LIV-20261006-1450-M reçu** (lu à 14:50Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `bedb968`, puis `npm install`. Revue `revues/2026-10-06-moment-C-MC84.md` et REP-20261006-1347-R-52-Q23 lues.
+  `check-overlaps --chantier M` après la poussée de `d14aa46` (08:09:33Z) : 0 bloquant, 5 à examiner, verdict
+  « vérification incomplète ».
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3706,3 +3726,49 @@ MC81 (`1456833`) : levée ; MC82 (`50e1287`) : levée sous réserves.
 - **Vérifié** : `npm run verify` (**07:59:41Z** → 08:09:23Z, après le dernier changement de code, dossier temporaire
   court redirigé, retiré ensuite) → **code 0** ; **2 863 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré.
   `check-overlaps` après la poussée : consigné à la prochaine livraison.
+
+## Q-23 : messagerie par bibliothèques reprises ; MC84-M-1 (LIV-20261006-1450-M, 2026-10-06) — compte rendu
+
+**Règle 15 (reprise d'abord), décision Q-23 du propriétaire** : `imapflow` 2.2.6 (MIT) et `nodemailer` 10.0.15
+(MIT-0), ajoutés par la coordination (revue de licence `docs/DEPENDENCIES.md`, portée limitée aux connecteurs). Raison :
+le protocole (analyse des réponses IMAP, littéraux, STARTTLS, identification) est un travail difficile et éprouvé par de
+nombreux utilisateurs ; le code maison le refaisait. Ce qui reste écrit par le projet est la **politique**.
+
+- **IMAP : fait** (`src/backend/modules/connectors/mail-wire.ts`, `imapList`, `imapProbe`). Reste maison :
+  boîte ouverte en lecture seule (`mailboxOpen(…, { readOnly: true })` → `EXAMINE`), lecture `BODY.PEEK` (en-têtes
+  choisis, début du texte borné à 16 Kio), aucune commande qui modifie la boîte ; liaison : TLS directe, STARTTLS
+  **exigé** (`doSTARTTLS: true`), en clair seulement si `mailServerProblems` l'a permis ; certificats vérifiés
+  (`rejectUnauthorized: true`) ; délai sur tout l'échange (30 s) ; réponses bornées (`maxLiteralSize`,
+  `maxResponseSize`, et contrôle du total reçu, 8 Mio) ; `logger: false`, sans IDLE, sans compression, sans `ENABLE`
+  automatique ; retours à la ligne refusés **avant** l'appel (mot de passe, identifiant, boîte) ; erreurs nommées par
+  étape, texte du serveur jamais repris pour l'identification, masqué (`scrubSecrets`) puis coupé ailleurs ; décodage
+  des en-têtes et extrait du texte inchangés. Les fonctions `decodeWords`, `parseHeaders`, `snippetOf` restent (aucune
+  bibliothèque reprise ne les rend plus simples sans lire tout le message).
+- **SMTP : non changé dans ce lot** (choix réversible R-42) : nodemailer remet le message aux destinataires acceptés
+  quand un autre est refusé, ce qui contredit la règle « un refus = rien n'est remis » ; question **M-18** à la
+  coordination. Le client SMTP du projet reste en service, avec ses essais.
+- **OAuth2** : non branché (décision du propriétaire à venir).
+- **Serveur simulé** (`tests/helpers/simulated/mail-server.ts`) : comprend aussi `CAPABILITY`, `LIST`, `NOOP`/`ID`/
+  `ENABLE`/`NAMESPACE` (sans effet), le nom de boîte en atome, les ensembles d'UID en intervalles, la section d'en-têtes
+  rendue telle que demandée. Commandes réellement envoyées par imapflow (relevé) : `LOGIN`, `CAPABILITY`, `LIST`,
+  `LSUB`, `EXAMINE INBOX`, `UID SEARCH ALL`, `UID FETCH … BODY.PEEK[HEADER.FIELDS (…)] BODY.PEEK[TEXT]<0.16384>`,
+  `LOGOUT`.
+- **Essais** (`tests/integration/connectors-mail.test.ts`, 28) : les 26 existants passent ; un seul adapté (le nom de
+  boîte de `EXAMINE` en atome ou entre guillemets ; la garde contre toute commande qui modifie la boîte, `SELECT`
+  compris, est gardée). Ajoutés : retours à la ligne refusés avant tout appel, aucune connexion ; aucun journal de la
+  bibliothèque ni secret sur la sortie (sorties et console espionnées), même quand le serveur cite le mot de passe.
+  Mutations (7 sur 7 détectées) : lecture-écriture (2 échecs), contrôle des retours à la ligne retiré (1), journal de
+  la bibliothèque (1), certificat non vérifié (2), STARTTLS opportuniste (11), masquage retiré (2), réponse trop
+  grande non nommée (1).
+- **MC84-M-1** : le `useQuery` simulé rend le résultat de la lecture au second rendu (`renderTwice`) ;
+  `tests/unit-web/recordings-lectures-gardees.test.ts` (13) vérifie le rendu : texte « ne peut pas lire »
+  (`data-unreadable`) sans droit ou sur refus du noyau, sans bandeau d'erreur ; panneau rendu avec les données
+  (`data-recording-panel`) avec un droit partiel ; onglet « Assistants » illisible ou vide selon le droit. Mutations
+  (4 sur 4 détectées) : texte changé, attribut du panneau changé, branche `null` retirée, onglet qui dit « vide » sans
+  droit.
+- R-48 (portée des tables de `connectors` et `providers`) : rien à faire avant la déclaration transmise.
+- Estimation du reste (règle 14) : SMTP, 1 à 2 cycles après la réponse à M-18 (hypothèse).
+- **Vérifié** : `npm install` puis `npm run verify` (**15:00:28Z** → 15:10:57Z, après le dernier changement de code,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 928 tests réussis**, 36 ignorés ; e2e **103
+  réussis**, 1 ignoré (dont `connectors-mail.spec.ts`, IMAP par imapflow dans l'application construite). Typecheck,
+  lint et frontières conformes. `check-overlaps` après la poussée : consigné à la prochaine livraison.
