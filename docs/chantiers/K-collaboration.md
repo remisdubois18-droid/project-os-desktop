@@ -11040,3 +11040,20 @@ commentaire de `ProjectPath` (`types.ts`) :
 après L1 (L3 commence au plus tôt au moment C de L1).
 
 **Contrôle des chevauchements** (accusé MC86) : `check-overlaps --chantier K` (16:08:46Z, après la poussée de `51c81b5`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-06T17:02Z — LIV-20261006-1710-K reçu (lu à 17:02Z ; règle MC86-K-1 recopiée dans `types.ts` par la coordination, `8737633` ; portées du noyau, `finance`, `portfolio`, `imports` déclarées ; port `ModuleContext.print` noté, sans effet sur K ; MC87-A-3 et A-4 pour L1 ; assemblage `2d247d4` fusionné, `npm install` fait)
+
+**En tête de L1 — combinaison des portées (MC87-A-3)** :
+- **Lien à deux extrémités** : chaque extrémité est résolue par son `ProjectPath` ; la ligne a **deux** portées (une par
+  extrémité), jamais leur union. Comme toute opération n'est remise qu'à un poste dont la portée contient **toutes** ses
+  portées (ADR-K11 v4 §A.2), un lien entre A et B n'est remis qu'aux postes qui lisent **A et B** ; un lecteur de A seul
+  le reçoit au lot L5 par l'extrémité de remplacement (Q-13). Une extrémité « origine seule » (jonction absente) rend la
+  ligne entière « origine seule ».
+- **« Origine seule » dans une opération** : c'est une portée qu'**aucun** poste ne contient. Une opération qui écrit
+  au moins une ligne « origine seule » n'est donc remise à **aucun** autre poste, quelles que soient ses autres lignes ;
+  elle est gardée au point, l'anomalie relevée (table, identifiant). Une opération sans aucune ligne répliquée reste
+  « origine seule » (A.5).
+- **Essais de L1** : lien entre A et B → remis au lecteur de A et B, pas au lecteur de A seul ; opération qui écrit une
+  ligne de A et une ligne dont l'étape `via` ne trouve pas sa jonction → remise à personne, anomalie relevée ; ligne
+  dont la colonne propre est nulle → portée espace.
+- **MC87-A-4** (rappel de MC86-K-7) : `viaItem` réutilisé dans `meetings/index.ts` en L1.
