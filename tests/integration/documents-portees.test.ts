@@ -26,7 +26,8 @@ describe('portées des tables du module Documents', () => {
     };
     const report = checkTableScopes(BACKEND_MODULES, columnsOf);
     expect(report.problems.filter((p) => p.module === 'documents')).toEqual([]);
-    expect(report.unscoped.filter((u) => u.module === 'documents')).toEqual([]);
+    // `report.unscoped` ne liste que les modules qui déclarent une réplication (MC88-L-5) : la couverture des tables
+    // `document_*` est vérifiée ci-dessous, contre le schéma réel.
     const documents = BACKEND_MODULES.find((m) => m.id === 'documents')!;
     expect(Object.keys(documents.tableScopes ?? {}).sort()).toEqual(
       db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'document\\_%' ESCAPE '\\'`).map((r) => r.name).sort(),
