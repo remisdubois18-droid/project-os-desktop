@@ -1,7 +1,8 @@
 /**
  * Action « Exporter » d'une vue de la méthode (mission 3 de L, point 4 ; UC-16) : déclarée dans le point d'extension
  * des actions d'une vue (`viewActions`, pré-câblage P3-4). Exporte la table de la vue telle qu'affichée (options
- * courantes : recherche, éléments terminés masqués, tri) en `.xlsx`, `.ods` ou `.csv`, à l'emplacement choisi ; toutes
+ * courantes : recherche, éléments terminés masqués, tri) en `.xlsx`, `.ods`, `.csv` ou `.pdf` (impression intégrée,
+ * décision Q-23), à l'emplacement choisi ; toutes
  * les valeurs en texte, aucune formule. Le calcul de la table est celui du noyau, fait par `documents.exportView`.
  */
 import { useState } from 'react';
@@ -16,6 +17,7 @@ const FORMAT_LABELS: Record<ViewExportFormat, string> = {
   xlsx: 'Classeur Excel (.xlsx)',
   ods: 'Classeur ODF (.ods)',
   csv: 'Valeurs séparées par « ; » (.csv)',
+  pdf: 'Document PDF à imprimer (.pdf)',
 };
 
 /** Nom de fichier proposé : libellé de la vue rendu portable par la règle unique du produit (M3-L-6). */

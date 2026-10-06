@@ -48,8 +48,16 @@ describe('document imprimable autonome', () => {
   });
 
   it('bornes : trop de cellules, cellule trop longue : refus expliqué (VALIDATION)', () => {
-    const many = Array.from({ length: PRINT_HTML_LIMITS.maxCells }, () => ['x']);
-    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: many }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('cellules') });
+    // Lignes (MC87-B-3) : 20 000 acceptées, 20 001 refusées avant tout appel au port, nombre et borne cités.
+    const row = ['x'];
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: Array.from({ length: PRINT_HTML_LIMITS.maxRows }, () => row) }], footer: '' }))).toBeUndefined();
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: Array.from({ length: PRINT_HTML_LIMITS.maxRows }, () => row) }, { columns: ['A'], rows: [row] }], footer: '' }))).toMatchObject({
+      code: 'VALIDATION',
+      message: 'Impression impossible : 20 001 lignes, au-delà de 20 000 lignes par impression. Réduisez le contenu (recherche, filtre), puis recommencez.'.replace(/ (?=\d{3}\b)/g, '\u202f'),
+    });
+    // Cellules : 1 000 lignes de 200 colonnes (sous la borne des lignes) refusées.
+    const wide = Array.from({ length: 200 }, () => 'x');
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: wide, rows: Array.from({ length: 1_000 }, () => wide) }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('cellules') });
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars + 1)]] }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('une cellule dépasse') });
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars)]] }], footer: '' }))).toBeUndefined();
     // Taille totale : contrôlée pendant la construction (MC86-L-2) : refus nommé, jamais une `RangeError`.

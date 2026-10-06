@@ -491,6 +491,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Bloqué : le branchement des exports PDF (vues, plannings).
 - Peut continuer : HTML imprimable, essais, préparation des actions d'interface.
 
+### L-18 — Exports PDF branchés : contrat, précision d'accès et registre
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (`docs/CONTRACTS.md`, registre) et K (`src/core/access/catalog.ts`)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — base 2d247d4 — 2026-10-06T17:10Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « (1) Reporter dans `docs/CONTRACTS.md` le format `pdf` de `documents.exportView` et la nouvelle méthode `documents.exportPlanningPdf` ({ documentId, versionId?, targetPath, overwrite? } → { path, sha256, size, version, tasks, resources, replaced }) ; (2) K : donner à `documents.exportPlanningPdf` la même précision que `documents.exportProjectXml` et `documents.exportPdf` (lecture, portée de l'élément) — elle relève aujourd'hui de la règle par défaut ; (3) registre : ligne de l'export PDF (MC86-L-10) avec `src/core/documents/print-html.ts`, `src/backend/modules/documents/{export-view,planning-export}.ts`, `src/renderer/features/documents/{ExportViewAction,ExportProjectXmlAction}.tsx`. »
+- Contexte : LIV-20261006-1710-L ; réponse L-17.
+- Options : précision identique à `documents.exportProjectXml` (recommandé) / règle par défaut maintenue.
+- Bloqué : rien côté L.
+- Peut continuer : tout.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
@@ -1910,3 +1922,17 @@ LibreOffice sous Linux »).
 - **Mutations** (16:10Z, copies restaurées) : contrôle de taille retiré, orientation non filtrée, portée de `document_versions` retirée, Chromium présent mais non démarrable (`PLAYWRIGHT_BROWSERS_PATH` vers un faux exécutable) → **4 sur 4 détectées**. Essais ciblés : 8 (impression) + 2 (portées, avec l'essai de K) réussis.
 - `npm run verify` (fini à 16:21:56Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 282 fichiers réussis, 1 ignoré ; 2 978 tests réussis, 7 ignorés ; e2e 103 réussis. Fichiers : `src/core/documents/print-html.ts`, `src/backend/modules/documents/index.ts`, `tests/unit/documents-print-html.test.ts`, `tests/integration/documents-print-pdf-chromium.test.ts`, `tests/integration/documents-portees.test.ts` (nouveau), cette fiche. Non vérifié sous Windows.
 - `check-overlaps --chantier L` **après la poussée** de `2810f76` (tête distante vérifiée égale, 16:22:17Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible ; exports PDF en attente du port de la coordination (L-17).
+
+### 2026-10-06T17:20Z — LIV-20261006-1710-L reçu (lue à 17:02:08Z) : port d'impression prêt, exports PDF branchés
+
+- **Reçu** ; fusion de l'assemblage `2d247d4` ; `npm install` (à jour).
+- **Fait** (décision Q-23, réponse L-17) :
+  - `documents.exportView` accepte le format **`pdf`** : table de la vue (règle unique du noyau, options de l'écran) → `viewPrintDocument` → `printHtml` → `ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' })` ; résultat jamais cru (en-tête `%PDF-`) ; écriture par `writeExportFile` (R-41) ; cellules raccourcies à 32 767 caractères comme dans les classeurs.
+  - Nouvelle méthode **`documents.exportPlanningPdf`** (contrat dans `src/core/contracts/api/documents.ts`) : planning de la lecture de R (`planningOf`) → `planningPrintDocument` → port → écriture R-41 ; jamais une nouvelle version.
+  - **Borne de 20 000 lignes par impression** (MC87-B-3) dans `printHtml` (`PRINT_HTML_LIMITS.maxRows`), contrôlée **avant** l'appel au port : refus `VALIDATION` en français, nombre de lignes et borne cités ; mention « Produit par Project OS le … à HH:MM » en pied (`printedBy`).
+  - Interface : format « Document PDF à imprimer (.pdf) » dans la fenêtre « Exporter la vue » ; bouton **« Exporter le planning en PDF… »** sur une version de planning (libellé distinct de « Exporter en PDF… », la conversion par le convertisseur facultatif ; nom proposé `<titre> v<n>.pdf` ; fenêtre commune `shell.chooseSaveTarget`, remplacement confirmé).
+  - Matrice : ligne PDF du module « Export des vues » (export couvert F2, sans convertisseur ; limites : mise en page, bornes, non vérifié sous Windows) ; inventaire du PDF complété ; `docs/formats/MATRICE.md` régénérée.
+- **Essais** : `tests/integration/documents-export-pdf-print.test.ts` (4, double `fakePrinter` de la coordination : vue en PDF, HTML transmis et options ; planning MPX et XML de projet ; refus sans imprimeur `UNSUPPORTED`, résultat qui n'est pas un PDF, fichier existant non confirmé avant toute impression, pas un planning ; borne des lignes avant le port, port jamais appelé) ; `tests/unit/documents-print-html.test.ts` (borne : 20 000 lignes acceptées, 20 001 refusées, message exact) ; **e2e dans l'application construite** `tests/e2e/documents-export-pdf.spec.ts` : chemin `main.ts` → `BackendApp` → `ctx.print` → imprimeur réel : vue en PDF par l'action « Exporter… » (fichier `%PDF-`), planning par « Exporter le planning en PDF… » (fichier `%PDF-`, message « 2 tâches, 1 ressource »), refus nommé par l'API réelle. Capture `l04-export-planning-pdf` relue. Essais alignés : `formats.spec.ts` (40 lignes couvertes), `documents-pdf.spec.ts` (ligne PDF du module Documents désignée).
+- **Mutations** (17:08Z, copies restaurées) : contrôle `%PDF-` retiré (vue ; planning), borne des lignes retirée, orientation portrait → **4 sur 4 détectées**.
+- Demande **L-18** écrite (contrat, précision d'accès de K, registre).
+- `npm run verify` (fini à 17:20:26Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 285 fichiers réussis, 1 ignoré ; 2 989 tests réussis, 7 ignorés ; e2e 105 réussis. Fichiers : `src/core/contracts/api/documents.ts`, `src/core/documents/print-html.ts`, `src/core/formats/{inventory,views}.ts`, `docs/formats/MATRICE.md`, `src/backend/modules/documents/{export-view,planning-export,index}.ts`, `src/renderer/features/documents/{ExportViewAction,ExportProjectXmlAction,DocumentView}.tsx`, `tests/integration/documents-export-pdf-print.test.ts` (nouveau), `tests/e2e/documents-export-pdf.spec.ts` (nouveau), `tests/unit/documents-print-html.test.ts`, `tests/e2e/{formats,documents-pdf}.spec.ts`, cette fiche. Impression réelle vérifiée sous Linux ; non vérifiée sous Windows.
