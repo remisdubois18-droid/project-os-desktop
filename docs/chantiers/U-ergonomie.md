@@ -924,7 +924,12 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Contrôle des chevauchements après la poussée de `d9a8ae42` : `node scripts/controle/check-overlaps.mjs --chantier U` à
   16:43Z, sortie 1 : **1 bloquant nouveau** (`HORS_ATTRIBUTION` : `tests/unit/ux-charte-contrastes.test.ts` hors des
   fichiers attribués, motif `tests/unit/ui-*.test.ts`). Corrigé : essai renommé `tests/unit/ui-charte-contrastes.test.ts`.
-- Contrôle des chevauchements après la poussée du renommage : OVERLAP_PLACEHOLDER
+- Contrôle des chevauchements après la poussée du renommage (`34b1e260`) à 16:56Z : sortie 1, même bloquant
+  `HORS_ATTRIBUTION` sur `tests/unit/ux-charte-contrastes.test.ts`. Cause : le contrôle relit les changements commit par
+  commit (`commitChanges`, `scripts/controle/check-overlaps.mjs`), chemins supprimés compris ; le fichier ajouté par
+  `d9a8ae42` puis renommé reste compté tant que ces commits ne sont pas intégrés. La différence nette avec l'assemblage
+  (`git diff --name-only <base commune> HEAD`) ne le contient plus ; aucun autre fichier hors attribution. Rien d'autre
+  à corriger côté U ; signalé à la coordination (outil de contrôle, fichier de la coordination).
 
 ## Compte rendu
 
