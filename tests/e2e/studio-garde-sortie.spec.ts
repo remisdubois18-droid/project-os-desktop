@@ -1,0 +1,123 @@
+/**
+ * U-11 (coordination) — garde de sortie du Studio des méthodes (MC71-UA-5, MC74-UC-1), dans l'application assemblée.
+ * Brouillon modifié : passer à une autre rubrique ou cliquer de nouveau sur « Méthodes » demande la confirmation de
+ * « Retour au catalogue » ; refus → on reste et la saisie est gardée, la garde est encore consultée ensuite ; accord → on
+ * part, sans enregistrer. Brouillon propre, brouillon enregistré, consultation d'une version : départ direct, sans
+ * dialogue. Après un départ de l'éditeur à l'intérieur du Studio (retour au catalogue, nouveau clic accepté), la garde
+ * est retirée : aucune confirmation n'apparaît plus sur le catalogue.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+
+const LEAVE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
+const DRAFT_ROW = 'tr[data-method="user.methode_simple_copie@1.0.0"]';
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const entry = (page: Page, label: string) => nav(page).getByRole('button', { name: label, exact: true });
+const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', typeof name === 'string' ? { name, exact: true } : { name });
+
+test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouveau clic sur « Méthodes », retour au catalogue)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  // Dialogues relevés dans l'ordre ; chaque réponse est prévue avant le clic. Un dialogue imprévu est refusé (on reste)
+  // et relevé : l'essai échoue alors sur l'écran attendu ou sur le compte des dialogues.
+  const seen: string[] = [];
+  const answers: boolean[] = [];
+  page.on('dialog', (d) => {
+    seen.push(d.message());
+    void (answers.shift() ? d.accept() : d.dismiss());
+  });
+
+  await page.getByLabel('Nom de l’espace').fill('Garde');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Garde'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Garde');
+
+  // Brouillon créé par copie, encore propre : départ direct vers « Mon travail », sans dialogue.
+  await entry(page, 'Méthodes').click();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(heading(page, /Méthode simple \(copie\)/)).toBeVisible();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await entry(page, 'Mon travail').click();
+  await expect(heading(page, 'Mon travail')).toBeVisible();
+  expect(seen).toHaveLength(0);
+
+  // Brouillon modifié, autre rubrique : confirmation ; refus → on reste, saisie gardée.
+  const name = page.getByLabel('Nom de la méthode');
+  await entry(page, 'Méthodes').click();
+  await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await name.fill('Méthode de démonstration');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  answers.push(false);
+  await entry(page, 'Mon travail').click();
+  await expect.poll(() => seen.length).toBe(1);
+  await expect(name).toHaveValue('Méthode de démonstration');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await expect(heading(page, 'Mon travail')).toBeHidden();
+
+  // Nouveau clic sur « Méthodes » refusé : on reste ; la garde est encore là (MC74-UC-1).
+  answers.push(false);
+  await entry(page, 'Méthodes').click();
+  await expect.poll(() => seen.length).toBe(2);
+  await expect(name).toHaveValue('Méthode de démonstration');
+
+  // Nouveau clic accepté : retour au catalogue, rien n'est enregistré. La garde de l'éditeur est retirée : la sortie du
+  // catalogue se fait sans dialogue.
+  answers.push(true);
+  await entry(page, 'Méthodes').click();
+  await expect(heading(page, 'Méthodes')).toBeVisible();
+  expect(seen).toHaveLength(3);
+  await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
+  await entry(page, 'Mon travail').click();
+  await expect(heading(page, 'Mon travail')).toBeVisible();
+  expect(seen).toHaveLength(3);
+
+  // Brouillon modifié, autre rubrique, accord : on part ; la saisie n'est pas enregistrée.
+  await entry(page, 'Méthodes').click();
+  await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await name.fill('Méthode de démonstration');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  answers.push(true);
+  await entry(page, 'Portefeuille').click();
+  await expect(heading(page, 'Portefeuille')).toBeVisible();
+  expect(seen).toHaveLength(4);
+  await entry(page, 'Méthodes').click();
+  await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
+  await expect(page.locator(DRAFT_ROW)).not.toContainText('Méthode de démonstration');
+
+  // « Retour au catalogue » accepté (même confirmation) : la garde est retirée, la sortie du catalogue est directe.
+  await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await name.fill('Méthode de démonstration');
+  answers.push(true);
+  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await expect(heading(page, 'Méthodes')).toBeVisible();
+  expect(seen).toHaveLength(5);
+  await entry(page, 'Mon travail').click();
+  await expect(heading(page, 'Mon travail')).toBeVisible();
+  expect(seen).toHaveLength(5);
+
+  // Brouillon enregistré : plus rien à perdre, départ direct. Brouillon propre et consultation : le nouveau clic sur
+  // « Méthodes » ramène au catalogue sans dialogue.
+  await entry(page, 'Méthodes').click();
+  await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
+  await name.fill('Méthode enregistrée');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await entry(page, 'Méthodes').click();
+  await expect(heading(page, 'Méthodes')).toBeVisible();
+  await expect(page.locator(DRAFT_ROW)).toContainText('Méthode enregistrée');
+  await page.getByRole('button', { name: 'Consulter « Méthode simple » v1.3.0' }).click();
+  await expect(heading(page, /Méthode simple v1\.3\.0/)).toBeVisible();
+  await entry(page, 'Méthodes').click();
+  await expect(heading(page, 'Méthodes')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier « Méthode enregistrée » v1.0.0' }).click();
+  await expect(heading(page, /Méthode enregistrée/)).toBeVisible();
+  await entry(page, 'Mon travail').click();
+  await expect(heading(page, 'Mon travail')).toBeVisible();
+
+  expect(seen).toHaveLength(5);
+  expect(seen.every((m) => m === LEAVE)).toBe(true);
+  await app.close();
+});
