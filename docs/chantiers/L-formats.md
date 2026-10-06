@@ -473,7 +473,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 
 ### L-17 — Port d'impression en PDF (`webContents.printToPDF`) : contrat demandé (décision Q-23)
-- Statut : en attente d'une réponse
+- Statut : répondue (REP-20261006-1630-L-17 : option (a), port construit par la coordination ; adresse `data:` écartée, HTML servi depuis la mémoire par `protocol.handle`, MC86-L-1, L-6 à L-8)
 - Répondant attendu : coordination (contrat, `src/main/**`, `src/backend/modules/types.ts`)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — base 0412a43 — 2026-10-06T15:00Z
@@ -1899,3 +1899,13 @@ LibreOffice sous Linux »).
 - **Estimation** (R-52) : branchement après le contrat : 1 à 2 cycles (hypothèse).
 - `npm run verify` (fini à 15:07:56Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 277 fichiers réussis, 1 ignoré ; 2 956 tests réussis, 7 ignorés ; e2e 103 réussis. Fichiers : `src/core/documents/print-html.ts` (nouveau), `tests/unit/documents-print-html.test.ts` (nouveau), `tests/integration/documents-print-pdf-chromium.test.ts` (nouveau), cette fiche (L-17, journal). Non vérifié sous Windows.
 - `check-overlaps --chantier L` **après la poussée** de `4debd10` (tête distante vérifiée égale, 15:08:17Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible ; branchement des exports PDF en attente de L-17.
+
+### 2026-10-06T16:22Z — LIV-20261006-1610-L reçu (lue à 16:08:33Z) : MC86 (levée sous réserves), L-17 répondue, portées des tables
+
+- **Reçu** : `ccf77a5` intégré (`4c6488e`) ; fusion de l'assemblage `4c6488e` ; `npm install` (à jour). L-17 : statut passé à « répondue » (option (a) ; port construit par la coordination ; branchement de `documents.exportViewPdf` et `documents.exportPlanningPdf` après livraison).
+- **MC86-L-2 fait** : `printHtml` construit le document par morceaux avec un compteur d'octets cumulé ; refus `VALIDATION` nommé dès le dépassement de 20 Mio (avant : `RangeError` possible). Essai : 700 cellules de 32 767 caractères → message exact.
+- **MC86-L-3 fait** : l'essai Chromium n'est ignoré que si **aucun exécutable** n'existe (celui de Playwright ou le lien du dossier des navigateurs) ; un exécutable présent qui ne démarre pas fait échouer l'essai « le Chromium trouvé démarre », avec sa cause.
+- **MC86-L-4 fait** : orientation en liste blanche à l'exécution (`portrait`, sinon `landscape`). **MC86-L-9 fait** : « 20 Mio ». **MC86-L-5** : noté (divergence de présentation des prédécesseurs acceptée ; reprise de la fonction de R si elle est exportée). **MC86-L-10** : « rapport » reste mon point ouvert.
+- **Portées des tables (R-48)** déclarées dans `src/backend/modules/documents/index.ts` (`tableScopes`, aucune `replication`) : `document_templates`, `document_template_versions` → espace ; `document_details` → projet (`project_id`) ; `document_versions` → projet par `document_id` → `items.project_id`. Accord avec la proposition de K. Essai propre `tests/integration/documents-portees.test.ts` : `checkTableScopes` sur un espace réel, aucune table `document_*` sans portée, aucun problème, module non capté ; le chemin d'une version mène au projet de son document (même valeur que `document_details`).
+- **Mutations** (16:10Z, copies restaurées) : contrôle de taille retiré, orientation non filtrée, portée de `document_versions` retirée, Chromium présent mais non démarrable (`PLAYWRIGHT_BROWSERS_PATH` vers un faux exécutable) → **4 sur 4 détectées**. Essais ciblés : 8 (impression) + 2 (portées, avec l'essai de K) réussis.
+- `npm run verify` (fini à 16:21:56Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 282 fichiers réussis, 1 ignoré ; 2 978 tests réussis, 7 ignorés ; e2e 103 réussis. Fichiers : `src/core/documents/print-html.ts`, `src/backend/modules/documents/index.ts`, `tests/unit/documents-print-html.test.ts`, `tests/integration/documents-print-pdf-chromium.test.ts`, `tests/integration/documents-portees.test.ts` (nouveau), cette fiche. Non vérifié sous Windows.
