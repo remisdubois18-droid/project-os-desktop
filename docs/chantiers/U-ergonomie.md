@@ -508,6 +508,20 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Réponse en vigueur : REP-20261005-1630-U (choix réversible de la coordination, R-42 ; LIV-20261005-1630-U) : (a), livraison à N ; U passe `DEFAULT_LANDING` à « Mon travail » dans le lot qui suit l'intégration de la correction de N
 - Historique des réponses : aucune
 
+### U-16 — Lecture facultative sans refus inscrit, sûre au changement de compte (K, coordination)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 2a51662c — 2026-10-06T08:06Z
+- Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
+- Question exacte : « La coordination et K acceptent-ils d'étudier une garde dans le noyau pour les lectures facultatives de l'interface : par exemple un appel qui porte le compte sous lequel l'écran a lu ses droits et qui est refusé **sans inscription au Journal** (erreur distincte) si le compte courant n'est plus celui-là ; ou une option de lecture « sans trace si refusée » réservée aux lectures ? Sans elle, un appel parti juste avant `access.selectAccount` s'exécute sous le nouveau compte et inscrit un refus. »
+- Contexte : LIV-20261006-0735-U (MC82-M-1). Piste du relecteur confirmée (`tests/unit-web/ux-changement-compte.test.ts`). Correction de U : un chargement dépassé ou un écran quitté n'appelle plus le noyau ; essai e2e rendu déterministe. Mesures sur l'application (ancien parcours de l'essai, préparation pendant « Mon travail », 20 répétitions) : code d'avant 2 échecs, correction 1 échec, chaque fois un `proposals.list` déjà parti ; un contrôle du compte par `access.status` avant chaque appel a été essayé et écarté (14 échecs sur 20 : il allonge le chargement). Vu de l'interface, lire le droit puis appeler n'est jamais atomique.
+- Options : (a) garde par compte attendu, refus sans trace ; (b) option « sans trace si refusée » pour les lectures ; (c) limite écrite, rien au noyau.
+- Bloqué : rien (limite écrite).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 ### 2026-10-05T10:43Z — LIV-20261005-LANCE-U reçu
@@ -783,7 +797,8 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - **MC75-UA-1** : `ux-personnalisation.spec.ts` choisit « Projets » comme arrivée (autre que le défaut), l'attend après
   relance (titre et carte du projet), puis ouvre « Mon travail » (encart des retards) avant la suite ; en-tête de
   l'essai mis d'accord. Mutation « arrivée personnelle jamais appliquée » (`WorkspaceLayout.tsx`) **détectée**.
-- **MC75-UA-2** : précision ajoutée à l'entrée MC74 ; pointeur écarté avant la capture `u3-01` ; captures `u3-*` reprises.
+- **MC75-UA-2** : précision ajoutée à l'entrée MC74 ; pointeur écarté avant la capture `u3-01` ; captures `u3-01` et
+  `u3-05` reprises (les autres inchangées ; précision MC76-UB-3).
 - **MC75-UA-4** : glossaire : « bibliothèque générique » (modèles de documents) distinguée de la bibliothèque des packs
   (proposition). UA-3, L-2 : aucune action.
 - Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 268 fichiers d'essais, 2844 essais
@@ -792,6 +807,32 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   18:26Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations (fichiers attribués à U
   sous des responsabilités de la coordination, connus) ; « aucun chevauchement trouvé ». Premier passage incomplet
   (dépôt superficiel, branches non récupérées) : relancé après `git fetch --all --unshallow`.
+
+### 2026-10-06T08:06Z — LIV-20261006-0735-U reçu (échec intermittent de `ux-droits-sans-trace`)
+
+- Lu à 07:34Z ; assemblage `2a51662c` fusionné.
+- **Piste du relecteur confirmée** : essai `tests/unit-web/ux-changement-compte.test.ts` (noyau simulé, changement de
+  compte après la lecture des droits) : sur le code d'avant, 6 refus inscrits sous le nouveau compte dans « Mon
+  travail », 2 dans « Réunions ».
+- **Correction** (`components/permissions.ts`, ajouts compatibles : `readProjectRights`, `loadGenerations`,
+  `SupersededLoadError` ; `my-work/data.ts`, `MyWorkPage.tsx`, `AllMeetingsPage.tsx`) : un seul chargement actif par
+  écran ; la relecture qui suit la notification du changement de compte, ou le départ de l'écran, arrête le chargement
+  lancé sous l'ancien compte avant chacun de ses appels (contrôle local, sans aller-retour). Mutations (contrôle retiré
+  dans « Mon travail », puis dans « Réunions ») **détectées**.
+- Essayés et écartés, sur mesure : contrôle du compte par `access.status` avant chaque appel (ancien parcours :
+  9 échecs sur 10 en séquentiel, 14 sur 20 en parallèle : le chargement s'allonge) ; reprise automatique du chargement
+  (elle faisait revivre un chargement d'écran quitté).
+- **Essai e2e déterministe** : préparation sur l'Aide (aucune lecture), jamais pendant un chargement de « Mon
+  travail » ; un refus inattendu est affiché avec sa méthode, son compte et son projet. 20 répétitions : 20 réussies.
+- **Limite** : un appel déjà parti quand le compte change s'exécute sous le nouveau compte. Ancien parcours, 20
+  répétitions : 2 échecs avant, 1 après (un `proposals.list` déjà parti). Demande **U-16** (garde dans le noyau).
+- MC76 (mineurs repris avec ce lot) : UB-1 glossaire (« bibliothèque générique » couvre aussi les modèles fournis) ;
+  UB-2 sans objet (N a corrigé ses textes) ; UB-3 précision sur les captures.
+- Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 270 fichiers d'essais, 2859 essais
+  réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,2 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée de `8a2643cb` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  08:06Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
 
 ## Compte rendu
 

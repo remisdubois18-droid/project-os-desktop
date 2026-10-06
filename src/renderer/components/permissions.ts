@@ -37,22 +37,71 @@ export async function callIfAllowed<M extends ApiMethod>(method: M, params: ApiP
   return (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
 }
 
+/** Un chargement plus récent du même écran a commencé, ou l'écran a été quitté : celui-ci s'arrête sans autre appel. */
+export class SupersededLoadError extends Error {
+  constructor() {
+    super('Chargement remplacé par un plus récent.');
+    this.name = 'SupersededLoadError';
+  }
+}
+
+/**
+ * Chargements d'un écran (LIV-20261006-0735-U) : `start()` rend une fonction vraie tant qu'aucun chargement plus
+ * récent n'a commencé et que l'écran n'a pas appelé `cancel()` (démontage). Un changement de compte inscrit un
+ * événement ; l'écran relit à sa notification, ce qui dépasse le chargement lancé sous l'ancien compte : celui-ci cesse
+ * d'appeler le noyau. Contrôle local, sans aller-retour (mesuré : un contrôle du compte par `access.status` avant chaque
+ * appel allonge le chargement et multiplie les refus au lieu de les éviter).
+ */
+export function loadGenerations(): { start(): () => boolean; cancel(): void } {
+  let current = 0;
+  return {
+    start() {
+      const g = ++current;
+      return () => g === current;
+    },
+    cancel() {
+      current++;
+    },
+  };
+}
+
+/** Droits du compte courant pour une liste de méthodes, projet par projet (voir `readProjectRights`). */
+export interface ProjectRights {
+  forProject(projectId: string): Promise<(method: string) => boolean>;
+  /** Juste avant chaque appel : lève `SupersededLoadError` si le chargement est dépassé ou l'écran quitté. */
+  ensureCurrent(): void;
+}
+
 /**
  * Lecteur des droits du compte courant pour une même liste de méthodes, projet par projet (MC73-UB-7) : une lecture
  * de l'espace d'abord ; une méthode accordée pour l'espace entier (rôle de portée espace, sans condition) l'est dans
  * chaque projet, sans autre appel. `access.myPermissions` n'est relu par projet que si une méthode de la liste reste
- * à établir. Hors équipe : tout permis, aucun appel. Mêmes limites que `permissionFor` (`partial` traité comme refus).
- * Réservé aux méthodes dont la portée est le projet (pas `anyScope`).
+ * à établir. Hors équipe : tout permis. Mêmes limites que `permissionFor` (`partial` traité comme refus). Réservé aux
+ * méthodes dont la portée est le projet (pas `anyScope`). `ensureCurrent` arrête un chargement dépassé (`isLatest`).
+ * **Limite** : un appel déjà parti quand le compte change s'exécute sous le nouveau compte ; vu de l'interface, lire le
+ * droit puis appeler n'est jamais atomique (une garde dans le noyau serait nécessaire).
  */
-export async function projectRightsReader(methods: readonly string[]): Promise<(projectId: string) => Promise<(method: string) => boolean>> {
+export async function readProjectRights(methods: readonly string[], isLatest: () => boolean = () => true): Promise<ProjectRights> {
+  const ensureCurrent = () => {
+    if (!isLatest()) throw new SupersededLoadError();
+  };
   const status = await call('access.status');
-  if (!status.team) return async () => () => true;
+  if (!status.team) return { forProject: async () => () => true, ensureCurrent };
   const granted = (mine: ApiResult<'access.myPermissions'>) =>
     new Set(mine.capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
   const workspace = granted(await call('access.myPermissions', {}));
-  if (methods.every((m) => workspace.has(m))) return async () => (m) => workspace.has(m);
-  return async (projectId) => {
-    const own = granted(await call('access.myPermissions', { projectId }));
-    return (m) => workspace.has(m) || own.has(m);
+  if (methods.every((m) => workspace.has(m))) return { forProject: async () => (m) => workspace.has(m), ensureCurrent };
+  return {
+    forProject: async (projectId) => {
+      ensureCurrent();
+      const own = granted(await call('access.myPermissions', { projectId }));
+      return (m) => workspace.has(m) || own.has(m);
+    },
+    ensureCurrent,
   };
+}
+
+/** Forme précédente de `readProjectRights` (gardée pour compatibilité) : droits par projet. */
+export async function projectRightsReader(methods: readonly string[]): Promise<(projectId: string) => Promise<(method: string) => boolean>> {
+  return (await readProjectRights(methods)).forProject;
 }

@@ -4,6 +4,8 @@
  * Journal : l'interface lit le droit sans trace (`access.myPermissions`) avant `portfolio.overview` et `meetings.get`.
  * Comptes : « Bob » (responsable d'Alpha, lit tout) ; « Carole » (lit le projet et ses éléments, **sans**
  * `meetings.get`, MC71-UB-1) ; « Dana » (Valideur : change les statuts sans pouvoir modifier, MC69-U-4, MC71-UB-2).
+ * Déterministe (LIV-20261006-0735-U) : la préparation se fait sur l'Aide (écran sans lecture), jamais pendant un
+ * chargement de « Mon travail » ; un refus inattendu est affiché avec sa méthode, son compte et son projet.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -30,6 +32,9 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  // Préparation sur l'Aide : aucun chargement de « Mon travail » ne court pendant les changements de compte.
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
 
   // Préparation par l'API (données fictives) : deux projets, une réunion dans Alpha, un compte « Bob » responsable d'Alpha.
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
@@ -124,8 +129,18 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
 
   // Retour au compte propriétaire : **aucun** refus inscrit depuis le choix de Bob, sauf le refus témoin.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  const denials = [...new Set(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId))];
+  const events = await api<{ seq: number; entityKind: string; entityId: string; projectId: string | null; data: { accountId?: string | null } }[]>(page, 'history.list', {
+    limit: 1000,
+  });
+  const names = new Map<string, string>([[bob.id, 'Bob'], [carole.id, 'Carole'], [dana.id, 'Dana'], [alpha.id, 'Alpha'], [gamma.id, 'Gamma']]);
+  // Refus inattendu : méthode, compte et projet affichés pour départager les causes.
+  const denials = [
+    ...new Set(
+      events
+        .filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial')
+        .map((e) => (e.entityId === 'portfolio.overview' ? e.entityId : `${e.entityId} (compte ${names.get(e.data.accountId ?? '') ?? e.data.accountId ?? 'aucun'}, projet ${e.projectId ? (names.get(e.projectId) ?? e.projectId) : 'aucun'})`)),
+    ),
+  ];
   expect(denials).toEqual(['portfolio.overview']);
   await app.close();
 });

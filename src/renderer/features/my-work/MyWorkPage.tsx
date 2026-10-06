@@ -4,7 +4,7 @@
  * disposition du compte (ADR-U1 v3). Le bouton « Nouveau projet » garde son nom ; les panneaux d'espace des extensions
  * restent affichés (jamais masqués, R-51).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr } from '../../../core/domain/dates';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
@@ -17,7 +17,7 @@ import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
-import { loadMyWork, type MyWork } from './data';
+import { cancelMyWork, loadMyWork, type MyWork } from './data';
 
 const ENCART_LABELS: Record<string, string> = {
   overdue: 'En retard',
@@ -91,6 +91,8 @@ export function MyWorkPage() {
   const toast = useToast();
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
+  // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
+  useEffect(() => () => cancelMyWork(), []);
   const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
