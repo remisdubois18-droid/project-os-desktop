@@ -1,11 +1,10 @@
-// Inventaire des licences. Échoue si un composant embarqué dans le logiciel distribué n'a pas
-// une licence permissive connue (docs/DEPENDENCIES.md). Les outils de développement sont listés à part.
+// Inventaire des licences. Échoue si un composant embarqué dans le logiciel distribué, ou une de ses dépendances, n'a
+// pas une licence permissive connue (docs/DEPENDENCIES.md). Les outils de développement sont listés à part. Règles
+// communes (liste `SHIPPED`, fermeture, expression SPDX) : `scripts/licences-lib.mjs`. Le contrôle après regroupement
+// (`scripts/build.mjs`) refuse en plus tout paquet regroupé hors de cette fermeture.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const PERMISSIVE = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'BlueOak-1.0.0', 'CC0-1.0', 'Unlicense', 'Python-2.0', 'CC-BY-4.0']);
-// Code réellement embarqué dans l'application construite (bundles main/preload/renderer + runtime).
-const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod'];
+import { isPermissive, shippedClosure } from './licences-lib.mjs';
 
 function pkgs(dir, out = new Map()) {
   if (!existsSync(dir)) return out;
@@ -25,22 +24,25 @@ function pkgs(dir, out = new Map()) {
   return out;
 }
 
-const all = pkgs('node_modules');
-const permissive = (lic) => lic.replace(/[()]/g, '').split(/\s+(?:OR|AND)\s+/).some((l) => PERMISSIVE.has(l.trim()));
 let failed = false;
 console.log('Composants embarqués dans le logiciel distribué :');
-for (const name of SHIPPED) {
-  const p = all.get(name);
-  const ok = p && permissive(p.license);
+const shown = new Set();
+for (const e of shippedClosure()) {
+  const [, p] = e;
+  const key = `${p.name}@${p.version}`;
+  const ok = p.dir !== null && isPermissive(p.license);
   if (!ok) failed = true;
-  console.log(`  ${ok ? 'OK ' : 'KO '} ${name}@${p?.version ?? '?'} — ${p?.license ?? 'absent'}`);
+  if (shown.has(key) && ok) continue;
+  shown.add(key);
+  console.log(`  ${ok ? 'OK ' : 'KO '} ${key}${p.name === p.via ? '' : ` (par ${p.via})`} — ${p.license}`);
 }
+const all = pkgs('node_modules');
 const byLicense = new Map();
 for (const [name, p] of all) byLicense.set(p.license, [...(byLicense.get(p.license) ?? []), name]);
 console.log(`\nOutils de développement (${all.size} paquets, non distribués) par licence :`);
 for (const [lic, names] of [...byLicense].sort((a, b) => b[1].length - a[1].length)) {
-  const flag = permissive(lic) ? '' : '  ← à examiner si ce paquet devenait distribué';
-  console.log(`  ${lic} : ${names.length}${flag}${permissive(lic) ? '' : ` (${names.slice(0, 8).join(', ')})`}`);
+  const ok = isPermissive(lic);
+  console.log(`  ${lic} : ${names.length}${ok ? '' : '  ← à examiner si ce paquet devenait distribué'}${ok ? '' : ` (${names.slice(0, 8).join(', ')})`}`);
 }
 if (failed) {
   console.error('\nÉchec : un composant distribué n’a pas de licence permissive reconnue.');

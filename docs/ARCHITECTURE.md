@@ -42,18 +42,22 @@ Correspondance avec les frontières des garde-fous (`ARCHITECTURE_GUARDRAILS.md`
 
 | Couche | Peut importer | Dépendances externes autorisées |
 |---|---|---|
-| `src/core` | `core` | `zod` |
-| `src/backend` | `core`, `backend` | `zod`, modules `node:*` |
+| `src/core` | `core` | `zod` ; `node-diff3` |
+| `src/backend` | `core`, `backend` | `zod`, modules `node:*` ; `node-diff3` ; `imapflow` et `nodemailer` dans `backend/modules/connectors/` seulement |
 | `src/main` | `core`, `backend`, `main` | `electron`, `node:*`, `zod` |
 | `src/preload` | `core` (contrat du pont) | `electron` |
-| `src/renderer` | `core`, `renderer` | `react`, `react-dom` |
+| `src/renderer` | `core`, `renderer` | `react`, `react-dom` ; `lucide-react` dans `renderer/components/icons.tsx` seulement |
 
 Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
 `renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre. Exceptions nominatives,
 chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis par `import { … }` (jamais une
 réexportation) : `backup/audit.ts` → `sync/station.ts` (`retiredStationEventRanges`, `RetiredStationEventRange` ;
 `docs/CONTRACTS.md` §9.1 point 8, moment C MC36), liste tenue dans `scripts/check-boundaries.mjs` et vérifiée par
-`tests/unit/check-boundaries.test.ts`.
+`tests/unit/check-boundaries.test.ts`. Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06), permises
+seulement là où leur usage est prévu (revue de licence dans `docs/DEPENDENCIES.md`), règle unique dans
+`scripts/dependency-scopes.mjs` (avec les dépendances par couche), vérifiée sur les sources et, après regroupement, par
+`scripts/bundle-net.mjs` (appelé par `scripts/build.mjs`) ; élargir une
+portée passe par une demande au coordinateur.
 **Vérification automatique** : `npm run lint:boundaries` (échoue au moindre écart, y compris l'usage de `process`,
 `window`, `document` ou `Buffer` dans le noyau pur).
 
