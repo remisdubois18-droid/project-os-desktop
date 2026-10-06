@@ -327,12 +327,27 @@ describe('branches', () => {
 
   it('chemins touchés par une suite de commits : création, modification, suppression finale', () => {
     // Sortie de git log, commits les plus récents d'abord.
-    const log = ['M\tsrc/a.ts', 'D\tsrc/b.ts', '', 'A\tsrc/a.ts', 'M\tsrc/c.ts', '', 'A\tsrc/b.ts', 'M\tsrc/c.ts'].join('\n');
+    const log = ['M\tsrc/a.ts', 'D\tsrc/b.ts', 'D\tsrc/d.ts', '', 'A\tsrc/a.ts', 'M\tsrc/c.ts', 'M\tsrc/d.ts', '', 'A\tsrc/b.ts', 'M\tsrc/c.ts'].join('\n');
     expect(aggregateNameStatus(log)).toEqual([
       { path: 'src/a.ts', status: 'A' },
-      { path: 'src/b.ts', status: 'D' },
+      { path: 'src/d.ts', status: 'D' },
       { path: 'src/c.ts', status: 'M' },
     ]);
+  });
+
+  it('chemin créé puis supprimé dans la même série (fichier renommé avant l’intégration) : omis, sans constat (MC88)', () => {
+    // Cas de U : essai ajouté hors attribution, puis renommé dans ses fichiers ; `--no-renames` donne D + A.
+    const log = ['D\ttests/unit/ux-charte-contrastes.test.ts', 'A\ttests/unit/ui-charte-contrastes.test.ts', '', 'A\ttests/unit/ux-charte-contrastes.test.ts'].join('\n');
+    const changed = aggregateNameStatus(log);
+    expect(changed).toEqual([{ path: 'tests/unit/ui-charte-contrastes.test.ts', status: 'A' }]);
+    const u = { id: 'U', ref: 'origin/claude/chantier-u-ergonomie', mergeBase: 'b', ahead: 2, changed, baseChanged: [], exports: new Map() };
+    const own = [{ id: 'U', patterns: [{ pattern: 'tests/unit/ui-*.test.ts', line: 1, conditional: false }] }];
+    expect(detectBranchOverlaps({ owners: own, branches: [u], baseExports: new Map() })).toEqual([]);
+    // Supprimer un fichier qui existait avant la série reste un changement : hors attribution, il est signalé.
+    const removed = aggregateNameStatus(['D\ttests/unit/autre.test.ts', '', 'M\ttests/unit/autre.test.ts'].join('\n'));
+    expect(removed).toEqual([{ path: 'tests/unit/autre.test.ts', status: 'D' }]);
+    const found = detectBranchOverlaps({ owners: own, branches: [{ ...u, changed: removed }], baseExports: new Map() });
+    expect(found.map((f) => [f.code, f.paths[0]])).toEqual([['HORS_ATTRIBUTION', 'tests/unit/autre.test.ts']]);
   });
 
   it('conflits textuels d’une fusion à blanc : bloquants', () => {
