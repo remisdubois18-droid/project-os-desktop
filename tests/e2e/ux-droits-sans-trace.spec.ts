@@ -38,7 +38,7 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
 
   // Préparation par l'API (données fictives) : deux projets, une réunion dans Alpha, un compte « Bob » responsable d'Alpha.
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
-  await api(page, 'projects.create', { name: 'Beta', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
+  const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Beta', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   await api(page, 'meetings.schedule', { projectId: alpha.id, typeKey: 'reunion', title: 'Comité de suivi', date: '2099-01-15' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   const bob = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bob' });
@@ -132,7 +132,15 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   const events = await api<{ seq: number; entityKind: string; entityId: string; projectId: string | null; data: { accountId?: string | null } }[]>(page, 'history.list', {
     limit: 1000,
   });
-  const names = new Map<string, string>([[bob.id, 'Bob'], [carole.id, 'Carole'], [dana.id, 'Dana'], [alpha.id, 'Alpha'], [gamma.id, 'Gamma']]);
+  const names = new Map<string, string>([
+    [owner.currentAccount.id, 'propriétaire'],
+    [bob.id, 'Bob'],
+    [carole.id, 'Carole'],
+    [dana.id, 'Dana'],
+    [alpha.id, 'Alpha'],
+    [beta.id, 'Beta'],
+    [gamma.id, 'Gamma'],
+  ]);
   // Refus inattendu : méthode, compte et projet affichés pour départager les causes.
   const denials = [
     ...new Set(

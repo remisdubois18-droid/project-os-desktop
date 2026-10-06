@@ -89,10 +89,10 @@ export function MyWorkPage() {
   const { navigate } = useNavigation();
   const prefs = usePrefs();
   const toast = useToast();
-  // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
-  // (MC73-UB-7) ; jamais pour une préférence d'interface.
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
   useEffect(() => () => cancelMyWork(), []);
+  // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
+  // (MC73-UB-7) ; jamais pour une préférence d'interface.
   const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
