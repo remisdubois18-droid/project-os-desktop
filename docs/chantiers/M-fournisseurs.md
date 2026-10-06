@@ -3626,3 +3626,8 @@ ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds
   coordination le demande).
 - **Vérifié après cette correction** : `npm run verify` (**06:53:53Z** → 07:03:31Z) → **code 0** ; 2 855 réussis,
   36 ignorés ; e2e **102 réussis**, 1 ignoré. Typecheck et lint conformes. `check-overlaps` : après la poussée.
+- `check-overlaps --chantier M` **après la poussée** de `50e1287` (07:03:41Z) : **0 bloquant**, 5 à examiner (UC
+  partagés) ; M lu sur sa branche (2 commits non intégrés) ; verdict « vérification incomplète » (chantiers sans base
+  commune avec l'assemblage). Le contrôle qui suivra la poussée de cette ligne sera consigné à la prochaine livraison.
+  Avant la poussée de ce commit de fiche : `npm run verify` (07:03:53Z → 07:13:39Z) → code 0 ; 2 855 réussis,
+  36 ignorés ; e2e 102 réussis, 1 ignoré.
