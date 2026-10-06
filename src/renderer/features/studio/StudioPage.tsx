@@ -2,13 +2,14 @@
  * Section « Méthodes » : catalogue des méthodes (fournies, de l'espace, importées), versions,
  * statut et nombre de projets ; consultation, création, édition, publication, packs.
  */
-import { useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { DraftEditor } from './DraftEditor';
@@ -124,6 +125,17 @@ export function StudioPage() {
   const [create, setCreate] = useState<CreateRequest | null>(null);
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
   const [importing, setImporting] = useState(false);
+
+  // R12, U-11 : nouveau clic sur « Méthodes » → retour au catalogue. Le cadre de l'espace a déjà consulté la garde de
+  // sortie de l'éditeur (seul point de décision : la confirmation de `DraftEditor`) ; un refus ne change pas le compteur.
+  // La valeur lue au montage est ignorée : le compteur est commun à l'espace et jamais remis à zéro (MC71-UA-3).
+  const reselected = useContext(NavigationContext)?.reselected;
+  const seenReselected = useRef(reselected);
+  useEffect(() => {
+    if (reselected === seenReselected.current) return;
+    seenReselected.current = reselected;
+    setScreen((s) => (s.kind === 'catalog' ? s : { kind: 'catalog' }));
+  }, [reselected]);
 
   const groups = useMemo(() => {
     const byKey = new Map<string, MethodVersionSummary[]>();
