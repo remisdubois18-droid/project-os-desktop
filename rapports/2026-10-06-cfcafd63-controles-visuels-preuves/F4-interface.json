@@ -1,0 +1,13 @@
+{
+  "id": "F4",
+  "title": "DOC-4 Classeur recette - Excel",
+  "values": [
+    "\t\t\t\t\t\t195 Élément (selectable, settable, string) A1 Value: Projet ID: A1",
+    "\t\t\t\t\t\t196 Élément (selectable, settable, string) B1 Value: Recette Word ID: B1",
+    "\t\t\t\t\t\t214 Élément (selectable, settable, string) A2 Value: Rédacteur ID: A2",
+    "\t\t\t\t\t\t215 Élément (selectable, settable, string) B2 Value: [Valeur absente : Document — Rédacteur] ID: B2",
+    "\t\t\t\t\t\t233 Élément (selectable, settable, string) A3 Value: Calcul ID: A3",
+    "\t\t\t\t\t\t234 Élément (selectable, settable, string) B3 Value: 2 ID: B3"
+  ],
+  "capture": "BLOQUÉ : captures natives indisponibles"
+}

@@ -1,0 +1,8 @@
+{
+  "ProjectOS": "FrameArrived timed out: timed out waiting on channel",
+  "Word": "window capture timed out: timed out waiting on channel",
+  "retryAfterFreshSelection": true,
+  "captureAvailable": false,
+  "fictionalB6Opened": true,
+  "noReconstructedScreenshots": true
+}

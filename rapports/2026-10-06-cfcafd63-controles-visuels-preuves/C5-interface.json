@@ -1,0 +1,16 @@
+{
+  "id": "C5",
+  "windowTitle": "suivi-essai - Excel",
+  "values": [
+    "\t\t\t\t\t\t195 Élément (selectable, settable, string) A1 Value: Référence ID: A1",
+    "\t\t\t\t\t\t196 Élément (selectable, settable, string) B1 Value: Titre ID: B1",
+    "\t\t\t\t\t\t197 Élément (selectable, settable, string) C1 Value: Statut ID: C1",
+    "\t\t\t\t\t\t198 Élément (selectable, settable, string) D1 Value: Calcul ID: D1",
+    "\t\t\t\t\t\t214 Élément (selectable, settable, string) A2 Value: A-1 ID: A2",
+    "\t\t\t\t\t\t215 Élément (selectable, settable, string) B2 Value: Première action ID: B2",
+    "\t\t\t\t\t\t216 Élément (selectable, settable, string) C2 Value: En cours ID: C2",
+    "\t\t\t\t\t\t217 Élément (selectable, settable, string) D2 Value: 2 ID: D2"
+  ],
+  "screenshot": "BLOQUÉ : window capture timed out: timed out waiting on channel",
+  "repairNotice": "Aucun message dans l’arbre de la fenêtre sélectionnée ; absence visuelle complète non prouvée"
+}
