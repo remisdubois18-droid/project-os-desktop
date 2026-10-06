@@ -369,6 +369,31 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
   );
 }
 
+/**
+ * Décisions sur l'accord d'enregistrement d'une réunion. RW3-M-1 (choix réversible de la coordination) : un accord en
+ * vigueur se retire avant qu'un nouveau soit consigné ; « Accorder » n'est donc proposé que sans accord en vigueur (le
+ * module refuse aussi le second). « Refuser » et « Retirer l'accord » restent.
+ */
+export function ConsentActions({ inForce, canGrant, busy, onDecide }: { inForce: boolean; canGrant: boolean; busy: boolean; onDecide: (d: 'granted' | 'refused' | 'withdrawn') => void }) {
+  return (
+    <div className="recordings-actions">
+      {!inForce && (
+        <Button variant="primary" disabled={!canGrant} onClick={() => onDecide('granted')}>
+          Accorder l’enregistrement
+        </Button>
+      )}
+      <Button disabled={busy} onClick={() => onDecide('refused')}>
+        Refuser
+      </Button>
+      {inForce && (
+        <Button disabled={busy} onClick={() => onDecide('withdrawn')}>
+          Retirer l’accord
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function MeetingPanel({ meetingId }: { meetingId: string }) {
   const uid = useId();
   const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
@@ -415,19 +440,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
         <label className="recordings-check">
           <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} /> Les participants ont reçu l’information ci-dessus
         </label>
-        <div className="recordings-actions">
-          <Button variant="primary" disabled={busy || !informed || !s.notice} onClick={() => decide('granted')}>
-            Accorder l’enregistrement
-          </Button>
-          <Button disabled={busy} onClick={() => decide('refused')}>
-            Refuser
-          </Button>
-          {s.recordingConsent && (
-            <Button disabled={busy} onClick={() => decide('withdrawn')}>
-              Retirer l’accord
-            </Button>
-          )}
-        </div>
+        <ConsentActions inForce={!!s.recordingConsent} canGrant={!busy && informed && !!s.notice} busy={busy} onDecide={decide} />
       </fieldset>
       <fieldset className="recordings-box">
         <legend>Audio</legend>

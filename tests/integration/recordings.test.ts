@@ -106,6 +106,23 @@ async function granted() {
   return app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
 }
 
+/**
+ * Accord d'enregistrement remplacé sans retrait, écrit directement en base : l'API le refuse depuis RW3-M-1 (un second
+ * « accordé » quand un accord est en vigueur). Garde les contrôles de défense (`consentStillHolds`) qui restent dans le
+ * module pour un état que l'API ne produit plus.
+ */
+function replacedConsent() {
+  const s = app.requireSession();
+  s.db.run(
+    `INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, at, by_name)
+     SELECT ?, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, ?, by_name
+       FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' AND decision = 'granted' ORDER BY at DESC, rowid DESC LIMIT 1`,
+    `remplace-${Math.random().toString(36).slice(2)}`,
+    s.now(),
+    meetingId,
+  );
+}
+
 async function transcribed() {
   await granted();
   const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
@@ -217,6 +234,30 @@ describe('UC-30 : accord avant tout enregistrement', () => {
     expect(outcome).toMatchObject({ ok: false, e: { code: 'CONFLICT', message: expect.stringMatching(/a changé pendant l’import/) } });
     expect(await app.call('recordings.list', { meetingId })).toEqual([]);
     expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+  });
+});
+
+describe('RW3-M-1 : un seul accord en vigueur', () => {
+  it('RW3-M-1 : nouvel « accordé » refusé pendant la copie d’un import : import conservé, une seule décision « accordé »', async () => {
+    await granted();
+    const big = join(root, 'sources', 'long-rw3.wav');
+    const content = Buffer.alloc(48 * 1024 * 1024, 3);
+    content.write('RIFF', 0, 'ascii');
+    content.write('WAVE', 8, 'ascii');
+    writeFileSync(big, content);
+    let importDone = false;
+    const pImport = app.call('recordings.importAudio', { meetingId, sourcePath: big }).finally(() => (importDone = true));
+    const dir = join(wsDir, 'files', 'recordings', meetingId);
+    for (let i = 0; i < 5000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    await expect(app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/déjà en vigueur.*donné le .* par .*Retirez-le avant d’en consigner un nouveau/),
+    });
+    expect(importDone).toBe(false); // le second accord a bien été tenté pendant la copie
+    const rec = await pImport;
+    expect(await app.call('recordings.list', { meetingId })).toEqual([expect.objectContaining({ id: rec.id })]);
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.consents.map((c) => c.decision)).toEqual(['granted']);
   });
 });
 
@@ -1217,6 +1258,40 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect((await app.call('recordings.meeting', { meetingId })).recordings).toEqual([]);
   });
 
+  it('RW3-M-1 : nouvel « accordé » refusé pendant une capture ; arrêt → enregistrement conservé ; une seule décision « accordé »', async () => {
+    await granted();
+    const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
+    await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(400) });
+    await expect(app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/déjà en vigueur/),
+    });
+    await app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(100) });
+    await app.call('recordings.pauseCapture', { captureId: c.id });
+    await app.call('recordings.resumeCapture', { captureId: c.id });
+    const rec = await app.call('recordings.stopCapture', { captureId: c.id });
+    expect(rec).toMatchObject({ meetingId, size: 500 });
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.captures).toEqual([expect.objectContaining({ status: 'finished', recordingId: rec.id })]);
+    expect(st.consents.map((x) => x.decision)).toEqual(['granted']);
+    const actions = (await app.call('history.list', { projectId, limit: 50 })).filter((e) => e.entityKind === 'recording_consent').map((e) => e.action);
+    expect(actions).toEqual(['recording_granted']);
+  });
+
+  it('RW3-M-1 : deux « accordé » simultanés : un seul consigné', async () => {
+    await app.call('recordings.setNotice', { notice: NOTICE });
+    const both = await Promise.allSettled([
+      app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true }),
+      app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true }),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((await app.call('recordings.meeting', { meetingId })).consents.map((x) => x.decision)).toEqual(['granted']);
+    // Retirer puis accorder reste possible.
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    expect((await app.call('recordings.meeting', { meetingId })).consents.map((x) => x.decision).sort()).toEqual(['granted', 'granted', 'withdrawn']);
+  });
+
   it('M3-M-1 : capture interrompue puis retrait : partiel retiré ; essai E2 (pause, retrait, fermeture, réouverture)', async () => {
     await granted();
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
@@ -1245,7 +1320,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(400) });
     await app.call('recordings.pauseCapture', { captureId: c.id });
     // Nouvel accord : l'accord de départ de la capture n'est plus celui en vigueur (la capture n'est pas terminée par un accord).
-    await granted();
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'paused' });
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
@@ -1261,7 +1336,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(400) });
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
-    await granted(); // nouvel accord : celui de départ n'est plus en vigueur
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'interrupted', keepable: false });
     await expect(app.call('recordings.recoverCapture', { captureId: c.id, keep: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus en vigueur/) });
     expect((await app.call('recordings.meeting', { meetingId })).recordings).toEqual([]);
@@ -1310,13 +1385,13 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(100) });
     await app.call('recordings.pauseCapture', { captureId: c.id });
-    await granted(); // accord de départ remplacé
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     await expect(app.call('recordings.resumeCapture', { captureId: c.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/retiré/) });
     expect(app.microphone.allows('media', ['audio'])).toBe(false);
     expect(partials()).toEqual([]);
     const d = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: d.id, seq: 0, chunk: webm(100) });
-    await granted();
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     await expect(app.call('recordings.stopCapture', { captureId: d.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/rien n’est conservé/) });
     expect((await app.call('recordings.meeting', { meetingId })).recordings).toEqual([]);
     expect(partials()).toEqual([]);
@@ -1494,7 +1569,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(100) });
     await app.call('recordings.pauseCapture', { captureId: c.id });
-    await granted(); // nouvel accord : ne termine pas la capture, mais l'accord de départ n'est plus en vigueur
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(50) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/retiré/) });
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'discarded' });
     expect(partials()).toEqual([]);
@@ -1582,7 +1657,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'interrupted' });
-    await granted(); // accord remplacé : la capture reste « interrompue » (un accord ne termine pas les captures)
+    replacedConsent(); // accord de départ remplacé hors de l'API (RW3-M-1 : l'API refuse un second « accordé »)
     expect(partials()).toHaveLength(1);
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
