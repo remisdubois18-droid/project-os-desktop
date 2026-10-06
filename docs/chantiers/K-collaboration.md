@@ -181,9 +181,9 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 | Lot | Contenu (ADR-K11 v4 §G, v5) | Fichiers | Avant |
 |---|---|---|---|
-| **L0 Contrats** | portées déclarées par table répliquée : espace, projet, lien à deux extrémités **et compte** (MC68-K-4, préférences de U) ; table sans portée refusée ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 de l'historique propre au poste ; `CONTRACTS.md` §9 réécrit (C-4) ; protocole 2 ; contrat `meetings.*` (participant relié à un compte, « réunions où je suis invité », lecture d'une copie de réunion) ; conséquences d'accès « projet entier / partie / invité » ; **étude U-16 (a)** (garde par compte attendu) ; **pour U** : accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) et précisions d'accès `ui.*` au catalogue (MC71-UC-15, MC73-UA-5), avec la portée « compte » ; **portée de toutes les tables répliquées** (MA48-1, ci-dessous) | fichiers de K ; **autorisation ponctuelle** pendant L0 : `src/backend/modules/types.ts` (ajouts seulement) et `docs/CONTRACTS.md` §9 ; déclarations de portée dans `src/backend/modules/core/index.ts`, `recordings/index.ts` (M) : par demande à leur responsable, texte fourni par K | — |
-| **L1 Point** | v4 §G ; réserve MC65-K-3 | fichiers de K | L0 |
-| **L2 Poste** | v4 §G ; réserves MC65-K-1, K-2, K-7 ; refus des espaces du protocole 1 (C-5, accepté) | fichiers de K ; `backup/audit.ts` (A) par demande si l'exception nominative ne suffit pas | L1 |
+| **L0 Contrats** | portées déclarées par table répliquée : espace, projet, lien à deux extrémités **et compte** (MC68-K-4, préférences de U) ; table sans portée refusée ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 de l'historique propre au poste ; `CONTRACTS.md` §9 réécrit (C-4) ; protocole 2 ; contrat `meetings.*` (participant relié à un compte, « réunions où je suis invité », lecture d'une copie de réunion) ; conséquences d'accès « projet entier / partie / invité » ; **étude U-16 (a)** (garde par compte attendu) ; **pour U** : accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) et précisions d'accès `ui.*` au catalogue (MC71-UC-15, MC73-UA-5), avec la portée « compte » ; **portée de toutes les tables répliquées** (MA48-1, ci-dessous) | fichiers de K ; **autorisation ponctuelle** pendant L0 : `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9 ; déclarations de portée dans `src/backend/modules/core/index.ts`, `recordings/index.ts` (M) : par demande à leur responsable, texte fourni par K | — |
+| **L1 Point** | v4 §G ; réserve MC65-K-3 ; l'essai « rien hors portée à l'état initial » porte sur les tables qui ont une portée déclarée (les autres : comportement actuel, ci-dessous) | fichiers de K | L0 |
+| **L2 Poste** | v4 §G ; réserves MC65-K-1, K-2, K-7 ; refus des espaces du protocole 1 (C-5, accepté) ; refus d'une table sans portée activé, essai « rien hors portée » sur toutes les tables | fichiers de K ; `backup/audit.ts` (A) par demande si l'exception nominative ne suffit pas | L1 ; déclarations de portée des dix modules faites par leurs responsables |
 | **L3 Droits** | v4 §G | fichiers de K | L0 |
 | **Préalable C5** | présence au point avant l'envoi et le rejeu ; variantes `fileRef` du module des réunions (C-2) | fichiers de K | L0 |
 | **L4 Réunions** | réplication déclarée (brouillon compris, Q-7) ; rejeu des écritures vérifié ; participant relié et invitation ; document pour invité selon **Q-21 (b)** (compte rendu et brouillon tels quels, intitulé neutre seulement dans la liste des points) ; liste des réunions où l'on est invité ; pièces jointes par C5 ; **fusion du brouillon par `node-diff3`** (Q-23) : par section, une section modifiée d'un seul côté prend cette modification ; modifiée des deux côtés, elle est fusionnée à trois points si les changements ne se chevauchent pas, sinon refus et rechargement (v4, choix R-42 n° 10) ; **note d'étude en tête de L4 avant le code** (MA48-9) : où se fait la fusion (poste qui enregistre, contre la révision de base) et comment le rejeu reste identique sur chaque poste (l'opération porte le texte fusionné, jamais une nouvelle fusion au rejeu), avec l'essai qui le prouve | module des réunions (C-1, ci-dessous) ; libellés des actions nouvelles de l'historique (`action-labels.ts`, `history-text.ts`, COORD) par demande à la coordination (garde `history-libelles`, MA48-8) | L2, L3, préalable C5 ; `node-diff3` dans `package.json` (pré-câblage Q-23 de la coordination) |
@@ -191,15 +191,21 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 | **L6 Hébergement** | v4 §G ; refus de lancement Q-17 présenté comme proposition | **moment B de L6** (fichiers de O) | L0 |
 | **L7 Preuve** | deux postes, un lecteur, un invité, un compte partiel ; vérification à deux instances | **moment B de L7** (Q) | L4, L5, changements d'écran de U |
 
-- **Portée de toutes les tables répliquées (MA48-1)** : aujourd'hui seuls `core`, `access` et `recordings` déclarent
-  des tables répliquées ; documents (L), packs (G), connectors et providers (M), finance, portfolio, imports (leur
-  responsable au registre) et meetings (K) ont des tables sans déclaration, dont `document_details` et
-  `finance_capacities` reliées à `projects`. Ordre : (1) L0 ajoute le champ de portée et, pour chacun de ces modules,
-  K écrit dans sa fiche la portée proposée de chaque table ; (2) la coordination la transmet à chaque responsable, qui
-  l'ajoute dans son `index.ts` (texte fourni par K) ; (3) le refus d'une table sans portée n'est activé qu'après ces
-  déclarations, au plus tard avec L2. D'ici là, une table sans déclaration garde le comportement actuel (copiée sur
-  tous les postes de l'équipe) : limite dite, R-48 n'est pas tenu pour ces tables tant que leur portée n'est pas
-  déclarée.
+- **Portée de toutes les tables (MA48-1, MA48B-1)** : aujourd'hui seuls `core`, `access` et `recordings` déclarent
+  une réplication. **Dix modules** ont des tables sans déclaration : documents (L), packs (G), connectors et providers
+  (M), finance, portfolio, imports (leur responsable au registre), meetings (K), `ui` (U : `ui_preferences`,
+  `ui_team_templates`) et `extensions` (N, six tables) ; `document_details` et `finance_capacities` sont reliées à
+  `projects`. **Comportement actuel [V par la relecture]** : un module sans déclaration `replication` n'a aucune
+  méthode captée (`backend-app.ts`, `dispatcher.ts`) ; ses tables ne partent que dans l'état initial
+  (`sync/station.ts`) et ses écritures suivantes ne sont jamais remises aux autres postes. Ordre : (1) L0 ajoute un
+  **champ de portée distinct de `replication`** : déclarer la portée d'une table **n'active pas** la capture des
+  méthodes de son module (activer la capture d'un autre module est une décision distincte, hors R-48, demandée par son
+  responsable) ; K écrit dans sa fiche la portée proposée de chaque table des dix modules (ou « propre au poste ») ;
+  (2) la coordination la transmet à chaque responsable, qui l'ajoute dans son `index.ts` (texte fourni par K) ; (3)
+  l'état réduit ne copie une table que selon sa portée déclarée ; le refus d'une table sans portée est activé avec L2
+  (préalable : les déclarations des dix modules). D'ici là, une table sans déclaration garde le comportement actuel
+  (copiée seulement dans l'état initial) : limite dite, R-48 n'est pas tenu pour ces tables tant que leur portée n'est
+  pas déclarée.
 - **Essais des autres chantiers qui appellent `meetings.*`** (MA48-10 : M, U, Q, coordination) : K les garde verts
   sans les modifier ; un changement attendu passe par une demande. `tests/unit/meetings.test.ts` (désormais à K)
   essaie aussi `config.ts` et `similarity.ts` (R) : R passe par K pour ce fichier.
@@ -246,7 +252,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/core/meetings/preparation.ts`, et les fichiers nouveaux `src/core/meetings/guest.ts` (document pour invité) et
   `src/core/meetings/merge.ts` (fusion du brouillon) (`config.ts` et `similarity.ts` restent à R, CH-40),
   `src/core/contracts/api/meetings.ts`, `tests/unit/meetings*.test.ts`, `tests/integration/meetings*.test.ts` ; **autorisation ponctuelle pendant L0** :
-  `src/backend/modules/types.ts` (ajouts seulement, exports existants inchangés) et `docs/CONTRACTS.md` §9
+  `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts` (hors autorisation de L0), la session, le
