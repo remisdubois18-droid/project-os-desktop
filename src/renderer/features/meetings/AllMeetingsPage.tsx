@@ -12,7 +12,7 @@ import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { loadGenerations, readProjectRights } from '../../components/permissions';
+import { loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
@@ -48,11 +48,14 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; refused: number;
   // Projets lus en parallèle (chargement court, LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const results = await Promise.all(
     projects.map(async (project) => {
-      if (!(await rights.forProject(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
-      rights.ensureCurrent();
+      // Droits du projet lus dans le `try` : une erreur sur un projet le compte « en échec », sans faire échouer l'écran
+      // (MC84-U-2) ; un chargement dépassé s'arrête, lui, en entier.
       try {
+        if (!(await rights.forProject(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
+        rights.ensureCurrent();
         return { project, meetings: await call('meetings.list', { projectId: project.id }), refused: false, failed: false };
-      } catch {
+      } catch (e) {
+        if (e instanceof SupersededLoadError) throw e;
         return { project, meetings: [] as MeetingSummary[], refused: false, failed: true };
       }
     }),

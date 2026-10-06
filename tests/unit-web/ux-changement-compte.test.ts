@@ -25,6 +25,8 @@ let current: Account = OWNER;
 let switchAfter: string | null = null;
 /** Réaction de l'écran à la notification du changement de compte (relecture ou départ de l'écran). */
 let onSwitch: () => void = () => undefined;
+/** Projet dont la lecture des droits échoue (erreur technique, pas un refus). */
+let rightsFailFor: string | null = null;
 const denials: string[] = [];
 const dataCalls: string[] = [];
 
@@ -36,6 +38,7 @@ vi.mock('../../src/renderer/api/client', () => ({
     try {
       if (method === 'access.status') return { team: current.team, currentAccount: current.id ? { id: current.id, name: current.id } : null };
       if (method === 'access.myPermissions') {
+        if (params?.projectId && params.projectId === rightsFailFor) throw new Error('lecture impossible');
         const ok = !params?.projectId ? current.readable === null : current.readable === null || current.readable.includes(params.projectId);
         return { capabilities: READS.map((m) => ({ method: m, decision: ok ? 'granted' : 'denied' })) };
       }
@@ -69,6 +72,7 @@ beforeEach(() => {
   denials.length = 0;
   dataCalls.length = 0;
   onSwitch = () => undefined;
+  rightsFailFor = null;
 });
 
 describe('changement de compte pendant un chargement', () => {
@@ -97,6 +101,14 @@ describe('changement de compte pendant un chargement', () => {
     onSwitch = () => (reload = loadAllMeetings());
     await expect(loadAllMeetings()).rejects.toMatchObject({ name: 'SupersededLoadError' });
     expect((await reload!).refused).toBe(2);
+    expect(denials).toEqual([]);
+  });
+
+  it('« Réunions » : une erreur de lecture des droits d’un projet le compte en échec, sans abattre l’écran (MC84-U-2)', async () => {
+    current = BOB;
+    rightsFailFor = 'beta';
+    const r = await loadAllMeetings();
+    expect(r).toMatchObject({ refused: 1, failed: 1 });
     expect(denials).toEqual([]);
   });
 
