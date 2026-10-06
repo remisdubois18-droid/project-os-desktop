@@ -33,7 +33,7 @@ Jetons nommés dans `styles.css` (`:root`) ; la barre latérale n'a plus aucune 
 | `--text-2` | #4a5465 | texte secondaire | 7,6 : 1 sur blanc |
 | `--muted` | #5f6b7c | aides, dates | 5,0 : 1 sur `--bg`, 5,4 : 1 sur blanc |
 | `--primary` (**changé**) | #2b5797 (option B ; avant #1f5fd1) | boutons principaux, liens, focus | 7,21 : 1 (texte blanc sur bleu, et bleu sur blanc) ; 6,67 : 1 sur `--bg` |
-| `--primary-hover` / `--primary-soft` (**changés**) | #234a80 / #e6edf7 | survol ; fonds doux | 8,89 : 1 (blanc sur survol) ; 9,19 : 1 (#1b3d6e sur fond doux) |
+| `--primary-hover` / `--primary-soft` (**changés**) | #234a80 / #e6edf7 | survol ; fonds doux | 8,89 : 1 (blanc sur survol) ; 6,12 : 1 (`--primary` sur `--primary-soft`) |
 | `--danger` / `--danger-soft` | #b42318 / #fdecea | erreurs, retard | 5,75 : 1 sur son fond clair ; 6,57 : 1 sur blanc |
 | `--warning` / `--warning-soft` | #9a5b00 / #fff4e0 | avertissements | 4,98 : 1 sur son fond clair ; 5,43 : 1 sur blanc |
 | `--success` / `--success-soft` | #17703a / #e6f4ea | succès | 5,41 : 1 sur son fond clair ; 6,15 : 1 sur blanc |
@@ -42,14 +42,22 @@ Jetons nommés dans `styles.css` (`:root`) ; la barre latérale n'a plus aucune 
 | `--sidebar-text` | #e6e9ef | entrées principales de la barre | 12,82 : 1 |
 | `--sidebar-subtext` | #c3cad6 | sous-entrées (projets) | 9,46 : 1 ; 6,64 : 1 sur l'entrée ouverte |
 | `--sidebar-muted` | #9aa6b8 | libellés de groupe, « Espace » | 6,33 : 1 |
-| `--sidebar-hover` / `--sidebar-active` | #273246 / #2f3d55 | survol ; entrée ouverte | 10,59 : 1 ; 10,94 : 1 (blanc) |
+| `--sidebar-hover` / `--sidebar-active` | #273246 / #2f3d55 | survol ; entrée ouverte | texte de la barre sur survol 10,59 : 1 ; blanc sur entrée ouverte 10,94 : 1 |
+| `--sidebar-active-text` | #ffffff | texte de l'entrée ouverte | 10,94 : 1 sur `--sidebar-active` |
 | `--sidebar-accent` | #9cc0ff | repère de l'entrée ouverte (trait à gauche), « Nouveau » | 5,94 : 1 sur l'entrée ouverte |
 | `--sidebar-border` | #334055 | séparateurs de la barre | — |
 | `--sidebar-link` | #b9cdf5 | liens du pied de la barre | 9,74 : 1 |
 | `--sidebar-focus` | #9cc0ff | contour de focus sur la barre | 8,46 : 1 (constat 45, U1) |
 
 Contrastes calculés avec la formule WCAG 2.2 (luminance relative), tous au-dessus des seuils du §1 (texte ≥ 4,5 : 1,
-contours et focus ≥ 3 : 1) ; non mesurés sous Windows.
+contours et focus ≥ 3 : 1) ; recalculés depuis les jetons par l'essai `tests/unit/ux-charte-contrastes.test.ts`
+(MC86-U-4) ; non mesurés sous Windows.
+
+**Barre latérale** (MC86-COORD-1) : 256 px (au lieu de 240), marges resserrées, barre de défilement fine, entrées
+principales en 12,6 px (0,9 rem ; au-dessus du minimum de 12 px), écart icône-libellé de 6 px : les libellés courants
+tiennent sur une ligne (essai `tests/e2e/ux-charte-captures.spec.ts`, police de substitution DejaVu Sans, plus large que
+« Segoe UI »). Une barre de 280 px réduisait trop la zone de contenu : un essai d'un autre chantier
+(`extensions-applied.spec.ts`, ligne de tableau entièrement visible) échouait (256 et 248 px : réussi).
 
 Options présentées le 2026-10-05 (captures `2026-10-05-charte/`) : A (base actuelle rangée) et B (barre claire, bleu
 #2b5797). Retenu : barre de A, bleu de B (voir l'en-tête).
