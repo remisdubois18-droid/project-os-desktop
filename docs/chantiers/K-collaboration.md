@@ -165,6 +165,40 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   fichier de l'espace (ADR-K1) ; pas de TLS mutuel ; limiteur partagé derrière une même adresse ; Windows, macOS,
   écoute IPv6 réelle et résolveur réel non vérifiés.
 
+## Mission 4 (UC-42, UC-29 à UC-33 ; R-48) — construction de la réplication partielle et des réunions partagées — moment A du 2026-10-06
+
+- **Sources** : décisions du propriétaire R-48 (`docs/coordination/reponses/REP-20261004-2330-R-48.md`,
+  `REP-20261005-0900-R-48-choix.md`, **Q-21 option (b)** : `REP-20261006-1347-R-48-Q21.md`) et Q-23
+  (`REP-20261006-1347-R-52-Q23.md`) ; étude ADR-K11 v4 (§A à §H) modifiée par la v5 (journal, 2026-10-05T10:43Z) ;
+  réponses de la coordination aux demandes C-1 à C-7 : `docs/coordination/reponses/REP-20261006-1400-K-R48.md` ;
+  frontière avec U : fiche `docs/chantiers/U-ergonomie.md` § « Frontière avec K ».
+- **UC** : UC-42 (réplication partielle par projet), UC-29 à UC-33 (réunions partagées avec lecteurs et invités),
+  UC-36 (droits des copies), UC-21 (dépendances vers un projet non lu, L5).
+- **Rien n'est construit avant la livraison de lancement** (après la relecture indépendante de ce moment A).
+
+### Lots et ordre
+
+| Lot | Contenu (ADR-K11 v4 §G, v5) | Fichiers | Avant |
+|---|---|---|---|
+| **L0 Contrats** | portées déclarées par table répliquée : espace, projet, lien à deux extrémités **et compte** (MC68-K-4, préférences de U) ; table sans portée refusée ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 de l'historique propre au poste ; `CONTRACTS.md` §9 réécrit (C-4) ; protocole 2 ; contrat `meetings.*` (participant relié à un compte, « réunions où je suis invité », lecture d'une copie de réunion) ; conséquences d'accès « projet entier / partie / invité » ; **étude U-16 (a)** (garde par compte attendu) | fichiers de K ; **autorisation ponctuelle** pendant L0 : `src/backend/modules/types.ts` (ajouts seulement) et `docs/CONTRACTS.md` §9 ; déclarations de portée dans `src/backend/modules/core/index.ts`, `recordings/index.ts` (M) : par demande à leur responsable, texte fourni par K | — |
+| **L1 Point** | v4 §G ; réserve MC65-K-3 | fichiers de K | L0 |
+| **L2 Poste** | v4 §G ; réserves MC65-K-1, K-2, K-7 ; refus des espaces du protocole 1 (C-5, accepté) | fichiers de K ; `backup/audit.ts` (A) par demande si l'exception nominative ne suffit pas | L1 |
+| **L3 Droits** | v4 §G | fichiers de K | L0 |
+| **Préalable C5** | présence au point avant l'envoi et le rejeu ; variantes `fileRef` du module des réunions (C-2) | fichiers de K | L0 |
+| **L4 Réunions** | réplication déclarée (brouillon compris, Q-7) ; rejeu des écritures vérifié ; participant relié et invitation ; document pour invité selon **Q-21 (b)** (compte rendu et brouillon tels quels, intitulé neutre seulement dans la liste des points) ; liste des réunions où l'on est invité ; pièces jointes par C5 ; **fusion du brouillon par `node-diff3`** (Q-23) : sections modifiées sans chevauchement fusionnées, sinon refus et rechargement | module des réunions (C-1, ci-dessous) | L2, préalable C5 |
+| **L5 Noyau** | extrémités de remplacement (Q-13) ; **C-7 option (A)** : lecture des copies partielles par `projects.get`, `items.get`, `items.list` | **moment B de L5** (fichiers de la coordination, de R et de F) | L2 |
+| **L6 Hébergement** | v4 §G ; refus de lancement Q-17 présenté comme proposition | **moment B de L6** (fichiers de O) | L0 |
+| **L7 Preuve** | deux postes, un lecteur, un invité, un compte partiel ; vérification à deux instances | **moment B de L7** (Q) | L4, L5, changements d'écran de U |
+
+- **Écrans** : aucun fichier d'écran hors de ceux de K. Les changements d'écran de R-48 (v5 §2) sont faits par U
+  (CH-48) après la livraison de la méthode et de la donnée par K.
+- **Chiffrage de K** (hypothèse, v5 §3) avec Q-21 (b) et C-7 (A) : 38 à 65 cycles pour L0 à L7 ; +1 à 2 pour la
+  fusion `node-diff3`. Toute estimation en heures ou en cycles (règle 14).
+- **Critères** : chaque lot avec ses essais (v4 §G, colonne « Essais ») et des mutations ; `npm run verify` vert ;
+  mode individuel inchangé ; un lot = un moment C ; contrôle des chevauchements après chaque poussée.
+- **Hors mission** : changements d'écran (U) ; enregistrements et transcriptions pour les invités (Q-1 : non) ;
+  écriture en direct à plusieurs (non demandée) ; Windows (recette de nuit).
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/access.ts` (méthodes `access.*` ; pré-câblé vide)
@@ -180,6 +214,11 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - C5 (UC-42, ligne `UC42.fichiers-c5` du registre : « magasin de l'espace : fichiers nouveaux à inscrire dans la fiche de
   K ») : `src/backend/content-store/**` (magasin des contenus de l'espace et implémentation de `FilesPort`) ; tests
   `tests/integration/sync-magasin-espace.test.ts`
+- Mission 4 (R-48, C-1, registre CH-49, pour la durée de la mission) : module des réunions `src/backend/modules/meetings/**`,
+  `src/core/meetings/examples.ts`, `src/core/meetings/index.ts`, `src/core/meetings/minutes.ts`,
+  `src/core/meetings/preparation.ts` (`config.ts` et `similarity.ts` restent à R, CH-40),
+  `src/core/contracts/api/meetings.ts`, `tests/unit/meetings*.test.ts`, `tests/integration/meetings*.test.ts` ; **autorisation ponctuelle pendant L0** :
+  `src/backend/modules/types.ts` (ajouts seulement, exports existants inchangés) et `docs/CONTRACTS.md` §9
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le
