@@ -4,8 +4,9 @@
  * - IMAP : bibliothèque `imapflow` (décision Q-23 du propriétaire) ; `EXAMINE` (boîte ouverte **en lecture seule** :
  *   aucun indicateur modifié, aucun message déplacé ni supprimé), `UID SEARCH`, `UID FETCH` avec `BODY.PEEK` (le message
  *   n'est pas marqué lu), `LOGOUT`. La politique (liaison, délai, bornes, secrets) reste écrite ici.
- * - SMTP : écrit par le projet (`node:net`, `node:tls`) en attendant la réponse à la demande M-18 (nodemailer remet le
- *   message aux destinataires acceptés quand un autre est refusé) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
+ * - SMTP : écrit par le projet (`node:net`, `node:tls`), gardé sur réponse à la demande M-18 (option (a),
+ *   REP-20261006-1630-M-18 : nodemailer remet le message aux destinataires acceptés quand un autre est refusé, ce qui
+ *   contredit la règle « tout ou rien » de l'envoi) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
  *   doublés), `QUIT`.
  * - Liaison : TLS directe, STARTTLS, ou en clair **seulement vers ce poste** (127.0.0.1, ::1, localhost) ou avec
  *   l'accord explicite de la connexion. Certificats vérifiés (jamais désactivé). Délai sur tout l'échange ; réponses
@@ -31,6 +32,7 @@ export interface MailServer {
 }
 
 export const MAIL_TIMEOUT_MS = 30_000;
+const TIMEOUT = 'délai dépassé';
 /** Taille maximale des réponses lues pendant un échange. */
 export const MAIL_MAX_BYTES = 8 * 1024 * 1024;
 
@@ -131,7 +133,8 @@ const bareHost = (s: MailServer) => s.host.trim().replace(/^\[|\]$/g, '');
 async function open(s: MailServer, deadline: number): Promise<Wire> {
   const host = bareHost(s);
   const socket = await new Promise<Socket | TLSSocket>((resolve, reject) => {
-    const sock = s.security === 'tls' ? tlsConnect({ host, port: s.port, servername: host }) : netConnect({ host, port: s.port });
+    // Nom de serveur TLS seulement hors adresse IP (MC86-M-8 ; une adresse IP n'est pas un nom SNI).
+    const sock = s.security === 'tls' ? tlsConnect({ host, port: s.port, ...(isIP(host) ? {} : { servername: host }) }) : netConnect({ host, port: s.port });
     sock.once(s.security === 'tls' ? 'secureConnect' : 'connect', () => resolve(sock));
     sock.once('error', reject);
     sock.setTimeout(Math.max(1, deadline - Date.now()), () => sock.destroy(new Error('délai dépassé')));
@@ -140,9 +143,9 @@ async function open(s: MailServer, deadline: number): Promise<Wire> {
 }
 
 async function upgrade(wire: Wire, s: MailServer): Promise<void> {
-  const host = s.host.trim().replace(/^\[|\]$/g, '');
+  const host = bareHost(s);
   const tls = await new Promise<TLSSocket>((resolve, reject) => {
-    const t = tlsConnect({ socket: wire.socket as Socket, servername: host });
+    const t = tlsConnect({ socket: wire.socket as Socket, ...(isIP(host) ? {} : { servername: host }) });
     t.once('secureConnect', () => resolve(t));
     t.once('error', reject);
   });
@@ -188,27 +191,41 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
  * l'a permis ; certificats toujours vérifiés ; délai sur tout l'échange ; réponses bornées ; aucun journal de la
  * bibliothèque (`logger: false`) ; aucun secret dans les erreurs ; retours à la ligne refusés avant tout appel.
  */
-function imapClient(s: MailServer, password: string): ImapFlow {
+/** Taille maximale d'une réponse IMAP (une ligne de `FETCH` : six en-têtes et 16 Kio de texte au plus, MC86-M-1). */
+export const IMAP_MAX_RESPONSE_BYTES = 1024 * 1024;
+
+/**
+ * Options du client IMAP (politique du projet, vérifiées par un essai, MC86-M-2) : aucun journal de la bibliothèque,
+ * identité vide pour `ID` (`ID NIL` : ni nom ni version de la bibliothèque sur le réseau, même avant STARTTLS, MC86-M-3),
+ * ni IDLE, ni compression, ni `ENABLE` automatique, certificats vérifiés, réponses bornées.
+ */
+export function imapClientOptions(s: MailServer, password: string, timeoutMs = MAIL_TIMEOUT_MS) {
   const host = bareHost(s);
-  return new ImapFlow({
+  return {
     host,
     port: s.port,
     secure: s.security === 'tls',
     doSTARTTLS: s.security === 'starttls',
     auth: { user: s.username, pass: password },
-    logger: false,
+    logger: false as const,
+    clientInfo: { name: '', version: '', vendor: '', 'support-url': '' },
     disableAutoIdle: true,
     disableCompression: true,
     disableAutoEnable: true,
     disableBinary: true,
     tls: { rejectUnauthorized: true, ...(isIP(host) ? {} : { servername: host }) },
-    connectionTimeout: MAIL_TIMEOUT_MS,
-    greetingTimeout: MAIL_TIMEOUT_MS,
-    socketTimeout: MAIL_TIMEOUT_MS,
-    maxLiteralSize: MAIL_MAX_BYTES,
-    maxResponseSize: MAIL_MAX_BYTES + 64 * 1024,
-    maxLineLength: 1024 * 1024,
-  });
+    connectionTimeout: timeoutMs,
+    greetingTimeout: timeoutMs,
+    socketTimeout: timeoutMs,
+    maxLiteralSize: IMAP_MAX_RESPONSE_BYTES,
+    maxResponseSize: IMAP_MAX_RESPONSE_BYTES + 64 * 1024,
+    maxLineLength: IMAP_MAX_RESPONSE_BYTES,
+  };
+}
+
+/** Total reçu pendant l'échange : contrôlé après chaque étape et chaque message ; au-delà, la liaison est fermée (MC86-M-1). */
+function checkReceived(c: ImapFlow): void {
+  if (c.stats().received > MAIL_MAX_BYTES) throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
 }
 
 /** Valeurs envoyées au serveur IMAP : un retour à la ligne est refusé avant tout appel (injection de commandes). */
@@ -222,8 +239,11 @@ function imapInputProblem(s: MailServer, password: string, mailbox: string | nul
  * le texte du serveur n'est jamais repris pour l'identification (il pourrait citer le mot de passe, MC11-M-2) et il est
  * masqué puis coupé ailleurs (MC16-M-1, MC17-M-1).
  */
-async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow, step: (what: string) => void) => Promise<T>): Promise<T> {
-  const client = imapClient(s, password);
+async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow, step: (what: string) => void) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
+  // Contrôles du serveur rejoués à chaque appel (MC86-M-7) : la ligne enregistrée n'est pas crue sur parole.
+  const problems = mailServerProblems(s, 'Serveur IMAP');
+  if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
+  const client = new ImapFlow(imapClientOptions(s, password, timeoutMs));
   // Erreur de la liaison (ex. réponse trop grande) : gardée pour nommer la cause ; l'appel en cours ne rend souvent
   // qu'une liaison fermée (`NoConnection`). L'événement seul ne doit pas arrêter le processus.
   let linkError: { code?: string } | null = null;
@@ -235,30 +255,37 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
     return await Promise.race([
       (async () => {
         await client.connect();
-        const out = await fn(client, (w) => (what = w));
-        if (client.stats().received > MAIL_MAX_BYTES) throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
+        checkReceived(client);
+        const out = await fn(client, (w) => {
+          checkReceived(client);
+          what = w;
+        });
+        checkReceived(client);
         await client.logout().catch(() => undefined);
         return out;
       })(),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('délai dépassé')), MAIL_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error(TIMEOUT)), timeoutMs);
       }),
     ]);
   } catch (e) {
     if (PosError.is(e)) throw e;
-    const err = e as { code?: string; authenticationFailed?: boolean; responseText?: string; message?: string; cause?: { code?: string } };
+    const err = e as { code?: string; authenticationFailed?: boolean; tlsFailed?: boolean; responseText?: string; message?: string; cause?: { code?: string } };
     const code = (linkError as { code?: string } | null)?.code ?? err.code ?? err.cause?.code;
     if (code && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|UNABLE_TO_GET_ISSUER/i.test(code)) {
       throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     if (code === 'LiteralTooLarge' || code === 'ResponseTooLarge' || code === 'LineTooLarge') throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
     if (err.authenticationFailed) throw new PosError('CONFLICT', 'Identification : refusé par le serveur IMAP.');
+    // STARTTLS exigé mais non proposé, ou refusé : texte du projet, jamais celui de la bibliothèque (MC86-M-4).
+    if (err.tlsFailed) throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : le serveur ne propose pas STARTTLS (ou le passage en liaison chiffrée a échoué) : rien n’a été envoyé.`);
     if (typeof err.responseText === 'string') {
       const detail = what === 'Identification' ? '' : hide(err.responseText.replace(/^\[[^\]]*\]\s*/, '')).slice(0, 200);
       throw new PosError('CONFLICT', `${what} : refusé par le serveur IMAP${detail ? ` (« ${detail} »)` : ''}.`);
     }
-    const m = hide(err.message ?? String(e));
-    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${code ? `injoignable (${code})` : m}. Rien n’a été modifié.`);
+    // Texte de la bibliothèque jamais montré (anglais, MC86-M-4) : délai, code d'erreur, ou cause générique.
+    const cause = err.message === TIMEOUT ? TIMEOUT : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
+    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}. Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
     client.close();
@@ -356,7 +383,7 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
  * Lecture seule des derniers messages d'une boîte : `EXAMINE` puis `UID FETCH … BODY.PEEK` (rien n'est marqué lu).
  * `uidValidity` permet de former une clé stable de message (`<uidvalidity>/<uid>`).
  */
-export async function imapList(s: MailServer, password: string, mailbox: string, limit: number): Promise<{ uidValidity: string; messages: MailHeader[] }> {
+export async function imapList(s: MailServer, password: string, mailbox: string, limit: number, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ uidValidity: string; messages: MailHeader[] }> {
   imapInputProblem(s, password, mailbox);
   return imapSession(s, password, async (c, step) => {
     step(`Ouverture de la boîte « ${mailbox} »`);
@@ -378,6 +405,7 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
         bodyParts: [{ key: 'TEXT', start: 0, maxLength: 16384 }],
       };
       for await (const m of c.fetch(uids.join(','), query, { uid: true })) {
+        checkReceived(c);
         const h = parseHeaders(m.headers ? m.headers.toString('utf8') : '');
         const body = m.bodyParts?.get('text');
         messages.push({
@@ -397,18 +425,18 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
     }
     step('Fin de session');
     return { uidValidity, messages: messages.sort((a, b) => b.uid - a.uid) };
-  });
+  }, timeoutMs);
 }
 
 /** Test : liaison, identification, ouverture de la boîte en lecture seule ; aucun message lu. */
-export async function imapProbe(s: MailServer, password: string, mailbox: string): Promise<{ count: number }> {
+export async function imapProbe(s: MailServer, password: string, mailbox: string, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ count: number }> {
   imapInputProblem(s, password, mailbox);
   return imapSession(s, password, async (c, step) => {
     step(`Ouverture de la boîte « ${mailbox} »`);
     const box = await c.mailboxOpen(mailbox, { readOnly: true });
     step('Fin de session');
     return { count: box.exists ?? 0 };
-  });
+  }, timeoutMs);
 }
 
 /* ------------------------------------------------------------------------------------------------ SMTP */

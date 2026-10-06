@@ -104,6 +104,12 @@ export const recordingsModule: BackendModule = {
     stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
     sharedContent: RECORDINGS_SHARED_CONTENT,
   },
+  // Portées des tables répliquées (R-48, lot L0 de K ; LIV-20261006-1610-M) : sans effet sur la capture.
+  tableScopes: {
+    recording_shares: { kind: 'project', project: { column: 'project_id' } },
+    recording_share_grants: { kind: 'project', project: { column: 'project_id' } },
+    recording_share_authorizations: { kind: 'workspace' },
+  },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
   resolveAccessTarget: resolveRecordingsAccessTarget,
   // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais

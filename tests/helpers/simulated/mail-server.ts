@@ -36,7 +36,9 @@ export interface SimulatedMail {
   received: { from: string; to: string[]; data: string }[];
   fail: { rcpt?: string; data?: boolean };
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
-  mode: { echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
+  /** Réponses `FETCH` écrites (mode `manyFetch`) : arrêt dès que le client ferme la liaison (MC86-M-1). */
+  fetchWritten: number;
+  mode: { noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -72,11 +74,13 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     received: [],
     fail: {},
     mode: {},
+    fetchWritten: 0,
   };
+  const caps = () => `IMAP4rev1${state.mode.noStarttls ? '' : ' STARTTLS'}${state.mode.announceId ? ' ID' : ''}`;
 
   const imapSession = (sock: Socket | TLSSocket, greet: boolean) => {
     let authed = false;
-    if (greet) sock.write('* OK [CAPABILITY IMAP4rev1 STARTTLS] serveur simulé prêt\r\n');
+    if (greet) sock.write(`* OK [CAPABILITY ${caps()}] serveur simulé prêt\r\n`);
     const stop = lines(sock, (l) => {
       state.imapLog.push(l.replace(state.password, '***'));
       const m = /^(\S+) (.*)$/.exec(l);
@@ -98,7 +102,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         return w(authed ? `${tag} OK LOGIN completed\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       }
       if (cmd === 'CAPABILITY') {
-        w('* CAPABILITY IMAP4rev1 STARTTLS\r\n');
+        w(`* CAPABILITY ${caps()}\r\n`);
         return w(`${tag} OK CAPABILITY completed\r\n`);
       }
       if (cmd === 'NOOP' || cmd.startsWith('ID ') || cmd.startsWith('ENABLE ') || cmd === 'NAMESPACE') return w(`${tag} OK done\r\n`);
@@ -124,6 +128,22 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (cmd === 'UID SEARCH ALL') {
         w(`* SEARCH ${state.inbox.map((x) => x.uid).join(' ')}\r\n`);
         return w(`${tag} OK SEARCH completed\r\n`);
+      }
+      if (cmd.startsWith('UID FETCH ') && state.mode.manyFetch) {
+        // Réponses moyennes (chacune sous la borne d'une réponse) dont le total dépasse 8 Mio, écrites une à une : l'écriture
+        // s'arrête dès que le client ferme la liaison (MC86-M-1).
+        const size = state.mode.manyFetch;
+        let i = 0;
+        const next = () => {
+          if (sock.destroyed || i >= state.inbox.length) return void (i >= state.inbox.length && !sock.destroyed && w(`${tag} OK FETCH completed\r\n`));
+          const msg = state.inbox[i++]!;
+          sock.write(`* ${i} FETCH (UID ${msg.uid} BODY[TEXT]<0> {${size}}\r\n`);
+          sock.write(Buffer.alloc(size, 0x61));
+          sock.write(')\r\n');
+          state.fetchWritten++;
+          setTimeout(next, 15);
+        };
+        return next();
       }
       if (cmd.startsWith('UID FETCH ') && state.mode.hugeFetch) {
         const big = Buffer.alloc(9 * 1024 * 1024, 0x61);
