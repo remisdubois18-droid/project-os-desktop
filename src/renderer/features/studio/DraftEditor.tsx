@@ -5,7 +5,7 @@
  * Studio 2 : configuration des modules validée par les modules eux-mêmes (`*.validateConfig`, bloquante pour la
  * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -16,6 +16,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { NavigationContext } from '../../shell/navigation';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -53,6 +54,13 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
 
 type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
 
+/** Seule confirmation de sortie de l'éditeur : « Retour au catalogue » et garde de sortie de la navigation (U-11). */
+export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
+
+/** Vrai si l'on peut quitter l'éditeur : brouillon non modifié (aucun dialogue), ou perte acceptée par la personne. */
+export function confirmLeaveDraft(dirty: boolean): boolean {
+  return !dirty || window.confirm(LEAVE_DRAFT_MESSAGE);
+}
 
 /** Impact documentaire de la version (D-3) : modèles publiés dont les correspondances ne tiennent plus. */
 function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; error: ApiError | null }) {
@@ -216,6 +224,19 @@ export function DraftEditor({
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const pendingFocus = useRef<string[] | null>(null);
+  // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
+  // sortie, pour « Retour au catalogue » comme pour la garde de sortie.
+  const dirty = def !== null && canonicalJson(def) !== saved;
+
+  // Garde de sortie (U-11, MC71-UA-5) : le cadre de l'espace la consulte avant d'ouvrir une autre rubrique, un projet ou
+  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour au catalogue ». Retirée au
+  // démontage de l'éditeur (retour au catalogue, publication, sortie). Contexte lu sans l'exiger (rendus isolés).
+  const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
+  useEffect(() => {
+    if (!setLeaveGuard) return;
+    setLeaveGuard(() => confirmLeaveDraft(dirty));
+    return () => setLeaveGuard(null);
+  }, [setLeaveGuard, dirty]);
 
   useEffect(() => {
     if (record.data && def === null) {
@@ -275,7 +296,6 @@ export function DraftEditor({
     );
   }
 
-  const dirty = canonicalJson(def) !== saved;
   const navigate = (path: string | undefined) => {
     const t = targetOf(path);
     setTab(t.tab);
@@ -329,7 +349,7 @@ export function DraftEditor({
   };
 
   const back = () => {
-    if (dirty && !window.confirm('Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?')) return;
+    if (!confirmLeaveDraft(dirty)) return;
     onBack();
   };
 
