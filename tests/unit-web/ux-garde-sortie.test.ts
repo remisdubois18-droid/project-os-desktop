@@ -72,7 +72,7 @@ describe('navigation gardée du cadre (guardedNavigator)', () => {
     expect(nav.navigated).toBe(true);
   });
 
-  it('« Changer d’espace » : refus → on reste ; accord → garde retirée ; sans garde → on part', () => {
+  it('« Changer d’espace » : refus → on reste ; accord → on peut partir ; sans garde → on part', () => {
     const { nav } = setup({ kind: 'section', key: 'studio' });
     expect(nav.leaveWorkspace()).toBe(true);
     let answer = false;
@@ -80,8 +80,19 @@ describe('navigation gardée du cadre (guardedNavigator)', () => {
     expect(nav.leaveWorkspace()).toBe(false);
     answer = true;
     expect(nav.leaveWorkspace()).toBe(true);
-    answer = false;
+  });
+
+  it('« Changer d’espace » accepté puis fermeture refusée : la garde reste en place (MC86-U-1)', () => {
+    const { nav, current } = setup({ kind: 'section', key: 'studio' });
+    let asked = 0;
+    let answer = true;
+    nav.setGuard(() => (asked++, answer));
     expect(nav.leaveWorkspace()).toBe(true);
+    // La fermeture a échoué : l'appelant n'a pas retiré la garde ; la sortie suivante la consulte encore.
+    answer = false;
+    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(asked).toBe(2);
+    expect(current()).toEqual({ kind: 'section', key: 'studio' });
   });
 
   it('nouveau clic sur la rubrique ouverte : la garde décide et reste en place', () => {

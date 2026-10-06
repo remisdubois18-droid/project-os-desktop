@@ -145,6 +145,7 @@ touche ni aux branches ni à l'arbre de travail.
 | `UC_HORS_FICHE`, `FICHIER_HORS_ATTRIBUTION`, `FICHIER_ATTRIBUE_AILLEURS`, `FICHIER_PARTAGE`, `UC_PARTAGE` | à examiner | Registre incohérent avec les fiches ; UC revendiqué par deux fiches sans découpage |
 | `STATUT_CONTRADICTOIRE`, `CLOS_NON_INTEGRE`, `RESPONSABLE_CLOS_SUIVI` | à examiner / information | `STATUS.md` ou README contredisent fiches, registre ou branches |
 | `HORS_ATTRIBUTION` | bloquant | Une branche modifie un fichier hors de ses attributions |
+| `CHEMIN_TRANSITOIRE` | information | Une branche a créé puis supprimé, dans la même série, un fichier hors de ses attributions, absent de la base commune (par exemple un nom intermédiaire de renommage) : l'arbre fusionné ne le contient pas ; présent à la base commune, c'est un `HORS_ATTRIBUTION` |
 | `MODIF_CONCURRENTE`, `AJOUT_DOUBLE` | bloquant (information pour la documentation) | Même fichier modifié ou créé par deux branches non intégrées, ou par une branche et l'assemblage depuis leur base commune |
 | `CONFLIT_FUSION` | bloquant | Conflit textuel de la fusion à blanc |
 | `ATTRIBUE_MODIFIE_AILLEURS` | à examiner | Fichier d'un chantier modifié par l'assemblage pendant le chantier |
@@ -158,6 +159,7 @@ méthodes fournies qui casse les tests de G, CH-03 : seule la fusion à blanc av
 contradiction entre spécifications (règle 5 du contrat contre la fiche H, CH-19). Un nom commun à deux fichiers peut
 être une simple homonymie (CH-16). Les recouvrements de motifs à jokers croisés sont testés par témoins et sur les
 fichiers existants seulement. Les changements de chaque côté sont calculés sur les commits propres à ce côté
-(`git log assemblage..branche` et l'inverse, hors commits de fusion) : un commit intégré des deux côtés n'est pas
-compté deux fois (fusions croisées), mais une adaptation faite **dans** un commit de fusion n'est pas vue — la fusion
-à blanc la couvre. La revue du comportement et du code reste donc obligatoire à chaque moment.
+(`git log assemblage..branche` et l'inverse, hors commits de fusion, ordre du graphe) : un commit intégré des deux côtés
+n'est pas compté deux fois (fusions croisées), mais une adaptation faite **dans** un commit de fusion n'est pas vue — la
+fusion à blanc la couvre. Un chemin créé puis supprimé dans la série d'un côté et absent de la base commune n'est
+compté par aucun contrôle de fichiers (constat d'information `CHEMIN_TRANSITOIRE` seulement, moment C MC88). La revue du comportement et du code reste donc obligatoire à chaque moment.
