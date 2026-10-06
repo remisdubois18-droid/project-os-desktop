@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261006-0630-M — Contrôles visuels Windows du 2026-10-06 (journal réduit, R-42)
+- Origine : contrôles visuels de l'agent de recette sur l'application installée 0.8.0 (`eef4ffcf`), `claude/recette-windows` `c3df404`. Tri : `docs/qualite/recette-windows-2026-10-06-cfcafd63-controles-visuels-suites.md` (`ce4d95b`). Texte : `scratchpad/gen/rw3/liv/M.txt` de la session de coordination.
+- Défaut **RW3-M-1** confié à M : un nouvel « accordé » est accepté alors qu'un accord est en vigueur ; pendant une capture, il fait jeter l'audio à l'arrêt avec « accord retiré » (essai de la coordination sur `7a525bf`, non versé). Choix réversible R-42 : refuser un second accord tant que le premier est en vigueur et retirer le bouton dans ce cas ; autre voie laissée à M (accords successifs tolérés, comme pour les envois).
+- Déclencheur créé à 06:26:55Z, tiré une fois à 06:27:15Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé. Aucune livraison à N ni sur les délais dépassés de la nuit (en attente d'une reprise de jour).
+
 ### Moment C MC80 — coordination (essais de la sauvegarde préalable sous Windows), aucune livraison (journal réduit, R-42)
 - Origine : recette de nuit Windows du 2026-10-06 sur `cfcafd63` (`claude/recette-windows` `f5cb7bd`) : 2770 réussis, 5 échecs (deux essais neufs de MC79, trois délais dépassés de M et N).
 - Revue : `revues/2026-10-06-moment-C-MC80.md` (un relecteur indépendant) : `coord-ec60d` `e957c32` **levé sous réserves** (mineurs MC80-CO-1, CO-3, CO-4). Cause des deux échecs confirmée : `mkdtempSync` refusé sous Windows sur un chemin trop long, refus expliqué.
