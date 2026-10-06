@@ -12,7 +12,8 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
+import { createServer, type AddressInfo } from 'node:net';
+import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
 
 let mail: SimulatedMail;
 let env: TestEnv;
@@ -78,7 +79,7 @@ async function account(opts: { secret?: string | false } = {}) {
   if (opts.secret !== false) a = await app.call('connectors.mailSetSecret', { id: a.id, secret: opts.secret ?? mail.password });
   return a;
 }
-const MODIFYING = /^\S+ (UID )?(STORE|COPY|MOVE|EXPUNGE|APPEND|DELETE|SELECT|CREATE|RENAME)\b/i;
+const MODIFYING = /^\S+ (UID )?(STORE|COPY|MOVE|EXPUNGE|APPEND|DELETE|SELECT|CREATE|RENAME|CLOSE|UNSELECT)\b/i;
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -305,6 +306,83 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     expect(written.filter((w) => /imap|LOGIN|EXAMINE|FETCH/i.test(w))).toEqual([]);
     expect(written.join('\n')).not.toContain(mail.password);
     expect(written.join('\n')).not.toContain('faux-mot-de-passe-xyz');
+  });
+
+  it('MC86-M-2, M-3 : options du client IMAP : aucun journal de la bibliothèque, identité vide, bornes, certificats vérifiés', () => {
+    const o = imapClientOptions({ host: 'imap.exemple.test', port: 993, security: 'tls', username: 'u' }, 'p');
+    expect(o.logger).toBe(false);
+    expect(o.clientInfo).toEqual({ name: '', version: '', vendor: '', 'support-url': '' });
+    expect(o).toMatchObject({ disableAutoIdle: true, disableCompression: true, disableAutoEnable: true, tls: { rejectUnauthorized: true, servername: 'imap.exemple.test' } });
+    expect(o.maxLiteralSize).toBeLessThanOrEqual(IMAP_MAX_RESPONSE_BYTES);
+    expect(o.maxResponseSize).toBeLessThan(MAIL_MAX_BYTES);
+    // Adresse IP : pas de nom SNI.
+    expect(imapClientOptions({ host: '127.0.0.1', port: 993, security: 'tls', username: 'u' }, 'p').tls).toEqual({ rejectUnauthorized: true });
+  });
+
+  it('MC86-M-3 : serveur qui annonce ID : `ID NIL`, ni nom ni version de la bibliothèque, même avant STARTTLS', async () => {
+    mail.mode = { announceId: true };
+    try {
+      await imapList({ host: '127.0.0.1', port: mail.imapPort, security: 'none', username: mail.user }, mail.password, 'INBOX', 5);
+    } finally {
+      mail.mode = {};
+    }
+    const ids = mail.imapLog.filter((l) => /^\S+ ID\b/i.test(l));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((l) => /^\S+ ID NIL$/i.test(l))).toBe(true);
+  });
+
+  it('MC86-M-4, M-5 : STARTTLS exigé mais non annoncé : refus en français, aucune commande après CAPABILITY', async () => {
+    mail.mode = { noStarttls: true };
+    const before = mail.imapLog.length;
+    try {
+      await expect(imapProbe({ host: '127.0.0.1', port: mail.imapPort, security: 'starttls', username: mail.user }, mail.password, 'INBOX')).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringMatching(/le serveur ne propose pas STARTTLS .*rien n’a été envoyé/),
+      });
+    } finally {
+      mail.mode = {};
+    }
+    const sent = mail.imapLog.slice(before);
+    expect(sent.every((l) => /^\S+ (CAPABILITY|LOGOUT)$/i.test(l))).toBe(true);
+    expect(sent.some((l) => /LOGIN/i.test(l))).toBe(false);
+  });
+
+  it('MC86-M-5 : serveur muet : délai dépassé, message en français, rien de plus', async () => {
+    const mute = createServer(() => undefined);
+    await new Promise<void>((r) => mute.listen(0, '127.0.0.1', r));
+    const port = (mute.address() as AddressInfo).port;
+    const t0 = Date.now();
+    try {
+      await expect(imapProbe({ host: '127.0.0.1', port, security: 'none', username: mail.user }, mail.password, 'INBOX', 300)).rejects.toMatchObject({
+        message: expect.stringMatching(/^Serveur IMAP « 127\.0\.0\.1 » : délai dépassé\. Rien n’a été modifié\.$/),
+      });
+    } finally {
+      mute.close();
+    }
+    expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  it('MC86-M-1 : réponses moyennes dont le total dépasse 8 Mio : arrêt pendant l’échange, liaison fermée', async () => {
+    const saved = mail.inbox;
+    mail.inbox = Array.from({ length: 20 }, (_, i) => ({ uid: 100 + i, headers: 'Subject: x', body: 'x' }));
+    mail.fetchWritten = 0;
+    mail.mode = { manyFetch: 900 * 1024 };
+    try {
+      await expect(imapList({ host: '127.0.0.1', port: mail.imapPort, security: 'none', username: mail.user }, mail.password, 'INBOX', 50)).rejects.toMatchObject({ message: expect.stringMatching(/trop volumineuse/) });
+      await new Promise((r) => setTimeout(r, 200));
+      // 20 × 900 Kio = 17,6 Mio proposés : l'écriture s'arrête peu après 8 Mio, quand le client ferme la liaison.
+      expect(mail.fetchWritten).toBeLessThan(14);
+    } finally {
+      mail.mode = {};
+      mail.inbox = saved;
+    }
+  });
+
+  it('MC86-M-7 : contrôles du serveur rejoués à l’appel : liaison en clair vers un autre poste refusée, aucune connexion', async () => {
+    await expect(imapProbe({ host: 'imap.exemple.test', port: 143, security: 'none', username: mail.user }, mail.password, 'INBOX')).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/liaison en clair vers un autre poste/),
+    });
   });
 
   it('nom de boîte avec retour à la ligne refusé à la création (injection)', async () => {
