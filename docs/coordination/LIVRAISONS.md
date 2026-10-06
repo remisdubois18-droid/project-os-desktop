@@ -1333,6 +1333,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### LIV-20261006-0800-M — Moment C MC83, M non intégré (journal réduit, R-42)
+- Revue : `revues/2026-10-06-moment-C-MC83.md` (un relecteur indépendant) : M `0b5aa41` **levé sous réserves** par le relecteur, **non intégré** par la coordination : MC83-M-1, régression (garde de `recordings.meeting` au niveau du projet : un compte au droit porté par la réunion seule perd le panneau d'enregistrement). Mineurs MC83-M-2 à M-4. Texte : `scratchpad/gen/mc83/liv/M.txt` de la session de coordination.
+- Aucune intégration de code (assemblage inchangé, `2a51662` pour le code) ; revue et registre poussés (`d53d6b0`). `npm run verify` non lancé.
+- Livraison : déclencheur créé à 07:57:25Z, tiré une fois à 07:57:28Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, puis supprimé.
+- Demandes portées : M (MC83-M-1 : avec `partial`, faire la lecture de `recordings.meeting` et n'afficher « ne peut pas lire » que pour `no` ou un refus ; limite écrite ; essais au droit porté par la réunion et `no` ; mineurs M-2 à M-4). Choix réversible : correction avant intégration (précédent MC50).
+
 ### LIV-20261006-0735-M, -U — Moment C MC82 (et suites de MC81) (journal réduit, R-42)
 - Revue : `revues/2026-10-06-moment-C-MC82.md` (un relecteur indépendant) : M `50e1287` **levé sous réserves** (MC82-M-1 : cause de l'échec intermittent de l'e2e `ux-droits-sans-trace` non établie ; MC82-M-2 : autres lectures de M sans contrôle du droit ; mineurs M-3, M-4) ; `268ad28` (fiche) contrôlé par la coordination. Aucun bloquant. Textes : `scratchpad/gen/mc82/liv/*.txt` de la session de coordination.
 - Intégration poussée : fusion `6e4b3af`, revue `233d859` (`npm run verify` de 07:19:49Z à 07:33:21Z sur `6e4b3af` : 2855 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
