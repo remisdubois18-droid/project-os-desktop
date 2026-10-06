@@ -5,14 +5,14 @@
  * aucun calcul refait : date, état et compte rendu viennent du module des réunions. Un projet non lisible est compté,
  * sans rien afficher de lui. Ouvrir une réunion mène à l'onglet « Réunions » de son projet, réunion choisie.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { projectRightsReader } from '../../components/permissions';
+import { loadGenerations, readProjectRights } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
@@ -33,17 +33,25 @@ interface Row {
   meeting: MeetingSummary;
 }
 
-/** Réunions de chaque projet actif lisible ; un refus ou une erreur sur un projet n'empêche pas les autres. */
-async function loadAll(): Promise<{ rows: Row[]; refused: number; failed: number }> {
-  // Droits lus une fois pour l'espace, puis par projet seulement si besoin (MC73-UB-7).
-  const rightsFor = await projectRightsReader(['meetings.list']);
+/** Un seul chargement actif : une relecture plus récente, ou l'écran quitté, arrête le précédent (LIV-20261006-0735-U). */
+const generations = loadGenerations();
+
+/**
+ * Réunions de chaque projet actif lisible ; un refus ou une erreur sur un projet n'empêche pas les autres. Un
+ * chargement dépassé ou un écran quitté n'appelle plus le noyau (LIV-20261006-0735-U).
+ */
+export async function loadAllMeetings(): Promise<{ rows: Row[]; refused: number; failed: number }> {
+  const isLatest = generations.start();
+  // Droits lus une fois pour l'espace, puis par projet seulement si besoin (MC73-UB-7) ; compte contrôlé avant chaque appel.
+  const rights = await readProjectRights(['meetings.list'], isLatest);
   const projects = await call('projects.list', { status: ['active'] });
+  // Projets lus en parallèle (chargement court, LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const results = await Promise.all(
     projects.map(async (project) => {
+      if (!(await rights.forProject(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
+      rights.ensureCurrent();
       try {
-        if (!(await rightsFor(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
-        const meetings = await call('meetings.list', { projectId: project.id });
-        return { project, meetings, refused: false, failed: false };
+        return { project, meetings: await call('meetings.list', { projectId: project.id }), refused: false, failed: false };
       } catch {
         return { project, meetings: [] as MeetingSummary[], refused: false, failed: true };
       }
@@ -58,7 +66,8 @@ async function loadAll(): Promise<{ rows: Row[]; refused: number; failed: number
 
 export function AllMeetingsPage() {
   const { navigate } = useNavigation();
-  const data = useQuery(loadAll, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item' || x.entityKind.startsWith('access_')));
+  useEffect(() => () => generations.cancel(), []);
+  const data = useQuery(loadAllMeetings, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item' || x.entityKind.startsWith('access_')));
   const [period, setPeriod] = useState<Period>('week');
   const [query, setQuery] = useState('');
   const today = toIsoDate(new Date());
