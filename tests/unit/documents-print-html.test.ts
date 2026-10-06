@@ -62,8 +62,18 @@ describe('document imprimable autonome', () => {
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars)]] }], footer: '' }))).toBeUndefined();
     // Taille totale : contrôlée pendant la construction (MC86-L-2) : refus nommé, jamais une `RangeError`.
     const big = 'x'.repeat(PRINT_HTML_LIMITS.maxCellChars);
-    const e = errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: Array.from({ length: 700 }, () => [big]) }], footer: '' }));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.' });
+    // 16 400 lignes de 32 767 caractères (537 Mo) : un contrôle fait seulement à la fin lèverait une `RangeError` ou
+    // mettrait des secondes ; contrôlé pendant la construction, le refus est nommé et rapide (MC88-L-2).
+    const message = 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.';
+    let started = Date.now();
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: Array.from({ length: 16_400 }, () => [big]) }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // Table large : une seule ligne de 16 400 colonnes (32 800 cellules, sous la borne des cellules) : refus nommé, cellule
+    // par cellule (MC88-L-1), jamais une ligne entière assemblée d'un coup.
+    const wideRow = Array.from({ length: 16_400 }, () => big);
+    started = Date.now();
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: wideRow.map(() => 'C'), rows: [wideRow] }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message });
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 
   it('orientation en liste blanche à l’exécution (MC86-L-4) : une valeur hors type n’entre pas dans la feuille', () => {
