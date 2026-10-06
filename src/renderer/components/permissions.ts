@@ -8,6 +8,12 @@
  * un type ou à un objet, donne `partial` (« selon l'élément ») : l'écran ne l'affirme ni permise ni refusée ;
  * `callIfAllowed` s'abstient alors (prudence : aucun refus inscrit), au risque de ne pas montrer une information que
  * le noyau aurait servie.
+ *
+ * Limite du changement de compte (LIV-20261006-0735-U, MC84-U-3 ; REP-20261006-0845-U, U-16 (c)) : lire le droit puis
+ * appeler n'est jamais atomique vu de l'interface. De la demande de changement de compte (`access.selectAccount`)
+ * jusqu'à la réception de sa notification par l'écran, un appel lancé par l'écran s'exécute sous le nouveau compte et,
+ * s'il lui est refusé, le refus est inscrit au Journal. La limite vaut pour `permissionFor`, `callIfAllowed` et
+ * `readProjectRights`. Une garde dans le noyau (refus sans inscription par compte attendu) est proposée à K.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
 import { call } from '../api/client';
@@ -38,6 +44,9 @@ export async function callIfAllowed<M extends ApiMethod>(method: M, params: ApiP
 }
 
 /** Un chargement plus récent du même écran a commencé, ou l'écran a été quitté : celui-ci s'arrête sans autre appel. */
+// Jamais affichée : un chargement n'est dépassé que si l'écran a relancé un chargement (nouvelle génération de
+// `useQuery`, qui ignore le résultat de l'ancienne) ou a été démonté (plus rien n'est affiché) ; chaque chargeur n'a
+// qu'un écran appelant (MC84-U-1).
 export class SupersededLoadError extends Error {
   constructor() {
     super('Chargement remplacé par un plus récent.');
@@ -78,8 +87,7 @@ export interface ProjectRights {
  * chaque projet, sans autre appel. `access.myPermissions` n'est relu par projet que si une méthode de la liste reste
  * à établir. Hors équipe : tout permis. Mêmes limites que `permissionFor` (`partial` traité comme refus). Réservé aux
  * méthodes dont la portée est le projet (pas `anyScope`). `ensureCurrent` arrête un chargement dépassé (`isLatest`).
- * **Limite** : un appel déjà parti quand le compte change s'exécute sous le nouveau compte ; vu de l'interface, lire le
- * droit puis appeler n'est jamais atomique (une garde dans le noyau serait nécessaire).
+ * Limite : voir l'en-tête (fenêtre entre la demande de changement de compte et sa notification).
  */
 export async function readProjectRights(methods: readonly string[], isLatest: () => boolean = () => true): Promise<ProjectRights> {
   const ensureCurrent = () => {
@@ -101,7 +109,3 @@ export async function readProjectRights(methods: readonly string[], isLatest: ()
   };
 }
 
-/** Forme précédente de `readProjectRights` (gardée pour compatibilité) : droits par projet. */
-export async function projectRightsReader(methods: readonly string[]): Promise<(projectId: string) => Promise<(method: string) => boolean>> {
-  return (await readProjectRights(methods)).forProject;
-}
