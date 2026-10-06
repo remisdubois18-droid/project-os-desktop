@@ -52,6 +52,17 @@ describe('document imprimable autonome', () => {
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: many }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('cellules') });
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars + 1)]] }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('une cellule dépasse') });
     expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars)]] }], footer: '' }))).toBeUndefined();
+    // Taille totale : contrôlée pendant la construction (MC86-L-2) : refus nommé, jamais une `RangeError`.
+    const big = 'x'.repeat(PRINT_HTML_LIMITS.maxCellChars);
+    const e = errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: Array.from({ length: 700 }, () => [big]) }], footer: '' }));
+    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.' });
+  });
+
+  it('orientation en liste blanche à l’exécution (MC86-L-4) : une valeur hors type n’entre pas dans la feuille', () => {
+    const html = printHtml({ title: 'T', tables: [], footer: '', orientation: 'portrait; } body { background: red' as unknown as 'portrait' });
+    expect(html).toContain('@page { size: A4 landscape;');
+    expect(html).not.toContain('background: red');
+    expect(printHtml({ title: 'T', tables: [], footer: '', orientation: 'portrait' })).toContain('@page { size: A4 portrait;');
   });
 });
 
