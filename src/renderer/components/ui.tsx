@@ -1,6 +1,7 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
 import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
+import { StatusIcon } from './icons';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -33,6 +34,7 @@ export function Spinner({ label = 'Chargement…' }: { label?: string }) {
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
+      <StatusIcon kind="empty" size="md" />
       <p className="empty-title">{title}</p>
       {children && <div className="empty-text">{children}</div>}
       {action && <div className="empty-action">{action}</div>}
@@ -47,6 +49,7 @@ export function ErrorBanner({ error, title }: { error: ApiError | { message: str
   const list = [...issues.map((i) => i.message), ...reasons];
   return (
     <div className="banner banner-error" role="alert">
+      <StatusIcon kind="error" />
       <strong>{title ?? error.message}</strong>
       {title && <div>{error.message}</div>}
       {list.length > 0 && (

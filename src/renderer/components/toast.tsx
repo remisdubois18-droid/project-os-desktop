@@ -5,6 +5,7 @@
  * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
  */
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { StatusIcon } from './icons';
 
 export interface Toast {
   id: number;
@@ -83,6 +84,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
       )}
       {shown.map((t) => (
         <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
+          <StatusIcon kind={t.tone} />
           <strong>{t.title}</strong>
           {t.lines && t.lines.length > 0 && (
             <ul>

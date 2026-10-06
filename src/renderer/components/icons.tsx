@@ -1,0 +1,106 @@
+/**
+ * Icônes de l'interface (chantier U ; décision Q-22 du propriétaire : « mettre des icones pour avoir quelque chose de
+ * visuel en plus du texte mais ne pas surcharger le menu et les pages » ; bibliothèque `lucide-react`, Q-23, licence
+ * ISC). **Seul fichier** qui importe `lucide-react`, par noms d'icônes (contrôle des frontières et contrôle après
+ * regroupement) : toute icône employée est déclarée ici.
+ *
+ * Règles (R-42, `docs/ergonomie/CHARTE.md` §6) :
+ * 1. une icône par entrée principale du menu ; aucune sur les sous-entrées (projets) ni dans les lignes de tableau ;
+ * 2. dans les pages : au plus une dans le titre, et dans les états vides, bandeaux et messages d'état où elle double un
+ *    mot ; aucune icône décorative sur chaque carte ou chaque bouton ;
+ * 3. une seule famille, un seul trait (`STROKE`), deux tailles (`ICON_SIZE`), couleur du texte (`currentColor`) ; couleur
+ *    d'état seulement quand l'icône double un mot d'état ;
+ * 4. toujours `aria-hidden` : le texte reste le nom accessible ;
+ * 5. toutes déclarées dans ce fichier.
+ */
+import {
+  ArchiveRestore,
+  Bot,
+  Briefcase,
+  CalendarDays,
+  Circle,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  FileText,
+  FileType,
+  FolderKanban,
+  History,
+  Import,
+  Inbox,
+  Info,
+  LayoutGrid,
+  ListChecks,
+  Mic,
+  Package,
+  Plug,
+  Puzzle,
+  RefreshCw,
+  Server,
+  TriangleAlert,
+  UserPlus,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+
+/** Deux tailles seulement : `sm` (menu, bandeaux, notifications) et `md` (états vides, titres). */
+export const ICON_SIZE = { sm: 16, md: 20 } as const;
+/** Un seul trait pour toute l'interface. */
+export const STROKE = 1.75;
+
+/** Icône des entrées principales du menu, par clé de rubrique (clés du cadre et rubriques des modules). */
+const MENU_ICONS: Record<string, LucideIcon> = {
+  'shell:my-work': ListChecks,
+  'shell:projects': FolderKanban,
+  'shell:meetings': CalendarDays,
+  'shell:all': LayoutGrid,
+  'shell:help': CircleHelp,
+  portfolio: Briefcase,
+  imports: Import,
+  connectors: Plug,
+  studio: Workflow,
+  packs: Package,
+  extensions: Puzzle,
+  providers: Bot,
+  recordings: Mic,
+  documents: FileText,
+  'documents-formats': FileType,
+  'team-setup': UserPlus,
+  access: Users,
+  sync: RefreshCw,
+  hosting: Server,
+  journal: History,
+  backup: ArchiveRestore,
+};
+
+/** Rubrique d'un module sans icône déclarée : repère neutre (une icône par entrée principale, règle 1). */
+const MENU_FALLBACK: LucideIcon = Circle;
+
+/** Icônes d'état : elles doublent toujours un mot (règle 2). */
+const STATE_ICONS = {
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
+  empty: Inbox,
+} satisfies Record<string, LucideIcon>;
+
+export type StateIcon = keyof typeof STATE_ICONS;
+
+function render(Glyph: LucideIcon, size: keyof typeof ICON_SIZE, className: string) {
+  return <Glyph size={ICON_SIZE[size]} strokeWidth={STROKE} aria-hidden="true" focusable="false" className={className} />;
+}
+
+/** Icône d'une entrée principale du menu (couleur du texte de l'entrée). */
+export function MenuIcon({ entryKey }: { entryKey: string }) {
+  return render(MENU_ICONS[entryKey] ?? MENU_FALLBACK, 'sm', 'icon icon-menu');
+}
+
+/** Vrai si la rubrique a une icône déclarée (essais). */
+export const hasMenuIcon = (entryKey: string): boolean => entryKey in MENU_ICONS;
+
+/** Icône d'état : bandeau, notification, état vide ; toujours à côté du mot qu'elle double. */
+export function StatusIcon({ kind, size = 'sm' }: { kind: StateIcon; size?: keyof typeof ICON_SIZE }) {
+  return render(STATE_ICONS[kind], size, `icon icon-${kind}`);
+}

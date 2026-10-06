@@ -9,6 +9,7 @@ import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, FormField, Modal } from '../components/ui';
+import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
 import { workspaceSections } from '../features/registry';
@@ -21,7 +22,7 @@ import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
 import { MenuCustomizer } from './menu/MenuCustomizer';
-import { keyOfRoute, leaveDecision, routeOf, SHELL_ENTRIES } from './menu/model';
+import { guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
@@ -30,26 +31,26 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
   // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
   const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
-  // Vrai dès que la personne (ou un écran) a changé d'écran : l'arrivée personnelle n'est alors plus appliquée.
-  const navigated = useRef(false);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
   const [reselected, setReselected] = useState(0);
-  // Garde de sortie de l'écran courant (MC71-UA-5) : consultée avant tout changement d'écran et au nouveau clic.
-  const leaveGuard = useRef<LeaveGuard | null>(null);
-  const go = (next: Route) => {
-    // Même écran (nouveau clic sur une entrée du cadre, autre onglet du même projet) : rien ne se quitte, la garde reste
-    // en place (MC73-UB-1). Un écran retire sa garde lui-même à son démontage (`setLeaveGuard(null)`).
-    const d = leaveDecision(route, next, leaveGuard.current);
-    if (!d.go) return;
-    if (d.clearGuard) leaveGuard.current = null;
-    navigated.current = true;
-    setRoute(next);
-  };
+  // Navigation gardée (MC71-UA-5, MC73-UB-1) : la garde de l'écran courant est consultée avant tout changement
+  // d'écran, au nouveau clic et avant de quitter l'espace ; même écran : ni consultée ni retirée. Un écran retire sa
+  // garde lui-même à son démontage (`setLeaveGuard(null)`).
+  const navigator = useRef<GuardedNavigator | null>(null);
+  navigator.current ??= guardedNavigator(
+    () => routeRef.current,
+    (next) => {
+      routeRef.current = next;
+      setRoute(next);
+    },
+  );
+  const go = (next: Route) => void navigator.current!.go(next);
   const openEntry = (key: string) => {
     const next = routeOf(key);
     if (next.kind === 'section' && route.kind === 'section' && route.key === next.key) {
-      if (leaveGuard.current && !leaveGuard.current()) return;
-      setReselected((n) => n + 1);
+      if (navigator.current!.reselect()) setReselected((n) => n + 1);
       return;
     }
     go(next);
@@ -70,7 +71,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (landingApplied.current || prefs.loading) return;
     landingApplied.current = true;
     const landing = prefs.menu.landing;
-    if (navigated.current || !landing || landing === DEFAULT_LANDING || !available.some((e) => e.key === landing)) return;
+    if (navigator.current!.navigated || !landing || landing === DEFAULT_LANDING || !available.some((e) => e.key === landing)) return;
     setRoute(routeOf(landing));
   }, [prefs.loading, prefs.menu.landing, available]);
   const profile = useQuery(() => call('profile.get'), []);
@@ -101,6 +102,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
 
   const close = async () => {
+    // Un écran qui a des modifications non enregistrées est consulté avant de quitter l'espace (U11-1).
+    if (!navigator.current!.leaveWorkspace()) return;
     try {
       await call('workspace.close');
     } catch (e) {
@@ -112,9 +115,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     route,
     navigate: go,
     reselected,
-    setLeaveGuard: (guard: LeaveGuard | null) => {
-      leaveGuard.current = guard;
-    },
+    setLeaveGuard: (guard: LeaveGuard | null) => navigator.current!.setGuard(guard),
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
@@ -125,7 +126,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       aria-current={activeKey === key && route.kind !== 'project' ? 'page' : undefined}
       onClick={() => openEntry(key)}
     >
-      {label}
+      <MenuIcon entryKey={key} />
+      <span className="nav-label">{label}</span>
       {isNew && <span className="nav-new"> Nouveau</span>}
     </button>
   );
