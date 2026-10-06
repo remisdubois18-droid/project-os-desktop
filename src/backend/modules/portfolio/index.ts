@@ -26,4 +26,6 @@ export const portfolioModule: BackendModule = {
   id: 'portfolio',
   migrations: portfolioMigrations,
   createHandlers: createPortfolioHandlers,
+  /** Portée de la table (R-48 ; proposée par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
+  tableScopes: { portfolio_capacities: { kind: 'workspace' } },
 };
