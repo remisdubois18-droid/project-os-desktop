@@ -1,9 +1,12 @@
 /**
  * Chantier U — garde de sortie (MC71-UA-5, MC73-UB-1) : elle n'est consultée, et retirée, que si l'écran change ; un
- * nouveau clic sur l'écran affiché ou un autre onglet du même projet ne la fait pas disparaître.
+ * nouveau clic sur l'écran affiché ou un autre onglet du même projet ne la fait pas disparaître. `guardedNavigator` est
+ * la logique employée telle quelle par le cadre (`WorkspaceLayout`) : branche « même écran » depuis un écran de projet
+ * (MC74-UC-1) et « Changer d'espace » gardé (U11-1).
  */
 import { describe, expect, it } from 'vitest';
-import { leaveDecision, sameScreen } from '../../src/renderer/shell/menu/model';
+import { guardedNavigator, leaveDecision, sameScreen } from '../../src/renderer/shell/menu/model';
+import type { Route } from '../../src/renderer/shell/navigation';
 
 describe('même écran', () => {
   it('même entrée du cadre, même rubrique, même projet (autre onglet ou fiche)', () => {
@@ -32,5 +35,65 @@ describe('décision avec une garde de sortie', () => {
     expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => false)).toEqual({ go: false, clearGuard: false });
     expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => true)).toEqual({ go: true, clearGuard: true });
     expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, null)).toEqual({ go: true, clearGuard: true });
+  });
+});
+
+describe('navigation gardée du cadre (guardedNavigator)', () => {
+  const setup = (start: Route) => {
+    let route = start;
+    const writes: Route[] = [];
+    const nav = guardedNavigator(
+      () => route,
+      (next) => {
+        route = next;
+        writes.push(next);
+      },
+    );
+    return { nav, writes, current: () => route };
+  };
+
+  it('écran de projet gardé : autre onglet du même projet sans consulter la garde, qui reste pour la sortie suivante', () => {
+    const { nav, writes, current } = setup({ kind: 'project', projectId: 'p' });
+    let asked = 0;
+    let answer = false;
+    nav.setGuard(() => (asked++, answer));
+    expect(nav.go({ kind: 'project', projectId: 'p', tab: 'tab:meetings' })).toBe(true);
+    expect(asked).toBe(0);
+    expect(writes).toHaveLength(1);
+    // La garde n'a pas disparu : la sortie vers un autre écran la consulte, et le refus garde l'écran.
+    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(asked).toBe(1);
+    expect(current()).toEqual({ kind: 'project', projectId: 'p', tab: 'tab:meetings' });
+    answer = true;
+    expect(nav.go({ kind: 'my-work' })).toBe(true);
+    // Accord : garde retirée ; l'écran suivant n'est plus gardé.
+    expect(nav.go({ kind: 'meetings' })).toBe(true);
+    expect(asked).toBe(2);
+    expect(nav.navigated).toBe(true);
+  });
+
+  it('« Changer d’espace » : refus → on reste ; accord → garde retirée ; sans garde → on part', () => {
+    const { nav } = setup({ kind: 'section', key: 'studio' });
+    expect(nav.leaveWorkspace()).toBe(true);
+    let answer = false;
+    nav.setGuard(() => answer);
+    expect(nav.leaveWorkspace()).toBe(false);
+    answer = true;
+    expect(nav.leaveWorkspace()).toBe(true);
+    answer = false;
+    expect(nav.leaveWorkspace()).toBe(true);
+  });
+
+  it('nouveau clic sur la rubrique ouverte : la garde décide et reste en place', () => {
+    const { nav, writes } = setup({ kind: 'section', key: 'studio' });
+    let answer = false;
+    nav.setGuard(() => answer);
+    expect(nav.reselect()).toBe(false);
+    answer = true;
+    expect(nav.reselect()).toBe(true);
+    answer = false;
+    expect(nav.reselect()).toBe(false);
+    expect(writes).toEqual([]);
+    expect(nav.navigated).toBe(false);
   });
 });

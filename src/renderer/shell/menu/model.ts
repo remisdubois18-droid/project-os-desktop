@@ -80,3 +80,49 @@ export function leaveDecision(current: Route, next: Route, guard: (() => boolean
   if (guard && !guard()) return { go: false, clearGuard: false };
   return { go: true, clearGuard: true };
 }
+
+/**
+ * Navigation gardée du cadre de l'espace (MC71-UA-5, MC73-UB-1, MC74-UC-1, U11-1) : seule logique employée par
+ * `WorkspaceLayout` pour changer d'écran, revenir sur la rubrique ouverte et quitter l'espace ; sans React, donc
+ * essayée telle quelle. `read` rend l'écran affiché, `write` en change. La garde est celle de l'écran courant.
+ */
+export interface GuardedNavigator {
+  setGuard(guard: (() => boolean) | null): void;
+  /** Change d'écran ; faux si la garde a refusé. Même écran : ni consultée ni retirée. */
+  go(next: Route): boolean;
+  /** Nouveau clic sur la rubrique ouverte : vrai si la garde accepte (la garde reste, l'écran ne change pas). */
+  reselect(): boolean;
+  /** Quitter l'espace (« Changer d'espace ») : vrai si la garde accepte ; la garde est alors retirée. */
+  leaveWorkspace(): boolean;
+  /** Vrai dès qu'un changement d'écran a été fait (l'arrivée personnelle n'est alors plus appliquée). */
+  readonly navigated: boolean;
+}
+
+export function guardedNavigator(read: () => Route, write: (next: Route) => void): GuardedNavigator {
+  let guard: (() => boolean) | null = null;
+  let navigated = false;
+  return {
+    setGuard(g) {
+      guard = g;
+    },
+    go(next) {
+      const d = leaveDecision(read(), next, guard);
+      if (!d.go) return false;
+      if (d.clearGuard) guard = null;
+      navigated = true;
+      write(next);
+      return true;
+    },
+    reselect() {
+      return !guard || guard();
+    },
+    leaveWorkspace() {
+      if (guard && !guard()) return false;
+      guard = null;
+      return true;
+    },
+    get navigated() {
+      return navigated;
+    },
+  };
+}
