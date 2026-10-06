@@ -1333,6 +1333,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC80 — coordination (essais de la sauvegarde préalable sous Windows), aucune livraison (journal réduit, R-42)
+- Origine : recette de nuit Windows du 2026-10-06 sur `cfcafd63` (`claude/recette-windows` `f5cb7bd`) : 2770 réussis, 5 échecs (deux essais neufs de MC79, trois délais dépassés de M et N).
+- Revue : `revues/2026-10-06-moment-C-MC80.md` (un relecteur indépendant) : `coord-ec60d` `e957c32` **levé sous réserves** (mineurs MC80-CO-1, CO-3, CO-4). Cause des deux échecs confirmée : `mkdtempSync` refusé sous Windows sur un chemin trop long, refus expliqué.
+- Intégration poussée : fusion `06bd88b` (`npm run verify` de 00:28Z à 00:40Z sur l'arbre identique `bae05ba` : 2850 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0).
+- Aucune livraison : les trois délais dépassés (`recordings-shares` de M, `extensions-schedule` de N) ne sont pas attribués avant une relance de jour sous Windows ([H] maintenance automatique de Windows à 02:00) ; proposition au propriétaire : déplacer la recette de nuit.
+
 ### Moment C MC79 — coordination (suites de MC78 : EC-60, recette de nuit), aucune livraison (journal réduit, R-42)
 - Revue : `revues/2026-10-05-moment-C-MC79.md` (deux relecteurs indépendants) : `coord-ec60c` `530a949` (base en lecture seule, disque plein, entrée-sortie ; sauvegarde préalable à une mise à jour expliquée), `dc2e708` (extrait des essais en échec, masquage du nom DNS du poste et des domaines) **levés sous réserves** (MC79-CO-3, levée par `87771ec`) ; `87771ec` **levé sous réserves** (mineurs MC79-B-2 à B-4). Aucun bloquant.
 - Intégration poussée : fusion `5ea7d98` (`npm run verify` de 20:45Z à 20:57Z sur l'arbre identique `d3352a7` : 2850 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0).
