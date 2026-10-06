@@ -11038,3 +11038,5 @@ commentaire de `ProjectPath` (`types.ts`) :
 
 **MC86-K-2, K-3, K-6, K-7** : dans L1. **U-16 (a)** : `expectedAccountId` nécessaire **au début de L3**, que je place
 après L1 (L3 commence au plus tôt au moment C de L1).
+
+**Contrôle des chevauchements** (accusé MC86) : `check-overlaps --chantier K` (16:08:46Z, après la poussée de `51c81b5`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
