@@ -72,7 +72,7 @@ section « Ce qui reste à faire ») :
 
 ## Suites de la coordination
 
-- RW3-M-1 confié à M (LIV-20261006-0630-M) ; moment C à sa poussée.
+- RW3-M-1 confié à M (LIV-20261006-0630-M), corrigé par M (`1456833`, poussé à 06:42Z), relu par un relecteur indépendant (**levée**, mineurs MC81-M-1 à M-3) et intégré (moment C MC81, `docs/chantiers/controle/revues/2026-10-06-moment-C-MC81.md`). Un second « accordé » est refusé tant qu'un accord est en vigueur ; le bouton n'est plus proposé dans ce cas. À revérifier sous Windows avec le prochain installateur (contrôles E5 à E12).
 - La nuit du 2026-10-07 prendra l'assemblage le plus récent (`7a525bf` ou suivant, avec la correction `e957c32` des
   deux essais MC79). Si les unitaires passent, la nuit construira et installera l'application. Les essais du §0.5
   deviendront alors faisables.

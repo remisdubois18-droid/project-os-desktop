@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC81 — M (RW3-M-1, un seul accord d'enregistrement en vigueur), livraison reportée après MC82 (journal réduit, R-42)
+- Revue : `revues/2026-10-06-moment-C-MC81.md` (un relecteur indépendant) : M `1456833` **levé** (mineurs MC81-M-1 à M-3, informations M-4, M-5). Aucun bloquant.
+- Intégration poussée : fusion `3a89cc2` (`npm run verify` de 06:56:45Z à 07:09:59Z sur `3a89cc2` : 2855 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
+- Livraison à M reportée : M a poussé `50e1287` à 07:03Z (lecture des propositions sous condition de droit, après un échec de son `verify` sur l'e2e `ux-droits-sans-trace` de U) ; moment C MC82, puis une seule livraison pour MC81 et MC82 (choix réversible R-42). Texte préparé : `scratchpad/gen/mc81/liv/M.txt` de la session de coordination.
+
 ### LIV-20261006-0630-M — Contrôles visuels Windows du 2026-10-06 (journal réduit, R-42)
 - Origine : contrôles visuels de l'agent de recette sur l'application installée 0.8.0 (`eef4ffcf`), `claude/recette-windows` `c3df404`. Tri : `docs/qualite/recette-windows-2026-10-06-cfcafd63-controles-visuels-suites.md` (`ce4d95b`). Texte : `scratchpad/gen/rw3/liv/M.txt` de la session de coordination.
 - Défaut **RW3-M-1** confié à M : un nouvel « accordé » est accepté alors qu'un accord est en vigueur ; pendant une capture, il fait jeter l'audio à l'arrêt avec « accord retiré » (essai de la coordination sur `7a525bf`, non versé). Choix réversible R-42 : refuser un second accord tant que le premier est en vigueur et retirer le bouton dans ce cas ; autre voie laissée à M (accords successifs tolérés, comme pour les envois).
