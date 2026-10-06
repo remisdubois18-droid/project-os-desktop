@@ -13,6 +13,7 @@ import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
 import type { MediaGate } from '../app/media-gate';
+import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
 
@@ -98,6 +99,13 @@ export interface ModuleContext {
    * rattachement de la session). Les temporaires d'un arrêt brutal sont retirés à chaque ouverture.
    */
   files: FilesPort;
+  /**
+   * Impression en PDF d'un document HTML autonome produit par le module (demande L-17, `REP-20261006-1630-L-17.md`) :
+   * **seul le module `documents`** peut imprimer ; tout autre module reçoit `FORBIDDEN` ; hors de l'application de
+   * bureau, `UNSUPPORTED`. Entrées contrôlées (`src/backend/app/print-gate.ts`), rendu par le processus principal dans
+   * une fenêtre cachée et isolée (`src/main/print-host.ts`).
+   */
+  print: PrintPort;
 }
 
 /* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
