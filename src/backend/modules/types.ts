@@ -281,8 +281,13 @@ export interface ReplicationDeclaration {
 
 /**
  * Chemin d'une ligne vers son projet : valeur de `column` dans la ligne, puis, pour chaque étape de `via`, valeur de
- * `column` dans la ligne de `table` dont `key` vaut la valeur courante. Valeur nulle à une étape : la ligne est de
- * portée **espace** (par exemple un événement sans projet). Noms : identifiants SQL simples.
+ * `column` dans la ligne de `table` dont `key` vaut la valeur courante. Noms : identifiants SQL simples.
+ * - Valeur **nulle dans la colonne propre** de la ligne (`column`, avant toute étape) : la ligne est de portée
+ *   **espace** (par exemple un événement sans projet).
+ * - **Jonction absente** (aucune ligne de `table` dont `key` vaut la valeur courante) **ou valeur nulle à une étape
+ *   `via`** : la ligne est de portée **« origine seule »** : gardée au point, remise à **aucun** autre poste, et relevée
+ *   au journal du point comme anomalie (table, identifiant) ; jamais la portée espace (le projet est inconnu), jamais
+ *   le refus de l'opération (réserve MC86-K-1 ; règle écrite par K en tête du lot L1, recopiée par la coordination).
  */
 export interface ProjectPath {
   column: string;

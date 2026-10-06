@@ -25,4 +25,6 @@ export const financeModule: BackendModule = {
   validateMethodBlock: (block, definition) => validateFinanceBlock(block, definition),
   migrations: financeMigrations,
   createHandlers: createFinanceHandlers,
+  /** Portée de la table (R-48 ; proposée par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
+  tableScopes: { finance_capacities: { kind: 'project', project: { column: 'project_id' } } },
 };
