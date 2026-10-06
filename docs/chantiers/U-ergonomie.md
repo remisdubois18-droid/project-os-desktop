@@ -830,7 +830,9 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   UB-2 sans objet (N a corrigé ses textes) ; UB-3 précision sur les captures.
 - Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 270 fichiers d'essais, 2859 essais
   réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,2 min). Non vérifié sous Windows.
-- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
+- Contrôle des chevauchements après la poussée de `8a2643cb` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  08:06Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
 
 ## Compte rendu
 
