@@ -13,6 +13,40 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.5 | MIT | Validation des contrats | 2026-09-26 |
 | SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |
+| lucide-react | 1.52.0 | ISC (icônes dérivées de Feather : MIT, dans le même fichier de licence) | Icônes du menu et des pages (Q-22) ; seul `renderer/components/icons.tsx` l'importe | 2026-10-06 |
+| node-diff3 | 3.2.1 | MIT | Fusion à trois points du brouillon partagé (R-48, lot L4) ; noyau ou backend | 2026-10-06 |
+| imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
+| nodemailer | 10.0.15 | MIT-0 | Client SMTP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
+
+**Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
+qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
+coordination dans le pré-câblage :
+- versions et licences lues sur le registre npm et dans les paquets installés ; `npm run licenses` contrôle toute la
+  fermeture des dépendances de chaque composant distribué : ordinaires, facultatives et pairs installées, chaque copie
+  installée (sauf celles d'`electron`, qui servent à télécharger son binaire) ; `MIT-0` ajouté à la liste des licences
+  permissives ; expression SPDX lue avec ses parenthèses (`AND` avant `OR`, `WITH` examiné à la main) ; règles
+  communes dans `scripts/licences-lib.mjs` (revue Q23-1, Q23-2) ;
+- **contrôle après regroupement** (`scripts/bundle-net.mjs`, appelé par `scripts/build.mjs` ; revues Q23-3, Q23B-1 à
+  Q23B-3) : tout paquet de `node_modules` regroupé dans le processus principal, le preload, l'interface (Vite) et les
+  deux entrées du point (`src/backend/point-admin/launcher.ts`, `cli.ts`, analysées avec les options de
+  `scripts/build-point.mjs`, sans écriture) doit appartenir à cette fermeture, sous licence permissive ; un import
+  direct depuis `src/` doit être permis à la couche de l'importateur et, pour une bibliothèque à portée, au fichier
+  importateur (`scripts/dependency-scopes.mjs`), quelle que soit la forme d'import ; la construction échoue sinon ;
+- **avis de licence** (revue Q23-4) : `dist/THIRD_PARTY_NOTICES.txt`, écrit à chaque construction avec le texte de
+  licence et fichiers `NOTICE` de chaque paquet regroupé (branche MIT pour une double licence), empaqueté avec `dist/`
+  (dans `app.asar`) ; Electron et Chromium gardent leurs fichiers à côté de l'exécutable ;
+- `npm audit` : aucune alerte nouvelle (les 10 alertes existantes concernent les outils de construction) ;
+- publications récentes : lucide-react 2026-10-04, imapflow 2026-10-06, nodemailer 2026-10-05, node-diff3 2026-06-03 ;
+- assemblage : imapflow, nodemailer et node-diff3 regroupés par esbuild dans un essai (format CommonJS, Node 22),
+  chargés et appelés sans erreur ; environ 2,2 Mo de plus pour le processus principal quand la messagerie les importe ;
+  lucide-react : seules les icônes importées entrent dans le paquet de l'interface ;
+- types : publiés par les quatre paquets (nodemailer 10 publie les siens ; `@types/nodemailer`, ajouté puis retiré à la
+  revue Q23-5, visait l'API 8.x) ; un essai de compilation des quatre imports passe ; imapflow s'emploie avec
+  `logger: false` ou un journal du projet, jamais un transport pino (cassé une fois regroupé, revue Q23-7).
+Réputation [H, non mesurée ici : l'API des téléchargements npm est inaccessible depuis la session] : lucide-react et
+nodemailer sont parmi les bibliothèques les plus employées de leur domaine ; imapflow est publié par l'auteur de
+nodemailer ; node-diff3 est petit (aucune dépendance) et entretenu. Les versions sont fixées exactement : toute montée
+de version repasse par cette revue.
 
 ## Outils de développement (non distribués)
 

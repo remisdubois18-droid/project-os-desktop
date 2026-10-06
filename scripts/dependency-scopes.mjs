@@ -1,0 +1,24 @@
+// Dépendances externes permises par couche (docs/ARCHITECTURE.md §2), lues par `check-boundaries.mjs` (spécificateur
+// d'import) et par `bundle-net.mjs` (nom du paquet regroupé, revue Q23B-2).
+export const LAYER_EXTERNAL = {
+  core: [/^zod$/],
+  backend: [/^zod$/, /^node:/],
+  main: [/^electron$/, /^node:/, /^zod$/],
+  preload: [/^electron$/],
+  renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
+};
+
+// Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06 ; revue de licence dans docs/DEPENDENCIES.md),
+// permises seulement là où leur usage est prévu. Lu par `check-boundaries.mjs` (sources) et par `build.mjs` (contrôle
+// après regroupement, qui voit aussi les formes d'import que l'analyse des sources ne voit pas). Élargir une portée
+// passe par une demande au coordinateur.
+// - lucide-react : un seul fichier déclare les icônes employées (Q-22, règle 5), par import nommé d'icônes (jamais
+//   `icons`, `*` ni import par défaut : tout le jeu entrerait dans le paquet).
+// - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
+// - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
+export const SCOPED_EXTERNAL = [
+  { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
+  { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
+  { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
+  { pkg: 'nodemailer', re: /^nodemailer$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
+];
