@@ -579,9 +579,11 @@ export function checkTracking({ statusText, readmeText, trackingDocs = [], regis
 /**
  * Chemins touchés par une suite de commits, à partir de la sortie de `git log --no-merges --no-renames --format=
  * --name-status a..b` (commits les plus récents d'abord). Un chemin vaut `D` si son dernier changement est une
- * suppression, `A` s'il a été créé dans ces commits, `M` sinon. Raisonner sur les commits propres à chaque côté (et non
- * sur un diff depuis UNE base commune) évite de compter deux fois un commit présent des deux côtés, par exemple
- * quand la coordination a intégré une partie d'une branche qui continue ensuite (fusions croisées).
+ * suppression, `A` s'il a été créé dans ces commits, `M` sinon. Un chemin **créé puis supprimé** dans ces mêmes commits
+ * (premier changement `A`, dernier `D`, par exemple un fichier renommé avant l'intégration) est omis : il n'existe ni
+ * avant ni après la série, la fusion ne le touche pas (constat de U, moment C MC88). Raisonner sur les commits propres à
+ * chaque côté (et non sur un diff depuis UNE base commune) évite de compter deux fois un commit présent des deux côtés,
+ * par exemple quand la coordination a intégré une partie d'une branche qui continue ensuite (fusions croisées).
  */
 export function aggregateNameStatus(logOutput) {
   const seen = new Map();
@@ -589,11 +591,15 @@ export function aggregateNameStatus(logOutput) {
     const m = /^([ACDMRTUXB])[0-9]*\t(.+)$/.exec(line.trim());
     if (!m) continue;
     const [, status, path] = m;
-    const entry = seen.get(path) ?? { newest: status, added: false };
+    const entry = seen.get(path) ?? { newest: status, oldest: status, added: false };
+    // Commits les plus récents d'abord : le dernier changement lu est le plus ancien.
+    entry.oldest = status;
     if (status === 'A') entry.added = true;
     seen.set(path, entry);
   }
-  return [...seen].map(([path, e]) => ({ path, status: e.newest === 'D' ? 'D' : e.added ? 'A' : 'M' }));
+  return [...seen]
+    .filter(([, e]) => !(e.oldest === 'A' && e.newest === 'D'))
+    .map(([path, e]) => ({ path, status: e.newest === 'D' ? 'D' : e.added ? 'A' : 'M' }));
 }
 
 /** Premier mot significatif d'un nom de fichier : `expression-editing.ts` → `expression`. */
