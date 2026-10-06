@@ -3611,3 +3611,18 @@ ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds
   court redirigé, retiré ensuite) → **code 0** ; **2 855 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré
   (`recordings.spec.ts` inchangé : il accorde une fois). Typecheck conforme. `check-overlaps` : après la poussée
   (ligne suivante).
+- `check-overlaps --chantier M` **après la poussée** de `1456833` (06:42:07Z) : **0 bloquant**, 5 à examiner (UC
+  partagés) ; M lu sur sa branche (1 commit non intégré) ; verdict de l'outil « vérification incomplète » (chantiers
+  sans base commune avec l'assemblage).
+- `npm run verify` avant le commit de fiche (06:42:31Z → 06:52:03Z) : **code 1**, 1 e2e en échec,
+  `ux-droits-sans-trace.spec.ts` (chantier U) : un refus `proposals.list` inscrit au Journal pour un compte limité,
+  en plus du refus témoin. Le même essai passait au passage précédent (06:31Z), sur le même code. **Cause probable
+  [hypothèse]** : mes panneaux appelaient `proposals.list` sans contrôle du droit (`MeetingProposalsPanel.tsx`, dans la
+  fiche de réunion ouverte par Carole, et `AssistantsTab.tsx`), et le refus n'est inscrit que si la requête part avant
+  la fermeture de la fiche. Les autres lecteurs de `proposals.list` sur ce parcours passent déjà par
+  `callIfAllowed`. **Corrigé** : les deux panneaux passent par `callIfAllowed` (rien n'est demandé sans droit).
+  Essai relancé seul 3 fois : 3 réussis ; mutation (appel non gardé rétabli) : 3 réussis aussi, donc l'essai ne
+  détecte pas cette course de façon sûre (limite déclarée ; un essai dédié sur ces panneaux reste à écrire si la
+  coordination le demande).
+- **Vérifié après cette correction** : `npm run verify` (**06:53:53Z** → 07:03:31Z) → **code 0** ; 2 855 réussis,
+  36 ignorés ; e2e **102 réussis**, 1 ignoré. Typecheck et lint conformes. `check-overlaps` : après la poussée.
