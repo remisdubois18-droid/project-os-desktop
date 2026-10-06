@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-06T16:36Z — `check-overlaps --chantier N` après la poussée de `296b5a4` (R-48)
+- Lancé à 16:25:26Z, après la poussée de `296b5a4` (16:25:09Z) ; assemblage lu : `4c6488e` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 16:36:15Z, sortie 0 (2947 réussis, 36 ignorés ; 103 e2e réussis, 1 ignoré).
+
 ### 2026-10-06T16:25Z — LIV-20261006-1610-N reçu (`4c6488e` fusionnée ; R-48 : portées des tables d'extensions)
 - Lu à 16:10Z (notification de 16:09Z). Détail : « Suites de LIV-20261006-1610-N » en fin de fiche.
 
