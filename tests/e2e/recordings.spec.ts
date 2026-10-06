@@ -94,6 +94,8 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await expect(page.getByRole('button', { name: 'Accorder l’enregistrement' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Retirer l’accord' })).toBeVisible();
     await expect(page.getByLabel('Les participants sont informés de ce retrait ou de ce refus')).toBeVisible();
+    // MC83-M-3 : la case est décochée après l'accord ; un retrait ou un refus demande un nouveau geste.
+    await expect(page.getByLabel('Les participants sont informés de ce retrait ou de ce refus')).not.toBeChecked();
     await stubOpenDialog(app, audio);
     await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
