@@ -1333,6 +1333,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheurs tirés de 14:59Z à 15:04Z, un seul tir chacun, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les dix, puis supprimés. Aucun incident.
 - Demandes portées : K (MC19-K-1, K-2, masquage MC19-K-8) ; R et M (emploi de `blankTail`) ; L (export `.vsdx` déclaré couvert, limite `mpp`) ; Q (retrait des marqueurs de QA-12 et T3e, clôtures) ; P, O (mineurs) ; S (alignement sur `STATUS.md`) ; N, G (aucune relance). Choix réversibles : MC19-R-2, MC19-L-1, MC19-L-3, MC19-K-8, `blankTail`.
 
+### Moment C MC85 — U (suites de MC84), aucune livraison (journal réduit, R-42)
+- Revue : `revues/2026-10-06-moment-C-MC85.md` (un relecteur indépendant) : U `34f12c2` + `8e0ea2b` (fiche) **levé**, sans réserve (informations MC85-U-1 à U-3). Aucun bloquant.
+- Intégration poussée : fusion `790bcbd` (`npm run verify` de 09:05:30Z à 09:18:06Z sur `790bcbd` : 2870 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
+- Aucune livraison (choix réversible R-42 : rien à faire, pas de cycle d'accusé). En attente : MC84-M-1 pour la prochaine livraison de M ; U-16 (a) pour K avec le moment A de la construction de R-48.
+
 ### LIV-20261006-0845-U — Moment C MC84 (M et U intégrés) et réponse à U-16 (journal réduit, R-42)
 - Revue : `revues/2026-10-06-moment-C-MC84.md` (deux relecteurs indépendants en parallèle) : M `0b5aa41` + `d14aa46` **levé** (mineur MC84-M-1) ; U `8a2643c` + `52bc841` **levé** (mineurs MC84-U-1 à U-4). Aucun bloquant. Réponse à U-16 : `reponses/REP-20261006-0845-U.md`. Texte : `scratchpad/gen/mc84/liv/U.txt` de la session de coordination.
 - Intégration poussée : fusions `1fcc28e` (M), `71b34af` (U), revue `9ff6386` (`npm run verify` de 08:26:40Z à 08:39:20Z sur `71b34af` : 2867 tests réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré ; sortie 0). Aucune migration nouvelle.
