@@ -26,13 +26,15 @@ coordination dans le pré-câblage :
   installée (sauf celles d'`electron`, qui servent à télécharger son binaire) ; `MIT-0` ajouté à la liste des licences
   permissives ; expression SPDX lue avec ses parenthèses (`AND` avant `OR`, `WITH` examiné à la main) ; règles
   communes dans `scripts/licences-lib.mjs` (revue Q23-1, Q23-2) ;
-- **contrôle après regroupement** (`scripts/build.mjs`, revue Q23-3) : tout paquet de `node_modules` réellement
-  regroupé (esbuild et Vite) doit appartenir à cette fermeture, sous licence permissive, et une bibliothèque à portée
-  n'être importée que depuis ses fichiers permis (`scripts/dependency-scopes.mjs`), quelle que soit la forme d'import ;
-  la construction échoue sinon ;
+- **contrôle après regroupement** (`scripts/bundle-net.mjs`, appelé par `scripts/build.mjs` ; revues Q23-3, Q23B-1 à
+  Q23B-3) : tout paquet de `node_modules` regroupé dans le processus principal, le preload, l'interface (Vite) et les
+  deux entrées du point (`src/backend/point-admin/launcher.ts`, `cli.ts`, analysées avec les options de
+  `scripts/build-point.mjs`, sans écriture) doit appartenir à cette fermeture, sous licence permissive ; un import
+  direct depuis `src/` doit être permis à la couche de l'importateur et, pour une bibliothèque à portée, au fichier
+  importateur (`scripts/dependency-scopes.mjs`), quelle que soit la forme d'import ; la construction échoue sinon ;
 - **avis de licence** (revue Q23-4) : `dist/THIRD_PARTY_NOTICES.txt`, écrit à chaque construction avec le texte de
-  licence de chaque paquet regroupé (branche MIT pour une double licence), empaqueté avec `dist/` ; Electron et
-  Chromium gardent leurs fichiers à côté de l'exécutable ;
+  licence et fichiers `NOTICE` de chaque paquet regroupé (branche MIT pour une double licence), empaqueté avec `dist/`
+  (dans `app.asar`) ; Electron et Chromium gardent leurs fichiers à côté de l'exécutable ;
 - `npm audit` : aucune alerte nouvelle (les 10 alertes existantes concernent les outils de construction) ;
 - publications récentes : lucide-react 2026-10-04, imapflow 2026-10-06, nodemailer 2026-10-05, node-diff3 2026-06-03 ;
 - assemblage : imapflow, nodemailer et node-diff3 regroupés par esbuild dans un essai (format CommonJS, Node 22),

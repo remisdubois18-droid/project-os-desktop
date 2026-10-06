@@ -154,3 +154,13 @@ describe('frontières : formes d’import et import nominatif des icônes (revue
     expect(check({ 'src/renderer/components/icons.tsx': "import { Calendar, FolderOpen as Dossier, type LucideProps } from 'lucide-react';\n" }).status).toBe(0);
   });
 });
+
+describe('frontières : réexportation nommée des icônes (revue Q23B-4)', () => {
+  it('icons.tsx peut réexporter des icônes nommées', () => {
+    expect(check({ 'src/renderer/components/icons.tsx': "export { Calendar, FolderOpen as Dossier } from 'lucide-react';\n" }).status).toBe(0);
+  });
+  it('icons.tsx ne peut pas réexporter le jeu complet', () => {
+    const r = check({ 'src/renderer/components/icons.tsx': "export { icons } from 'lucide-react';\n" });
+    expect(r.status).toBe(1);
+  });
+});

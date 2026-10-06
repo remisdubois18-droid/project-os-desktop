@@ -2,7 +2,7 @@
 // couches et isolement des modules développés en parallèle. Échoue au moindre écart.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { SCOPED_EXTERNAL } from './dependency-scopes.mjs';
+import { LAYER_EXTERNAL, SCOPED_EXTERNAL } from './dependency-scopes.mjs';
 
 const ROOT = resolve('src');
 const LAYERS = ['core', 'backend', 'main', 'preload', 'renderer'];
@@ -13,13 +13,7 @@ const INTERNAL = {
   preload: ['core', 'preload'],
   renderer: ['core', 'renderer'],
 };
-const EXTERNAL = {
-  core: [/^zod$/],
-  backend: [/^zod$/, /^node:/],
-  main: [/^electron$/, /^node:/, /^zod$/],
-  preload: [/^electron$/],
-  renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
-};
+const EXTERNAL = LAYER_EXTERNAL;
 // Bibliothèques reprises sur décision Q-23, permises seulement là où leur usage est prévu : `scripts/dependency-scopes.mjs`
 // (lu aussi par le contrôle après regroupement de `scripts/build.mjs`).
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
@@ -107,7 +101,7 @@ for (const file of walk(ROOT)) {
       }
     } else if (!EXTERNAL[layer].some((re) => re.test(spec))) {
       const scoped = SCOPED_EXTERNAL.find((e) => e.re.test(spec));
-      const named = NAMED_IMPORT.exec(statement);
+      const named = /^\s*(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/.exec(statement);
       const names = named ? named[1].split(',').map((n) => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]).filter(Boolean) : [];
       if (scoped?.names && scoped.allows(segments(file).join('/')) && !scoped.names(names)) {
         errors.push(`${where} : « ${spec} » s'importe par noms d'icônes seulement (jamais \`icons\`, \`*\`, import par défaut ni dynamique ; décision Q-22)`);
