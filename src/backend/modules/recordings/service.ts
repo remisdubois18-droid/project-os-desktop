@@ -953,9 +953,19 @@ export class RecordingService {
       if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (section « Enregistrements », réglages) : elle est affichée avant tout accord.');
       if (!p.participantsInformed) throw new PosError('VALIDATION', 'Confirmez que les participants ont reçu l’information (notice) avant d’accorder l’enregistrement.');
     }
-    if (p.decision === 'withdrawn' && !this.currentRecordingConsent(p.meetingId)) throw new PosError('VALIDATION', 'Aucun accord d’enregistrement en vigueur à retirer pour cette réunion.');
     const id = newId();
     this.s.tx(() => {
+      // Contrôles dans la transaction : deux gestes simultanés ne passent pas tous les deux.
+      const current = this.currentRecordingConsent(p.meetingId);
+      if (p.decision === 'withdrawn' && !current) throw new PosError('VALIDATION', 'Aucun accord d’enregistrement en vigueur à retirer pour cette réunion.');
+      // RW3-M-1 (choix réversible de la coordination, R-42) : un nouvel « accordé » remplacerait l'accord de départ
+      // d'une capture ou d'un import en cours, qui serait alors perdu comme si l'accord avait été retiré.
+      if (p.decision === 'granted' && current) {
+        throw new PosError(
+          'VALIDATION',
+          `Un accord d’enregistrement est déjà en vigueur pour la réunion « ${m.title} » (donné le ${new Date(current.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })} par ${current.by_name}). Retirez-le avant d’en consigner un nouveau.`,
+        );
+      }
       this.s.db.run(
         `INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, at, by_name)
          VALUES (?, ?, ?, 'recording', ?, ?, ?, ?, '[]', ?, ?)`,

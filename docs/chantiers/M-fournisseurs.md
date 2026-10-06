@@ -2418,6 +2418,10 @@ compte réel, R-26) :
 - **LIV-20261005-1810-M reçu** (lu à 18:10Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
   `aa52a57`. Revue `revues/2026-10-05-moment-C-MC75.md`, partie B et suites, lue.
 
+### 2026-10-06T06:42Z — recette Windows, RW3-M-1
+- **LIV-20261006-0630-M reçu** (lu à 06:27Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `80793a3`. Tri `docs/qualite/recette-windows-2026-10-06-cfcafd63-controles-visuels-suites.md` lu.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3576,3 +3580,34 @@ Revue : levée ; un mineur, deux informations.
   (chantiers sans base commune avec l'assemblage). Consigné par un commit de fiche seule.
 - Avant la poussée de ce commit de fiche : `npm run verify` (18:21:30Z → 18:31:11Z) → **code 0** ; 2 844 réussis,
   36 ignorés ; e2e 102 réussis, 1 ignoré.
+
+## Recette Windows du 2026-10-06, RW3-M-1 (LIV-20261006-0630-M) — compte rendu
+
+Défaut : un nouvel « accordé » était accepté alors qu'un accord était en vigueur ; l'accord de départ d'une capture
+ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds` compare les identifiants) et l'audio
+était perdu avec une trace « accord retiré » fausse.
+
+- **Choix retenu : celui de la coordination** (choix réversible, R-42 ; pas la tolérance des accords successifs, pas
+  les deux) : `recordings.recordConsent` refuse un « accordé » quand un accord est en vigueur (`VALIDATION` : « Un accord
+  d’enregistrement est déjà en vigueur pour la réunion « … » (donné le 6 octobre 2026 à 06:27 par …). Retirez-le avant
+  d’en consigner un nouveau. »). Les contrôles sont faits dans la transaction d'écriture. Raison : un accord unique en
+  vigueur garde une trace exacte (une décision par geste) sans changer la règle des captures et des imports ;
+  remplacer un accord passe par « Retirer », qui arrête les captures comme avant (R-31).
+- **Écran** : « Accorder l’enregistrement » n'est plus proposé quand un accord est en vigueur ; « Refuser » et
+  « Retirer l’accord » restent (composant `ConsentActions`, `RecordingsPage.tsx`).
+- `consentStillHolds` et ses contrôles (morceaux, pause, reprise, arrêt, récupération, purge à l'ouverture, copie d'un
+  import) sont **gardés** en défense : l'API ne produit plus d'accord remplacé sans retrait. Les six essais qui
+  remplaçaient l'accord par un second « accordé » (M3-M-1 ×2, M3-M-3, LM4-2, LM3-3) l'écrivent maintenant directement
+  en base (`replacedConsent()`), pour garder ces contrôles éprouvés.
+- **Essais ajoutés** (`tests/integration/recordings.test.ts`) : nouvel accord refusé pendant une capture, puis
+  morceau, pause, reprise, arrêt → enregistrement conservé, une seule décision « accordé » (historique compris) ; même
+  chose pendant la copie d'un import (refus pendant la copie, import conservé) ; deux « accordé » simultanés : un seul
+  consigné, puis retirer et accorder reste possible. Écran (`tests/unit-web/recordings-accord.test.ts`, 2) : bouton
+  absent avec un accord en vigueur, présent sans. Mutations : refus retiré (3 échecs), bouton toujours rendu (1 échec).
+- Limite : l'essai des gestes simultanés passerait aussi avec le contrôle hors transaction (les deux appels
+  s'exécutent l'un après l'autre après la lecture de la réunion) ; la place dans la transaction est une précaution.
+- Information MC43-M-3, MC44-M-2 (délais dépassés de nuit, `recordings-shares`) : non modifiés, comme demandé.
+- **Vérifié** : `npm run verify` (**06:31:50Z** → 06:41:49Z, après le dernier changement de code, dossier temporaire
+  court redirigé, retiré ensuite) → **code 0** ; **2 855 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré
+  (`recordings.spec.ts` inchangé : il accorde une fois). Typecheck conforme. `check-overlaps` : après la poussée
+  (ligne suivante).
