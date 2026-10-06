@@ -101,7 +101,7 @@ export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'f
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Formats de l'export d'une vue de la méthode (mission 3 de L, point 4). */
-export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv'] as const;
+export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv', 'pdf'] as const;
 export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
 
 /** Familles que le convertisseur facultatif du poste sait traiter (mission 4 de L, FMT-4 et FMT-5 ; ADR-L3-2). */
@@ -495,7 +495,8 @@ export const documentsParams = {
   /**
    * Export d'une vue de la méthode (mission 3 de L, point 4 ; UC-16, fin de FMT-2) : colonnes et lignes **telles
    * qu'affichées** (table calculée par le noyau, `core/domain/view-table.ts`, avec les options de l'écran), écrites en
-   * `.xlsx`, `.ods` ou `.csv` à l'emplacement choisi. Chaque valeur est écrite comme du texte : une valeur qui commence
+   * `.xlsx`, `.ods`, `.csv` ou `.pdf` à l'emplacement choisi (PDF : impression intégrée, `ctx.print`, décision Q-23 ;
+   * 20 000 lignes au plus par impression, refus `VALIDATION` avant l'impression ; sans imprimeur, `UNSUPPORTED`). Chaque valeur est écrite comme du texte : une valeur qui commence
    * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), jamais dans le dossier de l'espace ; dossier de destination absent : refus. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
    */
   'documents.exportView': z.strictObject({
@@ -535,6 +536,15 @@ export const documentsParams = {
    * coupé à la lecture (bornes de R) : refus expliqué, rien d'écrit.
    */
   'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
+  /**
+   * Export en PDF d'une version de planning importée comme pièce (`.mpx`, XML de projet ; décision Q-23, demande L-17) :
+   * planning lu par la lecture unique de R, document imprimable de Project OS (`core/documents/print-html.ts`), imprimé
+   * par le port d'impression (`ctx.print`, aucun convertisseur) ; fichier dérivé écrit par l'aide commune R-41
+   * (remplacement seulement s'il est confirmé, jamais dans l'espace), jamais une nouvelle version. Refus : pas un
+   * planning (`UNSUPPORTED`), planning coupé à la lecture ou plus de 20 000 lignes (`VALIDATION`), sans imprimeur
+   * (`UNSUPPORTED`).
+   */
+  'documents.exportPlanningPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -672,6 +682,7 @@ export interface DocumentsResults {
   'documents.previewPdf': { path: string; version: number; converter: string };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
+  'documents.exportPlanningPdf': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

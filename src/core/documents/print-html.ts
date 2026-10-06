@@ -30,8 +30,12 @@ export interface PrintDocument {
   orientation?: 'portrait' | 'landscape';
 }
 
-/** Bornes du document (choix réversible, à revoir avec le port de la coordination) ; `maxBytes` : 20 Mio (MC86-L-9). */
-export const PRINT_HTML_LIMITS = { maxCells: 200_000, maxCellChars: 32_767, maxBytes: 20 * 1024 * 1024 };
+/**
+ * Bornes du document (choix réversibles, R-42) : `maxRows` 20 000 lignes par impression (MC87-B-3 : au-delà, le moteur
+ * d'impression de Chromium peut échouer ; 50 000 lignes échouent après 70 s), refus avant tout appel au port ;
+ * `maxBytes` : 20 Mio (MC86-L-9, borne d'entrée du port).
+ */
+export const PRINT_HTML_LIMITS = { maxRows: 20_000, maxCells: 200_000, maxCellChars: 32_767, maxBytes: 20 * 1024 * 1024 };
 
 /** Politique de contenu du document : rien n'est chargé, aucun script ; seuls les styles en ligne s'appliquent. */
 export const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
@@ -54,6 +58,14 @@ footer { margin-top: 6mm; color: #555; font-size: 8pt; }
 
 /** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
 export function printHtml(doc: PrintDocument): string {
+  const rows = doc.tables.reduce((n, t) => n + t.rows.length, 0);
+  if (rows > PRINT_HTML_LIMITS.maxRows) {
+    throw new PosError(
+      'VALIDATION',
+      `Impression impossible : ${rows.toLocaleString('fr-FR')} lignes, au-delà de ${PRINT_HTML_LIMITS.maxRows.toLocaleString('fr-FR')} lignes par impression. Réduisez le contenu (recherche, filtre), puis recommencez.`,
+      { rows, maxRows: PRINT_HTML_LIMITS.maxRows },
+    );
+  }
   const cells = doc.tables.reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
   if (cells > PRINT_HTML_LIMITS.maxCells) {
     throw new PosError('VALIDATION', `Impression impossible : ${cells.toLocaleString('fr-FR')} cellules, au-delà de ${PRINT_HTML_LIMITS.maxCells.toLocaleString('fr-FR')}. Réduisez le contenu, puis recommencez.`, { cells, maxCells: PRINT_HTML_LIMITS.maxCells });
@@ -129,4 +141,12 @@ export function planningPrintDocument(p: Pick<MspdiProject, 'name' | 'title' | '
     footer,
     orientation: 'landscape',
   };
+}
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Mention de production : « Produit par Project OS le 6 octobre 2026 à 17:10 » (heure locale du poste). */
+export function printedBy(at: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `Produit par Project OS le ${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()} à ${two(at.getHours())}:${two(at.getMinutes())}`;
 }
