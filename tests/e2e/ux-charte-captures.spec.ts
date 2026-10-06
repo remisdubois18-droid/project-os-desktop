@@ -37,6 +37,11 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   await page.getByLabel('Nom de l’espace').fill('Démonstration');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demonstration'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Nom fictif à la place du compte système dans les captures (MC86-U-5), avant toute modification de l'espace.
+  await page.getByRole('button', { name: 'Modifier mon nom' }).click();
+  await page.getByLabel('Nom affiché dans l’historique').fill('Personne de démonstration');
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Personne de démonstration').first()).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -62,6 +67,12 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   expect(count).toBeGreaterThan(10);
   for (let i = 0; i < count; i++) await expect(entries.nth(i).locator('svg[aria-hidden="true"]')).toHaveCount(1);
   await expect(nav.locator('.nav-sub svg')).toHaveCount(0);
+  // Libellés courants des entrées principales sur une ligne, icône comprise (MC86-COORD-1).
+  for (let i = 0; i < count; i++) {
+    const label = entries.nth(i).locator('.nav-label');
+    const box = await label.boundingBox();
+    expect(box!.height, await label.innerText()).toBeLessThan(28);
+  }
   await expect(nav.getByRole('button', { name: 'Mon travail', exact: true })).toBeVisible();
   await app.close();
 });

@@ -92,7 +92,10 @@ export interface GuardedNavigator {
   go(next: Route): boolean;
   /** Nouveau clic sur la rubrique ouverte : vrai si la garde accepte (la garde reste, l'écran ne change pas). */
   reselect(): boolean;
-  /** Quitter l'espace (« Changer d'espace ») : vrai si la garde accepte ; la garde est alors retirée. */
+  /**
+   * Quitter l'espace (« Changer d'espace ») : vrai si la garde accepte. La garde reste en place : l'appelant la retire
+   * (`setGuard(null)`) seulement après une fermeture réussie ; une fermeture refusée garde l'écran gardé (MC86-U-1).
+   */
   leaveWorkspace(): boolean;
   /** Vrai dès qu'un changement d'écran a été fait (l'arrivée personnelle n'est alors plus appliquée). */
   readonly navigated: boolean;
@@ -117,9 +120,7 @@ export function guardedNavigator(read: () => Route, write: (next: Route) => void
       return !guard || guard();
     },
     leaveWorkspace() {
-      if (guard && !guard()) return false;
-      guard = null;
-      return true;
+      return !guard || guard();
     },
     get navigated() {
       return navigated;
