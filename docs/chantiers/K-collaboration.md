@@ -11059,3 +11059,32 @@ après L1 (L3 commence au plus tôt au moment C de L1).
 - **MC87-A-4** (rappel de MC86-K-7) : `viaItem` réutilisé dans `meetings/index.ts` en L1.
 
 **Contrôle des chevauchements** (accusé MC87) : `check-overlaps --chantier K` (17:02:27Z, après la poussée de `3dbfc16`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-06T17:51Z — LIV-20261006-1800-K reçu (lu à 17:50Z ; MC88 : accusé `28c25ec` levé et intégré, phrase de MC87-A-3 recopiée par la coordination dans la portée `link` ; suites pour L1 et L2 ; assemblage `8146830` fusionné, `npm install` fait)
+
+**Pour L1, décisions écrites** :
+- **MC88-U-10, extrémité de portée espace** : une extrémité dont la colonne propre est nulle est de portée espace,
+  **neutre** dans la combinaison (tout poste la contient) : la ligne a alors la portée de l'autre extrémité. Étape `via`
+  à valeur nulle : « origine seule », par la règle de `ProjectPath` (MC86-K-1).
+- **MC88-U-9, opération mêlant des lignes de A et une ligne « origine seule »** : remise à personne, comme écrit. Pour
+  les lecteurs de A, le point **enregistre l'écart** (numéro, projet A, motif « anomalie : ligne sans projet ») et le
+  signale au tirage suivant ; le poste le range en divergence visible et **demande un réalignement** (état réduit, qui
+  contient les lignes de A et jamais la ligne « origine seule ») ; la concordance par portée est vérifiée après ce
+  réalignement, jamais en excluant des lignes. Essai L1 (point : écart enregistré et signalé) et L2 (poste : réalignement,
+  concordance verte).
+- **MC88-N-1, N-2, M-1, retrait générique (`station.ts`)** : choix de K : le retrait des tables propres au poste, dans la
+  **seule copie de préparation**, **lève puis recrée** dans la même transaction les déclencheurs `BEFORE DELETE` de
+  chaque table retirée (lus dans `sqlite_master`, recréés avec leur texte exact), comme `events_no_delete` ;
+  toute autre erreur est **nommée** (« Retrait des données propres au poste : table X refusée (cause) »), jamais un
+  message brut. Construit en tête de L1, avec un essai sur une archive d'avant `extensions.0007`.
+
+**Pour L2 (MC88-M-8), déclencheurs `BEFORE DELETE` des tables portées** (relevé sur un espace neuf de `8146830`) :
+- portée projet : `events_no_delete` (noyau, reproduite), `milestone_decisions_no_delete`,
+  `project_baselines_no_delete` (noyau), `document_versions_no_delete` (documents), `import_rows_no_delete`
+  (imports), `meeting_minutes_no_delete` (réunions) ;
+- portée espace (jamais retirées par portée) : `method_versions_no_delete_published`,
+  `document_template_versions_no_delete`, `extensions_no_delete`, `extension_versions_no_delete`,
+  `extension_contributions_no_delete` ;
+- portée non déclarée à `8146830` (lot de M non intégré) : `connector_mail_sends_no_delete`, `connector_syncs_no_delete`.
+Le retrait par portée de L2 se fait, comme le retrait générique, dans la copie de préparation avec la même levée et
+recréation des déclencheurs ; aucun déclencheur n'est levé dans un espace ouvert.
