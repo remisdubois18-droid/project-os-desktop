@@ -1,0 +1,121 @@
+/**
+ * HTML imprimable des exports produits par l'application (décision Q-23 du propriétaire, LIV-20261006-1450-L ; FMT-4) :
+ * un document **autonome** (aucune ressource extérieure, aucun script, styles en ligne), destiné à l'impression en PDF
+ * par `webContents.printToPDF` d'Electron dans le processus principal (port à définir par la coordination, demande
+ * L-17). Fonction pure : aucune lecture de fichier, aucun réseau ; le contenu vient des tables déjà calculées par le
+ * produit (vue de la méthode, planning lu par la lecture de R).
+ *
+ * Sûreté : tout texte est échappé (`escapeXml` : `& < > "`, caractères interdits retirés) ; politique de contenu en tête
+ * (`PRINT_CSP` : rien de chargé, aucun script) ; bornes de taille (refus expliqué au-delà). Rien ne vient d'un fichier
+ * HTML de la personne : seules des cellules de texte entrent ici.
+ */
+import { PosError } from '../contracts/errors';
+import type { MspdiProject } from '../imports/mspdi';
+import { escapeXml } from './xml';
+
+/** Tableau imprimé : en-têtes et lignes de texte. */
+export interface PrintTable {
+  heading?: string;
+  columns: string[];
+  rows: string[][];
+}
+
+/** Document imprimable : titre, sous-titre, tables, mention de production (texte déjà formé par l'appelant). */
+export interface PrintDocument {
+  title: string;
+  subtitle?: string;
+  tables: PrintTable[];
+  /** Par exemple « Produit par Project OS le 6 octobre 2026 à 14:52 ». */
+  footer: string;
+  orientation?: 'portrait' | 'landscape';
+}
+
+/** Bornes du document (choix réversible, à revoir avec le port de la coordination). */
+export const PRINT_HTML_LIMITS = { maxCells: 200_000, maxCellChars: 32_767, maxBytes: 20 * 1024 * 1024 };
+
+/** Politique de contenu du document : rien n'est chargé, aucun script ; seuls les styles en ligne s'appliquent. */
+export const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+
+const STYLE = (orientation: 'portrait' | 'landscape') => `
+@page { size: A4 ${orientation}; margin: 14mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
+h1 { font-size: 15pt; margin: 0 0 2mm; }
+h2 { font-size: 11.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+p.sub { margin: 0 0 4mm; color: #444; }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: 0.5pt solid #999; padding: 1.2mm 1.6mm; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+th { background: #e6e9ef; font-weight: 600; }
+p.empty { color: #444; font-style: italic; }
+footer { margin-top: 6mm; color: #555; font-size: 8pt; }
+`;
+
+/** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
+export function printHtml(doc: PrintDocument): string {
+  const cells = doc.tables.reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
+  if (cells > PRINT_HTML_LIMITS.maxCells) {
+    throw new PosError('VALIDATION', `Impression impossible : ${cells.toLocaleString('fr-FR')} cellules, au-delà de ${PRINT_HTML_LIMITS.maxCells.toLocaleString('fr-FR')}. Réduisez le contenu, puis recommencez.`, { cells, maxCells: PRINT_HTML_LIMITS.maxCells });
+  }
+  const cell = (text: string) => {
+    if (text.length > PRINT_HTML_LIMITS.maxCellChars) {
+      throw new PosError('VALIDATION', `Impression impossible : une cellule dépasse ${PRINT_HTML_LIMITS.maxCellChars.toLocaleString('fr-FR')} caractères.`, { maxCellChars: PRINT_HTML_LIMITS.maxCellChars });
+    }
+    return escapeXml(text);
+  };
+  const tables = doc.tables
+    .map((t) => {
+      const heading = t.heading ? `<h2>${cell(t.heading)}</h2>` : '';
+      if (t.rows.length === 0) return `${heading}<p class="empty">Aucune ligne.</p>`;
+      const head = `<thead><tr>${t.columns.map((c) => `<th>${cell(c)}</th>`).join('')}</tr></thead>`;
+      const body = `<tbody>${t.rows.map((r) => `<tr>${t.columns.map((_, i) => `<td>${cell(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      return `${heading}<table>${head}${body}</table>`;
+    })
+    .join('');
+  const html =
+    `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">` +
+    `<title>${cell(doc.title)}</title><style>${STYLE(doc.orientation ?? 'landscape')}</style></head>` +
+    `<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}${tables}<footer>${cell(doc.footer)}</footer></body></html>`;
+  const bytes = new TextEncoder().encode(html).length;
+  if (bytes > PRINT_HTML_LIMITS.maxBytes) {
+    throw new PosError('VALIDATION', `Impression impossible : le document dépasse ${Math.round(PRINT_HTML_LIMITS.maxBytes / 1024 / 1024)} Mo. Réduisez le contenu, puis recommencez.`, { bytes, maxBytes: PRINT_HTML_LIMITS.maxBytes });
+  }
+  return html;
+}
+
+/** Vue de la méthode : tableau tel qu'exporté (en-têtes et cellules de `viewTable`, la règle unique du noyau). */
+export function viewPrintDocument(projectName: string, viewLabel: string, columns: string[], rows: string[][], footer: string): PrintDocument {
+  return { title: viewLabel, subtitle: projectName, tables: [{ columns, rows }], footer, orientation: 'landscape' };
+}
+
+const hours = (h: number | null) => (h === null ? '' : `${Number.isInteger(h) ? h : h.toFixed(1).replace('.', ',')} h`);
+
+/**
+ * Planning lu par la lecture unique de R (`parseMspdi`, ou `planningFromMpx` pour un MPX) : tâches (retrait selon le
+ * niveau du plan, dates, durée, avancement, ressources, prédécesseurs par leur numéro) et ressources.
+ */
+export function planningPrintDocument(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'>, footer: string): PrintDocument {
+  const idOf = new Map(p.tasks.map((t) => [t.uid, t.id || t.uid]));
+  const tasks = p.tasks.map((t) => [
+    t.id || t.uid,
+    `${'  '.repeat(Math.max(0, (t.outlineLevel ?? 1) - 1))}${t.name}${t.milestone ? ' (jalon)' : ''}`,
+    t.start ?? '',
+    t.finish ?? '',
+    hours(t.durationHours),
+    t.percentComplete === null ? '' : `${t.percentComplete} %`,
+    t.resourceNames.join(', '),
+    t.predecessors.map((x) => `${idOf.get(x.uid) ?? x.uid}${x.type === 'FS' ? '' : ` ${x.type}`}`).join(', '),
+  ]);
+  const resources = p.resources.map((r) => [r.name, r.group, r.email]);
+  return {
+    title: p.title || p.name || 'Planning',
+    tables: [
+      { heading: 'Tâches', columns: ['N°', 'Tâche', 'Début', 'Fin', 'Durée', 'Avancement', 'Ressources', 'Prédécesseurs'], rows: tasks },
+      { heading: 'Ressources', columns: ['Nom', 'Groupe', 'Courriel'], rows: resources },
+    ],
+    footer,
+    orientation: 'landscape',
+  };
+}

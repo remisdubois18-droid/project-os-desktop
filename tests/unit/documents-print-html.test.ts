@@ -1,0 +1,80 @@
+/**
+ * HTML imprimable des exports (décision Q-23, LIV-20261006-1450-L ; `core/documents/print-html.ts`) : document autonome,
+ * texte échappé, politique de contenu en tête, aucune ressource ni script, bornes ; vue et planning (lecture de R).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { planningPrintDocument, PRINT_CSP, PRINT_HTML_LIMITS, printHtml, viewPrintDocument } from '../../src/core/documents/print-html';
+import { planningFromMpx } from '../../src/core/formats/mspdi-writer';
+import { parseMpx } from '../../src/core/imports/mpx';
+import { parseMspdi } from '../../src/core/imports/mspdi';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+
+const HOSTILE = ['<script>alert(1)</script>', '</td><img src="http://exemple.invalid/x.png" onerror="alert(1)">', '"><link rel="stylesheet" href="file:///etc/passwd">', 'a & b < c > d'];
+
+function errorOf(fn: () => unknown): (Error & { code?: string }) | undefined {
+  try {
+    fn();
+  } catch (e) {
+    return e as Error & { code?: string };
+  }
+  return undefined;
+}
+
+describe('document imprimable autonome', () => {
+  it('texte échappé partout (titre, en-têtes, cellules, pied) ; aucune balise active ni adresse extérieure ; politique de contenu en tête', () => {
+    const html = printHtml({ title: HOSTILE[0]!, subtitle: HOSTILE[2], tables: [{ heading: HOSTILE[1], columns: HOSTILE, rows: [HOSTILE, HOSTILE] }], footer: HOSTILE[3]! });
+    expect(html.startsWith('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(html).toContain(`content="${PRINT_CSP.replace(/"/g, '&quot;')}"`);
+    // Seules les balises du gabarit existent (le texte hostile n'en crée aucune) ; aucune balise ne porte d'adresse ni de
+    // gestionnaire d'évènement ; la feuille de style ne charge rien.
+    const tags = new Set([...html.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map((m) => m[1]!.toLowerCase()));
+    expect([...tags].sort()).toEqual(['body', 'footer', 'h1', 'h2', 'head', 'html', 'meta', 'p', 'style', 'table', 'tbody', 'td', 'th', 'thead', 'title', 'tr']);
+    expect(html).not.toMatch(/<[^>]*\s(?:src|href|on\w+)=/i);
+    const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    expect(css).not.toMatch(/url\(|@import/i);
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('a &amp; b &lt; c &gt; d');
+    expect(PRINT_CSP).toMatch(/default-src 'none'/);
+    expect(PRINT_CSP).toMatch(/script-src 'none'/);
+  });
+
+  it('table vide : « Aucune ligne. » ; cellules manquantes vides ; en-tête répété à chaque page (thead)', () => {
+    const html = printHtml({ title: 'T', tables: [{ heading: 'Vide', columns: ['A'], rows: [] }, { columns: ['A', 'B'], rows: [['1']] }], footer: 'f' });
+    expect(html).toContain('<h2>Vide</h2><p class="empty">Aucune ligne.</p>');
+    expect(html).toContain('<tr><td>1</td><td></td></tr>');
+    expect(html).toContain('thead { display: table-header-group; }');
+  });
+
+  it('bornes : trop de cellules, cellule trop longue : refus expliqué (VALIDATION)', () => {
+    const many = Array.from({ length: PRINT_HTML_LIMITS.maxCells }, () => ['x']);
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: many }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('cellules') });
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars + 1)]] }], footer: '' }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('une cellule dépasse') });
+    expect(errorOf(() => printHtml({ title: 'T', tables: [{ columns: ['A'], rows: [['x'.repeat(PRINT_HTML_LIMITS.maxCellChars)]] }], footer: '' }))).toBeUndefined();
+  });
+});
+
+describe('exports préparés', () => {
+  it('vue : titre de la vue, projet en sous-titre, en-têtes et cellules de la table', () => {
+    const html = printHtml(viewPrintDocument('Refonte intranet', 'Actions', ['Titre', 'État'], [['Recenser les besoins', 'À faire']], 'Produit par Project OS'));
+    expect(html).toContain('<h1>Actions</h1><p class="sub">Refonte intranet</p>');
+    expect(html).toContain('<th>Titre</th><th>État</th>');
+    expect(html).toContain('<td>Recenser les besoins</td><td>À faire</td>');
+  });
+
+  it('planning XML de projet et MPX du corpus (lecture de R) : tâches, dates, ressources', () => {
+    const xml = planningPrintDocument(parseMspdi(readFileSync(join(CORPUS_DIR, 'pieces', 'planning-projet.xml'), 'utf8')), 'pied');
+    const mpx = planningPrintDocument(planningFromMpx(parseMpx(readFileSync(join(CORPUS_DIR, 'pieces', 'planning.mpx'), 'latin1'))), 'pied');
+    for (const doc of [xml, mpx]) {
+      expect(doc.title).toBe('Refonte intranet');
+      expect(doc.tables[0]!.rows.map((r) => [r[1], r[2]])).toEqual([
+        ['Étude préalable', '2026-10-16'],
+        ['Recette', '2026-11-02'],
+      ]);
+      expect(doc.tables[0]!.rows[0]![6]).toBe('Camille Martin');
+      expect(doc.tables[1]!.rows.map((r) => r[0])).toEqual(['Camille Martin']);
+      expect(printHtml(doc)).toContain('<h2>Tâches</h2>');
+    }
+  });
+});
