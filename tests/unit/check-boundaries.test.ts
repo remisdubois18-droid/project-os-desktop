@@ -100,3 +100,67 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
     expect(r.out).toMatch(/ne peut pas importer/);
   });
 });
+
+describe('frontières : bibliothèques reprises sur décision Q-23, permises seulement là où leur usage est prévu', () => {
+  it.each([
+    ['lucide-react dans le fichier des icônes', 'src/renderer/components/icons.tsx', "import { Calendar } from 'lucide-react';\nexport const I = Calendar;\n"],
+    ['node-diff3 dans le noyau', 'src/core/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
+    ['node-diff3 dans le backend', 'src/backend/modules/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
+    ['imapflow et nodemailer dans les connecteurs', 'src/backend/modules/connectors/mail-wire.ts', "import { ImapFlow } from 'imapflow';\nimport nodemailer from 'nodemailer';\nexport const x = [ImapFlow, nodemailer];\n"],
+  ])('%s : accepté', (_label, path, text) => {
+    expect(check({ [path]: text }).status).toBe(0);
+  });
+
+  it.each([
+    ['lucide-react dans un autre fichier de l’interface', 'src/renderer/features/meetings/Page.tsx', "import { Calendar } from 'lucide-react';\n", /« lucide-react » n'est permis que dans renderer\/components\/icons\.tsx/],
+    ['un sous-chemin de lucide-react', 'src/renderer/components/icons.tsx', "import Calendar from 'lucide-react/dist/esm/icons/calendar';\n", /dépendance « lucide-react\/dist\/esm\/icons\/calendar » non autorisée/],
+    ['node-diff3 dans le processus principal', 'src/main/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
+    ['node-diff3 dans l’interface', 'src/renderer/components/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
+    ['imapflow hors des connecteurs', 'src/backend/modules/meetings/mail.ts', "import { ImapFlow } from 'imapflow';\n", /« imapflow » n'est permis que dans backend\/modules\/connectors\//],
+    ['nodemailer dans le noyau', 'src/core/mail.ts', "import nodemailer from 'nodemailer';\n", /« nodemailer » n'est permis que dans backend\/modules\/connectors\//],
+  ])('%s : refusé', (_label, path, text, message) => {
+    const r = check({ [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(message);
+  });
+});
+
+describe('frontières : formes d’import et import nominatif des icônes (revue Q23-3, Q23-9)', () => {
+  it.each([
+    ['import dynamique avec espace', 'src/backend/modules/meetings/a.ts', "export const x = () => import ('imapflow');\n"],
+    ['require avec espace', 'src/backend/modules/meetings/b.ts', "const x = require ('nodemailer');\n"],
+    ['import après une instruction sur la même ligne', 'src/backend/modules/meetings/c.ts', "const y = 1; import { ImapFlow } from 'imapflow';\n"],
+    ['fichier .mts', 'src/backend/modules/meetings/d.mts', "import { ImapFlow } from 'imapflow';\n"],
+    ['fichier .js', 'src/backend/modules/meetings/e.js', "import { ImapFlow } from 'imapflow';\n"],
+  ])('%s : refusé hors de la portée', (_label, path, text) => {
+    const r = check({ [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/n'est permis que dans backend\/modules\/connectors\//);
+  });
+
+  it.each([
+    ['le jeu complet `icons`', "import { icons } from 'lucide-react';\n"],
+    ['import de tout le module', "import * as L from 'lucide-react';\n"],
+    ['import par défaut', "import L from 'lucide-react';\n"],
+    ['composant générique `Icon`', "import { Icon } from 'lucide-react';\n"],
+    ['import dynamique', "export const x = () => import('lucide-react');\n"],
+  ])('icônes : %s refusé même dans icons.tsx', (_label, text) => {
+    const r = check({ 'src/renderer/components/icons.tsx': text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/s'importe par noms d'icônes seulement/);
+  });
+
+  it('icônes : import nommé de plusieurs icônes (alias et type compris) accepté', () => {
+    expect(check({ 'src/renderer/components/icons.tsx': "import { Calendar, FolderOpen as Dossier, type LucideProps } from 'lucide-react';\n" }).status).toBe(0);
+  });
+});
+
+describe('frontières : réexportation nommée des icônes (revue Q23B-4)', () => {
+  it('icons.tsx peut réexporter des icônes nommées', () => {
+    expect(check({ 'src/renderer/components/icons.tsx': "export { Calendar, FolderOpen as Dossier } from 'lucide-react';\n" }).status).toBe(0);
+  });
+  it('icons.tsx ne peut pas réexporter le jeu complet', () => {
+    const r = check({ 'src/renderer/components/icons.tsx': "export { icons } from 'lucide-react';\n" });
+    expect(r.status).toBe(1);
+  });
+});

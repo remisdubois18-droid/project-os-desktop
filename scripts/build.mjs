@@ -1,12 +1,21 @@
 // Construit le processus principal et le preload (esbuild) puis l'interface (Vite) dans dist/.
+// Contrôle après regroupement (`scripts/bundle-net.mjs`, revues Q23-2, Q23-3, Q23B-1 à Q23B-3 du pré-câblage Q-23) :
+// tout paquet regroupé doit être un composant distribué à licence permissive et respecter les règles d'import de sa
+// couche et des bibliothèques à portée, quelle que soit la forme d'import ; les entrées du point (construites par
+// `scripts/build-point.mjs`, chantier O) sont analysées avec les mêmes options, sans rien écrire. Écrit ensuite
+// `dist/THIRD_PARTY_NOTICES.txt`, les avis de licence des paquets regroupés (revue Q23-4).
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createBundleNet } from './bundle-net.mjs';
+import { noticesText, shippedClosure } from './licences-lib.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 rmSync('dist', { recursive: true, force: true });
+
+const net = createBundleNet(new Map([...shippedClosure().values()].filter((e) => e.dir).map((e) => [e.dir, e])));
 
 const common = {
   bundle: true,
@@ -16,12 +25,23 @@ const common = {
   sourcemap: true,
   external: ['electron'],
   logLevel: 'warning',
+  metafile: true,
 };
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
-await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } });
-await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' });
-await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn' });
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
+await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });
+// Entrées du point (mêmes options que `scripts/build-point.mjs`), analysées sans écriture.
+for (const entry of ['src/backend/point-admin/launcher.ts', 'src/backend/point-admin/cli.ts']) {
+  net.checkMetafile((await build({ ...common, entryPoints: [entry], write: false, outfile: 'dist/point-analyse.js' })).metafile);
+}
+if (net.problems.size) {
+  rmSync('dist', { recursive: true, force: true });
+  console.error(`Contrôle après regroupement : ${net.problems.size} écart(s)\n- ${[...net.problems].join('\n- ')}`);
+  process.exit(1);
+}
+writeFileSync('dist/THIRD_PARTY_NOTICES.txt', noticesText(net.bundled.values()));
 // Point de synchronisation hébergé sur ce poste (O-2) : dist/point, sans argument (cible limitée à dist/).
 execFileSync(process.execPath, ['scripts/build-point.mjs'], { stdio: 'inherit' });
-console.log('Build terminé : dist/');
+console.log(`Build terminé : dist/ (${net.bundled.size} paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt)`);
