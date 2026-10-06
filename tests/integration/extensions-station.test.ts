@@ -6,6 +6,7 @@
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation, aucun code exécuté).
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -329,6 +330,41 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND (name = 'extensions' OR name LIKE 'extension\\_%' ESCAPE '\\') ORDER BY name").map((r) => r.name);
     expect(tables.length).toBeGreaterThanOrEqual(8);
     for (const t of tables) expect(station.has(t) !== scoped.has(t), `${t} : une portée ou propre au poste, pas les deux ni aucune`).toBe(true);
+    // Dans l'autre sens (MC88-N-5) : chaque table déclarée (portée ou propre au poste) existe dans la base.
+    for (const t of [...station, ...scoped]) expect(tables, t).toContain(t);
+
+    // Trace (MC88-N-1) : le journal des appels reste non modifiable dans la base (`extension_calls_no_update`).
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const path = buildCodeExtension(join(root, 'trace.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    expect(await run(a, projectId)).toMatchObject({ ok: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_calls')!.n).toBeGreaterThan(0);
+    expect(() => db.run("UPDATE extension_calls SET message = 'modifié'")).toThrow(/IMMUTABLE: un appel tracé ne se modifie pas/);
+  });
+
+  it('trace (MC88-N-1) : aucun code ne supprime une exécution, un appel, un accord ni un état de planification hors du retrait générique', () => {
+    // Essai statique : aucune instruction de suppression nommant ces tables dans `src` ; le seul retrait est le retrait
+    // générique des données propres au poste (`sync/station.ts`, `DELETE FROM ${t}` sur les tables déclarées).
+    const stationTablesOfN = ['extension_runs', 'extension_calls', 'extension_grants', 'extension_schedule_state'];
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const f = join(dir, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (/\.(ts|tsx)$/.test(e.name)) files.push(f);
+      }
+    };
+    walk(join(__dirname, '../../src'));
+    expect(files.length).toBeGreaterThan(100);
+    const offenders = files.filter((f) => {
+      const text = readFileSync(f, 'utf8');
+      return stationTablesOfN.some((t) => new RegExp(`DELETE\\s+FROM\\s+["'\`]?${t}\\b`, 'i').test(text));
+    });
+    expect(offenders).toEqual([]);
+    // Les suppressions génériques par nom de table variable restent cantonnées au module de synchronisation de K.
+    const generic = files.filter((f) => /DELETE\s+FROM\s+\$\{/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(/\\/g, '/').replace(/^.*\/src\//, 'src/')).sort();
+    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/station.ts']);
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {
