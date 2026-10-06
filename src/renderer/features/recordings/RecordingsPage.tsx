@@ -402,7 +402,13 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
   const { busy, error, run } = useRunner();
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
-  const decide = (decision: 'granted' | 'refused' | 'withdrawn') => run(async () => void (await call('recordings.recordConsent', { meetingId, decision, participantsInformed: informed }), state.reload()));
+  // MC83-M-3 : la case est remise à faux après chaque décision ; chaque décision suivante demande un nouveau geste.
+  const decide = (decision: 'granted' | 'refused' | 'withdrawn') =>
+    run(async () => {
+      await call('recordings.recordConsent', { meetingId, decision, participantsInformed: informed });
+      setInformed(false);
+      state.reload();
+    });
   return (
     <section className="card recordings-meeting" aria-labelledby={`${uid}-t`}>
       <h2 id={`${uid}-t`}>Réunion « {s.meeting.title} »</h2>
