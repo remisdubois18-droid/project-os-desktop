@@ -229,4 +229,18 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0007_station_runs',
+    description: 'Extensions, R-48 (LIV-20261006-1610-N) : exécutions et appels propres au poste',
+    up(db) {
+      db.exec(`
+        -- Exécutions et journal des appels déclarés propres au poste (stationTables, R-48, choix réversible de N) : retirés
+        -- de l'état initial du point et d'un espace rejoint par le retrait générique, qui les supprime. Les déclencheurs
+        -- « aucune suppression » (migration figée 0002) l'empêchaient : retirés. Le service ne supprime jamais une
+        -- exécution ni un appel ; le journal des appels reste non modifiable (extension_calls_no_update gardé).
+        DROP TRIGGER IF EXISTS extension_runs_no_delete;
+        DROP TRIGGER IF EXISTS extension_calls_no_delete;
+      `);
+    },
+  },
 ];
