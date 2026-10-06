@@ -3,7 +3,7 @@
  * R4 méthode simple présélectionnée et champs de la fiche visibles ; R11 tableau de bord vide guidé ; R10 mot doublé
  * retiré ; R1 retard visible (liste, Kanban, planning, carte du projet) ; R8 menu « Autre… » fermé par Échap et clic
  * ailleurs ; R2 décision enregistrée sans fermer la fiche ; R3 « Marquer la réunion comme tenue » et participants de la
- * tenue affichés dans la fiche ; R12 : clic sur la rubrique ouverte sans perte de saisie (MC69-U-1) ; ligne d'exclusion du portefeuille (MC73-UB-10). Captures « après » : `test-results/screens/u1-*`.
+ * tenue affichés dans la fiche ; R12 et garde du Studio : nouveau clic et « Changer d'espace » avec un brouillon modifié, dialogue explicite (U11-1, U11-3) ; ligne d'exclusion du portefeuille (MC73-UB-10). Captures « après » : `test-results/screens/u1-*`.
  */
 import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
@@ -159,7 +159,15 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' }).first()).toBeVisible();
 
-  // R12 (revue MC69-U-1) : un clic sur la rubrique ouverte ne recharge rien ; une saisie non enregistrée est gardée.
+  // R12 et garde du Studio (U-11 fait par la coordination ; U11-3, U11-1) : dialogue explicite, jamais le refus implicite
+  // de Playwright. Brouillon modifié, nouveau clic sur « Méthodes » : confirmation ; refus → saisie gardée.
+  // « Changer d'espace » : même confirmation ; refus → espace et saisie gardés. Nouveau clic accepté → catalogue.
+  const dialogs: string[] = [];
+  let accept = false;
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    void (accept ? d.accept() : d.dismiss());
+  });
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -167,7 +175,17 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.getByLabel('Nom de la méthode').fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await expect.poll(() => dialogs.length).toBe(1);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await expect.poll(() => dialogs.length).toBe(2);
+  expect(dialogs[1]).toBe(dialogs[0]);
+  await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
+  accept = true;
+  await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await expect.poll(() => dialogs.length).toBe(3);
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Nom de la méthode')).toHaveCount(0);
   await app.close();
 });
