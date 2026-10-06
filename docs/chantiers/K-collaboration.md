@@ -181,7 +181,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 | Lot | Contenu (ADR-K11 v4 §G, v5) | Fichiers | Avant |
 |---|---|---|---|
-| **L0 Contrats** | portées déclarées par table répliquée : espace, projet, lien à deux extrémités **et compte** (MC68-K-4, préférences de U) ; table sans portée refusée ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 de l'historique propre au poste ; `CONTRACTS.md` §9 réécrit (C-4) ; protocole 2 ; contrat `meetings.*` (participant relié à un compte, « réunions où je suis invité », lecture d'une copie de réunion) ; conséquences d'accès « projet entier / partie / invité » ; **étude U-16 (a)** (garde par compte attendu) ; **pour U** : accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) et précisions d'accès `ui.*` au catalogue (MC71-UC-15, MC73-UA-5), avec la portée « compte » ; **portée de toutes les tables répliquées** (MA48-1, ci-dessous) | fichiers de K ; **autorisation ponctuelle** pendant L0 : `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9 ; déclarations de portée dans `src/backend/modules/core/index.ts`, `recordings/index.ts` (M) : par demande à leur responsable, texte fourni par K | — |
+| **L0 Contrats** | portées déclarées par table répliquée : espace, projet, lien à deux extrémités **et compte** (MC68-K-4, préférences de U) ; relevé des tables sans portée (le refus vient avec L2, MC86-K-5) ; ports « document de réunion pour invité » et « invités d'un objet » ; extension C-6 de l'historique propre au poste ; `CONTRACTS.md` §9 réécrit (C-4) ; protocole 2 ; contrat `meetings.*` (participant relié à un compte, « réunions où je suis invité », lecture d'une copie de réunion) ; conséquences d'accès « projet entier / partie / invité » ; **étude U-16 (a)** (garde par compte attendu) ; **pour U** : accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) et précisions d'accès `ui.*` au catalogue (MC71-UC-15, MC73-UA-5), avec la portée « compte » ; **portée de toutes les tables répliquées** (MA48-1, ci-dessous) | fichiers de K ; **autorisation ponctuelle** pendant L0 : `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9 ; déclarations de portée dans `src/backend/modules/core/index.ts`, `recordings/index.ts` (M) : par demande à leur responsable, texte fourni par K | — |
 | **L1 Point** | v4 §G ; réserve MC65-K-3 ; l'essai « rien hors portée à l'état initial » porte sur les tables qui ont une portée déclarée (les autres : comportement actuel, ci-dessous) | fichiers de K | L0 |
 | **L2 Poste** | v4 §G ; réserves MC65-K-1, K-2, K-7 ; refus des espaces du protocole 1 (C-5, accepté) ; refus d'une table sans portée activé, essai « rien hors portée » sur toutes les tables | fichiers de K ; `backup/audit.ts` (A) par demande si l'exception nominative ne suffit pas | L1 ; déclarations de portée des dix modules faites par leurs responsables |
 | **L3 Droits** | v4 §G | fichiers de K | L0 |
@@ -11020,3 +11020,21 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 **Contrôle des chevauchements du lot L0** : `node scripts/controle/check-overlaps.mjs --chantier K` (15:12:35Z, **après** la poussée de `902282b`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` (UC-21, UC-29 à UC-33, UC-36, UC-37, UC-42 : UC partagés sans découpage au registre, ligne UC de la mission 4) ; 6 informations `FICHIER_ATTRIBUE_AILLEURS · CH-49` (`types.ts`, autorisation ponctuelle de L0) ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-06T16:08Z — LIV-20261006-1610-K reçu (lu à 16:08Z ; MC86 : lot L0 levé sous réserves et intégré ; autorisation ponctuelle de L0 close, sauf la phrase du §9 de MC86-K-6 pendant L1 ; portées transmises aux responsables ; U-16 (a) retenu ; suite : L1, puis L2, L3 possible ; assemblage `4c6488e` fusionné, `npm install` fait)
+
+**En tête de L1 — règle corrigée des chemins vers le projet (MC86-K-1)**, à recopier par la coordination dans le
+commentaire de `ProjectPath` (`types.ts`) :
+- valeur **nulle dans la colonne propre** de la ligne (`column`, avant toute étape) : ligne de portée **espace**
+  (par exemple un événement sans projet) ;
+- **jonction absente** (aucune ligne de `table` dont `key` vaut la valeur courante) **ou valeur nulle à une étape
+  `via`** : la ligne est de portée **« origine seule »** : gardée au point, remise à **aucun** autre poste, et relevée
+  au journal du point comme anomalie (table, identifiant). Choix de K (R-42) : jamais l'espace (ce serait remettre à
+  toute l'équipe une ligne dont le projet est inconnu) ; pas le refus de l'opération (les clés étrangères rendent ce
+  cas anormal ; un refus bloquerait chez l'auteur une écriture légitime pour une incohérence de l'espace du point).
+- **Essai de L1** : opération qui écrit une ligne dont l'étape `via` ne trouve pas sa jonction → portée vide, opération
+  non remise au poste d'un autre compte, anomalie relevée au point ; ligne dont la colonne propre est nulle → portée
+  espace, remise à tous.
+
+**MC86-K-2, K-3, K-6, K-7** : dans L1. **U-16 (a)** : `expectedAccountId` nécessaire **au début de L3**, que je place
+après L1 (L3 commence au plus tôt au moment C de L1).
