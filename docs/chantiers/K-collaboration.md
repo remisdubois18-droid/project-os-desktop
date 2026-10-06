@@ -11057,3 +11057,5 @@ après L1 (L3 commence au plus tôt au moment C de L1).
   ligne de A et une ligne dont l'étape `via` ne trouve pas sa jonction → remise à personne, anomalie relevée ; ligne
   dont la colonne propre est nulle → portée espace.
 - **MC87-A-4** (rappel de MC86-K-7) : `viaItem` réutilisé dans `meetings/index.ts` en L1.
+
+**Contrôle des chevauchements** (accusé MC87) : `check-overlaps --chantier K` (17:02:27Z, après la poussée de `3dbfc16`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
