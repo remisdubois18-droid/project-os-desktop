@@ -256,7 +256,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.inspectFile': r('Examiner un fichier de document', 'templates', { kind: 'path', param: 'sourcePath', outside: 'workspace' }, { anyScope: true }),
   'documents.exportTemplateFile': r('Exporter le fichier d’un modèle', 'templates'),
   // L, mission 3 (L-7) : fichier écrit hors de l'espace ; lecture du projet de la vue.
-  'documents.exportView': r('Exporter une vue en classeur', 'documents', project()),
+  'documents.exportView': r('Exporter une vue en classeur ou en PDF', 'documents', project()),
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
   'documents.addFromLibrary': w('Ajouter un modèle depuis la bibliothèque', 'templates'),
@@ -284,6 +284,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // que L n'est pas intégré (précisions préparées, méthodes absentes de l'assemblage).
   'documents.converterStatus': r('État des convertisseurs de documents', 'documents', WS, { anyScope: true }),
   'documents.exportPdf': r('Exporter un document en PDF', 'documents', item('documentId')),
+  // L-18 (2) (`REP-20261006-1820-L-18.md`) : même précision que `exportPdf` (lecture du projet de la pièce).
+  'documents.exportPlanningPdf': r('Exporter un planning en PDF', 'documents', item('documentId')),
+  'documents.exportProjectXml': r('Exporter un planning en XML de projet', 'documents', item('documentId')),
   'documents.previewFile': r('Prévisualiser un document', 'documents', item('documentId')),
   'documents.previewPdf': r('Prévisualiser un document en PDF', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
