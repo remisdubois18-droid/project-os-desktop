@@ -438,7 +438,9 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
           )}
         </p>
         <label className="recordings-check">
-          <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} /> Les participants ont reçu l’information ci-dessus
+          {/* MC81-M-1 : sans « Accorder » (accord en vigueur), la case ne sert plus qu'à la trace d'un retrait ou d'un refus. */}
+          <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} />{' '}
+          {s.recordingConsent ? 'Les participants sont informés de ce retrait ou de ce refus' : 'Les participants ont reçu l’information ci-dessus'}
         </label>
         <ConsentActions inForce={!!s.recordingConsent} canGrant={!busy && informed && !!s.notice} busy={busy} onDecide={decide} />
       </fieldset>
