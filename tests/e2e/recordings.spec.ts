@@ -90,6 +90,10 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByLabel('Les participants ont reçu l’information ci-dessus').check();
     await page.getByRole('button', { name: 'Accorder l’enregistrement' }).click();
     await expect(page.getByText('Enregistrement accordé le')).toBeVisible();
+    // RW3-M-1, MC81-M-2 : accord en vigueur → « Accorder » n'est plus proposé ; la case vise alors le retrait ou le refus.
+    await expect(page.getByRole('button', { name: 'Accorder l’enregistrement' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Retirer l’accord' })).toBeVisible();
+    await expect(page.getByLabel('Les participants sont informés de ce retrait ou de ce refus')).toBeVisible();
     await stubOpenDialog(app, audio);
     await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
@@ -101,7 +105,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await shot(page, 'm04-enregistrement');
 
     // 6. Retrait de l'accord : plus d'import possible ; historique tracé.
-    await page.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await page.getByLabel('Les participants sont informés de ce retrait ou de ce refus').check();
     await page.getByRole('button', { name: 'Retirer l’accord' }).click();
     await expect(page.getByText('Aucun accord d’enregistrement en vigueur')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();

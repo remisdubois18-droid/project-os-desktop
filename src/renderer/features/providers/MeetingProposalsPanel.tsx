@@ -4,13 +4,13 @@
  * avec la même carte que l'onglet « Assistants » (D-08). Rien si la réunion n'en a pas.
  */
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { assistantsReads } from './reads';
 import type { MeetingPanelContext } from '../types';
 import { ProposalCard } from './AssistantsTab';
 
 export function MeetingProposalsPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
-  const proposals = useQuery(() => callIfAllowed('proposals.list', { projectId, sourceKind: 'ai' }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
+  const proposals = useQuery(() => assistantsReads.proposals(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
   const pending = (proposals.data ?? []).filter((p) => p.sourceId === ctx.meetingId && p.status === 'pending');
   if (!pending.length) return null;
   return (
