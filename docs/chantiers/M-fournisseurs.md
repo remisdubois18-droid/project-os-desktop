@@ -2477,6 +2477,19 @@ compte réel, R-26) :
   `check-overlaps --chantier M` après la poussée de `135b637` (16:27:59Z) : 0 bloquant, 5 à examiner, verdict
   « vérification incomplète ».
 
+### 2026-10-06T18:31Z — information sur le retrait générique de K (L1)
+- **LIV-20261006-1830-M reçu** (lu à 18:20Z par `date -u` ; titre à l'heure du commit), arrivé après la poussée de
+  `d18cd87` (18:09Z). Fusion de l'assemblage `26428f5`, puis `npm install`. Revue `revues/2026-10-06-moment-C-MC89.md`
+  lue. `check-overlaps --chantier M` après la poussée de `d18cd87` (18:09:26Z) : 0 bloquant, 5 à examiner, verdict
+  « vérification incomplète ».
+- Choix pour MC88-M-1 **déjà fait dans `d18cd87`** : voie (a), migration `connectors.0004_station_syncs` (la trace perd
+  sa défense en base contre la suppression ; elle reste non modifiable ; le service ne la supprime jamais), avec l'essai
+  du retrait générique (point neuf et `sync.join`, synchronisation tracée). Le lot tient seul. Pris acte : après
+  l'intégration de L1 de K (déclencheurs levés puis recréés pendant le retrait), le déclencheur « aucune suppression »
+  pourra être recréé par une nouvelle migration (choix réversible, à revoir à ce moment).
+- Vérifié : `npm install` puis `npm run verify` (18:20:37Z → 18:31:46Z, sur la fusion avec `26428f5`) → **code 0** ;
+  2 978 tests réussis, 36 ignorés ; e2e 105 réussis, 1 ignoré. Fiche seule changée.
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
