@@ -24,7 +24,7 @@ describe('portées déclarées (L0)', () => {
     const report = checkTableScopes(
       [
         mod('a', {
-          replication: { replicatedTables: ['notes', 'prefs', 'liens', 'sans_portee'], stationTables: ['poste'] },
+          replication: { replicatedTables: ['notes', 'prefs', 'liens', 'sans_portee'], reproducedTables: ['journal'], stationTables: ['poste'] },
           tableScopes: {
             notes: { kind: 'project', project: { column: 'item_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
             prefs: { kind: 'account', column: 'account_key', noAccountValues: ['local'] },
@@ -35,7 +35,10 @@ describe('portées déclarées (L0)', () => {
       columnsOf,
     );
     expect(report.problems).toEqual([]);
-    expect(report.unscoped).toEqual([{ module: 'a', table: 'sans_portee' }]);
+    expect(report.unscoped).toEqual([
+      { module: 'a', table: 'sans_portee' },
+      { module: 'a', table: 'journal' },
+    ]);
   });
 
   it('refus dits : nom invalide, table propre au poste, double déclaration, colonne ou table absente', () => {
