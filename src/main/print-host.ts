@@ -12,7 +12,10 @@
  * - fenêtre cachée, `sandbox`, `contextIsolation`, **JavaScript coupé**, WebGL, greffons et outils de développement
  *   coupés ; navigations, redirections, nouvelles fenêtres et `webview` refusées (la politique de contenu du document
  *   ne suffit pas : une navigation par `meta refresh` n'est pas couverte par elle, MC86-L-8) ;
- * - une impression à la fois, délai de 120 s (`PRINT_TIMEOUT_MS`), fenêtre détruite dans tous les cas.
+ * - une impression à la fois, délai de 120 s (`PRINT_TIMEOUT_MS`), fenêtre détruite, document retiré de la mémoire,
+ *   stockage et cache de la session vidés dans tous les cas.
+ * Le bac à sable du système n'est pas exigé (contrairement à l'hôte des extensions, qui exécute du code tiers) : le
+ * document est produit par l'application, JavaScript est coupé, l'origine est opaque et rien ne sort (MC87-B-7).
  */
 import { randomUUID } from 'node:crypto';
 import { BrowserWindow, session, type Session } from 'electron';
@@ -28,6 +31,11 @@ const DOC_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; b
 export interface ElectronHtmlPrinterOptions {
   /** Délai maximal d'une impression (essais seulement ; défaut : `PRINT_TIMEOUT_MS`, 120 s). */
   timeoutMs?: number;
+  /**
+   * Essais seulement : imprimer **sans** l'en-tête de politique de contenu (`false`), pour prouver que la session
+   * dédiée et l'absence de JavaScript tiennent seules (relecture MC87-B-1). Défaut : en-tête posé.
+   */
+  contentSecurityPolicy?: boolean;
 }
 
 /**
@@ -36,7 +44,7 @@ export interface ElectronHtmlPrinterOptions {
  */
 const shared = {
   sessionReady: null as Promise<Session> | null,
-  docs: new Map<string, string>(),
+  docs: new Map<string, { html: string; csp: boolean }>(),
   queue: Promise.resolve() as Promise<unknown>,
   blocked: 0,
 };
@@ -47,6 +55,11 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
   /** Nombre total de requêtes annulées par la session dédiée (essais : preuve que rien n'est sorti). */
   blockedTotal(): number {
     return shared.blocked;
+  }
+
+  /** Documents encore en mémoire (essais : aucun ne doit rester après une impression, réussie ou non). */
+  pendingDocuments(): number {
+    return shared.docs.size;
   }
 
   /** Session dédiée (essais : vérifier qu'elle coupe le réseau indépendamment de la politique de contenu). */
@@ -73,11 +86,11 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
     if (!shared.sessionReady) {
       const ses = session.fromPartition(PARTITION, { cache: false });
       ses.protocol.handle(SCHEME, (request) => {
-        const html = shared.docs.get(request.url);
-        if (html === undefined) return new Response('', { status: 404 });
-        return new Response(html, {
-          headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': DOC_CSP, 'cache-control': 'no-store' },
-        });
+        const doc = shared.docs.get(request.url);
+        if (doc === undefined) return new Response('', { status: 404 });
+        const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+        if (doc.csp) headers['content-security-policy'] = DOC_CSP;
+        return new Response(doc.html, { headers });
       });
       ses.webRequest.onBeforeRequest((details, callback) => {
         if (details.resourceType === 'mainFrame' && shared.docs.has(details.url)) {
@@ -95,6 +108,10 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
       shared.sessionReady = ses
         .setProxy({ mode: 'fixed_servers', proxyRules: 'socks5://127.0.0.1:9', proxyBypassRules: '<-loopback>' })
         .then(() => ses);
+      // Un échec de la mise en place n'est pas gardé : la prochaine impression la retente (MC87-B-8).
+      shared.sessionReady.catch(() => {
+        shared.sessionReady = null;
+      });
     }
     return shared.sessionReady;
   }
@@ -102,39 +119,43 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
   private async printOne(html: string, options: PrintOptions): Promise<Uint8Array> {
     const ses = await this.isolatedSession();
     const url = `${SCHEME}://document/${randomUUID()}`;
-    shared.docs.set(url, html);
-    const win = new BrowserWindow({
-      show: false,
-      width: 1123,
-      height: 794,
-      webPreferences: {
-        session: ses,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        nodeIntegrationInWorker: false,
-        nodeIntegrationInSubFrames: false,
-        javascript: false,
-        webSecurity: true,
-        spellcheck: false,
-        devTools: false,
-        webgl: false,
-        plugins: false,
-        enableWebSQL: false,
-        navigateOnDragDrop: false,
-      },
-    });
-    const wc = win.webContents;
-    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-    wc.on('will-navigate', (e) => e.preventDefault());
-    wc.on('will-redirect', (e) => e.preventDefault());
-    wc.on('will-frame-navigate', (e) => e.preventDefault());
-    wc.on('will-attach-webview', (e) => e.preventDefault());
-    wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+    let win: BrowserWindow | undefined;
     let timer: NodeJS.Timeout | undefined;
+    // Tout ce qui suit est dans le `try` : le document est retiré de la mémoire et la fenêtre détruite dans tous les
+    // cas, même si la création de la fenêtre échoue (MC87-B-4).
     try {
+      shared.docs.set(url, { html, csp: this.opts.contentSecurityPolicy !== false });
+      win = new BrowserWindow({
+        show: false,
+        width: 1123,
+        height: 794,
+        webPreferences: {
+          session: ses,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          nodeIntegrationInWorker: false,
+          nodeIntegrationInSubFrames: false,
+          javascript: false,
+          webSecurity: true,
+          spellcheck: false,
+          devTools: false,
+          webgl: false,
+          plugins: false,
+          enableWebSQL: false,
+          navigateOnDragDrop: false,
+        },
+      });
+      const page = win;
+      const wc = page.webContents;
+      wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+      wc.on('will-navigate', (e) => e.preventDefault());
+      wc.on('will-redirect', (e) => e.preventDefault());
+      wc.on('will-frame-navigate', (e) => e.preventDefault());
+      wc.on('will-attach-webview', (e) => e.preventDefault());
+      wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
       const work = (async () => {
-        await win.loadURL(url);
+        await page.loadURL(url);
         return wc.printToPDF({
           landscape: options.orientation === 'landscape',
           pageSize: options.pageSize,
@@ -144,9 +165,10 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
       })();
       work.catch(() => undefined);
       const timeoutMs = this.opts.timeoutMs ?? PRINT_TIMEOUT_MS;
+      const delay = timeoutMs >= 1000 ? `${Math.round(timeoutMs / 1000)} s` : `${timeoutMs} ms`;
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new PosError('INTERNAL', `Impression en PDF interrompue : délai de ${Math.round(timeoutMs / 1000)} s dépassé ; aucun document n’est produit.`)),
+          () => reject(new PosError('INTERNAL', `Impression en PDF interrompue : délai de ${delay} dépassé ; aucun document n’est produit.`)),
           timeoutMs,
         );
       });
@@ -155,6 +177,7 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
           reject(new PosError('INTERNAL', `Impression en PDF interrompue : le processus de rendu s’est arrêté (${details.reason}).`)),
         );
       });
+      gone.catch(() => undefined);
       const pdf = await Promise.race([work, timeout, gone]);
       return new Uint8Array(pdf);
     } catch (e) {
@@ -169,7 +192,9 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
     } finally {
       if (timer) clearTimeout(timer);
       shared.docs.delete(url);
-      if (!win.isDestroyed()) win.destroy();
+      if (win && !win.isDestroyed()) win.destroy();
+      // Rien n'est gardé d'une impression à l'autre (modèle de l'hôte des extensions, MC87-B-7).
+      await Promise.allSettled([ses.clearStorageData(), ses.clearCache()]);
     }
   }
 }

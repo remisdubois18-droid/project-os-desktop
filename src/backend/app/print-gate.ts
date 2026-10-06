@@ -14,8 +14,9 @@ export const PRINT_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
 /**
  * Délai maximal d'une impression (chargement et rendu). Mesuré sous Linux (Electron 44, 2026-10-06) : un document de
  * 5 Mio (2 000 lignes) s'imprime en 15 s, 20 000 lignes courtes en 6 s ; à 50 000 lignes, le moteur d'impression de
- * Chromium échoue après environ 70 s (« Printing failed ») : le module borne le nombre de lignes. Marge pour un poste
- * plus lent.
+ * Chromium échoue après environ 70 s (« Printing failed », rendu en `INTERNAL`) : le module qui produit le document
+ * doit borner son volume **en lignes** sous ce seuil (MC87-B-3 ; la borne en cellules ne suffit pas). Marge pour un
+ * poste plus lent. Mesures : `REP-20261006-1630-L-17.md`.
  */
 export const PRINT_TIMEOUT_MS = 120_000;
 
@@ -48,11 +49,14 @@ export function checkPrintRequest(html: unknown, options: unknown): { html: stri
     throw new PosError('VALIDATION', `Document à imprimer trop volumineux (${bytes} octets ; ${PRINT_MAX_INPUT_BYTES} octets au plus, soit 20 Mio).`);
   }
   const o = (options ?? {}) as Partial<Record<keyof PrintOptions, unknown>>;
-  if (o.orientation !== 'portrait' && o.orientation !== 'landscape') {
+  // Une seule lecture de chaque valeur (un accesseur ne peut pas rendre une autre valeur après le contrôle, MC87-B-5).
+  const orientation = o.orientation;
+  const pageSize = o.pageSize;
+  if (orientation !== 'portrait' && orientation !== 'landscape') {
     throw new PosError('VALIDATION', 'Orientation d’impression invalide (« portrait » ou « landscape »).');
   }
-  if (o.pageSize !== 'A4') throw new PosError('VALIDATION', 'Format de page d’impression invalide (« A4 » seulement).');
-  return { html, options: { orientation: o.orientation, pageSize: 'A4' } };
+  if (pageSize !== 'A4') throw new PosError('VALIDATION', 'Format de page d’impression invalide (« A4 » seulement).');
+  return { html, options: { orientation, pageSize: 'A4' } };
 }
 
 export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string): PrintPort {

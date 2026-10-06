@@ -4,11 +4,13 @@
  *
  * - Document simple et document de près de 5 Mio (au-delà de la limite d'une adresse `data:`) : PDF produit.
  * - Document hostile **sans** politique de contenu propre (feuille, police, image, script, `fetch`, cadre, objet,
- *   vidéo, formulaire, `meta refresh`) : PDF produit, **aucune requête** reçue par le serveur témoin ; requête directe
- *   de la session dédiée annulée et comptée ; contrôle : le même document chargé normalement depuis le témoin y produit
+ *   vidéo, formulaire, `meta refresh`, gestionnaires en ligne) : PDF produit, **aucune requête** reçue par le serveur
+ *   témoin ; imprimé aussi **sans** l'en-tête de politique de contenu de l'imprimeur : requêtes annulées et comptées
+ *   par la session dédiée, toujours rien au témoin ; aucun script exécuté (console et titre observés) ; requête
+ *   directe de la session dédiée annulée ; contrôle : le même document chargé normalement depuis le témoin y produit
  *   bien des requêtes (le témoin les voit).
  * - Deux impressions demandées ensemble : toutes deux rendues ; entrée refusée par le processus principal lui-même ;
- *   délai dépassé : erreur nommée ; aucune fenêtre laissée ouverte.
+ *   délai dépassé : erreur nommée ; aucune fenêtre laissée ouverte, aucun document gardé en mémoire.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -29,6 +31,9 @@ interface Report {
   fatal?: string;
   simple: PdfOutcome;
   hostile: PdfOutcome & { hits: string[] };
+  hostileNoCsp: PdfOutcome & { blocked: number; hits: string[] };
+  pendingDocuments: number;
+  scriptEvents: string[];
   direct: { ok: boolean; blocked: number; hits: string[] };
   control: { hits: string[] };
   big: PdfOutcome & { inputBytes: number; ms: number };
@@ -70,6 +75,12 @@ test('impression en PDF : document produit, rien ne sort, entrées et délai con
     expect(report.simple).toMatchObject({ ok: true, head: '%PDF-', eof: true });
     expect(report.hostile).toMatchObject({ ok: true, head: '%PDF-', eof: true });
     expect(report.hostile.hits).toEqual([]);
+    // Sans l'en-tête de politique de contenu : la session annule chaque requête et rien n'arrive au témoin.
+    expect(report.hostileNoCsp).toMatchObject({ ok: true, head: '%PDF-' });
+    expect(report.hostileNoCsp.blocked).toBeGreaterThanOrEqual(3);
+    expect(report.hostileNoCsp.hits).toEqual([]);
+    // JavaScript coupé : aucun script, aucun gestionnaire en ligne exécuté (avec ou sans politique de contenu).
+    expect(report.scriptEvents).toEqual([]);
     expect(report.direct.ok).toBe(false);
     expect(report.direct.blocked).toBeGreaterThanOrEqual(1);
     expect(report.direct.hits).toEqual([]);
@@ -86,6 +97,7 @@ test('impression en PDF : document produit, rien ne sort, entrées et délai con
     expect(report.timeout).toMatchObject({ ok: false, code: 'INTERNAL' });
     expect(report.timeout.message).toMatch(/délai/);
     expect(report.windowsLeft).toBe(0);
+    expect(report.pendingDocuments).toBe(0);
     expect(report.hitsAfterControl).toEqual([]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

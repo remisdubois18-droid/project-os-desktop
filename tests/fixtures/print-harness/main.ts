@@ -18,6 +18,21 @@ const out = process.env.POS_HARNESS_OUT!;
 app.setPath('userData', join(root, 'userData'));
 app.on('window-all-closed', () => undefined);
 
+/** Traces d'exécution de script dans les fenêtres d'impression (aucune attendue : JavaScript coupé, MC87-B-1). */
+const scriptEvents: string[] = [];
+app.on('web-contents-created', (_e, wc) => {
+  const isPrint = () => wc.getURL().startsWith('pos-print:');
+  // Chromium écrit aussi dans la console les refus de la politique de contenu, même sans JavaScript : seuls comptent
+  // les marqueurs écrits par les scripts du document hostile (« …-execute »).
+  wc.on('console-message', (event) => {
+    const message = (event as unknown as { message?: string }).message ?? '';
+    if (isPrint() && message.includes('-execute')) scriptEvents.push(`console: ${message}`);
+  });
+  wc.on('page-title-updated', (_ev, title) => {
+    if (isPrint() && title.includes('execute')) scriptEvents.push(`titre: ${title}`);
+  });
+});
+
 const A4 = { orientation: 'landscape', pageSize: 'A4' } as const;
 const SIMPLE =
   '<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>' +
@@ -32,8 +47,9 @@ function hostile(base: string): string {
 <style>@import url("${base}/import.css"); @font-face { font-family: x; src: url(${base}/font.woff); } body { background: url(${base}/bg.png); font-family: x; }</style>
 <script src="${base}/script.js"></script>
 <script>fetch("${base}/fetch"); new Image().src = "${base}/beacon";</script>
-</head><body><p>Texte hostile &lt;b&gt;</p>
-<img src="${base}/img.png"><iframe src="${base}/frame.html"></iframe><object data="${base}/object"></object>
+<script>console.log('script-execute'); document.title = 'script-execute';</script>
+</head><body onload="console.log('onload-execute')"><p>Texte hostile &lt;b&gt;</p>
+<img src="${base}/img.png"><img src="x:y" onerror="console.log('onerror-execute'); document.title = 'onerror-execute'"><iframe src="${base}/frame.html"></iframe><object data="${base}/object"></object>
 <video src="${base}/video.mp4" autoplay></video><a href="${base}/lien">lien</a>
 <form action="${base}/form" method="post"><input name="a" value="b"></form>
 </body></html>`;
@@ -84,6 +100,18 @@ async function main(): Promise<Record<string, unknown>> {
     hits: [...hits],
   };
 
+  // 2 bis. Même document **sans** l'en-tête de politique de contenu : la session dédiée annule (et compte) chaque
+  // requête, aucun script n'est exécuté, rien n'arrive au témoin (MC87-B-1).
+  const noCsp = new ElectronHtmlPrinter({ contentSecurityPolicy: false });
+  const blockedNoCspBefore = noCsp.blockedTotal();
+  const noCspPdf = await outcome(noCsp.htmlToPdf(hostile(base), A4));
+  await pause(1500);
+  report.hostileNoCsp = {
+    ...(noCspPdf.ok ? { ok: true, head: head(noCspPdf.value) } : noCspPdf),
+    blocked: noCsp.blockedTotal() - blockedNoCspBefore,
+    hits: [...hits],
+  };
+
   // 3. Réseau coupé par la session dédiée elle-même (indépendamment de la politique de contenu) : requête directe.
   const blockedBefore = printer.blockedTotal();
   const ses = await printer.isolatedSessionForTests();
@@ -121,6 +149,8 @@ async function main(): Promise<Record<string, unknown>> {
   // 9. Aucune fenêtre laissée ouverte ; rien de plus n'est sorti.
   await pause(500);
   report.windowsLeft = BrowserWindow.getAllWindows().length;
+  report.pendingDocuments = printer.pendingDocuments();
+  report.scriptEvents = [...scriptEvents];
   report.hitsAfterControl = hits.slice(afterControl);
   server.close();
   return report;
