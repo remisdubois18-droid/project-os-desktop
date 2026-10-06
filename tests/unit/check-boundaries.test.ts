@@ -124,3 +124,33 @@ describe('frontières : bibliothèques reprises sur décision Q-23, permises seu
     expect(r.out).toMatch(message);
   });
 });
+
+describe('frontières : formes d’import et import nominatif des icônes (revue Q23-3, Q23-9)', () => {
+  it.each([
+    ['import dynamique avec espace', 'src/backend/modules/meetings/a.ts', "export const x = () => import ('imapflow');\n"],
+    ['require avec espace', 'src/backend/modules/meetings/b.ts', "const x = require ('nodemailer');\n"],
+    ['import après une instruction sur la même ligne', 'src/backend/modules/meetings/c.ts', "const y = 1; import { ImapFlow } from 'imapflow';\n"],
+    ['fichier .mts', 'src/backend/modules/meetings/d.mts', "import { ImapFlow } from 'imapflow';\n"],
+    ['fichier .js', 'src/backend/modules/meetings/e.js', "import { ImapFlow } from 'imapflow';\n"],
+  ])('%s : refusé hors de la portée', (_label, path, text) => {
+    const r = check({ [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/n'est permis que dans backend\/modules\/connectors\//);
+  });
+
+  it.each([
+    ['le jeu complet `icons`', "import { icons } from 'lucide-react';\n"],
+    ['import de tout le module', "import * as L from 'lucide-react';\n"],
+    ['import par défaut', "import L from 'lucide-react';\n"],
+    ['composant générique `Icon`', "import { Icon } from 'lucide-react';\n"],
+    ['import dynamique', "export const x = () => import('lucide-react');\n"],
+  ])('icônes : %s refusé même dans icons.tsx', (_label, text) => {
+    const r = check({ 'src/renderer/components/icons.tsx': text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/s'importe par noms d'icônes seulement/);
+  });
+
+  it('icônes : import nommé de plusieurs icônes (alias et type compris) accepté', () => {
+    expect(check({ 'src/renderer/components/icons.tsx': "import { Calendar, FolderOpen as Dossier, type LucideProps } from 'lucide-react';\n" }).status).toBe(0);
+  });
+});
