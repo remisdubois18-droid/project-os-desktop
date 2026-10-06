@@ -1,5 +1,8 @@
 # Charte neutre — captures des options A et B (à présenter au propriétaire)
 
+> Historique. Charte appliquée le 2026-10-06 (décision Q-22, carte blanche) : `../2026-10-06-charte-appliquee/`.
+> L'essai `ux-charte-captures.spec.ts` produit désormais les captures de la charte appliquée.
+
 - Chantier U — Ergonomie, 2026-10-05 ; proposition `../CHARTE.md` (§2 et §7, question 1).
 - Captures produites par l'essai `tests/e2e/ux-charte-captures.spec.ts` sur l'application construite (Linux, xvfb,
   1280 × 800, police de substitution DejaVu Sans) ; **non vérifié sous Windows**.
