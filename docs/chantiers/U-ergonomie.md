@@ -905,7 +905,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - **MC86-U-2** : `#fff` de la barre remplacé par le jeton `--sidebar-active-text` ; doublon `.nav-sub.active` retiré.
 - **MC86-U-3** : deux libellés de `CHARTE.md` §2 corrigés.
 - **MC86-U-4** : essai des attributs des icônes (`focusable="false"` ; ni `aria-label`, ni `role`, ni `title`) ; essai
-  `tests/unit/ux-charte-contrastes.test.ts` : 24 couples recalculés depuis les jetons de `styles.css` (un bleu principal
+  `tests/unit/ui-charte-contrastes.test.ts` : 24 couples recalculés depuis les jetons de `styles.css` (un bleu principal
   éclairci sous le seuil le fait échouer, vérifié). Vitest rend un `.css` vide même en `?raw` : l'essai lit le fichier
   sur le disque (`tests/unit`).
 - **MC86-U-5** : l'essai des captures pose le nom fictif « Personne de démonstration » (« Modifier mon nom ») avant
@@ -921,7 +921,10 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   même cycle que le lot L1 de K (rien de déclaré dans ce lot).
 - Vérifié : `npm install` puis `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 282 fichiers
   d'essais, 2949 essais réussis, 36 ignorés ; e2e : 103 réussis, 1 ignoré, en 6,9 min). Non vérifié sous Windows.
-- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
+- Contrôle des chevauchements après la poussée de `d9a8ae42` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  16:43Z, sortie 1 : **1 bloquant nouveau** (`HORS_ATTRIBUTION` : `tests/unit/ux-charte-contrastes.test.ts` hors des
+  fichiers attribués, motif `tests/unit/ui-*.test.ts`). Corrigé : essai renommé `tests/unit/ui-charte-contrastes.test.ts`.
+- Contrôle des chevauchements après la poussée du renommage : OVERLAP_PLACEHOLDER
 
 ## Compte rendu
 

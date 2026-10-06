@@ -50,7 +50,7 @@ Jetons nommés dans `styles.css` (`:root`) ; la barre latérale n'a plus aucune 
 | `--sidebar-focus` | #9cc0ff | contour de focus sur la barre | 8,46 : 1 (constat 45, U1) |
 
 Contrastes calculés avec la formule WCAG 2.2 (luminance relative), tous au-dessus des seuils du §1 (texte ≥ 4,5 : 1,
-contours et focus ≥ 3 : 1) ; recalculés depuis les jetons par l'essai `tests/unit/ux-charte-contrastes.test.ts`
+contours et focus ≥ 3 : 1) ; recalculés depuis les jetons par l'essai `tests/unit/ui-charte-contrastes.test.ts`
 (MC86-U-4) ; non mesurés sous Windows.
 
 **Barre latérale** (MC86-COORD-1) : 256 px (au lieu de 240), marges resserrées, barre de défilement fine, entrées
