@@ -10,6 +10,7 @@ import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
+import { ElectronHtmlPrinter } from './print-host';
 import { createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 
@@ -169,6 +170,8 @@ if (!app.requestSingleInstanceLock()) {
       // Coffre des secrets du poste, chiffré par le système (jamais en clair ; refus si indisponible, y compris le
       // repli « texte simple » de Linux).
       secrets: new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
+      // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
+      printer: new ElectronHtmlPrinter(),
     });
     const b = backend;
     extensionHost = createExtensionHost();

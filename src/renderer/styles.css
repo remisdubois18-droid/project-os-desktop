@@ -24,7 +24,7 @@
   --radius: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
-  --sidebar: 240px;
+  --sidebar: 256px;
   /* Barre latérale sombre (option A), jetons nommés ; contrastes dans CHARTE.md §2. */
   --sidebar-bg: #1b2433;
   --sidebar-text: #e6e9ef;
@@ -32,6 +32,7 @@
   --sidebar-muted: #9aa6b8;
   --sidebar-hover: #273246;
   --sidebar-active: #2f3d55;
+  --sidebar-active-text: #ffffff;
   --sidebar-accent: #9cc0ff;
   --sidebar-border: #334055;
   --sidebar-link: #b9cdf5;
@@ -167,25 +168,25 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 
 /* ---------- Cadre ---------- */
 .layout { display: grid; grid-template-columns: var(--sidebar) 1fr; height: 100%; }
-.sidebar { background: var(--sidebar-bg); color: var(--sidebar-text); display: flex; flex-direction: column; padding: 16px 10px; overflow-y: auto; }
+.sidebar { background: var(--sidebar-bg); color: var(--sidebar-text); display: flex; flex-direction: column; padding: 16px 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent; }
 .sidebar-ws { padding: 4px 8px 16px; border-bottom: 1px solid var(--sidebar-border); margin-bottom: 10px; }
 .sidebar-ws-label { display: block; font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sidebar-muted); }
 .sidebar-ws-name { display: block; font-size: 1.05rem; overflow-wrap: anywhere; }
 .sidebar-nav, .sidebar-sub { list-style: none; margin: 0; padding: 0; }
 .sidebar-sub { margin: 2px 0 8px 10px; }
 .nav-item, .nav-sub { width: 100%; text-align: left; background: none; border: none; color: inherit; font: inherit; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
-.nav-item { font-weight: 600; }
+.nav-item { font-weight: 600; font-size: 0.9rem; }
 .nav-sub { font-size: 0.9rem; color: var(--sidebar-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-item:hover, .nav-sub:hover { background: var(--sidebar-hover); }
-.nav-item.active, .nav-sub.active { background: var(--sidebar-active); color: #fff; }
+.nav-item.active, .nav-sub.active { background: var(--sidebar-active); color: var(--sidebar-active-text); }
 /* Entrée principale : icône (Q-22) puis libellé ; l'entrée ouverte porte un repère à gauche. */
-.nav-item { display: flex; align-items: center; gap: 10px; }
+.nav-item { display: flex; align-items: center; gap: 6px; padding-left: 7px; padding-right: 7px; }
+/* Libellés courants sur une ligne (MC86-COORD-1) ; un libellé trop long revient à la ligne plutôt que d'être coupé. */
 .nav-item .icon-menu { flex: none; opacity: 0.85; }
 .nav-item.active .icon-menu, .nav-item:hover .icon-menu { opacity: 1; }
 .nav-item.active { box-shadow: inset 3px 0 0 var(--sidebar-accent); }
 .nav-label { min-width: 0; }
-.sidebar-sub { margin-left: 26px; }
-.nav-sub.active { color: #fff; }
+.sidebar-sub { margin-left: 24px; }
 .sidebar-footer { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--sidebar-border); display: grid; gap: 6px; }
 .sidebar-footer .muted { color: var(--sidebar-muted); }
 .sidebar-link { background: none; border: none; padding: 0; color: var(--sidebar-link); font: inherit; cursor: pointer; text-decoration: underline; }
