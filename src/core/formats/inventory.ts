@@ -97,7 +97,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     ],
   },
   { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [importsPreview(2)] },
-  { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif)' },
+  { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3), views(2)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
   { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
