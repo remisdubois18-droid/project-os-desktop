@@ -26,4 +26,6 @@ export const packsModule: BackendModule = {
     };
   },
   resolveAccessTarget: resolvePacksAccessTarget,
+  // Portée (R-48, lot L0 de K) : la bibliothèque est celle de l'espace, remise à tous ses postes ; n'active aucune capture.
+  tableScopes: { packs_versions: { kind: 'workspace' } },
 };
