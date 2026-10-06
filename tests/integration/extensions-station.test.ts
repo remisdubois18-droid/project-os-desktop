@@ -12,7 +12,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { extensionsModule } from '../../src/backend/modules/extensions';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
 import { grantOnStation, stationProblem } from '../../src/backend/modules/extensions/station';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
@@ -127,6 +129,12 @@ describe('accords propres au poste avec un point réel (EC-46)', () => {
     expect(P.app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_grants')!.n).toBe(0);
     // État des planifications retiré lui aussi (sans quoi le retrait générique échoue sur sa clé étrangère, E-N2).
     for (const x of [P.app, b]) expect(x.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM extension_schedule_state')!.n).toBe(0);
+    // Exécutions et journal des appels propres au poste (R-48, LIV-20261006-1610-N) : gardés sur A, absents du point
+    // et du poste qui rejoint (l'exécution d'avant le point en avait laissé).
+    const count = (x: BackendApp, t: string) => x.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n;
+    expect(count(a, 'extension_runs')).toBeGreaterThan(0);
+    expect(count(a, 'extension_calls')).toBeGreaterThan(0);
+    for (const x of [P.app, b]) for (const t of ['extension_runs', 'extension_calls']) expect(count(x, t), t).toBe(0);
     expect(await run(b, projectId)).toMatchObject({ ok: false, error: { code: 'permission' } });
     // Limite écrite (MC11-N-3, demande N-12) : la TRACE des accords d'avant le point reste dans l'historique commun
     // (`events`, table du noyau copiée par l'état initial) ; elle n'ouvre aucun droit (aucun accord, exécution refusée).
@@ -300,6 +308,27 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     const r = await a.call('extensions.run', { id: ID, input: { projectId } });
     expect(r.result).toMatchObject({ ok: true });
     expect(a.requireSession().db.get<{ node: string | null }>('SELECT node FROM extension_runs WHERE id = ?', r.run.id)!.node).toBe('N-ICI');
+  });
+
+  it('R-48 : portées des tables d’extensions (L0 de K) : contrôle sans problème ; chaque table du module a une portée ou est propre au poste', async () => {
+    newEnv();
+    const a = app('Camille').app;
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const db = a.requireSession().db;
+    const columnsOf = (t: string) => {
+      const cols = db.all<{ name: string }>(`PRAGMA table_info(${t})`).map((c) => c.name);
+      return cols.length ? cols : null;
+    };
+    const report = checkTableScopes(a.modules, columnsOf);
+    expect(report.problems.filter((p) => p.module === 'extensions')).toEqual([]);
+    expect(report.unscoped.filter((u) => u.module === 'extensions')).toEqual([]);
+    const station = new Set(extensionsModule.replication?.stationTables ?? []);
+    const scoped = new Set(Object.keys(extensionsModule.tableScopes ?? {}));
+    expect([...station].sort()).toEqual(['extension_calls', 'extension_grants', 'extension_runs', 'extension_schedule_state']);
+    expect(Object.values(extensionsModule.tableScopes ?? {}).every((sc) => sc.kind === 'workspace')).toBe(true);
+    const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND (name = 'extensions' OR name LIKE 'extension\\_%' ESCAPE '\\') ORDER BY name").map((r) => r.name);
+    expect(tables.length).toBeGreaterThanOrEqual(8);
+    for (const t of tables) expect(station.has(t) !== scoped.has(t), `${t} : une portée ou propre au poste, pas les deux ni aucune`).toBe(true);
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {
