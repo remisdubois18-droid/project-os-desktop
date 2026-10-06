@@ -180,7 +180,8 @@
 **Hors mission** :
 - droits, synchronisation et réplication (K) ; l'**affichage** de R-48 dans les écrans de U reste à U (frontière
   ci-dessous) ;
-- serveur et contrat des réunions (responsable du lot L4 de R-48) ;
+- serveur, cœur et contrat des réunions (K, mission 4, CH-49 ; moment A de la construction de R-48,
+  REP-20261006-1400-K-R48) ;
 - textes et écrans des chantiers actifs : L (documents, formats), M (fournisseurs, connecteurs, enregistrements),
   N (extensions), O (point sur ce poste), P (mise en place de l'équipe), G (packs) ;
 - calculs du noyau (coordination, R) ;
@@ -191,8 +192,10 @@
 
 - **U** tient les fichiers d'écran des réunions : `src/renderer/features/meetings/**`, `MeetingView.tsx` compris.
 - **K** tient les droits, la synchronisation et la réplication.
-- Le **serveur, le cœur et le contrat des réunions** vont au responsable du lot L4 de R-48 (à fixer par la coordination
-  au moment A de K).
+- Le **serveur, le cœur et le contrat des réunions** vont à **K** (mission 4, CH-49 ; moment A de la construction de
+  R-48, REP-20261006-1400-K-R48) ; une éventuelle `meetings.listAcross` (réponse U-10 (c)) se demande à K. K propose
+  en L0 la portée des tables du module `ui` et l'accord écrit sur l'ADR-U1 ; la coordination transmet à U la
+  déclaration à ajouter dans `ui/index.ts`.
 - K décrit dans son lot de contrat (L0) :
   - le « document d'invité » ;
   - la méthode « réunions où je suis invité » ;
@@ -207,7 +210,7 @@
   autre responsable par un moment B.
 - **Changements d'écran demandés par R-48** (étude ADR-K11 v4, §G, tableau « Fichiers d'écran que R-48 doit modifier
   hors des écrans de K ») : U en est le **seul responsable** pendant sa mission (CH-48), et les réalise **après** que
-  K, ou le responsable du lot L4, a livré la méthode d'API et la donnée (L4 pour les réunions, L5 pour les extrémités
+  K a livré la méthode d'API et la donnée (L4 pour les réunions, L5 pour les extrémités
   de dépendance, C-7 pour un projet en copie partielle). Fichiers concernés : `SessionPanel.tsx` (participant
   « membre de l'équipe » ou « nom libre », mention « invité (lecture) »), `MeetingView.tsx` (copie d'une réunion en
   lecture seule pour l'invité), `MeetingsTab.tsx` (« Réunions où je suis invité »), `MinutesPanel.tsx` (brouillon
@@ -439,7 +442,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Historique des réponses : aucune
 
 ### U-11 — R12 : retour au catalogue des méthodes sans perte (coordination, `features/studio/StudioPage.tsx`)
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 56f4eaa — 2026-10-05T12:40Z
@@ -449,7 +452,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Options : (a) le Studio suit `reselected` avec sa confirmation ; (b) rien (le clic reste sans effet).
 - Bloqué : R12 (constat 20) pour le Studio.
 - Peut continuer : tout.
-- Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U)
+- Réponse en vigueur : REP-20261005-1415-U (choix réversibles de la coordination, R-42 ; LIV-20261005-1430-U) ; **faite par la coordination** (fusion `57c4523`, revue `docs/chantiers/controle/revues/2026-10-06-U11-coordination.md`, levée ; LIV-20261006-1450-U) : garde du Studio, nouveau clic sur « Méthodes » qui ramène au catalogue après confirmation
 - Historique des réponses : aucune
 
 ### U-12 — Information : refus `extensions.panels` inscrit au Journal à l'ouverture de l'écran « Projets » par un compte limité (N)
@@ -857,6 +860,40 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,6 min). Non vérifié sous Windows.
 - Contrôle des chevauchements après la poussée de `34f12c29` : `node scripts/controle/check-overlaps.mjs --chantier U` à
   08:54Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
+
+### 2026-10-06T15:12Z — LIV-20261006-1450-U reçu : charte appliquée (Q-22), icônes, U-11 et ses mineurs
+
+- Lu à 14:50Z ; assemblage `bedb968` fusionné ; `npm install` (`lucide-react` 1.52.0, pré-câblage de la coordination ;
+  `package.json` et `package-lock.json` non modifiés).
+- **Charte appliquée** (carte blanche, Q-22 ; choix réversible R-42) : barre latérale sombre de l'option A, bleu sobre de
+  l'option B (#2b5797) ; jetons nommés dans `styles.css` (barre latérale sans couleur écrite en dur, espacements) ;
+  contrastes calculés, tous au-dessus des seuils (`CHARTE.md` §2, version 3, statut « appliquée, présentée au
+  propriétaire ») ; police du système ; « Project OS » reste le nom affiché.
+- **Icônes** (Q-22, `lucide-react`) : un seul fichier, `src/renderer/components/icons.tsx` (import par noms) ; une icône
+  par entrée principale du menu, aucune sur les projets ; icônes d'état dans les états vides, le bandeau d'erreur et les
+  notifications (ajouts dans `components/ui.tsx` et `components/toast.tsx`, exports inchangés) ; `aria-hidden`, couleur
+  du texte, un trait, deux tailles (`CHARTE.md` §6). Essais `tests/unit-web/ux-icones.test.ts` (une icône déclarée par
+  rubrique ; attributs) et `tests/e2e/ux-charte-captures.spec.ts` (une icône `aria-hidden` par entrée principale, aucune
+  sur les sous-entrées ; échoue sur le code d'avant).
+- **Captures** avant et après (mêmes écrans que la proposition, plus le menu) : `docs/ergonomie/2026-10-06-charte-appliquee/`.
+- **U-11** : statut « traitée » (fait par la coordination, `57c4523`). **U11-1** : « Changer d'espace » consulte la
+  garde (même confirmation) ; **MC74-UC-1** : la navigation gardée du cadre est une fonction sans React
+  (`guardedNavigator`, `shell/menu/model.ts`) employée telle quelle par `WorkspaceLayout` ; essais
+  `ux-garde-sortie.test.ts` (branche « même écran » depuis un écran de projet, « Changer d'espace », nouveau clic) ;
+  mutations (garde retirée sans condition, « Changer d'espace » non gardé) **détectées**. **U11-3** :
+  `ux-gains-rapides.spec.ts` rend le dialogue explicite (refus : saisie gardée, au nouveau clic et à « Changer
+  d'espace » ; accord : retour au catalogue) ; mutation « Changer d'espace » non gardé **détectée** par l'e2e.
+- **Frontière avec K** : serveur, cœur et contrat des réunions à K (mission 4, CH-49) ; `meetings.listAcross` à
+  demander à K ; déclaration de `ui/index.ts` transmise par la coordination après L0.
+- Registre : `ERGO.socle-visuel` est encore « prévu » (fichier de la coordination) : à passer à « intégré » à
+  l'intégration de ce lot.
+- Limites : rendu des icônes et de la police non vérifié sous Windows ; les 14 couleurs en dur des feuilles des modules
+  (autres chantiers) ne suivent pas encore les jetons.
+- Vérifié : `npm install` puis `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 276 fichiers
+  d'essais, 2926 essais réussis, 36 ignorés ; e2e : 103 réussis, 1 ignoré, en 6,8 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée de `33e34fce` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  15:12Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
   chevauchement trouvé ».
 
 ## Compte rendu
