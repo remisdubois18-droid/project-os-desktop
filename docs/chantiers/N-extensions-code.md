@@ -965,6 +965,9 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-06T18:16Z — `check-overlaps --chantier N` après la poussée de `35ebb3d` (MC88)
+- Lancé à 18:05:30Z, après la poussée de `35ebb3d` (18:05:13Z) ; assemblage lu : `8146830` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 18:16:26Z, sortie 0 (2964 réussis, 36 ignorés ; 104 e2e réussis, 1 ignoré).
+
 ### 2026-10-06T18:05Z — LIV-20261006-1800-N reçu (`8146830` fusionnée ; MC88 levée sous réserves ; 0007 figée ; MC88-N-1 à N-7)
 - Lu à 17:51Z (notification de 17:50Z). Détail : « Suites de la revue MC88 » en fin de fiche.
 
