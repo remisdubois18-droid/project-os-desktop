@@ -76,5 +76,13 @@ export const documentsModule: BackendModule = {
   // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
   resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
+  // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L) : n'active jamais la capture
+  // des méthodes du module (aucune `replication`). Modèles : tout l'espace ; documents et versions : leur projet.
+  tableScopes: {
+    document_templates: { kind: 'workspace' },
+    document_template_versions: { kind: 'workspace' },
+    document_details: { kind: 'project', project: { column: 'project_id' } },
+    document_versions: { kind: 'project', project: { column: 'document_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
+  },
   createHandlers: createDocumentsHandlers,
 };
