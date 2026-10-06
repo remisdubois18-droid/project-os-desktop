@@ -307,7 +307,7 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
     const app = await openApp('a');
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
     // Écrivain d'un module de la coordination resté sans déclaration (réponse M-19).
-    expect(BACKEND_MODULES.find((m) => m.id === 'portfolio')!.replication).toBeUndefined();
+    expect(BACKEND_MODULES.find((m) => m.id === 'portfolio')!.replication, 'portfolio').toBeUndefined();
     app.registerHandlers(
       {
         'links.create': async (p: { projectId: string }) => {
