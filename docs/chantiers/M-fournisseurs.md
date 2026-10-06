@@ -2422,6 +2422,15 @@ compte réel, R-26) :
 - **LIV-20261006-0630-M reçu** (lu à 06:27Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
   `80793a3`. Tri `docs/qualite/recette-windows-2026-10-06-cfcafd63-controles-visuels-suites.md` lu.
 
+### 2026-10-06T07:47Z — moments C MC81 et MC82
+- **LIV-20261006-0735-M reçu** (lu à 07:34Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `233d859`. Revues `revues/2026-10-06-moment-C-MC81.md` et `…-MC82.md` lues, suites comprises.
+
+### 2026-10-06T08:09Z — moment C MC83
+- **LIV-20261006-0800-M reçu** (lu à 07:57Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `d53d6b0`. Revue `revues/2026-10-06-moment-C-MC83.md` lue, suites comprises. `check-overlaps --chantier M` après
+  la poussée de `0b5aa41` (07:47:16Z) : 0 bloquant, 5 à examiner, verdict « vérification incomplète ».
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3596,9 +3605,10 @@ ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds
 - **Écran** : « Accorder l’enregistrement » n'est plus proposé quand un accord est en vigueur ; « Refuser » et
   « Retirer l’accord » restent (composant `ConsentActions`, `RecordingsPage.tsx`).
 - `consentStillHolds` et ses contrôles (morceaux, pause, reprise, arrêt, récupération, purge à l'ouverture, copie d'un
-  import) sont **gardés** en défense : l'API ne produit plus d'accord remplacé sans retrait. Les six essais qui
+  import) sont **gardés** en défense : l'API ne produit plus d'accord remplacé sans retrait. Les essais qui
   remplaçaient l'accord par un second « accordé » (M3-M-1 ×2, M3-M-3, LM4-2, LM3-3) l'écrivent maintenant directement
-  en base (`replacedConsent()`), pour garder ces contrôles éprouvés.
+  en base (`replacedConsent()`), pour garder ces contrôles éprouvés. (*Corrigé au moment C MC81, MC81-M-3* : cinq
+  essais et six remplacements, M3-M-3 en ayant deux ; « six essais » était inexact.)
 - **Essais ajoutés** (`tests/integration/recordings.test.ts`) : nouvel accord refusé pendant une capture, puis
   morceau, pause, reprise, arrêt → enregistrement conservé, une seule décision « accordé » (historique compris) ; même
   chose pendant la copie d'un import (refus pendant la copie, import conservé) ; deux « accordé » simultanés : un seul
@@ -3616,14 +3626,17 @@ ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds
   sans base commune avec l'assemblage).
 - `npm run verify` avant le commit de fiche (06:42:31Z → 06:52:03Z) : **code 1**, 1 e2e en échec,
   `ux-droits-sans-trace.spec.ts` (chantier U) : un refus `proposals.list` inscrit au Journal pour un compte limité,
-  en plus du refus témoin. Le même essai passait au passage précédent (06:31Z), sur le même code. **Cause probable
-  [hypothèse]** : mes panneaux appelaient `proposals.list` sans contrôle du droit (`MeetingProposalsPanel.tsx`, dans la
-  fiche de réunion ouverte par Carole, et `AssistantsTab.tsx`), et le refus n'est inscrit que si la requête part avant
-  la fermeture de la fiche. Les autres lecteurs de `proposals.list` sur ce parcours passent déjà par
-  `callIfAllowed`. **Corrigé** : les deux panneaux passent par `callIfAllowed` (rien n'est demandé sans droit).
-  Essai relancé seul 3 fois : 3 réussis ; mutation (appel non gardé rétabli) : 3 réussis aussi, donc l'essai ne
-  détecte pas cette course de façon sûre (limite déclarée ; un essai dédié sur ces panneaux reste à écrire si la
-  coordination le demande).
+  en plus du refus témoin. Le même essai passait au passage précédent (06:31Z), sur le même code. ~~Cause probable
+  [hypothèse] : mes panneaux appelaient `proposals.list` sans contrôle du droit (`MeetingProposalsPanel.tsx`, dans la
+  fiche de réunion ouverte par Carole, et `AssistantsTab.tsx`) […]. Corrigé.~~ (*Corrigé au moment C MC82,
+  MC82-M-1* : cette cause n'est pas étayée : aucun des deux panneaux n'est affiché pendant l'essai ; la « fiche de
+  réunion » de l'essai est l'éditeur d'élément de l'onglet « Registre des réunions », pas l'écran de réunion, et
+  l'onglet « Assistants » n'existe pas sans assistant activé. **Garde ajoutée** dans les deux panneaux (rien n'est
+  demandé sans droit) ; **cause de l'échec intermittent non établie, piste confiée à U**.)
+  Essai relancé seul 3 fois : 3 réussis ; mutation (appel non gardé rétabli) : 3 réussis aussi. (*Précisé au moment
+  C MC83, MC83-M-4* : ~~donc l'essai ne détecte pas cette course~~ : ces panneaux ne sont pas affichés pendant cet
+  essai, qui ne peut donc pas garder leurs lectures ; la garde est tenue par
+  `tests/unit-web/recordings-lectures-gardees.test.ts`.)
 - **Vérifié après cette correction** : `npm run verify` (**06:53:53Z** → 07:03:31Z) → **code 0** ; 2 855 réussis,
   36 ignorés ; e2e **102 réussis**, 1 ignoré. Typecheck et lint conformes. `check-overlaps` : après la poussée.
 - `check-overlaps --chantier M` **après la poussée** de `50e1287` (07:03:41Z) : **0 bloquant**, 5 à examiner (UC
@@ -3631,3 +3644,65 @@ ou d'un import en cours n'était alors plus « en vigueur » (`consentStillHolds
   commune avec l'assemblage). Le contrôle qui suivra la poussée de cette ligne sera consigné à la prochaine livraison.
   Avant la poussée de ce commit de fiche : `npm run verify` (07:03:53Z → 07:13:39Z) → code 0 ; 2 855 réussis,
   36 ignorés ; e2e 102 réussis, 1 ignoré.
+
+## Moments C MC81 et MC82 (LIV-20261006-0735-M, 2026-10-06) — compte rendu
+
+MC81 (`1456833`) : levée ; MC82 (`50e1287`) : levée sous réserves.
+
+- **MC82-M-1** (réserve) : fiche corrigée sur place (cause non étayée ; « garde ajoutée ; cause de l'échec
+  intermittent non établie, piste confiée à U »). Le changement de code est gardé.
+- **MC82-M-2** (réserve) : toutes les lectures de mes écrans de réunion et de l'onglet « Assistants » passent par
+  `callIfAllowed`, rassemblées dans deux fichiers de lecture : `features/recordings/reads.ts` (`recordings.meeting`) et
+  `features/providers/reads.ts` (`providers.list`, `proposals.list`, `providers.runs`, `items.list`). Sans droit, rien
+  n'est demandé ; l'écran le dit : panneau « Enregistrement » de la réunion (« Votre compte ne peut pas lire
+  l’enregistrement ni l’accord d’enregistrement de cette réunion », plus de bandeau d'erreur), onglet « Assistants »
+  (connexions, propositions, envois). `meetings.get` n'est appelé que sur un geste (choix d'une réunion source, dont la
+  liste vient d'`items.list`, gardé).
+- **MC82-M-3** : sans droit, l'onglet dit « Votre compte ne peut pas lire les propositions de ce projet. » (sans
+  compteur), au lieu de « Aucune proposition en attente ».
+- **MC82-M-4** : essai `unit-web` déterministe `tests/unit-web/recordings-lectures-gardees.test.ts` (3) : client
+  simulé ; sans droit, aucune des cinq méthodes n'est appelée et chaque lecture rend `null` ; avec le droit, chacune
+  est appelée ; droit sur les seules réunions : `recordings.meeting` non demandé. Mutation (lecture des envois non
+  gardée) : détectée (1 échec). Limite : l'essai garde les fonctions de lecture ; leur emploi par les panneaux se lit
+  dans le code (une ligne chacun).
+- **MC81-M-1** (choix d'écran) : la case est **gardée et reformulée** quand un accord est en vigueur : « Les
+  participants sont informés de ce retrait ou de ce refus » (elle ne sert alors qu'à la trace du retrait ou du refus).
+- **MC81-M-2** : `recordings.spec.ts` : après « Enregistrement accordé le », « Accorder l’enregistrement » a
+  0 occurrence, « Retirer l’accord » est visible, la case porte son nouveau libellé ; l'étape du retrait coche la case
+  sous ce libellé.
+- **MC81-M-3** : « six essais » → cinq essais et six remplacements (corrigé sur place). La ligne `check-overlaps`
+  annoncée « après la poussée » a été ajoutée par le commit de fiche suivant (`268ad28`).
+- Informations MC81-M-4, M-5, MC82-M-5, M-6 : aucune action. Délais de nuit (MC43-M-3, MC44-M-2) : non modifiés.
+- Essais e2e liés relancés seuls (`recordings`, `recordings-micro`, `providers`, `providers-meeting-source`,
+  `ux-droits-sans-trace`) : 6 réussis. Typecheck et lint conformes.
+- **Vérifié** : `npm run verify` (**07:37:08Z** → 07:47:04Z, après le dernier changement de code, dossier temporaire
+  court redirigé, retiré ensuite) → **code 0** ; **2 858 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré.
+  `check-overlaps` : après la poussée ; résultat consigné à la prochaine livraison (sinon chaque ligne consignée
+  demanderait une poussée de plus).
+
+## Moment C MC83 (LIV-20261006-0800-M, 2026-10-06) — compte rendu
+
+`0b5aa41` non intégré (MC83-M-1) ; corrigé ici, avec les mineurs.
+
+- **MC83-M-1** : `recordings.meeting` n'est plus gardé comme les autres lectures. Droit `no` : rien n'est demandé,
+  texte « Votre compte ne peut pas lire… ». Droit `yes` ou `partial` (permission portée par la réunion seule ou par son
+  type, servie par le noyau) : la lecture est faite ; un refus du noyau (`FORBIDDEN`) donne le même texte, sans
+  bandeau d'erreur (`features/recordings/reads.ts`). **Limite** : avec `partial`, un compte qui lit la réunion sans lire
+  ses enregistrements peut encore inscrire un refus au Journal. Les autres gardes (`providers.runs`, `providers.list`,
+  `proposals.list`, `items.list`) sont inchangées.
+- **MC83-M-2** : l'essai `unit-web` (8) rend maintenant les panneaux (`MeetingRecordingPanel`, `MeetingProposalsPanel`,
+  `AssistantsTab`) avec un client simulé en mode équipe et vérifie leurs appels et l'identifiant de projet passé :
+  droit `no` → aucun appel `recordings.meeting` ; `partial` → lecture faite pour la réunion ; propositions et envois
+  lus pour le projet du contexte. Mutations détectées : panneau qui contourne la garde (1 échec), mauvais identifiant
+  de projet (1), `partial` traité comme refus (2), envois lus pour un autre projet (2). Limite : le droit `partial` est
+  simulé ; le service réel du noyau pour un droit porté par la réunion a été sondé par la relecture MC83, non par un
+  essai versé ici.
+- **MC83-M-3** : la case « participants informés » est remise à faux après chaque décision ; `recordings.spec.ts`
+  vérifie qu'elle est décochée après l'accord.
+- **MC83-M-4** : phrase « ne détecte pas cette course » précisée sur place.
+- Informations MC83-M-5, M-6 : aucune action. Délais de nuit (`recordings-shares`) : non modifiés.
+- e2e liés relancés seuls (`recordings`, `recordings-micro`, `providers-meeting-source`) : 4 réussis. Typecheck et lint
+  conformes.
+- **Vérifié** : `npm run verify` (**07:59:41Z** → 08:09:23Z, après le dernier changement de code, dossier temporaire
+  court redirigé, retiré ensuite) → **code 0** ; **2 863 tests réussis**, 36 ignorés ; e2e **102 réussis**, 1 ignoré.
+  `check-overlaps` après la poussée : consigné à la prochaine livraison.

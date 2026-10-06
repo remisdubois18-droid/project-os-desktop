@@ -11,6 +11,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
+import { meetingRecordingRead } from './reads';
 import { RecordingCard } from './RecordingsPage';
 
 const CHUNK_MAX = 1024 * 1024;
@@ -36,7 +37,7 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${S
 
 export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
-  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
+  const state = useQuery(() => meetingRecordingRead(meetingId, ctx.project.project.id), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
   const [running, setRunning] = useState<{ paused: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number } | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -170,6 +171,12 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       else await call('recordings.abortCapture', { captureId: l.captureId });
     });
 
+  if (state.data === null)
+    return (
+      <section className="card" aria-label="Enregistrement de la réunion" data-unreadable="recordings">
+        <p className="muted small">Votre compte ne peut pas lire l’enregistrement ni l’accord d’enregistrement de cette réunion.</p>
+      </section>
+    );
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
   const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);
