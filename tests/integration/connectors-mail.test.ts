@@ -378,6 +378,36 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     }
   });
 
+  for (const mode of ['floodExamine', 'floodSearch'] as const) {
+    it(`MC88-M-2 : réponses non étiquetées en masse pendant ${mode === 'floodExamine' ? 'EXAMINE' : 'UID SEARCH'} : arrêt pendant l’étape, liaison fermée`, async () => {
+      mail.floodWritten = 0;
+      mail.mode = { [mode]: true };
+      const t0 = Date.now();
+      try {
+        await expect(imapList({ host: '127.0.0.1', port: mail.imapPort, security: 'none', username: mail.user }, mail.password, 'INBOX', 5)).rejects.toMatchObject({ message: expect.stringMatching(/trop volumineuse/) });
+        await new Promise((r) => setTimeout(r, 200));
+        // 40 Mio proposés : l'écriture s'arrête peu après 8 Mio, quand le client ferme la liaison.
+        expect(mail.floodWritten).toBeLessThan(16 * 1024 * 1024);
+      } finally {
+        mail.mode = {};
+      }
+      expect(Date.now() - t0).toBeLessThan(10_000);
+    });
+  }
+
+  it('MC88-M-7 : serveur qui répond puis ferme la liaison : « liaison fermée par le serveur », jamais « injoignable »', async () => {
+    const rude = createServer((sock) => sock.end('* OK bonjour\r\n'));
+    await new Promise<void>((r) => rude.listen(0, '127.0.0.1', r));
+    const port = (rude.address() as AddressInfo).port;
+    try {
+      const e = await imapProbe({ host: '127.0.0.1', port, security: 'none', username: mail.user }, mail.password, 'INBOX').catch((x: Error) => x);
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/liaison fermée par le serveur/) });
+      expect((e as Error).message).not.toMatch(/injoignable/);
+    } finally {
+      rude.close();
+    }
+  });
+
   it('MC86-M-7 : contrôles du serveur rejoués à l’appel : liaison en clair vers un autre poste refusée, aucune connexion', async () => {
     await expect(imapProbe({ host: 'imap.exemple.test', port: 143, security: 'none', username: mail.user }, mail.password, 'INBOX')).rejects.toMatchObject({
       code: 'VALIDATION',
