@@ -54,8 +54,9 @@ chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis
 réexportation) : `backup/audit.ts` → `sync/station.ts` (`retiredStationEventRanges`, `RetiredStationEventRange` ;
 `docs/CONTRACTS.md` §9.1 point 8, moment C MC36), liste tenue dans `scripts/check-boundaries.mjs` et vérifiée par
 `tests/unit/check-boundaries.test.ts`. Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06), permises
-seulement là où leur usage est prévu (revue de licence dans `docs/DEPENDENCIES.md`) ; élargir une portée passe par une
-demande au coordinateur.
+seulement là où leur usage est prévu (revue de licence dans `docs/DEPENDENCIES.md`), règle unique dans
+`scripts/dependency-scopes.mjs`, vérifiée sur les sources et, après regroupement, par `scripts/build.mjs` ; élargir une
+portée passe par une demande au coordinateur.
 **Vérification automatique** : `npm run lint:boundaries` (échoue au moindre écart, y compris l'usage de `process`,
 `window`, `document` ou `Buffer` dans le noyau pur).
 

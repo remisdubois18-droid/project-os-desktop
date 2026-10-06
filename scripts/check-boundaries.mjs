@@ -2,6 +2,7 @@
 // couches et isolement des modules développés en parallèle. Échoue au moindre écart.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { SCOPED_EXTERNAL } from './dependency-scopes.mjs';
 
 const ROOT = resolve('src');
 const LAYERS = ['core', 'backend', 'main', 'preload', 'renderer'];
@@ -19,16 +20,8 @@ const EXTERNAL = {
   preload: [/^electron$/],
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };
-// Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06 ; revue de licence dans docs/DEPENDENCIES.md),
-// permises seulement là où leur usage est prévu. Élargir une portée passe par une demande au coordinateur.
-// - lucide-react : un seul fichier déclare les icônes employées (Q-22, règle 5 : jeu cohérent, relu d'un coup).
-// - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
-// - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
-const SCOPED_EXTERNAL = [
-  { re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx' },
-  { re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
-  { re: /^(imapflow|nodemailer)$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
-];
+// Bibliothèques reprises sur décision Q-23, permises seulement là où leur usage est prévu : `scripts/dependency-scopes.mjs`
+// (lu aussi par le contrôle après regroupement de `scripts/build.mjs`).
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
 // Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat : fichier → fichier, par
 // `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). `docs/CONTRACTS.md`
@@ -58,13 +51,16 @@ function exceptionAllows(statement, fromFile, toFile) {
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
-    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p] : [];
+    return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(f) ? [p] : [];
   });
 }
 
 const layerOf = (file) => relative(ROOT, file).split(sep)[0];
 const segments = (file) => relative(ROOT, file).split(sep);
-const IMPORT_RE = /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)/gm;
+// Formes reconnues dans les sources : import et export statiques (aussi après une instruction sur la même ligne),
+// import dynamique et `require` avec espaces. Les gabarits (`) ne sont pas lus ici (le texte des messages en contient) :
+// le contrôle après regroupement de `scripts/build.mjs` voit toute forme d'import réellement regroupée (revue Q23-3).
+const IMPORT_RE = /(?:^|[;{}])\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|(?:^|[;{}])\s*import\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gm;
 
 const errors = [];
 for (const file of walk(ROOT)) {
@@ -77,6 +73,7 @@ for (const file of walk(ROOT)) {
   }
   for (const m of code.matchAll(IMPORT_RE)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];
+    const statement = m[0].replace(/^[;{}]/, '');
     const where = relative('.', file);
     if (spec.startsWith('.')) {
       if (guideTextAllowed(layer, segments(file).join('/'), spec, file)) continue;
@@ -105,11 +102,17 @@ for (const file of walk(ROOT)) {
       if (layer === 'backend' && from[1] === 'modules' && to[1] === 'modules' && from[2] !== 'registry.ts') {
         const a = from[2];
         const b = to[2];
-        const excepted = exceptionAllows(m[0], from.join('/'), `${to.join('/')}${to.at(-1).endsWith('.ts') ? '' : '.ts'}`);
+        const excepted = exceptionAllows(statement, from.join('/'), `${to.join('/')}${to.at(-1).endsWith('.ts') ? '' : '.ts'}`);
         if (a !== b && !excepted && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
       }
     } else if (!EXTERNAL[layer].some((re) => re.test(spec))) {
       const scoped = SCOPED_EXTERNAL.find((e) => e.re.test(spec));
+      const named = NAMED_IMPORT.exec(statement);
+      const names = named ? named[1].split(',').map((n) => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]).filter(Boolean) : [];
+      if (scoped?.names && scoped.allows(segments(file).join('/')) && !scoped.names(names)) {
+        errors.push(`${where} : « ${spec} » s'importe par noms d'icônes seulement (jamais \`icons\`, \`*\`, import par défaut ni dynamique ; décision Q-22)`);
+        continue;
+      }
       if (scoped && scoped.allows(segments(file).join('/'))) continue;
       if (scoped) errors.push(`${where} : « ${spec} » n'est permis que dans ${scoped.where} (décision Q-23, docs/DEPENDENCIES.md)`);
       else errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);

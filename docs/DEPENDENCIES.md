@@ -21,17 +21,26 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
 coordination dans le pré-câblage :
-- versions et licences lues sur le registre npm et dans les paquets installés ; dépendances de production listées par
-  `npm run licenses`, qui contrôle désormais toute la fermeture des dépendances de chaque composant distribué (sauf
-  celles d'`electron`, qui servent à télécharger son binaire) ; `MIT-0` ajouté à la liste des licences permissives ;
-  une expression `A AND B` n'est plus acceptée que si toutes ses parties sont permissives ;
+- versions et licences lues sur le registre npm et dans les paquets installés ; `npm run licenses` contrôle toute la
+  fermeture des dépendances de chaque composant distribué : ordinaires, facultatives et pairs installées, chaque copie
+  installée (sauf celles d'`electron`, qui servent à télécharger son binaire) ; `MIT-0` ajouté à la liste des licences
+  permissives ; expression SPDX lue avec ses parenthèses (`AND` avant `OR`, `WITH` examiné à la main) ; règles
+  communes dans `scripts/licences-lib.mjs` (revue Q23-1, Q23-2) ;
+- **contrôle après regroupement** (`scripts/build.mjs`, revue Q23-3) : tout paquet de `node_modules` réellement
+  regroupé (esbuild et Vite) doit appartenir à cette fermeture, sous licence permissive, et une bibliothèque à portée
+  n'être importée que depuis ses fichiers permis (`scripts/dependency-scopes.mjs`), quelle que soit la forme d'import ;
+  la construction échoue sinon ;
+- **avis de licence** (revue Q23-4) : `dist/THIRD_PARTY_NOTICES.txt`, écrit à chaque construction avec le texte de
+  licence de chaque paquet regroupé (branche MIT pour une double licence), empaqueté avec `dist/` ; Electron et
+  Chromium gardent leurs fichiers à côté de l'exécutable ;
 - `npm audit` : aucune alerte nouvelle (les 10 alertes existantes concernent les outils de construction) ;
 - publications récentes : lucide-react 2026-10-04, imapflow 2026-10-06, nodemailer 2026-10-05, node-diff3 2026-06-03 ;
 - assemblage : imapflow, nodemailer et node-diff3 regroupés par esbuild dans un essai (format CommonJS, Node 22),
   chargés et appelés sans erreur ; environ 2,2 Mo de plus pour le processus principal quand la messagerie les importe ;
   lucide-react : seules les icônes importées entrent dans le paquet de l'interface ;
-- types : fournis par lucide-react, imapflow et node-diff3 ; `@types/nodemailer` 8.0.2 (MIT, outil de développement,
-  non distribué) ajouté pour nodemailer, qui n'en publie pas ; un essai de compilation des quatre imports passe.
+- types : publiés par les quatre paquets (nodemailer 10 publie les siens ; `@types/nodemailer`, ajouté puis retiré à la
+  revue Q23-5, visait l'API 8.x) ; un essai de compilation des quatre imports passe ; imapflow s'emploie avec
+  `logger: false` ou un journal du projet, jamais un transport pino (cassé une fois regroupé, revue Q23-7).
 Réputation [H, non mesurée ici : l'API des téléchargements npm est inaccessible depuis la session] : lucide-react et
 nodemailer sont parmi les bibliothèques les plus employées de leur domaine ; imapflow est publié par l'auteur de
 nodemailer ; node-diff3 est petit (aucune dépendance) et entretenu. Les versions sont fixées exactement : toute montée
@@ -41,7 +50,6 @@ de version repasse par cette revue.
 
 | Outil | Licence | Rôle |
 |---|---|---|
-| @types/nodemailer 8.0.2 | MIT | Types de nodemailer pour le contrôle des types (non distribués) |
 | TypeScript 7 | Apache-2.0 | Contrôle des types |
 | Vite 8, @vitejs/plugin-react | MIT | Construction de l'interface |
 | esbuild | MIT | Construction du processus principal et du preload |
