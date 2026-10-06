@@ -19,6 +19,16 @@ const EXTERNAL = {
   preload: [/^electron$/],
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };
+// Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06 ; revue de licence dans docs/DEPENDENCIES.md),
+// permises seulement là où leur usage est prévu. Élargir une portée passe par une demande au coordinateur.
+// - lucide-react : un seul fichier déclare les icônes employées (Q-22, règle 5 : jeu cohérent, relu d'un coup).
+// - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
+// - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
+const SCOPED_EXTERNAL = [
+  { re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx' },
+  { re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
+  { re: /^(imapflow|nodemailer)$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
+];
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
 // Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat : fichier → fichier, par
 // `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). `docs/CONTRACTS.md`
@@ -99,7 +109,10 @@ for (const file of walk(ROOT)) {
         if (a !== b && !excepted && !['core', 'types.ts', 'types'].includes(b)) errors.push(`${where} : le module backend « ${a} » ne peut pas importer « ${b} »`);
       }
     } else if (!EXTERNAL[layer].some((re) => re.test(spec))) {
-      errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);
+      const scoped = SCOPED_EXTERNAL.find((e) => e.re.test(spec));
+      if (scoped && scoped.allows(segments(file).join('/'))) continue;
+      if (scoped) errors.push(`${where} : « ${spec} » n'est permis que dans ${scoped.where} (décision Q-23, docs/DEPENDENCIES.md)`);
+      else errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);
     }
   }
 }

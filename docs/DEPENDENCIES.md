@@ -13,11 +13,35 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.5 | MIT | Validation des contrats | 2026-09-26 |
 | SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |
+| lucide-react | 1.52.0 | ISC (icônes dérivées de Feather : MIT, dans le même fichier de licence) | Icônes du menu et des pages (Q-22) ; seul `renderer/components/icons.tsx` l'importe | 2026-10-06 |
+| node-diff3 | 3.2.1 | MIT | Fusion à trois points du brouillon partagé (R-48, lot L4) ; noyau ou backend | 2026-10-06 |
+| imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
+| nodemailer | 10.0.15 | MIT-0 | Client SMTP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
+
+**Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
+qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
+coordination dans le pré-câblage :
+- versions et licences lues sur le registre npm et dans les paquets installés ; dépendances de production listées par
+  `npm run licenses`, qui contrôle désormais toute la fermeture des dépendances de chaque composant distribué (sauf
+  celles d'`electron`, qui servent à télécharger son binaire) ; `MIT-0` ajouté à la liste des licences permissives ;
+  une expression `A AND B` n'est plus acceptée que si toutes ses parties sont permissives ;
+- `npm audit` : aucune alerte nouvelle (les 10 alertes existantes concernent les outils de construction) ;
+- publications récentes : lucide-react 2026-10-04, imapflow 2026-10-06, nodemailer 2026-10-05, node-diff3 2026-06-03 ;
+- assemblage : imapflow, nodemailer et node-diff3 regroupés par esbuild dans un essai (format CommonJS, Node 22),
+  chargés et appelés sans erreur ; environ 2,2 Mo de plus pour le processus principal quand la messagerie les importe ;
+  lucide-react : seules les icônes importées entrent dans le paquet de l'interface ;
+- types : fournis par lucide-react, imapflow et node-diff3 ; `@types/nodemailer` 8.0.2 (MIT, outil de développement,
+  non distribué) ajouté pour nodemailer, qui n'en publie pas ; un essai de compilation des quatre imports passe.
+Réputation [H, non mesurée ici : l'API des téléchargements npm est inaccessible depuis la session] : lucide-react et
+nodemailer sont parmi les bibliothèques les plus employées de leur domaine ; imapflow est publié par l'auteur de
+nodemailer ; node-diff3 est petit (aucune dépendance) et entretenu. Les versions sont fixées exactement : toute montée
+de version repasse par cette revue.
 
 ## Outils de développement (non distribués)
 
 | Outil | Licence | Rôle |
 |---|---|---|
+| @types/nodemailer 8.0.2 | MIT | Types de nodemailer pour le contrôle des types (non distribués) |
 | TypeScript 7 | Apache-2.0 | Contrôle des types |
 | Vite 8, @vitejs/plugin-react | MIT | Construction de l'interface |
 | esbuild | MIT | Construction du processus principal et du preload |

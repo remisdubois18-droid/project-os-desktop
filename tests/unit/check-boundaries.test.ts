@@ -100,3 +100,27 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
     expect(r.out).toMatch(/ne peut pas importer/);
   });
 });
+
+describe('frontières : bibliothèques reprises sur décision Q-23, permises seulement là où leur usage est prévu', () => {
+  it.each([
+    ['lucide-react dans le fichier des icônes', 'src/renderer/components/icons.tsx', "import { Calendar } from 'lucide-react';\nexport const I = Calendar;\n"],
+    ['node-diff3 dans le noyau', 'src/core/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
+    ['node-diff3 dans le backend', 'src/backend/modules/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
+    ['imapflow et nodemailer dans les connecteurs', 'src/backend/modules/connectors/mail-wire.ts', "import { ImapFlow } from 'imapflow';\nimport nodemailer from 'nodemailer';\nexport const x = [ImapFlow, nodemailer];\n"],
+  ])('%s : accepté', (_label, path, text) => {
+    expect(check({ [path]: text }).status).toBe(0);
+  });
+
+  it.each([
+    ['lucide-react dans un autre fichier de l’interface', 'src/renderer/features/meetings/Page.tsx', "import { Calendar } from 'lucide-react';\n", /« lucide-react » n'est permis que dans renderer\/components\/icons\.tsx/],
+    ['un sous-chemin de lucide-react', 'src/renderer/components/icons.tsx', "import Calendar from 'lucide-react/dist/esm/icons/calendar';\n", /dépendance « lucide-react\/dist\/esm\/icons\/calendar » non autorisée/],
+    ['node-diff3 dans le processus principal', 'src/main/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
+    ['node-diff3 dans l’interface', 'src/renderer/components/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
+    ['imapflow hors des connecteurs', 'src/backend/modules/meetings/mail.ts', "import { ImapFlow } from 'imapflow';\n", /« imapflow » n'est permis que dans backend\/modules\/connectors\//],
+    ['nodemailer dans le noyau', 'src/core/mail.ts', "import nodemailer from 'nodemailer';\n", /« nodemailer » n'est permis que dans backend\/modules\/connectors\//],
+  ])('%s : refusé', (_label, path, text, message) => {
+    const r = check({ [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(message);
+  });
+});
