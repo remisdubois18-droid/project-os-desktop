@@ -66,6 +66,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
   { key: 'sync', label: 'Point de synchronisation de l’équipe' },
+  { key: 'interface', label: 'Disposition de l’interface' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
 ];
 
@@ -91,6 +92,8 @@ const OPENING = 'Ouvrir, créer ou fermer un espace : le contrôle s’applique 
 /** Limite de l'extraction (décision M2R3-K-1) : appels imbriqués vers l'assistant, permission du projet. */
 const EXTRACTION_NOTE = 'demande aussi « Préparer une demande à un assistant » (préparation) ou « Envoyer une demande à un assistant » (extraction) sur le projet : une permission limitée à la réunion ne suffit pas';
 const ACCOUNT = 'Nécessaire pour choisir son compte et connaître ses propres droits.';
+/** Préférences d'interface (ADR-U1, R-51 ; MC71-UC-15, MC73-UA-5) : toujours celles du compte courant ou du poste. */
+const OWN_LAYOUT = 'Concerne la disposition de l’interface du compte courant ou de ce poste (menu, accueil, tableaux de bord), jamais celle d’un autre compte ni les données des projets.';
 
 /**
  * Précisions par méthode. Une méthode absente relève de la règle par défaut. Les portées plus fines demandées par un
@@ -538,6 +541,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'hosting.backupPoint': a('Sauvegarder le dossier du point', 'sync'),
   'hosting.restorePoint': { ...a('Restaurer le dossier du point', 'sync'), sources: ['path'] },
   'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
+
+  /* ---------------------------------------------------------------- Disposition de l'interface (module `ui`, chantier U ; K, R-48 L0) */
+  'ui.getPreferences': always('Lire sa disposition de l’interface', 'interface', OWN_LAYOUT),
+  'ui.setPreferences': always('Enregistrer sa disposition de l’interface', 'interface', OWN_LAYOUT, 'write'),
+  'ui.resetPreferences': always('Revenir à la disposition par défaut', 'interface', OWN_LAYOUT, 'write'),
+  'ui.listTemplates': always('Lister les modèles de disposition', 'interface', OWN_LAYOUT),
+  'ui.adoptTemplate': always('Adopter un modèle de disposition', 'interface', OWN_LAYOUT, 'write'),
+  'ui.setStationPreferences': always('Enregistrer sa disposition sur ce poste seulement', 'interface', OWN_LAYOUT, 'write'),
+  'ui.publishTeamTemplate': a('Proposer ou modifier un modèle de disposition à l’équipe', 'interface'),
+  'ui.retireTeamTemplate': a('Retirer un modèle de disposition de l’équipe', 'interface'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

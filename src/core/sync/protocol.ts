@@ -27,6 +27,7 @@
  *   et `sharedContent` (§9.1 point 3).
  */
 import { z } from 'zod';
+import { guestMeetingDocumentSchema } from '../contracts/api/meetings';
 
 const id = z.string().min(1).max(64);
 
@@ -243,3 +244,89 @@ export const registerRequestSchema = z.strictObject({ expectedAccountId: id.opti
 
 export const tokenRequestSchema = z.strictObject({ accountId: id });
 export const tokenResponseSchema = z.strictObject({ accountId: id, accountName: z.string(), token: z.string().min(24).max(200) });
+
+/* ------------------------------------------------------------------ Protocole 2 (R-48, ADR-K11 v4 §A, §B ; lot L0) */
+
+/*
+ * Formes **figées** au lot L0, **non branchées** : le point et le poste parlent encore le protocole 1 (`SYNC_PROTOCOL`)
+ * jusqu'aux lots L1 (point) et L2 (poste) ; L2 refuse alors les espaces d'équipe du protocole 1 (C-5). Le protocole 2 se
+ * distingue par son nom à `GET /v1/health` : un poste du protocole 1 refuse un point du protocole 2 au lieu de lire des
+ * formes qu'il ne connaît pas (leçon MC36-KS-1 : jamais un champ nouveau dans un corps strict lu par une version
+ * ancienne).
+ */
+export const SYNC_PROTOCOL_V2 = 'project-os-sync/2';
+
+/**
+ * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
+ * la table (`TableScope`). La portée d'une opération est la liste de ces portées, **jamais élargie par ses
+ * événements** ; une liste vide = « origine seule » (A.5) : gardée au point, remise à aucun autre poste.
+ */
+export const rowScopeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('workspace') }),
+  z.strictObject({ kind: z.literal('project'), projectId: id }),
+  z.strictObject({ kind: z.literal('account'), accountId: id }),
+]);
+export type RowScope = z.infer<typeof rowScopeSchema>;
+
+/** Opération tirée au protocole 2 : celle du protocole 1, plus sa portée (MC65-K-9 : le poste ne la déduit jamais du nom de la méthode). */
+export const pulledOperationV2Schema = syncOperationSchema.extend({
+  seq: z.number().int(),
+  refs: refsSchema,
+  scopes: z.array(rowScopeSchema).max(1000),
+});
+
+/** Portée servie à un nœud : espace, projets entiers, compte ; les copies (réunion, partie) n'en font pas partie (B). */
+export const servedScopeSchema = z.strictObject({ accountId: id, projects: z.array(id).max(10_000) });
+export type ServedScope = z.infer<typeof servedScopeSchema>;
+
+/**
+ * Signal de changement de portée (A.6, B.1) : la portée calculée pour le compte diffère de celle servie au nœud. Le point
+ * ne remet plus que les opérations dont la portée tient dans l'**intersection** des deux, jusqu'au réalignement par un
+ * état initial réduit (`GET /v1/snapshot?reduced=1`, au numéro qui suit les opérations acceptées).
+ */
+export const scopeChangedSchema = z.strictObject({ served: servedScopeSchema, current: servedScopeSchema });
+
+/** Objet d'une copie partielle (Q-10 (ii), Q-11) : ce que `items.get` accorde au compte, en lecture seule. */
+export const partialItemDocumentSchema = z.strictObject({
+  id,
+  projectId: id,
+  ref: z.string().max(64),
+  typeKey: z.string().max(120),
+  title: z.string().max(500),
+  fields: z.record(z.string(), z.unknown()),
+  rev: z.number().int().min(1),
+  updatedAt: z.string().max(40),
+});
+
+/** En-tête d'un projet en copie partielle : nom et part de méthode nécessaire à l'affichage des objets copiés (§C). */
+export const partialProjectDocumentSchema = z.strictObject({
+  projectId: id,
+  name: z.string().max(500),
+  methodPart: z.unknown(),
+});
+
+/**
+ * Document de copie remis par le point (A.1) : remplace **entièrement** la copie précédente de même genre et même
+ * identifiant ; `withdraw` la retire (invitation retirée, objet sorti d'une règle, accès perdu). Copies gardées en
+ * lecture seule dans des tables de K propres au poste, jamais dans `items`, `projects` ni `meeting_*`. L'extrémité de
+ * remplacement d'un lien (Q-13) vient au lot L5.
+ */
+export const copyDocumentSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('meeting'), id, seq: z.number().int(), document: guestMeetingDocumentSchema }),
+  z.strictObject({ kind: z.literal('item'), id, seq: z.number().int(), document: partialItemDocumentSchema }),
+  z.strictObject({ kind: z.literal('project'), id, seq: z.number().int(), document: partialProjectDocumentSchema }),
+  z.strictObject({ kind: z.literal('withdraw'), copyKind: z.enum(['meeting', 'item', 'project']), id, seq: z.number().int() }),
+]);
+export type CopyDocument = z.infer<typeof copyDocumentSchema>;
+
+/**
+ * `GET /v1/ops?after=N` au protocole 2 : opérations dans la portée du nœud, documents de copie, et signal de changement
+ * de portée. Un numéro sauté (opération hors portée) est admis au tirage.
+ */
+export const pullResponseV2Schema = z.strictObject({
+  ops: z.array(pulledOperationV2Schema).max(1000),
+  copies: z.array(copyDocumentSchema).max(1000),
+  last: z.number().int(),
+  scopeChanged: scopeChangedSchema.optional(),
+});
+export type PullResponseV2 = z.infer<typeof pullResponseV2Schema>;

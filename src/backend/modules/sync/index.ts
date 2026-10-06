@@ -553,4 +553,6 @@ export const syncModule: BackendModule = {
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],
   },
+  /** Portée (R-48, lot L0) : relevé cumulatif de tout l'espace, gardé partout (lu par le contrôle d'intégrité). */
+  tableScopes: { sync_station_event_ranges: { kind: 'workspace' } },
 };

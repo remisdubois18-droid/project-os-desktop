@@ -88,8 +88,12 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // l'intégration de R (`shell.chooseSaveTarget`, R-6, même motif que `shell.chooseSaveFile`). 36 (P-8, coordination) :
     // `shell.copySecret` et `shell.clearCopiedSecret` (presse-papiers du poste, nature écriture). 37 (MC36-M-2) :
     // `sync.operationState` (état d'une opération locale lu par un module, comme `sync.node`). 38 (MC44-K-3) :
-    // `sync.operationStates` (même lecture pour une liste, méthode distincte).
-    expect(always.length).toBeLessThanOrEqual(38);
+    // `sync.operationStates` (même lecture pour une liste, méthode distincte). 44 (R-48 L0 ; MC71-UC-15, MC73-UA-5) : les
+    // six méthodes `ui.*` de la disposition du compte courant ou du poste, motif commun vérifié ci-dessous.
+    expect(always.length).toBeLessThanOrEqual(44);
+    const layout = always.filter((r) => r.method.startsWith('ui.'));
+    expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
+    for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);
     for (const m of ['shell.copySecret', 'shell.clearCopiedSecret']) {
       const r = RULES.get(m)!;
       expect(r, m).toBeDefined();

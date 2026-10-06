@@ -36,6 +36,16 @@ export type AccessScope =
 export type AssignmentScope = { kind: 'workspace' } | { kind: 'project'; projectId: string };
 
 /**
+ * Ce qu'un poste reçoit d'un projet pour le compte qui synchronise (R-48, ADR-K11 v4 §A.1, §C, §E ; lot L0, calculé au
+ * lot L3) : `entire` (lecture de tout le projet, sans règle, de portée espace ou projet : projet entier, rejeu) ;
+ * `partial` (lecture par type, par objet ou sous règle : copies des seuls objets lisibles, **lecture seule**, Q-10 (ii),
+ * Q-11 ; ses permissions d'écriture ne servent pas d'un poste à l'autre) ; `guest` (aucune lecture, invité à au moins une
+ * réunion du projet : copies de ces réunions) ; `none`. Affiché comme conséquence à l'écran des droits.
+ */
+export const PROJECT_REACHES = ['entire', 'partial', 'guest', 'none'] as const;
+export type ProjectReach = (typeof PROJECT_REACHES)[number];
+
+/**
  * Ce qu'une permission accorde : une capacité (méthode), un groupe de capacités précisées, toutes les capacités
  * précisées d'une nature, ou toutes les capacités (y compris celles ajoutées plus tard). Une méthode sous la règle par
  * défaut (sans précision) n'est accordée que par son nom, par le groupe `default` ou par `all` (RC-03).

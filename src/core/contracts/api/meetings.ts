@@ -1,5 +1,6 @@
 /**
- * CONTRAT DE MODULE « meetings » — responsable : Chantier C — Réunions et décisions (UC-29, UC-30, UC-32 à UC-35).
+ * CONTRAT DE MODULE « meetings » — responsable : Chantier C — Réunions et décisions (UC-29, UC-30, UC-32 à UC-35) ; chantier
+ * clos : pendant la mission 4 de K (R-48), responsable **K** (registre CH-49 ; partie R-48 en fin de fichier).
  * Les méthodes de ce module sont préfixées par `meetings.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
@@ -345,3 +346,124 @@ export interface MeetingsResults {
 }
 
 export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;
+
+/* ------------------------------------------------------------------ R-48 : invités et copie de réunion (mission 4 de K) */
+
+/*
+ * Responsable pendant la mission 4 : chantier K (registre CH-49 ; réponse C-1, `REP-20261006-1400-K-R48.md`). Lot L0 :
+ * formes **figées** ici, **non branchées** : les méthodes sont ajoutées à `meetingsParams` et à `MeetingsResults` au
+ * lot L4, avec leurs gestionnaires (un gestionnaire par méthode) ; `meetings.addParticipant` reçoit alors
+ * `accountId` facultatif. Décisions : R-48 ; Q-2 (l'invité lit seulement) ; Q-14 (compte rendu entier, et décisions et
+ * actions créées par la réunion) ; Q-7 (brouillon partagé) ; Q-15 (nom du projet) ; Q-1 (ni enregistrement ni
+ * transcription) ; **Q-21 (b)** : compte rendu et brouillon remis **tels quels**, l'intitulé neutre ne remplace le titre
+ * que dans la liste des points (`GuestAgendaPoint.title` d'un point repris d'un élément).
+ */
+
+const shortText = (max: number) => z.string().max(max);
+const timestamp = z.string().min(1).max(40);
+
+const minutesSectionSchema = z.strictObject({
+  key: z.string().min(1).max(64),
+  kind: z.enum(MINUTES_SECTION_KINDS),
+  title: shortText(500),
+  body: z.string().max(200_000),
+});
+
+/** Point de l'ordre du jour chez l'invité : un point repris d'un élément porte l'intitulé neutre ; l'élément n'est jamais remis. */
+export const guestAgendaPointSchema = z.strictObject({
+  position: z.number().int().min(1),
+  title: shortText(500),
+  /** Vrai si le point vise un élément du projet (intitulé neutre). */
+  fromItem: z.boolean(),
+  notes: z.string().max(100_000),
+  uncertain: z.boolean(),
+});
+
+export const guestParticipantSchema = z.strictObject({
+  position: z.number().int().min(1),
+  name: shortText(500),
+  role: shortText(500).nullable(),
+  attendance: z.enum(ATTENDANCES),
+  /** Vrai si ce participant est un membre de l'équipe relié à un compte (donc invité ou lecteur du projet). */
+  member: z.boolean(),
+});
+
+/** Décision ou action créée par la réunion (lien `produced_by`), recalculée après chaque opération sur elle (Q-14). */
+export const guestProducedItemSchema = z.strictObject({
+  id: idSchema,
+  ref: shortText(64),
+  typeLabel: shortText(200),
+  title: shortText(500),
+  /** Libellé de l'état dans la méthode du projet, s'il en a un. */
+  state: shortText(200).nullable(),
+  /** Faits clés déjà affichés au compte rendu (responsable, échéance, date), en texte. */
+  keyFacts: shortText(2000),
+});
+
+export const guestAttachmentSchema = z.strictObject({
+  id: idSchema,
+  fileName: shortText(500),
+  size: z.number().int().min(0),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+/**
+ * Document d'une réunion pour un invité (`MeetingGuestPorts.guestDocument`, remis par le point, gardé en lecture seule
+ * dans une table de K propre au poste et remplacé entier à chaque remise). Jamais d'identifiant d'élément du projet hors
+ * des objets produits ; jamais d'enregistrement ni de transcription.
+ */
+export const guestMeetingDocumentSchema = z.strictObject({
+  meetingId: idSchema,
+  projectId: idSchema,
+  projectName: shortText(500),
+  title: shortText(500),
+  date: z.string().max(10).nullable(),
+  meetingTypeLabel: shortText(200),
+  category: z.string().max(40).nullable(),
+  generalNotes: z.string().max(100_000),
+  agenda: z.array(guestAgendaPointSchema).max(500),
+  participants: z.array(guestParticipantSchema).max(500),
+  attachments: z.array(guestAttachmentSchema).max(500),
+  produced: z.array(guestProducedItemSchema).max(1000),
+  /** Brouillon partagé (Q-7), tel quel (Q-21 (b)) ; `null` s'il n'y en a pas. */
+  minutesDraft: z
+    .strictObject({ sections: z.array(minutesSectionSchema).max(50), rev: z.number().int().min(1), updatedAt: timestamp, updatedBy: shortText(500) })
+    .nullable(),
+  /** Versions publiées, entières et telles quelles (Q-14, Q-21 (b)), de la plus ancienne à la plus récente. */
+  minutesVersions: z
+    .array(z.strictObject({ version: z.number().int().min(1), sections: z.array(minutesSectionSchema).max(50), publishedAt: timestamp, publishedBy: shortText(500), reason: shortText(2000).nullable() }))
+    .max(200),
+  /** Heure du point au calcul du document. */
+  computedAt: timestamp,
+});
+export type GuestMeetingDocument = z.infer<typeof guestMeetingDocumentSchema>;
+
+/** Réunion où le compte courant est invité (« Réunions où je suis invité ») : même forme pour une liste entre projets. */
+export interface GuestMeetingSummary {
+  meetingId: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  date: string | null;
+  meetingTypeLabel: string;
+  category: string | null;
+  minutesVersion: number | null;
+  computedAt: Timestamp;
+}
+
+/**
+ * Paramètres figés des méthodes R-48 (branchées en L4). `meetings.listInvited` : réunions où le compte courant est
+ * invité, toutes copies de réunion de ce poste, filtrables par dates (pensée pour une liste entre projets,
+ * `meetings.listAcross`, relecture MA48-13) ; `meetings.getGuestCopy` : copie de lecture d'une réunion.
+ */
+export const meetingsR48Params = {
+  'meetings.listInvited': z.strictObject({ from: isoDate.optional(), to: isoDate.optional(), limit: z.number().int().min(1).max(500).optional() }),
+  'meetings.getGuestCopy': z.strictObject({ meetingId: idSchema }),
+} as const;
+/** Ajout de L4 aux paramètres de `meetings.addParticipant` : compte de l'équipe relié (invitation). */
+export const addParticipantAccountSchema = z.strictObject({ accountId: idSchema.optional() });
+
+export interface MeetingsR48Results {
+  'meetings.listInvited': GuestMeetingSummary[];
+  'meetings.getGuestCopy': GuestMeetingDocument;
+}
