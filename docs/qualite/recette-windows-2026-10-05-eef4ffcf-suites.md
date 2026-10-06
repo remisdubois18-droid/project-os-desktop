@@ -75,3 +75,23 @@ Repris du rapport, sans changement :
 - La prochaine nuit (02:00, heure de Paris) prendra l'assemblage le plus récent : son rapport dira si les essais
   unitaires passent sous Windows et, sinon, lesquels échouent.
 - EC-60 reste ouvert jusqu'à la revérification W2 sous Windows.
+
+## Recette de nuit du 2026-10-06 sur `cfcafd63` (02:00 heure de Paris, publiée à 02:14, `f5cb7bd`)
+
+- **Ce qui passe** : dépendances, types, frontières. Unitaires : 2 770 réussis, 70 ignorés, 5 échecs. L'essai
+  `workspace-chemin-long:26` (ENOENT sous Windows) ne figure plus parmi les échecs. Le rapport nomme désormais les
+  essais en échec et leur cause : l'extrait (MC78, MC79) fonctionne sous Windows PowerShell 5.1. Confidentialité
+  contrôlée par la coordination : aucun nom de compte dans les fichiers publiés.
+- **Deux échecs de la coordination** (essais neufs de MC79, `workspace-chemin-long`, sauvegarde préalable) :
+  « instantané refusé… » et « défaut du logiciel… ». [H] Sous Windows, le dossier temporaire de la sauvegarde d'un
+  espace de plus de 200 caractères dépasse la borne d'un chemin avant l'instantané : le refus vient plus tôt (VALIDATION
+  expliquée), ce que ces essais n'attendaient pas ; cause confirmée par le relecteur (`mkdtempSync` refusé). Essais corrigés (`e957c32`), relus (levée sous réserves mineures), intégrés (fusion `06bd88b`) après `npm run verify` : 2850 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré (moment C MC80).
+- **Trois délais dépassés** : `recordings-shares` MC43-M-3 (135 s pour 60 s permis) et MC44-M-2 (166 s), et
+  `extensions-schedule` « épuisement » (46 s pour 20 s). [V] Essais inchangés depuis la première recette ; 1,2 s, 2,8 s
+  et 2,9 s sous Linux ; réussis lors de la reprise de jour sur `eef4ffcf` (unitaires en 369 s). Cette nuit, l'étape des
+  unitaires a duré environ 14 minutes. [H] Collision avec la maintenance automatique de Windows (02:00 par défaut :
+  analyse antivirus, optimisation), juste après `npm ci`. Pas de livraison à M ni à N tant que ce n'est pas vérifié.
+  [P] Déplacer la tâche de nuit (`installer-nuit.ps1 -Heure 03:30`, choix du propriétaire sur son poste) et relancer
+  ces trois essais de jour.
+- **Arrêt avant les parcours** : le script s'arrête au premier échec ; les parcours e2e, l'installateur et
+  l'installation de nuit n'ont pas tourné. L'application installée reste celle de la reprise (`eef4ffcf`).
