@@ -447,7 +447,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : LIV-20261003-1935-M
 
 ### M-18 — SMTP par nodemailer : un destinataire refusé n'empêche plus la remise aux autres
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (règle du produit : propriétaire si besoin)
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-06 (LIV-20261006-1450-M, Q-23)
@@ -457,6 +457,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) garder le client SMTP du projet (nodemailer non employé pour l'envoi) ; (b) nodemailer, en acceptant la remise partielle, avec un résultat qui nomme les destinataires refusés et une trace exacte ; (c) nodemailer avec un seul destinataire par envoi (l'écran l'imposerait) ; (d) autre.
 - Bloqué : le passage de SMTP à nodemailer seulement.
 - Peut continuer : tout le reste (IMAP passé à imapflow dans ce lot ; SMTP inchangé en attendant, choix réversible R-42).
+- Réponse en vigueur : REP-20261006-1630-M-18 (R-42, option (a) : le client SMTP du projet est gardé ; la règle « tout ou rien » de l'envoi ne change pas ; `nodemailer` reste déclaré mais non employé, dit dans `docs/DEPENDENCIES.md`)
+- Historique des réponses : REP-20261006-1630-M-18 (LIV-20261006-1610-M)
+
+### M-19 — Tables du module `providers` propres au poste : déclaration qui touche un essai de la coordination
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-06 (LIV-20261006-1610-M, R-48)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Mon choix pour `provider_configs`, `provider_tests` et `provider_runs` est « propres au poste ». Le déclarer exige `replication: { stationTables: [...], uncapturedMethods: ['providers.*'] }` dans `src/backend/modules/providers/index.ts` (aucune méthode captée, comme aujourd'hui). Cela fait échouer deux essais de la coordination qui prennent `providers` comme exemple de module sans déclaration (`tests/integration/capture-precablage.test.ts:183` attend `undeclared` pour `providers.run` ; `:319`, écrivain d'un module non déclaré appelé en imbriqué, avec `providers.create`). Pouvez-vous changer l'exemple de ces essais (un module resté sans déclaration), ou me dire de garder `providers` sans déclaration ? »
+- Contexte : LIV-20261006-1610-M, point 4 ; `docs/chantiers/K-collaboration.md` (étude courte §1) ; effet signalé : une table propre au poste est retirée de l'état initial.
+- Options : (a) la coordination change l'exemple de ses deux essais, puis M déclare `providers` (recommandé) ; (b) `providers` reste sans déclaration (tables copiées dans l'état initial, comportement actuel) ; (c) portées espace (`provider_configs`, `provider_tests`) et projet (`provider_runs`), sans table propre au poste.
+- Bloqué : la déclaration de `providers` seulement.
+- Peut continuer : tout le reste (portées de `recordings` et de `connectors` déclarées dans ce lot).
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
@@ -2451,6 +2465,12 @@ compte réel, R-26) :
   `check-overlaps --chantier M` après la poussée de `d14aa46` (08:09:33Z) : 0 bloquant, 5 à examiner, verdict
   « vérification incomplète ».
 
+### 2026-10-06T16:27Z — moment C MC86 ; M-18 répondue ; portées des tables
+- **LIV-20261006-1610-M reçu** (lu à 16:09Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `4c6488e`, puis `npm install`. Revue `revues/2026-10-06-moment-C-MC86.md`, REP-20261006-1630-M-18 et l'étude de K
+  (§1) lues. `check-overlaps --chantier M` après la poussée de `bbd7d01` (15:11:13Z) : 0 bloquant, 5 à examiner,
+  verdict « vérification incomplète ».
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3772,3 +3792,58 @@ nombreux utilisateurs ; le code maison le refaisait. Ce qui reste écrit par le 
   dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 928 tests réussis**, 36 ignorés ; e2e **103
   réussis**, 1 ignoré (dont `connectors-mail.spec.ts`, IMAP par imapflow dans l'application construite). Typecheck,
   lint et frontières conformes. `check-overlaps` après la poussée : consigné à la prochaine livraison.
+
+## Moment C MC86, M-18, portées des tables (LIV-20261006-1610-M, 2026-10-06) — compte rendu
+
+IMAP par imapflow : levé sous réserves et intégré. Réserves et mineurs traités dans `mail-wire.ts` :
+
+- **MC86-M-1** : total reçu contrôlé après chaque étape et **à chaque message** de la lecture (`checkReceived`) ; la
+  liaison est fermée dès 8 Mio. Bornes par réponse abaissées à 1 Mio (`IMAP_MAX_RESPONSE_BYTES` : une ligne de `FETCH`
+  porte six en-têtes et 16 Kio de texte au plus). Essai : 20 réponses de 900 Kio écrites une à une ; refus « trop
+  volumineuse », et le serveur simulé cesse d'écrire avant la 14ᵉ réponse (liaison fermée par le client).
+  (*Précisé* : « contrôle du total reçu, 8 Mio » du compte rendu précédent était un contrôle après coup ; MC86-M-1.)
+- **MC86-M-2** : options du client rassemblées dans `imapClientOptions`, vérifiées par un essai (`logger: false`,
+  identité vide, IDLE, compression et `ENABLE` coupés, certificats vérifiés, bornes) : la garde ne dépend plus de
+  l'ordre des essais ni de l'espion des sorties (gardé en plus).
+- **MC86-M-3** : `clientInfo` vide → `ID NIL` : ni nom ni version de la bibliothèque sur le réseau, même avant
+  STARTTLS. Le simulé peut annoncer `ID` ; essai : chaque `ID` envoyé est `ID NIL`.
+- **MC86-M-4** : texte de la bibliothèque jamais montré : STARTTLS non proposé ou échoué → « le serveur ne propose pas
+  STARTTLS (ou le passage en liaison chiffrée a échoué) : rien n’a été envoyé » ; délai → « délai dépassé » ; code
+  d'erreur → « injoignable (code) » ; sinon « échange interrompu (aucune cause donnée) ».
+- **MC86-M-5** : essais versés : STARTTLS exigé mais non annoncé (refus en français, aucune commande après
+  `CAPABILITY` sauf `LOGOUT`) ; serveur muet (délai injectable, paramètre interne `timeoutMs` de `imapList` et
+  `imapProbe`, 300 ms dans l'essai).
+- **MC86-M-6** : `CLOSE` et `UNSELECT` ajoutés à `MODIFYING`. **M-7** : `mailServerProblems` rejoué au début de
+  chaque session IMAP (essai : liaison en clair vers un autre poste refusée, aucune connexion). **M-8** : client SMTP,
+  nom de serveur TLS seulement hors adresse IP (connexion directe et STARTTLS).
+- Mutations (6 sur 6 détectées) : `logger` retiré (1 échec), identité de la bibliothèque (2), total contrôlé après
+  coup seulement (1), texte anglais STARTTLS (1), délai non nommé (1), contrôles non rejoués (1).
+
+**M-18** répondue (option (a)) : client SMTP du projet gardé ; commentaire de tête de `mail-wire.ts` mis à jour.
+
+**Portées des tables (R-48)** — choix de M (réversibles) :
+
+- `recordings` : `recording_shares`, `recording_share_grants` → projet par `project_id` ;
+  `recording_share_authorizations` → espace (`tableScopes`, sans effet sur la capture).
+- `connectors` : **MC86-K-8** : `connector_connections`, `connector_links`, `connector_syncs` → **propres au poste**
+  (`stationTables`). Raison : chemin d'un fichier de ce poste (`file_path` pour un fichier local), copies de sauvegarde
+  locales (`file_before`, `file_after`, `previous_copy`), base de la comparaison à trois points propre au fichier lu
+  ici ; une connexion WebDAV garde un identifiant lié au secret du coffre de ce poste. Conséquence acceptée : ces
+  lignes ne sont plus copiées dans l'état initial. Messagerie : `connector_mail_accounts` → **projet** par `project_id`
+  (serveurs sans secret ; chaque poste saisit son mot de passe) ; `connector_mail_proposals`, `connector_mail_sends` →
+  projet par `account_id` → `connector_mail_accounts.project_id`. La déclaration `replication` ajoutée pour les tables
+  propres au poste garde **toutes** les méthodes du module non captées (`uncapturedMethods: ['connectors.*']`), comme
+  avant.
+- `providers` : choix **propres au poste** (clé dans le coffre de ce poste, adresse souvent locale, accord donné ici,
+  trace des envois de ce poste) ; **non déclaré dans ce lot** : la déclaration fait échouer deux essais de la
+  coordination qui prennent `providers` comme module sans déclaration ; demande **M-19**.
+- Essai `tests/integration/connectors-portees.test.ts` : `checkTableScopes` sur le schéma réel (aucun problème pour
+  `recordings` et `connectors`, aucune table répliquée sans portée), chaque table `connector_*` a exactement un sort
+  (propre au poste ou portée), aucune méthode de `connectors` captée. Mutations (3 sur 3 détectées) : capture activée,
+  portée retirée, portée fausse.
+- Limite : l'effet du retrait des tables de connexion au premier démarrage du point et à `sync.join` n'est pas essayé
+  ici (mécanisme générique de K, `station.ts`).
+- **Vérifié** : `npm install` puis `npm run verify` (**16:17:42Z** → 16:27:46Z, après le dernier changement de code,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 953 tests réussis**, 36 ignorés ; e2e **103
+  réussis**, 1 ignoré. Typecheck, lint et frontières conformes. `check-overlaps` après la poussée : consigné à la
+  prochaine livraison.
