@@ -1,3 +1,13 @@
+// Dépendances externes permises par couche (docs/ARCHITECTURE.md §2), lues par `check-boundaries.mjs` (spécificateur
+// d'import) et par `bundle-net.mjs` (nom du paquet regroupé, revue Q23B-2).
+export const LAYER_EXTERNAL = {
+  core: [/^zod$/],
+  backend: [/^zod$/, /^node:/],
+  main: [/^electron$/, /^node:/, /^zod$/],
+  preload: [/^electron$/],
+  renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
+};
+
 // Bibliothèques reprises sur décision Q-23 du propriétaire (2026-10-06 ; revue de licence dans docs/DEPENDENCIES.md),
 // permises seulement là où leur usage est prévu. Lu par `check-boundaries.mjs` (sources) et par `build.mjs` (contrôle
 // après regroupement, qui voit aussi les formes d'import que l'analyse des sources ne voit pas). Élargir une portée

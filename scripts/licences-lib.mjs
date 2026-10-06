@@ -112,7 +112,7 @@ export function packageDirOfPath(path) {
 
 /** Fichiers de licence d'un paquet ; pour une double licence, celui de la branche permissive retenue s'il existe. */
 function licenseTexts(dir, license) {
-  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying)/i.test(f)).sort();
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f)).sort();
   const permissiveFile = files.find((f) => /\.mit$/i.test(f));
   const chosen = / OR /i.test(license) && permissiveFile ? [permissiveFile] : files;
   return chosen.map((f) => readFileSync(join(dir, f), 'utf8').trim());
