@@ -45,7 +45,8 @@ const PDF: FormatDeclaration = {
     LIMITS[0]!,
     LIMITS[2]!,
     'Mise en page simple : A4 paysage, en-tête de colonnes répété à chaque page, cellules de texte (couleurs et mises en forme de l’écran non reproduites).',
-    'Bornes : 20 000 lignes par impression (au-delà, refus expliqué avant l’impression), 32 767 caractères par cellule (raccourcie), document de 20 Mio au plus ; sans imprimeur (essais, assistant hors ligne) : à faire.',
+    'Bornes : 20 000 lignes par impression (au-delà, refus expliqué avant l’impression), 32 767 caractères par cellule (raccourcie), document de 20 Mio au plus ; sans imprimeur (essais, assistant hors ligne) : refus expliqué (« non pris en charge », `UNSUPPORTED`).',
+    'Le PDF d’un planning importé comme pièce (`documents.exportPlanningPdf`, module Documents) est imprimé de la même façon, sans convertisseur ; il est déclaré sur cette ligne.',
     'Impression réelle prouvée dans l’application construite sous Linux (e2e `documents-export-pdf.spec.ts`) ; non vérifiée sous Windows.',
   ],
 };
