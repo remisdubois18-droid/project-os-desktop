@@ -9,6 +9,7 @@ import type { AssistantPreview, AssistantRunResult } from '../../../core/contrac
 import type { Proposal } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
 
@@ -52,7 +53,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const uid = useId();
   const projectId = ctx.project.id;
   const configs = useQuery(() => call('providers.list'), [], (n) => n.some((x) => x.entityKind === 'provider'));
-  const proposals = useQuery(() => call('proposals.list', { projectId, sourceKind: 'ai' }), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
+  const proposals = useQuery(() => callIfAllowed('proposals.list', { projectId, sourceKind: 'ai' }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
   const runs = useQuery(() => call('providers.runs', { projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
   const enabled = (configs.data ?? []).filter((c) => c.enabled);
   const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
