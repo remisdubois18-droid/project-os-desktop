@@ -11018,3 +11018,5 @@ finally:
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
+
+**Contrôle des chevauchements du lot L0** : `node scripts/controle/check-overlaps.mjs --chantier K` (15:12:35Z, **après** la poussée de `902282b`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` (UC-21, UC-29 à UC-33, UC-36, UC-37, UC-42 : UC partagés sans découpage au registre, ligne UC de la mission 4) ; 6 informations `FICHIER_ATTRIBUE_AILLEURS · CH-49` (`types.ts`, autorisation ponctuelle de L0) ; « vérification incomplète » (branches sans base commune).
