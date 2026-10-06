@@ -11,7 +11,7 @@ import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource } from './conversions';
-import { exportProjectXml } from './planning-export';
+import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -33,6 +33,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
+    'documents.exportPlanningPdf': (p) => exportPlanningPdf(ctx, d(), p),
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
