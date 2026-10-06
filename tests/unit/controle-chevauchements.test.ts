@@ -9,6 +9,7 @@ import {
   VERDICTS,
   activeOwners,
   aggregateNameStatus,
+  splitTransients,
   applyKnown,
   checkRegistry,
   checkTracking,
@@ -330,24 +331,36 @@ describe('branches', () => {
     const log = ['M\tsrc/a.ts', 'D\tsrc/b.ts', 'D\tsrc/d.ts', '', 'A\tsrc/a.ts', 'M\tsrc/c.ts', 'M\tsrc/d.ts', '', 'A\tsrc/b.ts', 'M\tsrc/c.ts'].join('\n');
     expect(aggregateNameStatus(log)).toEqual([
       { path: 'src/a.ts', status: 'A' },
+      { path: 'src/b.ts', status: 'D', transient: true },
       { path: 'src/d.ts', status: 'D' },
       { path: 'src/c.ts', status: 'M' },
     ]);
+    // Suite D, A, D (premier changement : suppression) : fichier qui existait avant la série, jamais transitoire (MC88-C-2).
+    expect(aggregateNameStatus(['D\tsrc/e.ts', '', 'A\tsrc/e.ts', '', 'D\tsrc/e.ts'].join('\n'))).toEqual([{ path: 'src/e.ts', status: 'D' }]);
   });
 
-  it('chemin créé puis supprimé dans la même série (fichier renommé avant l’intégration) : omis, sans constat (MC88)', () => {
+  it('chemin créé puis supprimé dans la même série (fichier renommé avant l’intégration) : information seulement (MC88)', () => {
     // Cas de U : essai ajouté hors attribution, puis renommé dans ses fichiers ; `--no-renames` donne D + A.
     const log = ['D\ttests/unit/ux-charte-contrastes.test.ts', 'A\ttests/unit/ui-charte-contrastes.test.ts', '', 'A\ttests/unit/ux-charte-contrastes.test.ts'].join('\n');
-    const changed = aggregateNameStatus(log);
-    expect(changed).toEqual([{ path: 'tests/unit/ui-charte-contrastes.test.ts', status: 'A' }]);
-    const u = { id: 'U', ref: 'origin/claude/chantier-u-ergonomie', mergeBase: 'b', ahead: 2, changed, baseChanged: [], exports: new Map() };
+    const split = splitTransients(aggregateNameStatus(log), () => false);
+    expect(split).toEqual({ changed: [{ path: 'tests/unit/ui-charte-contrastes.test.ts', status: 'A' }], transients: ['tests/unit/ux-charte-contrastes.test.ts'] });
+    const u = { id: 'U', ref: 'origin/claude/chantier-u-ergonomie', mergeBase: 'b', ahead: 2, ...split, baseChanged: [], exports: new Map() };
     const own = [{ id: 'U', patterns: [{ pattern: 'tests/unit/ui-*.test.ts', line: 1, conditional: false }] }];
-    expect(detectBranchOverlaps({ owners: own, branches: [u], baseExports: new Map() })).toEqual([]);
+    expect(detectBranchOverlaps({ owners: own, branches: [u], baseExports: new Map() }).map((f) => [f.code, f.severity, f.paths[0]])).toEqual([
+      ['CHEMIN_TRANSITOIRE', 'information', 'tests/unit/ux-charte-contrastes.test.ts'],
+    ]);
+    // Même suite A … D, mais chemin présent à la base commune (créé aussi par l'assemblage, fusionné dans la branche
+    // avant la suppression) : la branche supprime un fichier existant, constat bloquant (MC88-C-1).
+    const atBase = splitTransients(aggregateNameStatus(log), (p) => p === 'tests/unit/ux-charte-contrastes.test.ts');
+    expect(atBase.transients).toEqual([]);
+    expect(atBase.changed).toContainEqual({ path: 'tests/unit/ux-charte-contrastes.test.ts', status: 'D' });
+    const found = detectBranchOverlaps({ owners: own, branches: [{ ...u, ...atBase }], baseExports: new Map() });
+    expect(found.map((f) => [f.code, f.severity, f.paths[0]])).toEqual([['HORS_ATTRIBUTION', 'bloquant', 'tests/unit/ux-charte-contrastes.test.ts']]);
     // Supprimer un fichier qui existait avant la série reste un changement : hors attribution, il est signalé.
     const removed = aggregateNameStatus(['D\ttests/unit/autre.test.ts', '', 'M\ttests/unit/autre.test.ts'].join('\n'));
     expect(removed).toEqual([{ path: 'tests/unit/autre.test.ts', status: 'D' }]);
-    const found = detectBranchOverlaps({ owners: own, branches: [{ ...u, changed: removed }], baseExports: new Map() });
-    expect(found.map((f) => [f.code, f.paths[0]])).toEqual([['HORS_ATTRIBUTION', 'tests/unit/autre.test.ts']]);
+    const other = detectBranchOverlaps({ owners: own, branches: [{ ...u, changed: removed, transients: [] }], baseExports: new Map() });
+    expect(other.map((f) => [f.code, f.paths[0]])).toEqual([['HORS_ATTRIBUTION', 'tests/unit/autre.test.ts']]);
   });
 
   it('conflits textuels d’une fusion à blanc : bloquants', () => {

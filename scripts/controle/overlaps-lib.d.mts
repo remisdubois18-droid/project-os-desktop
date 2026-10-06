@@ -91,6 +91,8 @@ export interface Owner {
 export interface ChangedPath {
   status: string;
   path: string;
+  /** Créé puis supprimé dans la série (premier changement `A`, dernier `D`) ; voir `splitTransients`. */
+  transient?: boolean;
 }
 
 export interface BranchData {
@@ -100,6 +102,8 @@ export interface BranchData {
   mergeBase: string;
   ahead: number;
   changed: ChangedPath[];
+  /** Chemins créés puis supprimés dans la série, absents de la base commune (constat `CHEMIN_TRANSITOIRE`). */
+  transients?: string[];
   baseChanged: ChangedPath[];
   exports?: Map<string, Set<string>>;
   conflicts?: string[];
@@ -134,6 +138,7 @@ export declare function checkTracking(input: {
   ahead?: Record<string, number>;
 }): Finding[];
 export declare function aggregateNameStatus(logOutput: string): ChangedPath[];
+export declare function splitTransients(changed: ChangedPath[], existsAtBase: (path: string) => boolean): { changed: ChangedPath[]; transients: string[] };
 export declare function nameStem(path: string): string;
 export declare function exportedNames(source: string): Set<string>;
 export declare function detectBranchOverlaps(input: {

@@ -580,10 +580,10 @@ export function checkTracking({ statusText, readmeText, trackingDocs = [], regis
  * Chemins touchés par une suite de commits, à partir de la sortie de `git log --no-merges --no-renames --format=
  * --name-status a..b` (commits les plus récents d'abord). Un chemin vaut `D` si son dernier changement est une
  * suppression, `A` s'il a été créé dans ces commits, `M` sinon. Un chemin **créé puis supprimé** dans ces mêmes commits
- * (premier changement `A`, dernier `D`, par exemple un fichier renommé avant l'intégration) est omis : il n'existe ni
- * avant ni après la série, la fusion ne le touche pas (constat de U, moment C MC88). Raisonner sur les commits propres à
- * chaque côté (et non sur un diff depuis UNE base commune) évite de compter deux fois un commit présent des deux côtés,
- * par exemple quand la coordination a intégré une partie d'une branche qui continue ensuite (fusions croisées).
+ * (premier changement `A`, dernier `D`, par exemple un fichier renommé avant l'intégration) porte `transient: true` ;
+ * `splitTransients` décide ensuite avec la base commune (moment C MC88). Raisonner sur les commits propres à chaque côté
+ * (et non sur un diff depuis UNE base commune) évite de compter deux fois un commit présent des deux côtés, par exemple
+ * quand la coordination a intégré une partie d'une branche qui continue ensuite (fusions croisées).
  */
 export function aggregateNameStatus(logOutput) {
   const seen = new Map();
@@ -597,9 +597,27 @@ export function aggregateNameStatus(logOutput) {
     if (status === 'A') entry.added = true;
     seen.set(path, entry);
   }
-  return [...seen]
-    .filter(([, e]) => !(e.oldest === 'A' && e.newest === 'D'))
-    .map(([path, e]) => ({ path, status: e.newest === 'D' ? 'D' : e.added ? 'A' : 'M' }));
+  return [...seen].map(([path, e]) => {
+    const status = e.newest === 'D' ? 'D' : e.added ? 'A' : 'M';
+    return e.oldest === 'A' && e.newest === 'D' ? { path, status, transient: true } : { path, status };
+  });
+}
+
+/**
+ * Chemins « transitoires » d'un côté (créés puis supprimés dans sa série, `aggregateNameStatus`) : absents de la base
+ * commune, ils n'existent ni avant ni après la série et l'arbre fusionné ne les contient pas ; ils sont mis à part
+ * (`transients`, constat d'information `CHEMIN_TRANSITOIRE`, constat de U au moment C MC88). Présents à la base commune
+ * (par exemple créés aussi par l'assemblage, puis fusionnés dans la branche avant leur suppression), ils restent des
+ * suppressions ordinaires (`D`), comptées par tous les contrôles (MC88-C-1).
+ */
+export function splitTransients(changed, existsAtBase) {
+  const kept = [];
+  const transients = [];
+  for (const c of changed) {
+    if (c.transient && !existsAtBase(c.path)) transients.push(c.path);
+    else kept.push({ path: c.path, status: c.status });
+  }
+  return { changed: kept, transients };
 }
 
 /** Premier mot significatif d'un nom de fichier : `expression-editing.ts` → `expression`. */
@@ -648,6 +666,16 @@ export function detectBranchOverlaps({ owners, branches, baseExports = new Map()
     if (mine.length) {
       for (const p of changed.filter((x) => !ownsPath(mine, x))) {
         out.push(finding('HORS_ATTRIBUTION', 'bloquant', `${where} modifie \`${p}\`, hors de ses fichiers attribués.`, { owners: [b.id], paths: [p] }));
+      }
+      for (const p of (b.transients ?? []).filter((x) => !ownsPath(mine, x))) {
+        out.push(
+          finding(
+            'CHEMIN_TRANSITOIRE',
+            'information',
+            `${where} a créé puis supprimé \`${p}\` dans la même série, hors de ses fichiers attribués : absent de la base commune et de sa tête, l'arbre fusionné ne le contient pas (historique seulement).`,
+            { owners: [b.id], paths: [p] },
+          ),
+        );
       }
     }
 
