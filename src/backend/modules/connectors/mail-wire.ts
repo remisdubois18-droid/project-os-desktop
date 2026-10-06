@@ -223,7 +223,10 @@ export function imapClientOptions(s: MailServer, password: string, timeoutMs = M
   };
 }
 
-/** Total reçu pendant l'échange : contrôlé après chaque étape et chaque message ; au-delà, la liaison est fermée (MC86-M-1). */
+/** Intervalle de la surveillance du total reçu pendant une session IMAP (MC88-M-2). */
+const WATCH_MS = 20;
+
+/** Total reçu pendant l'échange : contrôlé après chaque étape et chaque message (MC86-M-1), et surveillé entre-temps. */
 function checkReceived(c: ImapFlow): void {
   if (c.stats().received > MAIL_MAX_BYTES) throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
 }
@@ -251,8 +254,22 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
   const hide = hider(s, password);
   let what = 'Identification';
   let timer: NodeJS.Timeout | undefined;
+  // Total reçu surveillé pendant toute la session, aussi au milieu d'une étape (réponses non étiquetées en masse pendant
+  // `EXAMINE` ou `UID SEARCH`, MC88-M-2) : au-delà de 8 Mio, la liaison est fermée et l'échange refusé.
+  let watch: NodeJS.Timeout | undefined;
+  const overflow = new Promise<never>((_, reject) => {
+    watch = setInterval(() => {
+      if (client.stats().received > MAIL_MAX_BYTES) {
+        clearInterval(watch);
+        client.close();
+        reject(new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.'));
+      }
+    }, WATCH_MS);
+  });
+  overflow.catch(() => undefined);
   try {
     return await Promise.race([
+      overflow,
       (async () => {
         await client.connect();
         checkReceived(client);
@@ -284,10 +301,13 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
       throw new PosError('CONFLICT', `${what} : refusé par le serveur IMAP${detail ? ` (« ${detail} »)` : ''}.`);
     }
     // Texte de la bibliothèque jamais montré (anglais, MC86-M-4) : délai, code d'erreur, ou cause générique.
-    const cause = err.message === TIMEOUT ? TIMEOUT : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
+    // Fermeture par un serveur qui a répondu (codes `Closed…`, `NoConnection` d'imapflow) : jamais « injoignable » (MC88-M-7).
+    const closed = code !== undefined && /^(Closed|NoConnection)/.test(code);
+    const cause = err.message === TIMEOUT ? TIMEOUT : closed ? `liaison fermée par le serveur (${code})` : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
     throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}. Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
+    clearInterval(watch);
     client.close();
   }
 }

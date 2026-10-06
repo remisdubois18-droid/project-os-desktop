@@ -134,4 +134,17 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0004_station_syncs',
+    description: 'Connecteurs, R-48 (LIV-20261006-1800-M, MC88-M-1) : traces de synchronisation propres au poste',
+    up(db) {
+      db.exec(`
+        -- Connexions de tableur ou d'agenda, liens et traces de synchronisation déclarés propres au poste (stationTables,
+        -- R-48, choix réversible de M) : retirés de l'état initial du point et d'un espace rejoint par le retrait
+        -- générique, qui les supprime. Le déclencheur « aucune suppression » de la migration figée 0001 l'empêchait :
+        -- retiré. Le service ne supprime jamais une trace ; elle reste non modifiable (connector_syncs_no_update gardé).
+        DROP TRIGGER IF EXISTS connector_syncs_no_delete;
+      `);
+    },
+  },
 ];

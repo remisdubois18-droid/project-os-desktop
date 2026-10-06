@@ -461,7 +461,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20261006-1630-M-18 (LIV-20261006-1610-M)
 
 ### M-19 — Tables du module `providers` propres au poste : déclaration qui touche un essai de la coordination
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — 2026-10-06 (LIV-20261006-1610-M, R-48)
@@ -471,8 +471,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) la coordination change l'exemple de ses deux essais, puis M déclare `providers` (recommandé) ; (b) `providers` reste sans déclaration (tables copiées dans l'état initial, comportement actuel) ; (c) portées espace (`provider_configs`, `provider_tests`) et projet (`provider_runs`), sans table propre au poste.
 - Bloqué : la déclaration de `providers` seulement.
 - Peut continuer : tout le reste (portées de `recordings` et de `connectors` déclarées dans ce lot).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20261006-1720-M-19 (R-42, option (a) : les deux essais de la coordination prennent `portfolio` comme exemple ; M déclare `providers`)
+- Historique des réponses : REP-20261006-1720-M-19 (LIV-20261006-1800-M)
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -2471,6 +2471,12 @@ compte réel, R-26) :
   (§1) lues. `check-overlaps --chantier M` après la poussée de `bbd7d01` (15:11:13Z) : 0 bloquant, 5 à examiner,
   verdict « vérification incomplète ».
 
+### 2026-10-06T18:09Z — moment C MC88 (non levé) ; M-19 répondue
+- **LIV-20261006-1800-M reçu** (lu à 17:51Z par `date -u` ; titre à l'heure du commit). Fusion de l'assemblage
+  `49b7611`, puis `npm install`. Revue `revues/2026-10-06-moment-C-MC88.md` et REP-20261006-1720-M-19 lues.
+  `check-overlaps --chantier M` après la poussée de `135b637` (16:27:59Z) : 0 bloquant, 5 à examiner, verdict
+  « vérification incomplète ».
+
 ## Relance du 2026-10-01 (LIV-20261001-0045-M, moment C MC13) — compte rendu
 
 - **MC13-M-1** : un envoi coupé **après** la transmission complète du texte (coupure ou délai avant la réponse `250`)
@@ -3797,8 +3803,10 @@ nombreux utilisateurs ; le code maison le refaisait. Ce qui reste écrit par le 
 
 IMAP par imapflow : levé sous réserves et intégré. Réserves et mineurs traités dans `mail-wire.ts` :
 
-- **MC86-M-1** : total reçu contrôlé après chaque étape et **à chaque message** de la lecture (`checkReceived`) ; la
-  liaison est fermée dès 8 Mio. Bornes par réponse abaissées à 1 Mio (`IMAP_MAX_RESPONSE_BYTES` : une ligne de `FETCH`
+- **MC86-M-1** : total reçu contrôlé après chaque étape et **à chaque message** de la lecture (`checkReceived`) ; ~~la
+  liaison est fermée dès 8 Mio~~ (*corrigé au moment C MC88, MC88-M-2* : seulement entre deux étapes et à chaque
+  message ; une masse de réponses non étiquetées pendant une étape était lue en entier ; surveillance pendant toute la
+  session ajoutée au lot suivant). Bornes par réponse abaissées à 1 Mio (`IMAP_MAX_RESPONSE_BYTES` : une ligne de `FETCH`
   porte six en-têtes et 16 Kio de texte au plus). Essai : 20 réponses de 900 Kio écrites une à une ; refus « trop
   volumineuse », et le serveur simulé cesse d'écrire avant la 14ᵉ réponse (liaison fermée par le client).
   (*Précisé* : « contrôle du total reçu, 8 Mio » du compte rendu précédent était un contrôle après coup ; MC86-M-1.)
@@ -3829,7 +3837,10 @@ IMAP par imapflow : levé sous réserves et intégré. Réserves et mineurs trai
   (`stationTables`). Raison : chemin d'un fichier de ce poste (`file_path` pour un fichier local), copies de sauvegarde
   locales (`file_before`, `file_after`, `previous_copy`), base de la comparaison à trois points propre au fichier lu
   ici ; une connexion WebDAV garde un identifiant lié au secret du coffre de ce poste. Conséquence acceptée : ces
-  lignes ne sont plus copiées dans l'état initial. Messagerie : `connector_mail_accounts` → **projet** par `project_id`
+  lignes ne sont plus copiées dans l'état initial. (*Corrigé au moment C MC88, MC88-M-1* : inexact dans ce lot : le
+  déclencheur « aucune suppression » de `connector_syncs` faisait échouer tout le retrait générique dès qu'une
+  synchronisation était tracée, donc l'état initial n'était plus chargé ; corrigé au lot suivant, migration
+  `connectors.0004`.) Messagerie : `connector_mail_accounts` → **projet** par `project_id`
   (serveurs sans secret ; chaque poste saisit son mot de passe) ; `connector_mail_proposals`, `connector_mail_sends` →
   projet par `account_id` → `connector_mail_accounts.project_id`. La déclaration `replication` ajoutée pour les tables
   propres au poste garde **toutes** les méthodes du module non captées (`uncapturedMethods: ['connectors.*']`), comme
@@ -3845,5 +3856,46 @@ IMAP par imapflow : levé sous réserves et intégré. Réserves et mineurs trai
   ici (mécanisme générique de K, `station.ts`).
 - **Vérifié** : `npm install` puis `npm run verify` (**16:17:42Z** → 16:27:46Z, après le dernier changement de code,
   dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 953 tests réussis**, 36 ignorés ; e2e **103
+  réussis**, 1 ignoré. Typecheck, lint et frontières conformes. `check-overlaps` après la poussée : consigné à la
+  prochaine livraison.
+
+## Moment C MC88 (LIV-20261006-1800-M, 2026-10-06) — compte rendu
+
+`135b637` non levé (bloquant MC88-M-1). Corrigé ici, avec la réserve, les mineurs et la déclaration de `providers`.
+
+- **MC88-M-1** (bloquant) — **choix : migration** `connectors.0004_station_syncs`, qui retire le déclencheur
+  `connector_syncs_no_delete` (modèle `extensions.0007_station_runs` de N) ; `connector_syncs_no_update` est gardé (la
+  trace reste non modifiable) ; le service ne supprime jamais une trace. `connector_syncs` reste propre au poste.
+  Essai `tests/integration/connectors-station.test.ts` : connexion de tableur, **première synchronisation tracée**
+  (trace et liens), connexion d'un fournisseur, compte de messagerie ; état initial chargé au premier démarrage du point,
+  puis `sync.join` d'un poste B : sur le point et sur B, aucune ligne des six tables propres au poste, compte de
+  messagerie copié ; poste d'origine intact, trace toujours non modifiable. Mutation : migration neutralisée → échec
+  « IMMUTABLE : la trace d’une synchronisation ne se supprime pas » (le défaut relevé).
+- **MC88-M-2** (réserve) : total reçu **surveillé pendant toute la session IMAP** (toutes les 20 ms, en plus des contrôles
+  après chaque étape et chaque message) ; au-delà de 8 Mio, liaison fermée et refus « trop volumineuse ». Essais : masse
+  de réponses non étiquetées (40 Mio proposés) pendant `EXAMINE` et pendant `UID SEARCH` : refus, et le serveur simulé
+  a écrit moins de 16 Mio quand le client ferme. Mutation : surveillance retirée → 2 échecs.
+- **MC88-M-3** : l'historique (table commune) ne reçoit plus le chemin du fichier : `fileName` (nom seul) remplace
+  `filePath` dans les événements `connector` « created » et « updated ». Essai : sur A, le point et B, aucun événement
+  `connector` ne contient le chemin ni `filePath` ; le nom est présent. Mutation : `filePath` rétabli → échec. Limite :
+  les événements déjà écrits par une version antérieure gardent le chemin.
+- **MC88-M-4** : l'essai des portées compare la portée entière de `connectors` (et sa déclaration `replication`) ;
+  mutation (`via` vers une autre colonne sur `connector_mail_proposals`) → échec.
+- **MC88-M-7** : un serveur qui a répondu puis fermé la liaison (codes `Closed…`, `NoConnection` d'imapflow) donne
+  « liaison fermée par le serveur (code) », jamais « injoignable ». Essai (serveur qui dit bonjour puis ferme) ;
+  mutation → échec.
+- **MC88-M-5** (information) : en déclarant `replication` pour ses tables propres au poste, `connectors` (et désormais
+  `providers`) devient un module **déclaré** : la raison de non-capture de ses méthodes passe de `undeclared` à
+  `declared` (par `uncapturedMethods`) ; aucune méthode n'est captée, comme avant.
+- **MC88-M-6** (information, limite écrite) : un message dont les en-têtes demandés dépassent 1 Mio fait refuser toute
+  la liste (« trop volumineuse », borne par réponse `IMAP_MAX_RESPONSE_BYTES`) ; choix prudent gardé (un tel en-tête
+  n'est pas un usage courant), à revoir si un cas réel apparaît.
+- **M-19** répondue : `providers` déclaré (`stationTables` : `provider_configs`, `provider_tests`, `provider_runs` ;
+  `uncapturedMethods: ['providers.*']`) ; aucun déclencheur « aucune suppression » sur ces tables. Essais : portées
+  (`checkTableScopes` sans problème, déclaration entière comparée, aucune méthode captée) et retrait générique (essai
+  ci-dessus). Mutation : `provider_configs` hors des tables propres au poste → échec.
+- MC88-M-8 : transmis à K (lot L2), rien à faire ici.
+- **Vérifié** : `npm install` puis `npm run verify` (**17:57:02Z** → 18:08:59Z, après le dernier changement de code,
+  dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 974 tests réussis**, 36 ignorés ; e2e **104
   réussis**, 1 ignoré. Typecheck, lint et frontières conformes. `check-overlaps` après la poussée : consigné à la
   prochaine livraison.

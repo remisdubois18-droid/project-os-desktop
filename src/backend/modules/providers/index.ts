@@ -19,6 +19,15 @@ const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorPar
 export const providersModule: BackendModule = {
   id: 'providers',
   migrations: providersMigrations,
+  // Tables **propres au poste** (R-48, lot L0 de K ; M-19 répondue, REP-20261006-1720-M-19 ; choix réversible de M,
+  // écrit dans sa fiche) : la clé de chaque connexion est dans le coffre de ce poste, l'adresse vise souvent ce poste
+  // (moteur local), l'accord sur les données envoyées est donné ici, et la trace des envois dit ce qui est parti de ce
+  // poste. Aucune de ces tables n'a de déclencheur « aucune suppression » (retrait générique possible). Aucune méthode
+  // du module n'est captée (`providers.*`), comme avant cette déclaration.
+  replication: {
+    stationTables: ['provider_configs', 'provider_tests', 'provider_runs'],
+    uncapturedMethods: ['providers.*'],
+  },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
   createHandlers: (ctx): Handlers<keyof ProvidersApi & string> => {
