@@ -72,6 +72,11 @@ export const accessModule: BackendModule = {
     stationTables: ['access_local_choices'],
     uncapturedMethods: ['access.selectAccount', 'access.leaveAccount', 'access.enableTeam', 'access.disableTeam'],
   },
+  /**
+   * Portées (R-48, lot L0) : toutes d'espace, mêmes droits partout ; une attribution de projet reste d'espace (sa ligne
+   * n'a pas de clé vers `projects`, ADR-K11 v4 §A.2, MC64-K-1).
+   */
+  tableScopes: { access_settings: { kind: 'workspace' }, access_accounts: { kind: 'workspace' }, access_roles: { kind: 'workspace' }, access_assignments: { kind: 'workspace' } },
   onSessionOpen(session) {
     // À l'ouverture, l'acteur est le profil du poste ; en mode équipe, l'historique porte le compte choisi sur ce poste.
     accessService(session).syncActor(session.actor);
