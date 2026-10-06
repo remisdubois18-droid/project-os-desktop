@@ -29,7 +29,20 @@ export const extensionsModule: BackendModule = {
    * captée. Défense en plus : une ligne d'accord d'un autre nœud (sauvegarde restaurée ailleurs) reste inerte
    * (`station.ts`).
    */
-  replication: { stationTables: ['extension_grants', 'extension_schedule_state'], uncapturedMethods: ['extensions.*'] },
+  /**
+   * Exécutions et journal des appels (R-48, LIV-20261006-1610-N, choix réversible de N) : propres au poste eux aussi. Ils
+   * sont faits sur ce poste, avec ses accords ; leurs lignes portent des titres et des cibles d'objets de projets
+   * (compte rendu R-36, journal des appels) qu'une portée « espace » enverrait à tous les postes en réplication
+   * partielle. Déclencheurs « aucune suppression » retirés par `extensions.0007_station_runs`.
+   */
+  replication: { stationTables: ['extension_grants', 'extension_schedule_state', 'extension_runs', 'extension_calls'], uncapturedMethods: ['extensions.*'] },
+  /** Portées (R-48, lot L0 de K) : registre, versions, contributions et politique valent pour tout l'espace. */
+  tableScopes: {
+    extensions: { kind: 'workspace' },
+    extension_versions: { kind: 'workspace' },
+    extension_contributions: { kind: 'workspace' },
+    extension_policy: { kind: 'workspace' },
+  },
   onSessionOpen: (session) => {
     closeStaleRuns(session);
   },

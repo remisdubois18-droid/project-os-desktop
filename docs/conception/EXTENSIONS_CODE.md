@@ -107,7 +107,8 @@ pas consignés en ADR.
   - interface : panneau, action de menu, encart de tableau de bord ;
   - planification : exécution périodique déclarée.
 - **Traçabilité** : chaque appel au courtier est inscrit au journal (extension, permission, cible) ; un tableau
-  « Activité des extensions » les présente.
+  « Activité des extensions » les présente, **sur le poste qui a exécuté** : exécutions et journal des appels sont
+  propres au poste (R-48, `extensions.0007_station_runs`, moment C MC88).
 - **Désactivation immédiate** : couper une extension arrête son processus et retire ses capacités ; aucune donnée
   n'est retirée.
 - **Signature** : voir section 3.2.

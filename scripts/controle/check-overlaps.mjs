@@ -30,6 +30,7 @@ import {
   parseFiche,
   parseRegistry,
   renderReport,
+  splitTransients,
 } from './overlaps-lib.mjs';
 
 const DEFAULT_REGISTRY = 'docs/chantiers/controle/REGISTRE_RESPONSABILITES.md';
@@ -93,9 +94,13 @@ function resolveRef(root, branch) {
   return null;
 }
 
-/** Chemins touchés par les commits (hors fusions) atteignables depuis `to` mais pas depuis `from`. */
-function commitChanges(root, from, to) {
-  return aggregateNameStatus(git(root, ['log', '--no-merges', '--no-renames', '--format=', '--name-status', `${from}..${to}`]) ?? '');
+/**
+ * Chemins touchés par les commits (hors fusions) atteignables depuis `to` mais pas depuis `from`, les plus récents
+ * d'abord dans l'ordre du graphe (`--topo-order`, MC88-C-3) ; chemins transitoires absents de `mergeBase` mis à part.
+ */
+function commitChanges(root, from, to, mergeBase) {
+  const all = aggregateNameStatus(git(root, ['log', '--no-merges', '--no-renames', '--topo-order', '--format=', '--name-status', `${from}..${to}`]) ?? '');
+  return splitTransients(all, (p) => git(root, ['cat-file', '-e', `${mergeBase}:${p}`]) !== null);
 }
 
 /** Noms exportés déclarés dans les sources TypeScript de `src/` (tout l'arbre, ou les chemins donnés). */
@@ -172,12 +177,14 @@ export function run(argv) {
       }
       const count = Number(git(root, ['rev-list', '--count', `${base.sha}..${r.sha}`])?.trim() ?? 0);
       ahead[c.id] = count;
-      const changed = count > 0 ? commitChanges(root, base.sha, r.sha) : [];
-      const baseChanged = count > 0 ? commitChanges(root, r.sha, base.sha) : [];
+      const own = count > 0 ? commitChanges(root, base.sha, r.sha, mergeBase) : { changed: [], transients: [] };
+      const changed = own.changed;
+      const transients = own.transients;
+      const baseChanged = count > 0 ? commitChanges(root, r.sha, base.sha, mergeBase).changed : [];
       const tsPaths = changed.filter((x) => x.status !== 'D' && /^src\/.*\.tsx?$/.test(x.path)).map((x) => x.path);
       const conflicts = count > 0 ? trialMerge(root, base.sha, r.sha) : [];
       if (conflicts === null) notes.push(`${c.id} : fusion à blanc non exécutée (git merge-tree --write-tree indisponible, git 2.38 ou plus requis).`);
-      branches.push({ id: c.id, ref: r.ref, sha: r.sha, mergeBase, ahead: count, changed, baseChanged, conflicts: conflicts ?? [], exports: count > 0 ? exportsAt(root, r.sha, tsPaths) : new Map() });
+      branches.push({ id: c.id, ref: r.ref, sha: r.sha, mergeBase, ahead: count, changed, transients, baseChanged, conflicts: conflicts ?? [], exports: count > 0 ? exportsAt(root, r.sha, tsPaths) : new Map() });
       notes.push(`${c.id} : \`${r.ref}\` ${r.sha.slice(0, 7)}, base commune ${mergeBase.slice(0, 7)}, ${count} commit(s) non intégré(s)${conflicts?.length ? `, ${conflicts.length} conflit(s) de fusion` : ''}.`);
     }
   }

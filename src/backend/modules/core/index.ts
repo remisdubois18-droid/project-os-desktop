@@ -29,4 +29,26 @@ export const coreModule: BackendModule = {
     reproducedTables: ['events'],
     stationTables: ['actors'],
   },
+  /**
+   * Portées des tables du noyau (R-48, lot L0 de K ; portées proposées par K, déclarées par la coordination, moment C
+   * MC86) : distinctes de `replication`, sans effet sur la capture. Un événement sans projet (`project_id` nul) est de
+   * portée espace ; un lien a la portée de ses deux extrémités (projet de l'objet d'origine, projet de l'objet cible).
+   */
+  tableScopes: {
+    workspace_meta: { kind: 'workspace' },
+    method_versions: { kind: 'workspace' },
+    projects: { kind: 'project', project: { column: 'id' } },
+    ref_counters: { kind: 'project', project: { column: 'project_id' } },
+    items: { kind: 'project', project: { column: 'project_id' } },
+    proposals: { kind: 'project', project: { column: 'project_id' } },
+    project_migrations: { kind: 'project', project: { column: 'project_id' } },
+    project_phases: { kind: 'project', project: { column: 'project_id' } },
+    milestone_decisions: { kind: 'project', project: { column: 'project_id' } },
+    project_baselines: { kind: 'project', project: { column: 'project_id' } },
+    links: {
+      kind: 'link',
+      ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }],
+    },
+    events: { kind: 'project', project: { column: 'project_id' } },
+  },
 };

@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { resolvePacksAccessTarget } from '../../src/backend/modules/packs/access';
+import { packsModule } from '../../src/backend/modules/packs';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { blankMethod } from '../../src/core/methods/builtin';
 import { insertForm } from '../../src/core/packs';
@@ -266,5 +269,22 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
   it('cible d’accès : la bibliothèque est un contenu de l’espace', () => {
     expect(resolvePacksAccessTarget({ method: 'packs.create', params: {} })).toEqual({ projectId: null });
     expect(resolvePacksAccessTarget({ method: 'documents.getTemplate', params: {} })).toBeUndefined();
+  });
+});
+
+describe('portée de la table des packs (R-48, lot L0 de K)', () => {
+  it('packs_versions : portée « workspace », seule table du module, sans problème sur le schéma réel ; aucune capture activée', () => {
+    const db = app.requireSession().db;
+    const columnsOf = (t: string) => {
+      const rows = db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t);
+      return rows.length ? rows.map((r) => r.name) : null;
+    };
+    expect(packsModule.tableScopes).toEqual({ packs_versions: { kind: 'workspace' } });
+    const tables = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'packs\\_%' ESCAPE '\\'`).map((r) => r.name);
+    expect(tables).toEqual(['packs_versions']);
+    const report = checkTableScopes([packsModule], columnsOf);
+    expect(report).toEqual({ problems: [], unscoped: [] });
+    expect(checkTableScopes(BACKEND_MODULES, columnsOf).problems.filter((x) => x.module === 'packs')).toEqual([]);
+    expect(packsModule.replication).toBeUndefined();
   });
 });

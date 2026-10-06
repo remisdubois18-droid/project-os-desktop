@@ -205,6 +205,17 @@ n'est effacé).
 
 ## 4. Synchronisation [P] (dépend de K)
 
+**Accord écrit de K (LIV-20261006-1610-U, moment C MC86 ; fiche de K, étude courte §1 et §2)** : §4.1 à §5
+**accordés**, aux conditions de K : forme conforme à `TableScope` ; passage espace puis compte ; garde de l'appel direct
+seulement (jamais au rejeu, `sync.node` suffit) ; option A avec concordance par portée « compte » avancée à L1 ;
+préférences « dernière écriture acceptée par le point gagne », sans contrôle de révision au rejeu, poste perdant
+prévenu ; modèles d'équipe : contrôle de révision présenté comme un conflit C4. Précisions `ui.*` inscrites au catalogue
+par K (six méthodes toujours permises, deux d'administration). Portées proposées par K (lot L0), à déclarer par U dans
+`src/backend/modules/ui/index.ts` par le champ **`tableScopes`** (jamais `replication`), **dans le même cycle que le
+lot L1 de K** (MC71-UC-7) : `ui_preferences` → `{ kind: 'account', column: 'account_key', noAccountValues: ['local'] }`,
+`ui_team_templates` → `{ kind: 'workspace' }`. `ui_station_preferences` reportée au réalignement ; perdue à une nouvelle
+jonction (limite écrite).
+
 **État construit (U3, MC73-UA-1, UA-6, UA-8)** : aucune déclaration répliquée jusqu'à l'accord écrit de K
 (MC71-UC-4). Le module `ui` porte seulement la **déclaration limitée** choisie par la coordination (forme de `hosting`
 et `extensions`) :

@@ -965,6 +965,12 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-06T16:36Z — `check-overlaps --chantier N` après la poussée de `296b5a4` (R-48)
+- Lancé à 16:25:26Z, après la poussée de `296b5a4` (16:25:09Z) ; assemblage lu : `4c6488e` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 16:36:15Z, sortie 0 (2947 réussis, 36 ignorés ; 103 e2e réussis, 1 ignoré).
+
+### 2026-10-06T16:25Z — LIV-20261006-1610-N reçu (`4c6488e` fusionnée ; R-48 : portées des tables d'extensions)
+- Lu à 16:10Z (notification de 16:09Z). Détail : « Suites de LIV-20261006-1610-N » en fin de fiche.
+
 ### 2026-10-05T19:46Z — `check-overlaps --chantier N` après la poussée de `8751bd9` (MC77)
 - Lancé à 19:35:39Z, après la poussée de `8751bd9` (19:35:30Z) ; assemblage lu : `4b6add2` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 19:45:51Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré).
 
@@ -2495,6 +2501,36 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
 - **Vérifié** : `npm run verify` fini à 19:34:35Z, sortie 0 (2844 réussis, 36 ignorés ; 102 e2e réussis, 1 ignoré) ;
   parcours non root `extensions-host.spec.ts` 2 réussis (19:35:20Z) ; aucun `/tmp/pos-host-*` ; `HOME`, `XDG_*`,
   `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` après la poussée : entrée suivante du journal.
+
+### Suites de LIV-20261006-1610-N (R-48, portées des tables, lot L0 de K) — 2026-10-06
+
+- **Déclaré** (`src/backend/modules/extensions/index.ts`) : `tableScopes` : `extensions`, `extension_versions`,
+  `extension_contributions`, `extension_policy` → `{ kind: 'workspace' }` (proposition de K reprise).
+- **[?] de K tranché : `extension_runs` et `extension_calls` propres au poste** (`stationTables`, avec
+  `extension_grants` et `extension_schedule_state`). **Choix réversible, à revoir (R-42).** Raisons : (1) une exécution
+  est faite **sur ce poste**, avec ses accords (EC-46) et son nœud (`extension_runs.node`) ; (2) ses lignes portent des
+  données de projets : compte rendu R-36 (titres et références des objets modifiés), journal des appels (cibles et
+  messages) ; une portée « espace » les enverrait à tous les postes en réplication partielle, y compris à des comptes
+  qui ne voient pas ces projets ; aucune portée « projet » ne convient (une exécution peut toucher plusieurs projets ou
+  aucun). **Conséquences** : elles quittent aussi l'état initial du point et d'un poste qui rejoint (aujourd'hui copiées
+  là seulement) ; l'activité d'une extension et le rappel R-36 ne se voient que sur le poste qui a exécuté ; les
+  écritures appliquées restent tracées dans l'historique commun (`events`, objets eux-mêmes).
+- **Migration nouvelle `extensions.0007_station_runs`** : retire `extension_runs_no_delete` et
+  `extension_calls_no_delete` (migration figée `0002`), sans quoi le retrait générique des données propres au poste
+  échoue ; le service ne supprime toujours ni exécution ni appel ; `extension_calls_no_update` est gardé.
+  **À figer** (empreinte dans `tests/unit/migrations-frozen.test.ts`, fichier de la coordination).
+- **Essai** (`tests/integration/extensions-station.test.ts`, 10 essais) : `checkTableScopes` sur les modules réels de
+  l'application et les colonnes de la base : aucun problème, aucune table d'extensions sans portée ; **chaque table
+  `extension*` de la base a une portée ou est propre au poste, jamais les deux ni aucune** ; état initial du point et
+  poste qui rejoint : aucune exécution ni appel, gardés sur le poste d'origine. **Mutations** : exécutions non propres
+  au poste → 2 échecs ; déclencheur gardé → 1 échec (retrait générique refusé) ; portée de `extension_policy` retirée →
+  1 échec ; fichiers restaurés.
+- **R-52** : déclarations seulement, aucune fonction nouvelle : aucune bibliothèque à évaluer. **Coût** : moins d'un
+  cycle (fait en un passage).
+- **Vérifié** : `npm install` puis `npm run verify` fini à 16:24:16Z, sortie 0 (2947 réussis, 36 ignorés ; 103 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (16:25:01Z) ; aucun `/tmp/pos-host-*` ; `HOME`,
+  `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` après la poussée : entrée suivante du
+  journal.
 
 ## Annexe — Relecture interne X4 — rapport brut (versé pour MC11-N-1)
 

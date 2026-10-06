@@ -24,4 +24,9 @@ export const importsModule: BackendModule = {
     'imports.scanDocuments': (p) => service(ctx.requireSession()).scanDocuments(p),
     'imports.recordDocuments': (p) => service(ctx.requireSession()).recordDocuments(p),
   }),
+  /** Portées des tables (R-48 ; proposées par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
+  tableScopes: {
+    import_batches: { kind: 'project', project: { column: 'project_id' } },
+    import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
+  },
 };

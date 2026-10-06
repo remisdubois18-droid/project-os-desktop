@@ -2,7 +2,7 @@
  * HTML imprimable (`core/documents/print-html.ts`, décision Q-23) imprimé en PDF par le Chromium des essais
  * (`page.pdf()` de Playwright, même moteur que `webContents.printToPDF` d'Electron) : PDF produit, **aucune requête**
  * émise (texte hostile compris), aucun script exécuté. Prépare le branchement du port de la coordination (demande L-17) ;
- * ne prouve pas `printToPDF` lui-même (processus principal, coordination). Ignoré proprement sans Chromium.
+ * ne prouve pas `printToPDF` lui-même (processus principal, coordination). Ignoré seulement sans exécutable Chromium.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,25 +13,29 @@ import { parseMspdi } from '../../src/core/imports/mspdi';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 
 // Chromium de Playwright ; à défaut (version des navigateurs installés différente), le lien `chromium` du dossier des
-// navigateurs (`PLAYWRIGHT_BROWSERS_PATH`) s'il existe ; sinon l'essai est ignoré.
-async function launch(): Promise<Browser | null> {
-  const args = process.platform === 'linux' ? ['--no-sandbox'] : [];
-  const fallback = process.env['PLAYWRIGHT_BROWSERS_PATH'] ? join(process.env['PLAYWRIGHT_BROWSERS_PATH'], 'chromium') : null;
-  for (const executablePath of [undefined, ...(fallback && existsSync(fallback) ? [fallback] : [])]) {
-    try {
-      return await chromium.launch({ args, ...(executablePath ? { executablePath } : {}) });
-    } catch {
-      /* essai suivant */
-    }
+// navigateurs (`PLAYWRIGHT_BROWSERS_PATH`). Ignoré **seulement si aucun exécutable n'existe** ; un exécutable présent qui
+// ne démarre pas fait échouer l'essai avec sa cause (MC86-L-3).
+const fallback = process.env['PLAYWRIGHT_BROWSERS_PATH'] ? join(process.env['PLAYWRIGHT_BROWSERS_PATH'], 'chromium') : null;
+const candidates = [chromium.executablePath(), ...(fallback ? [fallback] : [])].filter((p) => existsSync(p));
+let browser: Browser | null = null;
+let launchError: unknown = null;
+for (const executablePath of candidates) {
+  try {
+    browser = await chromium.launch({ executablePath, args: process.platform === 'linux' ? ['--no-sandbox'] : [] });
+    break;
+  } catch (e) {
+    launchError = e;
   }
-  return null;
 }
-const browser = await launch();
 afterAll(async () => {
   await browser?.close();
 });
 
-describe.skipIf(browser === null)('impression en PDF par Chromium', () => {
+describe.skipIf(candidates.length === 0)('impression en PDF par Chromium', () => {
+  it('le Chromium trouvé démarre', () => {
+    if (!browser) throw new Error(`Chromium présent (${candidates.join(', ')}) mais non démarré : ${String(launchError)}`);
+  });
+
   it('texte hostile et planning du corpus : PDF produit, aucune requête, aucun script exécuté', async () => {
     const page = await browser!.newPage();
     const requests: string[] = [];
