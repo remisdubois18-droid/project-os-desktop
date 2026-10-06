@@ -3,7 +3,7 @@
  * `components/icons.tsx`, ou le repli neutre pour une rubrique d'un autre module, signalé : `CHARTE.md` §6, règle 1,
  * MC86-U-7) ; l'icône est cachée aux lecteurs d'écran (aucun nom propre : ni `aria-label`, ni `role`, ni `title` ; non
  * focalisable), dessinée à la couleur du texte, d'un seul trait et d'une des deux tailles (MC86-U-4). Contrastes :
- * `tests/unit/ux-charte-contrastes.test.ts`.
+ * `tests/unit/ui-charte-contrastes.test.ts`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
