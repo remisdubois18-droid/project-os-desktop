@@ -1958,3 +1958,4 @@ LibreOffice sous Linux »).
 - **MC89-L-5, L-6, L-7, L-9** : notés (L-5 et L-6 faits par la coordination).
 - **Mutations** (18:22Z, copies restaurées) : remplacement sans confirmation pour la vue en PDF, port appelé avant le contrôle des bornes, borne des lignes retirée (planning) → **3 sur 3 détectées**. Essais ciblés (18:21:52Z) : 18 réussis (exports PDF, matrice).
 - `npm run verify` (fini à 18:34:41Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 286 fichiers réussis, 1 ignoré ; 2 999 tests réussis, 7 ignorés ; e2e 105 réussis. Fichiers : `src/core/formats/{views,conversions}.ts`, `docs/formats/MATRICE.md`, `src/renderer/features/documents/ExportViewAction.tsx`, `tests/integration/documents-export-pdf-print.test.ts`, cette fiche (L-18, journal).
+- `check-overlaps --chantier L` **après la poussée** de `a31c04e` (tête distante vérifiée égale, 18:35:01Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible.
