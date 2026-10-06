@@ -33,15 +33,19 @@ vi.mock('../../src/renderer/api/client', () => ({
     if (method === 'access.status') return { team: true };
     if (method === 'access.myPermissions') return { capabilities: Object.entries(decisions).map(([m, decision]) => ({ method: m, decision })) };
     if (forbid.includes(method)) throw new FakeApiError('FORBIDDEN', 'Refusé');
-    if (GUARDED.includes(method)) return method === 'recordings.meeting' ? { captures: [], recordings: [] } : [];
+    if (GUARDED.includes(method)) return method === 'recordings.meeting' ? { captures: [], recordings: [], consents: [], recordingConsent: null } : [];
     throw new Error(`appel inattendu : ${method}`);
   }),
 }));
 
-// Chaque requête d'écran est lancée tout de suite (le rendu statique n'exécute pas les effets).
+// `useQuery` simulé (MC84-M-1) : au premier rendu, chaque requête est lancée ; au second (`renderTwice`), chacune
+// rend le résultat de sa lecture, dans le même ordre (le rendu statique n'exécute pas les effets).
+const query = { results: [] as unknown[], index: 0, pending: [] as Promise<void>[] };
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
-    void fn().catch(() => undefined);
+    const i = query.index++;
+    if (i in query.results) return { data: query.results[i], error: null, loading: false, reload: () => undefined };
+    query.pending.push(fn().then((r) => void (query.results[i] = r), () => void (query.results[i] = undefined)));
     return { data: undefined, error: null, loading: true, reload: () => undefined };
   },
 }));
@@ -62,7 +66,18 @@ beforeEach(() => {
   calls.length = 0;
   decisions = {};
   forbid = [];
+  query.results = [];
+  query.index = 0;
+  query.pending = [];
 });
+
+/** Rendu, lectures attendues, puis second rendu avec leurs résultats. */
+async function renderTwice(element: Parameters<typeof renderToStaticMarkup>[0]): Promise<string> {
+  renderToStaticMarkup(element);
+  await Promise.all(query.pending);
+  query.index = 0;
+  return renderToStaticMarkup(element);
+}
 
 describe('fonctions de lecture (MC82-M-2, MC83-M-1)', () => {
   const all = () =>
@@ -131,5 +146,47 @@ describe('emploi par les panneaux, avec l’identifiant du projet (MC83-M-2)', (
     const p = calls.filter((c) => c.method === 'proposals.list').map((c) => (c.params as { projectId: string }).projectId);
     expect(p).toEqual(['projet-1', 'projet-1']);
     expect(calls.find((c) => c.method === 'providers.runs')?.params).toEqual({ projectId: 'projet-1' });
+  });
+});
+
+describe('rendu selon la lecture (MC84-M-1)', () => {
+  it('panneau « Enregistrement » sans droit : texte « ne peut pas lire », pas de panneau', async () => {
+    const html = await renderTwice(createElement(MeetingRecordingPanel, { ctx: meetingCtx as never }));
+    expect(html).toContain('data-unreadable="recordings"');
+    expect(html).toContain('Votre compte ne peut pas lire l’enregistrement ni l’accord d’enregistrement de cette réunion.');
+    expect(html).not.toContain('data-recording-panel');
+  });
+
+  it('panneau « Enregistrement » avec un droit partiel : panneau rendu avec les données, sans texte de refus', async () => {
+    decisions = { 'recordings.meeting': 'partial' };
+    const html = await renderTwice(createElement(MeetingRecordingPanel, { ctx: meetingCtx as never }));
+    expect(html).toContain('data-recording-panel="reunion-1"');
+    expect(html).toContain('Aucun accord d’enregistrement en vigueur');
+    expect(html).not.toContain('data-unreadable');
+  });
+
+  it('refus du noyau (`FORBIDDEN`) : même texte, sans bandeau d’erreur', async () => {
+    decisions = { 'recordings.meeting': 'partial' };
+    forbid = ['recordings.meeting'];
+    const html = await renderTwice(createElement(MeetingRecordingPanel, { ctx: meetingCtx as never }));
+    expect(html).toContain('data-unreadable="recordings"');
+    expect(html).not.toContain('role="alert"');
+  });
+
+  it('onglet « Assistants » sans droit : propositions, envois et connexions dits illisibles, sans compteur', async () => {
+    const html = await renderTwice(createElement(AssistantsTab, { ctx: projectCtx as never }));
+    expect(html).toContain('data-unreadable="proposals"');
+    expect(html).toContain('Votre compte ne peut pas lire les propositions de ce projet.');
+    expect(html).toContain('Votre compte ne peut pas lire les envois de ce projet.');
+    expect(html).toContain('Votre compte ne peut pas lire les connexions des fournisseurs.');
+    expect(html).not.toContain('Aucune proposition en attente');
+  });
+
+  it('onglet « Assistants » avec les droits : listes vides dites vides', async () => {
+    decisions = Object.fromEntries(GUARDED.map((m) => [m, 'granted']));
+    const html = await renderTwice(createElement(AssistantsTab, { ctx: projectCtx as never }));
+    expect(html).toContain('Aucune proposition en attente.');
+    expect(html).toContain('Aucun envoi.');
+    expect(html).not.toContain('data-unreadable');
   });
 });
