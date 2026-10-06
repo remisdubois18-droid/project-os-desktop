@@ -509,17 +509,17 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 - Historique des réponses : aucune
 
 ### U-16 — Lecture facultative sans refus inscrit, sûre au changement de compte (K, coordination)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier U — session session_01WbM7LBBHw2vnKr7Ap5gqPh — branche claude/chantier-u-ergonomie — base 2a51662c — 2026-10-06T08:06Z
 - Session destinataire : session_01WbM7LBBHw2vnKr7Ap5gqPh
-- Question exacte : « La coordination et K acceptent-ils d'étudier une garde dans le noyau pour les lectures facultatives de l'interface : par exemple un appel qui porte le compte sous lequel l'écran a lu ses droits et qui est refusé **sans inscription au Journal** (erreur distincte) si le compte courant n'est plus celui-là ; ou une option de lecture « sans trace si refusée » réservée aux lectures ? Sans elle, un appel parti juste avant `access.selectAccount` s'exécute sous le nouveau compte et inscrit un refus. »
+- Question exacte : « La coordination et K acceptent-ils d'étudier une garde dans le noyau pour les lectures facultatives de l'interface : par exemple un appel qui porte le compte sous lequel l'écran a lu ses droits et qui est refusé **sans inscription au Journal** (erreur distincte) si le compte courant n'est plus celui-là ; ou une option de lecture « sans trace si refusée » réservée aux lectures ? Sans elle, de la demande de changement de compte (`access.selectAccount`) jusqu'à la réception de sa notification par l'écran, un appel lancé par l'écran s'exécute sous le nouveau compte et, s'il lui est refusé, inscrit un refus ; la limite vaut pour `permissionFor`, `callIfAllowed` et `readProjectRights`. » (texte corrigé, MC84-U-3)
 - Contexte : LIV-20261006-0735-U (MC82-M-1). Piste du relecteur confirmée (`tests/unit-web/ux-changement-compte.test.ts`). Correction de U : un chargement dépassé ou un écran quitté n'appelle plus le noyau ; essai e2e rendu déterministe. Mesures sur l'application (ancien parcours de l'essai, préparation pendant « Mon travail », 20 répétitions) : code d'avant 2 échecs, correction 1 échec, chaque fois un `proposals.list` déjà parti ; un contrôle du compte par `access.status` avant chaque appel a été essayé et écarté (14 échecs sur 20 : il allonge le chargement). Vu de l'interface, lire le droit puis appeler n'est jamais atomique.
 - Options : (a) garde par compte attendu, refus sans trace ; (b) option « sans trace si refusée » pour les lectures ; (c) limite écrite, rien au noyau.
 - Bloqué : rien (limite écrite).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
+- Réponse en vigueur : REP-20261006-0845-U (choix réversible de la coordination, R-42 ; LIV-20261006-0845-U) : (c) limite écrite pour l'instant ; (a) proposée à K pour l'étude du moment A de la construction de R-48 ; (b) refusée (une lecture « sans trace si refusée » laisserait un écran effacer des refus du Journal)
 - Historique des réponses : aucune
 
 ## Journal
@@ -832,6 +832,31 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,2 min). Non vérifié sous Windows.
 - Contrôle des chevauchements après la poussée de `8a2643cb` : `node scripts/controle/check-overlaps.mjs --chantier U` à
   08:06Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
+
+### 2026-10-06T08:54Z — LIV-20261006-0845-U reçu (moment C MC84, réponse à U-16)
+
+- Lu à 08:40Z : `8a2643c`, `52bc841` levés sans réserve, intégrés (`71b34af`) ; assemblage `85f1b4ee` fusionné. U-16
+  mise à jour (réponse REP-20261006-0845-U : (c), (a) proposée à K, (b) refusée).
+- Mineurs MC84 repris avec ce lot :
+  - **U-1** : essai `tests/unit-web/ux-sortie-ecran.test.ts` : écrans réellement rendus, effets joués puis nettoyés
+    pendant le chargement ; aucune lecture de projet après le départ. Mutations « pas de nettoyage au démontage »
+    (« Mon travail », puis « Réunions ») **détectées**. `SupersededLoadError` jamais affichée : la raison est écrite
+    au-dessus de la classe (nouvelle génération de `useQuery`, ou écran démonté ; un seul écran par chargeur) ;
+  - **U-2** : « Réunions » : droits du projet relus dans le `try` (le projet compte « en échec ») ; essai ajouté,
+    mutation détectée ;
+  - **U-3** : limite exacte dans l'en-tête de `components/permissions.ts` (fenêtre de la demande de changement de compte
+    à la réception de sa notification ; vaut aussi pour `permissionFor` et `callIfAllowed`) ; texte de U-16 corrigé ;
+  - **U-4** : diagnostic de l'e2e : Beta et le compte propriétaire nommés ;
+  - **U-5** : noté (au prochain échec observé, compte et projet du refus cités ici) ; aucun échec observé depuis ;
+  - **U-6** : précision : l'essai sur le code d'avant compte 6 refus dans la version de l'essai poussée à `8a2643cb`,
+    8 dans celle du relecteur ;
+  - **U-7** : `projectRightsReader` retiré de `components/permissions.ts` (aucun appelant ; ajout de U, suggestion
+    de la relecture).
+- Vérifié : `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 272 fichiers d'essais, 2870 essais
+  réussis, 36 ignorés ; e2e : 102 réussis, 1 ignoré, en 6,6 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée de `34f12c29` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  08:54Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
   chevauchement trouvé ».
 
 ## Compte rendu
