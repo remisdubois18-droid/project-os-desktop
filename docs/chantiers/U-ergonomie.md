@@ -896,6 +896,33 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   15:12Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
   chevauchement trouvé ».
 
+### 2026-10-06T16:43Z — LIV-20261006-1610-U reçu (moment C MC86) : réserves et mineurs de la charte
+
+- Lu à 16:09Z : charte et icônes levées sous réserves, intégrées (`4c6488e`) ; assemblage fusionné ; `npm install`.
+- **MC86-U-1** : `leaveWorkspace` consulte la garde sans la retirer ; le cadre la retire seulement après une fermeture
+  réussie. Essai « fermeture refusée → garde gardée » (`ux-garde-sortie.test.ts`) ; l'ancien comportement le fait
+  échouer (vérifié).
+- **MC86-U-2** : `#fff` de la barre remplacé par le jeton `--sidebar-active-text` ; doublon `.nav-sub.active` retiré.
+- **MC86-U-3** : deux libellés de `CHARTE.md` §2 corrigés.
+- **MC86-U-4** : essai des attributs des icônes (`focusable="false"` ; ni `aria-label`, ni `role`, ni `title`) ; essai
+  `tests/unit/ux-charte-contrastes.test.ts` : 24 couples recalculés depuis les jetons de `styles.css` (un bleu principal
+  éclairci sous le seuil le fait échouer, vérifié). Vitest rend un `.css` vide même en `?raw` : l'essai lit le fichier
+  sur le disque (`tests/unit`).
+- **MC86-U-5** : l'essai des captures pose le nom fictif « Personne de démonstration » (« Modifier mon nom ») avant
+  toute modification ; captures « après » refaites.
+- **MC86-U-7** : `ux-icones.test.ts` exige une icône déclarée pour les entrées du cadre et accepte le repli neutre pour
+  une rubrique d'un autre module, signalé par un avertissement.
+- **MC86-COORD-1** : barre latérale 256 px (au lieu de 240), marges resserrées, barre de défilement fine, entrées
+  principales en 0,9 rem (12,6 px), écart icône-libellé 6 px : les libellés courants tiennent sur une ligne et
+  « Extensions » reste à l'écran à 1280 × 800 ; l'essai des captures vérifie une ligne par libellé (il échouait à 264 et
+  288 px en 14 px avec la police de substitution). Une barre de 280 px faisait échouer `extensions-applied.spec.ts` (N :
+  ligne de tableau plus entièrement visible) : largeur ramenée à 256 px, essai de N vert. Captures « après » refaites.
+- **Portées du module `ui` et accord de K** : consignés dans l'ADR-U1 §4. La déclaration `tableScopes` se fera dans le
+  même cycle que le lot L1 de K (rien de déclaré dans ce lot).
+- Vérifié : `npm install` puis `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 282 fichiers
+  d'essais, 2949 essais réussis, 36 ignorés ; e2e : 103 réussis, 1 ignoré, en 6,9 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée : OVERLAP_PLACEHOLDER
+
 ## Compte rendu
 
 (à compléter par le chantier)
