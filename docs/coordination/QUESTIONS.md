@@ -83,6 +83,8 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
+Au 2026-10-06 à 13:47Z : **Q-21, Q-22 et Q-23 répondues** : Q-21 option (b), compte rendu et brouillon remis tels quels à l'invité (rapport `REP-20261006-1347-R-48-Q21`) ; Q-22 icônes oui, en plus du texte et sans surcharge, carte blanche sur la charte (`REP-20261006-1347-R-50-Q22`) ; Q-23 bibliothèques reprises si on a le droit de les utiliser et qu'elles sont reconnues, le reste développé par le projet (`REP-20261006-1347-R-52-Q23`). Reste à la main du propriétaire, non bloquant : confirmation MC68-K-5 (brouillon partagé lisible aussi par les lecteurs du projet) et heure de la tâche de nuit (proposition 03:30).
+
 Au 2026-10-05 vers 17:15Z : **Q-23 en attente** (inventaire des bibliothèques à reprendre, R-52 ; `REGISTRE_DECISIONS.md` § R-52) ; puis, au 2026-10-05 vers 15:10Z : **Q-22 en attente** (charte neutre du chantier U : option A ou B, nom affiché « Project OS », icônes dans le menu ; captures `docs/ergonomie/2026-10-05-charte/` ; texte dans `REGISTRE_DECISIONS.md` § R-50) ; **Q-21 toujours en attente** (R-48 : compte rendu remis à un invité ; coût de (a) : 2 à 3 cycles), avec la confirmation sur le brouillon partagé.
 
 Au 2026-10-05 vers 10:20Z : **R-51 répondue** (personnalisation : « me suit partout », modèle d'équipe proposé jamais imposé, rubriques interdites masquées par défaut, tout dans le même lot ; rapport `REP-20261005-0945-R-51`) ; **Q-21 en attente** (R-48 : compte rendu remis à un invité, titres des points de l'ordre du jour remplacés ou non par l'intitulé neutre ; texte et options dans `REGISTRE_DECISIONS.md` § R-48), avec une confirmation sur le brouillon partagé (MC68-K-5).
