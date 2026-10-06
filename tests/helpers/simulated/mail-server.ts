@@ -38,7 +38,9 @@ export interface SimulatedMail {
   /** Pannes et modes de sécurité (MC11-M-3) : réponse d'identification qui reprend le secret, réponse géante, STARTTLS. */
   /** Réponses `FETCH` écrites (mode `manyFetch`) : arrêt dès que le client ferme la liaison (MC86-M-1). */
   fetchWritten: number;
-  mode: { noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
+  /** Octets des réponses non étiquetées écrites en masse (modes `floodExamine`, `floodSearch`, MC88-M-2). */
+  floodWritten: number;
+  mode: { floodExamine?: boolean; floodSearch?: boolean; noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -75,6 +77,23 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     fail: {},
     mode: {},
     fetchWritten: 0,
+    floodWritten: 0,
+  };
+  /**
+   * Inondation de réponses non étiquetées (64 Kio par tour, 40 Mio au plus), puis la réponse finale `then` ; l'écriture
+   * s'arrête dès que le client ferme la liaison (MC88-M-2).
+   */
+  const flood = (sock: Socket | TLSSocket, then: () => void) => {
+    const line = `* OK ${'x'.repeat(1000)}\r\n`;
+    const chunk = line.repeat(64);
+    const step = () => {
+      if (sock.destroyed) return;
+      if (state.floodWritten >= 40 * 1024 * 1024) return then();
+      sock.write(chunk);
+      state.floodWritten += chunk.length;
+      setImmediate(step);
+    };
+    step();
   };
   const caps = () => `IMAP4rev1${state.mode.noStarttls ? '' : ' STARTTLS'}${state.mode.announceId ? ' ID' : ''}`;
 
@@ -122,9 +141,11 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         if (typeof state.mode.echoSecretOnExamine === 'string') return w(`${tag} NO ${state.mode.echoSecretOnExamine}${state.password}\r\n`);
         if (state.mode.echoSecretOnExamine) return w(`${tag} NO boîte indisponible pour le mot de passe ${state.password}\r\n`);
         if (!/^(EXAMINE|SELECT) "?INBOX"?(\s|$)/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
+        if (state.mode.floodExamine) return flood(sock, () => w(`${tag} OK [READ-ONLY] done\r\n`));
         w(`* ${state.inbox.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
         return w(`${tag} OK [${cmd.startsWith('EXAMINE') ? 'READ-ONLY' : 'READ-WRITE'}] done\r\n`);
       }
+      if (cmd === 'UID SEARCH ALL' && state.mode.floodSearch) return flood(sock, () => w(`* SEARCH\r\n${tag} OK SEARCH completed\r\n`));
       if (cmd === 'UID SEARCH ALL') {
         w(`* SEARCH ${state.inbox.map((x) => x.uid).join(' ')}\r\n`);
         return w(`${tag} OK SEARCH completed\r\n`);
