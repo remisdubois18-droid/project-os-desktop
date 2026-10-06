@@ -15,6 +15,7 @@ import { isModuleColumn } from '../../../core/domain/view-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
+import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
 import { xmlSafeText } from '../../../core/documents/xml';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
@@ -90,8 +91,8 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   let rows = table.rows.map((r) => r.cells);
   checkExportCells(rows.length, header.length, exportViewLimits.maxCells);
   let truncated = 0;
-  // Classeurs (.xlsx, .ods) : 32 767 caractères au plus par cellule (limite d'Excel ; borne de lecture des classeurs du
-  // produit, `MAX_CELL_CHARS`) ; le CSV garde le texte entier.
+  // Classeurs (.xlsx, .ods) et PDF : 32 767 caractères au plus par cellule (limite d'Excel ; borne de lecture des
+  // classeurs du produit, `MAX_CELL_CHARS` ; borne d'une cellule imprimée) ; le CSV garde le texte entier.
   if (p.format !== 'csv') {
     rows = rows.map((r) =>
       r.map((c) => {
@@ -102,10 +103,20 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     );
   }
 
+  // PDF (décision Q-23, demande L-17) : document imprimable de Project OS, imprimé par le port du processus principal ;
+  // bornes du document (20 000 lignes, taille) contrôlées avant l'impression ; le résultat n'est jamais cru.
+  let pdf: Buffer | null = null;
+  if (p.format === 'pdf') {
+    const html = printHtml(viewPrintDocument(detail.project.name, view.label, header, rows, printedBy(new Date())));
+    pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));
+    if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'Export de la vue en PDF : l’impression n’a pas produit un PDF ; rien n’a été écrit.');
+  }
+
   let written;
   try {
     let content: string | Buffer;
-    if (p.format === 'csv') content = toCsv(header, rows);
+    if (pdf) content = pdf;
+    else if (p.format === 'csv') content = toCsv(header, rows);
     else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
       const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });

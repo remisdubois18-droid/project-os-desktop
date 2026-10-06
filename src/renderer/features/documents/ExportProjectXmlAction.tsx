@@ -6,6 +6,7 @@
  */
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
+import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import type { useRunner } from './common';
 
@@ -29,6 +30,30 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
   return (
     <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-project-xml={version} title="Fichier XML de projet (MSPDI) écrit par Project OS, lisible par les outils de planification ; ce n’est pas une nouvelle version">
       Exporter en XML de projet…
+    </Button>
+  );
+}
+
+/**
+ * Action « Exporter le planning en PDF… » d'une version de planning (décision Q-23 ; libellé distinct de « Exporter en
+ * PDF… », la conversion du fichier par le convertisseur facultatif) : document imprimé par Project OS (impression
+ * intégrée, aucun convertisseur), à l'emplacement choisi (fenêtre commune R-41) ; jamais une nouvelle version.
+ */
+export function ExportPlanningPdfAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: ReturnType<typeof useRunner> }) {
+  const { run, busy } = runner;
+  const exportTo = async () => {
+    const target = await run(() =>
+      call('shell.chooseSaveTarget', { title: `Exporter en PDF le planning de la version ${version}`, defaultPath: `${portableFileName(title, 'Planning', 120)} v${version}.pdf`, filters: [{ name: 'Document PDF (.pdf)', extensions: ['pdf'] }] }),
+    );
+    if (!target) return;
+    await run(
+      () => call('documents.exportPlanningPdf', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }),
+      (r) => `Planning de la version ${r.version} exporté en PDF (${plural(r.tasks, 'tâche', 'tâches')}, ${plural(r.resources, 'ressource', 'ressources')}${r.replaced ? ', fichier existant remplacé' : ''}) — ${r.path}`,
+    );
+  };
+  return (
+    <Button size="sm" disabled={busy} onClick={() => void exportTo()} data-export-planning-pdf={version} title="Tâches et ressources du planning, imprimées en PDF par Project OS ; ce n’est pas une nouvelle version">
+      Exporter le planning en PDF…
     </Button>
   );
 }
