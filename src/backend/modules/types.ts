@@ -6,6 +6,7 @@ import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../c
 import type { FileRef, UncapturedReason } from '../../core/contracts/capture';
 import type { Actor, FieldValues, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
+import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
@@ -245,7 +246,8 @@ export interface ReplicationDeclaration {
    * Genres d'entité — valeurs de `events.entity_kind`, **jamais** de `events.action` (les actions sont partagées avec le
    * noyau, ADK9-5) — dont l'historique est propre au poste (R-35, Q3 ; dérogation ADK9-5 retenue par la coordination le
    * 2026-10-02). `sync` retire leurs lignes de la **copie** de l'état initial (préparation par le point) et de l'espace
-   * rejoint après `sync.join`, avant son ouverture, et nulle part ailleurs : l'historique reste en ajout seul partout
+   * rejoint après `sync.join`, avant son ouverture, et nulle part ailleurs (sauf les deux gestes de R-48 ci-dessous) :
+   * l'historique reste en ajout seul partout
    * (déclencheurs levés puis recréés dans la même transaction de la seule copie de préparation) ; l'historique du poste
    * d'origine n'est jamais modifié. Le **nombre et la plage** des numéros retirés sont gardés **sans contenu** et lus par
    * le contrôle d'intégrité du journal (`backup.auditIntegrity`), qui dit « lignes propres au poste d'origine retirées
@@ -255,6 +257,14 @@ export interface ReplicationDeclaration {
    * chaque `sync.join` : le poste qui rejoint perdrait le relevé du point et verrait des lacunes) ; lus par une fonction
    * exportée par K, que `src/backend/modules/backup/audit.ts` (coordination) appelle. K traite aussi ces genres comme des
    * événements propres au poste partout où l'historique est comparé (K14L-16).
+   *
+   * **Extension R-48 (C-6, ADR-K11 v4 §B.1, §B.2 ; lot L0, construite en L1 et L2)**, toujours dans une **copie de
+   * préparation** jamais ouverte, ni dans un espace ouvert : (1) **retrait par portée** : l'état réduit d'un poste,
+   * préparé par le point, ne garde de `events` que les lignes de portée espace (`project_id` nul) et celles des projets
+   * en portée ; les numéros retirés sont relevés par plages (projet, nombre, premier et dernier numéro, contexte
+   * `scope`), lus par le même contrôle d'intégrité ; (2) **report de l'historique propre au poste** au réalignement :
+   * toutes les lignes dont `isStationHistory` est vrai (actions du poste **et** genres déclarés ici), ajoutées dans la
+   * copie préparée avant son ouverture, avec leur plage relevée. L'historique d'un espace ouvert n'est jamais modifié.
    */
   stationEventKinds?: readonly string[];
   /** Contenu partagé hors du journal des opérations (ADR-K8 (b3), lot K-14) ; lu génériquement par `sync` et le point. */
@@ -265,6 +275,64 @@ export interface ReplicationDeclaration {
    * `SharedContentDeclaration`).
    */
   managedFiles?: readonly ManagedFilesDeclaration[];
+}
+
+/* ------------------------------------------------------------------ Portées des tables (R-48, ADR-K11 v4 §A, v5 §4 ; lot L0) */
+
+/**
+ * Chemin d'une ligne vers son projet : valeur de `column` dans la ligne, puis, pour chaque étape de `via`, valeur de
+ * `column` dans la ligne de `table` dont `key` vaut la valeur courante. Valeur nulle à une étape : la ligne est de
+ * portée **espace** (par exemple un événement sans projet). Noms : identifiants SQL simples.
+ */
+export interface ProjectPath {
+  column: string;
+  via?: readonly ProjectPathStep[];
+}
+export interface ProjectPathStep {
+  table: string;
+  key: string;
+  column: string;
+}
+
+/**
+ * Portée d'une table répliquée ou reproduite (R-48) : ce qu'un poste en reçoit, au tirage comme dans l'état initial
+ * ou réduit, selon le **compte qui synchronise** ce poste (Q-4) :
+ * - `workspace` : tous les postes de l'équipe ;
+ * - `project` : les postes dont le compte lit ce projet (projet entier ; copies partielles : ADR-K11 v4 §C) ;
+ * - `link` : une ligne qui relie deux projets a la portée de **ses deux** extrémités (lien `depends_on` entre projets) ;
+ * - `account` : les postes dont le compte qui synchronise est la valeur de `column` (préférences de U, R-51) ; une valeur
+ *   de `noAccountValues` (par exemple `local`, préférences d'un espace individuel) ne désigne aucun compte : la ligne
+ *   n'est remise à **aucun** poste et reste gardée au point (MC71-UC-11).
+ * Le point garde toujours toutes les lignes. Une table propre au poste (`stationTables`) n'a pas de portée.
+ */
+export type TableScope =
+  | { kind: 'workspace' }
+  | { kind: 'project'; project: ProjectPath }
+  | { kind: 'link'; ends: readonly [ProjectPath, ProjectPath] }
+  | { kind: 'account'; column: string; noAccountValues?: readonly string[] };
+
+/**
+ * Portées déclarées par un module, par nom de table (`BackendModule.tableScopes`). **Distinct de `replication`**
+ * (relectures MA48-1, MA48B-2) : déclarer la portée d'une table n'active **pas** la capture des méthodes de son module ;
+ * activer la capture d'un module reste une décision distincte, demandée par son responsable. D'ici L2, une table
+ * répliquée sans portée déclarée garde le comportement actuel (copiée dans l'état initial seulement si son module ne
+ * déclare pas de réplication ; remise à tous sinon) ; L2 refuse une table répliquée sans portée.
+ */
+export type TableScopes = Readonly<Record<string, TableScope>>;
+
+/**
+ * Ports des réunions pour R-48 (ADR-K11 v4 §A.4, §E ; lot L0 : déclarés ici, fournis par le module des réunions en
+ * L4, consommés par le point et le contrôle d'accès de K en L1 et L3). Lecture seule, dans la session donnée.
+ */
+export interface MeetingGuestPorts {
+  /**
+   * Comptes **invités** d'un objet : participants reliés à un compte actif (`meeting_participants.account_id`) de la
+   * réunion, si l'objet est une réunion, un objet qu'elle a produit (`produced_by`) ou une de ses pièces jointes ; vide
+   * sinon. Un invité qui lit déjà le projet y figure aussi : le point choisit le mode (projet entier ou copie).
+   */
+  guestsOf(session: WorkspaceSession, objectId: string): readonly string[];
+  /** Document de la réunion pour un invité (Q-14, Q-7, Q-21 (b)) ; `null` si l'identifiant n'est pas une réunion. */
+  guestDocument(session: WorkspaceSession, meetingId: string): GuestMeetingDocument | null;
 }
 
 /* ------------------------------------------------------------------ Contenus : fichiers gérés (C5) et partages (ADR-K8) */
@@ -528,6 +596,10 @@ export interface BackendModule {
   resolveAccessTarget?(call: { method: string; params: unknown }, session: WorkspaceSession): AccessTarget | undefined;
   /** Déclarations de réplication (pré-câblage P3-1, D3-2) ; sans elles, aucune table du module n'est déclarée. */
   replication?: ReplicationDeclaration;
+  /** Portées des tables du module (R-48, lot L0) ; n'active jamais la capture (voir `TableScopes`). */
+  tableScopes?: TableScopes;
+  /** Ports des réunions pour R-48 (lot L0) ; fournis par le seul module des réunions, en L4. */
+  meetingGuests?: MeetingGuestPorts;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */

@@ -6,7 +6,7 @@
 import type { MeetingsApi } from '../../../core/contracts/api';
 import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
-import type { BackendModule, Handlers, ModuleContext } from '../types';
+import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { resolveMeetingsAccessTarget } from './access';
 import { meetingsMigrations } from './migrations';
 import { MeetingService } from './service';
@@ -42,10 +42,26 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
   };
 }
 
+/** Chemin d'une ligne vers son projet par la réunion (objet du noyau, `items.project_id`). */
+const viaMeeting = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
+
 export const meetingsModule: BackendModule = {
   id: 'meetings',
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
   resolveAccessTarget: resolveMeetingsAccessTarget,
+  /**
+   * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau). Déclarer une portée n'active pas
+   * la capture : le module ne déclare pas encore sa réplication (lot L4, avec la vérification du rejeu de ses écritures).
+   */
+  tableScopes: {
+    meeting_details: { kind: 'project', project: { column: 'project_id' } },
+    meeting_agenda: { kind: 'project', project: viaMeeting('meeting_id') },
+    meeting_participants: { kind: 'project', project: viaMeeting('meeting_id') },
+    meeting_attachments: { kind: 'project', project: viaMeeting('meeting_id') },
+    meeting_proposals: { kind: 'project', project: viaMeeting('meeting_id') },
+    meeting_minutes_drafts: { kind: 'project', project: viaMeeting('meeting_id') },
+    meeting_minutes: { kind: 'project', project: viaMeeting('meeting_id') },
+  },
 };

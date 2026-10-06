@@ -396,7 +396,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-05 | Module `ui` (chantier U, lot U3 ; moment C MC73) | Huit méthodes `ui.*` du compte courant : `ui.getPreferences`, `ui.setPreferences`, `ui.resetPreferences`, `ui.adoptTemplate`, `ui.listTemplates`, `ui.setStationPreferences`, `ui.publishTeamTemplate`, `ui.retireTeamTemplate` (paramètres et résultats : `src/core/contracts/api/ui.ts`) ; la clé du compte n'est jamais un paramètre. Documents `src/core/ui/layout.ts` (formats `project-os/ui-menu`, `ui-home`, `ui-dashboard`, version 1 ; portées `menu`, `home`, `dashboard:<clé de méthode>` de 90 caractères au plus ; 64 Kio), surface du contrat importée par `ui.ts`, un seul responsable (U). Migration `ui.0001_preferences` (quatre tables, fait `installed_at`) figée. Actions d'historique `ui.template.published` et `ui.template.retired` (genre `ui_template`), libellées par la coordination. **Aucune déclaration de réplication** (accord écrit de K attendu, MC71-UC-4) ; déclaration limitée `stationTables` et `uncapturedMethods` permise (MC73-UA-1). Précisions d'accès `ui.*` attendues de K (MC71-UC-15) | Additif |
 | 2026-10-05 | Contrat d'interface `src/renderer/shell/navigation.tsx` (U, par CH-48 ; ajout seulement ; moment C MC73) | `NavigationApi.setLeaveGuard?(guard: LeaveGuard | null)` (facultatif ; `LeaveGuard = () => boolean`, `false` pour rester, une seule garde à la fois) consultée quand l'écran change (autre entrée du cadre, autre rubrique ou autre projet ; un autre onglet ou une fiche du même projet est le même écran : la garde n'y est ni consultée ni retirée, MC73-UB-1, MC74-UC-2) et au nouveau clic sur la rubrique déjà ouverte ; routes ajoutées `my-work`, `meetings`, `all-sections`, `help` ; le Studio s'y branche depuis le 2026-10-06 (coordination, U-11 : garde posée tant qu'un brouillon de méthode est modifié), correction MC73-UB-1 intégrée au moment C MC74 ; limite : « Changer d'espace » ne consulte pas la garde (U11-1, à U) | Additif |
 
-## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02)
+## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02) ; réplication partielle (R-48, §9.7)
 
 Lot de contrat unique écrit par la coordination (suites de la revue `docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md`,
 qui font foi ; `docs/chantiers/controle/analyse-2026-09-30-decoupage-C4-C7.md` §3.3), corrigé après sa vérification
@@ -435,15 +435,17 @@ d'un rejeu et tests de contrat seulement (`tests/unit/contrat-k14.test.ts`, `tes
    (limite écrite) ; test du gestionnaire : `dueAt − durationDays` égale l'heure du partage, avec une marge de **10 minutes avant et 5 minutes après** pour l'écart d'horloge entre l'origine et le point (MC34-M-6, choix réversible : une marge d'une heure laissait passer une échéance comptée depuis un enregistrement partagé dans l'heure). Sont vérifiables **à l'origine seulement** (liste complète, MC34-M-12) : la portée invoquée, le lien enregistrement-réunion, l'appartenance de l'enregistrement au projet donné, l'auteur de l'enregistrement, l'accord d'enregistrement en vigueur, l'empreinte et la taille du contenu. **Aucune contrainte
    `CHECK` à liste de valeurs** dans une table répliquée (sorte, portée, état d'un partage ou d'une demande ; MC31-M-7,
    MC32-M-4, MC33-M-3) : la valeur est validée par le contrat à l'entrée du gestionnaire et au rejeu ; un état nouveau
-   n'exige pas de reconstruire une table répliquée. **Limite générale** (MC32-M-7) : l'objet réunion lui-même
-   (titre, date) est un objet du noyau (`items`), copié comme tout objet de projet sur tous les postes de l'équipe et
-   masqué à l'écran aux comptes qui ne lisent pas le projet (contrôle local) ; la décision R-46 D est tenue pour les
-   données du partage, pas pour cette copie générale (question R-48 au propriétaire). Même limite pour les
-   **identifiants** (MC34-M-1, moment C MC34) : les identifiants du noyau sont des UUID v7, qui portent leur heure de
-   création à la milliseconde ; l'identifiant d'un enregistrement (`recordingId`), répliqué dans les paramètres captés,
-   les lignes du partage et `events.data`, redonne donc l'heure de l'enregistrement à tous les postes de l'équipe, comme
-   l'identifiant et la date de la réunion copiés dans `items` ; limite écrite, rattachée à R-48 (si le propriétaire
-   demande une réplication partielle, les identifiants répliqués du partage deviendront opaques). Le titre et la date voyagent dans le contenu, une enveloppe stricte
+   n'exige pas de reconstruire une table répliquée. **Limite générale** (MC32-M-7), **levée par R-48** (option (b), réécrite par K au lot L0, C-4 ; la règle R-46 D est
+   inchangée, seul le moyen change, MA48-12) : jusqu'aux lots L1 et L2 de la mission 4 de K, l'objet réunion (titre,
+   date) est un objet du noyau (`items`), copié comme tout objet de projet sur tous les postes de l'équipe et masqué à
+   l'écran aux comptes qui ne lisent pas le projet ; **à partir de L1 et L2**, un poste ne reçoit que les projets que le
+   compte qui le synchronise lit (portée « projet » des tables, §9.7), et une réunion n'est copiée que chez ses lecteurs
+   et, en copie de lecture, chez ses invités (R-48 ; R-46 D étendue aux invités) : titre et date ne quittent plus le
+   cercle des lecteurs et des invités. Les **identifiants** (MC34-M-1 : UUID v7, qui portent leur heure de création)
+   suivent la même portée : les lignes du partage sont de portée projet, remises aux seuls lecteurs ; **la mesure des
+   identifiants opaques devient sans objet pour le partage** (C-4). Restent visibles de toute l'équipe, résidu accepté
+   par le propriétaire (Q-6, Q-15) : les identifiants de projet cités par les attributions et permissions, et les noms
+   de projet cités dans les textes des événements de rôle. Le titre et la date voyagent dans le contenu, une enveloppe stricte
    (`RecordingShareEnvelope` : format, version, sorte, titre, date, texte), servie aux seuls lecteurs, écrite par
    `encodeRecordingShareEnvelope` (non-conformité : `VALIDATION` avec le champ en cause, K14L-11) et lue par
    `decodeRecordingShareEnvelope` (taille bornée, UTF-8 strict, objet strict). Le texte reçu est montré en texte seul,
@@ -768,3 +770,32 @@ postes et point de même version. `audio` sera un ajout à `RECORDING_SHARE_KIND
 Points ouverts : fichier de l'espace hors projet au magasin du point (`projectColumn`
 absent, C5) ; élément de file devenu sans objet (partage déjà dans l'état visé : présenté, puis retiré par M, règle à
 écrire) ; méthode commune de dépôt `workspace.stageFile` (proposition, coordination).
+
+### 9.7 Réplication partielle par projet et réunions partagées (R-48, mission 4 de K ; écrit par K au lot L0, C-4)
+
+Décisions du propriétaire : R-48 (option (b), choix Q-1 à Q-20, Q-21 (b)) ; étude ADR-K11 v4 modifiée par la v5 (fiche
+de K) ; réponses de la coordination C-1 à C-7 (`coordination/reponses/REP-20261006-1400-K-R48.md`). Lot L0 : **contrat
+seul**, formes figées et non branchées, sauf les déclarations de portée des modules de K et les précisions d'accès
+`ui.*`.
+
+1. **Portée de chaque table** répliquée ou reproduite (`BackendModule.tableScopes`, `src/backend/modules/types.ts`) :
+   `workspace`, `project` (chemin vers le projet), `link` (les deux extrémités) ou `account` (colonne du compte, valeurs
+   « sans compte » jamais remises). **Distincte de `replication`** : déclarer une portée n'active jamais la capture des
+   méthodes d'un module. Contrôle : `checkTableScopes` (`src/backend/modules/sync/scopes.ts`). Jusqu'au lot L2, une
+   table sans portée garde le comportement actuel ; L2 la refuse, après les déclarations des autres modules (portées
+   proposées par K dans sa fiche, transmises par la coordination).
+2. **Portée d'une opération** : celle des lignes répliquées qu'elle écrit, relevée au point pendant le rejeu, jamais
+   élargie par ses événements ; liste vide = « origine seule ». Remise seulement si toute sa portée est dans celle du
+   poste ; opérations de portée espace rejouées partout, « le point fait foi » (ni décision d'accès, ni délégation, ni
+   contrôle d'existence au rejeu reçu), la portée étant transmise par le point.
+3. **Protocole 2** (`SYNC_PROTOCOL_V2`, `src/core/sync/protocol.ts`) : opérations avec leur portée, documents de copie
+   (réunion pour un invité, objet et en-tête d'une copie partielle, retrait), signal de changement de portée et
+   réalignement par un état initial réduit. Branché aux lots L1 et L2 ; les espaces d'équipe du protocole 1 sont alors
+   refusés (C-5).
+4. **Ports des réunions** (`MeetingGuestPorts`) : invités d'un objet ; document de la réunion pour un invité
+   (`GuestMeetingDocument`, `src/core/contracts/api/meetings.ts`). Q-21 (b) : compte rendu et brouillon tels quels ;
+   intitulé neutre seulement dans la liste des points repris d'un élément. Fournis par le module des réunions en L4.
+5. **Historique** (C-6, commentaire de `stationEventKinds`) : retrait par portée dans l'état réduit, relevé par plages ;
+   report de tout l'historique propre au poste au réalignement ; contrôle d'intégrité des deux (A, en L2 si nécessaire).
+6. **Ce qu'un poste reçoit d'un projet** (`ProjectReach`, `src/core/contracts/api/access.ts`) : projet entier, partie
+   en lecture seule (Q-10 (ii), Q-11), invité, rien ; calculé au lot L3.
