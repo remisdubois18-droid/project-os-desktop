@@ -1,0 +1,76 @@
+/**
+ * Impression en PDF d'un document HTML autonome (demande L-17 du chantier L ; réponse `REP-20261006-1630-L-17.md`,
+ * décision Q-23 : `webContents.printToPDF` d'Electron, aucune bibliothèque ni convertisseur). Le module donne un HTML
+ * qu'il a produit lui-même, jamais un chemin ni une adresse ; le processus principal l'imprime dans une fenêtre cachée
+ * et isolée (`src/main/print-host.ts`). Réservé au module `documents` : tout autre module reçoit `FORBIDDEN`. Hors
+ * d'Electron (essais, assistant hors ligne), aucun imprimeur : `UNSUPPORTED`.
+ */
+import { PosError } from '../../core/contracts/errors';
+
+/** Taille maximale du HTML à imprimer (octets UTF-8). */
+export const PRINT_MAX_INPUT_BYTES = 20 * 1024 * 1024;
+/** Taille maximale du PDF rendu. */
+export const PRINT_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+/**
+ * Délai maximal d'une impression (chargement et rendu). Mesuré sous Linux (Electron 44, 2026-10-06) : un document de
+ * 5 Mio (2 000 lignes) s'imprime en 15 s, 20 000 lignes courtes en 6 s ; à 50 000 lignes, le moteur d'impression de
+ * Chromium échoue après environ 70 s (« Printing failed ») : le module borne le nombre de lignes. Marge pour un poste
+ * plus lent.
+ */
+export const PRINT_TIMEOUT_MS = 120_000;
+
+export type PrintOrientation = 'portrait' | 'landscape';
+
+export interface PrintOptions {
+  orientation: PrintOrientation;
+  pageSize: 'A4';
+}
+
+/** Imprimeur du processus principal (fourni par `src/main/print-host.ts`). Reçoit des entrées déjà contrôlées. */
+export interface HtmlPrinter {
+  htmlToPdf(html: string, options: PrintOptions): Promise<Uint8Array>;
+}
+
+/** Vue d'un module sur l'impression en PDF. */
+export interface PrintPort {
+  /** PDF du document HTML autonome donné ; `FORBIDDEN`, `UNSUPPORTED`, `VALIDATION` ou l'erreur de l'imprimeur. */
+  htmlToPdf(html: string, options: PrintOptions): Promise<Uint8Array>;
+}
+
+/** Modules autorisés à imprimer. */
+const PRINT_MODULES = new Set(['documents']);
+
+/** Contrôle des entrées, à l'exécution (les appelants sont typés, mais rien d'autre n'est transmis au processus principal). */
+export function checkPrintRequest(html: unknown, options: unknown): { html: string; options: PrintOptions } {
+  if (typeof html !== 'string') throw new PosError('VALIDATION', 'Document à imprimer invalide : texte HTML attendu.');
+  const bytes = Buffer.byteLength(html, 'utf8');
+  if (bytes > PRINT_MAX_INPUT_BYTES) {
+    throw new PosError('VALIDATION', `Document à imprimer trop volumineux (${bytes} octets ; ${PRINT_MAX_INPUT_BYTES} octets au plus, soit 20 Mio).`);
+  }
+  const o = (options ?? {}) as Partial<Record<keyof PrintOptions, unknown>>;
+  if (o.orientation !== 'portrait' && o.orientation !== 'landscape') {
+    throw new PosError('VALIDATION', 'Orientation d’impression invalide (« portrait » ou « landscape »).');
+  }
+  if (o.pageSize !== 'A4') throw new PosError('VALIDATION', 'Format de page d’impression invalide (« A4 » seulement).');
+  return { html, options: { orientation: o.orientation, pageSize: 'A4' } };
+}
+
+export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string): PrintPort {
+  if (!PRINT_MODULES.has(moduleId)) {
+    return {
+      htmlToPdf: () => Promise.reject(new PosError('FORBIDDEN', 'Seul le module des documents peut imprimer en PDF.')),
+    };
+  }
+  return {
+    async htmlToPdf(html, options) {
+      const req = checkPrintRequest(html, options);
+      if (!printer) throw new PosError('UNSUPPORTED', 'Impression en PDF indisponible ici : elle demande l’application de bureau.');
+      const pdf = await printer.htmlToPdf(req.html, req.options);
+      if (!(pdf instanceof Uint8Array) || pdf.byteLength === 0) throw new PosError('INTERNAL', 'Impression en PDF : aucun document rendu.');
+      if (pdf.byteLength > PRINT_MAX_OUTPUT_BYTES) {
+        throw new PosError('VALIDATION', `PDF rendu trop volumineux (${pdf.byteLength} octets ; ${PRINT_MAX_OUTPUT_BYTES} octets au plus).`);
+      }
+      return new Uint8Array(pdf);
+    },
+  };
+}
