@@ -11090,3 +11090,137 @@ Le retrait par portée de L2 se fait, comme le retrait générique, dans la copi
 recréation des déclencheurs ; aucun déclencheur n'est levé dans un espace ouvert.
 
 **Contrôle des chevauchements** (accusé MC88) : `check-overlaps --chantier K` (17:51:28Z, après la poussée de `6432bae`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-06T18:33Z — LIV-20261006-1830-K reçu et traité (lu à 18:20Z ; MC89 : accusé `fc22581` intégré ; L-18 (2) fait ; assemblage `26428f5` fusionné, `npm install` fait)
+
+**L-18 (2)** (`REP-20261006-1820-L-18.md`, R-42) : `src/core/access/catalog.ts` : `documents.exportPlanningPdf` et
+`documents.exportProjectXml` reçoivent la précision de `documents.exportPdf` (lecture, groupe `documents`, élément
+`documentId`, donc lecture du projet de la pièce) ; libellé de `documents.exportView` : « Exporter une vue en classeur ou
+en PDF ». Code : `08e5c64`.
+
+**Vérifié** :
+- essai `tests/integration/access-exports-l18.test.ts` : précision identique à `exportPdf` ; en équipe, un lecteur du
+  projet exporte en XML de projet (2 tâches) ; un compte sans accès au projet est refusé (`FORBIDDEN`) pour les deux
+  exports, rien d'écrit ;
+- mutations (`mut-l18.py`, worktree jetable de `08e5c64`, TMPDIR privé, 18:21:31Z → 18:21:48Z) : **3/3 détectées**
+  (chaque méthode rendue à la règle par défaut ; portée espace) ;
+- `npm run verify` (18:21:53Z → 18:33:39Z, sur `08e5c64`) : **vert** — vitest 287 fichiers réussis, 1 sauté ; 2969 essais réussis, 36 sautés ; e2e 105 réussis, 1 sauté ;
+- `check-overlaps --chantier K` : après la poussée, consigné ci-dessous.
+
+Script des mutations L-18 :
+
+```python
+#!/usr/bin/env python3
+"""Mutations des précisions d’accès L-18 (2). Usage :
+TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-l18.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
+Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
+dans le dépôt donné. Un rapport JSON distinct par mutation, effacé avant le lancement. Une mutation n'est « détectée »
+que si au moins un test **échoue** (rapport JSON de vitest ou de Playwright) ; une erreur de chargement, de construction
+ou d'environnement sans test en échec est dite « erreur », jamais « détectée ». `MUT_UID` (lancé en root, dans un
+espace de montage privé) : vitest tourne sous ce compte sans privilège (`setpriv`), le dossier temporaire lui est
+attribué. Parcours Electron (`e2e`) : dossier
+temporaire par défaut du système (chemin du socket trop long sous $TMPDIR), créé et retiré par `scripts/run-e2e.mjs`."""
+import json, os, shutil, subprocess, sys, tempfile, datetime
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+STO = 'src/backend/content-store/store.ts'
+STA = 'src/backend/modules/sync/station.ts'
+T_MS = 'tests/integration/sync-magasin-espace.test.ts'
+T_HP = 'tests/integration/sync-historique-poste.test.ts'
+SVC = 'src/backend/modules/sync/service.ts'
+T_ML = 'tests/integration/sync-move-leave.test.ts'
+CAT = 'src/core/access/catalog.ts'
+T_EX = 'tests/integration/access-exports-l18.test.ts'
+MUTS = [
+  ('L-18 exportProjectXml sous la règle par défaut', CAT,
+   "  'documents.exportProjectXml': r('Exporter un planning en XML de projet', 'documents', item('documentId')),\n", "", [T_EX]),
+  ('L-18 exportPlanningPdf sous la règle par défaut', CAT,
+   "  'documents.exportPlanningPdf': r('Exporter un planning en PDF', 'documents', item('documentId')),\n", "", [T_EX]),
+  ('L-18 exportPlanningPdf de portée espace', CAT,
+   "  'documents.exportPlanningPdf': r('Exporter un planning en PDF', 'documents', item('documentId')),", "  'documents.exportPlanningPdf': r('Exporter un planning en PDF', 'documents'),", [T_EX]),
+]
+
+
+if not os.environ.get('TMPDIR'):
+    sys.exit('TMPDIR obligatoire : dossier temporaire privé (jamais /tmp par défaut).')
+base = tempfile.mkdtemp(prefix='k-mut-', dir=os.environ['TMPDIR'])
+os.chmod(base, 0o700)
+wt = os.path.join(base, 'wt')
+env = dict(os.environ)
+home = os.path.join(base, 'home')
+env.update(HOME=home, XDG_CONFIG_HOME=home + '/c', XDG_CACHE_HOME=home + '/k', XDG_DATA_HOME=home + '/d', TMPDIR=base, npm_config_cache=home + '/n')
+e2e_env = {k: v for k, v in env.items() if k not in ('TMPDIR', 'TMP', 'TEMP')}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%SZ')
+
+
+AS_USER = os.environ.get('MUT_UID')
+
+
+def vitest_failed(report, tests):
+    cmd = ['npx', 'vitest', 'run', '--reporter=json', f'--outputFile={report}', *tests]
+    if AS_USER:
+        cmd = ['setpriv', f'--reuid={AS_USER}', f'--regid={AS_USER}', '--clear-groups', *cmd, '--no-cache', '--configLoader', 'runner']
+    subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True)
+    data = json.load(open(report))
+    return [a['fullName'] for r in data['testResults'] for a in r['assertionResults'] if a['status'] == 'failed'], bool(data.get('numFailedTestSuites'))
+
+
+def e2e_failed(report, tests):
+    b = subprocess.run(['node', 'scripts/build.mjs'], cwd=wt, env=e2e_env, capture_output=True, text=True)
+    if b.returncode != 0:
+        raise RuntimeError('construction en échec')
+    subprocess.run(['node', 'scripts/run-e2e.mjs', '--reporter=json', *tests], cwd=wt, env={**e2e_env, 'PLAYWRIGHT_JSON_OUTPUT_FILE': report}, capture_output=True, text=True)
+    data = json.load(open(report))
+    out = []
+
+    def walk(suite):
+        for s in suite.get('suites', []):
+            walk(s)
+        for spec in suite.get('specs', []):
+            for t in spec.get('tests', []):
+                if t.get('status') == 'unexpected':
+                    out.append(spec['title'])
+    for s in data.get('suites', []):
+        walk(s)
+    return out, bool(data.get('errors'))
+
+
+subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+subprocess.run(['git', '-C', ROOT, 'worktree', 'add', '--detach', wt, 'HEAD'], check=True, capture_output=True)
+results = []
+try:
+    os.symlink(os.path.join(ROOT, 'node_modules'), os.path.join(wt, 'node_modules'))
+    if AS_USER:
+        subprocess.run(['chown', '-R', '-h', f'{AS_USER}:{AS_USER}', base], check=True)
+    for i, (name, f, old, new, tests) in enumerate(MUTS):
+        t0 = now()
+        p = os.path.join(wt, f)
+        src = open(p).read()
+        if src.count(old) != 1:
+            results.append({'mutation': name, 'verdict': 'motif introuvable'})
+            print(f'{name}: motif introuvable', flush=True)
+            continue
+        open(p, 'w').write(src.replace(old, new))
+        report = os.path.join(base, f'report-{i}.json')
+        if os.path.exists(report):
+            os.remove(report)
+        failed, broken = [], True
+        try:
+            failed, broken = e2e_failed(report, tests[1:]) if tests[0] == 'e2e' else vitest_failed(report, tests)
+        except Exception:
+            pass
+        finally:
+            open(p, 'w').write(src)
+        verdict = 'détectée' if failed else ('erreur (aucun test en échec, rapport illisible ou chargement en échec)' if broken else 'NON détectée')
+        results.append({'mutation': name, 'verdict': verdict, 'failed': failed})
+        print(f"[{t0} → {now()}] {name}: {verdict}" + (f" — {len(failed)} test(s) en échec, dont « {failed[0]} »" if failed else ''), flush=True)
+finally:
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'remove', '--force', wt], capture_output=True)
+    subprocess.run(['git', '-C', ROOT, 'worktree', 'prune'], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
+sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
+```
