@@ -6,9 +6,9 @@ Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
 | Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
-| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran du partage (API seulement) ; dépôt, réception des copies et exécuteur de file de K intégrés (MC38), file encore jamais remplie par M dans le produit (MC37-KF-7) ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace, mais l’inscription du poste n’est pas exercée (coffre indisponible en test) ; fichiers non synchronisés |
-| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; Windows, serveur et conteneur réels non vérifiés |
-| Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local, coffre indisponible) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste non exercée** (coffre indisponible en test) ; Windows non vérifié |
+| Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran du partage (API seulement) ; dépôt, réception des copies et exécuteur de file de K intégrés (MC38), file encore jamais remplie par M dans le produit (MC37-KF-7) ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace ; inscription du poste **exercée sous Windows** (coffre réel DPAPI, recette du 2026-10-07 sur `afef7f9`, deux instances isolées sur un même poste) et épinglage HTTPS exercé ; restent non prouvés : deux postes physiques entre eux ; fichiers non synchronisés |
+| Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; parcours qualité `point-sur-ce-poste.spec.ts` **réussi sous Windows** (recette du 2026-10-07, point créé par l’écran, deux instances à coffre DPAPI) ; serveur et conteneur réels non vérifiés |
+| Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local) réussi sous Linux et **sous Windows avec coffre réel DPAPI** (`POS_P_COFFRE=1`, recette du 2026-10-07 sur `afef7f9`) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste exercée** (enregistrement du jeton, poste inscrit affiché) ; épinglage HTTPS exercé (refus sans empreinte, mauvaise empreinte refusée sans rien envoyer, bonne empreinte : jonction) ; reste : deux postes physiques non essayés entre eux |
 | Point déménagé à une nouvelle adresse, sortie de ce poste de l’équipe (UC-42, C7 (d) et (e), chantier K) | `STATUS.md` : « écrans intégrés au moment C MC30 », parcours e2e sur point réel (e2e `sync-move-leave.spec.ts`, poste sans coffre) ; UC-42 reste « en développement » ; **Windows non vérifié** |
 
 ## Mode individuel (par défaut)
@@ -61,9 +61,10 @@ sans droit de lecture : aucun projet visible).
 
 > `STATUS.md` décrit UC-42 comme « en développement » : le point sur ce poste (C6) et les assistants d’équipe (C7 (a)
 > à (c)) sont intégrés. **Rejoindre une équipe depuis un autre PC n’est pas prouvé de bout en bout** : le parcours
-> e2e ouvre bien l’espace d’équipe rejoint, mais l’enregistrement du jeton et l’inscription du poste échouent, le coffre
-> du poste étant indisponible dans l’environnement de test. Les fichiers (documents, pièces jointes, enregistrements)
-> ne sont pas synchronisés.
+> e2e ouvre bien l’espace d’équipe rejoint ; l’enregistrement du jeton et l’inscription du poste y échouaient faute
+> de coffre sous Linux, et ont été **exercés avec succès sous Windows** avec un coffre réel DPAPI (recette du
+> 2026-10-07, deux instances isolées sur un même poste). Restent non prouvés : le déroulé entre **deux postes
+> physiques** distincts, et les fichiers (documents, pièces jointes, enregistrements) ne sont pas synchronisés.
 
 ### Héberger le point sur ce poste
 
@@ -120,17 +121,19 @@ est **Rejoindre l’équipe**.
 
 Dans le parcours e2e (`team-setup.spec.ts`, point local en HTTPS à certificat autosigné), une empreinte illisible est
 refusée, la jonction sans empreinte puis avec une mauvaise empreinte échoue, et avec la bonne empreinte l’espace
-d’équipe est téléchargé et ouvert. Sur la
-capture, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Certificat
+d’équipe est téléchargé et ouvert. Ce parcours d’épinglage a été **exercé sous Windows** à la recette du 2026-10-07
+(coffre réel DPAPI : jonction complète et poste inscrit). Sur la
+capture, produite sous Linux, les notifications visibles sont celles des essais refusés juste avant (sans empreinte : « Certificat
 du point non reconnu (DEPTH_ZERO_SELF_SIGNED_CERT) : … Rien n’a été envoyé. … » ; mauvaise empreinte : « Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce
-poste… ») et celle du coffre du poste, indisponible. Le poste n’est pas inscrit : la synchronisation après la
-jonction **n’est pas prouvée**. Windows non vérifié.
+poste… ») et celle du coffre du poste, indisponible : le poste n’y est pas inscrit. La synchronisation après la
+jonction **n’est pas prouvée entre deux postes physiques**.
 
 ![Rejoint par HTTPS avec l’empreinte : espace ouvert, poste non inscrit faute de coffre](images/team-setup-05-rejoint-https-epingle.webp)
 
 Avec un jeton valide, l’espace d’équipe est téléchargé depuis le point, restauré et ouvert. Dans l’environnement de
-test, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
-l’application le dit. Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
+test sous Linux, le coffre du poste est indisponible : l’enregistrement du jeton et l’inscription échouent ensuite, et
+l’application le dit ; sous Windows, où le coffre DPAPI est disponible, la recette du 2026-10-07 a exercé cette
+inscription avec succès (poste inscrit affiché). Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
 compte dans **Membres et rôles**. Sur la capture, Bob a choisi son compte dans **Membres et rôles** ; les
 notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse de fournir son état (HTTP 403) »),
 celle du coffre indisponible, puis « Compte courant : Bob ».
