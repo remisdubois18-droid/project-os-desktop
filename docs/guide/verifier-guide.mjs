@@ -29,13 +29,17 @@ const ecrans = join(racine, 'test-results', 'screens');
 const erreurs = [];
 const citees = new Set();
 
+// Extraction Windows en CRLF (core.autocrlf=true) : les lignes lues sont normalisées, sinon les titres en fin de
+// ligne `\r` ne sont pas reconnus comme ancres (reprise locale, 2026-10-07).
+const lire = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+
 // Identifiants des titres d'un fichier .md, selon la règle de GitHub (minuscules ; ni ponctuation ni symboles ; espaces en
 // tirets ; « -1 », « -2 » pour les doublons) : sert au contrôle des ancres des liens internes (MC40-S-4).
 function ancres(fichier) {
   const vus = new Map();
   const ids = new Set();
   let code = false;
-  for (const ligne of readFileSync(fichier, 'utf8').split('\n')) {
+  for (const ligne of lire(fichier).split('\n')) {
     if (ligne.startsWith('```')) code = !code;
     const t = !code && /^#{1,6}\s+(.*)$/.exec(ligne);
     if (!t) continue;
@@ -53,7 +57,7 @@ function ancres(fichier) {
 }
 
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
-  const texte = readFileSync(join(guide, nom), 'utf8');
+  const texte = lire(join(guide, nom));
   for (const m of texte.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
     const [cible, ancre] = m[1].split('#');
     if (/^[a-z]+:/i.test(m[1])) continue;
@@ -88,7 +92,7 @@ if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFi
 
 // Tableau des UC : celui dont l'en-tête commence par `entete` ; colonne repérée par le titre `colonne` (MC14-S-1).
 const cellules = (ligne) => ligne.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0000/g, '|'));
-function etatsUc(fichier, entete, colonne, texte = readFileSync(fichier, 'utf8')) {
+function etatsUc(fichier, entete, colonne, texte = lire(fichier)) {
   const lignes = texte.split('\n');
   const debut = lignes.findIndex((l) => l.startsWith(entete));
   if (debut < 0) {
@@ -113,7 +117,7 @@ const recopie = etatsUc(join(guide, 'etats.md'), '| UC | Intitulé |', 'État da
 if (statut.size === 0) erreurs.push('STATUS.md : aucune ligne de cas d’usage reconnue');
 // Identifiants attendus : ceux cités en première colonne d'une ligne de STATUS.md (MC16-S-1, ensembles et non nombre
 // de lignes) ; un UC cité ailleurs mais absent du tableau des cas d'usage (tableau coupé, en-tête changé) est signalé.
-const cites = new Set(readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8').split('\n')
+const cites = new Set(lire(join(racine, 'docs', 'STATUS.md')).split('\n')
   .map((l) => /^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1]).filter(Boolean));
 for (const uc of cites) if (!statut.has(uc)) erreurs.push(`STATUS.md : ${uc} cité hors du tableau des cas d’usage`);
 if (statut.size < 42) erreurs.push(`STATUS.md : ${statut.size} cas d’usage dans le tableau, moins que le périmètre UC-01 à UC-42`);
@@ -126,7 +130,7 @@ for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : $
 
 // Citations de STATUS.md dans les chapitres (MC33-S-4). Apostrophes, gras et blancs normalisés avant la comparaison.
 const norme = (t) => t.replace(/[’']/g, "'").replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-const texteStatut = readFileSync(join(racine, 'docs', 'STATUS.md'), 'utf8');
+const texteStatut = lire(join(racine, 'docs', 'STATUS.md'));
 const lignesUc = new Map(texteStatut.split('\n').map((l) => [/^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1], norme(l)]).filter(([uc]) => uc));
 /** Position de `morceau` dans `source` à partir de `depuis`, sans lettre collée avant ni après (« X4 fait » ≠ « X4 faite »). */
 function trouve(source, morceau, depuis) {
@@ -156,7 +160,7 @@ let nbCitations = 0;
 for (const nom of readdirSync(guide).filter((f) => /^(\d\d-.*|README)\.md$/.test(f))) {
   const blocs = [];
   let courant = [];
-  for (const ligne of readFileSync(join(guide, nom), 'utf8').split('\n')) {
+  for (const ligne of lire(join(guide, nom)).split('\n')) {
     if (ligne.startsWith('|')) {
       if (courant.length) blocs.push(courant.join(' '));
       courant = [];
@@ -244,7 +248,7 @@ function portee(texte, repere) {
 // option, d'un champ : MC45-S-3), pour ne pas valider un libellé présent ailleurs dans le même fichier ; il porte aussi
 // le contexte de la phrase du guide quand deux phrases citent le même libellé (MC47-S-1).
 for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
-  const dans = (fichier, rep, cherche) => existsSync(fichier) && norme(portee(readFileSync(fichier, 'utf8').replace(/^>\s?/gm, ''), rep)).includes(norme(cherche));
+  const dans = (fichier, rep, cherche) => existsSync(fichier) && norme(portee(lire(fichier).replace(/^>\s?/gm, ''), rep)).includes(norme(cherche));
   if (!dans(join(guide, chapitre), null, texteGuide ?? extrait)) erreurs.push(`${chapitre} : citation du produit absente : « ${texteGuide ?? extrait} »`);
   if (!dans(join(racine, source), repere, extrait)) {
     erreurs.push(`${source}${repere ? ` (${repere})` : ''} : citation du guide (${chapitre}) absente du produit : « ${extrait} »`);
@@ -267,10 +271,10 @@ const references = new Map();
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
   const forme = formes.find(([fichier]) => fichier.test(nom));
   if (!forme) continue;
-  const trouvees = [...readFileSync(join(guide, nom), 'utf8').matchAll(forme[1])].map((m) => m[1]);
+  const trouvees = [...lire(join(guide, nom)).matchAll(forme[1])].map((m) => m[1]);
   if (trouvees.length === 0) erreurs.push(`${nom} : commit de référence de STATUS.md absent`);
   if (nom === 'etats.md') {
-    const texte = readFileSync(join(guide, nom), 'utf8');
+    const texte = lire(join(guide, nom));
     for (const forme2 of secondaires) {
       const autres = [...texte.matchAll(forme2)].map((m) => m[1]);
       if (autres.length !== 1) erreurs.push(`etats.md : citation « ${forme2.source} » trouvée ${autres.length} fois au lieu d'une`);
@@ -290,7 +294,7 @@ if (references.size > 1) {
     erreurs.push(`référence ${ref} : commit inconnu de git ou sans docs/STATUS.md`);
   }
   // Date de la copie (MC28-S-1) : « au commit `ref` … le AAAA-MM-JJ » dans README.md, égale à la date UTC du commit.
-  const version = /au commit `[0-9a-f]{7,40}`[^]*?, le (\d{4}-\d{2}-\d{2}) ;/.exec(readFileSync(join(guide, 'README.md'), 'utf8'));
+  const version = /au commit `[0-9a-f]{7,40}`[^]*?, le (\d{4}-\d{2}-\d{2}) ;/.exec(lire(join(guide, 'README.md')));
   if (!version) erreurs.push('README.md : date de la copie des états absente');
   else if (ancien !== null) {
     const jour = execFileSync('git', ['log', '-1', '--date=format-local:%Y-%m-%d', '--format=%cd', ref], {
