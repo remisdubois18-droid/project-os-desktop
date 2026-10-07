@@ -18,6 +18,7 @@ Actualisé après chaque livraison, revue ou intégration. Fichier de la coordin
 | Orchestrateur | coordination : inventaire, contrats, arbitrages R-42, revue des diffs, intégration, `verify` d'assemblage, registres | cette session Devin | actif |
 | Agent d'exécution | exécute la mission confiée en endossant le rôle du chantier (fiche, fichiers attribués) | agent d'appui unique de cette session Devin (pas d'identifiant de session distinct) | **actif : recette Windows, rôle Q** |
 | Relecteur indépendant en lecture seule | revue MC90 (lecture du dépôt, sans exécution) | sous-agent ponctuel | terminé |
+| Sessions CLI Q, S, CTRL du lanceur `launch-project-os-devin.ps1` | inventaire en lecture seule (première vague du lanceur) | **lancées hors de cette session**, vers 19:37Z puis 19:40Z ; worktrees `project-os-wt\{q,s,ctrl}-afef7f9ea98c` ; journaux sous `.git/devin-parallel/` | **terminées sans rapport** : 1er lancement bloqué à la connexion (choix de connexion interactif) ; 2e lancement connecté, puis arrêté au premier outil qui demandait une confirmation (« rejected a tool call that requires confirmation… non-interactive mode ») |
 
 **Limite du parallélisme** : cet environnement Devin ne fournit qu'**un seul agent d'exécution** en plus de l'orchestrateur.
 Une seule mission de réalisation ou de recette avance à la fois ; l'orchestrateur travaille en parallèle (inventaire, revue,
@@ -77,4 +78,5 @@ n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en
 - 2026-10-07 vers 19:22Z : `verify` sur `216eead6` vert (2 912 réussis ; e2e 105).
 - 2026-10-07 vers 19:25Z : N et M livrées, relues (**levées**), fusionnées (`042c0fec`, `afef7f9e`).
 - 2026-10-07 vers 19:40Z : `verify` sur `afef7f9e` vert (2 915 réussis ; e2e 105) ; MC91 consigné (revue, `LIVRAISONS.md`) ; vague 2 lancée (recette Windows, rôle Q).
+- 2026-10-07 vers 19:45Z : constaté dans le clone, sans action de cette session : `launch-project-os-devin.ps1` et `docs/DEVIN_MULTI_AGENTS.md` (nouveaux, non suivis) et `tools/devin-local.ps1` modifié (`-RepoPath`, dossier Git propre à un worktree) ; conservés tels quels, non commités par l'orchestrateur. Sessions Q/S/CTRL de ce lanceur terminées sans rapport (voir « Agents »).
 - Correction : les heures « ~19:30Z » et « 19:29Z → 19:44Z » des versions précédentes de ce fichier étaient approximatives et fausses ; remplacées par les heures ci-dessus (fin des sorties de vérification).
