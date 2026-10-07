@@ -48,6 +48,15 @@ describe('contrastes de la charte, depuis les jetons', () => {
       ['sidebar-subtext', 'sidebar-active'],
       ['sidebar-muted', 'sidebar-bg'],
       ['sidebar-link', 'sidebar-bg'],
+      // « Nouveau » est écrit avec `--sidebar-accent` (MC88-U-1) : seuil du texte.
+      ['sidebar-accent', 'sidebar-bg'],
+      ['sidebar-accent', 'sidebar-hover'],
+      ['sidebar-accent', 'sidebar-active'],
+      // Couleurs d'état sur blanc (MC88-U-5).
+      ['danger', 'surface'],
+      ['warning', 'surface'],
+      ['success', 'surface'],
+      ['info', 'surface'],
     ];
     for (const [fg, bg] of pairs) expect(contrast(fg, bg), `${fg} sur ${bg}`).toBeGreaterThanOrEqual(4.5);
   });

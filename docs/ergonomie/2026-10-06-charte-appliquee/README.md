@@ -5,7 +5,7 @@
 - Choix retenu : barre latérale sombre de l'option A, bleu sobre de l'option B (#2b5797) ; une icône par entrée
   principale du menu ; icônes d'état dans les états vides, le bandeau d'erreur et les notifications.
 - Captures produites par l'essai `tests/e2e/ux-charte-captures.spec.ts` sur l'application construite (Linux, xvfb,
-  1280 × 800, police de substitution DejaVu Sans) : « avant » sur le code d'avant ce lot (assemblage `bedb968`),
+  fenêtre 1280 × 840, zone affichée 1280 × 813 ; police de substitution DejaVu Sans) : « avant » sur le code d'avant ce lot (assemblage `bedb968`),
   « après » sur le lot ; mêmes écrans que `../2026-10-05-charte/` plus le menu. **Non vérifié sous Windows** (police
   « Segoe UI », rendu différent). Données fictives (« Projet de démonstration »).
 
