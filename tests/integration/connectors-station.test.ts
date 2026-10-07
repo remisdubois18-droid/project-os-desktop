@@ -5,7 +5,7 @@
  * sur le poste d'origine. Les tables de messagerie (portée projet) sont copiées.
  */
 import type { Server } from 'node:http';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,5 +84,49 @@ describe('retrait générique des tables propres au poste de M', () => {
     }
     // La trace reste non modifiable sur le poste d'origine.
     expect(() => a.requireSession().db.run("UPDATE connector_syncs SET error = 'x'")).toThrow(/IMMUTABLE/);
+  });
+
+  it('MC88-N-1 en symétrie (connectors.0005) : « aucune suppression » rétabli — DELETE direct d’une trace refusé', async () => {
+    env = testEnv();
+    const root = env.root;
+    const a = env.makeApp({ settingsDir: join(root, 'reglages-a'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore() });
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    await a.call('items.create', { projectId, typeKey: 'action', title: 'Relancer le prestataire', fields: {} });
+    // Une synchronisation de tableur tracée : au moins une ligne dans connector_syncs.
+    mkdirSync(join(root, 'echange'), { recursive: true });
+    const c = await a.call('connectors.create', {
+      projectId,
+      kind: 'spreadsheet',
+      label: 'Suivi partagé',
+      filePath: join(root, 'echange', 'suivi.csv'),
+      spreadsheet: { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }] },
+    });
+    const an = await a.call('connectors.analyse', { id: c.id });
+    await a.call('connectors.apply', { id: c.id, fingerprint: an.fingerprint });
+    const db = a.requireSession().db;
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_syncs')!.n).toBeGreaterThan(0);
+    expect(db.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'connector_syncs_no_delete'`)?.sql).toMatch(/BEFORE DELETE/);
+    expect(() => db.run('DELETE FROM connector_syncs')).toThrow(/IMMUTABLE: la trace d’une synchronisation ne se supprime pas/);
+  });
+
+  it('essai statique (MC88-N-1 en symétrie) : aucun code ne supprime une trace de synchronisation hors du retrait générique', () => {
+    // Le seul retrait de connector_syncs est le retrait générique des données propres au poste
+    // (sync/station.ts, `DELETE FROM ${t}` sur les tables déclarées) ; connector_links, elle, est supprimée
+    // légitimement par le service — hors du propos de cet essai.
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const f = join(dir, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (/\.(ts|tsx)$/.test(e.name)) files.push(f);
+      }
+    };
+    walk(join(__dirname, '../../src'));
+    expect(files.length).toBeGreaterThan(100);
+    const offenders = files
+      .filter((f) => !f.replace(/\\/g, '/').endsWith('src/backend/modules/sync/station.ts'))
+      .filter((f) => /DELETE\s+FROM\s+["'`]?connector_syncs\b/i.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });
