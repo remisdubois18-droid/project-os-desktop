@@ -1,10 +1,12 @@
-param(
+﻿param(
     [ValidateSet('Preparation', 'Demarrage', 'Verification')]
-    [string]$Action = 'Demarrage'
+    [string]$Action = 'Demarrage',
+    [string]$RepoPath
 )
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$RepoPath) { $RepoPath = Join-Path $PSScriptRoot '..' }
+$repoRoot = [System.IO.Path]::GetFullPath($RepoPath)
 $previousLocation = Get-Location
 $variableNames = @('PATH', 'npm_config_cache', 'ELECTRON_CACHE', 'electron_config_cache', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'ELECTRON_RUN_AS_NODE')
 $previousEnvironment = @{}
@@ -27,10 +29,13 @@ try {
     if (!(Test-Path -LiteralPath 'package-lock.json') -or !(Test-Path -LiteralPath 'src/main/main.ts')) {
         throw 'Le code applicatif est absent. Utilisez la branche devin/preparation-locale, issue de origin/claude/cool-curie-c6snmd.'
     }
-    if (!(Test-Path -LiteralPath '.git' -PathType Container)) {
-        throw 'Ce lanceur attend le clone Git local complet, avec son dossier .git.'
+    # Un worktree a un fichier .git : resoudre son dossier administratif propre,
+    # jamais --git-common-dir (qui partagerait profil, espaces et verrou).
+    $gitAdmin = & git.exe -C $repoRoot rev-parse --absolute-git-dir
+    if ($LASTEXITCODE -ne 0 -or !$gitAdmin) {
+        throw 'Le dossier doit etre un clone ou un worktree Git valide.'
     }
-    $localRoot = Join-Path $repoRoot '.git/devin-local'
+    $localRoot = Join-Path $gitAdmin.Trim() 'devin-local'
     New-Item -ItemType Directory -Path $localRoot -Force | Out-Null
     try {
         $operationLock = [System.IO.File]::Open((Join-Path $localRoot 'operation.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
