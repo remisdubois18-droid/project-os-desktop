@@ -11226,3 +11226,46 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 ```
 
 **Contrôle des chevauchements** (L-18) : `check-overlaps --chantier K` (18:33:56Z, après la poussée de `9be76f7`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
+
+### 2026-10-07T19:03Z — K-L1a (reprise locale Devin) : retrait générique et déclencheurs BEFORE DELETE
+
+**Tête de L1 de la mission 4** (choix consigné ci-dessus, MC88-N-1/N-2/M-1). Le reste de L1 n'est pas commencé.
+Travail fait dans un worktree isolé (`project-os-wt/k-retrait`, branche `devin/k-retrait-declencheurs`, depuis
+`devin/preparation-locale` à `b5e79d4c`) ; rien de fusionné ni poussé.
+
+**Changement** — `src/backend/modules/sync/station.ts`, `removeStationData`, dans la transaction existante, pour chaque
+table propre au poste présente : lecture des déclencheurs de la table
+(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`), rétention de ceux dont le `sql`
+correspond à `/\bBEFORE\s+DELETE\b/i`, `DROP TRIGGER "<nom>"` de chacun, `DELETE FROM <table>`, recréation de chacun
+par `db.exec(sql)` (texte exact), toujours dans la même transaction — comme `events_no_delete`. Les déclencheurs
+non-DELETE (`*_no_update`, `AFTER …`) ne sont jamais levés. Toute erreur qui n'est pas déjà une `PosError` devient
+`PosError('VALIDATION', 'Retrait des données propres au poste : table <t> refusée (<cause>).')` ; la transaction est
+alors annulée, rien n'est retiré. Signature et type `StationRemoval` inchangés ; aucun autre fichier de `src` touché
+(les migrations figées d'`extensions`/`connectors` ne sont pas modifiées).
+
+**Essais** — `tests/integration/sync-retrait-declencheurs.test.ts` (motif attribué à K) :
+- E1 « archive d'avant `extensions.0007` / `connectors.0004` » : espace avec une synchronisation de tableur tracée
+  (lignes dans `connector_connections`, `connector_links`, `connector_syncs`), déclencheurs historiques
+  `connector_syncs_no_delete` (connectors.0001) et `extension_runs_no_delete` (extensions.0002) recréés dans la base
+  avec leur texte exact, `backup.create`, puis premier démarrage du point (`openPointWorkspace`) : **réussit** ;
+  tables propres au poste vides sur le point ; les deux déclencheurs existent à nouveau dans la base du point avec un
+  `sql` identique à celui de la base d'origine ; `connector_syncs_no_update` toujours présent.
+- E2 : appel direct de `removeStationData` sur un espace restauré fermé (`backup.restore`) portant un déclencheur
+  `AFTER DELETE` sur `connector_syncs` qui fait `RAISE(ABORT, 'refus simulé')` : `PosError` code `VALIDATION`, message
+  contenant « table connector_syncs refusée » et « refus simulé » ; comptes de toutes les tables propres au poste
+  inchangés dans la copie (transaction annulée), déclencheur toujours présent.
+
+**Mutations** (à la main, annulées après coup, essai ciblé `sync-retrait-declencheurs.test.ts`) : **3/3 détectées** —
+(a) levée des déclencheurs supprimée → E1 échoue (`PosError` : `table extension_runs refusée (trigger
+extension_runs_no_delete already exists)`) ; (b) recréation supprimée → E1 échoue (assertion de présence :
+`expected null to be 'CREATE TRIGGER connector_syncs_no_delete…'`) ; (c) encadrement d'erreur retiré → E2 échoue
+(`PosError.is(err)` : `false`, erreur SQLite brute).
+
+**Vérifié** (dans le worktree, `ELECTRON_RUN_AS_NODE` retiré de la session) :
+- `npm.cmd run typecheck` : exit 0 ;
+- `npm.cmd run lint:boundaries` : exit 0 (« Frontières d'architecture : conformes. ») ;
+- `npm.cmd exec -- vitest run tests/integration/sync-retrait-declencheurs.test.ts tests/integration/connectors-station.test.ts tests/integration/extensions-station.test.ts tests/integration/sync-relance-lk3.test.ts tests/integration/sync-replication.test.ts tests/integration/sync-move-leave.test.ts` : **6 fichiers, 71 essais réussis, 0 échec** (35,6 s) ;
+- `node scripts/controle/check-overlaps.mjs --chantier K` : « aucun chevauchement trouvé » (2 rappels CH-49 déjà connus
+  sur `types.ts`, fichier non touché ; « vérification incomplète » : branches sans base commune).
+
+`npm run verify` complet non exécuté ici (volontairement : à faire sur l'assemblage).
