@@ -2,13 +2,15 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
+| Lot U3 du chantier U (ergonomie) : arrivée sur **Mon travail**, menu rangé et personnalisable, **Toutes les rubriques**, entrée **Réunions** de tous les projets lisibles, **Aide** | `STATUS.md`, paragraphe sur l’ergonomie : « Lot U3 de la personnalisation intégré au moment C MC73 … vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`, essais `ui-*`) » ; arrivée sur **Mon travail** sans disposition enregistrée, « bascule intégrée au moment C MC75 » ; **préférences non synchronisées entre postes** ; **Windows non vérifié** |
+| Charte appliquée et icônes du menu : barre latérale sombre, bleu sobre, une icône par entrée principale | `STATUS.md`, paragraphe sur l’ergonomie : « Charte appliquée et icônes du menu (Q-22) intégrées au moment C MC86 … une icône (`lucide-react`, Q-23) par entrée principale du menu et dans les états vides, bandeaux et notifications » ; **Windows non vérifié** |
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
 
@@ -42,18 +44,85 @@ Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Au
 
 Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
 nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Cliquez **Créer l’espace**. Le nom de
-l’espace apparaît dans le menu latéral. L’espace est détaillé au [chapitre 2](02-espace-sauvegarde.md).
+l’espace apparaît dans le menu latéral et l’application arrive sur l’écran **Mon travail** (voir ci-dessous). L’espace
+est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
-L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe** à partir d’un point de
-synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en bout).
+L’accueil propose aussi d’autres façons de commencer, dont **Rejoindre une équipe…** (repliée derrière ce bouton) à
+partir d’un point de synchronisation : voir le [chapitre 13](13-comptes-equipe.md) (fonction non prouvée de bout en
+bout).
 
 Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
 vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
 disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout fermer** les ferme ensemble.
 
+## L’écran d’arrivée : « Mon travail »
+
+À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
+arrivez sur **Mon travail**. Cet écran réunit ce qui demande votre attention dans vos projets actifs, en quatre
+encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** et **Propositions à valider** (les
+propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
+Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
+être lu en entier, est signalé en bas de page.
+
+Tant qu’aucun projet n’existe, l’écran affiche « Aucun projet pour l’instant » avec le bouton **Créer mon premier
+projet** ; ensuite le bouton **Nouveau projet** reste en haut de l’écran.
+
+Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque encart peut être retiré (case à cocher) ou
+réordonné (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
+fournie.
+
+## Le menu latéral
+
+La barre latérale, sombre, donne le nom de l’espace puis les rubriques rangées par groupes (avec le modèle fourni
+« Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages**). Chaque entrée principale porte une
+petite icône, toujours à côté de son libellé ; la couleur ne remplace jamais le texte.
+
+- **Projets** liste vos projets actifs sous son entrée (les douze premiers) ;
+- **Réunions** liste les réunions de tous les projets actifs que votre compte peut lire — par période (**Cette
+  semaine**, **À venir**, **Passées**, **Toutes**) et par recherche — et ouvre la réunion choisie dans son projet
+  ([chapitre 9](09-reunions-enregistrements.md)) ;
+- **Toutes les rubriques** et **Aide** restent en bas du menu, toujours visibles, suivies du lien **Personnaliser le
+  menu** ;
+- le pied du menu rappelle votre nom (« Connecté localement : … », **Modifier mon nom**) ou votre compte en espace
+  d’équipe (**Choisir mon compte** / **Changer de compte**), puis le bouton **Changer d’espace**.
+
+**Toutes les rubriques** montre chaque rubrique de l’application, même absente de votre menu, triée par nom, avec une
+recherche. Pour une rubrique hors de votre menu, l’écran dit pourquoi : « Retirée de votre menu. », ou droit
+insuffisant, nommé (« Vous n’avez pas le droit d’utiliser cette rubrique … ») — masquer une rubrique ne retire aucun
+droit, et l’application contrôle les droits à l’usage. **Ouvrir** reste toujours proposé ; **Remettre dans mon menu**
+replace une rubrique retirée par vous.
+
+**Aide** propose deux pages : **Pour commencer** (repères) et **État de vérification**, qui affiche tel quel
+l’[annexe des états de ce guide](etats.md).
+
+### Personnaliser le menu
+
+**Personnaliser le menu** (bas du menu latéral) ouvre un dialogue où vous pouvez :
+
+- **partir d’un modèle** : **Essentiel** (un menu court) ou **Complet** (toutes les rubriques ; modèle proposé par
+  défaut), ou un modèle d’équipe s’il en existe un — un modèle remplace votre menu et votre page « Mon travail », que
+  vous pouvez ensuite modifier ; quand une ancienne disposition de l’espace individuel existe, **Reprendre la
+  disposition de l’espace individuel** la retrouve ;
+- retirer une rubrique de votre menu (case **Retirer du menu**) : elle reste dans **Toutes les rubriques** ;
+- renommer les groupes (**Nom du groupe**), **Ajouter un groupe**, déplacer une rubrique de groupe (liste déroulante)
+  ou la réordonner (**↑** / **↓**) ;
+- choisir l’**Écran d’arrivée** (par exemple « Projets » au lieu de « Mon travail »), appliqué à la prochaine
+  ouverture de l’espace ;
+- en espace d’équipe, avec les droits suffisants : donner un nom puis **Publier le modèle d’équipe**, pour proposer
+  votre disposition aux autres (proposée, jamais imposée).
+
+**Enregistrer le menu** applique la disposition ; **Revenir au modèle** revient au modèle par défaut. Une rubrique
+que votre disposition ne connaissait pas (par exemple un module ajouté depuis) est marquée « Nouveau » dans le menu,
+jusqu’au prochain enregistrement de votre menu. En espace d’équipe, l’enregistrement demande d’avoir choisi son
+compte ; sinon le dialogue le dit.
+
+> **Limite connue** : votre disposition (menu, page « Mon travail », tableaux de bord personnalisés) et les modèles
+> d’équipe ne sont pas encore synchronisés entre les postes ; les dispositions enregistrées sur un poste sont
+> retirées quand ce poste rejoint un point de synchronisation.
+
 ## Créer un premier projet
 
-1. **Nouveau projet**.
+1. **Nouveau projet** (en haut de « Mon travail » ; ou **Créer mon premier projet** tant qu’aucun projet n’existe).
 2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
    - **Méthode simple** : actions, décisions, réunions, sans phase imposée ;
    - **Méthode par phases** : phases Cadrage → Réalisation → Clôture, livrables et jalons ;

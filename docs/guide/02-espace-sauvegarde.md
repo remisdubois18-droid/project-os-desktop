@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
@@ -16,8 +16,11 @@ Un **espace** est un dossier de votre PC qui contient tous vos projets, méthode
 fonctionne sans réseau.
 
 - À chaque démarrage, l’application **rouvre le dernier espace utilisé**.
-- **Changer d’espace** (menu latéral) affiche les **Espaces récents** et permet d’ouvrir un autre dossier (**Chemin
-  d’un espace existant**, puis **Ouvrir**). Un dossier qui ne contient pas d’espace est refusé avec un message.
+- **Changer d’espace** (pied du menu latéral) affiche les **Espaces récents** et permet d’ouvrir un autre dossier
+  (**Chemin d’un espace existant**, puis **Ouvrir**). Un dossier qui ne contient pas d’espace est refusé avec un
+  message. Avant de quitter l’espace, l’application consulte la **garde de sortie** : si l’écran ouvert a une saisie
+  non enregistrée (par exemple un brouillon de méthode au Studio), une confirmation est demandée, et refuser laisse
+  l’écran en place.
 - Un espace s’utilise **par une seule personne à la fois**. S’il est resté ouvert sur un autre poste (par exemple
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans

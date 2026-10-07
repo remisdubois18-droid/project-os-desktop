@@ -719,3 +719,51 @@
   d'enregistrement.
   Après la poussée de `60e7b3f` : `check-overlaps --chantier S` à 18:21Z (18:21:18), 0 bloquant nouveau, 0 bloquant
   connu, « vérification incomplète ».
+- 2026-10-07T21:0xZ : **mission locale MC75 (rôle S)** — worktree `project-os-wt/s-afef7f9ea98c`, branche
+  `devin/chantier-s-guide-local-afef7f9ea98c`, assemblage de référence `afef7f9` (2026-10-07). Tâche : comparer le
+  guide à l’état réel de l’application (arrivée sur « Mon travail », charte appliquée, icônes, captures) et corriger
+  **uniquement** `docs/guide/**` et cette fiche.
+  **Divergences relevées (preuves fichier:ligne)** :
+  (1) le guide ne décrivait ni l’écran d’arrivée ni le menu ; l’application arrive sur « Mon travail » sans
+  disposition enregistrée (`src/renderer/shell/menu/usePreferences.ts:27`, `DEFAULT_LANDING = 'shell:my-work'` ;
+  e2e `ux-personnalisation.spec.ts` ; `STATUS.md` : « bascule intégrée au moment C MC75 ») ;
+  (2) le menu est désormais rangé en groupes — modèle « Complet » : Travail, Réunions, Documents, Équipe, Réglages
+  (`src/core/ui/templates.ts:31-35`) — personnalisable par « Personnaliser le menu »
+  (`src/renderer/shell/menu/MenuCustomizer.tsx` : modèles Essentiel/Complet/d’équipe, « Retirer du menu », groupes
+  renommés et réordonnés, « Écran d’arrivée », « Publier le modèle d’équipe »), avec « Toutes les rubriques »
+  (`AllSectionsPage.tsx` : raison « Retirée de votre menu. » ou droit refusé expliqué, « Ouvrir » toujours possible)
+  et « Aide » (`HelpPage.tsx` : « Pour commencer » + « État de vérification » qui affiche `etats.md` tel quel) ;
+  entrée « Réunions » de tous les projets lisibles (`AllMeetingsPage.tsx` : Cette semaine / À venir / Passées /
+  Toutes, recherche) ; badge « Nouveau » (`WorkspaceLayout.tsx:127`) ; pied de menu (compte ou nom, « Changer
+  d’espace ») ; projets listés sous « Projets » (`slice(0, 12)`) ;
+  (3) les onglets d’un projet sont regroupés : Pilotage / Vues / Suivi / Projet (`ProjectPage.tsx:108-130`) ;
+  (4) personnalisations : « Mon travail » (`MyWorkPage.tsx:52-83,219`) et « Personnaliser le tableau de bord » du
+  projet (`CockpitView.tsx:195-251`) ;
+  (5) garde de sortie consultée par « Changer d’espace » (`WorkspaceLayout.tsx:104-108`) et branchée au Studio
+  (`STATUS.md`, 2026-10-06 : « Studio branché sur la garde de sortie ») ;
+  (6) charte MC86 : barre latérale sombre (`--sidebar-bg: #1b2433`), bleu `#2b5797`, une icône `lucide-react` par
+  entrée principale (`src/renderer/styles.css`, `src/renderer/components/icons.tsx`) — non vérifiée sous Windows ;
+  (7) « accueil de l’espace » des panneaux d’extension = écrans « Mon travail » et « Projets »
+  (`MyWorkPage.tsx:281`, `ProjectsPage.tsx:108`) : formulation du chap. 11 corrigée ;
+  (8) référence des états du guide : `0a52027` → `afef7f9` (sommaire, 14 chapitres, `etats.md` ; date UTC du commit :
+  2026-10-07) ;
+  (9) préexistant : `verifier-guide.mjs` échouait sous ce poste Windows (`core.autocrlf=true` → fichiers extraits en
+  CRLF ; les titres ne sont alors plus reconnus, 3 ancres du chap. 13 signalées) ; les blobs du dépôt sont en LF —
+  fichiers modifiés normalisés LF dans la copie de travail (identique au blob produit au commit).
+  **Fait** : `README.md` (version du guide : référence `afef7f9`, lots U1+U3 et charte MC86, captures de `0a52027`
+  dites périmées — menu à plat, barre claire, sans icônes) ; chap. 1 (arrivée « Mon travail », encarts, « Projets »,
+  « Réunions », « Toutes les rubriques », « Aide », « Personnaliser le menu », limite de non-synchronisation entre
+  postes) ; chap. 2 (« Changer d’espace » + garde de sortie) ; chap. 3 (garde du Studio) ; chap. 4 (groupes
+  d’onglets, personnalisation du tableau de bord) ; chap. 9 (renvoi vers l’entrée « Réunions ») ; chap. 11
+  (emplacements des panneaux) ; `etats.md` (référence). Aucun autre fichier.
+  **Capture/code à faire** : les 108 images du guide montrent encore l’ancienne interface (captures produites sur
+  `0a52027` ; `shot()` capture la fenêtre entière — `tests/e2e/app.ts:55-61`, barre latérale comprise) ; les écrans
+  nouveaux (Mon travail, Toutes les rubriques, Personnaliser le menu, Aide, Réunions globales) n’ont pas de capture
+  dans le guide ; les captures `u3-*` (`ux-personnalisation.spec.ts`) et `u2-charte-*` (`ux-charte-captures.spec.ts`,
+  sous `docs/ergonomie/2026-10-06-charte-appliquee/`) ne sont pas copiées dans `docs/guide/images/` — à refaire par un
+  passage e2e sur l’assemblage courant (hors mission : S ne modifie pas les tests).
+  **Vérifié** : `node docs/guide/verifier-guide.mjs` → « Guide : liens et images valides (108 images citées,
+  2.86 Mio ; 42 états identiques à STATUS.md ; 45 citations retrouvées ; 25 extraits du produit retrouvés ; référence
+  afef7f9) » ; `git diff --check` : rien ; périmètre : seuls `docs/guide/**` et cette fiche.
+  **Reste** : captures à refaire sur l’assemblage courant (e2e, hors mission S) ; recette humaine Windows inchangée
+  (Word, micro réel, dialogues natifs).
