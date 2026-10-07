@@ -26,10 +26,10 @@ afterEach(() => {
 
 // Texte exact des déclencheurs historiques, repris des migrations figées connectors.0001 et extensions.0002.
 const HISTORIC_TRIGGERS = `
-CREATE TRIGGER connector_syncs_no_delete BEFORE DELETE ON connector_syncs BEGIN
+CREATE TRIGGER IF NOT EXISTS connector_syncs_no_delete BEFORE DELETE ON connector_syncs BEGIN
   SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une synchronisation ne se supprime pas');
 END;
-CREATE TRIGGER extension_runs_no_delete BEFORE DELETE ON extension_runs BEGIN
+CREATE TRIGGER IF NOT EXISTS extension_runs_no_delete BEFORE DELETE ON extension_runs BEGIN
   SELECT RAISE(ABORT, 'IMMUTABLE: une exécution tracée ne se supprime pas');
 END;
 `;

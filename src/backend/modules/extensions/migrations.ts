@@ -243,4 +243,26 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0008_station_no_delete',
+    description: 'Extensions (MC88-N-1b, K-L1a) : déclencheurs « aucune suppression » rétablis sur les tables propres au poste',
+    up(db) {
+      db.exec(`
+        -- Déclencheurs « aucune suppression » de la migration figée 0002, retirés par 0006/0007 pour que le retrait
+        -- générique des données propres au poste puisse vider ces tables : rétablis, car depuis K-L1a (MC88-N-2,
+        -- choix R-42 de la coordination) le retrait (sync/station.ts) lève puis recrée dans sa transaction les
+        -- déclencheurs BEFORE DELETE de chaque table retirée. Le service ne supprime jamais un accord, une exécution
+        -- ni un appel ; seul le retrait générique le fait, dans la copie de préparation.
+        CREATE TRIGGER IF NOT EXISTS extension_grants_no_delete BEFORE DELETE ON extension_grants BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: un accord de permission ne se supprime pas (retrait = changement d’état)');
+        END;
+        CREATE TRIGGER IF NOT EXISTS extension_runs_no_delete BEFORE DELETE ON extension_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: une exécution tracée ne se supprime pas');
+        END;
+        CREATE TRIGGER IF NOT EXISTS extension_calls_no_delete BEFORE DELETE ON extension_calls BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: un appel tracé ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];
