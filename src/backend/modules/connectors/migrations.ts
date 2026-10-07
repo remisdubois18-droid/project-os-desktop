@@ -147,4 +147,20 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0005_syncs_no_delete',
+    description: 'Connecteurs (MC88-N-1 en symétrie, revue MC90, K-L1a) : déclencheur « aucune suppression » rétabli sur les traces de synchronisation',
+    up(db) {
+      db.exec(`
+        -- Déclencheur « aucune suppression » de la migration figée 0001, retiré par 0004 pour que le retrait générique
+        -- des données propres au poste puisse vider cette table : rétabli, car depuis K-L1a (MC88-M-1, choix R-42 de la
+        -- coordination) le retrait (sync/station.ts) lève puis recrée dans sa transaction les déclencheurs BEFORE
+        -- DELETE de chaque table retirée. Le service ne supprime jamais une trace ; elle reste non modifiable
+        -- (connector_syncs_no_update gardé).
+        CREATE TRIGGER IF NOT EXISTS connector_syncs_no_delete BEFORE DELETE ON connector_syncs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une synchronisation ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];
