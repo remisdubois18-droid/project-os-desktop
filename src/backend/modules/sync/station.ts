@@ -101,7 +101,21 @@ export function removeStationData(directory: string, modules: readonly BackendMo
     db.transaction(() => {
       for (const t of tables) {
         if (!present.has(t)) continue;
-        out.tables[t] = db.run(`DELETE FROM ${t}`).changes;
+        try {
+          // Déclencheurs BEFORE DELETE encore présents dans une archive d'avant leur retrait par migration
+          // (MC88-N-2, MC88-M-1) : levés puis recréés avec leur texte exact dans la même transaction, comme
+          // events_no_delete ci-dessous ; les autres déclencheurs restent en place et leur refus est nommé.
+          const triggers = db
+            .all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`, t)
+            .filter((r) => /\bBEFORE\s+DELETE\b/i.test(r.sql));
+          for (const tr of triggers) db.exec(`DROP TRIGGER "${tr.name.replaceAll('"', '""')}"`);
+          out.tables[t] = db.run(`DELETE FROM ${t}`).changes;
+          for (const tr of triggers) db.exec(tr.sql);
+        } catch (e) {
+          if (PosError.is(e)) throw e;
+          const cause = e instanceof Error ? e.message : String(e);
+          throw new PosError('VALIDATION', `Retrait des données propres au poste : table ${t} refusée (${cause}).`);
+        }
       }
       // Historique propre au poste d'origine (§9.1 point 8, ADK9-5) : lignes des genres déclarés retirées de cette
       // **copie** seulement ; déclencheur d'ajout seul levé puis recréé à l'identique dans la même transaction ; nombre
