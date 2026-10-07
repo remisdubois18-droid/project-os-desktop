@@ -343,6 +343,29 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     expect(() => db.run("UPDATE extension_calls SET message = 'modifié'")).toThrow(/IMMUTABLE: un appel tracé ne se modifie pas/);
   });
 
+  it('MC88-N-1b (extensions.0008, K-L1a) : « aucune suppression » rétabli — DELETE direct refusé sur accords, exécutions et appels', async () => {
+    newEnv();
+    const a = app('Camille').app;
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const db = a.requireSession().db;
+    // Lignes réelles : accord donné à l'installation, exécution et appel tracés par une vraie exécution.
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const path = buildCodeExtension(join(root, 'imm.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await a.call('extensions.inspect', { path });
+    await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [readGrant] });
+    expect(await run(a, projectId)).toMatchObject({ ok: true });
+    for (const t of ['extension_grants', 'extension_runs', 'extension_calls']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBeGreaterThan(0);
+    const trig = (name: string) => db.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`, name)?.sql ?? null;
+    expect(trig('extension_grants_no_delete')).toMatch(/BEFORE DELETE/);
+    expect(trig('extension_runs_no_delete')).toMatch(/BEFORE DELETE/);
+    expect(trig('extension_calls_no_delete')).toMatch(/BEFORE DELETE/);
+    expect(() => db.run('DELETE FROM extension_grants')).toThrow(/IMMUTABLE: un accord de permission ne se supprime pas/);
+    expect(() => db.run('DELETE FROM extension_runs')).toThrow(/IMMUTABLE: une exécution tracée ne se supprime pas/);
+    expect(() => db.run('DELETE FROM extension_calls')).toThrow(/IMMUTABLE: un appel tracé ne se supprime pas/);
+    // L'état des planifications n'a jamais eu de déclencheur « aucune suppression » : inchangé.
+    expect(trig('extension_schedule_state_no_delete')).toBeNull();
+  });
+
   it('trace (MC88-N-1) : aucun code ne supprime une exécution, un appel, un accord ni un état de planification hors du retrait générique', () => {
     // Essai statique : aucune instruction de suppression nommant ces tables dans `src` ; le seul retrait est le retrait
     // générique des données propres au poste (`sync/station.ts`, `DELETE FROM ${t}` sur les tables déclarées).
