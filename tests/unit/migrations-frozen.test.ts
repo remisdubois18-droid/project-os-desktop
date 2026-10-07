@@ -183,6 +183,13 @@ const INTEGRATED: Record<string, string> = {
   // Moment C MC88 (2026-10-06, N) : exécutions et journal des appels propres au poste (R-48) ; déclencheurs « aucune
   // suppression » retirés pour le retrait générique (`extension_calls_no_update` gardé ; réserve MC88-N-1).
   'extensions.0007_station_runs': 'f37623fde8caa5318da158fdc9729de339387b25d3cc5785bc6fb46ddd218da5',
+  // Moment C MC90 (2026-10-07, M) : `connector_syncs_no_delete` retiré pour le retrait générique des tables propres
+  // au poste (MC88-M-1, reprise locale).
+  'connectors.0004_station_syncs': '3701d4e48fa3abd370ac91d71b89c136d9822ced35f489a8f88e7f7fcff67582',
+  // Moment C MC91 (2026-10-07, N puis M) : déclencheurs « aucune suppression » rétablis après le retrait générique
+  // robuste de K-L1a ; `CREATE TRIGGER IF NOT EXISTS`, aucune lecture préalable (empreinte « lectures » identique).
+  'extensions.0008_station_no_delete': 'fa84d6a0f4c25b807ca311fa90e1288b770bd77cac327284b2a6e3dd48b7aa6c',
+  'connectors.0005_syncs_no_delete': '3ed40b30a7feec2d8457d5f4c6d1a6419ef42c7586db8eafc7335f6425fece28',
 };
 
 /**
