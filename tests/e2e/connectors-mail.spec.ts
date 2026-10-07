@@ -55,7 +55,9 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
       await expect(saved.locator('[data-mail-test="non"]')).toHaveCount(0);
       await shot(page, 'm09-messagerie');
       // Seul le serveur IMAP simulé local est joint : boîte examinée, aucun message lu ; rien vers SMTP (pas d'envoi).
-      expect(mail.imapLog.some((l) => /^\S+ EXAMINE "INBOX"$/.test(l))).toBe(true);
+      // Comme dans le test d'intégration, imapflow peut envoyer INBOX en atome ou entre guillemets.
+      expect(mail.imapLog).toContainEqual(expect.stringMatching(/^\S+ EXAMINE (?:"INBOX"|INBOX)$/));
+      expect(mail.imapLog.some((l) => /^\S+ SELECT\b/i.test(l))).toBe(false);
       expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
       // Le serveur simulé remplace le mot de passe reçu par « *** » dans son journal : la présence de « *** » prouve que
       // le mot de passe enregistré dans le coffre a bien été envoyé, et lui seul (MC33-M-6).
