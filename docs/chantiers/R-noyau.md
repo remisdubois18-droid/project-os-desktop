@@ -203,7 +203,7 @@ dans son fichier. Choix réversibles, à revoir.
 ## Demandes au coordinateur
 
 ### R-1 — Paramètre `includeIncomingLinks` de `history.list` (EC-14, lot R1)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R1) — 2026-09-30T15:20Z
@@ -223,11 +223,11 @@ dans son fichier. Choix réversibles, à revoir.
 - Bloqué : la partie interface de R1 (`ProjectHistory.tsx` : appel avec le paramètre, ligne « dépendance entrante »
   lisible, e2e `tests/e2e/history-amont.spec.ts`) et le test par `app.call`.
 - Peut continuer : lots R2, R4, R5, R6 ; R7 (conception).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-1845-R (2026-09-30, `docs/coordination/reponses/REP-20260930-1845-VAGUE7.md`) : champ ajouté au contrat par R, seul modificateur jusqu'à l'intégration ; **fait** le 2026-09-30 (journal : R1 terminé — `history.list.includeIncomingLinks` dans `core.ts`, ligne « Dépendance entrante » de `ProjectHistory.tsx`, e2e `history-amont.spec.ts`)
+- Historique des réponses : LIV-20260930-1845-R, option (a)
 
 ### R-2 — Comparaison du coût prévu dans `baselines.compare` (EC-55, lot R5)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R5) — 2026-09-30T15:45Z
@@ -245,11 +245,11 @@ dans son fichier. Choix réversibles, à revoir.
   référence antérieure, comme `milestonesCaptured`) ; (b) une méthode distincte `baselines.compareBudget`.
 - Bloqué : l'affichage de la comparaison du coût dans l'onglet « Références » et l'e2e `tests/e2e/baselines-cost.spec.ts`.
 - Peut continuer : la capture (faite), lots R4, R6, R7 (conception).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-1845-R (2026-09-30, REP-20260930-1845-VAGUE7) : champs `budgetCaptured` et `budget` ajoutés à `BaselineComparison` par R ; **fait** le 2026-09-30 (journal : R5 terminé — contrat `entities.ts`, types déplacés tels quels, `baselines.compare` les renvoie, tableau « Coût prévu (budget) » dans l'onglet « Références », e2e `baselines-cost.spec.ts`)
+- Historique des réponses : LIV-20260930-1845-R, option (a)
 
 ### R-3 — Formats `vcf`, `mpx`, `mspdi` dans `ImportSource.format` (EC-45, lot R6)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R6) — 2026-09-30T16:05Z
@@ -268,11 +268,11 @@ dans son fichier. Choix réversibles, à revoir.
   sélecteur de fichiers, libellé du format), les tests d'intégration marqués `formats:vcf:*` et `formats:mpp:*`, le
   passage des déclarations à `covered`.
 - Peut continuer : R4, R7 (conception) ; lecture commune réutilisable dès maintenant par L et M (lecture seule).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-1845-R (2026-09-30, REP-20260930-1845-VAGUE7) : `ImportSource.format` étendu à `'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi'` par R ; **fait** le 2026-09-30 (journal : R6 branché — service, assistant, tests marqués `formats:vcf:*` et `formats:mpp:*`, déclarations `formats-extra.ts` à `covered`)
+- Historique des réponses : LIV-20260930-1845-R, option (a)
 
 ### R-4 — Contrat des rôles de phase (ADR-R7, lot R7)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R7) — 2026-09-30T16:10Z
@@ -285,11 +285,11 @@ dans son fichier. Choix réversibles, à revoir.
 - Options : (a) ADR telle quelle (recommandé) ; (b) sans attribution par projet (déclaration seule) ; (c) RACI complet.
 - Bloqué : tout le code de R7.
 - Peut continuer : le reste des lots.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-1845-R (2026-09-30, REP-20260930-1845-VAGUE7) : ADR-R7 acceptée telle quelle, priorité la plus basse ; contrat, migration `core.0009_project_roles` et code réalisés par R le 2026-09-30 (journal : R7 réalisé) ; entrée du catalogue des droits ajoutée ensuite par K (`4a75ee7`, demande R-8)
+- Historique des réponses : LIV-20260930-1845-R, option (a)
 
 ### R-5 — Tri du tableau de bord et variante « portefeuille » de `computeCockpit` (EC-19, lot R4)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R4) — 2026-09-30T16:50Z
@@ -312,11 +312,11 @@ dans son fichier. Choix réversibles, à revoir.
   sur les gros jeux générés.
 - Bloqué : la baisse du temps « à froid » (après une écriture).
 - Peut continuer : tout le reste ; le cache du lot R4 couvre déjà le cas sans changement.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (b), LIV-20260930-1845-R (2026-09-30, REP-20260930-1845-VAGUE7) : `src/core/domain/cockpit.ts` confié à R pour le seul remplacement du comparateur ; **fait** le 2026-09-30 (journal : `Intl.Collator('fr', { numeric: true })` créé une fois pour `byDateThenRef`, ordre identique, tests existants verts)
+- Historique des réponses : LIV-20260930-1845-R, option (b)
 
 ### R-6 — Entrée du catalogue des droits pour `shell.chooseSaveTarget` (EC-51, lot R3, V7-08)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — commit (voir le journal, lot R3) — 2026-09-30T17:20Z, révisée à 17:50Z après LIV-20260930-1540-R
@@ -333,11 +333,11 @@ dans son fichier. Choix réversibles, à revoir.
 - Options : (a) entrée `always` par K (recommandé) ; (b) laisser la règle par défaut.
 - Bloqué : rien côté R (la méthode fonctionne en espace personnel ; en équipe, selon la règle par défaut).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-1845-R (2026-09-30, REP-20260930-1845-VAGUE7) : entrée ajoutée au catalogue par K, même règle que `shell.chooseSaveFile` (`'shell.chooseSaveTarget': always('Choisir l'emplacement d'un enregistrement', 'workspace', POSTE)`, `src/core/access/catalog.ts`) ; bouchon d'une ligne de `shell/index.ts` accepté
+- Historique des réponses : LIV-20260930-1845-R, option (a)
 
 ### R-7 — Export de `publishWithoutReplace` (`src/backend/util/files.ts`) pour `writeExportFile` (revue MC10, mineur)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-09-30T19:31Z (heure réelle, `date -u`)
@@ -351,8 +351,8 @@ dans son fichier. Choix réversibles, à revoir.
 - Options : (a) export de la fonction (recommandé) ; (b) option `noReplace` dans `writeFileAtomic`.
 - Bloqué : la fermeture de cette fenêtre.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : option (a), LIV-20260930-2130-R (relance MC11, `docs/coordination/reponses/REP-20260930-2130-MC11.md`) : `publishWithoutReplace` exportée par la coordination (`6159cfa`) ; appliquée par R le 2026-09-30 (journal : `writeExportFile` publie sans jamais remplacer quand le remplacement n'est pas confirmé ; test : lien cassé apparu au dernier moment → `CONFLICT`, lien intact)
+- Historique des réponses : LIV-20260930-2130-R, option (a)
 
 ### R-8 — Entrée du catalogue des droits pour `phases.assignRole` (QA-06, à coordonner avec K)
 - Statut : répondue
@@ -968,3 +968,8 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
 - 2026-10-05T17:36Z — **LIV-20261005-1740-R reçu** (lu à 17:26Z ; moment C MC74 : levée) ; assemblage `f82e8ab` fusionné ; décision R-52 notée (estimations en heures ou en cycles ; avant d'écrire une fonction qu'une bibliothèque éprouvée fait déjà, chercher une bibliothèque compatible et écrire ici pourquoi la reprendre ou non ; aucune adoption avant la réponse à Q-23).
 - 2026-10-05T17:36Z — **Vérifié** : `npm run verify` sortie 0, HOME, XDG et `npm_config_cache` redirigés, TMPDIR `/tmp/claude-0/rt` créé puis retiré (Tests  2844 passed | 36 skipped (2880) ; e2e 102 passed (6.1m) ; chevauchements statiques : aucun).
 - 2026-10-05T17:36Z — **check-overlaps après poussée** sur la tête distante `9b6ad779` (fusion de la coordination `eef4ffcf`, `LIVRAISONS.md` seul) : sortie 0, Verdict : aucun chevauchement trouvé ; Bloquants nouveaux (0) ; Bloquants déjà connus (0) ; À examiner par la revue (7).
+- 2026-10-07 — **Consolidation documentaire (coordination)** : les lignes « Statut : en attente d'une réponse » des
+  demandes R-1 à R-7 étaient un retard documentaire — les réponses avaient été livrées le 2026-09-30
+  (LIV-20260930-1845-R pour R-1 à R-6, `REP-20260930-1845-VAGUE7.md` ; LIV-20260930-2130-R pour R-7, relance MC11,
+  `REP-20260930-2130-MC11.md`) et appliquées le même jour (journal ci-dessus). Elles sont désormais consignées dans
+  chaque demande. **R-13** (ton des écrans d'import, 2026-10-05) reste la seule demande sans réponse.
