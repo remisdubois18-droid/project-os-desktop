@@ -22,6 +22,20 @@ export const connectorsModule: BackendModule = {
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? LIMIT 1', projectId),
   migrations: connectorsMigrations,
+  // Portées des tables (R-48, lot L0 de K ; LIV-20261006-1610-M ; choix réversibles de M, écrits dans sa fiche) :
+  // - connexions de tableur ou d'agenda, leurs liens et leurs synchronisations : **propres au poste** (chemin d'un
+  //   fichier de ce poste, copies de sauvegarde locales, base de la comparaison à trois points ; MC86-K-8) ;
+  // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
+  // Aucune méthode du module n'est captée (`connectors.*`), comme avant cette déclaration.
+  replication: {
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs'],
+    uncapturedMethods: ['connectors.*'],
+  },
+  tableScopes: {
+    connector_mail_accounts: { kind: 'project', project: { column: 'project_id' } },
+    connector_mail_proposals: { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } },
+    connector_mail_sends: { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } },
+  },
   createHandlers: (ctx): Handlers<keyof ConnectorsApi & string> => {
     const svc = () => service(ctx.requireSession(), ctx.secrets);
     return {
