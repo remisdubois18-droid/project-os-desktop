@@ -972,4 +972,5 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   demandes R-1 à R-7 étaient un retard documentaire — les réponses avaient été livrées le 2026-09-30
   (LIV-20260930-1845-R pour R-1 à R-6, `REP-20260930-1845-VAGUE7.md` ; LIV-20260930-2130-R pour R-7, relance MC11,
   `REP-20260930-2130-MC11.md`) et appliquées le même jour (journal ci-dessus). Elles sont désormais consignées dans
-  chaque demande. **R-13** (ton des écrans d'import, 2026-10-05) reste la seule demande sans réponse.
+  chaque demande. **R-13** (ton des écrans d'import, 2026-10-05) : répondue par la coordination le 2026-10-07
+  (option a, autorisation bornée — `docs/coordination/reponses/REP-20261007-2300-R-13.md`).
