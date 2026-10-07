@@ -965,6 +965,12 @@ lieu de la revue indépendante. Windows et macOS : **non vérifiables sous Linux
 ### 2026-09-30T10:54Z — relance 4 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 4 — compte rendu » en fin de fiche.
 
+### 2026-10-06T18:16Z — `check-overlaps --chantier N` après la poussée de `35ebb3d` (MC88)
+- Lancé à 18:05:30Z, après la poussée de `35ebb3d` (18:05:13Z) ; assemblage lu : `8146830` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 18:16:26Z, sortie 0 (2964 réussis, 36 ignorés ; 104 e2e réussis, 1 ignoré).
+
+### 2026-10-06T18:05Z — LIV-20261006-1800-N reçu (`8146830` fusionnée ; MC88 levée sous réserves ; 0007 figée ; MC88-N-1 à N-7)
+- Lu à 17:51Z (notification de 17:50Z). Détail : « Suites de la revue MC88 » en fin de fiche.
+
 ### 2026-10-06T16:36Z — `check-overlaps --chantier N` après la poussée de `296b5a4` (R-48)
 - Lancé à 16:25:26Z, après la poussée de `296b5a4` (16:25:09Z) ; assemblage lu : `4c6488e` : 0 bloquant nouveau, 0 connu, 1 « à examiner » (UC-38 partagé N, Q, S, coordination) ; « vérification incomplète » : historique partiel de ce clone. Ce commit-ci (fiche seule) : `npm run verify` fini à 16:36:15Z, sortie 0 (2947 réussis, 36 ignorés ; 103 e2e réussis, 1 ignoré).
 
@@ -2508,9 +2514,9 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   `extension_contributions`, `extension_policy` → `{ kind: 'workspace' }` (proposition de K reprise).
 - **[?] de K tranché : `extension_runs` et `extension_calls` propres au poste** (`stationTables`, avec
   `extension_grants` et `extension_schedule_state`). **Choix réversible, à revoir (R-42).** Raisons : (1) une exécution
-  est faite **sur ce poste**, avec ses accords (EC-46) et son nœud (`extension_runs.node`) ; (2) ses lignes portent des
-  données de projets : compte rendu R-36 (titres et références des objets modifiés), journal des appels (cibles et
-  messages) ; une portée « espace » les enverrait à tous les postes en réplication partielle, y compris à des comptes
+  est faite **sur ce poste**, avec ses accords (EC-46) et son nœud (`extension_runs.node`) ; (2) le **journal des appels**
+  porte des données de projets (cibles : identifiants d'objets ; messages de refus) — **corrigé (MC88-N-4)** : les
+  lignes d'exécution, elles, ne portent ni titre ni cible, et le compte rendu R-36 est calculé depuis les propositions ; une portée « espace » les enverrait à tous les postes en réplication partielle, y compris à des comptes
   qui ne voient pas ces projets ; aucune portée « projet » ne convient (une exécution peut toucher plusieurs projets ou
   aucun). **Conséquences** : elles quittent aussi l'état initial du point et d'un poste qui rejoint (aujourd'hui copiées
   là seulement) ; l'activité d'une extension et le rappel R-36 ne se voient que sur le poste qui a exécuté ; les
@@ -2529,6 +2535,32 @@ Base : `7644a5a` fusionnée. Aucune dépendance ; migration `extensions.0005_sta
   cycle (fait en un passage).
 - **Vérifié** : `npm install` puis `npm run verify` fini à 16:24:16Z, sortie 0 (2947 réussis, 36 ignorés ; 103 e2e réussis,
   1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (16:25:01Z) ; aucun `/tmp/pos-host-*` ; `HOME`,
+  `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` après la poussée : entrée suivante du
+  journal.
+
+### Suites de la revue MC88 (LIV-20261006-1800-N) — 2026-10-06
+
+- **MC88-N-1** (réserve) : deux essais nouveaux dans `tests/integration/extensions-station.test.ts` :
+  `extension_calls_no_update` garde le journal (une modification directe est refusée « IMMUTABLE: un appel tracé ne se
+  modifie pas », après une exécution réelle) ; **essai statique** : aucun fichier de `src` ne contient d'instruction
+  `DELETE FROM` nommant `extension_runs`, `extension_calls`, `extension_grants` ou `extension_schedule_state`, et les
+  suppressions par nom de table variable restent dans `sync/station.ts` et `sync/contents.ts` (K). **Mutations** :
+  suppression d'un appel ajoutée au service → 1 échec ; migration qui retire `extension_calls_no_update` → 1 échec.
+  Proposition de K (lever puis recréer les déclencheurs pendant le retrait) : si elle est adoptée, migration
+  `extensions.0008` pour les rétablir (à N, sur demande). `0007` figée : non modifiée.
+- **MC88-N-2** : transmis à K (même correctif) ; rien à faire par N d'ici là.
+- **MC88-N-3** : `CodePanel.tsx` : titre « Activité sur ce poste », phrase « Exécutions faites sur ce poste ; celles des
+  autres postes de l'équipe ne sont pas montrées ici. », « Aucune exécution sur ce poste. ».
+- **MC88-N-4** : raison corrigée dans « Suites de LIV-20261006-1610-N » et dans le commentaire de `index.ts` : c'est le
+  journal des appels qui porte des données de projets, pas les lignes d'exécution.
+- **MC88-N-5** : essai dans les deux sens : chaque table déclarée (portée ou propre au poste) existe dans la base.
+  Mutation : portée déclarée pour une table absente → 1 échec.
+- **MC88-N-6** (information) : les lignes d'exécution et d'appels copiées **avant** `0007` restent au point et sur les
+  postes déjà inscrits (le retrait n'agit qu'à l'état initial suivant).
+- **MC88-N-7** : les deux blocs de commentaire de `index.ts` sont fusionnés en un seul.
+- **R-52** : aucune fonction nouvelle (essais, texte, commentaire) : aucune bibliothèque à évaluer.
+- **Vérifié** : `npm install` puis `npm run verify` fini à 18:04:16Z, sortie 0 (2964 réussis, 36 ignorés ; 104 e2e réussis,
+  1 ignoré) ; parcours non root `extensions-host.spec.ts` 2 réussis (18:05:01Z) ; aucun `/tmp/pos-host-*` ; `HOME`,
   `XDG_*`, `npm_config_cache`, `TMPDIR` redirigés ; `check-overlaps --chantier N` après la poussée : entrée suivante du
   journal.
 

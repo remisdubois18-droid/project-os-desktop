@@ -22,18 +22,19 @@ export const extensionsModule: BackendModule = {
   id: 'extensions',
   migrations: extensionsMigrations,
   /**
-   * Réplication (EC-46, D3-1, D3-2 ; mission 4, MC10-N-4, choix réversible de la coordination) : accords et état des
-   * planifications propres au poste (`stationTables` : lignes jamais copiées vers le point ni vers un poste qui rejoint ;
-   * leur trace reste dans l'historique commun, limite MC11-N-3 ; le
-   * déclencheur qui l'empêchait est retiré par `extensions.0006_station_data`) ; aucune méthode `extensions.*` n'est
-   * captée. Défense en plus : une ligne d'accord d'un autre nœud (sauvegarde restaurée ailleurs) reste inerte
-   * (`station.ts`).
-   */
-  /**
-   * Exécutions et journal des appels (R-48, LIV-20261006-1610-N, choix réversible de N) : propres au poste eux aussi. Ils
-   * sont faits sur ce poste, avec ses accords ; leurs lignes portent des titres et des cibles d'objets de projets
-   * (compte rendu R-36, journal des appels) qu'une portée « espace » enverrait à tous les postes en réplication
-   * partielle. Déclencheurs « aucune suppression » retirés par `extensions.0007_station_runs`.
+   * Réplication (EC-46, D3-1, D3-2, R-48) : tables propres au poste (`stationTables` : lignes jamais copiées vers le point
+   * ni vers un poste qui rejoint) ; aucune méthode `extensions.*` n'est captée.
+   * - Accords et état des planifications (mission 4, MC10-N-4, choix réversible de la coordination) : leur trace reste
+   *   dans l'historique commun (limite MC11-N-3) ; déclencheur « aucune suppression » retiré par
+   *   `extensions.0006_station_data`. Défense en plus : un accord d'un autre nœud (sauvegarde restaurée ailleurs) reste
+   *   inerte (`station.ts`).
+   * - Exécutions et journal des appels (R-48, LIV-20261006-1610-N, choix réversible de N) : faits sur ce poste, avec ses
+   *   accords ; le journal des appels porte des cibles (identifiants d'objets) et des messages de refus tirés de
+   *   projets, qu'une portée « espace » enverrait à tous les postes en réplication partielle (les lignes d'exécution,
+   *   elles, n'en portent pas ; le compte rendu R-36 est calculé depuis les propositions). Déclencheurs « aucune
+   *   suppression » retirés par `extensions.0007_station_runs` ; le journal reste non modifiable
+   *   (`extension_calls_no_update`) et aucun code ne supprime une exécution ni un appel hors du retrait générique
+   *   (essais de `extensions-station.test.ts`).
    */
   replication: { stationTables: ['extension_grants', 'extension_schedule_state', 'extension_runs', 'extension_calls'], uncapturedMethods: ['extensions.*'] },
   /** Portées (R-48, lot L0 de K) : registre, versions, contributions et politique valent pour tout l'espace. */
