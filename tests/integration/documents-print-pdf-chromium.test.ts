@@ -36,7 +36,8 @@ describe.skipIf(candidates.length === 0)('impression en PDF par Chromium', () =>
     if (!browser) throw new Error(`Chromium présent (${candidates.join(', ')}) mais non démarré : ${String(launchError)}`);
   });
 
-  it('texte hostile et planning du corpus : PDF produit, aucune requête, aucun script exécuté', async () => {
+  // Sauté proprement si le Chromium trouvé n'a pas démarré (l'essai précédent en donne la cause, MC88-L-3).
+  it.skipIf(browser === null)('texte hostile et planning du corpus : PDF produit, aucune requête, aucun script exécuté', async () => {
     const page = await browser!.newPage();
     const requests: string[] = [];
     page.on('request', (r) => requests.push(r.url()));

@@ -36,7 +36,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     if (!target) return;
     const done = await run(
       () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options }),
-      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (limite d’une cellule de classeur)` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
+      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (${format === 'pdf' ? 'limite d’une cellule imprimée' : 'limite d’une cellule de classeur'})` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
   };
@@ -62,8 +62,9 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           }
         >
           <p className="muted small">
-            Colonnes, ordre et valeurs de la vue telle qu’affichée{filtered ? ', avec la recherche et le filtre en cours' : ''}. Toutes les valeurs sont écrites comme du texte : aucune formule n’est
-            créée dans le fichier.
+            Colonnes, ordre et valeurs de la vue telle qu’affichée{filtered ? ', avec la recherche et le filtre en cours' : ''}. {format === 'pdf'
+              ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
+              : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
           </p>
           <FormField label="Format" htmlFor="view-export-format">
             <select id="view-export-format" value={format} onChange={(e) => setFormat(e.target.value as ViewExportFormat)}>
