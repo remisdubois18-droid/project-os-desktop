@@ -9,7 +9,7 @@ Actualisé après chaque livraison, revue ou intégration. Fichier de la coordin
 - Rapports de passage hors dépôt : `C:\Users\titib\Documents\devin\project-os-wt\rapports\`.
 - Rien n'est poussé sur GitHub ; aucune tâche planifiée ; aucune installation remplacée.
 
-**Dernière mise à jour : 2026-10-07 vers 19:45Z** — vague 1 terminée et vérifiée (MC91) ; vague 2 lancée (recette automatisable sous Windows, rôle Q).
+**Dernière mise à jour : 2026-10-07 vers 19:55Z** — vague 1 terminée et vérifiée (MC91) ; vague 2 parallèle lancée : sessions CLI K (L1), S (guide), CTRL (revue) + agent de recette Windows (rôle Q) + agent d'inventaire (O/P/R).
 
 ## Agents réellement actifs et limites
 
@@ -37,15 +37,15 @@ n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en
 | COORD | Orchestrateur | MC91 : intégration K-L1a, N-0008, M-0005 | **terminé** (`afef7f9e`) | — | `verify` sur `afef7f9e` : **2 915 réussis, 72 ignorés ; e2e 105 réussis, 1 ignoré ; sortie 0** |
 | COORD | Orchestrateur | Remettre `STATUS.md` à jour (en-tête arrêté à MC75) | en cours | — | — |
 | K | Agent d'exécution (rôle K) | **K-L1a** : retrait générique robuste face aux déclencheurs `BEFORE DELETE` (MC88-N-2, M-1), tête de L1 de la mission 4 | **terminé, intégré, vérifié** (`b261857` → `216eead6`) | — | worktree : 71 essais ciblés ; mutations 3/3 ; `verify` sur `216eead6` : 2 912 réussis ; e2e 105 ; sortie 0 |
-| K | — | Mission 4 (R-48) : reste de L1 (point), puis L2 à L7 | en attente | moment A/B de chaque lot ; L5 et L7 par moment B | — |
+| K | Session CLI externe (rôle K) | Mission 4 (R-48) : reste de L1, puis L2 à L7 | **en cours** — L1 confiée (mission bornée dans `revue-vague2.json`) | L5 et L7 par moment B | à venir |
+| Q | Agent de fond (rôle Q) | Recette automatisable sous Windows de `afef7f9e` | **en cours** | — | à venir (`project-os-wt\rapports\q-afef7f9e\rapport.txt`) |
 | N | Agent d'exécution (rôle N) | `extensions.0008` : `extension_{grants,runs,calls}_no_delete` rétablis (MC88-N-1b) | **terminé, intégré, vérifié** (`8af6ecb` → `042c0fec`) | K-L1a ✔ | 51 essais ciblés ; mutation détectée ; `verify` sur `afef7f9e` vert |
 | M | Agent d'exécution (rôle M) | `connectors.0005` : `connector_syncs_no_delete` rétabli ; essai statique | **terminé, intégré, vérifié** (`2b1b425` → `afef7f9e`) | K-L1a ✔ | 46 essais ciblés ; mutations 2/2 ; `verify` sur `afef7f9e` vert |
-| Q | Agent d'exécution (rôle Q) | Recette automatisable sous Windows de `afef7f9e` : suite qualité `tests/qualite` (coffre DPAPI), parcours P/N avec coffre réel (`POS_P_COFFRE`), contrôle d'isolation des profils | **en cours** | — | à venir (`project-os-wt\rapports\q-afef7f9e\rapport.txt`) |
 | P | — | Reste écrit dans la fiche : « recette Windows » (parcours avec coffre réel) | en attente du passage Q ci-dessus | — | `team-setup.spec.ts` sans coffre : réussi dans chaque `verify` |
 | L, U, G | — | aucune demande ouverte | terminé (MC90) | — | `verify` verts |
-| S | — | Lot suivant du guide : arrivée sur « Mon travail », charte et icônes (demande MC75) | en attente | priorité basse ; captures à refaire | — |
-| O, R | — | aucune demande ouverte depuis MC74 (« intégration constatée ») | inactifs | — | — |
-| CTRL | Orchestrateur (procédure) | contrôle des chevauchements à chaque moment A/B/C | en continu | — | MC91 : K, N, M « aucun chevauchement trouvé » |
+| S | Session CLI externe (rôle S) | Alignement du guide : « Mon travail », charte, icônes (MC75) | **en cours** | — | à venir |
+| O, P, R | Agent d'inventaire | vérification des restes écrits dans les fiches (P : recette Windows ; O : pré-câblage `hosting.*` ; R : questions R-1 à R-6) et écarts EC-61, EC-23 | **en cours** | — | à venir (`project-os-wt\rapports\inventaire-opr.txt`) |
+| CTRL | Session CLI externe + orchestrateur (procédure) | revue indépendante des livraisons ; contrôle des chevauchements à chaque moment A/B/C | **en cours** | — | MC91 : K, N, M « aucun chevauchement trouvé » |
 | A à F, H, I, J | — | clos | — | — | — |
 
 ## Travaux restants (inventaire vérifié)
@@ -79,4 +79,5 @@ n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en
 - 2026-10-07 vers 19:25Z : N et M livrées, relues (**levées**), fusionnées (`042c0fec`, `afef7f9e`).
 - 2026-10-07 vers 19:40Z : `verify` sur `afef7f9e` vert (2 915 réussis ; e2e 105) ; MC91 consigné (revue, `LIVRAISONS.md`) ; vague 2 lancée (recette Windows, rôle Q).
 - 2026-10-07 vers 19:45Z : constaté dans le clone, sans action de cette session : `launch-project-os-devin.ps1` et `docs/DEVIN_MULTI_AGENTS.md` (nouveaux, non suivis) et `tools/devin-local.ps1` modifié (`-RepoPath`, dossier Git propre à un worktree) ; conservés tels quels, non commités par l'orchestrateur. Sessions Q/S/CTRL de ce lanceur terminées sans rapport (voir « Agents »).
+- 2026-10-07 vers 19:55Z : approbation du propriétaire pour le parallélisme maximal et le mode `dangerous` (approbation de tous les outils) ; `launch-project-os-devin.ps1` complété du mode et commité avec les autres fichiers de préparation externe (`c09a7842`) ; moments A : `check-overlaps --chantier K` et `--chantier S` → aucun chevauchement ; revue `.git/devin-local/revue-vague2.json` (base `afef7f9e`, missions bornées) ; sessions K, S, CTRL lancées (`-PreparerDependances`) ; agent de recette (rôle Q) et agent d'inventaire O/P/R lancés en fond.
 - Correction : les heures « ~19:30Z » et « 19:29Z → 19:44Z » des versions précédentes de ce fichier étaient approximatives et fausses ; remplacées par les heures ci-dessus (fin des sorties de vérification).
