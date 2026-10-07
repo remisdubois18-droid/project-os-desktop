@@ -141,6 +141,11 @@ export function BackupPage() {
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
           <p className="muted">Fichier JSON lisible : méthodes, projets, objets, liens, propositions et historique.</p>
+          <p className="muted small">
+            L’export contient toutes les données de l’espace, y compris celles des autres comptes (historique,
+            opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de
+            tout lire.
+          </p>
           <Button disabled={running} onClick={() => void exportData()}>
             Exporter les données (JSON)…
           </Button>
