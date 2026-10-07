@@ -268,14 +268,17 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau nœud.
           return void reply(a.pull(after), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
-        case 'snapshot':
-          return void a.snapshot().then(
+        case 'snapshot': {
+          // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` ; défaut : état complet (avant L1).
+          const reduced = ['1', 'true', 'oui'].includes((new URLSearchParams(query ?? '').get('reduced') ?? '').toLowerCase());
+          return void a.snapshot(account!, { reduced }).then(
             ({ bytes, seq }) => {
               res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq) });
               res.end(bytes);
             },
             (e: unknown) => send(res, 500, { error: 'INTERNAL', message: PosError.is(e) ? e.message : 'État du point indisponible.' }),
           );
+        }
         case 'issueToken':
           return void reply(a.issueToken(body));
         case 'revokeToken':

@@ -219,6 +219,30 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0011_scope_ranges',
+    description:
+      'Relevé des lignes d’historique retirées par portée (R-48, lot L1) : contexte « scope » admis et projet de chaque plage, sans contenu (extension du contrat C-6, ADR-K11 §B.1)',
+    up(db) {
+      // Reconstruction : SQLite ne modifie ni un CHECK ni n'ajoute une colonne à un CHECK existant.
+      db.exec(`
+        CREATE TABLE sync_station_event_ranges_v2 (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          first_seq INTEGER NOT NULL,
+          last_seq INTEGER NOT NULL,
+          count INTEGER NOT NULL CHECK (count >= 1),
+          context TEXT NOT NULL CHECK (context IN ('initial-state', 'join', 'scope')),
+          project_id TEXT,
+          removed_at TEXT NOT NULL,
+          CHECK (first_seq <= last_seq)
+        );
+        INSERT INTO sync_station_event_ranges_v2 (seq, first_seq, last_seq, count, context, removed_at)
+          SELECT seq, first_seq, last_seq, count, context, removed_at FROM sync_station_event_ranges;
+        DROP TABLE sync_station_event_ranges;
+        ALTER TABLE sync_station_event_ranges_v2 RENAME TO sync_station_event_ranges;
+      `);
+    },
+  },
 ];
 
 /**

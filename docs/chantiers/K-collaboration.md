@@ -11275,3 +11275,67 @@ extension_runs_no_delete already exists)`) ; (b) recréation supprimée → E1 �
 `HISTORIC_TRIGGERS` pour les deux déclencheurs, sinon « already exists » une fois `extensions.0008` / `connectors.0005`
 appliquées (elles rétablissent les « aucune suppression » historiques ; annoncé dans
 `docs/chantiers/N-extensions-code.md`). Rien d'autre dans ce fichier.
+
+### 2026-10-07T21:15Z — K-L1b (reprise locale Devin) : état initial **réduit** à la portée du compte (un bloc de L1, pas un cas d'usage complet)
+
+**Un bloc cohérent de L1** (inventaire borné dans `.git/devin-parallel/k-afef7f9ea98c/rapport-l1.txt`, tracé de
+`devin/chantier-k-collaboration-local-afef7f9ea98c` depuis l'assemblage `afef7f9e`) : le point peut servir un
+**état initial réduit** à la portée du compte du jeton. `sync.join` ne le demande pas encore : tirage par compte
+(`pull`), portée par opération et réalignement réduit restent dans L1 ; ce n'est ni un cas d'usage complet ni la
+fin de la mission 4 (R-48).
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/sync/index.ts` : migration additive `sync.0011_scope_ranges` — reconstruction de
+  `sync_station_event_ranges` (SQLite ne modifie ni un CHECK ni n'ajoute une colonne à un CHECK) : contexte
+  `'scope'` admis, colonne `project_id TEXT` (projet de chaque plage, sans contenu ; extension du contrat C-6).
+  Aucune migration figée touchée.
+- `src/backend/modules/sync/scopes.ts` : résolution d'une ligne (lot L1) — `resolveProjectPath` (colonne propre
+  nulle → portée espace ; jonction absente ou valeur nulle à une étape `via` → « origine seule », règle MC86-K-1 ;
+  sinon projet résolu, cache des jointures `ViaCache`), `rowVerdict` (`delivered` / `out-of-scope` / `origin-only` /
+  `no-account` ; portée `link` : **deux** extrémités exigées, jamais leur union ; portée `account` : compte désigné
+  et `noAccountValues`), `ScopeView`, `ScopeReader`.
+- `src/backend/modules/sync/reduced.ts` (nouveau) : `reduceToScope(directory, modules, view)` sur une copie
+  restaurée jamais ouverte — verdicts calculés **avant** tout retrait (portée jugée sur les données du point, pas
+  sur la copie en cours de retrait) ; une seule transaction : `BEFORE DELETE` levés puis recréés à l'identique
+  (même geste que K-L1a), retraits par `rowid`, plages `events` retirées relevées par projet
+  (`sync_station_event_ranges`, contexte `'scope'`, contiguës), `PRAGMA foreign_key_check` obligatoire (T1 couvre
+  `links`, le seul lien inter-projets réel ; toute autre casse refuse l'état), magasin des contenus repruné et
+  fichiers `pathColumn` des lignes retirées supprimés de `files/` après validation ; compte rendu `ScopeRemoval`
+  (tables, `eventRanges`, `originOnly`, `noAccount`, `contents`, `files`).
+- `src/backend/modules/sync/station.ts` : `RetiredStationEventRange.context` étendu (`'scope'`), `projectId?`
+  optionnel (absent avant `sync.0011`, lecture `SELECT *` tolérante) ; `pruneUndesignatedContents`,
+  `designatedContents`, `rmWithRetry` exportés pour la réduction (le retrait propre au poste est inchangé).
+- `src/backend/sync-server/authority.ts` : `snapshot(account, { reduced })` — défaut : archive complète,
+  comportement antérieur inchangé ; `reduced` : sauvegarde restaurée dans un dossier temporaire de préparation,
+  `removeStationData('initial-state')` (données du poste du point retirées, comme au premier démarrage),
+  `reduceToScope` avec `readableProjects` déduit de `access.accountReadsProject` pour chaque projet du point,
+  archive refaite par `createArchive` (mêmes contrôles que `backup.create`) ; le point garde toutes ses lignes ;
+  « origine seule » relevée au journal du point (`console.error`), jamais remise.
+- `src/backend/sync-server/server.ts` : `GET /v1/snapshot?reduced=1` (`1`, `true`, `oui` acceptés) ; sans le
+  paramètre : état complet comme avant.
+
+**Essai** — `tests/integration/sync-etat-reduit.test.ts` (2 essais) : deux projets, Lou lectrice d'Alpha
+seulement — `?reduced=1` : copie restaurée sans Beta ni ses objets ni ses événements, lien `depends_on`
+Alpha → Beta retiré (T1), plages `'scope'` projet Beta relevées, `access_local_choices` vide, droits d'équipe
+entiers, `foreign_key_check` vide ; sans paramètre : état complet (comportement d'avant L1, limite connue) ; état
+réduit de l'administratrice : les deux projets et le lien. Essai direct `reduceToScope` (module témoin) : portée
+`account` (autre compte et valeur « aucun compte » retirés), « origine seule » (jonction absente) relevée, fichier
+géré et contenu du magasin reprunés.
+
+**Vérifié** (worktree, Node du projet) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` exit 0 ;
+`node node_modules/vitest/vitest.mjs run tests/integration/sync` : **20 fichiers, 259 essais réussis, 24 ignorés,
+0 échec** (1 fichier ignoré, `sync-compat-080`) ; tests unitaires `sync*` + `transition-scope` +
+`access-recording-shares` + `migrations-frozen` + `controle-chevauchements-portee` + `migration-traits` :
+**7+5 fichiers, 125 essais réussis, 0 échec** (forme de `retiredStationEventRanges` gardée compatible : `projectId`
+optionnel) ; `node scripts/controle/check-overlaps.mjs --statique` : « aucun chevauchement trouvé » (rappels
+registre préexistants, aucun sur les fichiers touchés). `npm run verify` complet non exécuté (à faire sur
+l'assemblage). Une correction de forme : deux octets NUL littéraux (séparateur de clé de cache) remplacés par
+l'échappement `\u0000` dans `scopes.ts` (le fichier passait pour binaire dans `git diff`).
+
+**Limites et reste de L1** — état **complet** encore servi à tout compte sans `?reduced=1` (comportement
+d'avant, à resserrer quand `sync.join` le demandera : tirage par compte `pull`, portée par opération) ; tables
+répliquées **sans portée déclarée** (modules hors access/sync/meetings, complétées en L2) servies entières ;
+réalignement réduit et relevé `'scope'` lu par le contrôle d'intégrité (libellé « lignes propres au poste » à
+préciser côté coordination pour le nouveau contexte) : suites de L1 ; L2–L7 inchangés. Reprise : cette branche,
+rapport `.git/devin-parallel/k-afef7f9ea98c/rapport-l1.txt` § état.
