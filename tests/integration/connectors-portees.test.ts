@@ -1,0 +1,67 @@
+/**
+ * R-48, lot L0 (LIV-20261006-1610-M) : portées déclarées par les modules de M (`recordings`, `connectors`) contrôlées
+ * contre le schéma réel de l'espace ; tables de connexion de tableur propres au poste (MC86-K-8) ; aucune méthode de
+ * `connectors` captée (comme avant la déclaration) ; tables de `recordings` répliquées toutes couvertes.
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
+import { stationDataOf } from '../../src/backend/modules/sync/station';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+afterEach(() => env.cleanup());
+
+describe('portées des tables de M sur un espace réel', () => {
+  it('aucun problème ; tables répliquées de M couvertes ; connexions de tableur propres au poste ; messagerie par projet', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const db = app.requireSession().db;
+    const columnsOf = (t: string) => {
+      const rows = db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t);
+      return rows.length ? rows.map((r) => r.name) : null;
+    };
+    const report = checkTableScopes(BACKEND_MODULES, columnsOf);
+    const mine = new Set(['recordings', 'connectors', 'providers']);
+    expect(report.problems.filter((p) => mine.has(p.module))).toEqual([]);
+    expect(report.unscoped.filter((u) => mine.has(u.module))).toEqual([]);
+
+    const recordings = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
+    expect(recordings.tableScopes).toEqual({
+      recording_shares: { kind: 'project', project: { column: 'project_id' } },
+      recording_share_grants: { kind: 'project', project: { column: 'project_id' } },
+      recording_share_authorizations: { kind: 'workspace' },
+    });
+
+    const connectors = BACKEND_MODULES.find((m) => m.id === 'connectors')!;
+    const station = stationDataOf(BACKEND_MODULES).tables;
+    for (const t of ['connector_connections', 'connector_links', 'connector_syncs']) expect(station).toContain(t);
+    // Chaque table du module a exactement un sort : propre au poste ou portée déclarée.
+    const tables = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'connector\\_%' ESCAPE '\\'`).map((r) => r.name).sort();
+    const placed = [...(connectors.replication?.stationTables ?? []), ...Object.keys(connectors.tableScopes ?? {})].sort();
+    expect(placed).toEqual(tables);
+    // Portées entières comparées (MC88-M-4 : une portée `via` fausse se voit).
+    const viaAccount = { kind: 'project', project: { column: 'account_id', via: [{ table: 'connector_mail_accounts', key: 'id', column: 'project_id' }] } };
+    expect(connectors.tableScopes).toEqual({
+      connector_mail_accounts: { kind: 'project', project: { column: 'project_id' } },
+      connector_mail_proposals: viaAccount,
+      connector_mail_sends: viaAccount,
+    });
+    expect(connectors.replication).toEqual({ stationTables: ['connector_connections', 'connector_links', 'connector_syncs'], uncapturedMethods: ['connectors.*'] });
+
+    // `providers` (M-19 répondue) : trois tables propres au poste, aucune portée, aucune méthode captée.
+    const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;
+    expect(providers.replication).toEqual({ stationTables: ['provider_configs', 'provider_tests', 'provider_runs'], uncapturedMethods: ['providers.*'] });
+    expect(providers.tableScopes).toBeUndefined();
+    const providerTables = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'provider\\_%' ESCAPE '\\'`).map((r) => r.name).sort();
+    expect([...(providers.replication?.stationTables ?? [])].sort()).toEqual(providerTables);
+
+    // Déclarer n'active pas la capture : aucune méthode de `connectors` n'est captée.
+    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    expect(dispatcher.uncapturedReason('connectors.mailCreate', { projectId: 'p' })).not.toBeNull();
+    expect(dispatcher.uncapturedReason('connectors.create', { projectId: 'p' })).not.toBeNull();
+    expect(dispatcher.uncapturedReason('providers.update', { id: 'p' })).not.toBeNull();
+  });
+});

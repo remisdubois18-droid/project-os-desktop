@@ -725,7 +725,8 @@ export class ConnectorService {
           title: p.label.trim(),
           summary: `Connexion « ${p.label.trim()} » créée (${p.kind === 'spreadsheet' ? 'tableur d’échange' : 'agenda'} : ${fileNameOf(filePath)}${storedRemote ? ` sur le serveur ${hostOf(filePath)}` : ''})`,
           config: cfg,
-          filePath,
+          // Nom du fichier seulement : le chemin complet est propre au poste et l'historique est commun (MC88-M-3).
+          fileName: fileNameOf(filePath),
         },
       });
     });
@@ -794,7 +795,7 @@ export class ConnectorService {
         entityKind: CONNECTOR_ENTITY,
         entityId: r.id,
         action: 'updated',
-        data: { ref: 'Connecteur', title: label, summary: `Connexion « ${label} » modifiée${what.length ? ` (${what.join(', ')})` : ''}`, config: cfg, filePath },
+        data: { ref: 'Connecteur', title: label, summary: `Connexion « ${label} » modifiée${what.length ? ` (${what.join(', ')})` : ''}`, config: cfg, fileName: fileNameOf(filePath) },
       });
     });
     if (dropSecret) {
