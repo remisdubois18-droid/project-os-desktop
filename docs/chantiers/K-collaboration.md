@@ -11269,3 +11269,9 @@ extension_runs_no_delete already exists)`) ; (b) recréation supprimée → E1 �
   sur `types.ts`, fichier non touché ; « vérification incomplète » : branches sans base commune).
 
 `npm run verify` complet non exécuté ici (volontairement : à faire sur l'assemblage).
+
+**Note (2026-10-07T19:18Z, reprise locale, chantier N)** : `tests/integration/sync-retrait-declencheurs.test.ts`
+(fichier de K) adapté sur `devin/n-extensions-0008` — `CREATE TRIGGER` → `CREATE TRIGGER IF NOT EXISTS` dans
+`HISTORIC_TRIGGERS` pour les deux déclencheurs, sinon « already exists » une fois `extensions.0008` / `connectors.0005`
+appliquées (elles rétablissent les « aucune suppression » historiques ; annoncé dans
+`docs/chantiers/N-extensions-code.md`). Rien d'autre dans ce fichier.

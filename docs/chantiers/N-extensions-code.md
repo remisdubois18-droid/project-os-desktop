@@ -2719,3 +2719,40 @@ relancée (harnais propre utilisé).
 corriger ou réécrire la limite de mémoire (RX-2), corriger ou accepter RX-3 à RX-7. Sinon : « fait sous réserves RX-1 et
 RX-2 ».
 
+### Reprise locale Devin — extensions.0008 (MC88-N-1b) - 2026-10-07T19:18Z
+
+Worktree isolé `project-os-wt/k-retrait` (renommage en `agent-1` refusé par Windows — dossier verrouillé par un
+processus externe ; travail fait sur place), branche `devin/n-extensions-0008` depuis `216eead6`.
+
+**Changement** — `src/backend/modules/extensions/migrations.ts` : nouvelle migration `extensions.0008_station_no_delete`
+qui recrée, `CREATE TRIGGER IF NOT EXISTS` et texte exact de la migration figée 0002 (même corps, mêmes messages RAISE),
+les trois déclencheurs « aucune suppression » retirés par 0006/0007 : `extension_grants_no_delete`,
+`extension_runs_no_delete`, `extension_calls_no_delete`. Justification (MC88-N-1b, choix R-42 de la coordination) :
+depuis K-L1a, le retrait générique (`sync/station.ts`) lève puis recrée dans sa transaction les déclencheurs
+`BEFORE DELETE` de chaque table retirée — la défense est donc rétablie sans empêcher le retrait. Aucune migration
+existante modifiée ; `extension_schedule_state` n'a jamais eu de déclencheur : aucun créé.
+
+**Fichier de K adapté (annoncé aussi dans `docs/chantiers/K-collaboration.md`)** :
+`tests/integration/sync-retrait-declencheurs.test.ts`, constante `HISTORIC_TRIGGERS` : `CREATE TRIGGER` →
+`CREATE TRIGGER IF NOT EXISTS` pour les deux déclencheurs (sinon « already exists » une fois 0008/0005 appliquées).
+Rien d'autre dans ce fichier.
+
+**Essais** — `tests/integration/extensions-station.test.ts` : nouvel essai « MC88-N-1b (extensions.0008, K-L1a) » :
+sur un espace neuf migré, les trois déclencheurs existent (`BEFORE DELETE` dans `sqlite_master`) ; avec des lignes
+réelles (accord donné à l'installation, exécution et appel tracés par `extensions.run`), un `DELETE` direct sur chaque
+table est refusé « IMMUTABLE … » ; `extension_schedule_state_no_delete` reste absent. Les essais existants (état
+initial du point, `sync.join`, tables propres au poste vidées) passent : le retrait générique lève et recrée les
+déclencheurs, comme prévu par K-L1a. Le commentaire de l'essai statique MC88-N-1 (« le seul retrait est le retrait
+générique ») reste vrai : inchangé.
+
+**Mutation** (à la main, annulée) : migration `extensions.0008` retirée → l'essai MC88-N-1b échoue
+(« `.toMatch() expects to receive a string, but got object` », déclencheurs absents) ; les 11 autres essais du fichier
+passent. **Détectée.**
+
+**Vérifié** (`ELECTRON_RUN_AS_NODE` retiré de la session ; `npm run verify` complet volontairement non exécuté, en
+cours sur l'assemblage) :
+- `npm.cmd exec -- vitest run tests/integration/extensions-station.test.ts tests/integration/sync-retrait-declencheurs.test.ts tests/integration/extensions-code.test.ts` : **3 fichiers, 51 essais réussis, 0 échec** (20,0 s) ;
+- `npm.cmd run typecheck` : exit 0 ;
+- `node scripts/controle/check-overlaps.mjs --chantier N` : « aucun chevauchement trouvé » (1 « à examiner » UC_PARTAGE
+  préexistant : UC-38 dans les fiches de N, Q, S).
+
