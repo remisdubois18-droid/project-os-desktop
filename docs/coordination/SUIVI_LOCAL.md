@@ -6,25 +6,30 @@ Actualisé après chaque livraison, revue ou intégration. Fichier de la coordin
 
 - Clone principal : `C:\Users\titib\Documents\devin\project-os-desktop`, branche d'assemblage `devin/preparation-locale`.
 - Worktree de l'agent d'exécution : `C:\Users\titib\Documents\devin\project-os-wt\k-retrait` (une branche `devin/...` par mission ; le renommage en `agent-1` a échoué : fichiers verrouillés sous Windows).
-- Rapports de passage hors dépôt : `C:\Users\titib\Documents\devin\project-os-wt\rapports\`.
+- Worktrees des chantiers de la vague 2 : `C:\Users\titib\Documents\devin\project-os-wt\{k,s,ctrl}-afef7f9ea98c` (branches `devin/chantier-{k-collaboration,s-guide}-local-afef7f9ea98c`, `devin/controle-local-local-afef7f9ea98c` ; dépendances préparées).
+- Rapports de passage hors dépôt : `C:\Users\titib\Documents\devin\project-os-wt\rapports\` ; rapports de session sous `.git/devin-parallel/`.
 - Rien n'est poussé sur GitHub ; aucune tâche planifiée ; aucune installation remplacée.
 
-**Dernière mise à jour : 2026-10-07 vers 19:55Z** — vague 1 terminée et vérifiée (MC91) ; vague 2 parallèle lancée : sessions CLI K (L1), S (guide), CTRL (revue) + agent de recette Windows (rôle Q) + agent d'inventaire (O/P/R).
+**Dernière mise à jour : 2026-10-07 vers 20:20Z** — vague 1 terminée et vérifiée (MC91). Vague 2 : les sessions CLI externes ont échoué sur l'authentification Devin (`Not logged in`, `credentials.toml` = clé Windsurf non acceptée) ; les mêmes missions ont été relancées en sous-agents de fond de cette session : K (L1), S (guide), CTRL (revue) ; agent de recette Windows (rôle Q) toujours en cours ; inventaire O/P/R terminé.
 
 ## Agents réellement actifs et limites
 
 | Agent | Rôle | Session | État |
 |---|---|---|---|
 | Orchestrateur | coordination : inventaire, contrats, arbitrages R-42, revue des diffs, intégration, `verify` d'assemblage, registres | cette session Devin | actif |
-| Agent d'exécution | exécute la mission confiée en endossant le rôle du chantier (fiche, fichiers attribués) | agent d'appui unique de cette session Devin (pas d'identifiant de session distinct) | **actif : recette Windows, rôle Q** |
-| Relecteur indépendant en lecture seule | revue MC90 (lecture du dépôt, sans exécution) | sous-agent ponctuel | terminé |
-| Sessions CLI Q, S, CTRL du lanceur `launch-project-os-devin.ps1` | inventaire en lecture seule (première vague du lanceur) | **lancées hors de cette session**, vers 19:37Z puis 19:40Z ; worktrees `project-os-wt\{q,s,ctrl}-afef7f9ea98c` ; journaux sous `.git/devin-parallel/` | **terminées sans rapport** : 1er lancement bloqué à la connexion (choix de connexion interactif) ; 2e lancement connecté, puis arrêté au premier outil qui demandait une confirmation (« rejected a tool call that requires confirmation… non-interactive mode ») |
+| Agent de fond `9ddda212` | recette automatisable Windows, rôle Q | sous-agent général de fond, worktree `project-os-wt\k-retrait` | **actif** |
+| Agent de fond `18bfd9ad` | rôle K : mission 4, reste du lot L1 | sous-agent général de fond, worktree `project-os-wt\k-afef7f9ea98c` | **actif** |
+| Agent de fond `b723bbd0` | rôle S : alignement du guide (MC75) | sous-agent général de fond, worktree `project-os-wt\s-afef7f9ea98c` | **actif** |
+| Agent de fond `063d66f5` | rôle CTRL : revue indépendante MC90/MC91 | sous-agent lecture seule, worktree `project-os-wt\ctrl-afef7f9ea98c` | **actif** |
+| Agent de fond `669c8662` | inventaire O/P/R + EC-61/EC-23 | sous-agent lecture seule, clone principal | terminé (rapport versé) |
+| Relecteur indépendant en lecture seule | revue MC90 | sous-agent ponctuel | terminé |
+| Sessions CLI K, S, CTRL du lanceur `launch-project-os-devin.ps1` | mêmes missions, mode `dangerous` | pids 40260, 10584, 33332, worktrees `project-os-wt\{k,s,ctrl}-afef7f9ea98c` | **terminées en échec** : préparation des dépendances réussie puis `devin.exe : Not logged in` — l'authentification interactive Devin est absente du poste ; à relancer après `devin auth login` si souhaité |
 
-**Limite du parallélisme** : cet environnement Devin ne fournit qu'**un seul agent d'exécution** en plus de l'orchestrateur.
-Une seule mission de réalisation ou de recette avance à la fois ; l'orchestrateur travaille en parallèle (inventaire, revue,
-intégration, documents). Les sessions Claude Cloud `session_...` des fiches ne sont **pas accessibles** depuis Devin ; chaque
-rôle est repris à partir de sa fiche, de sa branche et de son journal. La revue d'un lot est faite par l'orchestrateur, qui
-n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en même temps (charge du poste, délais).
+**Parallélisme réel** : les sous-agents de fond de cette session tournent en parallèle (un par chantier, worktree et branche propres).
+Le lanceur `launch-project-os-devin.ps1` reste utilisable après une connexion interactive `devin auth login` du propriétaire ;
+il échoue sinon en mode non interactif. Les sessions Claude Cloud `session_...` des fiches ne sont pas accessibles ; chaque
+rôle est repris à partir de sa fiche, de sa branche et de son journal. La revue d'un lot est faite par l'orchestrateur ou
+CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en même temps dans le même dossier.
 
 ## Tableau par chantier
 
@@ -37,15 +42,15 @@ n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en
 | COORD | Orchestrateur | MC91 : intégration K-L1a, N-0008, M-0005 | **terminé** (`afef7f9e`) | — | `verify` sur `afef7f9e` : **2 915 réussis, 72 ignorés ; e2e 105 réussis, 1 ignoré ; sortie 0** |
 | COORD | Orchestrateur | Remettre `STATUS.md` à jour (en-tête arrêté à MC75) | en cours | — | — |
 | K | Agent d'exécution (rôle K) | **K-L1a** : retrait générique robuste face aux déclencheurs `BEFORE DELETE` (MC88-N-2, M-1), tête de L1 de la mission 4 | **terminé, intégré, vérifié** (`b261857` → `216eead6`) | — | worktree : 71 essais ciblés ; mutations 3/3 ; `verify` sur `216eead6` : 2 912 réussis ; e2e 105 ; sortie 0 |
-| K | Session CLI externe (rôle K) | Mission 4 (R-48) : reste de L1, puis L2 à L7 | **en cours** — L1 confiée (mission bornée dans `revue-vague2.json`) | L5 et L7 par moment B | à venir |
-| Q | Agent de fond (rôle Q) | Recette automatisable sous Windows de `afef7f9e` | **en cours** | — | à venir (`project-os-wt\rapports\q-afef7f9e\rapport.txt`) |
+| K | Agent de fond `18bfd9ad` (rôle K) | Mission 4 (R-48) : inventaire du reste de L1 puis sous-lot L1 complet et testé | **en cours** — worktree `k-afef7f9ea98c` | L5 et L7 par moment B | à venir (rapport `.git/devin-parallel/k-afef7f9ea98c/rapport-l1.txt`) |
+| Q | Agent de fond `9ddda212` (rôle Q) | Recette automatisable sous Windows de `afef7f9e` | **en cours** | — | à venir (`project-os-wt\rapports\q-afef7f9e\rapport.txt`) |
 | N | Agent d'exécution (rôle N) | `extensions.0008` : `extension_{grants,runs,calls}_no_delete` rétablis (MC88-N-1b) | **terminé, intégré, vérifié** (`8af6ecb` → `042c0fec`) | K-L1a ✔ | 51 essais ciblés ; mutation détectée ; `verify` sur `afef7f9e` vert |
 | M | Agent d'exécution (rôle M) | `connectors.0005` : `connector_syncs_no_delete` rétabli ; essai statique | **terminé, intégré, vérifié** (`2b1b425` → `afef7f9e`) | K-L1a ✔ | 46 essais ciblés ; mutations 2/2 ; `verify` sur `afef7f9e` vert |
 | P | — | Reste écrit dans la fiche : « recette Windows » (parcours avec coffre réel) | en attente du passage Q ci-dessus | — | `team-setup.spec.ts` sans coffre : réussi dans chaque `verify` |
 | L, U, G | — | aucune demande ouverte | terminé (MC90) | — | `verify` verts |
-| S | Session CLI externe (rôle S) | Alignement du guide : « Mon travail », charte, icônes (MC75) | **en cours** | — | à venir |
-| O, P, R | Agent d'inventaire | vérification des restes écrits dans les fiches (P : recette Windows ; O : pré-câblage `hosting.*` ; R : questions R-1 à R-6) et écarts EC-61, EC-23 | **en cours** | — | à venir (`project-os-wt\rapports\inventaire-opr.txt`) |
-| CTRL | Session CLI externe + orchestrateur (procédure) | revue indépendante des livraisons ; contrôle des chevauchements à chaque moment A/B/C | **en cours** | — | MC91 : K, N, M « aucun chevauchement trouvé » |
+| S | Agent de fond `b723bbd0` (rôle S) | Alignement du guide : « Mon travail », charte, icônes (MC75) ; corrections dans `docs/guide/**` seul | **en cours** — worktree `s-afef7f9ea98c` | — | à venir |
+| O, P, R | Agent de fond `669c8662` (lecture seule) | vérification des restes écrits dans les fiches et écarts EC-61, EC-23 | **terminé** | — | rapport `project-os-wt\rapports\inventaire-opr.txt` : O terminé côté code ; R-1..R-7 terminés (lignes « en attente » de la fiche = retard documentaire) ; P : recette Windows couverte en pratique par les recettes 2026-10-04/05, preuve nominative à rejouer ; **EC-61 reste à faire** (limite non écrite dans l'aide de l'export ni le guide) ; EC-23 = décision humaine ; **R-13 encore sans réponse** |
+| CTRL | Agent de fond `063d66f5` + orchestrateur (procédure) | revue indépendante des intégrations MC90/MC91 ; contrôle des chevauchements à chaque moment A/B/C | **en cours** | — | MC91 : K, N, M « aucun chevauchement trouvé » |
 | A à F, H, I, J | — | clos | — | — | — |
 
 ## Travaux restants (inventaire vérifié)
@@ -81,3 +86,4 @@ n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en
 - 2026-10-07 vers 19:45Z : constaté dans le clone, sans action de cette session : `launch-project-os-devin.ps1` et `docs/DEVIN_MULTI_AGENTS.md` (nouveaux, non suivis) et `tools/devin-local.ps1` modifié (`-RepoPath`, dossier Git propre à un worktree) ; conservés tels quels, non commités par l'orchestrateur. Sessions Q/S/CTRL de ce lanceur terminées sans rapport (voir « Agents »).
 - 2026-10-07 vers 19:55Z : approbation du propriétaire pour le parallélisme maximal et le mode `dangerous` (approbation de tous les outils) ; `launch-project-os-devin.ps1` complété du mode et commité avec les autres fichiers de préparation externe (`c09a7842`) ; moments A : `check-overlaps --chantier K` et `--chantier S` → aucun chevauchement ; revue `.git/devin-local/revue-vague2.json` (base `afef7f9e`, missions bornées) ; sessions K, S, CTRL lancées (`-PreparerDependances`) ; agent de recette (rôle Q) et agent d'inventaire O/P/R lancés en fond.
 - Correction : les heures « ~19:30Z » et « 19:29Z → 19:44Z » des versions précédentes de ce fichier étaient approximatives et fausses ; remplacées par les heures ci-dessus (fin des sorties de vérification).
+- 2026-10-07 vers 20:20Z : sessions CLI K, S, CTRL terminées en échec — `devin.exe : Not logged in` dans le processus lancé (authentification interactive absente ; `credentials.toml` contient une clé Windsurf non acceptée par `auth status`). Mêmes missions relancées en sous-agents de fond : `18bfd9ad` (K), `b723bbd0` (S), `063d66f5` (CTRL, lecture seule). Inventaire O/P/R terminé (`669c8662`), rapport versé dans `project-os-wt\rapports\inventaire-opr.txt` ; suites : EC-61 (écrire la limite dans l'aide de l'export et le guide), R-13 (réponse de coordination), lignes « en attente » périmées de la fiche R, recette nominative de P/O sous Windows.
