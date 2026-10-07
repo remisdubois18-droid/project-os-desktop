@@ -5,7 +5,7 @@
  * (MC74-UC-1) et « Changer d'espace » gardé (U11-1).
  */
 import { describe, expect, it } from 'vitest';
-import { guardedNavigator, leaveDecision, sameScreen } from '../../src/renderer/shell/menu/model';
+import { closeWorkspaceGuarded, guardedNavigator, leaveDecision, sameScreen } from '../../src/renderer/shell/menu/model';
 import type { Route } from '../../src/renderer/shell/navigation';
 
 describe('même écran', () => {
@@ -106,5 +106,47 @@ describe('navigation gardée du cadre (guardedNavigator)', () => {
     expect(nav.reselect()).toBe(false);
     expect(writes).toEqual([]);
     expect(nav.navigated).toBe(false);
+  });
+});
+
+describe('« Changer d’espace » : fermer, puis retirer la garde (closeWorkspaceGuarded, MC88-U-2)', () => {
+  const setup = () => {
+    const nav = guardedNavigator(
+      () => ({ kind: 'section', key: 'studio' }),
+      () => undefined,
+    );
+    let asked = 0;
+    let answer = true;
+    nav.setGuard(() => (asked++, answer));
+    return { nav, asked: () => asked, answer: (v: boolean) => (answer = v) };
+  };
+
+  it('fermeture réussie : garde retirée', async () => {
+    const { nav, asked, answer } = setup();
+    let closed = 0;
+    expect(await closeWorkspaceGuarded(nav, async () => void closed++)).toEqual({ outcome: 'closed' });
+    expect(closed).toBe(1);
+    answer(false);
+    expect(nav.go({ kind: 'my-work' })).toBe(true);
+    expect(asked()).toBe(1);
+  });
+
+  it('fermeture refusée par le noyau : garde gardée, erreur rendue', async () => {
+    const { nav, asked, answer } = setup();
+    const r = await closeWorkspaceGuarded(nav, async () => {
+      throw new Error('fermeture impossible');
+    });
+    expect(r).toMatchObject({ outcome: 'failed', error: { message: 'fermeture impossible' } });
+    answer(false);
+    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(asked()).toBe(2);
+  });
+
+  it('garde qui refuse : rien n’est fermé', async () => {
+    const { nav, answer } = setup();
+    answer(false);
+    let closed = 0;
+    expect(await closeWorkspaceGuarded(nav, async () => void closed++)).toEqual({ outcome: 'refused' });
+    expect(closed).toBe(0);
   });
 });

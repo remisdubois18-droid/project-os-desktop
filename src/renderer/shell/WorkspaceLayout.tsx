@@ -22,7 +22,7 @@ import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
 import { MenuCustomizer } from './menu/MenuCustomizer';
-import { guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
+import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
@@ -102,15 +102,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
 
   const close = async () => {
-    // Un écran qui a des modifications non enregistrées est consulté avant de quitter l'espace (U11-1).
-    if (!navigator.current!.leaveWorkspace()) return;
-    try {
-      await call('workspace.close');
-      // Garde retirée seulement après une fermeture réussie (MC86-U-1) ; refusée, l'écran reste gardé.
-      navigator.current!.setGuard(null);
-    } catch (e) {
-      toast.error('Impossible de fermer l’espace', [String((e as Error).message)]);
-    }
+    // Garde consultée avant de quitter l'espace (U11-1) ; retirée seulement après une fermeture réussie (MC86-U-1).
+    const r = await closeWorkspaceGuarded(navigator.current!, () => call('workspace.close'));
+    if (r.outcome === 'failed') toast.error('Impossible de fermer l’espace', [String((r.error as Error).message)]);
   };
 
   const nav = {

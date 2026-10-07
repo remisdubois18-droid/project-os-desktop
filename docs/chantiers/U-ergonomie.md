@@ -931,6 +931,28 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
   (`git diff --name-only <base commune> HEAD`) ne le contient plus ; aucun autre fichier hors attribution. Rien d'autre
   à corriger côté U ; signalé à la coordination (outil de contrôle, fichier de la coordination).
 
+### 2026-10-06T18:05Z — LIV-20261006-1800-U reçu (moment C MC88)
+
+- Lu à 17:50Z : `0bd60f7` levé sous réserves, intégré (`8146830`) ; assemblage fusionné ; `npm install`. Constat sur
+  l'outil (MC88-U-6) traité par la coordination (`CHEMIN_TRANSITOIRE` en information).
+- **MC88-U-2** : « Changer d'espace » passe par une fonction pure, `closeWorkspaceGuarded` (`shell/menu/model.ts`) :
+  garde consultée, puis fermeture, puis garde retirée ; essais des trois issues (fermeture réussie : garde retirée ;
+  fermeture refusée : garde gardée, erreur rendue ; garde qui refuse : rien n'est fermé). Mutation « garde retirée avant
+  la fermeture » **détectée**.
+- **MC88-U-1, U-5** : l'essai des contrastes vérifie `--sidebar-accent` (texte « Nouveau ») au seuil du texte sur les
+  trois fonds de la barre, et les quatre couleurs d'état sur blanc.
+- **MC88-U-3** : « Nouveau » passe sous le libellé (le libellé garde sa ligne) ; l'essai des captures relance avec une
+  disposition où seules les entrées du cadre sont connues et vérifie une ligne par libellé marqué « Nouveau » ; sans la
+  règle, il échoue (vérifié).
+- **MC88-U-4** : `overflow-wrap: anywhere` sur les libellés du menu (aucun défilement en largeur).
+- **MC88-U-8** : fenêtre des essais 1280 × 840 (zone affichée 1280 × 813), corrigé dans le README des captures ; les
+  entrées précédentes du journal disent « 1280 × 800 » à tort.
+- Vérifié : `npm install` puis `npm run verify` vert sur l'assemblage fusionné (chevauchements : aucun ; 285 fichiers
+  d'essais, 2966 essais réussis, 36 ignorés ; e2e : 104 réussis, 1 ignoré, en 7,2 min). Non vérifié sous Windows.
+- Contrôle des chevauchements après la poussée de `e9a89014` : `node scripts/controle/check-overlaps.mjs --chantier U` à
+  18:05Z, sortie 0 : 0 bloquant nouveau, 0 bloquant connu, 0 « à examiner », 24 informations connues ; « aucun
+  chevauchement trouvé ».
+
 ## Compte rendu
 
 (à compléter par le chantier)
