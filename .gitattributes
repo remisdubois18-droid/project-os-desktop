@@ -6,3 +6,5 @@ tests/fixtures/formats/**/*.fodp text eol=lf
 # Corpus textuel des formats comparé octet pour octet (MC38-L-1) : jamais converti en CRLF sous Windows.
 tests/fixtures/formats/**/*.rtf text eol=lf
 tests/fixtures/formats/**/*.xml text eol=lf
+# Scripts shell exécutés sous Git bash / Linux : jamais convertis en CRLF (E1, reprise locale 2026-10-07).
+**/*.sh text eol=lf
