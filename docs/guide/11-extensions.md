@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
@@ -74,8 +74,8 @@ Permissions possibles, telles que les écrans les présentent :
 - **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
 - **Lire un fichier choisi** : chaque fichier est choisi par vous ;
 - **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
-- **Panneaux** : afficher un panneau dans l’accueil de l’espace ou dans l’écran d’un projet (texte, listes, tableaux,
-  liens vers des objets lisibles) ;
+- **Panneaux** : afficher un panneau dans les écrans **Mon travail** et **Projets** de l’espace, ou dans l’écran d’un
+  projet (texte, listes, tableaux, liens vers des objets lisibles) ;
 - **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
   choisit 30 minutes) ;
 - **Appliquer sans confirmation** (`data.apply`) : si l’extension demande aussi l’accès au réseau, un avertissement

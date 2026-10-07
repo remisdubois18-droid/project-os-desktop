@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
@@ -14,6 +14,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
+| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
 formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
@@ -28,6 +29,10 @@ Menu **Méthodes**. Chaque version est « Publiée » (figée) ou en brouillon ;
 
 Pour partir d’une méthode existante : **Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour
 partir de rien : **Nouvelle méthode**. Une méthode publiée ne se modifie jamais : on crée une **Nouvelle version**.
+
+Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
+quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
+sur **Méthodes** revient au catalogue (non vérifié sous Windows).
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
 
