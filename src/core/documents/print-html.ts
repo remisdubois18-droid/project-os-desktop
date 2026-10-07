@@ -100,8 +100,16 @@ export function printHtml(doc: PrintDocument): string {
       push('<p class="empty">Aucune ligne.</p>');
       continue;
     }
-    push(`<table><thead><tr>${t.columns.map((c) => `<th>${cell(c)}</th>`).join('')}</tr></thead><tbody>`);
-    for (const r of t.rows) push(`<tr>${t.columns.map((_, i) => `<td>${cell(r[i] ?? '')}</td>`).join('')}</tr>`);
+    // Cellule par cellule (MC88-L-1) : une table large dépasse la borne au fil des cellules, jamais par une ligne
+    // entière assemblée d'un coup.
+    push('<table><thead><tr>');
+    for (const c of t.columns) push(`<th>${cell(c)}</th>`);
+    push('</tr></thead><tbody>');
+    for (const r of t.rows) {
+      push('<tr>');
+      for (let i = 0; i < t.columns.length; i++) push(`<td>${cell(r[i] ?? '')}</td>`);
+      push('</tr>');
+    }
     push('</tbody></table>');
   }
   push(`<footer>${cell(doc.footer)}</footer></body></html>`);
