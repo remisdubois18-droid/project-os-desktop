@@ -62,7 +62,7 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 | R-48 mission 4 L1 (reste) à L7 | réplication partielle par projet (point, poste, droits, réunions, noyau, preuve) | K (L5 : COORD/R/F ; L7 : Q) | voir fiche K (plan v4) | L0 et L1a intégrés | — | moments A/B | par lot | moments C successifs |
 | MC75 (S) | guide aligné sur l'arrivée « Mon travail » et la charte | S | `docs/guide/**` | **livré, intégré** (`b851660d`) | — | — | `verifier-guide.mjs` vert | fait ; reste : captures à refaire |
 | Consolidation doc | fiche P (recette consignée), lignes périmées R-1..R-7, limite EC-61 dans le guide | agent de fond `0ea26ce3` + COORD (STATUS, aide de l'export) | fiches P/R, `docs/guide/**` ; `BackupPage.tsx`, `STATUS.md` (COORD, `39b8add7`) | en cours | — | — | `verifier-guide.mjs` | revue puis intégration |
-| R-13 | ton des écrans d'import : demande encore sans réponse (2026-10-05) | COORD | réponse dans `docs/coordination/reponses/` | à rédiger | — | — | — | réponse écrite, attentes `imports.spec.ts` arbitrées |
+| R-13 | ton des écrans d'import | COORD (réponse écrite `REP-20261007-2300-R-13.md`, option a : autorisation bornée) | `features/imports/**` + attentes `imports.spec.ts`/`imports-formats-extra.spec.ts` | **réponse faite ; mise en œuvre prête** pour un agent rôle R (prochaine vague) | — | e2e `imports.spec.ts` vert dans le worktree de la poussée | moment C puis `verify` |
 | STATUS.md | en-tête et lignes à jour depuis MC75 | COORD | `docs/STATUS.md` | en retard | — | — | — | relecture |
 
 ## Décisions et validations humaines restantes (non bloquantes pour les vagues en cours)

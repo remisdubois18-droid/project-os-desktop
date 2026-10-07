@@ -456,9 +456,9 @@ dans son fichier. Choix réversibles, à revoir.
 - Historique des réponses : REP-20261005-1500-R.
 
 ### R-13 — Guide du ton dans les écrans d'import : libellés figés par des tests de la coordination
-- Statut : en attente d'une réponse
+- Statut : répondue (option a : autorisation bornée) — `docs/coordination/reponses/REP-20261007-2300-R-13.md` ; mise en œuvre = lot prêt pour un agent rôle R
 - Répondant attendu : coordination
-- Pris en charge par : aucune
+- Pris en charge par : réponse de la coordination locale (reprise Devin, 2026-10-07)
 - Posée par : chantier R — session du chantier R — branche claude/chantier-r-noyau — 2026-10-05T15:17Z
 - Session destinataire : session du chantier R (branche `claude/chantier-r-noyau`)
 - Question exacte : « Pour appliquer `docs/ergonomie/TON.md` et `GLOSSAIRE.md` à mes écrans d'import
