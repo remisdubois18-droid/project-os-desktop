@@ -82,7 +82,7 @@ const SHA256_NAME = /^[0-9a-f]{64}$/;
  * Les clés étrangères entre tables propres au poste sont suspendues le temps du retrait, puis contrôlées : une table
  * répliquée qui pointerait vers une ligne retirée annule tout le retrait (erreur de déclaration, message exact).
  */
-export function removeStationData(directory: string, modules: readonly BackendModule[], context: RetiredStationEventRange['context'] = 'initial-state'): StationRemoval {
+export function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): StationRemoval {
   const { tables, fileDirs, eventKinds } = stationDataOf(modules);
   for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
@@ -161,19 +161,31 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   }
   // Magasin des contenus de la copie (K14L-13) : seuls les contenus désignés par une table `managedFiles` restent ;
   // tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré de la copie.
-  if (existsSync(paths.contents)) {
-    for (const name of readdirSync(paths.contents)) {
-      const full = join(paths.contents, name);
-      if (SHA256_NAME.test(name) && designated.has(name) && lstatSync(full).isFile()) continue;
-      rmWithRetry(full);
-      out.contents += 1;
-    }
-  }
+  out.contents = pruneUndesignatedContents(directory, designated);
   return out;
 }
 
+/**
+ * Contenus du magasin de la copie (`files/.contents`) : seuls les fichiers empreinte désignés par `designated`
+ * restent ; tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré.
+ * Exportée pour la réduction par portée de l'état initial (R-48, lot L1 : les lignes `managedFiles` retirées
+ * laissent leurs contenus non désignés).
+ */
+export function pruneUndesignatedContents(directory: string, designated: ReadonlySet<string>): number {
+  const contentsDir = workspacePaths(directory).contents;
+  let removed = 0;
+  if (!existsSync(contentsDir)) return removed;
+  for (const name of readdirSync(contentsDir)) {
+    const full = join(contentsDir, name);
+    if (SHA256_NAME.test(name) && designated.has(name) && lstatSync(full).isFile()) continue;
+    rmWithRetry(full);
+    removed += 1;
+  }
+  return removed;
+}
+
 /** Empreintes désignées par les lignes des tables `managedFiles` (C5) de la copie. */
-function designatedContents(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>): Set<string> {
+export function designatedContents(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const m of modules) {
     for (const f of m.replication?.managedFiles ?? []) {
@@ -197,8 +209,8 @@ const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
 const ATTEMPTS = 8;
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** Suppression avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises visibles et testées). */
-function rmWithRetry(path: string): void {
+/** Suppression avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1). */
+export function rmWithRetry(path: string): void {
   for (let attempt = 1; ; attempt++) {
     try {
       rmSync(path, { recursive: true, force: true });
@@ -245,7 +257,7 @@ export async function restoreWithoutStationData(
   archive: string,
   directory: string,
   modules: readonly BackendModule[],
-  context: RetiredStationEventRange['context'] = 'initial-state',
+  context: 'initial-state' | 'join' = 'initial-state',
 ): Promise<StationRemoval> {
   const target = resolve(directory);
   const prep = preparationDirOf(target);
@@ -276,13 +288,21 @@ export async function restoreWithoutStationData(
   }
 }
 
-/** Plage de numéros d'historique propres au poste d'origine retirée d'une copie (lot K-14, §9.1 point 8). */
+/**
+ * Plage de numéros d'historique retirée d'une copie (lot K-14, §9.1 point 8 ; R-48 lot L1 : contexte `scope`
+ * ajouté par la migration `sync.0011_scope_ranges`).
+ */
 export interface RetiredStationEventRange {
   first: number;
   last: number;
   count: number;
-  /** `initial-state` : préparation de l'état initial par le point ; `join` : espace rejoint après `sync.join`. */
-  context: 'initial-state' | 'join';
+  /**
+   * `initial-state` : préparation de l'état initial par le point ; `join` : espace rejoint après `sync.join` ;
+   * `scope` : lignes hors de la portée du compte, retirées de l'état initial réduit (R-48, lot L1).
+   */
+  context: 'initial-state' | 'join' | 'scope';
+  /** Projet des lignes retirées : posé pour le contexte `scope` seulement ; absent sinon et avant `sync.0011`. */
+  projectId?: string;
   removedAt: string;
 }
 
@@ -290,15 +310,16 @@ export interface RetiredStationEventRange {
  * Relevé des numéros d'historique retirés (K14L-2), sans contenu, dans l'ordre : lu par le contrôle d'intégrité du
  * journal (`src/backend/modules/backup/audit.ts`, coordination), qui dit « lignes propres au poste d'origine retirées
  * (R-35, Q3) » au lieu d'une lacune. Vide si l'espace n'a pas encore la table (espace non migré) ; toute autre erreur
- * de lecture remonte (jamais des lacunes inventées).
+ * de lecture remonte (jamais des lacunes inventées). `project_id` n'existe qu'après `sync.0011` : lecture par
+ * `SELECT *`, tolérante à l'ancienne forme.
  */
 export function retiredStationEventRanges(db: { all<T>(sql: string, ...params: unknown[]): T[] }): RetiredStationEventRange[] {
   try {
     return db
-      .all<{ first_seq: number; last_seq: number; count: number; context: RetiredStationEventRange['context']; removed_at: string }>(
-        'SELECT first_seq, last_seq, count, context, removed_at FROM sync_station_event_ranges ORDER BY seq',
+      .all<{ first_seq: number; last_seq: number; count: number; context: RetiredStationEventRange['context']; project_id?: string | null; removed_at: string }>(
+        'SELECT * FROM sync_station_event_ranges ORDER BY seq',
       )
-      .map((r) => ({ first: r.first_seq, last: r.last_seq, count: r.count, context: r.context, removedAt: r.removed_at }));
+      .map((r) => ({ first: r.first_seq, last: r.last_seq, count: r.count, context: r.context, ...(r.project_id != null ? { projectId: r.project_id } : {}), removedAt: r.removed_at }));
   } catch (e) {
     // Revue MC31-K14C-11 : `[]` seulement si la table manque (espace non migré) ; toute autre erreur remonte.
     if (e instanceof Error && /no such table/i.test(e.message)) return [];
