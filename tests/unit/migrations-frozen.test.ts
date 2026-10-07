@@ -190,6 +190,9 @@ const INTEGRATED: Record<string, string> = {
   // robuste de K-L1a ; `CREATE TRIGGER IF NOT EXISTS`, aucune lecture préalable (empreinte « lectures » identique).
   'extensions.0008_station_no_delete': 'fa84d6a0f4c25b807ca311fa90e1288b770bd77cac327284b2a6e3dd48b7aa6c',
   'connectors.0005_syncs_no_delete': '3ed40b30a7feec2d8457d5f4c6d1a6419ef42c7586db8eafc7335f6425fece28',
+  // Moment C local (2026-10-07, K, bloc L1 « état initial réduit ») : contexte `scope` et projet par plage dans le
+  // relevé des lignes retirées ; INSERT SELECT dans le même `exec` (empreinte « lectures » identique).
+  'sync.0011_scope_ranges': '5e054f31edcaa4940b8272be15f1939838e83bf78609039078fa895228feafdc',
 };
 
 /**
