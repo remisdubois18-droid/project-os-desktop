@@ -45,6 +45,10 @@ l’espace). L’application vérifie la sauvegarde aussitôt : « Sauvegarde cr
 une sauvegarde Project OS, tronqué ou altéré est refusé sans rien laisser. Les sauvegardes ne sont **jamais purgées**
 automatiquement.
 
+> **Contenu complet** : la sauvegarde comme l’export JSON contiennent **toutes les données de l’espace, y compris
+> celles des autres comptes** (historique, opérations de synchronisation, transcriptions) : à remettre seulement à
+> une personne ayant le droit de tout lire.
+
 ## Restaurer
 
 Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,

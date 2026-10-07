@@ -545,4 +545,25 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
   (schémas zod du contrat pour la validation, `normalizeCertificateSha256` de K, `shell.copySecret`) ; aucune adoption
   avant la réponse à Q-23. **Vérifié** : `npm run check` terminé à 17:30Z : vert (2 844 réussis, 36 ignorés) ;
   `npm run test:e2e` terminé à 17:37Z : 102 réussis, 1 ignoré ; `check-overlaps --chantier P` à 17:37Z : 0 bloquant
-  (« incomplète » : chantiers A à E sans base commune dans ce clone). Environnement redirigé. **Reste** : recette Windows.
+  (« incomplète » : chantiers A à E sans base commune dans ce clone). Environnement redirigé. **Reste** : recette
+  Windows — **faite le 2026-10-07** (entrée suivante) ; restent la validation humaine (deux postes physiques entre
+  eux, installateur) et le rejeu des cas qualité « à deux postes » en nominal.
+- 2026-10-07 : **recette Windows de l'assemblage `afef7f9e` consignée** (agent de recette sous Windows, worktree
+  `project-os-wt\k-retrait` ; rapport `project-os-wt\rapports\q-afef7f9e\rapport.txt`, journaux `qualite.log`,
+  `qualite-reprise.log`, `parcours-pn-coffre.log`, `parcours-p-coffre-reprise.log`).
+  **Résultats** : suite `tests/qualite` : 36 réussis / 1 ignoré attendu (`demarrage-manque.spec.ts:42`, skip
+  volontaire non-Linux) / 0 échec. Parcours de P `tests/e2e/team-setup.spec.ts` avec coffre réel DPAPI
+  (`POS_P_COFFRE=1`) : **réussi** — la branche « coffre disponible » a été exercée : étape 5 au texte « aucun jeton
+  sur ce poste / poste non inscrit au point », champ du jeton actif ; seconde instance lancée par
+  `launchAvecCoffre` : jonction complète depuis l'accueil, `sync.node` = `registered`, « poste inscrit » affiché,
+  aucune notification d'échec ; émission et révocation des jetons, effacement du presse-papiers aux quatre
+  fermetures et refus `FORBIDDEN` pour le compte observateur vérifiés. La section **épinglage HTTPS** a été exercée
+  pour la première fois sous Windows : refus sans empreinte (certificat non reconnu), empreinte différente refusée
+  sans rien envoyer, bonne empreinte → jonction et poste inscrit. Parcours N `tests/e2e/extensions-panels-droit.spec.ts`
+  avec coffre réel : réussi. Isolation des profils vérifiée (coffre de chaque instance dans son bac à sable, profil
+  et espaces réels du propriétaire intacts). Premier essai du parcours P en échec sur
+  `deploy/point/generer-certificat.sh` (extraction CRLF sans `eol=lf`, apostrophe droit, conversion MSYS2 des
+  arguments : écart E1 du script de test, **pas un défaut du produit** ; corrigé depuis par la coordination,
+  `5a8cc062`).
+  **Reste** : validation humaine — deux postes physiques entre eux (jamais essayés), installateur ; rejeu des cas
+  qualité « à deux postes » en nominal.
