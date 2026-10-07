@@ -3912,3 +3912,35 @@ IMAP par imapflow : levé sous réserves et intégré. Réserves et mineurs trai
   dossier temporaire court redirigé, retiré ensuite) → **code 0** ; **2 974 tests réussis**, 36 ignorés ; e2e **104
   réussis**, 1 ignoré. Typecheck, lint et frontières conformes. `check-overlaps` après la poussée : consigné à la
   prochaine livraison.
+
+### 2026-10-07T19:24Z - Reprise locale Devin — connectors.0005 (MC88-N-1 en symétrie, proposition de la revue MC90)
+
+Worktree isolé `project-os-wt/k-retrait` (renommage en `agent-1` refusé par Windows — dossier verrouillé par un
+processus externe ; travail fait sur place), branche `devin/m-connectors-0005` depuis `216eead6` (indépendante de N).
+
+**Changement** — `src/backend/modules/connectors/migrations.ts` : nouvelle migration `connectors.0005_syncs_no_delete`
+qui recrée `connector_syncs_no_delete`, `CREATE TRIGGER IF NOT EXISTS`, texte exact de la migration figée 0001 (même
+corps, même message RAISE). Justification : depuis K-L1a (MC88-M-1, choix R-42), le retrait générique
+(`sync/station.ts`) lève puis recrée dans sa transaction les déclencheurs `BEFORE DELETE` de chaque table retirée — la
+défense est rétablie sans empêcher le retrait. Aucune migration existante modifiée ; `connector_links` (supprimé
+légitimement par le service) et `connector_mail_sends_no_delete` (lot L2 de K) non touchés.
+
+**Fichier de K adapté** : `tests/integration/sync-retrait-declencheurs.test.ts`, `HISTORIC_TRIGGERS` :
+`CREATE TRIGGER` → `CREATE TRIGGER IF NOT EXISTS` pour les deux déclencheurs (sinon « already exists » une fois
+0008/0005 appliquées) — même changement que sur `devin/n-extensions-0008`, donc fusion sans conflit.
+
+**Essais** — `tests/integration/connectors-station.test.ts` : (a) nouvel essai — après une synchronisation de tableur
+tracée, le déclencheur est présent (`BEFORE DELETE` dans `sqlite_master`) et `DELETE FROM connector_syncs` direct sur
+le poste d'origine est refusé « IMMUTABLE: la trace d’une synchronisation ne se supprime pas » ; (b) l'essai existant
+(point + `sync.join`, tables propres au poste vidées) passe toujours ; (c) nouvel essai statique — aucun fichier de
+`src/` hors `sync/station.ts` ne contient `DELETE FROM connector_syncs` (regex insensible à la casse, guillemets
+optionnels, comme l'essai statique de `extensions-station.test.ts`).
+
+**Mutations** (à la main, annulées ; essai ciblé `connectors-station.test.ts`) : **2/2 détectées** — migration
+`connectors.0005` retirée → (a) échoue (déclencheur absent, `.toMatch()` sur `undefined`) ; `DELETE FROM
+connector_syncs` injecté dans `connectors/service.ts` → (c) échoue (`service.ts` cité comme contrevenant).
+
+**Vérifié** (`ELECTRON_RUN_AS_NODE` retiré ; pas de suite complète, en cours sur l'assemblage) :
+- `npm.cmd exec -- vitest run tests/integration/connectors-station.test.ts tests/integration/connectors-portees.test.ts tests/integration/sync-retrait-declencheurs.test.ts tests/integration/connectors.test.ts` : **4 fichiers, 46 essais réussis, 0 échec** (10,3 s) ;
+- `npm.cmd run typecheck` : exit 0 ;
+- `node scripts/controle/check-overlaps.mjs --chantier M` : « aucun chevauchement trouvé ».
