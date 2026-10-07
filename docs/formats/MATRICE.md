@@ -538,6 +538,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
+- Limite : Ce convertisseur ne sert qu’aux versions de documents : les vues de la méthode et les plannings importés comme pièce sont imprimés en PDF par Project OS, **sans convertisseur** (ligne « Export des vues » du PDF).
 - Limite : Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’espace (L-12) et, au plus tard, à la sortie de l’application.
 
 ### PDF (.pdf) — Export des vues
@@ -546,7 +547,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
 - Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
 - Limite : Mise en page simple : A4 paysage, en-tête de colonnes répété à chaque page, cellules de texte (couleurs et mises en forme de l’écran non reproduites).
-- Limite : Bornes : 20 000 lignes par impression (au-delà, refus expliqué avant l’impression), 32 767 caractères par cellule (raccourcie), document de 20 Mio au plus ; sans imprimeur (essais, assistant hors ligne) : à faire.
+- Limite : Bornes : 20 000 lignes par impression (au-delà, refus expliqué avant l’impression), 32 767 caractères par cellule (raccourcie), document de 20 Mio au plus ; sans imprimeur (essais, assistant hors ligne) : refus expliqué (« non pris en charge », `UNSUPPORTED`).
+- Limite : Le PDF d’un planning importé comme pièce (`documents.exportPlanningPdf`, module Documents) est imprimé de la même façon, sans convertisseur ; il est déclaré sur cette ligne.
 - Limite : Impression réelle prouvée dans l’application construite sous Linux (e2e `documents-export-pdf.spec.ts`) ; non vérifiée sous Windows.
 
 ### Planification de projet (et XML de projet) (.mpp, .mpx) — Import de projets
