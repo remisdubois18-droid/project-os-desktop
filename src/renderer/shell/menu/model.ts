@@ -127,3 +127,21 @@ export function guardedNavigator(read: () => Route, write: (next: Route) => void
     },
   };
 }
+
+/**
+ * « Changer d'espace » (U11-1, MC86-U-1, MC88-U-2) : garde consultée d'abord ; refus → rien n'est fermé. Puis la
+ * fermeture ; réussie → garde retirée ; échouée → garde gardée et l'erreur est rendue à l'appelant (qui l'affiche).
+ */
+export async function closeWorkspaceGuarded(
+  nav: Pick<GuardedNavigator, 'leaveWorkspace' | 'setGuard'>,
+  close: () => Promise<unknown>,
+): Promise<{ outcome: 'refused' | 'closed' } | { outcome: 'failed'; error: unknown }> {
+  if (!nav.leaveWorkspace()) return { outcome: 'refused' };
+  try {
+    await close();
+  } catch (error) {
+    return { outcome: 'failed', error };
+  }
+  nav.setGuard(null);
+  return { outcome: 'closed' };
+}
