@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `0a52027`) |
+| Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
@@ -16,6 +16,9 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 
 Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA et sans réseau**.
+
+L’entrée **Réunions** du menu latéral liste aussi, hors d’un projet, les réunions de tous les projets actifs que
+votre compte peut lire, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
 
 ## Préparer une réunion
 

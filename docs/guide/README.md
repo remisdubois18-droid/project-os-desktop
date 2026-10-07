@@ -3,10 +3,15 @@
 Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
 jamais vu l’application.
 
-> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `0a52027` de la branche de coordination
-> (`claude/cool-curie-c6snmd`), le 2026-10-05 ; captures produites sur l’assemblage `0a52027` (lot U1 du chantier U compris), sauf `studio-04-simulation`, gardée d’un passage précédent (`0fefc1a`) parce que la nouvelle capture montrait un état transitoire ; l’écran est le même. Guide rédigé par le chantier S
-> à partir du 2026-09-30. L’interface change encore pendant l’échéance : une relecture sur la dernière intégration est
-> prévue avant la remise.
+> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `afef7f9` de l’assemblage local
+> (`devin/preparation-locale`), le 2026-10-07 ; texte relu et mis à jour sur cet assemblage, qui comprend les lots U1
+> et U3 du chantier U (arrivée sur **Mon travail**, menu rangé et personnalisable, **Toutes les rubriques**, **Aide**)
+> et la charte appliquée au moment C MC86 (barre latérale sombre, icônes du menu). Captures produites sur l’assemblage
+> `0a52027` (lot U1 du chantier U compris), sauf `studio-04-simulation`, gardée d’un passage précédent (`0fefc1a`)
+> parce que la nouvelle capture montrait un état transitoire ; l’écran est le même. **Les captures montrent donc
+> encore le menu à plat et la barre latérale claire d’avant U3 et MC86, sans icônes** ; celles des écrans nouveaux ou
+> retouchés restent à refaire (captures `u2-charte-*` et `u3-*` prévues dans les e2e ; journal du chantier S). Guide
+> rédigé par le chantier S à partir du 2026-09-30.
 
 ## Ce que le guide promet, et ce qu’il ne promet pas
 
