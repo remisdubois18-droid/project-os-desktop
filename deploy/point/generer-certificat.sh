@@ -7,7 +7,7 @@
 # docs/exploitation/POINT_SYNCHRONISATION.md, §6.
 # Exige OpenSSL >= 1.1.1.
 set -eu
-NOM="${1:?Indiquez le nom DNS ou l'adresse IP par lesquels les postes joindront le point.}"
+NOM="${1:?Indiquez le nom DNS ou l’adresse IP par lesquels les postes joindront le point.}"
 SORTIE="${2:-.}"
 case "$NOM" in
   *[!0-9.]*) SAN="DNS:$NOM" ;;
@@ -16,7 +16,7 @@ esac
 case "$NOM" in *:*) SAN="IP:$NOM" ;; esac
 mkdir -p "$SORTIE"
 umask 077
-openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 \
+MSYS2_ARG_CONV_EXCL='*' openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 \
   -keyout "$SORTIE/point.key" -out "$SORTIE/point.crt" \
   -subj "/CN=$NOM" -addext "subjectAltName=$SAN" -addext "extendedKeyUsage=serverAuth" 2>/dev/null
 chmod 644 "$SORTIE/point.crt"
