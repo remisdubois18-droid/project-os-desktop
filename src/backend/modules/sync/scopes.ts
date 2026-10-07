@@ -85,3 +85,91 @@ function scopeProblems(table: string, scope: TableScope, columnsOf?: ColumnsOf):
 
 /** Chemin d'un objet vers son projet, réutilisé par les déclarations (objet du noyau : `items.project_id`). */
 export const viaItem = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
+
+/* ------------------------------------------------------------------ Résolution d'une ligne (lot L1) */
+
+/** Lecteur minimal pour la résolution d'un chemin (`Db`, `SqliteDb` ou la session). */
+export interface ScopeReader {
+  get<T>(sql: string, ...params: unknown[]): T | undefined;
+}
+
+/**
+ * Cache des jonctions `via` pour une passe de résolution (clé `table\0clé\0valeur` → valeur lue ; `null` : jonction
+ * absente ou valeur nulle). Plusieurs lignes partagent souvent leurs jointures (`items`, par exemple).
+ */
+export type ViaCache = Map<string, string | number | bigint | Uint8Array | null>;
+
+/**
+ * Résolution d'un `ProjectPath` pour une ligne (ADR-K11 v4 §A.2 ; règle MC86-K-1) :
+ * - `'workspace'` : valeur nulle dans la colonne propre de la ligne (`column`, avant toute étape) : portée **espace** ;
+ * - `'origin'` : jonction absente (aucune ligne de `table` pour la valeur courante) **ou valeur nulle à une étape
+ *   `via`** : « origine seule » — gardée au point, remise à aucun autre poste, relevée comme anomalie ;
+ * - chaîne : identifiant du projet résolu.
+ * Les noms (tables, colonnes) sont supposés déjà contrôlés par `checkTableScopes` (identifiants simples) ; une valeur
+ * non textuelle en dernière étape est rendue par `String` (les identifiants de projet sont du texte).
+ */
+export function resolveProjectPath(db: ScopeReader, row: Record<string, unknown>, path: ProjectPath, cache?: ViaCache): 'workspace' | 'origin' | string {
+  let value: unknown = row[path.column];
+  if (value === null || value === undefined) return 'workspace';
+  for (const step of path.via ?? []) {
+    const key = `${step.table}\u0000${step.key}\u0000${String(value)}`;
+    let next: unknown;
+    if (cache?.has(key)) {
+      next = cache.get(key) ?? undefined;
+    } else {
+      next = db.get<{ v: unknown }>(`SELECT ${step.column} AS v FROM ${step.table} WHERE ${step.key} = ?`, value)?.v;
+      cache?.set(key, (next ?? null) as string | null);
+    }
+    if (next === null || next === undefined) return 'origin';
+    value = next;
+  }
+  return String(value);
+}
+
+/** Vue du compte qui synchronise : projets qu'il lit au moment de la demande (décision d'accès du point). */
+export interface ScopeView {
+  accountId: string;
+  readableProjects: ReadonlySet<string>;
+}
+
+/**
+ * Verdict de remise d'une ligne à un poste (R-48, lot L1) : `delivered` (remise) ; `out-of-scope` (projet non lu ou
+ * autre compte) ; `origin-only` (jonction absente ou nulle — gardée au point, jamais remise, anomalie à relever) ;
+ * `no-account` (portée `account` : valeur qui ne désigne aucun compte servable — `noAccountValues`, vide ou absente —
+ * gardée au point, jamais remise, MC71-UC-11).
+ */
+export type RowVerdict = 'delivered' | 'out-of-scope' | 'origin-only' | 'no-account';
+
+/**
+ * Verdict d'une ligne selon la portée déclarée de sa table et la vue du compte qui synchronise :
+ * - `project` : remise si le projet résolu est lu ; portée espace (valeur propre nulle) : remise à tous ;
+ * - `link` : **deux** extrémités, jamais leur union — remise seulement si chaque extrémité est de portée espace ou lue ;
+ *   une extrémité « origine seule » rend la ligne entière « origine seule » ;
+ * - `account` : remise seulement au compte désigné par la colonne.
+ */
+export function rowVerdict(db: ScopeReader, scope: TableScope, row: Record<string, unknown>, view: ScopeView, cache?: ViaCache): RowVerdict {
+  switch (scope.kind) {
+    case 'workspace':
+      return 'delivered';
+    case 'project': {
+      const r = resolveProjectPath(db, row, scope.project, cache);
+      if (r === 'workspace') return 'delivered';
+      if (r === 'origin') return 'origin-only';
+      return view.readableProjects.has(r) ? 'delivered' : 'out-of-scope';
+    }
+    case 'link': {
+      let inScope = true;
+      for (const end of scope.ends) {
+        const r = resolveProjectPath(db, row, end, cache);
+        if (r === 'origin') return 'origin-only';
+        if (r !== 'workspace' && !view.readableProjects.has(r)) inScope = false;
+      }
+      return inScope ? 'delivered' : 'out-of-scope';
+    }
+    case 'account': {
+      const v = row[scope.column];
+      if (typeof v !== 'string' || v === '' || (scope.noAccountValues ?? []).includes(v)) return 'no-account';
+      return v === view.accountId ? 'delivered' : 'out-of-scope';
+    }
+  }
+}

@@ -26,7 +26,11 @@ import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { ContentStore } from './contents';
 import { contentReferenced, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
-import { isStationHistory, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
+import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
+import { reduceToScope } from '../modules/sync/reduced';
+import { createArchive } from '../modules/backup/archive';
+import { SqliteDb } from '../db/sqlite';
+import { workspacePaths } from '../workspace/layout';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
@@ -60,7 +64,8 @@ const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex
 export interface SyncAuthority {
   accountOfToken(token: string): AuthorityAccount | null;
   register(account: AuthorityAccount, body?: unknown): Promise<RegisterResponse>;
-  snapshot(): Promise<{ bytes: Buffer; seq: number }>;
+  /** État initial servi au compte du jeton ; `reduced` : réduit à sa portée (R-48, lot L1). */
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
@@ -190,19 +195,57 @@ export class PointAuthority implements SyncAuthority {
     });
   }
 
-  /** État initial d'un poste : archive de sauvegarde de l'espace du point (mêmes contrôles que `backup.restore`). */
-  snapshot(): Promise<{ bytes: Buffer; seq: number }> {
+  /**
+   * État initial d'un poste : archive de sauvegarde de l'espace du point (mêmes contrôles que `backup.restore`).
+   * `reduced` (R-48, ADR-K11 v4 §B.1 ; lot L1) : l'état est réduit à la portée du compte du jeton — la sauvegarde
+   * complète est restaurée dans une copie de préparation jamais ouverte, les données propres au poste retirées
+   * (contexte `initial-state`, comme le point à son premier démarrage), les lignes hors de la portée du compte
+   * retirées (`reduceToScope`), puis l'archive refaite par les mêmes contrôles que `backup.create`. Le point garde
+   * toujours toutes les lignes ; un échec ne sert rien (le demandeur peut reprendre l'état complet, comportement
+   * d'avant cette option). Tirage par compte (`pull`) et réalignement réduit : lots suivants de L1.
+   */
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number }> {
     return this.exclusive(async () => {
       const seq = this.lastSeq();
       const dir = mkdtempSync(join(tmpdir(), 'pos-point-etat-'));
       try {
         const file = join(dir, 'etat.zip');
         await this.app.call('backup.create', { destination: file });
-        return { bytes: readFileSync(file), seq };
+        if (!opts?.reduced) return { bytes: readFileSync(file), seq };
+        return { bytes: await this.reducedArchive(file, dir, account), seq };
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
     });
+  }
+
+  /** Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de travail. */
+  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount): Promise<Buffer> {
+    const session = this.app.requireSession();
+    const access = accessService(session);
+    const readableProjects = new Set(
+      this.db
+        .all<{ id: string }>('SELECT id FROM projects')
+        .map((r) => r.id)
+        .filter((id) => access.accountReadsProject(account.accountId, id)),
+    );
+    const prep = join(workDir, 'espace');
+    await this.app.call('backup.restore', { path: source, directory: prep });
+    removeStationData(prep, this.app.modules, 'initial-state');
+    const removal = reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects });
+    // « Origine seule » (jonction absente ou nulle, MC86-K-1) : gardées au point, jamais remises — relevées ici.
+    if (removal.originOnly.length) {
+      const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');
+      console.error(`[point] État réduit : ${removal.originOnly.length} ligne(s) « origine seule » non remise(s) (jonction absente) : ${shown}`);
+    }
+    const reduced = join(workDir, 'etat-reduit.zip');
+    const db = new SqliteDb(workspacePaths(prep).db);
+    try {
+      await createArchive({ db, directory: prep, destination: reduced, appVersion: session.appVersion, createdBy: session.actor, reason: 'manual' });
+    } finally {
+      db.close();
+    }
+    return readFileSync(reduced);
   }
 
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse> {
