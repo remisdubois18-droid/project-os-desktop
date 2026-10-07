@@ -5,24 +5,25 @@ Actualisé après chaque livraison, revue ou intégration. Fichier de la coordin
 `ECARTS.md`, `QUESTIONS.md` et le registre gardent leurs règles propres.
 
 - Clone principal : `C:\Users\titib\Documents\devin\project-os-desktop`, branche d'assemblage `devin/preparation-locale`.
-- Worktrees des agents : `C:\Users\titib\Documents\devin\project-os-wt\<mission>` (un dossier et une branche `devin/...` par mission).
+- Worktree de l'agent d'exécution : `C:\Users\titib\Documents\devin\project-os-wt\k-retrait` (une branche `devin/...` par mission ; le renommage en `agent-1` a échoué : fichiers verrouillés sous Windows).
+- Rapports de passage hors dépôt : `C:\Users\titib\Documents\devin\project-os-wt\rapports\`.
 - Rien n'est poussé sur GitHub ; aucune tâche planifiée ; aucune installation remplacée.
 
-**Dernière mise à jour : 2026-10-07 ~19:30Z** — K-L1a relue et fusionnée (`216eead6`, `verify` d'assemblage en cours) ; N-0008 puis M-0005 confiées à l'agent d'exécution.
+**Dernière mise à jour : 2026-10-07 vers 19:45Z** — vague 1 terminée et vérifiée (MC91) ; vague 2 lancée (recette automatisable sous Windows, rôle Q).
 
 ## Agents réellement actifs et limites
 
 | Agent | Rôle | Session | État |
 |---|---|---|---|
 | Orchestrateur | coordination : inventaire, contrats, arbitrages R-42, revue des diffs, intégration, `verify` d'assemblage, registres | cette session Devin | actif |
-| Agent d'exécution | exécute la mission qui lui est confiée, endossant le rôle du chantier concerné (fiche, fichiers attribués) | agent d'appui unique de cette session Devin (pas d'identifiant de session distinct) ; worktree `project-os-wt\agent-1` | actif : N-0008 puis M-0005 |
-| Relecteur indépendant en lecture seule | revue MC90 (lecture du dépôt, sans exécution) | sous-agent ponctuel, terminé | terminé |
+| Agent d'exécution | exécute la mission confiée en endossant le rôle du chantier (fiche, fichiers attribués) | agent d'appui unique de cette session Devin (pas d'identifiant de session distinct) | **actif : recette Windows, rôle Q** |
+| Relecteur indépendant en lecture seule | revue MC90 (lecture du dépôt, sans exécution) | sous-agent ponctuel | terminé |
 
 **Limite du parallélisme** : cet environnement Devin ne fournit qu'**un seul agent d'exécution** en plus de l'orchestrateur.
-Une seule mission de réalisation avance donc à la fois ; l'orchestrateur travaille en parallèle sur l'inventaire, la revue et
-l'intégration. Les sessions Claude Cloud `session_...` des fiches ne sont **pas accessibles** depuis Devin : aucune n'est
-réutilisée ; chaque rôle est repris à partir de sa fiche, de sa branche et de son journal. La revue d'une mission est faite
-par l'orchestrateur, qui n'en est pas l'auteur.
+Une seule mission de réalisation ou de recette avance à la fois ; l'orchestrateur travaille en parallèle (inventaire, revue,
+intégration, documents). Les sessions Claude Cloud `session_...` des fiches ne sont **pas accessibles** depuis Devin ; chaque
+rôle est repris à partir de sa fiche, de sa branche et de son journal. La revue d'un lot est faite par l'orchestrateur, qui
+n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent jamais en même temps (charge du poste, délais).
 
 ## Tableau par chantier
 
@@ -30,34 +31,32 @@ par l'orchestrateur, qui n'en est pas l'auteur.
 
 | Chantier | Agent responsable | Tâche | État | Dépendance | Résultat des tests |
 |---|---|---|---|---|---|
-| COORD | Orchestrateur | Intégration MC90 (suites MC88/MC89 de G, U, N, K, L, M) | terminé (`933bcd08`) | — | `verify` sur `72aa21a` : 2 910 réussis, 72 ignorés ; e2e 105 réussis, 1 ignoré ; sortie 0 |
-| COORD | Orchestrateur | Préparation locale commitée (lanceurs, assertion IMAP, `ELECTRON_RUN_AS_NODE`) | terminé (`b5e79d4c`) | — | couvert par le `verify` ci-dessus (même contenu) |
-| COORD | Orchestrateur | Remettre `STATUS.md` à jour (en-tête arrêté à MC75) | en attente | après la vague 1 | — |
-| K | Agent d'exécution (rôle K) | **K-L1a** : retrait générique robuste face aux déclencheurs `BEFORE DELETE` (MC88-N-2, MC88-M-1), tête de L1 de la mission 4 (R-48) | **terminé, intégré et vérifié** (`b261857` → fusion `216eead6`) | — | `verify` d'assemblage (19:29Z → 19:44Z) : 2 912 réussis, 72 ignorés ; e2e 105 réussis, 1 ignoré ; sortie 0. Worktree : typecheck, frontières OK ; 6 fichiers / 71 essais réussis ; mutations 3/3 détectées ; `check-overlaps --chantier K` (moment C) : aucun chevauchement |
+| COORD | Orchestrateur | MC90 : suites MC88/MC89 de G, U, N, K, L, M | terminé (`933bcd08`) | — | `verify` sur `72aa21a` : 2 910 réussis, 72 ignorés ; e2e 105/1 ignoré ; sortie 0 |
+| COORD | Orchestrateur | Préparation locale commitée (lanceurs, assertion IMAP, `ELECTRON_RUN_AS_NODE`) | terminé (`b5e79d4c`) | — | contenu couvert par les `verify` suivants |
+| COORD | Orchestrateur | MC91 : intégration K-L1a, N-0008, M-0005 | **terminé** (`afef7f9e`) | — | `verify` sur `afef7f9e` : **2 915 réussis, 72 ignorés ; e2e 105 réussis, 1 ignoré ; sortie 0** |
+| COORD | Orchestrateur | Remettre `STATUS.md` à jour (en-tête arrêté à MC75) | en cours | — | — |
+| K | Agent d'exécution (rôle K) | **K-L1a** : retrait générique robuste face aux déclencheurs `BEFORE DELETE` (MC88-N-2, M-1), tête de L1 de la mission 4 | **terminé, intégré, vérifié** (`b261857` → `216eead6`) | — | worktree : 71 essais ciblés ; mutations 3/3 ; `verify` sur `216eead6` : 2 912 réussis ; e2e 105 ; sortie 0 |
 | K | — | Mission 4 (R-48) : reste de L1 (point), puis L2 à L7 | en attente | moment A/B de chaque lot ; L5 et L7 par moment B | — |
-| N | Agent d'exécution (rôle N) | `extensions.0008` : rétablir `extension_{grants,runs,calls}_no_delete` (MC88-N-1b) | **en cours** (branche `devin/n-extensions-0008`) | K-L1a intégré ✔ | à venir |
-| M | Agent d'exécution (rôle M) | `connectors.0005` : rétablir `connector_syncs_no_delete` ; essai statique « aucun DELETE FROM connector_syncs hors retrait » (proposition MC90) | en attente (après N, même agent ; branche `devin/m-connectors-0005`) | K-L1a intégré ✔ | — |
-| L | — | aucune demande ouverte (MC88-L-6/L-7, MC89-L-5..L-9 notés ou faits) | terminé (MC90) | — | tests ciblés 14/14 ; `verify` MC90 vert |
-| U | — | aucune demande ouverte | terminé (MC90) | — | tests ciblés 13/13 ; `verify` MC90 vert |
-| G | — | aucune relance | terminé (MC90) | — | `verify` MC90 vert |
+| N | Agent d'exécution (rôle N) | `extensions.0008` : `extension_{grants,runs,calls}_no_delete` rétablis (MC88-N-1b) | **terminé, intégré, vérifié** (`8af6ecb` → `042c0fec`) | K-L1a ✔ | 51 essais ciblés ; mutation détectée ; `verify` sur `afef7f9e` vert |
+| M | Agent d'exécution (rôle M) | `connectors.0005` : `connector_syncs_no_delete` rétabli ; essai statique | **terminé, intégré, vérifié** (`2b1b425` → `afef7f9e`) | K-L1a ✔ | 46 essais ciblés ; mutations 2/2 ; `verify` sur `afef7f9e` vert |
+| Q | Agent d'exécution (rôle Q) | Recette automatisable sous Windows de `afef7f9e` : suite qualité `tests/qualite` (coffre DPAPI), parcours P/N avec coffre réel (`POS_P_COFFRE`), contrôle d'isolation des profils | **en cours** | — | à venir (`project-os-wt\rapports\q-afef7f9e\rapport.txt`) |
+| P | — | Reste écrit dans la fiche : « recette Windows » (parcours avec coffre réel) | en attente du passage Q ci-dessus | — | `team-setup.spec.ts` sans coffre : réussi dans chaque `verify` |
+| L, U, G | — | aucune demande ouverte | terminé (MC90) | — | `verify` verts |
 | S | — | Lot suivant du guide : arrivée sur « Mon travail », charte et icônes (demande MC75) | en attente | priorité basse ; captures à refaire | — |
-| O, P, R | — | aucune demande ouverte depuis MC74 (« intégration constatée ») ; P : restes P-1 à P-3, LK6-1 de 2026-09-30 à vérifier | en attente (vérification de l'inventaire) | — | — |
-| Q | — | chasse aux anomalies sur l'assemblage Windows | en attente | après K-L1a | — |
-| CTRL | Orchestrateur (procédure) | contrôle des chevauchements à chaque moment A/B/C | en continu | — | `check-overlaps --chantier K` (moment A de K-L1a) : aucun chevauchement, sortie 0 |
+| O, R | — | aucune demande ouverte depuis MC74 (« intégration constatée ») | inactifs | — | — |
+| CTRL | Orchestrateur (procédure) | contrôle des chevauchements à chaque moment A/B/C | en continu | — | MC91 : K, N, M « aucun chevauchement trouvé » |
 | A à F, H, I, J | — | clos | — | — | — |
 
 ## Travaux restants (inventaire vérifié)
 
 | ID | Résultat attendu | Propriétaire | Fichiers | État du code | Branche | Dépendances | Tests | Critère de clôture |
 |---|---|---|---|---|---|---|---|---|
-| MC88-N-2 / M-1 (K-L1a) | une archive antérieure aux déclarations des tables propres au poste se charge (point, `sync.join`) ; toute erreur du retrait est nommée | K | `src/backend/modules/sync/station.ts`, `tests/integration/sync-retrait-declencheurs.test.ts` | défaut présent à l'assemblage (`DELETE FROM` sans levée des déclencheurs) | `devin/k-retrait-declencheurs` | — | nouveaux essais E1/E2 + mutations ; essais station de M et N | revue + `verify` d'assemblage verts |
-| MC88-N-1b | défense « aucune suppression » rétablie sur les tables d'exécution de N | N | `src/backend/modules/extensions/migrations.ts` (migration nouvelle seulement) | déclencheurs retirés par `0007` | — | K-L1a | `extensions-station` | revue + `verify` |
-| MC90 (proposition) / symétrie MC88-N-1 | idem pour `connector_syncs` | M | `src/backend/modules/connectors/migrations.ts` (migration nouvelle), essai statique | déclencheur retiré par `0004` | — | K-L1a | `connectors-station` | revue + `verify` |
-| R-48 mission 4 L1–L7 | réplication partielle par projet (point, poste, droits, réunions, noyau, preuve) | K (L5 : COORD/R/F ; L7 : Q) | voir fiche K (plan v4) | L0 intégré | — | L1a | par lot | moments C successifs |
+| Recette Windows automatisable | parcours de Q et de P (coffre réel) exécutés sur l'assemblage, échecs triés | Q (exécution), COORD (tri) | aucun (constat) | — | — | — | `tests/qualite/**`, `team-setup`, `extensions-panels-droit` | rapport relu, échecs attribués |
+| R-48 mission 4 L1 (reste) à L7 | réplication partielle par projet (point, poste, droits, réunions, noyau, preuve) | K (L5 : COORD/R/F ; L7 : Q) | voir fiche K (plan v4) | L0 et L1a intégrés | — | moments A/B | par lot | moments C successifs |
 | MC75 (S) | guide aligné sur l'arrivée « Mon travail » et la charte | S | `docs/guide/**` | guide antérieur | — | — | `verifier-guide.mjs` | revue |
 | STATUS.md | en-tête et lignes à jour depuis MC75 | COORD | `docs/STATUS.md` | en retard | — | — | — | relecture |
 
-## Décisions et validations humaines restantes (non bloquantes pour la vague 1)
+## Décisions et validations humaines restantes (non bloquantes pour les vagues en cours)
 
 - EC-01 / EC-18 : installateur Windows vérifié, signature et diffusion (R-24, R-47) — propriétaire.
 - EC-02 : ouverture et modification dans Word, Excel, PowerPoint — propriétaire (recette humaine).
@@ -67,11 +66,15 @@ par l'orchestrateur, qui n'en est pas l'auteur.
 
 ## Choix réversibles de la coordination (R-42), pris pendant la reprise locale
 
-- 2026-10-07 : la proposition de K (lever puis recréer les déclencheurs `BEFORE DELETE` pendant le retrait générique, dans la seule copie de préparation) est **adoptée** ; en conséquence, les déclencheurs retirés par `extensions.0007` et `connectors.0004` seront rétablis par des migrations nouvelles de N et de M après l'intégration de K-L1a (migrations figées non modifiées).
+- 2026-10-07 : proposition de K (lever puis recréer les déclencheurs `BEFORE DELETE` pendant le retrait générique, dans la seule copie de préparation) **adoptée** ; déclencheurs de N et M rétablis par `extensions.0008` et `connectors.0005` (migrations figées intactes). Fait (MC91).
 - 2026-10-07 : fichiers de préparation commités sur `devin/preparation-locale` (`b5e79d4c`) pour être disponibles dans les worktrees.
 
 ## Journal des mises à jour
 
-- 2026-10-07 ~18:45Z : MC90 intégré et vérifié (`933bcd08`).
-- 2026-10-07 ~19:05Z : préparation commitée (`b5e79d4c`) ; moment A de K-L1a (`check-overlaps --chantier K` : aucun chevauchement) ; K-L1a confiée à l'agent d'exécution.
-- 2026-10-07 ~19:30Z : K-L1a livrée (`b261857`) ; diff relu par l'orchestrateur (textes des déclencheurs conformes aux migrations figées, seuls les `BEFORE DELETE` levés, erreur nommée et transaction annulée) : **levée** ; fusion `216eead6` ; `verify` lancé. Vérifié avant de rétablir les déclencheurs : aucun chemin du produit ne supprime dans `connector_syncs` ni dans les tables d'exécution de N (seuls `sync/station.ts` et, pour d'autres tables, `sync/contents.ts`) ; `connector_links` est supprimé par le service et reste sans déclencheur. N-0008 et M-0005 confiées (moment A : même périmètre que MC88, fichiers propres, adaptation d'une ligne du test de K annoncée dans les fiches).
+- 2026-10-07 vers 18:45Z : MC90 intégré et vérifié (`933bcd08`).
+- 2026-10-07 vers 18:55Z : préparation commitée (`b5e79d4c`) ; moment A de K-L1a (`check-overlaps --chantier K` : aucun chevauchement) ; K-L1a confiée à l'agent d'exécution.
+- 2026-10-07 vers 19:05Z : K-L1a livrée (`b261857`), relue (**levée**), fusionnée (`216eead6`) ; vérifié avant de rétablir les déclencheurs qu'aucun chemin du produit ne supprime dans `connector_syncs` ni dans les tables d'exécution de N ; N-0008 et M-0005 confiées.
+- 2026-10-07 vers 19:22Z : `verify` sur `216eead6` vert (2 912 réussis ; e2e 105).
+- 2026-10-07 vers 19:25Z : N et M livrées, relues (**levées**), fusionnées (`042c0fec`, `afef7f9e`).
+- 2026-10-07 vers 19:40Z : `verify` sur `afef7f9e` vert (2 915 réussis ; e2e 105) ; MC91 consigné (revue, `LIVRAISONS.md`) ; vague 2 lancée (recette Windows, rôle Q).
+- Correction : les heures « ~19:30Z » et « 19:29Z → 19:44Z » des versions précédentes de ce fichier étaient approximatives et fausses ; remplacées par les heures ci-dessus (fin des sorties de vérification).
