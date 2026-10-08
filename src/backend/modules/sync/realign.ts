@@ -352,7 +352,12 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         // 1. Contexte « realign » admis par le CHECK (archive possiblement antérieure à sync.0013 / sync.0011).
         upgradeStationRangesForRealign(prepDb);
         // 2. État et adresse du point ; identité de la copie conservée (même dossier : `copy_id`/`copy_dir`).
-        if (oldPresent.has('sync_state')) for (const r of oldDb.all<Record<string, unknown>>(`SELECT key, value FROM sync_state`)) stateSet(prepDb, String(r.key), String(r.value));
+        //    Deux clés vécues par l'ancienne copie ne sont **jamais** reportées (CTRL nº8) : `pending_link_ends`,
+        //    file d'extrémités en attente — l'état servi fait foi pour `link_ends`, une extrémité encore justifiée
+        //    est re-servie au prochain tirage (la mémoire du point est réécrite au report) ; `realign_prepared`,
+        //    marque d'une copie déjà promue — reportée, elle ferait passer une préparation incomplète pour complète.
+        if (oldPresent.has('sync_state'))
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT key, value FROM sync_state WHERE key NOT IN ('pending_link_ends', ?)`, REALIGN_PREPARED_KEY)) stateSet(prepDb, String(r.key), String(r.value));
         {
           const cols = common('sync_point');
           if (cols.length && oldPresent.has('sync_point')) for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_point`)) insertRow(prepDb, 'sync_point', cols, r);
@@ -646,19 +651,16 @@ export type RealignRecovery = 'none' | 'cleaned' | 'restored';
 
 /**
  * Copie de préparation **complète** (marque `realign_prepared` posée à la fin du report, fichiers compris) :
- * promouvable à la place de l'espace si celui-ci a disparu entre le report et l'échange. Ses opérations encore
- * « à envoyer » n'ont jamais été réappliquées (`reapplyAfterRealign` ne tourne qu'après l'échange) : elles sont
- * passées « à appliquer au retour » — rejouées à leur remise par le point, jamais sautées par la règle « connue »
- * (CTRL nº7, D2). La marque est consommée. Faux sans la marque : copie interrompue en cours de préparation.
+ * promouvable à la place de l'espace si celui-ci a disparu entre le report et l'échange. Lecture seule de la
+ * marque — la consommation se fait **après** le renommage, dans la copie promue (`markPromotedCopy`) : consommée
+ * avant, un échec persistant du renommage ferait ensuite retirer une copie complète promouvable (CTRL nº8,
+ * MC106-1). Faux sans la marque : copie interrompue en cours de préparation.
  */
 function preparedCopyComplete(prep: string): boolean {
   let db: SqliteDb | null = null;
   try {
     db = new SqliteDb(workspacePaths(prep).db);
-    if (stateGet(db, REALIGN_PREPARED_KEY) === null) return false;
-    db.run(`UPDATE sync_ops SET reason = 'at-return', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-    db.run(`DELETE FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY);
-    return true;
+    return stateGet(db, REALIGN_PREPARED_KEY) !== null;
   } catch {
     return false;
   } finally {
@@ -666,6 +668,30 @@ function preparedCopyComplete(prep: string): boolean {
       db?.close();
     } catch {
       /* fermeture de fortune : le reliquat reste, repris à la prochaine ouverture */
+    }
+  }
+}
+
+/**
+ * Copie préparée promue à la place de l'espace : ses opérations encore « à envoyer » n'ont jamais été
+ * réappliquées (`reapplyAfterRealign` ne tourne qu'après l'échange) — elles passent « à appliquer au retour »,
+ * rejouées à leur remise par le point, jamais sautées par la règle « connue » (CTRL nº7, D2) ; la marque est
+ * consommée. Marquage de fortune : en cas d'échec la marque reste — `onSessionOpen` la consomme et fait le même
+ * marquage à l'ouverture suivante.
+ */
+function markPromotedCopy(dir: string): void {
+  let db: SqliteDb | null = null;
+  try {
+    db = new SqliteDb(workspacePaths(dir).db);
+    db.run(`UPDATE sync_ops SET reason = 'at-return', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
+    db.run(`DELETE FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY);
+  } catch {
+    /* la marque reste dans la copie promue : `onSessionOpen` la consommera avec le même marquage */
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* fermeture de fortune */
     }
   }
 }
@@ -710,6 +736,7 @@ export function recoverRealignResidues(directory: string): RealignRecovery {
   }
   if (preparedCopyComplete(prep)) {
     renameSyncWithRetry(prep, dir);
+    markPromotedCopy(dir);
     return 'restored';
   }
   rmWithRetry(prep);
