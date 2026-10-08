@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ImportBatch, ImportBatchDetail, ImportOutcome } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 // Libellés des résultats : table unique du module (`src/core/imports/report.ts`, aussi utilisée par le compte rendu CSV).
 import { OUTCOME_LABELS } from '../../../core/imports/report';
@@ -12,8 +13,8 @@ const OUTCOME_TONES: Record<ImportOutcome, string> = { created: 'success', updat
 export function countsText(b: ImportBatch): string {
   const c = b.counts;
   return b.kind === 'documents'
-    ? `${c.created} document(s) importé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`
-    : `${c.created} créé(s), ${c.updated} mis à jour, ${c.unchanged} inchangé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`;
+    ? `${plural(c.created, 'document importé', 'documents importés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`
+    : `${plural(c.created, 'créé', 'créés')}, ${plural(c.updated, 'mis à jour', 'mis à jour')}, ${plural(c.unchanged, 'inchangé', 'inchangés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`;
 }
 
 /** Tableau des lignes d'un lot et bouton d'export du compte rendu. */
@@ -40,7 +41,7 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
       <ErrorBanner error={error} />
       {batch.decisionConfirmation && (
         <p className="small" data-decision-confirmation>
-          {batch.decisionConfirmation.count} décision(s) importée(s) comme prise(s), confirmation distincte de {batch.decisionConfirmation.confirmedBy} le{' '}
+          {plural(batch.decisionConfirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de {batch.decisionConfirmation.confirmedBy} le{' '}
           {formatDateTime(batch.decisionConfirmation.confirmedAt)}.
         </p>
       )}
@@ -51,7 +52,7 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
             <tr>
               <th scope="col">{batch.kind === 'documents' ? 'Fichier n°' : 'Ligne'}</th>
               <th scope="col">Résultat</th>
-              <th scope="col">Objet</th>
+              <th scope="col">Élément</th>
               <th scope="col">Message</th>
             </tr>
           </thead>
@@ -176,8 +177,9 @@ function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose:
       }
     >
       <p>
-        Les {batch.counts.created} objet(s) créé(s) par ce lot seront supprimés (suppression logique : ils restent dans l’historique) et les {batch.counts.updated} objet(s) mis à jour
-        retrouveront leurs valeurs d’avant l’import. L’annulation est tracée dans l’historique.
+        {plural(batch.counts.created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés')} (suppression logique : la trace reste dans l’historique) ;{' '}
+        {plural(batch.counts.updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}. L’annulation est
+        tracée dans l’historique.
       </p>
       <ErrorBanner error={error} />
       <FormField label="Motif de l’annulation" htmlFor="imports-revert-reason" required>
