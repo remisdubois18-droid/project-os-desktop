@@ -148,7 +148,7 @@ describe.skipIf(!hasGit)('contrôle des chevauchements sur un dépôt git', () =
     const r = run(['--racine', root]);
     expect(r.code).toBe(1);
     expect((r.findings ?? []).some((f) => f.code === 'ATTRIBUTION_DOUBLE' && f.paths.includes('src/a/calcul.ts'))).toBe(true);
-    expect(r.notes).toContain('B : fiche lue sur sa branche (modifiée depuis la base commune).');
+    expect(r.notes).toContain('B : fiche lue sur sa branche `chantier-b` (modifiée depuis la base commune).');
   });
 
   it('branche d’un chantier actif introuvable ou contrôle sans git : « vérification incomplète », code 2', () => {
