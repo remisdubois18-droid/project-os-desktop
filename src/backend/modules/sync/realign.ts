@@ -1,0 +1,683 @@
+/**
+ * Réalignement de la copie locale sur la portée du compte (R-48, ADR-K11 v5 §B.1 ; lot L2-c de K) :
+ * la copie servie par le point (état réduit au numéro n, `GET /v1/snapshot?reduced=1`) remplace la copie
+ * courante après report **dans la copie préparée, jamais ouverte**, des données propres au poste :
+ *
+ * - journal complet (`sync_ops` avec **nouveaux `local_seq`**, ordre préservé ; `sync_received`,
+ *   `sync_received_entities`, `sync_divergences`, `sync_conflicts` filtrés par portée) — une opération en
+ *   attente dont **tous** les objets désignés sont d'une portée servie par le point et désormais absente est
+ *   gardée `local` avec le motif « hors de votre portée (accès retiré) », jamais envoyée (§B.1, B.5) ;
+ *   les autres opérations en attente sont **réappliquées** après réouverture (`reapplyAfterRealign`) ;
+ * - `sync_state` (dont `last_seq := n`, `copy_id`/`copy_dir` conservés : même dossier, même nœud),
+ *   `sync_point`, `sync_content_*`, `sync_outbox_attempts` ;
+ * - **tout** l'historique propre au poste (`isStationHistory`, MC65-K-1), ajouté en fin d'`events` avec
+ *   nouveaux numéros, ordre préservé, plage relevée `context = 'realign'` (extension C-6, `sync.0013`) ;
+ * - tables propres au poste de tous les modules : lignes sans `project_id` ou des projets encore en portée ;
+ *   les lignes des projets perdus et leurs dépendantes par clé étrangère ne sont **pas** reportées (§B.3,
+ *   MC65-K-2), leurs dossiers sous `files/` non plus ;
+ * - puis `PRAGMA foreign_key_check` et audit de portée (« rien hors portée » : `rowVerdict` sur chaque ligne
+ *   à portée déclarée de la copie) — une incohérence refuse l'échange, la copie courante est conservée.
+ *
+ * L'échange est fait par renommages sur le même volume : copie courante mise de côté, préparation renommée
+ * à sa place, ancienne copie supprimée entière. `sync_authority_log` et `sync_entity_scope`, données du
+ * point seulement, ne sont jamais reportées.
+ */
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
+import { SqliteDb, type Db } from '../../db/sqlite';
+import { workspacePaths } from '../../workspace/layout';
+import type { BackendModule, ModuleContext, TableScope } from '../types';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { SyncService } from './service';
+import {
+  designatedContents,
+  isStationHistory,
+  preparationDirOf,
+  renameWithRetry,
+  rmWithRetry,
+  stationDataOf,
+  upgradeStationRangesForRealign,
+} from './station';
+import { checkTableScopes, rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const SHA256_NAME = /^[0-9a-f]{64}$/;
+const ID_MAX_LENGTH = 64;
+
+/** Résultat rendu à `syncNow` (message présenté dans le bilan du cycle). */
+export interface RealignOutcome {
+  /** `true` : l'échange a eu lieu (l'espace réaligné est rouvert, ou rouvrable). */
+  realigned: boolean;
+  message: string;
+  /** Numéro d'ordre n de l'état servi (`null` si le réalignement n'a pas eu lieu). */
+  lastSeq: number | null;
+}
+
+/** Compte rendu du report dans la copie préparée (trace `sync.realigned`, bilan, essais). */
+export interface RealignReport {
+  /** Numéro d'ordre n de l'état réduit servi par le point. */
+  seq: number;
+  /** Compte du jeton dont la portée fait foi. */
+  accountId: string;
+  keptProjects: string[];
+  /** Projets présents dans l'ancienne copie et absents de la servie (perdus **ou** jamais servis). */
+  removedProjects: string[];
+  /** Projets de la copie servie absents de l'ancienne (gagnés). */
+  addedProjects: string[];
+  /** Tables propres au poste reportées : lignes copiées et lignes non reportées (portée). */
+  stationTables: Record<string, { copied: number; dropped: number }>;
+  /** Dossiers de fichiers propres au poste : entrées de premier niveau copiées et écartées (projet perdu). */
+  stationFiles: { copied: number; dropped: number };
+  /** Historique propre au poste ajouté à la copie : nombre et plage des nouveaux numéros. */
+  stationEvents: { count: number; first: number | null; last: number | null };
+  /** Journal : opérations copiées ; en attente reportées ; en attente passées « hors portée ». */
+  ops: { total: number; pending: number; outOfScope: number };
+  /** Conflits d'un projet perdu retirés (notés dans `sync.realigned`). */
+  conflictsDropped: number;
+  /** Divergences dont les objets n'ont plus que des portées perdues, retirées de même. */
+  divergencesDropped: number;
+  /** Lignes propres au poste retirées comme dépendantes orphelines (clé étrangère). */
+  fkDropped: number;
+  /** Contenus du magasin portés depuis l'ancienne copie (désignés par une ligne `managedFiles` locale). */
+  contentsCarried: number;
+}
+
+interface OpRowLike {
+  id: string;
+  method: string;
+  params: string | null;
+  created_ids: string;
+  base_revs: string;
+}
+
+/** Tables de `sync_*` reportées par un geste dédié (jamais par la copie générique des tables propres). */
+const EXPLICIT_SYNC_TABLES = new Set([
+  'sync_point',
+  'sync_ops',
+  'sync_received',
+  'sync_received_entities',
+  'sync_state',
+  'sync_divergences',
+  'sync_conflicts',
+  'sync_content_deposits',
+  'sync_content_copies',
+  'sync_outbox_attempts',
+]);
+
+/** Tables propres au poste **non** reportées : données du point seulement (revue §7 du dossier L2). */
+const POINT_ONLY_TABLES = new Set(['sync_authority_log', 'sync_entity_scope']);
+
+const tablesOf = (db: Db): Set<string> => new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
+
+const columnsOf = (db: Db, table: string): Set<string> | null => {
+  const cols = db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, table).map((c) => c.name);
+  return cols.length ? new Set(cols) : null;
+};
+
+const stateGet = (db: Db, key: string): string | null => db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, key)?.value ?? null;
+
+const stateSet = (db: Db, key: string, value: string): void => {
+  db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
+};
+
+function insertRow(db: Db, table: string, columns: readonly string[], row: Record<string, unknown>): void {
+  db.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => row[c]));
+}
+
+/**
+ * Tables à portée déclarée où retrouver un objet par identifiant (`id`, ou clé primaire simple), lues dans la
+ * base `db` — même forme que `pullScopeTables` du point : portée d'une écriture du journal ou d'une divergence
+ * jugée sur les objets qu'elle désigne.
+ */
+function scopedLookup(db: Db, modules: readonly BackendModule[]): Map<string, { scope: TableScope; key: string }> {
+  const out = new Map<string, { scope: TableScope; key: string }>();
+  for (const [table, { scope }] of scopedTables(modules)) {
+    if (!IDENT.test(table)) continue;
+    const cols = db.all<{ name: string; pk: number }>(`SELECT name, pk FROM pragma_table_info(?)`, table);
+    if (!cols.length) continue;
+    const pk = cols.filter((c) => c.pk > 0);
+    const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
+    if (key !== null) out.set(table, { scope, key });
+  }
+  return out;
+}
+
+type Evidence = 'kept' | 'lost' | 'unknown' | null;
+
+/**
+ * Portée d'un objet désigné, résolue dans la **copie d'origine** (avant retrait) : `kept` = un projet encore en
+ * portée, la portée espace ou le compte du jeton ; `lost` = projet servi par le point (`pointServed`) absent de
+ * la copie nouvelle, ou ligne d'un autre compte ; `unknown` = objet jamais servi (création locale encore au
+ * journal), « origine seule » ou portée non résolue ; `null` = aucune ligne à portée déclarée ne le désigne.
+ */
+function candidateEvidence(
+  db: Db,
+  lookup: Map<string, { scope: TableScope; key: string }>,
+  id: string,
+  kept: ReadonlySet<string>,
+  pointServed: ReadonlySet<string>,
+  accountId: string,
+): Evidence {
+  const saw = { kept: false, lost: false, unknown: false };
+  let found = false;
+  for (const [table, { scope, key }] of lookup) {
+    for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+      found = true;
+      const scopes = rowScopesOf(db, scope, row);
+      if (scopes === null) {
+        saw.unknown = true;
+        continue;
+      }
+      for (const s of scopes) {
+        if (s.kind === 'workspace') saw.kept = true;
+        else if (s.kind === 'project') {
+          if (kept.has(s.projectId)) saw.kept = true;
+          else if (pointServed.has(s.projectId)) saw.lost = true;
+          else saw.unknown = true;
+        } else if (s.kind === 'account') {
+          if (s.accountId === accountId) saw.kept = true;
+          else saw.lost = true;
+        }
+      }
+    }
+  }
+  if (!found) return null;
+  if (saw.kept) return 'kept';
+  if (saw.unknown) return 'unknown';
+  return saw.lost ? 'lost' : null;
+}
+
+/**
+ * Opération en attente « hors de votre portée (accès retiré) » (§B.1) : **tous** les objets qu'elle désigne
+ * (`createdIds`, `baseRevs`, paramètres de premier niveau — mêmes sources que le journal du point) sont d'une
+ * portée perdue. Toute autre preuve (portée gardée, jamais servie, non résolue) la fait garder « à envoyer » :
+ * la réapplication décidera, et le point reste l'autorité en cas de doute (jamais une perte silencieuse).
+ */
+function opOutOfScope(
+  db: Db,
+  lookup: Map<string, { scope: TableScope; key: string }>,
+  op: OpRowLike,
+  kept: ReadonlySet<string>,
+  pointServed: ReadonlySet<string>,
+  accountId: string,
+): boolean {
+  const candidates = new Set<string>();
+  try {
+    for (const id of JSON.parse(op.created_ids) as unknown[]) if (typeof id === 'string') candidates.add(id);
+  } catch {
+    /* colonne illisible : les autres sources restent */
+  }
+  try {
+    for (const id of Object.keys(JSON.parse(op.base_revs) as object)) if (id.length <= ID_MAX_LENGTH) candidates.add(id);
+  } catch {
+    /* idem */
+  }
+  try {
+    const params = op.params === null ? null : (JSON.parse(op.params) as Record<string, unknown>);
+    if (params && typeof params === 'object') for (const v of Object.values(params)) if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
+  } catch {
+    /* idem */
+  }
+  let lost = 0;
+  for (const id of candidates) {
+    if (candidateEvidence(db, lookup, id, kept, pointServed, accountId) !== 'lost') return false;
+    lost += 1;
+  }
+  return lost > 0;
+}
+
+/**
+ * Projet propriétaire d'une entrée de premier niveau d'un dossier propre au poste (`files/<d>/<name>`) ;
+ * `null` : non résolu — l'entrée est conservée (jamais un retrait non prouvé). `filePathTables` : tables propres
+ * au poste portant `project_id` et `file_path` dans la copie d'origine (recordings, recording_captures, §B.3) —
+ * calculée une fois par le rapport.
+ */
+function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string>, filePathTables: readonly string[], dir: string, name: string): string | null {
+  // Une ligne qui désigne un fichier sous l'entrée donne le projet, dans la copie d'origine — y compris pour un
+  // projet perdu (ses lignes sont absentes de la copie servie).
+  for (const t of filePathTables) {
+    const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${t} WHERE file_path LIKE ? LIMIT 1`, `files/${dir}/${name}/%`);
+    if (hit) return hit.project_id;
+  }
+  // Entrée nommée par une réunion (`files/<d>/<réunion>/…`) : projet de la réunion dans la copie servie —
+  // présente, son projet est en portée par construction.
+  if (prepPresent.has('meeting_details')) {
+    const m = prepDb.get<{ project_id: string }>(`SELECT project_id FROM meeting_details WHERE meeting_id = ?`, name);
+    if (m) return m.project_id;
+  }
+  return null;
+}
+
+/**
+ * Report des données propres au poste dans la copie préparée `prepDirectory` (état réduit du point restauré,
+ * jamais ouverte), lues dans l'espace d'origine `oldDirectory` (fermé). Une seule transaction pour les tables
+ * (clés étrangères suspendues puis contrôlées) ; les fichiers suivent, hors transaction. Un échec laisse la
+ * copie préparée incomplète — elle n'est jamais échangée ni ouverte.
+ */
+export function reportStationData(opts: { oldDirectory: string; prepDirectory: string; modules: readonly BackendModule[]; accountId: string; seq: number; now: string }): RealignReport {
+  const { oldDirectory, prepDirectory, modules, accountId, seq, now } = opts;
+  const station = stationDataOf(modules);
+  const oldPaths = workspacePaths(oldDirectory);
+  const prepPaths = workspacePaths(prepDirectory);
+  const oldDb = new SqliteDb(oldPaths.db, { readOnly: true });
+  const prepDb = new SqliteDb(prepPaths.db);
+  const report: RealignReport = {
+    seq,
+    accountId,
+    keptProjects: [],
+    removedProjects: [],
+    addedProjects: [],
+    stationTables: {},
+    stationFiles: { copied: 0, dropped: 0 },
+    stationEvents: { count: 0, first: null, last: null },
+    ops: { total: 0, pending: 0, outOfScope: 0 },
+    conflictsDropped: 0,
+    divergencesDropped: 0,
+    fkDropped: 0,
+    contentsCarried: 0,
+  };
+  try {
+    const oldPresent = tablesOf(oldDb);
+    const prepPresent = tablesOf(prepDb);
+    for (const t of ['projects', 'events', 'sync_state', 'sync_ops', 'sync_station_event_ranges']) {
+      if (!prepPresent.has(t)) throw new PosError('VALIDATION', `État réduit reçu sans la table « ${t} » : réalignement refusé, la copie précédente est conservée.`);
+    }
+    const kept = new Set(prepDb.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id));
+    report.keptProjects = [...kept].sort();
+    const oldProjects = new Set(oldDb.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id));
+    report.removedProjects = [...oldProjects].filter((p) => !kept.has(p)).sort();
+    report.addedProjects = [...kept].filter((p) => !oldProjects.has(p)).sort();
+    // « Servi par le point » vu de ce poste : portée de la jonction (`served_scope`), complétée par les objets
+    // créés par des opérations dont l'effet est déjà au point (`applied`, `in-point-state` à l'inscription
+    // concordante). Un projet local jamais servi n'est pas « perdu » : ses écritures restent à envoyer.
+    const pointServed = new Set<string>();
+    const stored = oldPresent.has('sync_state') ? stateGet(oldDb, 'served_scope') : null;
+    if (stored !== null) {
+      try {
+        const v = JSON.parse(stored) as { projects?: unknown };
+        if (Array.isArray(v.projects)) for (const p of v.projects) if (typeof p === 'string') pointServed.add(p);
+      } catch {
+        /* portée stockée illisible : seules les preuves du journal restent */
+      }
+    }
+    if (oldPresent.has('sync_ops')) {
+      for (const r of oldDb.all<{ created_ids: string }>(`SELECT created_ids FROM sync_ops WHERE state = 'applied' OR reason = 'in-point-state'`)) {
+        try {
+          for (const id of JSON.parse(r.created_ids) as unknown[]) if (typeof id === 'string') pointServed.add(id);
+        } catch {
+          /* ligne illisible : ignorée */
+        }
+      }
+    }
+    const lookup = scopedLookup(oldDb, modules);
+    // Déclarations de portée contrôlées contre le schéma de la copie servie (lot L0) : incohérence → refus.
+    const scopeReport = checkTableScopes(modules, (t) => (prepPresent.has(t) ? [...columnsOf(prepDb, t)!] : null));
+    if (scopeReport.problems.length) {
+      throw new PosError('INTERNAL', `Portées de tables incohérentes avec la copie servie : ${scopeReport.problems.map((p) => `${p.module}.${p.table} : ${p.message}`).join(' ; ')}`);
+    }
+    /** Colonnes communes aux deux bases, dans l'ordre de la copie servie (schéma éventuellement plus ancien). */
+    const common = (t: string): string[] => {
+      const o = columnsOf(oldDb, t);
+      if (!o) return [];
+      return [...(columnsOf(prepDb, t) ?? new Set<string>())].filter((c) => o.has(c));
+    };
+    const eventKinds = new Set(station.eventKinds);
+    // Historique propre au poste de la copie d'origine : **tout** `isStationHistory` (MC65-K-1), ordre gardé.
+    const stationEvents = oldPresent.has('events')
+      ? oldDb.all<Record<string, unknown>>(`SELECT * FROM events ORDER BY seq`).filter((e) => isStationHistory({ action: String(e.action), entity_kind: String(e.entity_kind) }, eventKinds))
+      : [];
+    const eventCols = common('events').filter((c) => c !== 'seq');
+    prepDb.exec('PRAGMA foreign_keys = OFF');
+    try {
+      prepDb.transaction(() => {
+        // 1. Contexte « realign » admis par le CHECK (archive possiblement antérieure à sync.0013 / sync.0011).
+        upgradeStationRangesForRealign(prepDb);
+        // 2. État et adresse du point ; identité de la copie conservée (même dossier : `copy_id`/`copy_dir`).
+        if (oldPresent.has('sync_state')) for (const r of oldDb.all<Record<string, unknown>>(`SELECT key, value FROM sync_state`)) stateSet(prepDb, String(r.key), String(r.value));
+        {
+          const cols = common('sync_point');
+          if (cols.length && oldPresent.has('sync_point')) for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_point`)) insertRow(prepDb, 'sync_point', cols, r);
+        }
+        // `last_seq` := n (état servi) ; portée servie réécrite sur la copie nouvelle ; signal clos ; la demande
+        // de réalignement n'est retirée qu'ici, dans la copie échangée (jamais avant l'échange).
+        stateSet(prepDb, 'last_seq', String(seq));
+        stateSet(prepDb, 'served_scope', JSON.stringify({ accountId, projects: [...kept].sort(), reduced: true }));
+        const rawScope = stateGet(prepDb, 'scope_changed');
+        if (rawScope !== null) {
+          try {
+            const rec = JSON.parse(rawScope) as { resolvedAt?: unknown };
+            if (rec && typeof rec === 'object' && (rec.resolvedAt === null || rec.resolvedAt === undefined)) stateSet(prepDb, 'scope_changed', JSON.stringify({ ...rec, resolvedAt: now }));
+          } catch {
+            /* signal illisible : gardé tel quel */
+          }
+        }
+        prepDb.run(`DELETE FROM sync_state WHERE key = 'needs_realign'`);
+        // 3. Journal des opérations : nouveaux `local_seq` dans l'ordre du journal ; `pending` dont tous les
+        // objets sont d'une portée perdue → `local` / « hors de votre portée (accès retiré) » (§B.1).
+        const opCols = common('sync_ops').filter((c) => c !== 'local_seq');
+        if (opCols.length && oldPresent.has('sync_ops')) {
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_ops ORDER BY local_seq`)) {
+            const row = { ...r };
+            if (row.state === 'pending') {
+              if (opOutOfScope(oldDb, lookup, r as unknown as OpRowLike, kept, pointServed, accountId)) {
+                row.state = 'local';
+                row.reason = 'out-of-scope';
+                if (opCols.includes('updated_at')) row.updated_at = now;
+                report.ops.outOfScope += 1;
+              } else report.ops.pending += 1;
+            }
+            insertRow(prepDb, 'sync_ops', opCols, row);
+            report.ops.total += 1;
+          }
+        }
+        // 4. Réceptions, entités empruntées (EC-56) et contenus/file (§B.1 « copies de réunion et copies
+        // partielles gardées » ; le filtrage fin des copies est L2-f), verbatim ; conflits filtrés par projet
+        // encore en portée ; divergences retirées quand tous les objets désignés sont d'une portée perdue.
+        for (const t of ['sync_received', 'sync_received_entities', 'sync_content_deposits', 'sync_content_copies', 'sync_outbox_attempts']) {
+          const cols = common(t);
+          if (!cols.length || !oldPresent.has(t)) continue;
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) insertRow(prepDb, t, cols, r);
+        }
+        {
+          const cols = common('sync_conflicts');
+          if (cols.length && oldPresent.has('sync_conflicts')) {
+            for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_conflicts`)) {
+              if (typeof r.project_id === 'string' && !kept.has(r.project_id)) {
+                report.conflictsDropped += 1;
+                continue;
+              }
+              insertRow(prepDb, 'sync_conflicts', cols, r);
+            }
+          }
+        }
+        {
+          const cols = common('sync_divergences');
+          if (cols.length && oldPresent.has('sync_divergences')) {
+            for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_divergences`)) {
+              const e = typeof r.entity_id === 'string' ? candidateEvidence(oldDb, lookup, r.entity_id, kept, pointServed, accountId) : null;
+              if (e === 'lost') {
+                report.divergencesDropped += 1;
+                continue;
+              }
+              insertRow(prepDb, 'sync_divergences', cols, r);
+            }
+          }
+        }
+        // 6. Tables propres au poste des modules : lignes sans `project_id` ou des projets encore en portée
+        // (§B.3 : celles des projets perdus ne sont pas reportées — leurs dépendantes orphelines suivent au
+        // point 8). Les tables `sync_*` sont traitées ci-dessus ; celles du point ne sont jamais reportées.
+        for (const t of station.tables) {
+          if (!IDENT.test(t) || EXPLICIT_SYNC_TABLES.has(t) || POINT_ONLY_TABLES.has(t) || !oldPresent.has(t) || t === 'events') continue;
+          const cols = common(t);
+          if (!cols.length) continue;
+          let copied = 0;
+          let dropped = 0;
+          const hasProject = columnsOf(oldDb, t)!.has('project_id');
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) {
+            if (hasProject && typeof r.project_id === 'string' && !kept.has(r.project_id)) {
+              dropped += 1;
+              continue;
+            }
+            insertRow(prepDb, t, cols, r);
+            copied += 1;
+          }
+          report.stationTables[t] = { copied, dropped };
+        }
+        // 7. Historique propre au poste : ajouté en fin d'`events` (nouveaux numéros, ordre préservé), plage
+        // relevée `context = 'realign'` — jamais aux anciens numéros (collisions), jamais modifié à l'origine.
+        // Une ligne déjà dans la copie servie (événement partagé revenu du point par un autre poste) n'est pas
+        // réinsérée : elle est présente, rien n'est perdu — les vraies erreurs d'insertion remontent et refusent.
+        if (stationEvents.length && !eventCols.length) throw new PosError('VALIDATION', 'Copie servie sans colonnes d’historique communes : réalignement refusé, la copie précédente est conservée.');
+        for (const e of stationEvents) {
+          if (prepDb.get<{ x: number }>(`SELECT 1 AS x FROM events WHERE id = ?`, e.id)) continue;
+          const r = prepDb.run(`INSERT INTO events (${eventCols.join(', ')}) VALUES (${eventCols.map(() => '?').join(', ')})`, ...eventCols.map((c) => e[c]));
+          if (report.stationEvents.first === null) report.stationEvents.first = r.lastInsertRowid;
+          report.stationEvents.last = r.lastInsertRowid;
+          report.stationEvents.count += 1;
+        }
+        if (report.stationEvents.count) {
+          prepDb.run(`INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, project_id, removed_at) VALUES (?, ?, ?, 'realign', NULL, ?)`, report.stationEvents.first, report.stationEvents.last, report.stationEvents.count, now);
+        }
+        // 8. Dépendantes orphelines des lignes non reportées (clé étrangère, §B.3) : retirées des tables propres
+        // au poste seulement — une rupture ailleurs (table répliquée, reproduite) refuse la copie préparée.
+        const stationSet = new Set(station.tables);
+        for (;;) {
+          const broken = prepDb.all<{ table: string; rowid: number | null; parent: string }>(`PRAGMA foreign_key_check`);
+          if (!broken.length) break;
+          const elsewhere = broken.filter((b) => !stationSet.has(b.table));
+          if (elsewhere.length) {
+            const shown = [...new Set(elsewhere.map((b) => `${b.table} → ${b.parent}`))].slice(0, 5).join(', ');
+            throw new PosError('VALIDATION', `Copie préparée incohérente : clés étrangères rompues hors des données propres au poste (${shown}) : réalignement refusé, la copie précédente est conservée.`);
+          }
+          const byTable = new Map<string, number[]>();
+          for (const b of broken) {
+            if (b.rowid === null) throw new PosError('VALIDATION', `Table propre au poste « ${b.table} » sans rowid avec une clé étrangère rompue : réalignement refusé.`);
+            const list = byTable.get(b.table) ?? [];
+            list.push(b.rowid);
+            byTable.set(b.table, list);
+          }
+          for (const [t, rids] of byTable) {
+            const triggers = prepDb
+              .all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`, t)
+              .filter((r) => /\bBEFORE\s+DELETE\b/i.test(r.sql));
+            for (const tr of triggers) prepDb.exec(`DROP TRIGGER "${tr.name.replaceAll('"', '""')}"`);
+            for (const rid of rids) prepDb.run(`DELETE FROM ${t} WHERE rowid = ?`, rid);
+            for (const tr of triggers) prepDb.exec(tr.sql);
+            report.fkDropped += rids.length;
+          }
+        }
+        // 9. Trace du réalignement dans la copie (événement propre au poste, `sync.*` : jamais envoyé au point).
+        {
+          let actor = { id: accountId, name: 'compte du jeton' };
+          try {
+            const acc = JSON.parse(stateGet(prepDb, 'token_account') ?? 'null') as { id?: unknown; name?: unknown } | null;
+            if (acc && typeof acc.id === 'string' && typeof acc.name === 'string') actor = { id: acc.id, name: acc.name };
+          } catch {
+            /* titulaire illisible : le compte du jeton nomme l'événement */
+          }
+          const data = {
+            summary: `Copie réalignée sur la portée du compte (état du point n°${seq}) : ${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s) ; ${report.stationEvents.count} ligne(s) d’historique du poste reportée(s) ; ${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal.`,
+            seq,
+            accountId,
+            kept: report.keptProjects,
+            removed: report.removedProjects,
+            added: report.addedProjects,
+            stationEvents: report.stationEvents,
+            stationTables: report.stationTables,
+            ops: report.ops,
+            conflictsDropped: report.conflictsDropped,
+            divergencesDropped: report.divergencesDropped,
+            fkDropped: report.fkDropped,
+          };
+          const row: Record<string, unknown> = {
+            id: newId(),
+            at: now,
+            actor_id: actor.id,
+            actor_name: actor.name,
+            project_id: null,
+            entity_kind: 'sync_point',
+            entity_id: 'point',
+            action: 'sync.realigned',
+            changes: JSON.stringify([{ field: 'served', before: JSON.stringify([...oldProjects].sort()), after: JSON.stringify(report.keptProjects) }]),
+            data: JSON.stringify(data),
+            correlation_id: null,
+          };
+          insertRow(prepDb, 'events', eventCols, row);
+        }
+        // 10. Audit de portée (« rien hors portée », §B.1) : chaque ligne à portée déclarée de la copie doit être
+        // remise au compte — l'historique reporté (plage `realign`, poste seul) en est la seule exception.
+        {
+          const view: ScopeView = { accountId, readableProjects: kept };
+          const cache: ViaCache = new Map();
+          const violations: string[] = [];
+          for (const [table, { scope }] of scopedTables(modules)) {
+            if (!prepPresent.has(table)) continue;
+            const ddl = prepDb.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table)?.sql ?? '';
+            const rows = /WITHOUT\s+ROWID/i.test(ddl)
+              ? prepDb.all<Record<string, unknown>>(`SELECT * FROM ${table}`)
+              : prepDb.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${table}`);
+            for (const row of rows) {
+              if (table === 'events' && report.stationEvents.first !== null && typeof row.seq === 'number' && row.seq >= report.stationEvents.first && row.seq <= report.stationEvents.last!) continue;
+              const v = rowVerdict(prepDb, scope, row, view, cache);
+              if (v !== 'delivered') {
+                violations.push(`${table} (${v})`);
+                if (violations.length >= 8) break;
+              }
+            }
+            if (violations.length >= 8) break;
+          }
+          if (violations.length) {
+            throw new PosError('VALIDATION', `Copie préparée hors de la portée du compte (${[...new Set(violations)].slice(0, 5).join(', ')}) : réalignement refusé, la copie précédente est conservée.`);
+          }
+        }
+      });
+    } finally {
+      prepDb.exec('PRAGMA foreign_keys = ON');
+    }
+    // Fichiers propres au poste (hors transaction) : entrées de premier niveau des dossiers déclarés — écartées
+    // quand leur projet résolu est perdu (§B.3) ; non résolue : conservée (jamais un retrait non prouvé).
+    const filePathTables = station.tables.filter((t) => {
+      if (!IDENT.test(t) || !oldPresent.has(t)) return false;
+      const cols = columnsOf(oldDb, t);
+      return !!cols?.has('project_id') && cols.has('file_path');
+    });
+    for (const d of station.fileDirs) {
+      const src = join(oldPaths.files, d);
+      if (!existsSync(src)) continue;
+      const dst = join(prepPaths.files, d);
+      for (const name of readdirSync(src)) {
+        const owner = stationFileOwner(oldDb, prepDb, prepPresent, filePathTables, d, name);
+        if (owner !== null && !kept.has(owner)) {
+          report.stationFiles.dropped += 1;
+          continue;
+        }
+        mkdirSync(dst, { recursive: true });
+        cpSync(join(src, name), join(dst, name), { recursive: true });
+        report.stationFiles.copied += 1;
+      }
+    }
+    // Magasin des contenus : les contenus désignés par une ligne `managedFiles` de la copie d'origine et absents
+    // de la copie servie sont portés (écritures encore au journal dont la ligne arrivera par la réapplication).
+    if (existsSync(oldPaths.contents)) {
+      const designated = designatedContents(oldDb, modules, oldPresent);
+      for (const name of readdirSync(oldPaths.contents)) {
+        if (!SHA256_NAME.test(name) || !designated.has(name)) continue;
+        const dst = join(prepPaths.contents, name);
+        if (existsSync(dst)) continue;
+        mkdirSync(prepPaths.contents, { recursive: true });
+        copyFileSync(join(oldPaths.contents, name), dst);
+        report.contentsCarried += 1;
+      }
+    }
+    return report;
+  } finally {
+    oldDb.close();
+    prepDb.close();
+  }
+}
+
+/**
+ * Cycle §B.1 complet, appelé par `syncNow` quand la dérive de portée est ouverte : état réduit du point
+ * téléchargé (nœud annoncé : le point enregistre la portée servie à ce nœud), espace fermé, copie préparée
+ * dans le dossier voisin puis échangée par renommages — l'ancienne copie n'est supprimée qu'après un report
+ * vérifié. À la réouverture, les opérations encore « à envoyer » sont réappliquées (échec → « à appliquer au
+ * retour »). Tout échec avant l'échange laisse la copie précédente en place et l'espace est rouvert.
+ */
+export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: WorkspaceSession) => SyncService, session: WorkspaceSession): Promise<RealignOutcome> {
+  const svc = serviceOf(session);
+  const directory = resolve(session.info.directory);
+  // Titulaire confirmé du jeton : la portée est la sienne (§7 dossier : jamais le compte choisi à l'écran).
+  let accountId = svc.node().tokenAccountId ?? null;
+  if (!accountId) {
+    const raw = session.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'scope_changed'`)?.value;
+    try {
+      const v = raw ? (JSON.parse(raw) as { served?: { accountId?: unknown } }) : null;
+      if (typeof v?.served?.accountId === 'string') accountId = v.served.accountId;
+    } catch {
+      /* signal illisible : sans compte confirmé, le réalignement ne démarre pas */
+    }
+  }
+  if (!accountId) {
+    return { realigned: false, message: 'réalignement non exécuté : le titulaire du jeton n’est pas confirmé — synchronisez sous le compte du jeton, puis réessayez', lastSeq: null };
+  }
+  const snap = await svc.fetchReducedSnapshot(svc.pointToken());
+  const tmp = mkdtempSync(join(tmpdir(), 'pos-realign-'));
+  try {
+    const archive = join(tmp, 'etat-reduit-du-point.zip');
+    writeFileSync(archive, snap.body);
+    const prep = preparationDirOf(directory);
+    const retired = join(dirname(directory), `.${basename(directory)}.realign-ancien`);
+    await ctx.app.call('workspace.close');
+    try {
+      if (existsSync(prep)) rmWithRetry(prep);
+      if (existsSync(retired)) rmWithRetry(retired);
+      await ctx.app.call('backup.restore', { path: archive, directory: prep });
+      const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString() });
+      // Échange par renommages sur le même volume : la copie courante est mise de côté puis la préparation prend
+      // sa place ; l'ancienne copie est supprimée entière (§B.1 point 5) ou remise si le renommage échoue.
+      await renameWithRetry(directory, retired);
+      try {
+        await renameWithRetry(prep, directory);
+      } catch (e) {
+        try {
+          await renameWithRetry(retired, directory);
+        } catch {
+          /* repli impossible : signalé par l'échec de réouverture ; l'ancienne copie est dans « .realign-ancien » */
+        }
+        throw e;
+      }
+      try {
+        rmWithRetry(retired);
+      } catch {
+        /* reste retirée à la prochaine préparation ; jamais servie */
+      }
+      // Réouverture de l'espace réaligné : identifiant de copie et nœud conservés (même dossier, même `copy_id`).
+      try {
+        await ctx.app.call('workspace.open', { directory });
+      } catch (e) {
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne à la réouverture.');
+        return { realigned: true, message: `réalignement effectué, mais l’espace n’a pas pu être rouvert : ${err.message} Ouvrez-le de nouveau`, lastSeq: snap.seq };
+      }
+      // Réapplication : son échec ne remet pas l'échange en cause — la copie réalignée est ouverte ; les
+      // opérations non rejouées restent « à envoyer » au journal, dites dans le bilan.
+      const reapply = await serviceOf(ctx.app.requireSession())
+        .reapplyAfterRealign()
+        .then(
+          (r) => r,
+          () => ({ applied: 0, atReturn: 0, present: 0 }),
+        );
+      return { realigned: true, message: realignMessage(report, reapply), lastSeq: snap.seq };
+    } catch (e) {
+      try {
+        if (existsSync(prep)) rmWithRetry(prep);
+      } catch {
+        /* préparation retirée au prochain cycle ; jamais servie */
+      }
+      let reopened = '';
+      if (!ctx.app.currentSession && existsSync(directory)) {
+        reopened = await ctx.app.call('workspace.open', { directory }).then(
+          () => ` L’espace précédent a été rouvert.`,
+          () => ` L’espace précédent n’a pas pu être rouvert : ouvrez-le de nouveau.`,
+        );
+      }
+      const err = PosError.is(e) ? e : new PosError('INTERNAL', `Erreur interne pendant le réalignement (${e instanceof Error ? e.message : String(e)}).`);
+      return { realigned: false, message: `réalignement refusé : ${err.message}${reopened}`, lastSeq: null };
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function realignMessage(report: RealignReport, reapply: { applied: number; atReturn: number; present: number }): string {
+  const parts = [`réalignement effectué : copie remise à l’état du point n°${report.seq} (${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s))`];
+  if (reapply.applied || reapply.present) parts.push(`${reapply.applied + reapply.present} écriture(s) en attente réappliquée(s)`);
+  if (reapply.atReturn) parts.push(`${reapply.atReturn} en attente de son retour du point`);
+  if (report.ops.outOfScope) parts.push(`${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal (jamais envoyées)`);
+  if (report.stationEvents.count) parts.push(`${report.stationEvents.count} ligne(s) d’historique propre au poste reportée(s)`);
+  if (report.conflictsDropped || report.divergencesDropped) parts.push(`${report.conflictsDropped + report.divergencesDropped} conflit(s)/divergence(s) de projet perdu retiré(s)`);
+  if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
+  return parts.join(', ');
+}

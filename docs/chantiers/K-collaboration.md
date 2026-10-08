@@ -11534,3 +11534,64 @@ gain d'un projet jamais servi n'est détecté que par le signal du point (qui fa
 poste inscrit avant L2 (sans `served_scope` au point) tire à la portée courante sans signal — comportement L1 —
 jusqu'au premier réalignement. `scopeChanged` porte les identifiants de projets (pas de contenu) — même exposition
 que la liste des comptes dans l'état initial.
+
+### 2026-10-08T14:35Z - K-L2c (reprise locale Devin) : copie préparée côté point, report des données propres au poste, échange
+
+Lot L2-c de la mission 4 (R-48, ADR-K11 v5 §B.1, extension du contrat C-6) : quand la dérive de portée est ouverte
+(signal du point `scopeChanged` ou comparaison locale de L2-b), `syncNow` exécute le réalignement au même cycle,
+après envoi et tirage — jamais en cours de route. `GET /v1/snapshot?reduced=1` (nœud annoncé par `x-pos-node` : le
+point lie la portée servie à ce nœud) ; l'en-tête `x-pos-reduced: 1` est **exigé** — un état complet ou une archive
+illisible refuse l'échange, la copie précédente est conservée et `needs_realign` reste posé. `sync.0013_realign_ranges`
+admet le contexte `realign` (reconstruction idempotente, employée aussi dans la copie préparée — une archive du
+point peut être antérieure à `sync.0011`/`sync.0013`).
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/sync/realign.ts` (nouveau) : `reportStationData` reporte dans la copie préparée (état réduit
+  restauré, jamais ouverte) en une seule transaction — `sync_state` (`last_seq := n`, `served_scope` réécrite,
+  `scope_changed` clos à `resolvedAt`, `needs_realign` retiré là seulement), `sync_point`, journal complet avec
+  **nouveaux `local_seq`** (ordre préservé) ; `pending` dont **tous** les objets désignés sont d'une portée servie
+  puis perdue → `local`/`out-of-scope` (« hors de votre portée (accès retiré) », jamais envoyé) ; réceptions,
+  entités empruntées, contenus/file verbatim ; conflits et divergences des portées perdues retirés (comptés dans
+  la trace) ; tables propres au poste de tous les modules filtrées par `project_id` encore en portée, dépendantes
+  orphelines par clé étrangère retirées des tables propres seulement (une rupture ailleurs refuse) ; **tout**
+  l'historique propre au poste ajouté en fin d'`events` (nouveaux numéros, ordre gardé, plage `realign` relevée) ;
+  fichiers propres au poste copiés par entrée de premier niveau (projet résolu perdu → écarté, non résolu → gardé) ;
+  contenus du magasin portés quand désignés par une ligne `managedFiles` locale ; `PRAGMA foreign_key_check` et
+  audit « rien hors portée » (`rowVerdict` sur chaque ligne à portée déclarée — seule exception : la plage
+  `realign` reportée) ; trace `sync.realigned`. `realignWorkspace` orchestre : fermeture, restauration dans le
+  dossier voisin, échange par renommages sur le même volume (mise de côté → prise de place → suppression de
+  l'ancienne ; repli si le second renommage échoue), réouverture (`copy_id`/nœud conservés), réapplication.
+- `src/backend/modules/sync/service.ts` : `fetchReducedSnapshot` (réduit exigé) ; `reapplyAfterRealign` rejoue les
+  opérations encore `pending` dans l'ordre du journal (déjà présentes par `createdIds` : rien à refaire ; échec →
+  `reason = 'at-return'`, gardées à envoyer — l'effet s'applique à leur retour du point : exception `at-return` au
+  saut du tirage, marque effacée au rejeu) ; `realigner` branché à la construction ; `SyncRunResult.realigned` ;
+  `x-pos-node` annoncé aussi à `/v1/snapshot` ; gardes `isClosed` au journal (session remplacée pendant l'opération).
+- `src/backend/modules/sync/station.ts` : `renameWithRetry` exportée ; `context: 'realign'` admis ;
+  `upgradeStationRangesForRealign` partagée migration/copie préparée.
+- `src/backend/modules/sync/index.ts` : migration `sync.0013` ; câblage du réaligneur.
+- `src/core/sync/journal.ts` : raisons `out-of-scope` et `at-return` libellées.
+- `src/core/contracts/api/sync.ts` : `SyncRunResult.realigned?`.
+
+**Essais** — `tests/integration/sync-realign.test.ts` (nouveau, 5 essais) : perte de projet (report complet :
+journal et nouveaux `local_seq`, `out-of-scope`, station tables/fichiers/historique, plage `realign`,
+`sync.realigned`, `copy_id`/nœud gardés, `needs_realign` retiré, clés étrangères contrôlées) ; gain de projet ;
+`at-return` rejouée à son retour malgré le journal ; refus sans `x-pos-reduced` et archive illisible — copie
+conservée, espace rouvert, signal gardé. `tests/unit/realign-report.test.ts` (nouveau, 4 essais) : report dans la
+copie préparée seule (tous les gestes ci-dessus vérifiables sans échange). Existants repris pour le comportement
+L2-c : `sync-protocole-negocie` (L2-b : le signal est clos par le réalignement du même cycle — `resolvedAt`,
+`sync.realigned`, projet retiré ou gagné) ; `sync-conflicts` ×4 et `sync-replication` (droit retiré = portée vide :
+le conflit « droit retiré » part avec le projet perdu, les refus restent au journal — arbitrage introuvable).
+Empreinte `sync.0013` figée dans `migrations-frozen`.
+
+**Vérifié** (worktree) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` exit 0 ;
+`npm.cmd run lint:overlaps` exit 0 (aucun chevauchement) ; les 25 fichiers `tests/integration/sync-*.test.ts` et les
+unitaires sync (`sync`, `sync-point`, `sync-portees`, `sync-passage`, `sync-empreinte`, `sync-conflicts`,
+`realign-report`, `migrations-frozen`) : **0 échec** — dont `sync-realign` 5, `realign-report` 4, `sync-conflicts`
+68, `sync-replication` 9, `sync-protocole-negocie` 5, `migrations-frozen` 66+1 ignoré. `npm run verify` complet non
+exécuté (réservé à l'assemblage).
+
+**Limites** — le filtrage fin des copies partielles (table `sync_content_copies`) est L2-f ; l'échange suppose le
+même volume pour les dossiers voisins ; un poste qui perd son dernier droit ne peut plus interroger `sync.status`
+(comportement existant de la permission, vérifié). Restent L2-d (copies partielles en lecture seule), L2-e, L2-f et
+L2-g.
