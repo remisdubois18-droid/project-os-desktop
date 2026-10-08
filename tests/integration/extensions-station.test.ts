@@ -387,7 +387,9 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     expect(offenders).toEqual([]);
     // Les suppressions génériques par nom de table variable restent cantonnées au module de synchronisation de K.
     const generic = files.filter((f) => /DELETE\s+FROM\s+\$\{/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(/\\/g, '/').replace(/^.*\/src\//, 'src/')).sort();
-    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/station.ts']);
+    // `reduced.ts` : retrait par portée sur la copie d'état initial servie (R-48, lot L1) — même geste encadré que
+    // `station.ts` (transaction unique, déclencheurs levés/recréés, clés étrangères contrôlées, jamais sur l'espace du point).
+    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/reduced.ts', 'src/backend/modules/sync/station.ts']);
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {
