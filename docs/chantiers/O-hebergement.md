@@ -480,6 +480,45 @@ Format du protocole `docs/coordination/README.md`.
   Vérifié à 17:40Z (`date -u`) sur `f82e8ab` + O (`93b2918`), clone sous `/tmp`, environnement redirigé : `npm run
   verify` **vert** (2 844 réussis, 36 ignorés ; e2e 102 réussis) ; `check-overlaps --chantier O` : 0 bloquant (4 à
   examiner, les mêmes), « aucun chevauchement trouvé ».
+- 2026-10-08 : **sous-lots L6-a à L6-d** (arbitrage `REP-20261008-1700-O-L6.md`, lot L6 de K, R-48, Q-17, Q-20) sur
+  `devin/o-l6-hebergement`. Fait :
+  - **L6-a** (`HostingPage.tsx`) : à la création, l'écran dit que ce poste **hébergera les données de l'équipe sous la
+    responsabilité de l'utilisateur** (le dossier du point contient une copie complète de l'espace), que
+    l'hébergement reste facultatif et où le point écoute ; **confirmation explicite exigée** : case à cocher qui
+    débloque « Créer et démarrer le point », boîte de confirmation sur « Démarrer le point ». Le contrat
+    `src/core/contracts/api/hosting.ts` n'est **pas** modifié (hors des fichiers du lot) : la confirmation est portée
+    par l'écran — à revoir si la coordination veut `confirm: z.literal(true)` dans l'API.
+  - **L6-b** (`service.ts`) : `createLocal` et `startLocal` refusent le lancement quand le compte du poste a ouvert
+    **un autre exemplaire du même espace** (manifeste de même identifiant dans les espaces récents de ce compte) :
+    message lisible, refus gardé en `lastError`, rien de lancé, re-détection à chaque démarrage. Limites consignées
+    (commentaire `requireReservedAccount` et §3 de la documentation) : « machine réservée » non vérifiable par le
+    produit ; seuls les récents du compte sont visibles ; un manifeste absent ou illisible n'est pas une preuve.
+  - **L6-c** (`backup-schedule.ts`, `service.ts`, `index.ts`, migration `hosting.0002_sauvegarde_planifiee`,
+    **additive**, `hosting.0001` inchangée, empreinte ajoutée à `migrations-frozen.test.ts`) : tick interne du module
+    (WeakMap + `setInterval` non référencé, gabarit du planificateur de N), **jamais** de tâche planifiée du système,
+    aucun rattrapage application fermée ; 24 h fixées par le produit ; point **arrêté** : archive roulante
+    `point-<id>.zip` réécrite dans `sauvegardes-du-point/` voisin du dossier du point (une seule gardée) ; point en
+    marche : report « en retard », jamais d'arrêt automatique ; échec : nouvelle tentative espacée d'une heure. État
+    joint à `hosting.localStatus` (champ `backup`, déclaré côté module et écran — contrat inchangé) et dit dans
+    l'écran (dernière/prochaine sauvegarde, dernier échec).
+  - **L6-d** (`docs/exploitation/POINT_SYNCHRONISATION.md` — le fichier réel du dépôt ; `docs/POINT_SYNCHRONISATION.md`
+    n'existe pas) : tableau d'état (ligne « sauvegarde planifiée » : testée par les essais), §3 (responsabilité dite,
+    confirmation, refus « compte non réservé » et sa limite, renvoi au §5), §5 (fonctionnement du plan), §9 (limite
+    corrigée : la planification ne vaut que pour le point lancé depuis l'application ; le point installé ailleurs
+    reste à la charge de l'exploitant). Aucune mention « vérifié » nouvelle.
+  - Essais (`hosting.test.ts`, `hosting.spec.ts`) : refus « compte non réservé » à la création et au démarrage avec
+    message lisible ; tick de sauvegarde à l'échéance (archive avec manifeste), report « en retard » point en marche,
+    honoraison à l'arrêt, plan retiré à l'oubli (archive conservée) ; écran : bouton grisé sans confirmation, carte
+    « Sauvegarde planifiée » (prochaine échéance, « aucune encore »), dialogue de confirmation au démarrage.
+  Vérifications (ce poste, Windows, Node 24.21.0, Electron 44.4.5 ; `npm run verify` **non** exécuté — consigne) :
+  `npm.cmd run typecheck` vert ; `npm.cmd run lint:boundaries` « conformes » ; `npx.cmd vitest run
+  tests/integration/hosting.test.ts tests/integration/point-package.test.ts` → **exit 0**, 17 réussis, 3 ignorés
+  (1 essai linux `/proc`, 2 essais exigeant `openssl`) ; `npx.cmd vitest run tests/unit/migrations-frozen.test.ts` →
+  65 réussis, 1 ignoré ; `node scripts/build.mjs` → exit 0 ; `node scripts/run-e2e.mjs tests/e2e/hosting.spec.ts` →
+  **1 réussi**. **Écart de session** : `ELECTRON_RUN_AS_NODE=1` présent dans l'environnement du poste faisait lancer
+  l'exécutable Electron en Node (premier essai e2e : « Process failed to launch ») ; variable retirée le temps de
+  l'essai → vert. Reste humain (arbitrage) : HTTPS sur deux machines, exploitant/WinSW, recopie du profil itinérant à
+  la fermeture de session, preuve « Fin de tâche » réelle, acceptation de Q-20 par le propriétaire.
 
 ## Compte rendu (mission de la vague 7)
 
