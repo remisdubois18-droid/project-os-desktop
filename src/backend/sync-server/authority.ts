@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type CopyDocument, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
@@ -717,7 +717,8 @@ export class PointAuthority implements SyncAuthority {
    * dernier numéro appliqué du point, que le poste adopte quand tout ce qui le précède lui est refusé.
    *
    * Protocole 2 (`opts.v2`, lot L2) : chaque opération servie porte sa portée (`scopes`, relevée des lignes qu'elle
-   * touche ou de la portée gardée au journal pour une ligne disparue) ; `copies` est rendu vide à ce lot. Avec un
+   * touche ou de la portée gardée au journal pour une ligne disparue) ; `copies` porte les documents de copie de
+   * réunion de ce nœud (lot L4.4, `meetingCopies`) et leurs retraits. Avec un
    * nœud **attribué à ce compte** (`opts.node`), le tirage tient de plus l'intersection « portée servie à ce nœud »
    * (`served_scope:<nœud>`, gardée depuis l'inscription) ∩ « portée courante du compte » : un projet retiré au compte
    * n'est plus remis ; un projet qui entre dans la copie par l'opération servie elle-même (`createdIds` : sa
@@ -747,7 +748,8 @@ export class PointAuthority implements SyncAuthority {
         );
       const finish = (): PullResponse | PullResponseV2 => {
         if (!v2) return { ops: ops as PullResponse['ops'], last: this.lastSeq() };
-        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [], last: this.lastSeq() };
+        const last = this.lastSeq();
+        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: node ? this.meetingCopies(account, node, last) : [], last };
         if (served && extended) {
           const next = [...extended].sort();
           if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
@@ -931,6 +933,100 @@ export class PointAuthority implements SyncAuthority {
     return this.db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id);
   }
 
+  /* ------------------------------------------------------------ Copies de réunion (R-48, lot L4.4) */
+
+  /**
+   * Copies de réunion servies à un nœud, relevées **à chaque tirage v2 avec nœud attribué** : pour chaque réunion
+   * dont le compte du jeton est invité actif (`meetingGuests.guestsOf`, port du module des réunions — repli : la
+   * requête équivalente dans la session du point) **sans lire le projet** (`accountReadsProject`, mêmes règles que
+   * l'API), le document invité est construit au point (`guestDocument`, heure de service du point) et remis —
+   * seulement s'il a changé depuis la dernière remise (empreinte du document **hors `computedAt`**, gardée en
+   * mémoire). Un invité qui lit déjà le projet n'a jamais de copie : la réunion lui est distribuée comme objet du
+   * projet ; s'il a reçu une copie avant de devenir lecteur, elle est retirée.
+   *
+   * Retrait (`withdraw`) : une copie **servie** à ce nœud est retirée dès que le compte n'est plus invité actif —
+   * participant retiré (`withdrawnAccountId` à l'historique), compte délié ou désactivé, réunion disparue — ou
+   * qu'il lit désormais le projet. Le retrait n'est émis que pour une remise connue (mémoire durable du point,
+   * `sync_state.meeting_copies:<nœud>` — état propre au serveur de synchronisation, écrit avec la réponse, effacé
+   * au `leave` du nœud) : un compte jamais servi ne reçoit jamais de retrait. Numéro `seq` : le dernier numéro
+   * appliqué du point, comme le `last` de la réponse (les copies ne portent pas de numéro propre : elles sont le
+   * dernier état connu, remplacées entières chez le poste).
+   */
+  private meetingCopies(account: AuthorityAccount, node: string, seq: number): CopyDocument[] {
+    const session = this.app.requireSession();
+    if (!this.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'meeting_details'`)) return [];
+    const port = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+    const access = accessService(session);
+    const memory = this.meetingCopyMemory(node, account.accountId);
+    const served = new Map<string, string>();
+    const copies: CopyDocument[] = [];
+    let missingPort = false;
+    for (const row of this.db.all<{ meeting_id: string; project_id: string }>('SELECT meeting_id, project_id FROM meeting_details ORDER BY meeting_id')) {
+      const guests = port
+        ? port.guestsOf(session, row.meeting_id)
+        : this.db
+            .all<{ account_id: string }>(
+              `SELECT p.account_id FROM meeting_participants p JOIN access_accounts a ON a.id = p.account_id WHERE p.meeting_id = ? AND a.active = 1 ORDER BY p.position, p.id`,
+              row.meeting_id,
+            )
+            .map((r) => r.account_id);
+      if (!guests.includes(account.accountId)) continue;
+      // Lecteur du projet : pas de copie — la réunion lui est distribuée comme objet du projet (§B, R-48).
+      if (access.accountReadsProject(account.accountId, row.project_id)) continue;
+      const doc = port?.guestDocument(session, row.meeting_id);
+      if (doc === undefined) {
+        missingPort = true;
+        continue;
+      }
+      // Réunion disparue ou invalide : jamais de document (une copie déjà servie sera retirée ci-dessous).
+      if (!doc) continue;
+      const fingerprint = digest(JSON.stringify({ ...doc, computedAt: null }));
+      served.set(row.meeting_id, fingerprint);
+      if (memory.get(row.meeting_id) !== fingerprint) copies.push({ kind: 'meeting', id: row.meeting_id, seq, document: doc });
+    }
+    if (missingPort) console.error(`[point] Copies de réunion non remises : le port des invités du module des réunions est absent.`);
+    for (const id of [...memory.keys()].sort()) {
+      if (!served.has(id)) copies.push({ kind: 'withdraw', copyKind: 'meeting', id, seq });
+    }
+    // Borne du protocole (1000 copies par réponse) : les documents non émis ne sont pas notés « servis »
+    // (réémis au tirage suivant) ; les retraits non émis gardent leur remise en mémoire (réémis aussi).
+    let emitted = copies;
+    if (copies.length > 1000) {
+      emitted = copies.slice(0, 1000);
+      for (const c of copies.slice(1000)) {
+        if (c.kind === 'meeting') served.delete(c.id);
+        else served.set(c.id, memory.get(c.id)!);
+      }
+    }
+    this.writeMeetingCopyMemory(node, account.accountId, served);
+    return emitted;
+  }
+
+  /** Mémoire de remise des copies de réunion d'un nœud : réunion → empreinte du document servi (hors `computedAt`). */
+  private meetingCopyMemory(node: string, accountId: string): Map<string, string> {
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
+    const out = new Map<string, string>();
+    if (!raw) return out;
+    try {
+      const v = JSON.parse(raw.value) as { accountId?: unknown; meetings?: unknown };
+      // Liée au compte attendu (comme `served_scope`) : une valeur d'un autre compte n'est jamais reprise.
+      if (v.accountId !== accountId || !v.meetings || typeof v.meetings !== 'object' || Array.isArray(v.meetings)) return out;
+      for (const [id, fp] of Object.entries(v.meetings as Record<string, unknown>)) if (typeof fp === 'string') out.set(id, fp);
+    } catch {
+      /* valeur illisible : mémoire vide, tout est re-servi */
+    }
+    return out;
+  }
+
+  /** Mémoire de remise réécrite : ce que ce tirage sert (réunions triées — valeur stable, durable au point). */
+  private writeMeetingCopyMemory(node: string, accountId: string, served: Map<string, string>): void {
+    this.db.run(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      `meeting_copies:${node}`,
+      JSON.stringify({ accountId, meetings: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }),
+    );
+  }
+
   /**
    * Portée du dernier état initial servi au compte (`snap_scope:<compte>`), lue par l'inscription qui suit ; et, pour
    * un nœud lié (réalignement, L2-c), portée servie au nœud réécrite directement — la jonction elle-même n'a pas de
@@ -1063,6 +1159,8 @@ export class PointAuthority implements SyncAuthority {
         // le détachement a réellement eu lieu — un « leave » désignant le nœud d'un autre compte (refusé ci-dessus)
         // ne doit jamais effacer la portée suivie de ce nœud (revue CTRL nº6, §c).
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
+        // Mémoire de remise des copies de réunion (lot L4.4) : plus de nœud attribué, plus de remise suivie.
+        this.db.run(`DELETE FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
       }
       return { node, left: f.nodes.length !== before };
     });
