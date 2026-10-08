@@ -350,3 +350,10 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Contrôle : unit `access-reach` 8/8, `access-reach` intégration 2/2, `meetings-guests` 7/7, `sync-realign` 17/17 (2 essais ajoutés), meetings-copies/link-ends-remise/sync-etat-reduit 8/8 ; typecheck + lint:boundaries exit 0.
 - Décision d'arbitrage consignée (F1) : surface invité = l'objet lui-même + copies reçues ; un `meetings.get` masqué reste un travail possible (décision produit).
 - Guide : `docs/guide/13-comptes-equipe.md` aligné sur le nouveau refus de jeton ; capture `team-setup-04` **à régénérer** (humain).
+
+### Contre-revue CTRL des corrections (`79c6456b`)
+
+- Agent `6e8b7a4f` (lecture seule) sur `2e9a7c8a` : **F2 CONFORME** (clause bornée, aucun autre chemin, mémoire `link_ends_served` réécrite au report — ré-émission justifiée au prochain tirage), **F3 CONFORME** (marque lue seule, consommée après renommage dans la copie promue, filet `onSessionOpen` intact, aucune fenêtre de `pending` non marqués).
+- **F1 ÉCART mineur résiduel** : trois méthodes de la liste dépassaient encore la surface invité — `history.list` (événements : `actor_id`/`accountId`, titres réels des objets liés, noms+empreintes des pièces), `documents.divergences` (résout les objets courants du projet), `shell.openPath` (`files/recordings/<réunion>/…` résout la réunion → audio sans passer par `recordings.*`/accords R-31). **Resserré `79c6456b`** : les trois retirées de `GUEST_READ_METHODS` ; la remise des pièces aux invités n'étant pas construite, aucune perte côté poste invité.
+- Attentes complémentaires corrigées : `sync-pull-filtre` (le lien Alpha→Beta est désormais remis avec extrémité `link_ends` — L5-2, T1 dépassée) ; borne `always` 44→46 dans `access.test.ts` (les deux capacités `always` de MC105).
+- Verify complet relancé sur l'assemblage corrigé avec les outils Git for Windows au PATH (openssl/unzip — absents de la session, cause des 3 échecs `ENOENT` du run précédent) ; journal `verify-final.log`.
