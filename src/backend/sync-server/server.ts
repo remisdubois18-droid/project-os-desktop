@@ -265,8 +265,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         case 'pull': {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
-          // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau nœud.
-          return void reply(a.pull(after), { [POS_ACCOUNT_HEADER]: account!.accountId });
+          // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau
+          // nœud ; tirage filtré à sa portée (R-48, lot L1).
+          return void reply(a.pull(account!, after), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
         case 'snapshot': {
           // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut

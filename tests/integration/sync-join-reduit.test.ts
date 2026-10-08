@@ -15,9 +15,8 @@
  * - un point qui refuse de servir l'état réduit (réponse d'erreur : réduction impossible ou paramètre en échec) reçoit
  *   une seconde demande sans le paramètre — « le demandeur peut reprendre l'état complet » (`PointAuthority.snapshot`)
  *   — jonction en état complet, `served_scope.reduced` faux ;
- * - limite connue et dite : le tirage (`pull`) n'est pas encore filtré par compte — une opération sur un projet hors
- *   portée reçue après la jonction n'est pas appliquée ici (rejeu refusé : objet parent absent), sans bloquer les
- *   opérations dans la portée.
+ * - le tirage (`pull`) est filtré par compte depuis la suite de L1 : une opération sur un projet hors portée n'est
+ *   jamais servie au poste (son numéro est sauté), couvert en détail par `sync-pull-filtre.test.ts`.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
@@ -210,15 +209,16 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
     expect(await b.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: s.lou.id });
     expect(servedScope(b)).toEqual({ accountId: s.lou.id, projects: [s.alpha], reduced: true });
 
-    // Dérive connue jusqu'au tirage filtré : une opération sur Beta, reçue, n'est pas appliquée ici ; celle d'Alpha l'est.
+    // Tirage filtré par compte (suite de L1) : l'opération sur Beta n'est jamais servie au poste de Lou (numéro sauté),
+    // celle d'Alpha est appliquée ; aucun échec de rejeu n'est enregistré.
     await b.call('access.selectAccount', { accountId: s.lou.id });
     const alphaItem = (await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Alpha après jonction' })).id;
     const betaItem = (await s.a.call('items.create', { projectId: s.beta, typeKey: 'action', title: 'Beta après jonction' })).id;
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2 });
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 1 });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
     expect(db.get('SELECT 1 AS x FROM items WHERE id = ?', alphaItem)).toBeTruthy();
     expect(db.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem)).toBeUndefined();
-    expect(db.get<{ outcome: string }>(`SELECT outcome FROM sync_received WHERE method = 'items.create' AND outcome = 'failed'`)).toBeTruthy();
+    expect(db.get<{ outcome: string }>(`SELECT outcome FROM sync_received WHERE outcome = 'failed'`)).toBeUndefined();
   });
 
   it('administrateur : jonction réduite, rien retiré (les deux projets), portée servie complète', async () => {

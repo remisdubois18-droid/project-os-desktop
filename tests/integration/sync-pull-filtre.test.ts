@@ -1,0 +1,270 @@
+/**
+ * Tirage filtré par compte (R-48, lot L1 de K, suite de l'état réduit servi) : `GET /v1/ops?after=` ne sert au poste
+ * que les opérations dans la portée du compte du jeton — même calcul que l'état réduit (portée déclarée des tables,
+ * `rowVerdict`, projets lus par `accountReadsProject`). La portée d'une opération est relevée des objets qu'elle
+ * touche ou crée (colonne `entities` du journal du point, `createdIds`, `baseRevs`, identifiants de premier niveau
+ * des paramètres), résolus dans les tables à portée déclarée du point.
+ *
+ * - un projet que le compte ne lit pas : l'opération n'arrive jamais au poste restreint (elle arrive au poste d'un
+ *   compte qui lit tout) — c'est la correction de la dérive relevée à la jonction réduite (`sync-join-reduit`) ;
+ * - lien inter-projets : les deux extrémités lues sont exigées — retenu pour le compte restreint, servi à l'autre ;
+ * - portée espace (compte créé) : servie à tous ; portée `account` : à son compte seulement ; « origine seule »
+ *   (jonction absente) : gardée au point, jamais remise — lignes insérées au journal pour l'essai (aucune méthode
+ *   d'essai n'écrit les tables témoins) ;
+ * - numéros sautés admis (protocole 2 §A) : `last` rend le dernier numéro appliqué du point ; le poste adopte ce
+ *   numéro quand tout ce qui suit lui est refusé — `last_seq` ne reste pas en arrière des opérations hors portée ;
+ * - `served_scope` enregistrée sous un compte est périmée à la réinscription sous un autre compte (cohérente avec
+ *   `token_account` ; une réinscription sous le même compte la conserve).
+ */
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule } from '../../src/backend/modules/types';
+import { newId } from '../../src/core/domain/ids';
+import { formatHlc } from '../../src/core/sync';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let env: TestEnv;
+let root: string;
+let server: Server | null = null;
+const authorities: PointAuthority[] = [];
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  for (const a of authorities.splice(0)) a.close();
+  env.cleanup();
+});
+
+function app(name: string, modules: BackendModule[] = [...BACKEND_MODULES, temoin()]): BackendApp {
+  return env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules });
+}
+
+/** Module témoin : portées `account` et `project` (dont jonction) — repris de l'essai de l'état réduit. */
+function temoin(): BackendModule {
+  return {
+    id: 'temoin',
+    migrations: [
+      {
+        id: 'temoin.0001_scopes',
+        description: 'tables de test des portées R-48',
+        up: (db) =>
+          db.exec(`
+            CREATE TABLE temoin_prefs (id TEXT PRIMARY KEY, account_id TEXT, data TEXT);
+            CREATE TABLE temoin_cibles (id TEXT PRIMARY KEY, project_id TEXT);
+            CREATE TABLE temoin_joint (id TEXT PRIMARY KEY, cible_id TEXT);
+          `),
+      },
+    ],
+    replication: { replicatedTables: ['temoin_prefs', 'temoin_cibles', 'temoin_joint'] },
+    tableScopes: {
+      temoin_prefs: { kind: 'account', column: 'account_id', noAccountValues: ['local'] },
+      temoin_cibles: { kind: 'project', project: { column: 'project_id' } },
+      temoin_joint: { kind: 'project', project: { column: 'cible_id', via: [{ table: 'temoin_cibles', key: 'id', column: 'project_id' }] } },
+    },
+  };
+}
+
+async function pull(url: string, token: string, after = 0): Promise<{ ops: { id: string; seq: number; method: string }[]; last: number }> {
+  const res = await fetch(`${url}/v1/ops?after=${after}`, { headers: { authorization: `Bearer ${token}` } });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { ops: { id: string; seq: number; method: string }[]; last: number };
+}
+
+/**
+ * Espace d'équipe à deux projets, Lou lectrice d'Alpha seulement ; lignes témoins aux portées `account`, `project`
+ * et « origine seule » ; point démarré sur l'archive ; A inscrit.
+ */
+async function setup() {
+  env = testEnv();
+  root = env.root;
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  const beta = (await a.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' })).id;
+  const itemA = (await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Objet Alpha' })).id;
+  const itemB = (await a.call('items.create', { projectId: beta, typeKey: 'action', title: 'Objet Beta' })).id;
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const reader = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+  await a.call('access.assign', { accountId: lou.id, roleId: reader.id, scope: { kind: 'project', projectId: alpha } });
+  // Lignes témoins au point : compte d'un autre compte, jonction vers Beta, jonction absente (« origine seule »).
+  const db = a.requireSession().db;
+  db.run(`INSERT INTO temoin_prefs (id, account_id, data) VALUES ('p-camille', ?, 'c')`, camille.id);
+  db.run(`INSERT INTO temoin_cibles (id, project_id) VALUES ('c-a', ?), ('c-b', ?)`, alpha, beta);
+  db.run(`INSERT INTO temoin_joint (id, cible_id) VALUES ('j-a', 'c-a'), ('j-b', 'c-b'), ('j-orpheline', 'absente')`);
+  const archive = join(root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  const pointDir = join(root, 'point');
+  await openPointWorkspace(p, pointDir, archive);
+  const authority = new PointAuthority(p, pointDir);
+  authorities.push(authority);
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  const token = async (accountId: string) =>
+    (await (await fetch(`${url}/v1/tokens`, { method: 'POST', headers: { authorization: `Bearer ${BOOT}`, 'content-type': 'application/json' }, body: JSON.stringify({ accountId }) })).json() as { token: string }).token;
+  const louToken = await token(lou.id);
+  const camilleToken = await token(camille.id);
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: camilleToken });
+  await a.call('sync.register');
+  return { a, p, url, alpha, beta, itemA, itemB, camille, lou, louToken, camilleToken };
+}
+
+/** Jonction réduite d'un poste neuf sous le jeton d'un compte. */
+async function joinPoste(s: Awaited<ReturnType<typeof setup>>, name: string, token: string): Promise<BackendApp> {
+  const b = app(name);
+  await b.call('sync.join', { url: s.url, profile: 'poste', token, directory: join(root, 'espaces', name) });
+  return b;
+}
+
+/** Portée servie enregistrée par le poste (`sync_state.served_scope`). */
+function servedScope(b: BackendApp): { accountId: string; projects: string[]; reduced: boolean } | null {
+  const row = b.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'served_scope'`);
+  return row ? (JSON.parse(row.value) as { accountId: string; projects: string[]; reduced: boolean }) : null;
+}
+
+describe('R-48 lot L1 : tirage filtré par compte', () => {
+  it('opérations hors portée retenues au point ; portée complète servie au compte qui lit tout ; numéros sautés', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    const c = await joinPoste(s, 'C', s.camilleToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    await c.call('access.selectAccount', { accountId: s.camille.id });
+
+    // A écrit : objet sur Alpha (servi à tous), objet sur Beta (hors portée de Lou), lien Alpha↔Beta (les deux
+    // extrémités exigées : hors portée de Lou), puis un second objet sur Beta — la file de Lou finit hors portée.
+    const alphaItem = (await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Alpha après jonction' })).id;
+    const betaItem = (await s.a.call('items.create', { projectId: s.beta, typeKey: 'action', title: 'Beta après jonction' })).id;
+    const lien = (await s.a.call('links.create', { projectId: s.alpha, fromId: s.itemA, toId: s.itemB, kind: 'depends_on' })).id;
+    const betaItem2 = (await s.a.call('items.create', { projectId: s.beta, typeKey: 'action', title: 'Beta encore' })).id;
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 4 });
+    const pointDb = s.p.requireSession().db;
+    const seqOf = (entityId: string) => pointDb.get<{ seq: number }>(`SELECT seq FROM sync_authority_log WHERE EXISTS (SELECT 1 FROM json_each(entities) WHERE value = ?)`, entityId)!.seq;
+
+    // Réponses réelles du point, par jeton : Lou ne reçoit que l'opération d'Alpha ; ses numéros sont sautés
+    // (2, 3, 4 hors portée) ; `last` rend le dernier numéro appliqué du point pour les deux comptes.
+    const seqAlpha = seqOf(alphaItem);
+    const seqBeta = seqOf(betaItem);
+    const seqLien = seqOf(lien);
+    const seqBeta2 = seqOf(betaItem2);
+    const pourLou = await pull(s.url, s.louToken);
+    expect(pourLou.ops.map((o) => o.seq)).toEqual([seqAlpha]);
+    expect(pourLou.last).toBe(seqBeta2);
+    const pourCamille = await pull(s.url, s.camilleToken);
+    expect(pourCamille.ops.map((o) => o.seq)).toEqual([seqAlpha, seqBeta, seqLien, seqBeta2]);
+    expect(pourCamille.last).toBe(seqBeta2);
+
+    // Poste restreint : l'opération d'Alpha appliquée, celles de Beta et le lien jamais reçus ni rejoués ;
+    // `last_seq` rejoint le dernier numéro du point en sautant les numéros hors portée (réponse vide adoptée).
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0, lastSeq: seqBeta2 });
+    const bdb = b.requireSession().db;
+    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', alphaItem)).toBeTruthy();
+    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem)).toBeUndefined();
+    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem2)).toBeUndefined();
+    expect(bdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+    expect(bdb.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_received WHERE outcome = 'failed'`)!.n).toBe(0);
+
+    // Poste du compte qui lit tout : toutes les opérations, lien compris.
+    expect(await c.call('sync.syncNow')).toMatchObject({ ok: true, received: 4, receivedFailed: 0, lastSeq: seqBeta2 });
+    const cdb = c.requireSession().db;
+    expect(cdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem2)).toBeTruthy();
+    expect(cdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(1);
+  });
+
+  it('portées `account` et « origine seule » au tirage : lignes du journal adressées (module témoin)', async () => {
+    const s = await setup();
+    // Opérations écrites directement au journal du point (aucune méthode d'essai n'écrit les tables témoins) :
+    // chacune désigne une ligne témoin par `entities` (objets touchés) et `createdIds`/paramètre de premier niveau.
+    const pdb = s.p.requireSession().db;
+    const write = (id: string, entityId: string) =>
+      pdb.run(
+        `INSERT INTO sync_authority_log (id, node, op, status, received_at, entities) VALUES (?, 'n-temoin', ?, 'applied', ?, ?)`,
+        id,
+        JSON.stringify({ id, method: 'temoin.ecrire', params: { id: entityId }, createdIds: [entityId], baseRevs: {}, accountId: s.camille.id, accountName: 'Camille', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'n-temoin' }), at: new Date().toISOString(), node: 'n-temoin' }),
+        new Date().toISOString(),
+        JSON.stringify([entityId]),
+      );
+    const oPrefs = newId();
+    const oJointBeta = newId();
+    const oJointAlpha = newId();
+    const oOrpheline = newId();
+    const oEspace = newId();
+    write(oPrefs, 'p-camille'); // portée `account` : le compte de Camille seulement
+    write(oJointBeta, 'j-b'); // jonction vers Beta : hors portée de Lou
+    write(oJointAlpha, 'j-a'); // jonction vers Alpha : servie à Lou
+    write(oOrpheline, 'j-orpheline'); // jonction absente : « origine seule », jamais remise
+    write(oEspace, 'sans-ligne'); // aucune ligne trouvée : servie (portée espace)
+
+    const louIds = (await pull(s.url, s.louToken)).ops.map((o) => o.id);
+    const camilleIds = (await pull(s.url, s.camilleToken)).ops.map((o) => o.id);
+    expect(louIds).toEqual([oJointAlpha, oEspace]);
+    expect(camilleIds).toEqual([oPrefs, oJointBeta, oJointAlpha, oEspace]);
+  });
+
+  it('suppression franche avant le tirage : la portée apprise au rejeu fait encore foi (`sync_entity_scope`)', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    // Un lien Alpha↔Alpha (dans la portée de Lou) et un lien Alpha↔Beta (hors portée), créés **puis retirés** avant
+    // que les postes ne tirent : au moment du tirage, les lignes n'existent plus au point (suppression franche) —
+    // sans la portée gardée au journal (`sync_entity_scope`), rien ne répondrait et les quatre opérations passeraient.
+    const itemA2 = (await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Second objet Alpha' })).id;
+    const lienIn = (await s.a.call('links.create', { projectId: s.alpha, fromId: s.itemA, toId: itemA2, kind: 'depends_on' })).id;
+    const lienOut = (await s.a.call('links.create', { projectId: s.alpha, fromId: s.itemA, toId: s.itemB, kind: 'depends_on' })).id;
+    await s.a.call('links.delete', { id: lienIn });
+    await s.a.call('links.delete', { id: lienOut });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 5 });
+    const pointDb = s.p.requireSession().db;
+    // Un objet retiré est nommé par sa création et sa suppression : `MIN` rend le premier numéro qui le désigne.
+    const seqOf = (entityId: string) => pointDb.get<{ seq: number }>(`SELECT MIN(seq) AS seq FROM sync_authority_log WHERE EXISTS (SELECT 1 FROM json_each(entities) WHERE value = ?)`, entityId)!.seq;
+    const seqItem = seqOf(itemA2);
+    const seqIn = seqOf(lienIn);
+    const seqOut = seqOf(lienOut);
+    expect(pointDb.get('SELECT 1 AS x FROM links WHERE id = ?', lienIn)).toBeUndefined();
+    expect(pointDb.get('SELECT 1 AS x FROM links WHERE id = ?', lienOut)).toBeUndefined();
+
+    // Lou : le lien Alpha↔Alpha lui est servi, création et suppression (sa copie applique les deux, au net rien) ;
+    // le lien Alpha↔Beta est retenu aux deux numéros. Camille reçoit les cinq opérations dans l'ordre.
+    const pourLou = await pull(s.url, s.louToken);
+    expect(pourLou.ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2]);
+    const pourCamille = await pull(s.url, s.camilleToken);
+    expect(pourCamille.ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqOut, seqIn + 2, seqOut + 2]);
+
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, received: 3, receivedFailed: 0, lastSeq: seqOut + 2 });
+    const bdb = b.requireSession().db;
+    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', itemA2)).toBeTruthy();
+    expect(bdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+  });
+
+  it('`served_scope` périmée à la réinscription sous un autre compte, gardée sous le même', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    expect(servedScope(b)).toEqual({ accountId: s.lou.id, projects: [s.alpha], reduced: true });
+
+    // Réinscription sous le même compte : la portée servie décrit toujours la copie reçue — conservée.
+    await b.call('sync.register', { confirm: true });
+    expect(servedScope(b)).toEqual({ accountId: s.lou.id, projects: [s.alpha], reduced: true });
+
+    // Réinscription sous un autre compte (le compte de Camille existe dans la copie : portée espace) : la portée
+    // servie décrivait la copie du compte précédent — périmée, cohérente avec `token_account`.
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    await b.call('sync.setToken', { token: s.camilleToken });
+    await b.call('sync.register', { confirm: true });
+    const db = b.requireSession().db;
+    expect(JSON.parse(db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`)!.value)).toMatchObject({ id: s.camille.id });
+    expect(servedScope(b)).toBeNull();
+  });
+});

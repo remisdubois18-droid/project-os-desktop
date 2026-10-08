@@ -243,6 +243,20 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0012_entity_scope',
+    description:
+      'Dernière portée résolue des objets touchés par une opération du journal du point (R-48, tirage filtré lot L1) : une ligne supprimée franchement (lien retiré, par exemple) ne répond plus aux sondes du tirage ; sa portée apprise pendant le rejeu fait encore foi.',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_entity_scope (
+          entity_id TEXT PRIMARY KEY,
+          scope TEXT NOT NULL,
+          resolved_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -581,6 +595,8 @@ export const syncModule: BackendModule = {
       'sync_received_entities',
       'sync_state',
       'sync_authority_log',
+      // Mémoire des portées d'objets du journal du point (tirage filtré, L1) : propre au point, jamais copiée.
+      'sync_entity_scope',
       'sync_divergences',
       'sync_conflicts',
       'sync_content_deposits',
