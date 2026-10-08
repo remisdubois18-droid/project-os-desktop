@@ -295,7 +295,7 @@ describe('point en processus séparé (mode autorité, `main.ts`)', () => {
       expect(point.port).toBeGreaterThan(0);
       const url = `http://127.0.0.1:${point.port}`;
       const health = await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
-      expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1', state: 'simulated' });
+      expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/2', state: 'simulated' });
       await a.call('sync.configure', { url, profile: 'poste' });
       const tok = await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
       await a.call('sync.setToken', { token: tok.token });

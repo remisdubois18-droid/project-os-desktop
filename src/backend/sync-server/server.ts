@@ -20,9 +20,18 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
-export { SYNC_PROTOCOL };
+export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
+
+/** « /2 » annoncé par le poste (`x-pos-protocol`) : le tirage et l'état initial répondent les formes du protocole 2. */
+const speaksV2 = (req: IncomingMessage): boolean => req.headers[POS_PROTOCOL_HEADER] === SYNC_PROTOCOL_V2;
+
+/** Nœud du poste (`x-pos-node`) : portée servie à ce nœud suivie au point (protocole 2, §B.1). */
+const nodeOf = (req: IncomingMessage): string | undefined => {
+  const v = req.headers[POS_NODE_HEADER];
+  return typeof v === 'string' && v.length <= 128 ? v : undefined;
+};
 
 
 export interface SyncServerOptions {
@@ -163,7 +172,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     if ((req.url ?? '/').split('?')[0] === '/v1/identity') {
       if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
       if (!opts.authority) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
-      return send(res, 200, { protocol: SYNC_PROTOCOL, pointId: opts.authority.pointId });
+      return send(res, 200, { protocol: SYNC_PROTOCOL_V2, pointId: opts.authority.pointId });
     }
     const auth = req.headers.authorization ?? '';
     const m = /^Bearer (.+)$/.exec(auth);
@@ -205,8 +214,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       if (tooLarge) return;
       if (path === '/v1/health') {
         if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
-        // Aucune donnée métier : protocole, état du point et heure du point (horodatage logique, ADR-K3).
-        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
+        // Aucune donnée métier : protocole, état du point et heure du point (horodatage logique, ADR-K3). Protocole
+        // annoncé : « project-os-sync/2 » (R-48, L2-a) — un poste ancien qui exige « /1 » refuse ici, comme voulu.
+        return send(res, 200, { protocol: SYNC_PROTOCOL_V2, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
       }
       const a = opts.authority;
       // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; corps en octets bruts.
@@ -266,15 +276,17 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
           // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau
-          // nœud ; tirage filtré à sa portée (R-48, lot L1).
-          return void reply(a.pull(account!, after), { [POS_ACCOUNT_HEADER]: account!.accountId });
+          // nœud ; tirage filtré à sa portée (R-48, lot L1). Protocole 2 (lot L2) : le poste annonce « /2 » et porte
+          // son nœud — réponse scopée (`scopes`, `copies`, `scopeChanged`) ; sans l'en-tête, forme 1 inchangée.
+          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
         case 'snapshot': {
           // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut
           // (demande sans le paramètre) : état complet. `x-pos-reduced` dit qu'un état réduit a été servi : un point
-          // ancien ignore le paramètre et sert l'état complet sans l'en-tête.
+          // ancien ignore le paramètre et sert l'état complet sans l'en-tête. `x-pos-node` (protocole 2) : nœud lié
+          // pour lequel la portée servie est enregistrée (réalignement, lot L2-c — absent à la jonction).
           const reduced = ['1', 'true', 'oui'].includes((new URLSearchParams(query ?? '').get('reduced') ?? '').toLowerCase());
-          return void a.snapshot(account!, { reduced }).then(
+          return void a.snapshot(account!, { reduced, node: nodeOf(req) }).then(
             ({ bytes, seq, reduced: served }) => {
               res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq), ...(served ? { [POS_REDUCED_HEADER]: '1' } : {}) });
               res.end(bytes);
