@@ -50,7 +50,11 @@ describe('M2R2-K-6 : conséquences pour un compte', () => {
     expect(maxC[0]).toMatch(/^Aucun projet dans la liste de ce compte/);
     expect(maxC[0]).toContain('le projet où il a des droits');
     const moeC = await of(moe.id);
-    expect(moeC).toEqual([expect.stringMatching(/^1 projet où ce compte a des droits sans le voir dans sa liste/)]);
+    // L3 : la lecture à règle « @moi » sur Bêta fait apparaître la réception partielle avant le droit masqué.
+    expect(moeC).toEqual([
+      expect.stringMatching(/^1 projet reçu en partie, en lecture seule/),
+      expect.stringMatching(/^1 projet où ce compte a des droits sans le voir dans sa liste/),
+    ]);
     const obeC = await of(obe.id);
     expect(obeC.some((c) => c.startsWith('Permissions limitées à un objet ou à un type'))).toBe(true);
     expect(await of(lou.id)).toEqual([]);
