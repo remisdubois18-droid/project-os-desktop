@@ -8,8 +8,9 @@
  *   ni chemins, ni audio) ;
  * - L3 débloqué : réception « invité » et permission dérivée de lecture par le port réel — lecture seule,
  *   portée « objet », jamais le projet.
- * `meetings.listInvited`/`meetings.getGuestCopy` sont branchées mais refusent proprement tant qu'aucune copie
- * n'est remise (livraison L4.4+, lecture des copies L4.8).
+ * - L4.5 : `meetings.listInvited`/`meetings.getGuestCopy` lisent les copies reçues (`sync_copy_documents`,
+ *   genre `meeting`) — sans copie remise : liste vide et `NOT_FOUND` propre (la remise est L4.4, éprouvée
+ *   dans `meetings-copies.test.ts`).
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -280,11 +281,11 @@ describe('réception « invité » par le vrai port (L3 débloqué par L4.3)', (
   });
 });
 
-describe('méthodes R-48 branchées, copies non remises (L4.1)', () => {
-  it('listInvited et getGuestCopy rendent une réponse propre — jamais une liste ni un document faux', async () => {
+describe('lecture des copies reçues (L4.5), aucune copie remise', () => {
+  it('listInvited rend la liste vide ; getGuestCopy refuse proprement — jamais un document faux', async () => {
     const { meetingId } = await setupTeam();
-    await rejects(app.call('meetings.listInvited', {}), 'VALIDATION');
-    await rejects(app.call('meetings.listInvited', { from: '2026-01-01', to: '2026-12-31', limit: 10 }), 'VALIDATION');
+    expect(await app.call('meetings.listInvited', {})).toEqual([]);
+    expect(await app.call('meetings.listInvited', { from: '2026-01-01', to: '2026-12-31', limit: 10 })).toEqual([]);
     const e = await rejects(app.call('meetings.getGuestCopy', { meetingId }), 'NOT_FOUND');
     expect(e.message).toContain('copie');
   });

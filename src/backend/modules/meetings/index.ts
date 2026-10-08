@@ -40,8 +40,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
-    // R-48 (lot L4.1) : méthodes branchées ; les copies remises viendront en L4.4+ et leur lecture en L4.8 —
-    // jusqu'au lot L4.8 elles rendent une réponse propre (refus lisible), jamais une liste ni un document faux.
+    // R-48 (lot L4.1, lecture des copies en L4.5) : réunions invitées remises à ce poste (`sync_copy_documents`).
     'meetings.listInvited': (p) => m().listInvited(p),
     'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
   };
@@ -57,11 +56,19 @@ export const meetingsModule: BackendModule = {
   createHandlers: createMeetingsHandlers,
   resolveAccessTarget: resolveMeetingsAccessTarget,
   /**
-   * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau). Déclarer une portée n'active pas
-   * la capture : le module ne déclare pas encore sa réplication (lot L4.4, avec la vérification du rejeu de ses
-   * écritures — la déclaration `managedFiles` de `meeting_attachments` viendra avec : colonnes `relative_path`,
-   * `sha256`, `size` déjà en place depuis `meetings.0001`, aucune colonne nouvelle n'était nécessaire en L4.1).
+   * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).
+   * Réplication déclarée au lot L4.4 : les sept tables `meeting_*` sont répliquées ; les identifiants des lignes
+   * qu'écrivent les opérations captées sont créés par `session.newEntityId()` et imposés au rejeu (`createdIds`) —
+   * rejeu idempotent vérifié par les essais. `meetings.addAttachment` reste non captée (paramètre `sourcePath`,
+   * motif « chemin local » : le fichier et sa ligne restent propres au poste tant que la remise des fichiers
+   * gérés n'est pas en place — C5/FileRef) ; `meeting_attachments` est déclarée en `managedFiles` avec les
+   * colonnes en place depuis `meetings.0001` (`relative_path`, `sha256`, `size`) pour la règle de retrait des
+   * contenus au point quand le canal des fichiers gérés la servira.
    */
+  replication: {
+    replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
+    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size' }],
+  },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },
     meeting_agenda: { kind: 'project', project: viaMeeting('meeting_id') },
