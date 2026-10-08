@@ -767,3 +767,33 @@
   afef7f9) » ; `git diff --check` : rien ; périmètre : seuls `docs/guide/**` et cette fiche.
   **Reste** : captures à refaire sur l’assemblage courant (e2e, hors mission S) ; recette humaine Windows inchangée
   (Word, micro réel, dialogues natifs).
+- 2026-10-08T06:2xZ : **mission locale (rôle S) — captures du guide refaites sur l’assemblage** — worktree
+  `project-os-wt/k-retrait`, branche `devin/s-captures`, assemblage `0dfc8e8` (HEAD du worktree ; la mission ne
+  touche pas `src/`, la construction est donc celle de ce commit). Tâche : régénérer les 108 images (ancienne
+  interface : menu à plat, barre claire, sans icônes) et donner une capture aux écrans nouveaux.
+  **Fait** : `node scripts/build.mjs` (le `dist/` présent datait d’avant `0dfc8e8`) ; suite e2e complète relancée
+  (`node scripts/run-e2e.mjs`, `ELECTRON_RUN_AS_NODE` retiré de l’environnement de la commande, `D:\Git\usr\bin`
+  ajouté au `PATH` pour OpenSSL — recette des tests HTTPS) : **106 réussis, 1 ignoré** (bac à sable réel de
+  `extensions-host`, attendu), **0 échec**, 9,8 min ; les PNG de `test-results/screens/` recompressés par
+  `reduire-captures.mjs` (900 px, qualité 0,5, Chrome du poste via `CHROMIUM=` — le Chromium de Playwright n’est pas
+  téléchargé sur ce poste) : **114 images, 2,62 Mio**.
+  Six écrans nouveaux cités — chap. 1 : `u3-02-mon-travail` (« Mon travail »), `u2-charte-0-menu` (menu rangé,
+  icônes), `u3-04-toutes-les-rubriques`, `s-02-aide-pour-commencer` (« Aide › Pour commencer »),
+  `u3-05-personnaliser-le-menu` ; chap. 9 : `s-01-reunions-globales` (entrée « Réunions » de tous les projets).
+  Les deux `s-*` viennent du nouveau parcours borné `tests/e2e/guide-captures.spec.ts` (autorisé par la mission) :
+  ces deux écrans n’étaient photographiés par aucun parcours existant (« Réunions » était cliquée mais pas capturée
+  dans `ux-personnalisation.spec.ts` ; « Pour commencer » est le panneau d’ouverture d’« Aide », `u3-07` n’en
+  montre que « État de vérification »). `README.md` : note « captures de `0a52027`, ancienne interface » remplacée
+  (captures de `0dfc8e8`, charte visible) ; `studio-04-simulation` est à nouveau produite par le passage courant —
+  l’état transitoire constaté sur `0a52027` ne s’est pas reproduit (l’`expect` « autorisée » précède `shot`,
+  `studio.spec.ts:91-92`). Aucun nom d’image n’a changé : aucune autre référence à retoucher.
+  **Vérifié** : `node docs/guide/verifier-guide.mjs` → « Guide : liens et images valides (114 images citées, 2,62
+  Mio ; 42 états identiques à STATUS.md ; 45 citations retrouvées ; 25 extraits du produit retrouvés ; référence
+  afef7f9) » ; sondage de pixels sur 10 PNG (Chrome + canvas, script temporaire hors dépôt) : barre latérale
+  `#1b2433` (charte MC86) sur toutes les captures d’espace — `01-accueil` reste l’écran hors espace, sans barre —
+  et aucune zone de contenu blanche/vide (1,8 % à 26 % de pixels non blancs ; 26 % = dialogue modal ouvert).
+  **Captures non automatisables** : aucune — tous les écrans cités ont une capture produite par un e2e.
+  **Reste** : revue visuelle humaine des 114 images (le contrôle automatique garantit existence, citation, poids et
+  la barre latérale, pas le contenu détaillé de chaque écran) ; recette humaine Windows inchangée (Word, micro
+  réel, dialogues natifs) ; captures `u1-*`, `u3-01`, `u3-03`, `u3-06`, `u3-07` produites mais non citées —
+  disponibles dans `test-results/screens/` si un chapitre veut s’en servir plus tard.
