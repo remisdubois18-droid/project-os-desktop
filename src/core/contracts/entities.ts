@@ -7,7 +7,7 @@
  *   est refusée (CONFLICT) ;
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
-import type { MethodDefinition, MethodOrigin, MethodStatus, Trait } from './method';
+import type { MethodDefinition, MethodOrigin, MethodStatus, StateCategory, Trait } from './method';
 
 /** Identifiant stable (UUID v7, triable chronologiquement). */
 export type Id = string;
@@ -487,6 +487,36 @@ export interface Link {
   kind: string;
   createdAt: Timestamp;
   createdBy: string;
+  /**
+   * Extrémité de remplacement de la cible (lot L5, champ additif — gel L5-0 REP-20261008-1715 §D1/D8) : servie
+   * par `links.list` quand l'objet `toId` est absent de la copie détenue ; jamais à la place du vrai objet (D4 :
+   * au gain du droit, `toId` le désigne déjà et `items` prime).
+   */
+  toEnd?: LinkEnd;
+}
+
+/**
+ * Extrémité de remplacement d'un lien dont la cible est hors portée du poste (lot L5, gel L5-0 §D8) : la charge
+ * minimale autorisée par Q-12/Q-13 (référence, titre, état) plus `category` et `deleted`, la forme machine exigée
+ * par `dependencyConflicts`. Calculée au point (`computedAt`) — jamais de nom ni de statut de projet, de type
+ * d'objet ni de dates : une fuite que l'affichage (`EndCell`) ne doit pas pouvoir lire. `itemId` est
+ * l'identifiant réel de l'objet cible (D4 : remplacement sans réécriture au réalignement) ; la ligne posée est
+ * indexée par le lien (`link_ends.link_id`), pas portée ici.
+ */
+export interface LinkEnd {
+  itemId: Id;
+  /** Projet propriétaire de l'objet cible. */
+  projectId: Id;
+  ref: string;
+  title: string;
+  /** Libellé de l'état dans la méthode du projet de la cible ; `null` si l'objet est sans état. */
+  stateLabel: string | null;
+  /** Catégorie de l'état (seule sémantique d'état connue du noyau) ; `null` si l'objet est sans état. */
+  category: StateCategory | null;
+  /** Vrai si l'objet était supprimé logiquement au moment du calcul. */
+  deleted: boolean;
+  /** Horodatage du calcul de la charge au point. */
+  computedAt: Timestamp;
 }
 
 /* -------------------------------------------------------------- Propositions */
