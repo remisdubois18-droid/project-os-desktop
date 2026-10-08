@@ -58,7 +58,8 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 ## L’écran d’arrivée : « Mon travail »
 
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
-arrivez sur **Mon travail**. Cet écran réunit ce qui demande votre attention dans vos projets actifs, en quatre
+arrivez sur **Mon travail** (écran d’arrivée par défaut, modifiable : voir « Personnaliser le menu » plus bas). Cet
+écran réunit ce qui demande votre attention dans vos projets actifs, en quatre
 encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** et **Propositions à valider** (les
 propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
 Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
