@@ -246,9 +246,9 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     const authority = new PointAuthority(p, join(env.root, 'point'));
     let probes = 0;
     const pull = authority.pull.bind(authority);
-    authority.pull = (account: AuthorityAccount, after: number) => {
+    authority.pull = (account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string }) => {
       if (after === Number.MAX_SAFE_INTEGER) probes += 1;
-      return pull(account, after);
+      return pull(account, after, opts);
     };
     server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
     await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));

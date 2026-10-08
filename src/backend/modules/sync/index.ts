@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
-import { POS_REDUCED_HEADER, sameValue, type FieldChange } from '../../../core/sync';
+import { POS_PROTOCOL_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -339,7 +339,21 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       try {
         // Épinglage (O-3) : le jeton n'est envoyé qu'après la vérification de l'empreinte du certificat.
         const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);
-        const ask = (query: string) => boundedFetch(via, { method: 'GET', url: `${url}${query}`, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+        // Protocole 2 exigé (R-48, L2-a) : la santé est lue avant la demande d'archive — contrôle de compatibilité
+        // gratuit, juste avant le transfert coûteux de l'état initial. Un point « project-os-sync/1 » est refusé ici :
+        // rien n'est créé sur ce poste.
+        const health = await boundedFetch(via, { method: 'GET', url: `${check.url}/v1/health`, headers: { authorization: `Bearer ${p.token}`, accept: 'application/json' } }, { timeoutMs: 15_000, maxBytes: 16 * 1024 });
+        if (health.status === 401 || health.status === 403) throw new PosError('FORBIDDEN', 'Le point refuse ce jeton : vérifiez son adresse et sa valeur.');
+        if (health.status !== 200) throw new PosError('VALIDATION', `Le point ne répond pas comme un point de synchronisation (HTTP ${health.status}).`);
+        let announced: unknown = null;
+        try {
+          announced = (JSON.parse(new TextDecoder().decode(health.body)) as { protocol?: unknown }).protocol;
+        } catch {
+          announced = null;
+        }
+        if (announced !== SYNC_PROTOCOL_V2)
+          throw new PosError('UNSUPPORTED', `Ce point parle « ${String(announced ?? 'illisible').slice(0, 80)} » ; rejoindre exige « ${SYNC_PROTOCOL_V2} ». Mettez le point à jour, puis rejoignez de nouveau.`);
+        const ask = (query: string) => boundedFetch(via, { method: 'GET', url: `${url}${query}`, headers: { authorization: `Bearer ${p.token}`, [POS_PROTOCOL_HEADER]: SYNC_PROTOCOL_V2 } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
         res = await ask('?reduced=1');
         // L'état réduit n'est pas servi (réduction refusée par le point — état incohérent ou paramètre qui échoue) :
         // « un échec ne sert rien (le demandeur peut reprendre l'état complet) » (`PointAuthority.snapshot`) — une
@@ -348,6 +362,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         if (res.status !== 200 && res.status !== 401 && res.status !== 403) res = await ask('');
       } catch (e) {
         if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_JOIN_MESSAGE);
+        // Erreur déjà formulée (jeton refusé à la santé, protocole 1 refusé) : rendue telle quelle.
+        if (PosError.is(e)) throw e;
         throw new PosError('UNSUPPORTED', transportMessage(e, [p.token]));
       }
       if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
