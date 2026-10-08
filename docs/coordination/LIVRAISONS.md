@@ -1340,6 +1340,37 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Livraisons : aucune possible (pas de sessions Cloud) ; les fiches K, N et M portent le compte rendu de chaque lot.
 - Demandes portées : K (reste de L1 de la mission 4, puis L2 à L7 ; MC88-M-8 au lot L2) ; N, M (aucune relance).
 
+### LIV-20261008-1030-K — Moment C MC95 : jonction réduite (K, L1 suite) (journal réduit, R-42)
+
+- Origine : sous-agent `42db5764` (reprise après crash de `185f3ea1`, travail conservé non commité dans le worktree `project-os-wt\k-afef7f9ea98c`), commit `c9971e18` sur `devin/chantier-k-collaboration-local-afef7f9ea98c`.
+- Revue (orchestrateur, diff complet) : **levée** — 9 fichiers, tous dans le périmètre K (sync/**, sync-server/**, core/sync/protocol.ts, tests sync, journal K). `sync.join` demande `GET /v1/snapshot?reduced=1` ; en-tête `x-pos-reduced` (jamais dans le corps — MC36-KS-1) ; `served_scope` persisté dans `sync_state` (`{accountId, projects, reduced}`, posé seulement après `register({confirm:true})`, effacé là où `token_account` l'est) ; **reprise sans le paramètre si le point refuse la réduction** (statuts non-auth seulement — évite la régression « compte restreint + tables de M sans portée » qui rendait la jonction impossible). Aucune migration nouvelle (`served_scope` tient dans `sync_state`).
+- Contrôle : 97/98 essais ciblés verts sur l'assemblage (1 ignoré attendu) — `sync-join-reduit`, `sync-etat-reduit`, `sync-historique-poste`, `sync-station-verrou`, `extensions-station` (garde N), `migrations-frozen` ; agent : typecheck vert, frontières conformes, 309 sync + 24 ignorés, flaky isolé repassé 34/34.
+- Intégration **locale** : fusion `91e01743` sur `devin/preparation-locale`. Reste de L1 : `pull` filtré par compte et portée par opération (lecture de `served_scope`).
+- Livraison : aucune session Cloud ; journal `docs/chantiers/K-collaboration.md` (entrée `2026-10-08T09:05Z`).
+
+### LIV-20261008-1015-R — Moment C MC94 : ton des écrans d'import conforme à TON.md/GLOSSAIRE.md (R-13) (journal réduit, R-42)
+
+- Origine : sous-agent `3a1f2d23` (reprise après crash de `860431bc`, travail conservé), commit `14c13585` sur `devin/r-imports-ton`.
+- Revue (orchestrateur, diff complet) : **levée** — 8 fichiers, tous dans les attributions (`imports` backend+renderer, 3 specs e2e imports, journal R). `plural()` unique (plus aucun « (s) »), « élément » à l'écran, vouvoiement ; attentes adaptées littéralement, regex `lignes?` couvrant singulier+pluriel (pas de relâchement).
+- Contrôle : `check` vert chez l'agent ; 7/7 e2e imports. **Attentes des fichiers de H et de Q** (`tests/integration/imports.test.ts`, `tests/qualite/import-{utf16,mpx}.spec.ts`) alignées par coordination P-6 (commit `f62f8353`, annoncé) : 27/27 (imports + formats-matrix, cascade résolue) et 6/6 qualité verts sur l'assemblage.
+- Intégration **locale** : fusion `d2e9424f` sur `devin/preparation-locale`.
+- Livraison : aucune session Cloud ; journal `docs/chantiers/R-noyau.md` (entrée `2026-10-08T07:00Z`).
+
+### LIV-20261008-0930-S — Moment C MC93 : captures du guide refaites sur l'assemblage `0dfc8e8` (journal réduit, R-42)
+
+- Origine : sous-agent `109901c3`, commit `3fc7419b` sur `devin/s-captures`.
+- Revue (orchestrateur, diff complet) : **levée** — 119 fichiers, tous dans les attributions (`docs/guide/**`, `tests/e2e/guide-captures.spec.ts` autorisé, `S-guide.md`). 114 webp refaites sur `0dfc8e8` (barre latérale sombre MC86, icônes, « Mon travail », « Toutes les rubriques », « Personnaliser le menu », « Aide », « Réunions » globales) ; note « captures périmées » du README retirée ; sondage de pixels charte conforme chez l'agent.
+- Contrôle : e2e complet côté agent 106 passés + 1 ignoré attendu ; verifier-guide vert sur l'assemblage après un e2e dédié (`s-*.png`) — 114 images citées, 2.62 Mio, 42 états identiques à STATUS.md, 45 citations, 25 extraits.
+- Intégration **locale** : fusion `45f2583c` sur `devin/preparation-locale`. Limite assumée : aucune relecture visuelle humaine des 114 images.
+- Livraison : aucune session Cloud ; journal `docs/chantiers/S-guide.md` (entrée datée).
+
+### LIV-20261008-1200-CTRL — Revue nº3 : MC93–MC95 conformes ; intégrations post-reprise consignées (journal réduit, R-42)
+
+- Origine : revue indépendante CTRL (agent `253e3b95`, lecture seule, environnement sans exécution) des commits `45f2583c` (MC93), `d2e9424f` (MC94), `f62f8353` (P-6 coordination), `91e01743` (MC95), `4bb14c8b` (suivi) sur `devin/preparation-locale` ; rapport `.git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue-3.txt`.
+- Verdicts : **CONFORME** sur le fond pour les cinq commits, avec preuves `fichier:ligne` (attributions vs registre, libellés réels réconciliés avec les attentes, protocole en-tête/corps MC36-KS-1, invariant `served_scope`/`token_account`, épinglage conservé sur la reprise sans `?reduced=1`). Revue déclarée **complète** après exécution par l'orchestrateur des trois commandes qu'elle ne pouvait pas lancer : `check-overlaps --base devin/preparation-locale` (aucun chevauchement, branches `devin/*` inspectées par EC-63), `verifier-guide.mjs` (114 images, 42 états, 45 citations, 25 extraits), vitest ciblés (27/27 imports+formats-matrix ; 97/98 dont un ignoré attendu pour MC95 + garde N + migrations figées).
+- Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
+- Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
+
 ### LIV-20261007-2230-S — Moment C MC92 : guide aligné sur l'assemblage `afef7f9` (demande MC75) (journal réduit, R-42)
 - Origine : sous-agent de fond `b723bbd0` de la session locale (rôle S), worktree `project-os-wt\s-afef7f9ea98c`, commit `3f0da6f4` sur `devin/chantier-s-guide-local-afef7f9ea98c`.
 - Revue (orchestrateur, non auteur, diff complet) : **levée** — attributions respectées (`docs/guide/**` 16 fichiers + `docs/chantiers/S-guide.md` seulement) ; 9 divergences corrigées avec preuves (arrivée « Mon travail », menu personnalisable et modèles d'équipe, « Toutes les rubriques », « Aide », charte et icônes MC86, panneaux d'extension sur « Mon travail »/« Projets », référence `afef7f9` ; captures de `0a52027` explicitement signalées périmées).
