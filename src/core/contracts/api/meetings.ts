@@ -83,10 +83,18 @@ export interface AgendaPoint {
 export interface Participant {
   id: string;
   meetingId: string;
+  /**
+   * Nom affiché : nom libre, ou nom courant du compte relié (renommage suivi — la ligne garde le dernier
+   * nom connu en repli si le compte venait à manquer).
+   */
   name: string;
   role: string | null;
   attendance: Attendance;
   position: number;
+  /** Vrai si le participant est un membre de l'équipe, relié à un compte (invitation R-48, lot L4). */
+  member: boolean;
+  /** Compte de l'équipe relié (`access_accounts.id`) ; `null` pour un nom libre. `member` vrai ⇒ non nul. */
+  accountId: string | null;
 }
 
 export interface Attachment {
@@ -226,6 +234,19 @@ export interface Preparation {
 const text = (max: number) => z.string().trim().max(max);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
+/**
+ * Paramètres figés des méthodes R-48 (déclarés au lot L0, intégrés à `meetingsParams` au lot L4.1).
+ * `meetings.listInvited` : réunions où le compte courant est invité, toutes copies de réunion de ce poste,
+ * filtrables par dates (pensée pour une liste entre projets, `meetings.listAcross`, relecture MA48-13) ;
+ * `meetings.getGuestCopy` : copie de lecture d'une réunion.
+ */
+export const meetingsR48Params = {
+  'meetings.listInvited': z.strictObject({ from: isoDate.optional(), to: isoDate.optional(), limit: z.number().int().min(1).max(500).optional() }),
+  'meetings.getGuestCopy': z.strictObject({ meetingId: idSchema }),
+} as const;
+/** Ajout de L4 aux paramètres de `meetings.addParticipant` : compte de l'équipe relié (invitation). */
+export const addParticipantAccountSchema = z.strictObject({ accountId: idSchema.optional() });
+
 export const meetingsParams = {
   /** Configuration effective des réunions pour la méthode du projet. */
   'meetings.config': z.strictObject({ projectId: idSchema }),
@@ -264,17 +285,25 @@ export const meetingsParams = {
   'meetings.moveAgendaPoint': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'meetings.removeAgendaPoint': z.strictObject({ id: idSchema }),
 
+  /**
+   * Participant : nom libre (`name`, Q-8) ou compte de l'équipe invité (`accountId`, R-48 lot L4) — au
+   * moins l'un des deux. Compte relié : le compte doit exister et être actif ; le nom affiché est celui
+   * du compte (renommage suivi) — un `name` fourni différent du nom du compte est refusé.
+   */
   'meetings.addParticipant': z.strictObject({
     meetingId: idSchema,
-    name: text(200).min(1),
+    name: text(200).min(1).optional(),
     role: text(200).optional(),
     attendance: z.enum(ATTENDANCES).optional(),
+    ...addParticipantAccountSchema.shape,
   }),
   'meetings.updateParticipant': z.strictObject({
     id: idSchema,
     name: text(200).min(1).optional(),
     role: text(200).nullable().optional(),
     attendance: z.enum(ATTENDANCES).optional(),
+    /** Liaison au compte (R-48, L4.2) : compte actif = inviter/relier ; `null` = délier (retrait de l'invitation) ; absent = inchangé. */
+    accountId: idSchema.nullable().optional(),
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
@@ -315,9 +344,12 @@ export const meetingsParams = {
   }),
   /** Publie le brouillon comme nouvelle version figée ; `reason` obligatoire pour une correction. */
   'meetings.publishMinutes': z.strictObject({ meetingId: idSchema, reason: text(2000).optional() }),
+
+  /* ---- R-48 : invitations et copies de réunion (branché au lot L4 ; copies remises en L4.4+, lues en L4.8) */
+  ...meetingsR48Params,
 } as const;
 
-export interface MeetingsResults {
+export interface MeetingsResults extends MeetingsR48Results {
   'meetings.config': MeetingsConfigState;
   'meetings.validateConfig': { issues: Issue[] };
   'meetings.examples': MeetingsConfig;
@@ -350,13 +382,16 @@ export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;
 /* ------------------------------------------------------------------ R-48 : invités et copie de réunion (mission 4 de K) */
 
 /*
- * Responsable pendant la mission 4 : chantier K (registre CH-49 ; réponse C-1, `REP-20261006-1400-K-R48.md`). Lot L0 :
- * formes **figées** ici, **non branchées** : les méthodes sont ajoutées à `meetingsParams` et à `MeetingsResults` au
- * lot L4, avec leurs gestionnaires (un gestionnaire par méthode) ; `meetings.addParticipant` reçoit alors
- * `accountId` facultatif. Décisions : R-48 ; Q-2 (l'invité lit seulement) ; Q-14 (compte rendu entier, et décisions et
- * actions créées par la réunion) ; Q-7 (brouillon partagé) ; Q-15 (nom du projet) ; Q-1 (ni enregistrement ni
- * transcription) ; **Q-21 (b)** : compte rendu et brouillon remis **tels quels**, l'intitulé neutre ne remplace le titre
- * que dans la liste des points (`GuestAgendaPoint.title` d'un point repris d'un élément).
+ * Responsable pendant la mission 4 : chantier K (registre CH-49 ; réponse C-1, `REP-20261006-1400-K-R48.md`).
+ * Formes figées au lot L0, **branchées au lot L4** : `meetingsParams` ci-dessus comprend les schémas figés
+ * (`meetingsR48Params`, déclarés en tête de section Paramètres, et `addParticipantAccountSchema` fondu dans
+ * `meetings.addParticipant` ; `updateParticipant` reçoit `accountId` pour la liaison/déliaison). Les
+ * gestionnaires de `meetings.listInvited`/`meetings.getGuestCopy` rendent une réponse propre tant qu'aucune
+ * copie n'est remise ni tenue (livraison L4.4+, lecture des copies L4.8). Décisions : R-48 ; Q-2 (l'invité lit
+ * seulement) ; Q-14 (compte rendu entier, et décisions et actions créées par la réunion) ; Q-7 (brouillon
+ * partagé) ; Q-15 (nom du projet) ; Q-1 (ni enregistrement ni transcription) ; **Q-21 (b)** : compte rendu et
+ * brouillon remis **tels quels**, l'intitulé neutre ne remplace le titre que dans la liste des points
+ * (`GuestAgendaPoint.title` d'un point repris d'un élément).
  */
 
 const shortText = (max: number) => z.string().max(max);
@@ -450,18 +485,6 @@ export interface GuestMeetingSummary {
   minutesVersion: number | null;
   computedAt: Timestamp;
 }
-
-/**
- * Paramètres figés des méthodes R-48 (branchées en L4). `meetings.listInvited` : réunions où le compte courant est
- * invité, toutes copies de réunion de ce poste, filtrables par dates (pensée pour une liste entre projets,
- * `meetings.listAcross`, relecture MA48-13) ; `meetings.getGuestCopy` : copie de lecture d'une réunion.
- */
-export const meetingsR48Params = {
-  'meetings.listInvited': z.strictObject({ from: isoDate.optional(), to: isoDate.optional(), limit: z.number().int().min(1).max(500).optional() }),
-  'meetings.getGuestCopy': z.strictObject({ meetingId: idSchema }),
-} as const;
-/** Ajout de L4 aux paramètres de `meetings.addParticipant` : compte de l'équipe relié (invitation). */
-export const addParticipantAccountSchema = z.strictObject({ accountId: idSchema.optional() });
 
 export interface MeetingsR48Results {
   'meetings.listInvited': GuestMeetingSummary[];

@@ -94,4 +94,17 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0002_participant_account',
+    description: 'Réunions : participant relié à un compte de l’espace (invitation, R-48 lot L4)',
+    up(db) {
+      db.exec(`
+        -- Compte de l'équipe relié au participant (invitation R-48, Q-2) ; NULL : nom libre (Q-8).
+        -- Comptes tenus par le module access : pas de REFERENCES (ordre de remise non garanti — même
+        -- choix que recordings.0003_author_account) ; la liaison est contrôlée par le service.
+        ALTER TABLE meeting_participants ADD COLUMN account_id TEXT;
+        CREATE INDEX meeting_participants_account ON meeting_participants (account_id);
+      `);
+    },
+  },
 ];

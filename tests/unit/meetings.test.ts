@@ -1,6 +1,7 @@
 /** Logique pure du module Réunions : configuration, similarité, préparation, compte rendu. */
 import { describe, expect, it } from 'vitest';
 import type { AgendaPoint, Participant } from '../../src/core/contracts/api/meetings';
+import { guestMeetingDocumentSchema } from '../../src/core/contracts/api/meetings';
 import type { Item, Link, Proposal } from '../../src/core/contracts/entities';
 import {
   ALERT_LABELS,
@@ -9,15 +10,19 @@ import {
   changedSections,
   exampleMeetingsConfig,
   EMPTY_SECTION,
+  buildGuestDocument,
   buildMinutes,
   buildPreparation,
+  guestAgendaTitle,
   meetingTypeOf,
+  neutralAgendaTitle,
   previousMeeting,
   proposalAlerts,
   resolveMeetingsConfig,
   similarity,
   tokens,
   validateMeetingsConfig,
+  type GuestDocumentInput,
 } from '../../src/core/meetings';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
@@ -87,7 +92,7 @@ const point = (title: string, over: Partial<AgendaPoint> = {}): AgendaPoint => (
   updatedBy: '',
   ...over,
 });
-const person = (name: string, attendance: Participant['attendance']): Participant => ({ id: name, meetingId: 'm', name, role: null, attendance, position: 0 });
+const person = (name: string, attendance: Participant['attendance']): Participant => ({ id: name, meetingId: 'm', name, role: null, attendance, position: 0, member: false, accountId: null });
 
 describe('configuration des réunions (bloc modules.meetings)', () => {
   it('applique la configuration par défaut documentée en l’absence de bloc', () => {
@@ -329,5 +334,69 @@ describe('sections modifiées depuis la dernière version publiée', () => {
       { key: 'c', title: 'c', change: 'added' },
       { key: 'b', title: 'b', change: 'removed' },
     ]);
+  });
+});
+
+describe('document invité (R-48, lot L4.3)', () => {
+  it('intitulé neutre seulement pour un point repris d’un élément (Q-21 (b))', () => {
+    expect(neutralAgendaTitle(3)).toBe('Point 3 — élément du projet');
+    expect(guestAgendaTitle({ position: 2, title: 'A-4 — Titre interne', itemId: 'x' })).toBe('Point 2 — élément du projet');
+    expect(guestAgendaTitle({ position: 2, title: 'Questions diverses', itemId: null })).toBe('Questions diverses');
+  });
+
+  it('construit un document déterministe, complet, validé par le schéma et sans fuite', () => {
+    const meeting = item('reunion', 'Copil', { fields: { date_reunion: '2026-10-10' } });
+    const producedItem = item('action', 'Rédiger la note', { fields: { responsable: 'Alex', echeance: '2026-11-15' } });
+    const input: GuestDocumentInput = {
+      method: simpleMethod,
+      meeting,
+      projectName: 'Alpha',
+      meetingTypeLabel: 'Réunion',
+      category: 'todo',
+      date: '2026-10-10',
+      generalNotes: 'Séance cordiale.',
+      agenda: [point('A-1 — Recenser les besoins', { itemId: 'id-secret', position: 1 }), point('Questions diverses', { position: 2 })],
+      participants: [{ ...person('Ève', 'present'), member: true, accountId: 'acc-1', position: 1 }, { ...person('Libre', 'absent'), position: 2 }],
+      attachments: [
+        { id: '01990000-0000-7000-8000-00000000000a', meetingId: 'm', fileName: 's.txt', relativePath: 'files/meetings/m/x-s.txt', absolutePath: 'C:/x', size: 3, sha256: 'a'.repeat(64), addedAt: 't', addedBy: 'u' },
+      ],
+      produced: [producedItem],
+      minutesDraft: {
+        meetingId: 'm',
+        meetingType: 'generique',
+        sections: [{ key: 'faits', kind: 'facts', title: 'Faits', body: '« A-9 » cité tel quel' }],
+        generatedAt: 'g',
+        updatedAt: 'u',
+        updatedBy: 'Testeur',
+        rev: 2,
+      },
+      minutesVersions: [
+        { id: 'v1', meetingId: 'm', version: 1, meetingType: 'generique', sections: [{ key: 'f', kind: 'facts', title: 'F', body: '« D-3 » cité tel quel' }], publishedAt: 'p', publishedBy: 'T', reason: null, checksum: 'c' },
+      ],
+      computedAt: '2026-10-11T08:00:00.000Z',
+    };
+    const doc = buildGuestDocument(input);
+    // Déterministe à données et `computedAt` donnés ; produits triés par référence.
+    expect(doc).toEqual(buildGuestDocument(input));
+    expect(doc.computedAt).toBe('2026-10-11T08:00:00.000Z');
+    expect(doc.agenda[0]).toEqual({ position: 1, title: 'Point 1 — élément du projet', fromItem: true, notes: '', uncertain: false });
+    expect(doc.agenda[1]!.title).toBe('Questions diverses');
+    // Brouillon et versions remis tels quels : les références internes n'y sont pas neutralisées (Q-21 (b)).
+    expect(doc.minutesDraft!.sections[0]!.body).toBe('« A-9 » cité tel quel');
+    expect(doc.minutesVersions[0]!.sections[0]!.body).toBe('« D-3 » cité tel quel');
+    // Participants : `member` sans `accountId` ; pièces jointes : métadonnées seules.
+    expect(Object.keys(doc.participants[0]!).sort()).toEqual(['attendance', 'member', 'name', 'position', 'role']);
+    expect(doc.participants[0]).toMatchObject({ name: 'Ève', member: true });
+    expect(Object.keys(doc.attachments[0]!).sort()).toEqual(['fileName', 'id', 'sha256', 'size']);
+    expect(doc.produced[0]).toMatchObject({ id: producedItem.id, ref: producedItem.ref, typeLabel: 'Action', title: 'Rédiger la note', keyFacts: 'Responsable : Alex, Échéance : 15/11/2026' });
+    // Aucune fuite : identifiants hors objets produits, comptes, chemins, audio/transcription.
+    const json = JSON.stringify(doc);
+    for (const leak of ['itemId', 'accountId', 'relativePath', 'absolutePath', 'recordings', 'transcription', 'id-secret', 'acc-1', 'files/meetings']) {
+      expect(json, leak).not.toContain(leak);
+    }
+    // La forme figée est la garantie : champ interdit ou en trop → rejet.
+    expect(() => guestMeetingDocumentSchema.parse({ ...doc, recordings: [] })).toThrow();
+    expect(() => guestMeetingDocumentSchema.parse({ ...doc, agenda: [{ ...doc.agenda[0]!, itemId: 'x' }] })).toThrow();
+    expect(() => guestMeetingDocumentSchema.parse({ ...doc, attachments: [{ ...doc.attachments[0]!, path: 'x' }] })).toThrow();
   });
 });

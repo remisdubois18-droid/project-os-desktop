@@ -8,6 +8,7 @@ import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { resolveMeetingsAccessTarget } from './access';
+import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
 import { MeetingService } from './service';
 
@@ -39,6 +40,10 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
+    // R-48 (lot L4.1) : méthodes branchées ; les copies remises viendront en L4.4+ et leur lecture en L4.8 —
+    // jusqu'au lot L4.8 elles rendent une réponse propre (refus lisible), jamais une liste ni un document faux.
+    'meetings.listInvited': (p) => m().listInvited(p),
+    'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
   };
 }
 
@@ -53,7 +58,9 @@ export const meetingsModule: BackendModule = {
   resolveAccessTarget: resolveMeetingsAccessTarget,
   /**
    * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau). Déclarer une portée n'active pas
-   * la capture : le module ne déclare pas encore sa réplication (lot L4, avec la vérification du rejeu de ses écritures).
+   * la capture : le module ne déclare pas encore sa réplication (lot L4.4, avec la vérification du rejeu de ses
+   * écritures — la déclaration `managedFiles` de `meeting_attachments` viendra avec : colonnes `relative_path`,
+   * `sha256`, `size` déjà en place depuis `meetings.0001`, aucune colonne nouvelle n'était nécessaire en L4.1).
    */
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },
@@ -64,4 +71,6 @@ export const meetingsModule: BackendModule = {
     meeting_minutes_drafts: { kind: 'project', project: viaMeeting('meeting_id') },
     meeting_minutes: { kind: 'project', project: viaMeeting('meeting_id') },
   },
+  /** Port des invités (R-48, lot L4.3) : lu par le contrôle d'accès (`projectReach` « invité », permission dérivée). */
+  meetingGuests: meetingGuestPorts,
 };
