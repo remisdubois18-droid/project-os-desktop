@@ -33,7 +33,11 @@ const indent = (text: string) =>
     .map((l) => `   ${l}`)
     .join('\n');
 
-function keyFacts(method: MethodDefinition, typeKey: string, fields: Item['fields']): string {
+/**
+ * Faits clés d'un objet selon la méthode (responsable, échéance, date), en texte — partagé par le compte rendu
+ * et par le document remis à un invité (R-48, lot L4 : `guestProducedItemSchema.keyFacts`).
+ */
+export function keyFactsParts(method: MethodDefinition, typeKey: string, fields: Item['fields']): string[] {
   const type = findType(method, typeKey);
   const parts: string[] = [];
   for (const role of ['assignee', 'due', 'date'] as const) {
@@ -42,6 +46,11 @@ function keyFacts(method: MethodDefinition, typeKey: string, fields: Item['field
     if (!f || v === undefined || v === null || v === '') continue;
     parts.push(`${f.label} : ${f.type === 'date' && isIsoDate(v) ? formatDateFr(v) : displayValue(f, v as string)}`);
   }
+  return parts;
+}
+
+function keyFacts(method: MethodDefinition, typeKey: string, fields: Item['fields']): string {
+  const parts = keyFactsParts(method, typeKey, fields);
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
