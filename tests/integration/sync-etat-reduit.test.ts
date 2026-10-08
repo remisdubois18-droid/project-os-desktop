@@ -20,6 +20,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { linkEndCharge } from '../../src/backend/modules/sync/link-ends';
 import { reduceToScope } from '../../src/backend/modules/sync/reduced';
 import { retiredStationEventRanges } from '../../src/backend/modules/sync/station';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -104,8 +105,16 @@ describe('R-48 lot L1 : état initial réduit à la portée du compte', () => {
     try {
       expect(reduced.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id)).toEqual([s.alpha]);
       expect(reduced.all<{ id: string }>('SELECT id FROM items ORDER BY id').map((r) => r.id)).toEqual([s.itemA]);
-      // Lien `depends_on` Alpha → Beta : retiré (T1), ce qui garde la cohérence des clés étrangères.
-      expect(reduced.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+      // Lien `depends_on` Alpha → Beta : remis **avec** son extrémité de remplacement (lot L5-2, « remis avec
+      // extrémité » — T1 dépassé pour ce cas) ; la charge D8 désigne l'objet réel, jamais le projet.
+      const link = reduced.get<{ id: string; project_id: string; to_id: string }>('SELECT id, project_id, to_id FROM links')!;
+      expect(link).toMatchObject({ project_id: s.alpha, to_id: s.itemB });
+      const ends = reduced.all<{ link_id: string; item_id: string; project_id: string; title: string | null; category: string | null; deleted: number | null; computed_at: string | null }>(
+        'SELECT link_id, item_id, project_id, title, category, deleted, computed_at FROM link_ends',
+      );
+      expect(ends).toHaveLength(1);
+      expect(ends[0]).toMatchObject({ link_id: link.id, item_id: s.itemB, project_id: s.beta, title: 'Objet Beta', deleted: 0 });
+      expect(ends[0]!.computed_at).toBeTruthy();
       expect(reduced.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.beta)!.n).toBe(0);
       expect(reduced.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.alpha)!.n).toBeGreaterThan(0);
       // Plages de numéros retirés, contexte `scope`, projet Beta (sans contenu) — lues par le contrôle d'intégrité.
@@ -201,7 +210,9 @@ describe('R-48 lot L1 : état initial réduit à la portée du compte', () => {
     const copy = join(root, 'espaces', 'copie');
     await a.call('backup.restore', { path: archive, directory: copy });
 
-    const removal = reduceToScope(copy, modules, { accountId: lou.id, readableProjects: new Set([alpha]) });
+    // Fournisseur d'extrémité du point : la session de l'espace complet (aucun lien dans cet espace — jamais
+    // sollicité ici ; couvert par link-ends-remise.test.ts).
+    const removal = reduceToScope(copy, modules, { accountId: lou.id, readableProjects: new Set([alpha]) }, (itemId) => linkEndCharge(a.requireSession(), itemId));
 
     const out = new SqliteDb(join(copy, 'workspace.sqlite'));
     try {

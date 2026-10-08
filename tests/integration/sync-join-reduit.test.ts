@@ -181,10 +181,14 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
     expect(joined.node).not.toBe('');
     expect(joined.seq).toBe(0);
     const db = b.requireSession().db;
-    // Copie appliquée réduite à Alpha : lignes projet, objet, événements et lien hors portée absents.
+    // Copie appliquée réduite à Alpha : lignes projet, objet et événements hors portée absents ; le lien vers Beta
+    // est remis **avec** son extrémité de remplacement (lot L5-2, « remis avec extrémité » — T1 dépassé).
     expect(db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id)).toEqual([s.alpha]);
     expect(db.all<{ id: string }>('SELECT id FROM items ORDER BY id').map((r) => r.id)).toEqual([s.itemA]);
-    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(1);
+    const end = db.get<{ link_id: string; item_id: string; project_id: string; title: string | null }>(`SELECT link_id, item_id, project_id, title FROM link_ends`)!;
+    expect(end).toMatchObject({ item_id: s.itemB, project_id: s.beta, title: 'Objet Beta' });
+    expect(db.get<{ id: string }>('SELECT id FROM links WHERE id = ?', end.link_id)).toBeTruthy();
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.beta)!.n).toBe(0);
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.alpha)!.n).toBeGreaterThan(0);
     // Portées `account` et jonction (`via`) du module témoin ; « origine seule » non remise.

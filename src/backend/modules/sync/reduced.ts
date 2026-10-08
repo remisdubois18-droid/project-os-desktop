@@ -13,15 +13,22 @@
  *   poste) : une incohérence refuse l'état plutôt que de le servir rompu (T1 seul couvre aujourd'hui le seul lien
  *   inter-projets réel, `links` ; une référence croisée non prévue est une anomalie, pas un résidu silencieux) ;
  * - le magasin des contenus de la copie est repruné : les lignes `managedFiles` retirées laissent leurs contenus non
- *   désignés (K14L-13) ; les fichiers désignés par `pathColumn` des lignes retirées sont retirés de `files/`.
+ *   désignés (K14L-13) ; les fichiers désignés par `pathColumn` des lignes retirées sont retirés de `files/` ;
+ * - lot L5-2 (gel L5-0 §D1/D2) : un lien `links` dont la cible vit dans un projet hors de la vue est gardé **avec**
+ *   son extrémité de remplacement — ligne `link_ends` posée ici par écriture directe, charge D8 calculée par le
+ *   fournisseur `linkEnd` (le point) ; un lien gardé dont la cible est absente d'`items` **sans** cette ligne
+ *   refuse l'état (complétude D1, « jamais servi sans extrémité ») — `rowVerdict` reste inchangé : le « remis avec
+ *   extrémité » est un post-traitement borné à `links`, avant le contrôle des clés étrangères.
  */
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
+import type { LinkEnd } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
-import { checkTableScopes, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
 import { designatedContents, pruneUndesignatedContents, rmWithRetry } from './station';
+import { linkEndFingerprint } from './link-ends';
 import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -43,6 +50,13 @@ export interface ScopeRemoval {
   contents: number;
   /** Fichiers gérés (`pathColumn` des lignes retirées) retirés de `files/` dans la copie. */
   files: number;
+  /**
+   * Liens gardés **avec** extrémité de remplacement posée (lot L5-2) : `link_id` → empreinte du document
+   * `link-end` tel que servi (hors `computedAt`) — semence de la mémoire de remise du point
+   * (`link_ends_served:<nœud>`), pour qu'un état réduit ne re-serve pas ces documents au premier tirage et qu'un
+   * retrait ultérieur soit connu.
+   */
+  linkEnds: { linkId: string; fingerprint: string }[];
 }
 
 /** Déclarations `managedFiles` des modules, par table (C5 ; `pathColumn` lue pour le retrait des fichiers). */
@@ -58,11 +72,15 @@ function managedFilesByTable(modules: readonly BackendModule[]): Map<string, Man
  * d'une ligne se juge sur les données du point, pas sur la copie en cours de retrait (une jonction vers une ligne
  * hors portée donne le projet de la cible, pas « origine seule »). Tout est retiré dans une seule transaction, clés
  * étrangères contrôlées ; un échec laisse la copie inchangée.
+ *
+ * `linkEnd` (lot L5-2) : fournisseur de la charge D8 d'un objet cible **au point** (session de l'espace complet,
+ * `link_ends` vide) — appelé seulement pour les liens gardés sans leur cible ; `null` : charge impossible
+ * (anomalie) — le lien reste gardé, la complétude D1 refuse alors l'état plutôt que de le servir sans extrémité.
  */
-export function reduceToScope(directory: string, modules: readonly BackendModule[], view: ScopeView): ScopeRemoval {
+export function reduceToScope(directory: string, modules: readonly BackendModule[], view: ScopeView, linkEnd: (itemId: string) => LinkEnd | null): ScopeRemoval {
   const scoped = scopedTables(modules);
   const managed = managedFilesByTable(modules);
-  const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0 };
+  const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0, linkEnds: [] };
   const paths = workspacePaths(directory);
   const db = new SqliteDb(paths.db);
   let designated = new Set<string>();
@@ -81,6 +99,9 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
     // Passe 1 : verdicts sur les données intactes de la copie (jonctions vues avant tout retrait).
     const cache: ViaCache = new Map();
     const drops = new Map<string, { rids: number[]; eventSeqs: { seq: number; projectId: string }[] }>();
+    // Liens gardés « avec extrémité » (lot L5-2) : `rowVerdict` les refuse (cible hors vue) mais leur première
+    // extrémité est en vue et la seconde désigne un objet calculable — l'extrémité est posée à la passe 2.
+    const pendingEnds: { linkId: string; itemId: string; row: Record<string, unknown> }[] = [];
     for (const [table, { scope }] of scoped) {
       if (!present.has(table)) continue;
       const rows = db.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${table}`);
@@ -88,6 +109,10 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
       for (const row of rows) {
         const v = rowVerdict(db, scope, row, view, cache);
         if (v === 'delivered') continue;
+        if (v === 'out-of-scope' && table === 'links' && linkServedWithEnd(db, scope, row, view, cache)) {
+          pendingEnds.push({ linkId: String(row.id), itemId: String(row.to_id), row });
+          continue;
+        }
         drop.rids.push(row.__rid as number);
         if (v === 'origin-only') out.originOnly.push({ table, rowId: row.id ?? row.__rid });
         if (v === 'no-account') out.noAccount += 1;
@@ -138,6 +163,68 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
         for (const r of scopeRanges(removedSeqs)) {
           db.run(`INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, project_id, removed_at) VALUES (?, ?, ?, 'scope', ?, ?)`, r.first, r.last, r.count, r.projectId, at);
           out.eventRanges.push(r);
+        }
+      }
+      // Extrémités de remplacement (lot L5-2, gel §D1) : les clés suspendues n'ayant pas fait jouer la CASCADE,
+      // toute ligne `link_ends` dont le lien a été retiré (ou absent) est d'abord enlevée ; puis les extrémités
+      // des liens gardés « avec extrémité » sont posées par écriture directe — charge D8 du fournisseur `linkEnd`
+      // — et la complétude est contrôlée : aucun lien gardé sans sa cible ni son extrémité.
+      if (present.has('link_ends')) db.run('DELETE FROM link_ends WHERE link_id NOT IN (SELECT id FROM links)');
+      if (pendingEnds.length) {
+        if (!present.has('link_ends')) {
+          throw new PosError('INTERNAL', 'Liens gardés avec extrémité de remplacement sans table « link_ends » dans la copie (espace non migré, core.0010) : état réduit non servi.');
+        }
+        for (const end of pendingEnds) {
+          const charge = linkEnd(end.itemId);
+          // Charge incalculable (anomalie du point) : la ligne n'est pas posée et la complétude refuse l'état.
+          if (!charge) continue;
+          db.run(
+            `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (link_id) DO UPDATE SET item_id = excluded.item_id, project_id = excluded.project_id, ref = excluded.ref,
+               title = excluded.title, state_label = excluded.state_label, category = excluded.category, deleted = excluded.deleted,
+               computed_at = excluded.computed_at`,
+            end.linkId,
+            charge.itemId,
+            charge.projectId,
+            charge.ref,
+            charge.title,
+            charge.stateLabel,
+            charge.category,
+            charge.deleted ? 1 : 0,
+            charge.computedAt,
+          );
+          out.linkEnds.push({
+            linkId: end.linkId,
+            fingerprint: linkEndFingerprint({
+              link: {
+                id: end.linkId,
+                projectId: String(end.row.project_id),
+                fromId: String(end.row.from_id),
+                toId: String(end.row.to_id),
+                kind: String(end.row.kind),
+                createdAt: String(end.row.created_at),
+                createdBy: String(end.row.created_by),
+              },
+              end: charge,
+            }),
+          });
+        }
+      }
+      {
+        const incomplete = present.has('link_ends')
+          ? db.all<{ id: string }>(
+              `SELECT l.id FROM links l WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.id = l.to_id)
+               AND NOT EXISTS (SELECT 1 FROM link_ends e WHERE e.link_id = l.id) LIMIT 5`,
+            )
+          : db.all<{ id: string }>(`SELECT l.id FROM links l WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.id = l.to_id) LIMIT 5`);
+        if (incomplete.length) {
+          throw new PosError(
+            'VALIDATION',
+            `État réduit incohérent : lien(s) gardé(s) dont la cible est absente sans extrémité de remplacement (${incomplete
+              .map((r) => r.id)
+              .join(', ')}) : état non servi (complétude D1).`,
+          );
         }
       }
       designated = designatedContents(db, modules, present);
