@@ -223,6 +223,16 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - `verify` complet relance sur l'assemblage (couvre MC98+correctifs+MC99+MC100 ; journal `$env:TEMP\verify-mc100.log`).
 - En cours : `c66760a1` (L2-c), `d37c46f8` (L5-1), `bd2bafff` (L4.1-4.3).
 
+### MC101 — L5-1 : persistance `link_ends` integree (`da70ce00`)
+
+- Livraison `517c23e2` (agent `d37c46f8`, branche `devin/coord-l5-1`, base `9b9bd803`) : 9 fichiers, +354/-24, perimetre respecte (pas de `types.ts` ni `portfolio.ts`, reserves a K/L5-4).
+- Revue orchestrateur : levee — reconstruction `links_v2` style `sync.0011` (`to_id` sans FK, `UNIQUE`/index conserves), `link_ends` portee projet via le lien (D1), `toEnd` servi seulement si `items` ne detient pas la cible (D4 : vrai objet prime), `delete` repli `link_ends` pour `toProjectId` (D7), charge D8 sans nom/statut de projet ni type ni dates.
+- Choix consigne par l'agent et adopte : `link_ends` **hors** `replicatedTables` — la concordance d'empreintes la comparerait entre postes detenant des extrémités differentes (fausses divergences) ; elle voyage dans l'archive et est reduite par sa portee declaree.
+- Fusion : conflit trivial d'empreintes `INTEGRATED` (`hosting.0002` + `core.0010_link_ends`) resolu en gardant les deux.
+- Verifications sur l'assemblage : link-ends + migrations-frozen + capture-declarations + sync-portees-coordination **76 reussis / 1 ignore** (dump d'empreintes conditionnel, normal) ; typecheck et lint:boundaries exit 0.
+- Reserves reportees a L5-2 (K) : le verdict « remis avec extremite » doit livrer lien et `link_ends` ensemble (sinon `foreign_key_check` refuserait l'etat reduit) ; `DependencyEnd.nature?: 'replacement'` (D8 contrat) attend L5-4 (fichiers COORD/K).
+- En cours : `c66760a1` (L2-c), `bd2bafff` (L4.1-4.3).
+
 ### Controle des chevauchements : invocation locale corrigee
 
 - Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
