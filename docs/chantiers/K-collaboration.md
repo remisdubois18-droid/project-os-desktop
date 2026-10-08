@@ -11339,3 +11339,60 @@ répliquées **sans portée déclarée** (modules hors access/sync/meetings, com
 réalignement réduit et relevé `'scope'` lu par le contrôle d'intégrité (libellé « lignes propres au poste » à
 préciser côté coordination pour le nouveau contexte) : suites de L1 ; L2–L7 inchangés. Reprise : cette branche,
 rapport `.git/devin-parallel/k-afef7f9ea98c/rapport-l1.txt` § état.
+
+### 2026-10-08T09:05Z - K-L1c (reprise locale Devin) : jonction réduite — `sync.join` demande l'état réduit et enregistre la portée servie
+
+Suite du lot L1 de la mission 4 (R-48, ADR-K11 §B.1), bloc « jonction réduite » : `sync.join` demande désormais
+l'état initial **réduit** au point (`GET /v1/snapshot?reduced=1`), distingue un état réduit d'un état complet par
+l'en-tête `x-pos-reduced` (jamais un corps strict — leçon MC36-KS-1 ; le corps est de toute façon l'archive
+binaire) et enregistre la portée servie dans `sync_state`. Le bloc « état réduit servi » du lot précédent
+(`reduceToScope`, `?reduced=1` côté point) n'est pas repris. Ce n'est ni un cas d'usage complet ni la fin de L1 :
+tirage par compte (`pull` filtré), portée par opération et réalignement réduit restent à faire.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/core/sync/protocol.ts` : `POS_REDUCED_HEADER` (`'x-pos-reduced'`) — en-tête de la réponse de
+  `GET /v1/snapshot` demandée avec `?reduced=1` ; absent chez un point ancien (il ignore le paramètre et sert
+  l'état complet), ce qu'un poste nouveau lit « état complet ». La portée servie n'est pas transportée : elle se
+  déduit de la copie reçue (la table `projects` d'une copie réduite contient exactement les projets lus par le
+  compte) ; le compte est celui confirmé par l'inscription.
+- `src/backend/sync-server/authority.ts` : `snapshot` rend `reduced: true` quand l'état a effectivement été réduit
+  (signature : `{ bytes, seq, reduced? }`) — posé en en-tête par le serveur, jamais dans le corps.
+- `src/backend/sync-server/server.ts` : `x-pos-reduced: '1'` sur la réponse réduite seulement (inchangé sinon).
+- `src/backend/modules/sync/index.ts` (`sync.join`) : demande `?reduced=1` ; **reprise sans le paramètre** quand
+  l'état réduit n'est pas servi (réponse non 200 hors 401/403 — réduction refusée par le point, paramètre en
+  échec ; « un échec ne sert rien (le demandeur peut reprendre l'état complet) », `PointAuthority.snapshot`) ;
+  `x-pos-reduced` lu sur la réponse servie ; `s.noteServedScope(reduced)` après l'inscription confirmée.
+- `src/backend/modules/sync/service.ts` : `noteServedScope(reduced)` écrit `sync_state.served_scope` =
+  `{ accountId, projects, reduced }` (compte du jeton confirmé, projets gardés dans la copie reçue, vrai/faux) ;
+  `served_scope` effacée partout où `token_account` l'est (rejonction d'une copie inscrite, désinscription
+  `forget`). `sync_state` est la table clé-valeur propre au poste : **aucune migration** (empreintes figées
+  inchangées, vérifié par `migrations-frozen`).
+
+**Essai** — `tests/integration/sync-join-reduit.test.ts` (nouveau, 4 essais) : `?reduced=1` vérifié sur la requête
+réelle et l'en-tête sur les réponses directes ; jonction de Lou (lectrice d'Alpha) : copie réduite à Alpha (objets,
+événements, lien, lignes témoins à toutes les portées, fichier géré et contenu du magasin absents ; plages `scope`
+reçues ; clés étrangères cohérentes), inscrite sous le compte du jeton, `served_scope = {Lou, [Alpha], true}` ;
+administratrice : rien retiré, portée complète enregistrée ; point « ancien » (relais qui retire le paramètre) :
+état complet, jonction réussie, `reduced` faux ; point qui refuse la réduction (500 sur `?reduced=1`) : reprise
+sans le paramètre, jonction réussie, `reduced` faux. Dérive connue dite : `pull` non filtré — une opération reçue
+sur un projet hors portée échoue au rejeu (`receivedFailed`) sans bloquer celles de la portée.
+`tests/integration/sync-historique-poste.test.ts` : la jonction de l'essai passe par le relais « point ancien » —
+l'état complet est servi et le retrait propre au poste reste fait à la jonction (contexte `join` couvert ; un état
+réduit le fait au point, contexte `initial-state` déjà relevé). `sync-etat-reduit.test.ts` : commentaire d'en-tête
+mis à jour (`sync.join` demande désormais l'état réduit).
+
+**Vérifié** (worktree, Node du projet) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` exit 0 ;
+`npm.cmd run lint:overlaps` (« aucun chevauchement trouvé », rappels registre préexistants) ; essais ciblés :
+`sync-join-reduit` (4), `sync-etat-reduit` (2), `sync-historique-poste` (8), `sync-station-verrou` (8) — **22/22** ;
+surface sync élargie : 18 fichiers d'intégration `sync*` + 8 fichiers unitaires (`sync*`, `controle-*`) —
+**309 réussis, 24 ignorés** (skips préexistants, dont `sync-epinglage` : OpenSSL requis), 1 échec **flaky**
+(`sync-relance-lk3` L20, dépassement 60 s sous charge parallèle : **34/34 au relancement isolé**) ;
+`migrations-frozen` : 63/63 (pas de migration ajoutée). `npm run verify` complet non exécuté (réservé à
+l'assemblage).
+
+**Limites et reste de L1** — `pull` non filtré par compte (opérations hors portée reçues et refusées au rejeu,
+couvert par l'essai) ; portée par opération non relevée/remise au point ; réalignement réduit (L2) non commencé ;
+un `pull` post-jonction peut recevoir des opérations hors de la portée servie tant que le tirage par compte n'est
+pas fait. `served_scope` n'est pas encore lu par la synchronisation : il sert de base au tirage filtré et au
+réalignement réduit (suites de L1 et L2).

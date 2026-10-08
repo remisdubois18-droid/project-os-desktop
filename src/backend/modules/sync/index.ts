@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
-import { sameValue, type FieldChange } from '../../../core/sync';
+import { POS_REDUCED_HEADER, sameValue, type FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -318,12 +318,20 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       }
       const pin = p.certificateSha256 === undefined ? null : pinOf(p.certificateSha256);
       if (pin && !check.url.startsWith('https:')) throw new PosError('VALIDATION', 'Empreinte de certificat pour une adresse sans HTTPS : l’épinglage ne vaut que pour une adresse https.');
+      // État initial réduit à la portée du compte du jeton (R-48, lot L1 ; ADR-K11 §B.1) : demandé à la jonction.
+      // Un point ancien ignore le paramètre et sert l'état complet ; l'en-tête `x-pos-reduced` distingue les deux.
       const url = `${check.url}/v1/snapshot`;
       let res: Awaited<ReturnType<typeof boundedFetch>>;
       try {
         // Épinglage (O-3) : le jeton n'est envoyé qu'après la vérification de l'empreinte du certificat.
         const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);
-        res = await boundedFetch(via, { method: 'GET', url, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+        const ask = (query: string) => boundedFetch(via, { method: 'GET', url: `${url}${query}`, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+        res = await ask('?reduced=1');
+        // L'état réduit n'est pas servi (réduction refusée par le point — état incohérent ou paramètre qui échoue) :
+        // « un échec ne sert rien (le demandeur peut reprendre l'état complet) » (`PointAuthority.snapshot`) — une
+        // reprise sans le paramètre rend le comportement d'avant L1 ; la portée enregistrée est alors non réduite.
+        // Une réponse d'authentification n'est pas reprise : elle serait identique sans le paramètre.
+        if (res.status !== 200 && res.status !== 401 && res.status !== 403) res = await ask('');
       } catch (e) {
         if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_JOIN_MESSAGE);
         throw new PosError('UNSUPPORTED', transportMessage(e, [p.token]));
@@ -331,6 +339,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
       const seq = Number(res.headers.get('x-pos-sync-seq'));
       if (!Number.isInteger(seq) || seq < 0) throw new PosError('VALIDATION', 'Réponse du point illisible : numéro d’ordre absent.');
+      // `x-pos-reduced` : l'état servi a été réduit à la portée du compte du jeton ; absent chez un point ancien.
+      const reduced = res.headers.get(POS_REDUCED_HEADER) === '1';
       // Revue M3-K-9 : le dossier cible est vérifié avant de fermer l'espace ouvert (une restauration impossible ne
       // laisse pas la personne sans espace).
       if (existsSync(p.directory) && readdirSync(p.directory).length > 0) {
@@ -382,6 +392,9 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne inattendue.');
         throw new PosError(err.code, `${err.message} L’espace rejoint a été créé et ouvert (${p.directory}) mais ce poste n’est pas inscrit : inscrivez-le depuis « Point de synchronisation ».`, err.details);
       }
+      // Portée servie au compte inscrit (R-48, lot L1) : compte du jeton et projets de la copie reçue, gardés pour le
+      // tirage filtré et le réalignement réduit (suites de L1 et L2).
+      s.noteServedScope(reduced);
       return { directory: p.directory, workspaceId: info.id, seq, node: s.node().node ?? '' };
     },
   };
