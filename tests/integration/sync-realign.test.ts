@@ -32,7 +32,7 @@ import { formatHlc, initialHlc, POS_REDUCED_HEADER } from '../../src/core/sync';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { differingTables, replicatedFingerprints, replicatedFingerprintsInScope } from '../../src/backend/modules/sync/concordance';
-import { REALIGN_PREPARED_KEY } from '../../src/backend/modules/sync/realign';
+import { REALIGN_PREPARED_KEY, recoverRealignResidues } from '../../src/backend/modules/sync/realign';
 import { retiredStationEventRanges } from '../../src/backend/modules/sync/station';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -339,6 +339,38 @@ describe('R-48 lot L2-c : réalignement de la copie sur la portée du compte', (
     // d'autres comptes attendent leur propre poste) ; la copie réalignée synchronise sans nouveau réalignement.
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0 });
     expect(stateOf(b, 'needs_realign')).toBeNull();
+  });
+
+  it('files d’état vécues non reportées : `pending_link_ends` et `realign_prepared` exclus du report (CTRL nº8)', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-files', s.noorToken);
+    // Deux clés vécues par l'ancienne copie : file d'extrémités en attente (document bien formé dont l'objet
+    // source est absent — non posable, donc encore en file au moment de l'échange) et marque de promotion
+    // résiduelle. Reportées : la première recréerait un lien retiré au point ; la seconde ferait passer une
+    // préparation incomplète pour complète.
+    b.requireSession().db.run(
+      `INSERT INTO sync_state (key, value) VALUES ('pending_link_ends', ?), (?, '7')`,
+      JSON.stringify([
+        {
+          kind: 'link-end',
+          id: 'lien-perime',
+          document: {
+            link: { id: 'lien-perime', projectId: s.alpha, fromId: 'objet-absent', toId: 'cible-absente', kind: 'dependency' },
+            end: { linkId: 'lien-perime', toId: 'cible-absente' },
+          },
+        },
+      ]),
+      REALIGN_PREPARED_KEY,
+    );
+    // Perte de Beta pour Noor au point ; le poste réaligne.
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const res = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean };
+    expect(res.realigned).toBe(true);
+    // L'état servi fait foi pour les extrémités ; aucune des deux files n'a traversé l'échange.
+    expect(stateOf(b, 'pending_link_ends')).toBeNull();
+    expect(stateOf(b, REALIGN_PREPARED_KEY)).toBeNull();
+    expect(b.requireSession().db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id)).toEqual([s.alpha]);
   });
 
   it('gain de projet : la copie réalignée reçoit les lignes du projet nouvellement lisible', async () => {
@@ -760,6 +792,31 @@ describe('R-48 lot L2-g : interruption, reprise, idempotence, concordance borné
     const op = b2.requireSession().db.get<{ state: string; reason: string | null }>(`SELECT state, reason FROM sync_ops WHERE id = 'op-reprise'`);
     expect(op).toEqual({ state: 'pending', reason: 'at-return' });
     expect(b2.requireSession().db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
+  });
+
+  it('reprise : renommage de la copie complète bloqué — marque gardée, copie jamais retirée, promotion reprise', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-rep4', s.noorToken);
+    const { dir, prep } = dirNeighbors('B-rep4');
+    await b.call('workspace.close');
+    // Copie préparée complète (marque posée) ; espace disparu entre le report et l'échange.
+    cpSync(dir, prep, { recursive: true });
+    // Base de la copie encore ouverte : le renommage du dossier est refusé sous Windows (handle ouvert dans
+    // l'arbre). La copie complète garde sa marque et n'est jamais retirée comme « préparation incomplète »
+    // (CTRL nº8, MC106-1 — la marque était consommée avant le renommage).
+    const pdb = new SqliteDb(join(prep, 'workspace.sqlite'));
+    pdb.run(`INSERT INTO sync_state (key, value) VALUES (?, '7')`, REALIGN_PREPARED_KEY);
+    rmSync(dir, { recursive: true });
+    expect(() => recoverRealignResidues(dir)).toThrow();
+    expect(existsSync(prep)).toBe(true);
+    expect(pdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY)?.value).toBe('7');
+    // Verrou levé : la reprise suivante promeut la copie et consomme la marque dans la copie promue.
+    pdb.close();
+    expect(recoverRealignResidues(dir)).toBe('restored');
+    expect(existsSync(prep)).toBe(false);
+    const promoted = new SqliteDb(join(dir, 'workspace.sqlite'));
+    expect(promoted.get(`SELECT 1 AS x FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY)).toBeUndefined();
+    promoted.close();
   });
 
   it('le point avance pendant l’échange : last_seq := n ne masque pas le signal ni les opérations suivantes', async () => {

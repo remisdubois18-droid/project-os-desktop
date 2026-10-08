@@ -254,10 +254,13 @@ describe('réception « invité » par le vrai port (L3 débloqué par L4.3)', (
     expect(view.reach).toEqual([{ projectId: null, projectName: '(projet non visible)', reach: 'guest' }]);
     expect(view.consequences.join(' ')).toMatch(/en invité/);
 
-    // Lecture dérivée (portée « objet », lecture seule) : la réunion, l'objet produit, le fichier joint.
+    // Lecture dérivée (portée « objet », lecture seule, liste positive CTRL nº8) : l'objet réunion et l'objet
+    // produit ; jamais les lectures internes `meetings.*` — rendu plus large que la surface invité (identifiants
+    // de comptes, titres d'objets liés, chemins absolus, dossier de préparation du projet).
     await app.call('access.selectAccount', { accountId: eve.id });
     expect((await app.call('items.get', { id: meetingId })).id).toBe(meetingId);
-    expect((await app.call('meetings.get', { meetingId })).meeting.id).toBe(meetingId);
+    await rejects(app.call('meetings.get', { meetingId }), 'FORBIDDEN');
+    await rejects(app.call('meetings.preparation', { meetingId }), 'FORBIDDEN');
     expect((await app.call('items.get', { id: item.id })).id).toBe(item.id);
     // Fichier joint : accordé (le chemin nomme la réunion) — le gestionnaire sans bureau refuse ensuite proprement.
     await rejects(app.call('shell.openPath', { path: att.absolutePath }), 'UNSUPPORTED');

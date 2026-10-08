@@ -94,21 +94,49 @@ export function projectReach(input: ProjectReachInput): ProjectReach {
 }
 
 /**
+ * Lectures qu'un invité peut recevoir par permission dérivée (liste positive, CTRL nº8, MC103-1) : seules les
+ * méthodes rendant **l'objet lui-même** — l'objet `items` (la réunion, l'objet qu'elle a produit), ses
+ * transitions et son historique, le document quand la production ou la pièce jointe en est un, le fichier de
+ * l'espace. Les lectures `meetings.*` internes en sont exclues : `meetings.get` joint les identifiants de
+ * comptes des participants, les `itemId` et titres réels des objets liés, l'`absolutePath` des pièces jointes ;
+ * `meetings.preparation` rend le dossier de préparation de tout le projet ; `meetings.checkProposal` rend les
+ * titres d'objets voisins — au-delà de la surface arbitrée (« la réunion elle-même », REP-20261004-2330 §17),
+ * qui est pour l'invité la copie reçue (`meetings.listInvited`/`meetings.getGuestCopy`, capacités `always`).
+ * Une variante masquée de `meetings.get` est un travail ultérieur possible.
+ */
+export const GUEST_READ_METHODS: ReadonlySet<string> = new Set([
+  'items.get',
+  'items.availableTransitions',
+  'history.list',
+  'documents.get',
+  'documents.pathToOpen',
+  'documents.exportPdf',
+  'documents.previewPdf',
+  'documents.previewFile',
+  'documents.divergences',
+  'shell.openPath',
+]);
+
+/**
  * Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : une capacité de
- * **lecture** dont la cible est un objet dont le compte est invité (réunion, objet qu'elle a produit, pièce jointe)
- * est accordée — portée « objet », lecture seule, sans rôle ni attribution enregistrés. La décision est celle du
- * port des réunions (lot L4) ; `access` ne lit jamais les tables `meeting_*`.
+ * **lecture** de la liste `GUEST_READ_METHODS` dont la cible est un objet dont le compte est invité (réunion,
+ * objet qu'elle a produit, pièce jointe) est accordée — portée « objet », lecture seule, sans rôle ni
+ * attribution enregistrés. La décision est celle du port des réunions (lot L4) ; `access` ne lit jamais les
+ * tables `meeting_*`.
  *
- * Jamais accordée : compte absent ou désactivé ; capacité d'écriture ou d'administration ; appel dont la cible n'est
- * pas un objet (projet, espace — un invité ne lit jamais le projet) ; objet dont le compte n'est pas invité.
+ * Jamais accordée : compte absent ou désactivé ; capacité d'écriture ou d'administration ; méthode hors liste ;
+ * appel dont la cible n'est pas un objet (projet, espace — un invité ne lit jamais le projet) ; objet dont le
+ * compte n'est pas invité.
  */
 export function guestReadGranted(input: {
   account: { id: string; active: boolean } | null;
+  method: string;
   rule: CapabilityRule;
   target: CallTarget;
   guestsOf: (objectId: string) => readonly string[];
 }): boolean {
-  const { account, rule, target, guestsOf } = input;
+  const { account, method, rule, target, guestsOf } = input;
   if (!account || !account.active || rule.nature !== 'read' || !target.objectId) return false;
+  if (!GUEST_READ_METHODS.has(method)) return false;
   return guestsOf(target.objectId).includes(account.id);
 }
