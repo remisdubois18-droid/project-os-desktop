@@ -254,6 +254,17 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Controle sur l'assemblage : meetings-guests + meetings + access-reach + migrations-frozen **99/100** (1 ignore : dump d'empreintes) ; typecheck + lint:boundaries exit 0. Agent : 125 cibles + 2957 unit/integration + 92 unit-web verts.
 - Reste : L4.4 (replication/capture + remise des copies — **desormais debloque** par L2-c et le port `guestsOf`), L4.5 (tables de copies + libelles coordination), L4.8 (lecture des copies) ; libelles d'historique « copie recue/retiree » = coordination (arbitrage 7).
 
+### Revue CTRL n7 (`rapport-revue-7.txt`) : MC101 CONFORME, MC102 CONFORME AVEC RESERVE — correctifs `d5aa2f13`
+
+- Quatre ecarts bornes trouves sur le realignement, aucune perte silencieuse demontree sur les chemins testes :
+  - **D1 (moyenne)** : pas de serialisation `syncNow`/realignement (chemins fixes, `workspace.open` ferme tout autre espace) — fail-closed mais integrite par l'ordre interne seul → **integre a l'arbitrage L2-g** (`REP-20261008-1930-K-L2g.md`, point 1 : garde en memoire, refus propre d'un second cycle).
+  - **D2** : `JSON.parse(r.params)` non protege dans `reapplyAfterRealign` + echec global absorbe en zeros → des `pending` non marquees seraient sautees au retour (perte silencieuse possible). **Corrige** : try/catch par operation (parse + rejeu), marque `at-return` par echec, et a l'echec global toutes les `pending` restantes sont marquees `at-return` dans la copie echangee.
+  - **D3** : `stationFileOwner` LIKE sans `ESCAPE` + `LIMIT 1` sans ordre → mauvaise attribution possible. **Corrige** : nom echappe (`%`/`_`/`\`), `ESCAPE '\\'`, `ORDER BY` (le premier essai avait un `ESCAPE ''` produit par le gabarit — attrape par le rejeu des tests, corrigé).
+  - **D4** : double echec de renommage laissait la copie dans `.realign-ancien` sans le dire. **Corrige** : le message nomme le dossier a remettre en place.
+  - **D5 (nits)** : `at-return` effacee au rejeu reussi ; `sync.realigned.data` completee (`stationFiles`, `contentsCarried`). `__rid` inutile conserve (nit, sans effet).
+- Reserves consignees pour L2-g/L5-2 : `unscoped` non refuse (borne CTRL6) ; verdict `link` exigeant les deux extremites refuse un lien pose avec `link_ends` (L5-2 doit primer `link_ends` — **bloquant pour servir des extremites**) ; parite `readableProjectsNow`/point a mesurer ; asymetrie « non prouve -> garde » assume.
+- Rejeu des fichiers touches : sync-realign + realign-report + protocole-negocie **14/14 verts**, typecheck 0. Commit `d5aa2f13`.
+
 ### Controle des chevauchements : invocation locale corrigee
 
 - Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
