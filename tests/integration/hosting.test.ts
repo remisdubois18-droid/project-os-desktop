@@ -97,7 +97,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
 
     // Point réel : protocole, jeton de compte émis avec le jeton d'amorçage, inscription, envoi.
     const health = await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${boot}` } });
-    expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+    expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/2' });
     await a.call('sync.configure', { url, profile: 'poste' });
     const tok = await a.call('sync.issueAccountToken', { accountId: account.id, bootstrapToken: boot });
     await a.call('sync.setToken', { token: tok.token });

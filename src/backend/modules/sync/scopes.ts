@@ -4,6 +4,7 @@
  * lot L2, qui refuse alors une table répliquée ou reproduite sans portée (après les déclarations des autres modules).
  */
 import { PosError } from '../../../core/contracts/errors';
+import type { RowScope } from '../../../core/sync';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -189,6 +190,43 @@ export function rowVerdict(db: ScopeReader, scope: TableScope, row: Record<strin
       const v = row[scope.column];
       if (typeof v !== 'string' || v === '' || (scope.noAccountValues ?? []).includes(v)) return 'no-account';
       return v === view.accountId ? 'delivered' : 'out-of-scope';
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ Portées d'une ligne pour le fil (lot L2) */
+
+/**
+ * Portées d'une ligne pour `op.scopes` (protocole 2, ADR-K11 §A.2) : même résolution que `rowVerdict`, sans décider
+ * pour un compte — la liste des portées que la ligne impose, servie au poste pour qu'il n'applique jamais hors de sa
+ * copie. Extrémité « espace » d'un lien (`workspace`) : remise à tous, toujours admise au poste ; elle est émise
+ * comme `{ kind: 'workspace' }` (la liste d'une ligne est la liste de ses portées, §A.2).
+ *
+ * `null` : la ligne n'est remise à personne — « origine seule » (jonction absente ou nulle) ou « sans compte »
+ * (portée `account` sans compte servable) ; l'opération entière est alors retenue au point (même règle que L1).
+ */
+export function rowScopesOf(db: ScopeReader, scope: TableScope, row: Record<string, unknown>, cache?: ViaCache): RowScope[] | null {
+  switch (scope.kind) {
+    case 'workspace':
+      return [{ kind: 'workspace' }];
+    case 'project': {
+      const r = resolveProjectPath(db, row, scope.project, cache);
+      if (r === 'origin') return null;
+      return r === 'workspace' ? [{ kind: 'workspace' }] : [{ kind: 'project', projectId: r }];
+    }
+    case 'link': {
+      const out: RowScope[] = [];
+      for (const end of scope.ends) {
+        const r = resolveProjectPath(db, row, end, cache);
+        if (r === 'origin') return null;
+        out.push(r === 'workspace' ? { kind: 'workspace' } : { kind: 'project', projectId: r });
+      }
+      return out;
+    }
+    case 'account': {
+      const v = row[scope.column];
+      if (typeof v !== 'string' || v === '' || (scope.noAccountValues ?? []).includes(v)) return null;
+      return [{ kind: 'account', accountId: v }];
     }
   }
 }

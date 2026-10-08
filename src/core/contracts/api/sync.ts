@@ -64,6 +64,12 @@ export interface SyncStatus {
   /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
   status: ProviderStatus;
   statusLabel: string;
+  /**
+   * Portée servie à cette copie différente de la portée que le compte lit au point (R-48, lot L2-b) : le signal
+   * `scopeChanged` est consigné (`sync_state.scope_changed`, entrée d'historique `sync.scope_changed`) et un
+   * réalignement de la copie est requis — à faire au lot L2-c ; absent chez un poste ancien, lu comme `false`.
+   */
+  needsRealign?: boolean;
 }
 
 export interface SyncTestResult {
@@ -233,6 +239,11 @@ export interface SyncRunResult {
   /** Opérations gardées « à envoyer » par une réponse transitoire du point (horloge du poste en avance, LK3-2). */
   waiting: number;
   lastSeq: number | null;
+  /**
+   * Changement de portée détecté pendant cette synchronisation (R-48, lot L2-b) — signal `scopeChanged` du point ou
+   * comparaison locale `served_scope` : la copie doit être réalignée (L2-c). `false`/absent : rien à signaler.
+   */
+  needsRealign?: boolean;
 }
 
 export const syncParams = {

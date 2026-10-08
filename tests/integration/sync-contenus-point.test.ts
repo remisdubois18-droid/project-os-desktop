@@ -902,8 +902,9 @@ describe('MC37 : dépôt', () => {
     const requests = w.log.filter((l) => l.includes('/v1/contents/')).length;
     await w.a.call('sync.syncNow');
     expect(puts(w)).toBe(before);
-    // Premier `HEAD` refusé : aucune autre requête de contenu dans le cycle.
-    expect(w.log.filter((l) => l.includes('/v1/contents/')).length - requests).toBe(1);
+    // Jeton refusé dès la santé lue en tête de cycle (protocole 2, L2-a) : aucune requête de contenu — les dépôts
+    // ne sont jamais tentés (la garantie « aucun PUT après refus » tient, plus tôt encore qu'au premier HEAD).
+    expect(w.log.filter((l) => l.includes('/v1/contents/')).length - requests).toBe(0);
     CONTENTS.delete(sha(other));
     CONTENTS.delete(sha(third));
   });

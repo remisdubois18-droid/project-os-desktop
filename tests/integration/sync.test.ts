@@ -61,8 +61,8 @@ describe('processus du point de synchronisation (squelette)', () => {
     expect((await get(port!, '/v1/health')).status).toBe(401);
     const ok = await get(port!, '/v1/health', TOKEN);
     expect(ok.status).toBe(200);
-    // Squelette sans autorité : état « conçu » ; protocole de la mission 3.
-    expect(ok.json).toMatchObject({ protocol: 'project-os-sync/1', state: 'designed' });
+    // Squelette sans autorité : état « conçu » ; protocole 2 annoncé (lot L2 du R-48).
+    expect(ok.json).toMatchObject({ protocol: 'project-os-sync/2', state: 'designed' });
     expect(Object.keys(ok.json).sort()).toEqual(['protocol', 'state', 'time']);
     expect((await get(port!, '/api/items.list', TOKEN)).status).toBe(404);
     expect((await get(port!, '/v1/health', TOKEN, 'x')).status).toBe(405);
@@ -120,7 +120,7 @@ describe('module sync', () => {
     const withToken = await app.call('sync.setToken', { token: TOKEN });
     expect(withToken.token).toBe('ok');
     const tested = await app.call('sync.test');
-    expect(tested).toMatchObject({ ok: true, protocol: 'project-os-sync/1' });
+    expect(tested).toMatchObject({ ok: true, protocol: 'project-os-sync/2' });
     expect(Math.abs(tested.clockOffsetMs!)).toBeLessThan(5000);
     // Nouvelle adresse : le jeton lié à l'ancienne n'est jamais envoyé ailleurs.
     await app.call('sync.configure', { url: 'http://localhost:9', profile: 'poste' });
