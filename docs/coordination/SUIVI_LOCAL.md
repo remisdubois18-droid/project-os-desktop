@@ -233,6 +233,17 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Reserves reportees a L5-2 (K) : le verdict « remis avec extremite » doit livrer lien et `link_ends` ensemble (sinon `foreign_key_check` refuserait l'etat reduit) ; `DependencyEnd.nature?: 'replacement'` (D8 contrat) attend L5-4 (fichiers COORD/K).
 - En cours : `c66760a1` (L2-c), `bd2bafff` (L4.1-4.3).
 
+### MC102 — L2-c : realignement de la copie integre (`94062ce3`)
+
+- Livraison `6e26eb18` (agent `c66760a1`, branche K, base `9b29ba23`) : 13 fichiers, +1704/-67, perimetre K respecte.
+- Coeur : `realign.ts` (683 lignes) — etat reduit `GET /v1/snapshot?reduced=1` (en-tete `x-pos-reduced` **exige**, refus sinon), espace ferme, copie preparee **jamais ouverte** dans le dossier voisin, report transactionnel (journal renumere, `pending` dont tous les objets sont de portee perdue -> `local`/`out-of-scope` jamais envoyees ; receptions/copies verbatim ; conflits et divergences des projets perdus retires ; tables propres filtrees par projet ; historique propre ajoute en fin d'`events`, plage `realign` via `sync.0013`), orphelines FK retirees aux seules tables propres (rupture ailleurs = refus), audit de portee `rowVerdict` avant echange, echange par renommages meme volume avec repli, reouverture, reapplication ordonnee (`at-return` en echec, exception de la regle de saut, marque effacee a la reception reussie).
+- Fusion : meme conflit trivial d'empreintes resolu (`hosting.0002`, `core.0010_link_ends`, `sync.0013` toutes gardees ; `sync.0013` a aussi son empreinte « lectures » — migration conditionnelle lisant `sqlite_master`).
+- Changement de comportement assume (dossier §B.1, signale par l'agent) : le realignement s'execute **au meme cycle** que la detection ; le conflit `right-removed` d'un projet perdu part avec la copie (plus rien a arbitrer localement — `sync.conflicts` vide, refus gardes au journal `refused`). Essais repris en consequence, attentes durcies.
+- Verifications sur l'assemblage : sync-realign 5/5 + realign-report 4/4 + migrations-frozen + sync-protocole-negocie + sync-replication **86/87** ; sync-conflicts **73/73** ; typecheck + lint:boundaries exit 0.
+- Note : le `verify` complet de 15h47 (`verify-mc100.log`, 2 echecs `sync-portees-coordination` + `migrations-frozen`/`core.0010`) a course avec la fusion MC101 — etat mixte de fichiers, invalide ; les deux fichiers rejoues verts post-fusion.
+- Reporte a L2-f : filtrage fin des `sync_content_copies` ; a L2-g : reprise/idempotence + concordance bornee ; `audit.ts` (libelle des plages `realign`/`scope`) = retouche coordination (REP L2 point 1).
+- En cours : `bd2bafff` (L4.1-4.3).
+
 ### Controle des chevauchements : invocation locale corrigee
 
 - Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
