@@ -22,13 +22,13 @@
  * à sa place, ancienne copie supprimée entière. `sync_authority_log` et `sync_entity_scope`, données du
  * point seulement, ne sont jamais reportées.
  */
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { SqliteDb, type Db } from '../../db/sqlite';
-import { workspacePaths } from '../../workspace/layout';
+import { MANIFEST_FILE, workspacePaths } from '../../workspace/layout';
 import type { BackendModule, ModuleContext, TableScope } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { SyncService } from './service';
@@ -36,7 +36,9 @@ import {
   designatedContents,
   isStationHistory,
   preparationDirOf,
+  renameSyncWithRetry,
   renameWithRetry,
+  retiredDirOf,
   rmWithRetry,
   stationDataOf,
   upgradeStationRangesForRealign,
@@ -54,7 +56,26 @@ export interface RealignOutcome {
   message: string;
   /** Numéro d'ordre n de l'état servi (`null` si le réalignement n'a pas eu lieu). */
   lastSeq: number | null;
+  /** Mesure du réalignement réussi (L2-g, arbitrage 8) : durée totale, archive reçue, copie préparée. */
+  durationMs?: number;
+  archiveBytes?: number;
+  preparedBytes?: number;
 }
+
+/**
+ * Marqueur posé dans `sync_state` de la copie préparée à la **toute fin** du report (`reportStationData`,
+ * fichiers compris) — L2-g : une copie préparée sans cette marque est interrompue en cours de préparation,
+ * jamais promue. Une copie qui porte encore la marque à l'ouverture n'a pas eu sa réapplication
+ * (`reapplyAfterRealign`) : ses opérations « à envoyer » sont alors passées « à appliquer au retour » pour être
+ * rejouées à leur remise du point, jamais sautées par la règle « connue ».
+ */
+export const REALIGN_PREPARED_KEY = 'realign_prepared';
+
+/**
+ * Dossiers d'espace (résolus) dont l'échange de réalignement est en cours **dans ce processus** (L2-g) : la
+ * reprise des reliquats (`recoverRealignResidues`, appelée à l'ouverture et au démarrage) n'y touche jamais.
+ */
+export const realignDirsInProgress = new Set<string>();
 
 /** Compte rendu du report dans la copie préparée (trace `sync.realigned`, bilan, essais). */
 export interface RealignReport {
@@ -603,11 +624,89 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         report.contentsCarried += 1;
       }
     }
+    // Marque de copie complète (L2-g) : posée en dernier, après les fichiers — une copie de préparation qui s'en
+    // retrouve sans elle est une interruption en cours de report : jamais promue ni servie (`recoverRealignResidues`).
+    stateSet(prepDb, REALIGN_PREPARED_KEY, String(seq));
     return report;
   } finally {
     oldDb.close();
     prepDb.close();
   }
+}
+
+/** Ce que la reprise des reliquats a fait pour ce dossier d'espace. */
+export type RealignRecovery = 'none' | 'cleaned' | 'restored';
+
+/**
+ * Copie de préparation **complète** (marque `realign_prepared` posée à la fin du report, fichiers compris) :
+ * promouvable à la place de l'espace si celui-ci a disparu entre le report et l'échange. Ses opérations encore
+ * « à envoyer » n'ont jamais été réappliquées (`reapplyAfterRealign` ne tourne qu'après l'échange) : elles sont
+ * passées « à appliquer au retour » — rejouées à leur remise par le point, jamais sautées par la règle « connue »
+ * (CTRL nº7, D2). La marque est consommée. Faux sans la marque : copie interrompue en cours de préparation.
+ */
+function preparedCopyComplete(prep: string): boolean {
+  let db: SqliteDb | null = null;
+  try {
+    db = new SqliteDb(workspacePaths(prep).db);
+    if (stateGet(db, REALIGN_PREPARED_KEY) === null) return false;
+    db.run(`UPDATE sync_ops SET reason = 'at-return', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
+    db.run(`DELETE FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* fermeture de fortune : le reliquat reste, repris à la prochaine ouverture */
+    }
+  }
+}
+
+/**
+ * Reliquats d'un réalignement interrompu autour de l'espace `directory` (R-48, lot L2-g) — dossiers voisins à nom
+ * fixe `.<nom>.preparation-pos` et `.<nom>.realign-ancien` (arbitrage 2 : la présence de ces dossiers est le
+ * marqueur de progression) — traités au démarrage (espaces connus et reliquats orphelins des dossiers connus,
+ * `createSyncHandlers`) et à l'ouverture d'un espace présent (`onSessionOpen`), jamais pendant un échange en
+ * cours dans ce processus (`realignDirsInProgress`) :
+ *
+ * - espace présent (manifeste lisible) : le dossier est la copie cohérente — tout reliquat est retiré ;
+ * - espace absent, copie mise de côté présente : échange interrompu entre les deux renommages — l'ancienne copie
+ *   cohérente est **remise en place** (elle porte le signal de portée encore ouvert et `needs_realign`), puis la
+ *   préparation est retirée ;
+ * - espace absent, préparation seule : marquée complète → promue à la place de l'espace (opérations « à envoyer »
+ *   passées « à appliquer au retour ») ; non marquée → retirée : une préparation incomplète n'est jamais servie
+ *   ni à moitié ouverte ;
+ * - dossier présent mais pas un espace (manifeste absent) : rien n'est touché — l'ouverture refusera proprement.
+ *
+ * Rend ce qui a été fait ; lève en cas d'erreur système — le reliquat reste alors, repris à la prochaine
+ * ouverture.
+ */
+export function recoverRealignResidues(directory: string): RealignRecovery {
+  const dir = resolve(directory);
+  if (realignDirsInProgress.has(dir)) return 'none';
+  const prep = preparationDirOf(dir);
+  const retired = retiredDirOf(dir);
+  const hasPrep = existsSync(prep);
+  const hasRetired = existsSync(retired);
+  if (!hasPrep && !hasRetired) return 'none';
+  if (existsSync(dir)) {
+    if (!existsSync(join(dir, MANIFEST_FILE))) return 'none';
+    if (hasPrep) rmWithRetry(prep);
+    if (hasRetired) rmWithRetry(retired);
+    return 'cleaned';
+  }
+  if (hasRetired) {
+    renameSyncWithRetry(retired, dir);
+    if (hasPrep) rmWithRetry(prep);
+    return 'restored';
+  }
+  if (preparedCopyComplete(prep)) {
+    renameSyncWithRetry(prep, dir);
+    return 'restored';
+  }
+  rmWithRetry(prep);
+  return 'cleaned';
 }
 
 /**
@@ -618,8 +717,21 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
  * retour »). Tout échec avant l'échange laisse la copie précédente en place et l'espace est rouvert.
  */
 export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: WorkspaceSession) => SyncService, session: WorkspaceSession): Promise<RealignOutcome> {
-  const svc = serviceOf(session);
   const directory = resolve(session.info.directory);
+  // Le dossier est en échange jusqu'à la fin de ce geste : la reprise des reliquats (démarrage, `onSessionOpen`)
+  // n'y touche pas (L2-g) — une ouverture qui atteindrait `onSessionOpen` pendant l'échange ne restaurerait pas
+  // par-dessus.
+  realignDirsInProgress.add(directory);
+  try {
+    return await realignWorkspaceInner(ctx, serviceOf, session, directory);
+  } finally {
+    realignDirsInProgress.delete(directory);
+  }
+}
+
+async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: WorkspaceSession) => SyncService, session: WorkspaceSession, directory: string): Promise<RealignOutcome> {
+  const svc = serviceOf(session);
+  const t0 = Date.now();
   // Titulaire confirmé du jeton : la portée est la sienne (§7 dossier : jamais le compte choisi à l'écran).
   let accountId = svc.node().tokenAccountId ?? null;
   if (!accountId) {
@@ -640,13 +752,15 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
     const archive = join(tmp, 'etat-reduit-du-point.zip');
     writeFileSync(archive, snap.body);
     const prep = preparationDirOf(directory);
-    const retired = join(dirname(directory), `.${basename(directory)}.realign-ancien`);
+    const retired = retiredDirOf(directory);
     await ctx.app.call('workspace.close');
     try {
       if (existsSync(prep)) rmWithRetry(prep);
       if (existsSync(retired)) rmWithRetry(retired);
       await ctx.app.call('backup.restore', { path: archive, directory: prep });
       const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString() });
+      // Mesure (L2-g, arbitrage 8) : taille de la copie préparée avant échange, archive reçue, durée totale.
+      const measure = { archiveBytes: snap.body.length, preparedBytes: dirSizeOf(prep), durationMs: 0 };
       // Échange par renommages sur le même volume : la copie courante est mise de côté puis la préparation prend
       // sa place ; l'ancienne copie est supprimée entière (§B.1 point 5) ou remise si le renommage échoue.
       await renameWithRetry(directory, retired);
@@ -672,7 +786,8 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
         await ctx.app.call('workspace.open', { directory });
       } catch (e) {
         const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne à la réouverture.');
-        return { realigned: true, message: `réalignement effectué, mais l’espace n’a pas pu être rouvert : ${err.message} Ouvrez-le de nouveau`, lastSeq: snap.seq };
+        measure.durationMs = Date.now() - t0;
+        return { realigned: true, message: `réalignement effectué ${measureText(measure)}, mais l’espace n’a pas pu être rouvert : ${err.message} Ouvrez-le de nouveau`, lastSeq: snap.seq, ...measure };
       }
       // Réapplication : son échec ne remet pas l'échange en cause — la copie réalignée est ouverte ; les
       // opérations non rejouées restent « à envoyer » au journal, dites dans le bilan.
@@ -693,7 +808,8 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
             }
           },
         );
-      return { realigned: true, message: realignMessage(report, reapply), lastSeq: snap.seq };
+      measure.durationMs = Date.now() - t0;
+      return { realigned: true, message: realignMessage(report, reapply, measure), lastSeq: snap.seq, ...measure };
     } catch (e) {
       try {
         if (existsSync(prep)) rmWithRetry(prep);
@@ -715,7 +831,7 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
   }
 }
 
-function realignMessage(report: RealignReport, reapply: { applied: number; atReturn: number; present: number }): string {
+function realignMessage(report: RealignReport, reapply: { applied: number; atReturn: number; present: number }, measure?: { durationMs: number; archiveBytes: number; preparedBytes: number }): string {
   const parts = [`réalignement effectué : copie remise à l’état du point n°${report.seq} (${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s))`];
   if (reapply.applied || reapply.present) parts.push(`${reapply.applied + reapply.present} écriture(s) en attente réappliquée(s)`);
   if (reapply.atReturn) parts.push(`${reapply.atReturn} en attente de son retour du point`);
@@ -724,5 +840,49 @@ function realignMessage(report: RealignReport, reapply: { applied: number; atRet
   if (report.conflictsDropped || report.divergencesDropped) parts.push(`${report.conflictsDropped + report.divergencesDropped} conflit(s)/divergence(s) de projet perdu retiré(s)`);
   if (report.contentCopiesDropped) parts.push(`${report.contentCopiesDropped} copie(s) de contenus partagés retirée(s) (partage disparu)`);
   if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
+  if (measure) parts.push(measureText(measure));
   return parts.join(', ');
+}
+
+/** Mesure du réalignement, lisible dans le bilan du cycle et consignée au rapport (L2-g, arbitrage 8). */
+function measureText(m: { durationMs: number; archiveBytes: number; preparedBytes: number }): string {
+  return `en ${formatSeconds(m.durationMs)} (état reçu ${formatBytes(m.archiveBytes)}, copie préparée ${formatBytes(m.preparedBytes)})`;
+}
+
+function formatSeconds(ms: number): string {
+  const s = ms / 1000;
+  return `${(s < 10 ? s.toFixed(1) : String(Math.round(s))).replace('.', ',')} s`;
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} o`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace('.', ',')} Ko`;
+  return `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}
+
+/** Taille totale d'un dossier (contenu, meilleur effort — un fichier parti entre-temps est ignoré). */
+function dirSizeOf(dir: string): number {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length) {
+    const d = stack.pop()!;
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else {
+        try {
+          total += statSync(p).size;
+        } catch {
+          /* fichier disparu entre-temps : ignoré */
+        }
+      }
+    }
+  }
+  return total;
 }

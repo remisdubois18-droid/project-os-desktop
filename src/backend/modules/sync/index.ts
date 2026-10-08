@@ -4,9 +4,9 @@
  * Jeton du poste : coffre du poste `ctx.secrets` (clés `sync/<nom>`), lié à son adresse par `bindSecret`
  * (`src/core/providers/secret-binding.ts`, M) ; jamais dans l'espace. Client HTTP : `boundedFetch` (M).
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
 import { POS_PROTOCOL_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
@@ -16,8 +16,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
-import { realignWorkspace } from './realign';
-import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
+import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
+import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -310,6 +310,12 @@ export function setAuthorityJournal(app: object, fn: ((tx: CaptureTransaction) =
 const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string> {
+  /**
+   * Cycles `syncNow` en cours de cette application, par dossier d'espace (R-48, L2-g, arbitrage 1) : partagé par
+   * toutes les instances SyncService — la session est remplacée pendant le réalignement, un second appel pendant
+   * l'échange tombe sur la même garde. Mémoire seule, jamais un verrou fichier.
+   */
+  const syncCycles = new Set<string>();
   const serviceOf = (session: WorkspaceSession) =>
     session.service(
       'sync',
@@ -319,10 +325,47 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
           // autre espace que celui de ce service (revue MC37-KF-6).
           if (ctx.app.currentSession !== s) return Promise.reject(new PosError('CONFLICT', 'Espace changé pendant la synchronisation : élément gardé.'));
           return s.outsideOperation(() => ctx.app.call(method as never, params as never));
-        }, () => realignWorkspace(ctx, serviceOf, s)),
+        }, () => realignWorkspace(ctx, serviceOf, s), syncCycles),
     );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
+  // Reprise des reliquats de réalignement (R-48, L2-g, arbitrage 2) — dossiers voisins à nom fixe
+  // `.<nom>.preparation-pos` / `.<nom>.realign-ancien`, marqueur de progression externe. Au démarrage : le dernier
+  // espace et les récents (la réouverture `reopenLast` appelle `openWorkspace` directement), puis leurs dossiers
+  // parents et le dossier d'espaces par défaut, où un reliquat d'un espace sorti des récents est retrouvé par son
+  // nom. À l'ouverture, `onSessionOpen` retire les reliquats d'un espace encore présent. La copie cohérente est
+  // toujours celle ouverte ; un reliquat jamais servi. `realignDirsInProgress` protège un échange en cours dans ce
+  // processus. Limite assumée : un espace absent de tout dossier connu dont le dossier a disparu est refusé
+  // proprement à l'ouverture — jamais une copie à moitié servie.
+  const recoverAround = (d: string) => {
+    try {
+      recoverRealignResidues(d);
+    } catch {
+      /* reliquat verrouillé ou illisible : laissé en place, repris au prochain démarrage ou à l'ouverture */
+    }
+  };
+  try {
+    const settings = ctx.app.settings.get();
+    const known = new Set<string>([...(settings.lastWorkspace ? [settings.lastWorkspace] : []), ...settings.recent.map((r) => r.directory)]);
+    for (const d of known) recoverAround(d);
+    const parents = new Set<string>([...known].map((d) => dirname(resolve(d))));
+    if (ctx.app.opts.defaultWorkspacesDir) parents.add(resolve(ctx.app.opts.defaultWorkspacesDir));
+    for (const parent of parents) {
+      let entries: string[];
+      try {
+        entries = readdirSync(parent);
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        const m = /^\.(.+)\.(?:preparation-pos|realign-ancien)$/.exec(entry);
+        if (!m || !statSync(join(parent, entry), { throwIfNoEntry: false })?.isDirectory()) continue;
+        recoverAround(join(parent, m[1]!));
+      }
+    }
+  } catch {
+    /* réglages illisibles : `onSessionOpen` fait la reprise à chaque ouverture */
+  }
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
   ctx.capture.setHook({
     onTransaction: (tx) => {
@@ -346,7 +389,12 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.contentDeliveries': (p) => svc().contentDeliveries(p.sha256, p.projectId),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
     'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
-    'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
+    'sync.syncNow': (p) => {
+      // Un seul cycle à la fois (L2-g) : la garde est dans `syncNow` ; ici, la fenêtre où la session est
+      // momentanément remplacée (échange du réalignement) rend le même refus lisible plutôt que « pas d'espace ».
+      if (!ctx.app.currentSession && syncCycles.size > 0) return syncBusyResult();
+      return svc().syncNow(p?.resend ?? []);
+    },
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.operationState': (p) => ('createdId' in p ? svc().operationStateByCreated(p.createdId) : svc().operationState(p.id)),
     'sync.operationStates': (p) => svc().operationStatesByCreated(p.createdIds),
@@ -622,6 +670,25 @@ export const syncModule: BackendModule = {
   migrations: syncMigrations,
   createHandlers: createSyncHandlers,
   onSessionOpen(session) {
+    // Reliquats d'un réalignement interrompu (R-48, L2-g, arbitrage 2) : dossiers voisins à nom fixe — copie mise
+    // de côté remise en place ou préparation promue/retirée ; la copie ouverte est toujours cohérente.
+    try {
+      recoverRealignResidues(session.info.directory);
+    } catch {
+      /* reliquat verrouillé : laissé en place, repris à la prochaine ouverture */
+    }
+    // Marque de copie préparée (L2-g) encore présente : cet espace est issu d'un échange dont la réapplication n'a
+    // pas tourné (arrêt entre l'échange et `reapplyAfterRealign`, ou préparation promue) — ses opérations « à
+    // envoyer » passent « à appliquer au retour » : rejouées à leur remise du point, jamais sautées par la règle
+    // « connue ». La marque est consommée ; la réapplication d'un réalignement en cours les efface au rejeu.
+    try {
+      if (session.db.get<{ x: number }>(`SELECT 1 AS x FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY)) {
+        session.db.run(`UPDATE sync_ops SET reason = 'at-return', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
+        session.db.run(`DELETE FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY);
+      }
+    } catch {
+      /* sans tables de synchronisation (espace non équipe) : rien à marquer */
+    }
     // Opération restée ouverte (poste arrêté pendant l'appel) : interrompue, jamais envoyée (revue P31-6).
     const s = new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] });
     s.markStopped();
