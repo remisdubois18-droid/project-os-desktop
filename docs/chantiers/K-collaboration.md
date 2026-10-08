@@ -1,4 +1,4 @@
-# Chantier K — Collaboration : comptes, rôles et permissions (lots C1, C2)
+﻿# Chantier K — Collaboration : comptes, rôles et permissions (lots C1, C2)
 
 - **Branche** : `claude/chantier-k-collaboration` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-36 (« Administrateur : gérer comptes, rôles et droits. Un utilisateur n'accède qu'aux opérations
@@ -3252,7 +3252,7 @@ lot de contrat.
 plus haut ne sont pas joints : ils sont restés dans un dossier temporaire de session, perdu ; ne plus les tenir pour
 preuve).
 
-```python
+``python
 #!/usr/bin/env python3
 # Mutations à la main de LK18 : chaque mutation est appliquée, les tests visés sont lancés, le fichier est rétabli.
 import os, subprocess, tempfile, sys
@@ -3288,7 +3288,7 @@ for name, f, old, new, tests in MUTS:
         open(p, 'w').write(src)
     print(f"{name}: {'détectée' if r.returncode != 0 else 'NON détectée'}", flush=True)
 sys.exit(bad)
-```
+``
 
 Sortie : M7 à M12 « détectée » (M12, clause `projects.get` retirée, d'abord non détectée : test « clause (b) par
 « Lire un projet » » ajouté, puis détectée).
@@ -3333,7 +3333,7 @@ sous condition comptée) → KN6, KN6c, KN4 ; M2 (dépendance au projet demandé
 (`readsWithin`) → KM3, KN1, KN7… ; M4 (permission sur l'espace) → 10 tests ; M5 (`projects.get`) → « clause (b) » ;
 M6 (`items.get`) → KM3, KN6… ; M7, M8 (`passageCheck`) → `sync-passage`.
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations à la main de K (LK19). Usage : python3 mut-lk19.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR), jamais dans le dépôt
@@ -3399,7 +3399,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Vérifications** (sur le commit `a29be4f`, arbre propre) : `check-overlaps --chantier K` (21:33:05Z) : sortie 2,
 0 bloquant, 3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify`
@@ -3433,7 +3433,7 @@ recopié ; EC-56 ; K-14 ouverte (aucun code de partage) ; `GET /v1/ops` hors de 
 projet demandé dans un onglet seulement) → témoin (c), et M1b (N4 : seules les conditions « @moi » exclues) → variante
 MC25-K-1.
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations à la main de K (LK20). Usage : TMPDIR=<dossier privé> python3 mut-lk20.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -3505,7 +3505,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Vérifications** (sur `2195e0a`, arbre propre) : `check-overlaps --chantier K` (22:24:47Z) : sortie 2, 0 bloquant,
 3 `UC_PARTAGE` déjà connus, « vérification incomplète » due aux chantiers A à H et CTRL. `npm run verify` avec `HOME`,
@@ -3579,7 +3579,7 @@ UC couverts : UC-42 (C7 (d) changement de point, C7 (e) sortie d'un poste : écr
   **5 sur 5 détectées** — section C7 (d) absente, section C7 (e) absente, garde des droits retirée, sortie sans
   confirmation, message de la sortie non affiché. Le parcours est un seul test : tout échec compte.
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des écrans C7 (d), (e) (LIV-20261002-0940-K). Usage : TMPDIR=<dossier privé court> python3 mut-c7.py [RACINE].
 Worktree jetable de HEAD sous $TMPDIR (obligatoire), `git worktree prune` au début (MC26-K-2) ; pour chaque mutation :
@@ -3647,7 +3647,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Vérifications** (sur `b9c6a23`, arbre propre) : `check-overlaps --chantier K` (09:46:18Z) : sortie 2, 0 bloquant,
 « vérification incomplète » (chantiers A à H et CTRL), aucun chevauchement des nouveaux fichiers. `npm run verify`,
@@ -3717,7 +3717,7 @@ dans `stationTables`) a été arrêté par son identifiant avant sa fin, pour ce
 **Mutations, partie 1** (`TMPDIR` privé, worktree jetable de `HEAD`, `git worktree prune` au début ; « détectée »
 seulement si un test échoue, rapport JSON Playwright ou vitest) : **10 sur 10 détectées**.
 
-```text
+``text
 [11:37:54Z → 11:38:22Z] C7d section du déménagement absente: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
 [11:38:22Z → 11:38:50Z] C7e section de la sortie absente: détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
 [11:38:50Z → 11:39:18Z] garde des droits retirée (toujours permis): détectée — « point déménagé et sortie de ce poste, depuis l’écran » en échec
@@ -3729,9 +3729,9 @@ seulement si un test échoue, rapport JSON Playwright ou vitest) : **10 sur 10 d
 [11:41:45Z → 11:41:54Z] MC30-K-2 : coffre illisible dit « aucun nœud à détacher »: détectée — « MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible message exact : nœud non lu, non détaché au point ; le point le garde ; motif de l’opération gardée juste » en échec
 [11:41:54Z → 11:42:03Z] MC30-K-3 : ancien libellé du motif: détectée — « MC30-K-2, MC30-K-3 : sortie d’un poste dont le coffre est illisible message exact : nœud non lu, non détaché au point ; le point le garde ; motif de l’opération gardée juste » en échec
 {"detected": 10, "total": 10}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des écrans C7 (d), (e) et des suites MC30 (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé court> python3 mut-mc30.py [RACINE].
 Worktree jetable de HEAD sous $TMPDIR (obligatoire), `git worktree prune` au début (MC26-K-2) ; pour chaque mutation :
@@ -3825,20 +3825,20 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Mutations, partie 2** : **4 sur 4 détectées** ; E1 (recherche de l'historique d'avant EC56-1, auteur distinct gardé)
 détectée par E15d seul.
 
-```text
+``text
 [11:46:36Z → 11:47:10Z] E1 recherche du compte emprunté dans l’historique (avant EC56-1), auteur distinct gardé: détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, compte emprunté lu au journal de 
 [11:47:10Z → 11:47:42Z] E2 sans auteur distinct (historique au compte emprunté): détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du poin
 [11:47:42Z → 11:48:15Z] E3 objets reçus non inscrits au journal de réception: détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du point 
 [11:48:15Z → 11:48:49Z] E4 compte emprunté = l’arbitre lui-même (filtre retiré): détectée — 3 test(s) en échec, dont « revue du moment C (MC12-K-1 à MC12-K-5) MC12-K-3 (E15) : compte passé en lecture seule après le constat : « garder celle du 
 {"detected": 4, "total": 4}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations EC-56 de K (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé> python3 mut-ec56.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -3904,7 +3904,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-02T12:05Z — LIV-20261002-1135-K : compte rendu, partie 3 (K-14), commit de contrat seul (§9.3 point 1)
 
@@ -3946,7 +3946,7 @@ UC couverts : UC-42 (partage des transcriptions, préalable ; aucun code de part
   compté » ajoutée au test ; l'équivalence a été confirmée en rejouant C5 **dans l'arbre de travail** (fichier rétabli
   par `git checkout`, `git status` propre ensuite), et non dans un worktree : écart à la règle MC24-K-3, dit ici.
 
-```text
+``text
 [12:05:13Z → 12:05:15Z] C1 publish par projet facultatif (§9.5 changé): détectée — 2 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méthodes du contrat sont précis
 [12:05:15Z → 12:05:17Z] C2 decideGrant en écriture au lieu d’administration: détectée — 1 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méthodes du contrat sont p
 [12:05:17Z → 12:05:19Z] C3 retrait par consent_withdrawn mal codé: détectée — 1 test(s) en échec, dont « K-14 : protocole des contenus (§9.1 point 6, K14-2) 410 d’après l’état de la ligne : chaque état retiré a s
@@ -3954,9 +3954,9 @@ UC couverts : UC-42 (partage des transcriptions, préalable ; aucun code de part
 [12:05:25Z → 12:05:30Z] C5 lecteurs : comptes désactivés comptés: NON détectée
 [12:05:30Z → 12:05:36Z] C6 remises : 404 traité comme présent: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue, lecteurs d’un projet, remises 
 {"detected": 5, "total": 6}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations du contrat seul K-14 (LIV-20261002-1135-K). Usage : TMPDIR=<dossier privé> python3 mut-k14c.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4025,7 +4025,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Vérifications** (sur `5f5eaf4`, arbre propre) : `check-overlaps --chantier K` (12:06:11Z) : sortie 2, 0 bloquant,
 « vérification incomplète » ; `npm run verify`, environnement redirigé (12:06:15Z → 12:16:17Z) : **exit 0** ; vitest
@@ -4070,7 +4070,7 @@ user_version` du magasin, `source` des rejeux, dépôt, réception, `HEAD` par c
 **Mutations** (worktree jetable, `TMPDIR` privé, « détectée » seulement par un test en échec) : **8 sur 8**, dont X5 et
 X6 du relecteur.
 
-```text
+``text
 [13:30:50Z → 13:30:59Z] R1 nouveau jeton : titulaire gardé (MC31-K14C-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
 [13:30:59Z → 13:31:05Z] R2 titulaire jamais confirmé par l’inscription: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point 
 [13:31:05Z → 13:31:11Z] X6 titulaire = compte choisi (MC31-K14C-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel titulaire du jeton, identité du point connue,
@@ -4080,9 +4080,9 @@ X6 du relecteur.
 [13:31:21Z → 13:31:24Z] R5 anyScope retiré de `grants` (MC31-K14C-10): détectée — 1 test(s) en échec, dont « K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*` les 16 méth
 [13:31:24Z → 13:31:26Z] R6 toute erreur rendue vide (MC31-K14C-11): détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction d
 {"detected": 8, "total": 8}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des réserves du contrat K-14 (LIV-20261002-1330-K). Usage : TMPDIR=<dossier privé> python3 mut-k14r.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4154,7 +4154,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Fichiers** : `src/backend/modules/sync/{service,station}.ts`, `src/core/access/catalog.ts`, `src/core/sync/protocol.ts`,
 `tests/unit/access-recording-shares.test.ts`, `tests/integration/sync-k14-contrat.test.ts`, cette fiche.
@@ -4181,26 +4181,26 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 - **MC31-K-8** : parcours `tests/e2e/sync-move-leave.spec.ts` passé **après** le dernier commit qui touche l'écran
   (`bf8dbc4`, 13:45:01Z) :
 
-```text
+``text
 2026-10-02T13:46:38Z
 build 0
   ✓  1 tests/e2e/sync-move-leave.spec.ts:35:5 › point déménagé et sortie de ce poste, depuis l’écran (3.2s)
   1 passed (12.7s)
 2026-10-02T13:46:56Z
-```
+``
 
 **Mutations** : **5 sur 5 détectées** (MK2, MK4, MK7, MK8 du relecteur, et MK9 ; lignes du journal tronquées).
 
-```text
+``text
 [13:45:13Z → 13:45:49Z] MK2 journal de réception retiré de stationTables (MC31-K-1): détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignement, comp
 [13:45:49Z → 13:46:27Z] MK4 plus ancienne opération reçue au lieu de la dernière (MC31-K-2): détectée — 1 test(s) en échec, dont « EC-56 (K-16, revue EC56-1) : auteur distinct au réalignem
 [13:46:27Z → 13:46:28Z] MK7 « Vérification de l’adresse… » jamais affiché (MC31-K-3): détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 « Vérification de l
 [13:46:28Z → 13:46:31Z] MK8 erreur de l’aperçu des permissions jamais affichée (MC31-K-3): détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 aperçu des permissio
 [13:46:31Z → 13:46:32Z] MK9 section muette pendant la lecture des permissions: détectée — 1 test(s) en échec, dont « MC31-K-3 : indications des écrans C7 section rendue avant la lecture des p
 {"detected": 5, "total": 5}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC31 d'EC-56 et de MC30 (LIV-20261002-1330-K). Usage : TMPDIR=<dossier privé> python3 mut-mc31.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4272,7 +4272,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Vérifications** (sur `bf8dbc4`, arbre propre) : `check-overlaps --chantier K` (13:47:19Z) : sortie 2, 0 bloquant,
 « vérification incomplète » ; `npm run verify`, environnement redirigé (13:47:22Z → 13:57:52Z) : **exit 0** ; vitest
@@ -4307,16 +4307,16 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 **Mutations** : **5 sur 5 détectées** (Y1, Y3, Y6 du relecteur ; E5 : titulaire relu dans `sync_state` ; titulaire du
 nœud sans contrôle d'empreinte).
 
-```text
+``text
 [14:26:15Z → 14:26:22Z] Y1 clearToken sans suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
 [14:26:22Z → 14:26:27Z] Y1b suspension et empreinte ignorées (titulaire du nœud seul): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
 [14:26:27Z → 14:26:33Z] Y3 syncNow lève la suspension: détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
 [14:26:33Z → 14:26:35Z] Y6 motif « no such » élargi: détectée — 1 test(s) en échec, dont « K-14 : relevé des numéros d’historique retirés (§9.1 point 8, K14L-2) fonction de lecture exportée : plages dans l’ordre, sans contenu ; vide si la table manque »
 [14:26:35Z → 14:26:41Z] E5 titulaire lu dans sync_state (avant MC32-K-1): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC32-K-1, MC32-K-4 : titulaire gardé avec le nœud dans le coffre ; seule l’inscription le confirme ; restauration dans le même dossier »
 {"detected": 5, "total": 5}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des réserves MC32 (LIV-20261002-1430-K). Usage : TMPDIR=<dossier privé> python3 mut-mc32.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4385,7 +4385,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Fichiers** : `src/backend/modules/sync/service.ts`, `src/core/contracts/api/sync.ts`,
 `tests/integration/sync-k14-contrat.test.ts`, `tests/unit/access-recording-shares.test.ts`, cette fiche.
@@ -4453,7 +4453,7 @@ UC couverts : UC-42 (ligne `UC42.epinglage-point` ; C7 (d)).
 
 **Mutations** : **9 sur 9 détectées**.
 
-```text
+``text
 [15:47:19Z → 15:47:28Z] P1 empreinte non comparée (tout certificat accepté): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
 [15:47:28Z → 15:47:36Z] P2 seconde connexion non vérifiée (agent): détectée — 2 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
 [15:47:36Z → 15:47:44Z] P3 même adresse sans empreinte : épinglage retiré: détectée — 1 test(s) en échec, dont « O-3 : épinglage du certificat du point (point HTTPS réel, certificat autosigné) bonne empreinte : jeton émis et poste inscrit ; mauvaise : refus sans aucune requête ; sans empreinte : refus actuel »
@@ -4464,9 +4464,9 @@ UC couverts : UC-42 (ligne `UC42.epinglage-point` ; C7 (d)).
 [15:48:08Z → 15:48:15Z] Q4 ancien format : repli sur token_account (MC33-K-2): détectée — 1 test(s) en échec, dont « K-14 : contrat seul, sur un point réel MC33-K-2 : nœud inscrit avant le titulaire gardé dans le coffre (ancien format `{ node, since }`) : inscrit, même nœud, titulaire `null` »
 [15:48:15Z → 15:48:22Z] Q5 nœud relié sans titulaire au déménagement (MC33-K-4): détectée — 1 test(s) en échec, dont « C7 (d) : point déménagé identité lue sans jeton ; même point à une autre adresse : suivi sans réinscription, file conservée et envoyée »
 {"detected": 9, "total": 9}
-```
+``
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations de l'épinglage et des mineurs MC33 (LIV-20261002-1530-K). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4543,7 +4543,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Fichiers** : `src/backend/modules/sync/{index,service}.ts`, `src/core/contracts/api/sync.ts`,
 `tests/integration/sync-epinglage.test.ts` (nouveau), `tests/integration/sync-k14-contrat.test.ts`,
@@ -4897,7 +4897,7 @@ pas d'appelant, information de MC37-KF-7 pour M) ; écrans vérifiés par rendu 
 
 Script des mutations (MC37-KF-9) — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC37 (dépôt, file, état des copies, réception dans le cycle). Usage : TMPDIR=<dossier privé> python3 mut-pin.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -4986,7 +4986,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-03T19:35Z — LIV-20261003-1935-K reçu (lu à 19:35Z ; MC38 : travail jusqu'à `506f914` intégré dans `aacc224`, `sync.0010` figée, deux revues levées sous réserves ; relance K36-1, K37-1, K37-5, `sync.operationState` par identifiant créé, P-4, mineurs, puis C5 ; assemblage fusionné)
 
@@ -5075,7 +5075,7 @@ test (M). **Reste** : magasin C5 et `FilesPort` (suite de cette livraison), anno
 
 Script des mutations MC38 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC38 (point, dépôt, jeton refusé, état par identifiant créé, certificat, nœud ancien, magasin,
 écran). Usage : TMPDIR=<dossier privé> python3 mut-mc38.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5217,7 +5217,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-03T21:22Z — LIV-20261003-2120-K reçu (lu à 21:22Z ; MC40 : relance MC38 levée, tête `d85ed88` retenue pour intégration commune K×P (`team-setup.spec.ts` de P, MC40-S-3 : échec connu sur cette branche, non corrigé par K) ; extraits de message gelés ; relance MC40-K-1 à K-3 ; assemblage `0789d89` fusionné)
 
@@ -5260,7 +5260,7 @@ C5 et `FilesPort` (brouillon prêt, hors dépôt), annonces du point.
 
 Script des mutations MC40 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC40 (retrait au doublon refusé, garde du masquage). Usage : TMPDIR=<dossier privé>
 python3 mut-mc40.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5358,7 +5358,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Correction** : le commit `5f86162` de ce compte rendu avait tronqué cette fiche (script d'ajout fautif : fichier ouvert en écriture avant sa lecture) ; contenu antérieur rétabli à l'identique par le commit suivant, sans réécriture d'historique (`git diff 5f86162~1` : ajouts seuls).
 
@@ -5401,7 +5401,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 Script des mutations MC41 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC41 (message de jonction, garde du masquage sur empreinte différente, compte des références au
 doublon refusé). Usage : TMPDIR=<dossier privé> python3 mut-mc41.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5502,7 +5502,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-03T23:16Z — LIV-20261003-2320-K reçu (lu à 23:16Z ; MC42 : `edaa71d` intégré dans `8cab0fa`, revue levée ; relance MC42-S-3 (certificat non reconnu au déménagement), MC42-K-2 facultatif ; assemblage fusionné)
 
@@ -5537,7 +5537,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 Script des mutations MC42 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC42 (certificat non reconnu au déménagement, message entier du poste configuré). Usage :
 TMPDIR=<dossier privé> python3 mut-mc42.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5634,7 +5634,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T00:17Z — LIV-20261004-0020-K reçu (lu à 00:17Z ; MC43 : `dbb065b` intégré dans `217ed52`, revue levée ; relance MC43-K-1, MC43-K-3, lecture groupée `sync.operationState { createdIds }` (MC43-M-1 (3), R-42) ; assemblage fusionné)
 
@@ -5688,7 +5688,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 Script des mutations MC43 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC43 (« ne répond pas comme un point », fin du message d'empreinte, lecture groupée). Usage :
 TMPDIR=<dossier privé> python3 mut-mc43.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5796,7 +5796,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T01:19Z — LIV-20261004-0120-K reçu (lu à 01:19Z ; MC44 : `c4bafa1` intégré dans `9db59ce`, revue levée ; relance MC44-K-3 (méthode distincte `sync.operationStates`), MC44-M-4 (a), MC44-K-1, MC44-K-2 ; assemblage fusionné)
 
@@ -5843,7 +5843,7 @@ cette fiche.
 
 Script des mutations MC44 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC44 (lecture groupée distincte, réponse sans prototype, réception de sa publication refusée).
 Usage : TMPDIR=<dossier privé> python3 mut-mc44.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -5945,7 +5945,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T02:22Z — LIV-20261004-0225-K reçu (lu à 02:22Z ; MC45 : `e5333de`, `377c668` intégrés dans `58c52f0`, revue levée sous réserves ; relance MC45-K-1 (exclusion non corrélée, coût borné), MC45-K-2 (filtre de méthode testé) ; assemblage fusionné)
 
@@ -5982,7 +5982,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 Script des mutations MC45 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC45 (exclusion non corrélée, filtre de méthode, exclusion de sa publication refusée).
 Usage : TMPDIR=<dossier privé> python3 mut-mc45.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -6082,7 +6082,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T03:14Z — LIV-20261004-0320-K reçu (lu à 03:14Z ; MC46 : `27d99c1`, `1e0518a` intégrés dans `d52c9fd`, revue levée ; relance MC46-K-1 (plan : toute sous-requête corrélée refusée), MC46-K-2 (`IS NOT NULL` tenu) ; assemblage fusionné)
 
@@ -6113,7 +6113,7 @@ sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
 
 Script des mutations MC46 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC46 (NOT IN corrélé, filtre IS NOT NULL, forme corrélée). Usage : TMPDIR=<dossier privé>
 python3 mut-mc46.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -6213,7 +6213,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T04:22Z — LIV-20261004-0425-K reçu (lu à 04:22Z ; MC47 : `d3399a0`, `a813d38` intégrés dans `79cee3d`, revue levée, aucune relance ; MC47-K-1, K-2 : informations ; assemblage fusionné ; suite : magasin C5 et `FilesPort` (LIV-20261003-1935-K, point 7))
 
@@ -6264,7 +6264,7 @@ pas par un refus d'écriture) ; Windows non essayé (remplacement d'un fichier e
 
 Script des mutations C5 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations du magasin des contenus de l'espace (C5, FilesPort). Usage : TMPDIR=<dossier privé> python3 mut-c5.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
 Travaille sur un worktree jetable du commit HEAD, dans un dossier temporaire privé (sous $TMPDIR, obligatoire), jamais
@@ -6375,7 +6375,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T05:16Z — LIV-20261004-0520-K reçu (lu à 05:16Z ; MC48 : C5 première tranche intégrée dans `e4eb614`, revue levée sous réserves ; K-21 répondue (a) ; relance MC48-K-1 à K-3, K-5 à K-12 et vérité du compte rendu ; assemblage fusionné)
 
@@ -6442,7 +6442,7 @@ contenus au point et avant le rejeu (tranche `sync` de K). MC48-K-13 (règle de 
 
 Script des mutations MC48 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations du magasin des contenus de l'espace durci (C5, FilesPort, revue MC48). Usage : TMPDIR=<dossier privé>
 python3 mut-mc48.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -6583,7 +6583,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T06:18Z — LIV-20261004-0620-K reçu (lu à 06:18Z ; MC49 : corrections MC48 intégrées dans `0e54547`, revue levée sous réserves ; branchement K-21 conditionné ; relance MC49-K-1, K-2, C-1, K-3, K-5, C-5, C-10, K-7 ; assemblage fusionné)
 
@@ -6643,7 +6643,7 @@ relance (coordination).
 
 Script des mutations MC49 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC49 du magasin C5 (descripteur du temporaire, parents de confiance, alias, octets, messages).
 Usage : TMPDIR=<dossier privé> python3 mut-mc49.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -6764,7 +6764,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T07:26Z — LIV-20261004-0730-K reçu (lu à 07:26Z ; MC50 : relance MC49 levée sous réserves, non intégrée (MC50-C-1) ; relance MC50-C-1, K-1, K-2, BR-1, K-3 à K-6, C-2, C-3, CO-3 ; assemblage fusionné)
 
@@ -6834,7 +6834,7 @@ présence des contenus au point et avant le rejeu (tranche `sync` de K).
 
 Script des mutations MC50 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC50 (retrait étroit, dossiers sûrs, lectures, cible relue, modes, messages, noms).
 Usage : TMPDIR=<dossier privé> python3 mut-mc50.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -6969,7 +6969,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T09:26Z — LIV-20261004-0930-K reçu (lu à 09:26Z ; MC51 : relance MC50 intégrée dans `20eb940` avec le branchement de `ModuleContext.files` (K-21) ; revues levées sous réserves ; relance MC51-K-1 (lien du chemin donné d’un autre compte), K-2, K-3, K-4, K-6, K-7, K-8, C-1 ; assemblage fusionné)
 
@@ -7019,7 +7019,7 @@ terminal de contrôle dans l'essai) ; Windows non essayé.
 
 Script des mutations MC51 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC51 (liens d'un autre compte, chaînes donnée et réelle, lectures, nettoyage, création, magasin,
 socket, déclarations NFD). Usage : TMPDIR=<dossier privé> python3 mut-mc51.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -7135,7 +7135,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T10:20Z — LIV-20261004-1020-K reçu (lu à 10:20Z ; MC52 : relance MC51 intégrée dans `3094d95`, revues levées sous réserves ; relance MC52-K-1 (lien d’un autre compte pendant la résolution), K-2, K-3, K-4, K-5, C-1, C-3 ; assemblage fusionné)
 
@@ -7197,7 +7197,7 @@ sans test ; Windows non essayé ; les limites de course écrites (même compte, 
 
 Script des mutations MC52 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC52 (liens résolus pas à pas, liens de root, lien sans cible, accès refusé, magasin relu,
 chemin réel, second contrôle, magasin lien). Usage : TMPDIR=<dossier privé> python3 mut-mc52.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -7313,7 +7313,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T11:22Z — LIV-20261004-1125-K reçu (lu à 11:22Z ; MC53 : relance MC52 intégrée dans `ee81618`, revues levées (sous réserves pour la marche) ; relance MC53-L-1, L-2 (réserves), K-1 à K-5, L-3, L-4, L-8, facultatifs K-6, L-7 ; assemblage fusionné)
 
@@ -7385,7 +7385,7 @@ limites de course du même compte et du groupe inchangées.
 Script des mutations MC53 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
 tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC53 (marche incomplète, cible hors UTF-8, `..` physique, propriétaire de chaque lien, borne
 des liens, chemin réel du noyau, messages). Usage : TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc53.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -7517,7 +7517,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T12:35Z — LIV-20261004-1235-K reçu (lu à 12:35Z ; MC54 : relance MC53 intégrée dans `b280110`, revues levées sous réserves ; relance MC54-L-1, K-1 = L-2 (réserves), L-3, L-4, L-5, L-8, facultatif K-2 ; assemblage fusionné)
 
@@ -7579,7 +7579,7 @@ inchangées (écrites).
 Script des mutations MC54 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
 tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC54 (gardes par identité des dossiers, marche arrêtée à files/, uid de la marche, messages,
 chaîne hors UTF-8). Usage : TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc54.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -7707,7 +7707,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T13:31Z — LIV-20261004-1335-K reçu (lu à 13:31Z ; recette Windows du propriétaire sur `54f961c` : RW-K-1 (attente du parcours `sync-move-leave` selon le coffre, et justesse de « aucun nœud à détacher »), RW-K-2 (`EPERM` au nettoyage de `sync-relance-lk3` : ressource non fermée) ; MC54 déjà poussé (`f2b94f2`) ; assemblage fusionné)
 
@@ -7770,7 +7770,7 @@ attribués à K.
 
 Script des mutations — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations de la recette Windows (RW-K-1 : message de sortie selon le coffre et l'inscription ; RW-K-2 : autorité
 fermée). Usage : TMPDIR=<dossier privé> python3 mut-rw.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -7883,7 +7883,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T14:23Z — LIV-20261004-1425-K reçu (lu à 14:23Z ; MC55 : MC54 intégré dans `8008ee9`, revue levée, plus aucune réserve sur `ctx.files` ; relance MC55-K-1, K-2 (mineurs), K-5 (limite) ; RW-K-1, RW-K-2 déjà poussés (`c4ce86b`) ; assemblage fusionné)
 
@@ -7934,7 +7934,7 @@ compte rendu ci-dessus), non repris ici.
 Script des mutations MC55 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire (hors root : `unshare -m`,
 tmpfs sur `/mnt`, `TMPDIR=/mnt/mt MUT_UID=4321`) :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC55 (identité relevée par le lstat du contrôle, messages exacts, marche éteinte). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc55.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -8055,7 +8055,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T15:29Z — LIV-20261004-1530-K reçu (lu à 15:29Z ; MC56 : RW-K-1, RW-K-2 et MC55 intégrés dans `c1390ca`, revue levée ; relance MC56-K-1 (message de sortie après changement d'adresse), facultatif K-3 ; assemblage fusionné)
 
@@ -8105,7 +8105,7 @@ comme au compte rendu de la recette Windows ; la marche éteinte n'y est essayé
 
 Script des mutations MC56 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC56 (nœud lié à une autre adresse, marche éteinte, dossier d'essai résolu). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc56.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -8222,7 +8222,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T16:15Z — LIV-20261004-1615-K reçu (lu à 16:15Z ; MC57 : MC56 intégré dans `a020ce1`, revue levée, aucune relance obligatoire ; facultatifs MC57-K-2, K-3 traités, K-1 laissé (information) ; assemblage fusionné)
 
@@ -8259,7 +8259,7 @@ levée, aucune relance obligatoire.
 
 Script des mutations MC57 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC57 (secret du nœud malformé, boucle de liens sans marche). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc57.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -8369,7 +8369,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T17:38Z — LIV-20261004-1745-K reçu (lu à 17:38Z ; MC58 : MC57 intégré dans `1dead8e`, revue levée, aucune relance obligatoire ; facultatifs MC58-K-1, K-2 traités ; assemblage fusionné)
 
@@ -8402,7 +8402,7 @@ place de l'espace.
 
 Script des mutations MC58 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites MC58 (formes du secret lié, nettoyage en marche éteinte). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc58.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -8516,7 +8516,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-04T19:11Z — LIV-20261004-1910-K reçu (lu à 19:11Z ; MC60 : MC58 intégré dans `f8bdd1e`, revue levée, aucune relance ; informations MC60-K-1, K-2 laissées en l'état (facultatives, choix R-42 de la coordination) ; restent à vérifier sous Windows par le propriétaire : `sync-move-leave`, `sync-relance-lk3`, boucle de liens réelle ; assemblage fusionné)
 
@@ -9725,7 +9725,7 @@ diront si une garde manque), et que la sonde de casse rend vrai.
 
 Script des mutations RW2 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des suites RW2 (recette Windows du 2026-10-05 : sonde de casse, modes, borne des composants). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-rw2.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -9839,7 +9839,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-05T08:22Z — LIV-20261005-0830-K reçu (lu à 08:23Z ; MC66 : `9e9fa8d` intégré, levée sous réserves ; MC66-K-1 borne selon le système, K-2 à K-4 fiche, KW-1, KW-2, KW-6/K-7 ; assemblage `6730ecd` fusionné)
 
@@ -9908,7 +9908,7 @@ admis), en plus de la liste RW2 et de MC66-KW-3 à KW-5.
 
 Script des mutations MC66 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations de la borne des composants selon le système (revue MC66-K-1, MC66-K-3). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc66.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -10026,7 +10026,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-05T09:12Z — LIV-20261005-0915-K reçu (lu à 09:12Z ; MC67 : `b1ffdae` intégré, levée sans réserve, MC66-K-1 levée ; mineurs MC67-K-1, K-2 ; réponses du propriétaire à R-48 (Q-1 à Q-20) : ADR-K11 v4, cohérence Q-3/Q-14, Q-3/Q-13, Q-7, plan de lots ; assemblage `841b386` fusionné)
 
@@ -10462,7 +10462,7 @@ Aucun essai exécuté (documentation seule).
 
 Script des mutations MC67 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations MC67 (découpe du chemin selon le système, texte du message). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-mc67.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -10572,7 +10572,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 ### 2026-10-05T10:42Z — LIV-20261005-1015-K reçu (lu à 10:41Z ; MC68 : `2530af9` intégré, levée sous réserves, code levé sans réserve ; version 5 courte de l'étude à écrire : MC68-K-1 à K-4, K-6, K-7 ; chantier U lancé, frontière notée ; aucun lot avant le moment A ; assemblage fusionné)
 
@@ -10880,7 +10880,7 @@ fiche. La coordination n'a touché ni `types.ts` ni le §9 depuis `bedb968` (vé
 
 Script des mutations L0 — lancé depuis la racine du dépôt, `TMPDIR` privé obligatoire :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations du lot L0 de R-48 (portées, protocole 2, copie de réunion, précisions ui.*). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-l0.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -11017,7 +11017,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Contrôle des chevauchements du lot L0** : `node scripts/controle/check-overlaps.mjs --chantier K` (15:12:35Z, **après** la poussée de `902282b`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` (UC-21, UC-29 à UC-33, UC-36, UC-37, UC-42 : UC partagés sans découpage au registre, ligne UC de la mission 4) ; 6 informations `FICHIER_ATTRIBUE_AILLEURS · CH-49` (`types.ts`, autorisation ponctuelle de L0) ; « vérification incomplète » (branches sans base commune).
 
@@ -11109,7 +11109,7 @@ en PDF ». Code : `08e5c64`.
 
 Script des mutations L-18 :
 
-```python
+``python
 #!/usr/bin/env python3
 """Mutations des précisions d’accès L-18 (2). Usage :
 TMPDIR=<dossier privé> [MUT_UID=<uid>] python3 mut-l18.py [RACINE_DU_DÉPÔT] (défaut : dossier courant).
@@ -11223,7 +11223,7 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 print(json.dumps({'detected': sum(r['verdict'] == 'détectée' for r in results), 'total': len(results)}))
 sys.exit(0 if all(r['verdict'] == 'détectée' for r in results) else 1)
-```
+``
 
 **Contrôle des chevauchements** (L-18) : `check-overlaps --chantier K` (18:33:56Z, après la poussée de `9be76f7`) : **0 bloquant** ; 9 « à examiner » `UC_PARTAGE` déjà connus ; « vérification incomplète » (branches sans base commune).
 
@@ -11462,3 +11462,75 @@ différentes est retenue entière pour le compte qui n'en lit pas tous (ex. une 
 filtrage à l'opération, les paramètres peuvent porter les données du refusé. Le réalignement réduit (L2) reste à
 faire ; `served_scope` sert désormais de témoin de la portée de la copie reçue, toujours pas relu par le tirage
 (la portée est calculée au point, à la demande). `recordings-shares.test.ts` (chantier M) non modifié.
+
+### 2026-10-08T12:48Z - K-L2a + K-L2b (reprise locale Devin) : protocole 2 exigé ; changement de portée détecté et consigné (jamais réaligné)
+
+Lots L2-a et L2-b de la mission 4 (R-48, ADR-K11 §A, §B.1 ; arbitrage 2). La négociation se fait **par le protocole
+annoncé** à la santé, jamais par la forme lue (règle symétrique de KS-1) : le point annonce `project-os-sync/2` à
+`/v1/health` et `/v1/identity` ; le poste exige cette annonce et annonce `x-pos-protocol: project-os-sync/2` sur
+chaque demande. Une demande sans l'en-tête reçoit toujours la forme 1 (compatibilité 0.8.0 conservée, couverte par
+`sync-compat-080`).
+
+**Changement** — fichiers de K uniquement :
+
+- `src/core/sync/protocol.ts` : types `PulledOpV2` et `ScopeChanged` exportés (les schémas v2 étaient posés à
+  L0) ; la documentation du protocole dit l'annonce `/2` exigée pour `sync.test`, `sync.register`,
+  `sync.join` et `syncNow`.
+- `src/core/sync/index.ts` : `SYNC_PROTOCOL` reste l'identifiant du protocole 1 — il sert à reconnaître un point
+  ancien et à garder la forme 1 des réponses aux demandes non annoncées.
+- `src/backend/sync-server/server.ts` : santé et identité annoncent `/2` ; le tirage reçoit `{ v2, node }` —
+  `v2` quand le poste annonce `/2`, `node` lu dans `x-pos-node` ; l'état initial accepte `x-pos-node` pour
+  le réalignement à venir (L2-c).
+- `src/backend/sync-server/authority.ts` : `pull(account, after, { v2, node })`. Portée servie au nœud gardée
+  dans `sync_state.served_scope:<nœud>` — écrite à l'inscription depuis la portée du dernier état initial servi au
+  compte (`snap_scope:<compte>`, consommée à l'inscription : jamais réattribuée à un nœud sans nouvel état), ou la
+  portée complète pour l'espace d'origine ; effacée au détachement (`leave`). Au tirage v2 avec nœud attribué :
+  intersection « portée servie à ce nœud » ∩ « portée courante du compte » — un projet retiré n'est plus remis, un
+  projet qui entre dans la copie par l'opération servie elle-même (`createdIds` : sa création) étend la portée
+  servie, réécrite au point ; servie ≠ courante → `scopeChanged` rendu (idempotent, recalculé à chaque tirage).
+  `opScopes` relève la portée servie de chaque opération (`rowScopesOf`, même résolution que `rowVerdict` ;
+  portée gardée au journal `sync_entity_scope` pour une ligne disparue) ; « origine seule » / « sans compte »
+  restent jamais remises.
+- `src/backend/modules/sync/scopes.ts` : `rowScopesOf` — portées d'une ligne pour le fil, sans décider pour un
+  compte ; `entityScopeOfRow` du point lui est déléguée (une seule résolution des chemins).
+- `src/backend/modules/sync/service.ts` : `assertPointV2` — santé lue avant l'inscription et avant chaque
+  `syncNow` ; `sync.test` refuse « /1 » (protocole annoncé rendu dans le résultat) ; `syncNow` refuse « /1 » —
+  l'espace reste ouvert et utilisable (arbitrage 2). Au tirage : `pullResponseV2Schema` ; garde-fou
+  `admitPulledOp` (chaque `scopes[]` dans la copie — `workspace` toujours, `account` = titulaire, `project`
+  présent ou entrant par `createdIds`) — une opération hors copie est retenue et arrête le tirage (ordre gardé).
+  `noteScopeChange` : signal du point faisant foi ; sans signal (nœud non suivi), comparaison locale entre la
+  portée de la copie (projets présents + `served_scope` persistée) et la portée lue par le compte **choisi =
+  titulaire** via le dispatcher (`access.myPermissions` + `projects.list`/`projects.get` — même décision que
+  `ContentFlows` ; `null` = pas décidable ici, jamais de dérive inventée). Différence → `scope_changed`
+  consigné (idempotent), `needs_realign` posé, `sync.scope_changed` à l'historique ; égalité retrouvée →
+  `sync.scope_restored` et indicateur retiré. `needsRealign` rendu dans `sync.status` et `SyncRunResult`.
+- `src/backend/modules/sync/index.ts` : `sync.join` lit `/v1/health` (gratuit, épinglé pareil) avant de
+  demander `/v1/snapshot?reduced=1` — un point « /1 » est refusé avant tout transfert, `PosError` rendu tel quel.
+- `src/core/contracts/api/sync.ts` : `SyncStatus.needsRealign?`, `SyncRunResult.needsRealign?`.
+
+**Essais** — `tests/integration/sync-protocole-negocie.test.ts` (nouveau, 5 essais) : point « /1 » refusé à
+`sync.test` (protocole rendu), à `sync.join` (rien créé ; la santé seule a été demandée — jamais l'archive) et à
+`syncNow` sur un espace configuré qui **s'ouvre et se rouvre** normalement (arbitrage 2 : même adresse, jeton
+encore valable). Perte au point (attribution retirée) : `scopeChanged` rendu → `needs_realign`, `scope_changed`
+consigné `source: 'point'`, historique écrit, copie jamais retirée. Gain (attribution nouvelle + opération sur le
+projet gagné poussée au point) : même signal ; l'opération reste retenue au point (intersection), la copie ne gagne
+rien. Sans signal du point (`served_scope:<nœud>` effacée), la comparaison locale détecte la perte visible dans la
+copie (`source: 'poste'`). Existants : littéraux `/1` → `/2` là où l'essai vérifie le point courant
+(`sync.test`, `hosting`, `point-package`, `sync-replication`, `hosting.spec`) ; `sync-review-m2r2` garde
+un point factice « /1 » (son objet est l'adresse, pas le protocole). Doubles de `pull` : `sync-k14-contrat` relaie
+`opts` ; `sync-relance-lk3` (point défectueux) sert la forme v2. `sync-contenus-point` KD-6 : jeton révoqué
+refusé **à la santé** — aucune requête de contenu (la garantie « aucun PUT après refus » tient, plus tôt) ; le
+masquage des copies au refus du jeton est fait aussi depuis la porte de la santé (MC38-K37-5 vérifié).
+
+**Vérifié** (worktree, Node du projet) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` exit 0 ;
+les 23 fichiers `tests/integration/sync-*.test.ts` : **269 essais réussis, 24 ignorés** (skips préexistants), 0
+échec — journal `vitest-sync-l2.log`. Aucune migration nouvelle (`sync_state` sert seul : `scope_changed`,
+`needs_realign` poste ; `served_scope:<nœud>`, `snap_scope:<compte>` point) — empreintes figées inchangées.
+`npm run verify` complet non exécuté (réservé à l'assemblage).
+
+**Limites** — le réalignement est L2-c : `needs_realign` est le point d'extension persisté (avec le signal
+consigné), rien n'est retiré ni refait. La comparaison locale ne voit que les projets présents dans la copie : le
+gain d'un projet jamais servi n'est détecté que par le signal du point (qui fait foi quand le nœud est suivi). Un
+poste inscrit avant L2 (sans `served_scope` au point) tire à la portée courante sans signal — comportement L1 —
+jusqu'au premier réalignement. `scopeChanged` porte les identifiants de projets (pas de contenu) — même exposition
+que la liste des comptes dans l'état initial.

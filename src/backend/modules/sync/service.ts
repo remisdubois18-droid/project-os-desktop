@@ -13,6 +13,7 @@ import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingPro
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition } from '../../../core/domain/workflow';
@@ -40,12 +41,14 @@ import {
   POS_REASON_HEADER,
   MAX_PUSH_OPS,
   SHARED_CONTENT_MAX_BYTES,
-  pullResponseSchema,
+  pullResponseV2Schema,
   pushResponseSchema,
   identityResponseSchema,
   receive,
   registerResponseSchema,
-  SYNC_PROTOCOL,
+  SYNC_PROTOCOL_V2,
+  POS_NODE_HEADER,
+  POS_PROTOCOL_HEADER,
   tick,
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
@@ -53,6 +56,9 @@ import {
   type FieldChange,
   type JournalReason,
   type JournalState,
+  type PulledOpV2,
+  type ScopeChanged,
+  type ServedScope,
   type SyncOperation,
   sameValue,
 } from '../../../core/sync';
@@ -347,7 +353,7 @@ export class SyncService {
         // passent « ancien nœud » (renvoyables après inscription de cette copie).
         if (previous) {
           this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope')`);
+          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign')`);
         }
       });
     } catch {
@@ -431,6 +437,7 @@ export class SyncService {
       pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
       statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
+      needsRealign: this.stateGet('needs_realign') === '1',
     };
   }
 
@@ -735,9 +742,11 @@ export class SyncService {
       } catch {
         return { ok: false, message: 'Réponse illisible : ce n’est pas un point de synchronisation Project OS.', protocol: null, clockOffsetMs: null };
       }
-      if (body.protocol !== SYNC_PROTOCOL) return { ok: false, message: `Protocole inconnu : « ${scrub(String(body.protocol))} » (attendu : ${SYNC_PROTOCOL}).`, protocol: null, clockOffsetMs: null };
+      // Protocole 2 exigé (R-48, L2-a) : un point qui annonce encore « project-os-sync/1 » est refusé à l'essai, comme
+      // à la jonction et à la synchronisation — la forme du tirage v2 ne serait pas servie à ce poste.
+      if (body.protocol !== SYNC_PROTOCOL_V2) return { ok: false, message: `Protocole inconnu : « ${scrub(String(body.protocol))} » (attendu : ${SYNC_PROTOCOL_V2}). Mettez le point à jour.`, protocol: typeof body.protocol === 'string' ? body.protocol : null, clockOffsetMs: null };
       const offset = typeof body.time === 'number' ? Math.round(body.time - (sentAt + Date.now()) / 2) : null;
-      return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
+      return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL_V2}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL_V2, clockOffsetMs: offset };
     } catch (e) {
       // Empreinte différente (revue MC35-K-E1) : point usurpé ou certificat changé, jamais « injoignable ».
       if (isPinMismatch(e)) return { ok: false, message: PIN_MISMATCH_MESSAGE, protocol: null, clockOffsetMs: null };
@@ -993,6 +1002,13 @@ export class SyncService {
     const url = `${check.url}${path}`;
     const via = this.viaFor(url);
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
+    // Protocole 2 (L2-a) : le poste annonce « /2 » sur chaque demande ; au tirage le nœud l'accompagne pour que le
+    // point compare la portée servie à ce nœud et la portée courante du compte (signal `scopeChanged`, §B.1).
+    headers[POS_PROTOCOL_HEADER] = SYNC_PROTOCOL_V2;
+    if (method === 'GET' && path.startsWith('/v1/ops')) {
+      const n = this.node();
+      if (n.state === 'registered' && n.node) headers[POS_NODE_HEADER] = n.node;
+    }
     // Contenu partagé (`PUT`, lot K-14) : octets bruts ; autres routes : JSON.
     if (body instanceof Uint8Array) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -1052,6 +1068,9 @@ export class SyncService {
       );
     }
     const token = this.tokenFor();
+    // Protocole 2 exigé (L2-a) : santé lue avant l'inscription — un point « project-os-sync/1 » ne sert pas le tirage
+    // scopé ; un nœud inscrit auprès de lui ne pourrait pas synchroniser. Même refus que `syncNow`.
+    await this.assertPointV2(token);
     // Compte choisi sur ce poste, vérifié par le point avant d'attribuer un nœud (LK4-8) ; sans compte choisi (juste
     // après `sync.join`), le jeton seul décide.
     const chosen = this.s.db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', this.s.actor.id);
@@ -1143,6 +1162,9 @@ export class SyncService {
     this.s.tx(() => {
       this.stateSet('last_seq', String(seq));
       this.stateSet('joined_seq', String(seq));
+      // Nouvelle copie (L2-b) : un éventuel signal de portée de l'ancienne copie ne la concerne plus — tout repart de
+      // la portée servie par cette jonction (`noteServedScope`).
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('scope_changed', 'needs_realign')`);
     });
   }
 
@@ -1162,6 +1184,190 @@ export class SyncService {
     this.stateSet('served_scope', JSON.stringify({ accountId, projects, reduced }));
   }
 
+  /* ------------------------------------------------------------ Lot L2 : protocole 2 et portée de la copie */
+
+  /**
+   * Santé du point lue et protocole 2 exigé (R-48, L2-a) — demande légère et gratuite, faite avant tout échange
+   * coûteux (archive de `sync.join`) ou avant toute synchronisation (`syncNow`) : un point qui annonce encore
+   * « project-os-sync/1 » est refusé, avec la version qu'il annonce dite, jamais « injoignable ».
+   */
+  private async assertPointV2(token: string): Promise<void> {
+    const res = await this.pointRequest('GET', '/v1/health', token, undefined, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    let protocol: unknown = null;
+    try {
+      protocol = (JSON.parse(new TextDecoder().decode(res.body)) as { protocol?: unknown }).protocol;
+    } catch {
+      protocol = null;
+    }
+    if (protocol !== SYNC_PROTOCOL_V2) {
+      throw new PosError(
+        'UNSUPPORTED',
+        `Protocole du point : « ${String(protocol ?? 'illisible').slice(0, 80)} » ; ce poste exige « ${SYNC_PROTOCOL_V2} ». Le point parle une version ancienne : mettez-le à jour ; la synchronisation est refusée, l'espace reste utilisable.`,
+      );
+    }
+  }
+
+  /** Projets présents dans la copie locale (témoin de la portée servie, extensions du tirage comprises). */
+  private copyProjects(): Set<string> {
+    return new Set(this.s.db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id));
+  }
+
+  /** Portée servie enregistrée à la jonction (`served_scope`, L1) — `reduced` est ignoré par la comparaison. */
+  private servedScopeStored(): { accountId: string; projects: string[] } | null {
+    const raw = this.stateGet('served_scope');
+    if (!raw) return null;
+    try {
+      const v = JSON.parse(raw) as { accountId?: unknown; projects?: unknown };
+      if (typeof v.accountId !== 'string' || !Array.isArray(v.projects) || !v.projects.every((p) => typeof p === 'string')) return null;
+      return { accountId: v.accountId, projects: v.projects as string[] };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Garde-fou de la copie réduite (protocole 2, L2-b) : une opération tirée n'est rejouée que si **toutes** les
+   * portées qu'elle porte tiennent dans la copie — `workspace` : toujours ; `account` : compte du jeton confirmé
+   * (titulaire inconnu : le filtre du point fait seul foi — admission) ; `project` : projet dans la copie, ou qui y
+   * entre par cette opération même (`createdIds` : `projects.create` le porte). Liste vide : « origine seule » (§A.5),
+   * jamais remise — retenue ici aussi.
+   */
+  private admitPulledOp(op: PulledOpV2): boolean {
+    if (!op.scopes.length) return false;
+    const holder = this.node().tokenAccountId ?? null;
+    const known = this.copyProjects();
+    for (const id of op.createdIds) known.add(id);
+    return op.scopes.every((s) => (s.kind === 'workspace' ? true : s.kind === 'account' ? holder === null || s.accountId === holder : known.has(s.projectId)));
+  }
+
+  /**
+   * Portée courante du titulaire du jeton sur ce poste (L2-b) : projets que le compte lit, décidés par le dispatcher
+   * de ce poste — appels `projects.list` puis `projects.get` de premier niveau, le même contrôle d'accès réel que
+   * `ContentFlows` et que `accountReadsProject` du point, sans dépendance au module `access`. Seuls les projets
+   * connus de la copie sont candidats : le gain d'un projet jamais servi est détecté par le signal du point
+   * (`noteScopeChange`), qui fait foi ; la comparaison locale couvre la perte et le gain d'un projet présent.
+   * `null` : la portée courante n'est pas décidable ici (autre compte choisi que le titulaire, exécuteur absent,
+   * permissions illisibles) — la comparaison locale ne conclut pas, sans jamais inventer une perte ni un gain.
+   */
+  private async readableProjectsNow(accountId: string): Promise<Set<string> | null> {
+    if (!this.topCall || accountId !== this.s.actor.id) return null;
+    const out = new Set<string>();
+    try {
+      const mine = (await this.topCall('access.myPermissions', {})) as { capabilities: { method: string; decision: string }[] };
+      const canList = mine.capabilities.find((x) => x.method === 'projects.list')?.decision;
+      if (canList === 'denied' || canList === undefined) return out;
+      for (const p of (await this.topCall('projects.list', {})) as { id: string }[]) {
+        try {
+          await this.topCall('projects.get', { id: p.id });
+          out.add(p.id);
+        } catch {
+          /* lecture refusée : hors de la portée du compte */
+        }
+      }
+    } catch {
+      /* permissions illisibles : portée courante inconnue — la comparaison locale ne conclut pas */
+      return null;
+    }
+    return out;
+  }
+
+  /**
+   * Comparaison de la portée servie à cette copie et de la portée courante du compte (L2-b) — le déclencheur du
+   * réalignement (L2-c, non fait ici) : le signal rendu par le point (`scopeChanged`) fait foi ; sans signal, la
+   * comparaison locale porte sur la portée de la copie (projets présents, extensions du tirage et portée persistée à
+   * la jonction comprises) contre celle que le compte lit. Différence : signal consigné dans `sync_state`
+   * (`scope_changed`, idempotent — le même signal n'est jamais réécrit) et dans l'historique (`sync.scope_changed`),
+   * et `needs_realign` posé ; retour à l'égalité : le signal est clos (`sync.scope_restored`) et l'indicateur retiré.
+   * Rend : la dérive est ouverte (réalignement requis).
+   */
+  private async noteScopeChange(pointSignal: ScopeChanged | null): Promise<boolean> {
+    const holder = this.node().tokenAccountId ?? null;
+    let signal: { served: ServedScope; current: ServedScope; source: ScopeChangeRecord['source'] } | null = pointSignal
+      ? { ...pointSignal, source: 'point' }
+      : null;
+    if (!signal && holder) {
+      const served = new Set(this.copyProjects());
+      const stored = this.servedScopeStored();
+      if (stored?.accountId === holder) for (const p of stored.projects) served.add(p);
+      const current = await this.readableProjectsNow(holder);
+      if (current !== null && !(served.size === current.size && [...served].every((p) => current.has(p)))) {
+        signal = {
+          served: { accountId: holder, projects: [...served].sort() },
+          current: { accountId: holder, projects: [...current].sort() },
+          source: 'poste',
+        };
+      }
+    }
+    const open = this.openScopeChange();
+    if (!signal) {
+      if (open) this.closeScopeChange(open);
+      return this.stateGet('needs_realign') === '1';
+    }
+    const unchanged =
+      open !== null &&
+      open.source === signal.source &&
+      open.served.accountId === signal.served.accountId &&
+      open.current.accountId === signal.current.accountId &&
+      open.served.projects.join('') === [...signal.served.projects].sort().join('') &&
+      open.current.projects.join('') === [...signal.current.projects].sort().join('');
+    if (!unchanged) {
+      const record: ScopeChangeRecord = {
+        served: { accountId: signal.served.accountId, projects: [...signal.served.projects].sort() },
+        current: { accountId: signal.current.accountId, projects: [...signal.current.projects].sort() },
+        detectedAt: new Date().toISOString(),
+        resolvedAt: null,
+        source: signal.source,
+      };
+      this.s.tx(() => {
+        this.stateSet('scope_changed', JSON.stringify(record));
+        this.stateSet('needs_realign', '1');
+        this.s.record({
+          projectId: null,
+          entityKind: 'sync_point',
+          entityId: 'point',
+          action: 'sync.scope_changed',
+          changes: [
+            { field: 'served', before: null, after: JSON.stringify(record.served) },
+            { field: 'current', before: null, after: JSON.stringify(record.current) },
+          ],
+          data: {
+            summary: `Portée de la copie différente de celle lue par le compte (signal ${record.source === 'point' ? 'du point' : 'de ce poste'}) : servie {${record.served.projects.join(', ') || '—'}} ; courante {${record.current.projects.join(', ') || '—'}}. Réalignement requis (lot L2-c).`,
+          },
+        });
+      });
+    }
+    return true;
+  }
+
+  /** Signal de portée actuellement ouvert (`sync_state.scope_changed`, `resolvedAt` nul) ; `null` sinon. */
+  private openScopeChange(): ScopeChangeRecord | null {
+    const raw = this.stateGet('scope_changed');
+    if (!raw) return null;
+    try {
+      const v = JSON.parse(raw) as ScopeChangeRecord;
+      return v && typeof v === 'object' && v.resolvedAt === null ? v : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Égalité de portées rétablie : le signal ouvert est clos (gardé, daté) et `needs_realign` retiré — historique tracé. */
+  private closeScopeChange(open: ScopeChangeRecord): void {
+    this.s.tx(() => {
+      this.stateSet('scope_changed', JSON.stringify({ ...open, resolvedAt: new Date().toISOString() }));
+      this.s.db.run(`DELETE FROM sync_state WHERE key = 'needs_realign'`);
+      this.s.record({
+        projectId: null,
+        entityKind: 'sync_point',
+        entityId: 'point',
+        action: 'sync.scope_restored',
+        changes: [{ field: 'current', before: JSON.stringify(open.current), after: JSON.stringify(open.served) }],
+        data: { summary: 'Portée de la copie et portée lue par le compte de nouveau égales : signal de changement clos.' },
+      });
+    });
+  }
+
   /**
    * Synchronisation : envoie les opérations en attente de ce nœud (compte du jeton), puis reçoit et rejoue les
    * opérations du point sous leur compte auteur (revalidées par l'autorité). Idempotence (revue P31-10) : une
@@ -1174,6 +1380,20 @@ export class SyncService {
       return { ok: false, message: node.state === 'unreadable' ? 'Coffre du poste illisible : le poste est traité comme non inscrit (file conservée, non envoyée). Réinscrivez ce poste.' : 'Poste non inscrit au point.', sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: null };
     }
     const token = this.tokenFor();
+    // Protocole 2 exigé (R-48, L2-a ; arbitrage 2) : la santé du point est lue avant tout autre échange — un point
+    // qui parle encore « project-os-sync/1 » refuse la synchronisation. L'espace, lui, s'ouvre et reste utilisable.
+    try {
+      await this.assertPointV2(token);
+    } catch (e) {
+      const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
+      // Jeton refusé par le point dès la santé (revue MC38-K37-5) : même règle qu'en cours de cycle — les copies
+      // reçues de contenus partagés sont masquées sur ce poste (décision locale) jusqu'à un jeton valable.
+      if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
+        const masked = this.contentFlows(token)?.maskHeld() ?? 0;
+        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+      }
+      return { ok: false, message, sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+    }
     const retired = this.retireOtherNodes(node.node);
     // Tri des envois par le titulaire **du coffre** (revue MC33-K-3) : compte de l'inscription gardé avec le nœud, si le
     // jeton actuel est celui de l'inscription ; jamais `token_account`, qui peut venir d'une archive restaurée. Nouveau
@@ -1240,6 +1460,8 @@ export class SyncService {
     let resetProposals = 0;
     let awaitingContent = 0;
     let executed = 0;
+    let scopeDrift = false;
+    let heldScope = 0;
     const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
     try {
       const flows = this.contentFlows(token);
@@ -1378,8 +1600,10 @@ export class SyncService {
       if (flows && accepted.size) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: accepted });
       // 2. Réception, par réponses bornées en octets par le point (revue LK3-1) : nouvelle demande tant que le numéro
       // d'ordre reçu avance et reste en deçà du dernier numéro du point ; bornée en nombre de réponses et en durée
-      // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin).
+      // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin). Forme du protocole 2 (L2-a) :
+      // `ops[].scopes` portée servie de chaque opération, `copies` (documents de copie — vides à ce lot), `scopeChanged`.
       const deadline = Date.now() + SYNC_LIMITS.pullMs;
+      let pointSignal: ScopeChanged | null = null;
       for (let rounds = 0; ; rounds++) {
         if (rounds >= SYNC_LIMITS.pullRounds || Date.now() > deadline) {
           throw new PosError('UNSUPPORTED', `Réception interrompue après ${rounds} réponse(s) du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
@@ -1387,10 +1611,12 @@ export class SyncService {
         const after = Number(this.stateGet('last_seq') ?? '0');
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
-        const pull = readPointResponse(pullResponseSchema, res.body, 'à la réception');
+        const pull = readPointResponse(pullResponseV2Schema, res.body, 'à la réception');
         // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu en en-tête (MC36-KS-1).
         const holder = res.headers.get(POS_ACCOUNT_HEADER);
         if (holder) this.confirmHolder(holder, token);
+        // Signal de changement de portée rendu par le point (ADR-K11 §B.1) : consigné après le tirage, ci-dessous.
+        if (pull.scopeChanged) pointSignal = pull.scopeChanged;
         if (!pull.ops.length) {
           // Tirage filtré par compte (R-48, lot L1) : le dernier numéro appliqué du point est au-delà et rien n'est
           // servi — les opérations qui suivent sont toutes hors de la portée du compte ; le poste saute ces numéros
@@ -1399,7 +1625,16 @@ export class SyncService {
           if (pull.last > after) this.s.tx(() => this.stateSet('last_seq', String(pull.last)));
           break;
         }
+        let stopped = false;
         for (const op of pull.ops) {
+          // Portée de l'opération servie (protocole 2) : hors de la copie → retenue, jamais rejouée — le point ne
+          // remet qu'à l'intersection « portée servie à ce nœud » ∩ « portée courante » ; ce garde-fou tient la copie
+          // quand le nœud n'est pas suivi au point (liaison perdue, inscription ancienne, reprise après incident).
+          if (!this.admitPulledOp(op)) {
+            heldScope += 1;
+            stopped = true;
+            break;
+          }
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
             this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
@@ -1448,9 +1683,16 @@ export class SyncService {
             }
           });
         }
+        // Une opération retenue hors copie arrête le tirage : les opérations suivantes dépendent d'elle (ordre gardé) ;
+        // elles seront relues à la prochaine synchronisation (ou après le réalignement, L2-c).
+        if (stopped) break;
         const reached = Number(this.stateGet('last_seq') ?? '0');
         if (reached <= after || reached >= pull.last) break;
       }
+      // Changement de portée (R-48, L2-b) : signal rendu par le point, ou différence relevée ici entre la portée de la
+      // copie et celle que le compte lit — consigné (`sync_state.scope_changed`, historique) ; `needs_realign` posé.
+      // Aucun réalignement à ce lot (L2-c) : la copie n'est jamais retirée ni refaite en cours de route.
+      scopeDrift = await this.noteScopeChange(pointSignal);
       // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis file des modules.
       if (flows && CONTENT_RECEPTION_IN_CYCLE) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
       executed = await this.runOutbox();
@@ -1491,7 +1733,10 @@ export class SyncService {
     if (statusGaps) parts.push(`${statusGaps} objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)`);
     const missing = this.missingPointObjects();
     if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
-    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+    // Portée (L2-b) : opérations retenues hors de la copie et différence de portée consignée — dits, jamais masqués.
+    if (heldScope) parts.push(`${heldScope} opération(s) du point retenue(s) : hors de la portée de cette copie`);
+    if (scopeDrift) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
+    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0'), ...(scopeDrift ? { needsRealign: true } : {}) };
   }
 
   /** Nombre d'objets créés au point et absents de ce poste (conflits « objet présent d'un seul côté », MC16-K-8). */
@@ -1777,7 +2022,7 @@ export class SyncService {
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 4096 });
       if (res.status !== 200) return null;
       const body = identityResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
-      return body.success && body.data.protocol === SYNC_PROTOCOL ? body.data.pointId : null;
+      return body.success && body.data.protocol === SYNC_PROTOCOL_V2 ? body.data.pointId : null;
     } catch (e) {
       // Empreinte différente (O-3) : dit tel quel, jamais « ne répond pas ».
       if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
@@ -1914,7 +2159,7 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign')`);
       return n;
     });
     // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la
@@ -2290,8 +2535,8 @@ export function passageCheck(session: WorkspaceSession, itemId: string, from: st
 
 /**
  * Réponse du point lue (revue MC17-K-3) : une réponse illisible (JSON invalide, ou conflit d'une sorte connue mais mal
- * formé) est dite avec sa cause, jamais « Synchronisation interrompue. » seule. Hypothèse : point et postes de même
- * version (`project-os-sync/1`).
+ * formé) est dite avec sa cause, jamais « Synchronisation interrompue. » seule. Protocole 2 : le poste exige
+ * « project-os-sync/2 » annoncé à la santé (L2-a) et lit les formes v2 (`pullResponseV2Schema` au tirage).
  */
 function readPointResponse<T>(schema: { parse(v: unknown): T }, body: Uint8Array, step: string): T {
   try {
@@ -2337,6 +2582,19 @@ export function transportMessage(e: unknown, secrets: readonly string[]): string
 }
 
 const UNREADABLE = Symbol('coffre illisible');
+
+/**
+ * Signal `scopeChanged` consigné sur le poste (`sync_state.scope_changed`, L2-b) : portée servie à la copie contre
+ * portée lue par le compte, à l'ouverture du signal ; `resolvedAt` nul tant que la dérive est ouverte. `source` :
+ * « point » (rendu dans la réponse v2, nœud suivi) ou « poste » (comparaison locale seule).
+ */
+interface ScopeChangeRecord {
+  served: { accountId: string; projects: string[] };
+  current: { accountId: string; projects: string[] };
+  detectedAt: string;
+  resolvedAt: string | null;
+  source: 'point' | 'poste';
+}
 
 interface ConflictRow {
   id: string;

@@ -255,16 +255,36 @@ export const registerRequestSchema = z.strictObject({ expectedAccountId: id.opti
 export const tokenRequestSchema = z.strictObject({ accountId: id });
 export const tokenResponseSchema = z.strictObject({ accountId: id, accountName: z.string(), token: z.string().min(24).max(200) });
 
-/* ------------------------------------------------------------------ Protocole 2 (R-48, ADR-K11 v4 §A, §B ; lot L0) */
+/* ------------------------------------------------------------------ Protocole 2 (R-48, ADR-K11 v4 §A, §B ; lot L2) */
 
 /*
- * Formes **figées** au lot L0, **non branchées** : le point et le poste parlent encore le protocole 1 (`SYNC_PROTOCOL`)
- * jusqu'aux lots L1 (point) et L2 (poste) ; L2 refuse alors les espaces d'équipe du protocole 1 (C-5). Le protocole 2 se
- * distingue par son nom à `GET /v1/health` : un poste du protocole 1 refuse un point du protocole 2 au lieu de lire des
- * formes qu'il ne connaît pas (leçon MC36-KS-1 : jamais un champ nouveau dans un corps strict lu par une version
- * ancienne).
+ * Formes **branchées** au lot L2-a : le point annonce `SYNC_PROTOCOL_V2` à `GET /v1/health` et `/v1/identity` ; le
+ * poste l'exige pour `sync.test`, `sync.register` (dont `sync.join`, santé relue avant l'archive) et `syncNow` — un
+ * point qui parle encore « project-os-sync/1 » est refusé, l'espace déjà configuré s'ouvre et reste utilisable
+ * (arbitrage 2 du lot). Le protocole 2 se distingue par son nom à `GET /v1/health` : un poste du protocole 1 refuse
+ * un point du protocole 2 au lieu de lire des formes qu'il ne connaît pas (leçon MC36-KS-1 : jamais un champ nouveau
+ * dans un corps strict lu par une version ancienne).
+ *
+ * Compatibilité des demandes : le point répond les formes du protocole 2 au tirage seulement quand le poste annonce
+ * « /2 » (`POS_PROTOCOL_HEADER` ci-dessous) ; une demande sans l'en-tête reçoit la forme 1 inchangée (un poste de la
+ * version 0.8.0 lit toujours `/v1/ops`). C'est le **protocole annoncé** qui choisit la forme, jamais la forme lue
+ * (règle symétrique de la leçon KS-1 : aucune forme nouvelle servie à un poste qui ne l'a pas annoncée).
  */
 export const SYNC_PROTOCOL_V2 = 'project-os-sync/2';
+
+/**
+ * En-tête de demande par lequel le poste annonce son protocole (`x-pos-protocol: project-os-sync/2`) : le point
+ * répond les formes du protocole 2 au tirage ; toute autre valeur (ou l'absence) reçoit la forme 1.
+ */
+export const POS_PROTOCOL_HEADER = 'x-pos-protocol';
+
+/**
+ * En-tête de demande portant le nœud du poste (`x-pos-node`, tirage et état initial v2) : la portée **servie à ce
+ * nœud** est gardée au point (`sync_state.served_scope:<nœud>`, relevée à l'inscription puis au fil du tirage) et
+ * comparée à la portée courante du compte — la différence est rendue en `scopeChanged` (§B.1). Nœud absent ou non
+ * attribué à ce compte : tirage à la portée courante seulement, sans signal (comportement du lot L1).
+ */
+export const POS_NODE_HEADER = 'x-pos-node';
 
 /**
  * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
@@ -284,6 +304,7 @@ export const pulledOperationV2Schema = syncOperationSchema.extend({
   refs: refsSchema,
   scopes: z.array(rowScopeSchema).max(1000),
 });
+export type PulledOpV2 = z.infer<typeof pulledOperationV2Schema>;
 
 /** Portée servie à un nœud : espace, projets entiers, compte ; les copies (réunion, partie) n'en font pas partie (B). */
 export const servedScopeSchema = z.strictObject({ accountId: id, projects: z.array(id).max(10_000) });
@@ -295,6 +316,7 @@ export type ServedScope = z.infer<typeof servedScopeSchema>;
  * état initial réduit (`GET /v1/snapshot?reduced=1`, au numéro qui suit les opérations acceptées).
  */
 export const scopeChangedSchema = z.strictObject({ served: servedScopeSchema, current: servedScopeSchema });
+export type ScopeChanged = z.infer<typeof scopeChangedSchema>;
 
 /** Objet d'une copie partielle (Q-10 (ii), Q-11) : ce que `items.get` accorde au compte, en lecture seule. */
 export const partialItemDocumentSchema = z.strictObject({
