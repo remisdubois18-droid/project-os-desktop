@@ -90,7 +90,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // `sync.operationState` (état d'une opération locale lu par un module, comme `sync.node`). 38 (MC44-K-3) :
     // `sync.operationStates` (même lecture pour une liste, méthode distincte). 44 (R-48 L0 ; MC71-UC-15, MC73-UA-5) : les
     // six méthodes `ui.*` de la disposition du compte courant ou du poste, motif commun vérifié ci-dessous.
-    expect(always.length).toBeLessThanOrEqual(44);
+    // 46 (MC105, L4.5) : `meetings.listInvited` et `meetings.getGuestCopy` — copies de réunion reçues par ce
+    // poste pour le titulaire de son jeton (table propre au poste, lecture seule par construction).
+    expect(always.length).toBeLessThanOrEqual(46);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);

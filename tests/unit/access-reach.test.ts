@@ -99,6 +99,14 @@ describe('guestReadGranted — permission dérivée « invité » (portée objet
     }
   });
 
+  it('lectures expansives ou contournables hors liste : historique, écarts de document, fichier de l’espace (contre-revue CTRL)', () => {
+    // `history.list` expose identifiants de comptes et titres réels des objets liés ; `documents.divergences`
+    // résout les objets courants du projet ; `shell.openPath` laisserait ouvrir `files/recordings/<réunion>/…`.
+    for (const m of ['history.list', 'documents.divergences', 'shell.openPath'] as const) {
+      expect(guestReadGranted({ account: alice, method: m, rule: RULES.get(m)!, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
+    }
+  });
+
   it('jamais : écriture, cible sans objet, autre objet, compte désactivé ou absent', () => {
     expect(guestReadGranted({ account: alice, method: 'items.update', rule: write, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
     expect(guestReadGranted({ account: alice, method: 'items.get', rule: read, target: { projectId: P1 }, guestsOf })).toBe(false);
