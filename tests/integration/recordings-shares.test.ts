@@ -706,7 +706,9 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     reads.length = 0;
     await sweepRefusedPublished(s, counting);
     expect(reads).not.toContain('ailleurs');
-  }, 60_000);
+    // Seuil du fichier porté à celui des autres essais lourds (trois balayages sur SWEEP_BATCH+5 partages) :
+    // ~9 s en isolation mais > 60 s sous la charge du verify complet (deux timeouts observés, aucun défaut).
+  }, 120_000);
 
   it('MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
     const { a, db, projectId, recording } = await ready();
