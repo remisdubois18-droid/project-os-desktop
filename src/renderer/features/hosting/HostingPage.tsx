@@ -3,6 +3,9 @@
  * l'équipe sur ce poste ; jeton d'amorçage affiché **une seule fois** (jamais relu) ; sauvegarde et restauration du
  * dossier du point. Aucun hébergement n'est obligatoire ; l'adresse se configure ensuite dans « Point de
  * synchronisation de l'équipe » (chantier K). L'assistant de mise en place de l'équipe (chantier P) renvoie ici.
+ * Lot L6 (arbitrage `REP-20261008-1700-O-L6.md`) : à la création, l'écran dit que ce poste hébergera les données de
+ * l'équipe sous la responsabilité de l'utilisateur et exige une confirmation explicite (L6-a) ; l'état de la
+ * sauvegarde planifiée est affiché (L6-c).
  */
 import { useId, useState } from 'react';
 import type { HostingLocalStatus } from '../../../core/contracts/api/hosting';
@@ -10,6 +13,21 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+
+/**
+ * État de la sauvegarde planifiée du point, joint au résultat de `hosting.localStatus` par le module (lot L6-c ;
+ * déclaré ici : le contrat `src/core/contracts/api/hosting.ts` n'est pas modifié, hors du périmètre du lot).
+ */
+interface HostingBackupInfo {
+  everyHours: number;
+  destinationDir: string;
+  lastAt: string | null;
+  lastPath: string | null;
+  lastSha256: string | null;
+  nextDueAt: string | null;
+  overdue: boolean;
+  lastError: string | null;
+}
 
 const TONES: Record<HostingLocalStatus['state'], string> = {
   absent: 'neutral',
@@ -77,7 +95,8 @@ export function HostingPage() {
   const [destination, setDestination] = useState('');
   const [archive, setArchive] = useState('');
   const [restoreDir, setRestoreDir] = useState('');
-  const s = status.data;
+  const [confirmed, setConfirmed] = useState(false);
+  const s = status.data as (HostingLocalStatus & { backup?: HostingBackupInfo | null }) | undefined;
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -152,6 +171,11 @@ export function HostingPage() {
                 L’espace doit être un espace d’équipe. Son état initial est une sauvegarde de l’espace ouvert. Un dossier contenant un point existant de cet espace
                 (par exemple restauré) est repris tel quel.
               </p>
+              <p className="banner banner-info" role="note">
+                Ce poste hébergera les données de l’équipe sous votre responsabilité : le dossier du point contient une copie complète de l’espace de l’équipe,
+                pas une copie réduite. Le point écoute sur ce poste seulement, ou sur l’adresse indiquée ci-dessous. Un poste ou un compte réservé à cet usage
+                est recommandé ; l’hébergement reste facultatif.
+              </p>
               <FormField label="Dossier du point" htmlFor={`${id}-dir`} hint="Hors du dossier de l’espace ; vide, absent, ou dossier d’un point existant." required>
                 <input id={`${id}-dir`} value={directory} onChange={(e) => setDirectory(e.target.value)} />
               </FormField>
@@ -177,7 +201,11 @@ export function HostingPage() {
                   </FormField>
                 </>
               )}
-              <Button variant="primary" disabled={busy || !directory.trim()} onClick={() => void create()}>
+              <label className="small">
+                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que ce poste hébergera les données de
+                l’équipe sous ma responsabilité.
+              </label>
+              <Button variant="primary" disabled={busy || !directory.trim() || !confirmed} onClick={() => void create()}>
                 Créer et démarrer le point
               </Button>
             </section>
@@ -219,7 +247,19 @@ export function HostingPage() {
                 </Button>
               ) : (
                 <>
-                  <Button variant="primary" disabled={busy || !s.available} onClick={() => void run(() => call('hosting.startLocal'))}>
+                  <Button
+                    variant="primary"
+                    disabled={busy || !s.available}
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          'Démarrer le point sur ce poste ? Ce poste hébergera les données de l’équipe sous votre responsabilité ; un poste ou un compte réservé à cet usage est recommandé.',
+                        )
+                      )
+                        return;
+                      await run(() => call('hosting.startLocal'));
+                    }}
+                  >
                     Démarrer le point
                   </Button>
                   <Button
@@ -244,6 +284,36 @@ export function HostingPage() {
                   </Button>
                 </>
               )}
+            </section>
+          )}
+          {s.point && s.backup && (
+            <section className="card" aria-label="Sauvegarde planifiée du point">
+              <h2>Sauvegarde planifiée du point</h2>
+              <p className="small">
+                Le point peut être la seule copie complète de l’espace : sa sauvegarde est essentielle. Toutes les {s.backup.everyHours} heures, pendant que
+                l’application est ouverte et le point arrêté, une archive remplace la précédente dans « {s.backup.destinationDir} », voisin du dossier du point.
+              </p>
+              <dl className="small">
+                <dt>Prochaine sauvegarde</dt>
+                <dd>
+                  {s.backup.nextDueAt ? `le ${formatDateTime(s.backup.nextDueAt)}` : 'non planifiée'}
+                  {s.backup.overdue && (
+                    <>
+                      {' '}
+                      <Badge tone="warning">en retard</Badge> — le point est en marche ou la dernière tentative a échoué ; elle aura lieu au prochain arrêt du
+                      point, application ouverte.
+                    </>
+                  )}
+                </dd>
+                <dt>Dernière sauvegarde</dt>
+                <dd>{s.backup.lastAt ? `le ${formatDateTime(s.backup.lastAt)} — ${s.backup.lastPath}` : 'aucune encore'}</dd>
+                {s.backup.lastError && (
+                  <>
+                    <dt>Dernier échec</dt>
+                    <dd>{s.backup.lastError}</dd>
+                  </>
+                )}
+              </dl>
             </section>
           )}
           {s.point && (
