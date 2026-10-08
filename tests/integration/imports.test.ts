@@ -222,7 +222,7 @@ describe('exécution', () => {
     expect(transition.data).toMatchObject({ comment: 'Import : statut repris de suivi-projet.csv, ligne 2 (référence d’origine « T-1 »)' });
     const lot = history.find((e) => e.entityKind === 'import')!;
     expect(lot).toMatchObject({ entityId: batch.id, action: 'created', correlationId: batch.id });
-    expect((lot.data as { summary: string }).summary).toBe('Import de « suivi-projet.csv » (Action) : 2 créé(s), 0 mis à jour, 0 inchangé(s), 1 ignoré(s), 3 en erreur');
+    expect((lot.data as { summary: string }).summary).toBe('Import de « suivi-projet.csv » (Action) : 2 créés, 0 mis à jour, 0 inchangé, 1 ignoré, 3 en erreur');
     const created = history.filter((e) => e.action === 'created' && e.entityKind === 'item');
     expect(created.every((e) => e.correlationId === batch.id)).toBe(true);
     expect(await app.call('imports.list', { projectId })).toHaveLength(1);
@@ -300,7 +300,7 @@ describe('exécution', () => {
     const [decision] = await app.call('items.list', { projectId });
     expect(decision).toMatchObject({ state: 'prise', origin: { kind: 'import', importId: batch.id, sourceLabel: 'decisions.csv, ligne 2' } });
     const lot = (await app.call('history.list', { projectId })).find((e) => e.entityKind === 'import')!;
-    expect((lot.data as { summary: string }).summary).toContain('dont 1 décision(s) importée(s) comme prise(s), confirmation distincte de Testeur');
+    expect((lot.data as { summary: string }).summary).toContain('dont 1 décision importée comme prise, confirmation distincte de Testeur');
   });
 
   it('empreinte : un changement dans le projet ou les correspondances après l’aperçu est refusé sans écriture', async () => {
@@ -391,7 +391,7 @@ describe('lots', () => {
     expect(after.find((i) => i.title === 'Nouvelle tâche')).toBeUndefined();
     expect(after.find((i) => i.title === 'Piloter le déploiement')!.fields.echeance).toBe('2026-12-01');
     const summaries = (await app.call('history.list', { projectId })).filter((e) => e.entityKind === 'import').map((e) => (e.data as { summary: string }).summary);
-    expect(summaries[0]).toContain('annulé : 1 objet(s) supprimé(s), 1 remis à leurs valeurs d’avant — motif : « Mauvaise version du fichier »');
+    expect(summaries[0]).toContain('annulé : 1 élément supprimé, 1 élément remis à ses valeurs d’avant — motif : « Mauvaise version du fichier »');
     await expect(app.call('imports.revert', { id: b3.id, reason: 'encore' })).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
