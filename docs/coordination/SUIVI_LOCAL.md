@@ -357,3 +357,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **F1 ÉCART mineur résiduel** : trois méthodes de la liste dépassaient encore la surface invité — `history.list` (événements : `actor_id`/`accountId`, titres réels des objets liés, noms+empreintes des pièces), `documents.divergences` (résout les objets courants du projet), `shell.openPath` (`files/recordings/<réunion>/…` résout la réunion → audio sans passer par `recordings.*`/accords R-31). **Resserré `79c6456b`** : les trois retirées de `GUEST_READ_METHODS` ; la remise des pièces aux invités n'étant pas construite, aucune perte côté poste invité.
 - Attentes complémentaires corrigées : `sync-pull-filtre` (le lien Alpha→Beta est désormais remis avec extrémité `link_ends` — L5-2, T1 dépassée) ; borne `always` 44→46 dans `access.test.ts` (les deux capacités `always` de MC105).
 - Verify complet relancé sur l'assemblage corrigé avec les outils Git for Windows au PATH (openssl/unzip — absents de la session, cause des 3 échecs `ENOENT` du run précédent) ; journal `verify-final.log`.
+
+### Verify complet final sur l'assemblage corrigé (`79c6456b`) — VERT
+
+- Journaux : `.git/devin-local/verify-final.log` + `e2e-final.log` (lancés avec les outils Git for Windows au PATH et `ELECTRON_RUN_AS_NODE` retiré — les deux causes environnementales des échecs du run précédent).
+- `check` : typecheck + lint:boundaries + lint:overlaps + vitest — **3 012 réussis, 72 ignorés, 0 échec** (426 s).
+- `test:e2e` : **106 réussis, 1 ignoré (attendu), 0 échec** (6,5 min) — `team-setup` verte avec l'attente corrigée.
+- Couvre MC98 → MC107, correctifs `d5aa2f13`/`872ab03f`/`edf7969b`, corrections CTRL nº8 `2e9a7c8a` + resserrement `79c6456b`.
+- Rappel environnement : `npm run verify` direct exige les outils Git for Windows au PATH et l'absence d'`ELECTRON_RUN_AS_NODE` — le lanceur `tools/devin-local.ps1` (DEVIN-VERIFIER.cmd) fait les deux.
