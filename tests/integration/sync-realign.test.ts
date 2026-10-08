@@ -20,7 +20,7 @@
  * Essais unitaires du report (audit de portée, clés étrangères, dépendantes orphelines) :
  * `tests/unit/realign-report.test.ts`.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -29,7 +29,10 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc, initialHlc, POS_REDUCED_HEADER } from '../../src/core/sync';
+import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { differingTables, replicatedFingerprints, replicatedFingerprintsInScope } from '../../src/backend/modules/sync/concordance';
+import { REALIGN_PREPARED_KEY } from '../../src/backend/modules/sync/realign';
 import { retiredStationEventRanges } from '../../src/backend/modules/sync/station';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -607,5 +610,220 @@ describe('R-48 lot L2-c : réalignement de la copie sur la portée du compte', (
     const res2 = (await b.call('sync.syncNow')) as { ok: boolean };
     expect(res2.ok).toBe(true);
     expect(db().all<{ id: string }>('SELECT id FROM sync_copy_documents ORDER BY kind, id').map((x) => x.id)).toEqual(['itm-copie-1', 'p-copie']);
+  });
+});
+
+/**
+ * Lot L2-g (arbitrages `REP-20261008-1930-K-L2g`, revue CTRL nº7 D1) : sérialisation d'un seul cycle par espace,
+ * reprise des reliquats à l'ouverture (dossiers voisins à nom fixe = marqueur de progression), idempotence du
+ * second cycle, point qui avance pendant l'échange, concordance bornée à la portée du compte.
+ */
+describe('R-48 lot L2-g : interruption, reprise, idempotence, concordance bornée', () => {
+  const dirNeighbors = (name: string) => ({
+    dir: join(root, 'espaces', name),
+    prep: join(root, 'espaces', `.${name}.preparation-pos`),
+    retired: join(root, 'espaces', `.${name}.realign-ancien`),
+  });
+
+  it('sérialisation : un second syncNow pendant le cycle est refusé proprement — un seul cycle à la fois', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-serie', s.noorToken);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    // La garde est posée avant le premier échange réseau : le second appel la voit à coup sûr (D1).
+    const results = (await Promise.all([b.call('sync.syncNow'), b.call('sync.syncNow')])) as { ok: boolean; message: string }[];
+    const busy = results.find((r) => !r.ok);
+    const done = results.find((r) => r.ok);
+    expect(done).toBeTruthy();
+    expect(busy?.message).toContain('déjà en cours');
+    // Garde levée à la fin du cycle : la synchronisation suivante tourne normalement.
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+  });
+
+  it('sérialisation : un second syncNow pendant le réalignement refuse — un seul échange a lieu', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-serie-ra', s.noorToken);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const results = (await Promise.all([b.call('sync.syncNow'), b.call('sync.syncNow')])) as { ok: boolean; realigned?: boolean; message: string }[];
+    const done = results.find((r) => r.ok);
+    const busy = results.find((r) => !r.ok);
+    expect(done?.realigned).toBe(true);
+    expect(busy?.message).toContain('déjà en cours');
+    // Un seul réalignement : copie réduite à Alpha, reliquats absents, demande close.
+    const { dir, prep, retired } = dirNeighbors('B-serie-ra');
+    expect(dir).toBeTruthy();
+    expect(existsSync(prep)).toBe(false);
+    expect(existsSync(retired)).toBe(false);
+    expect(stateOf(b, 'needs_realign')).toBeNull();
+    expect(b.requireSession().db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id)).toEqual([s.alpha]);
+  });
+
+  it('idempotence : le cycle suivant ne réaligne pas — même portée servie, aucun nouveau signal', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-idem', s.noorToken);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const snapshots = () => s.seen.filter((u) => u.startsWith('GET /v1/snapshot')).length;
+    const before = snapshots();
+    const res = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
+    expect(res.realigned).toBe(true);
+    expect(snapshots()).toBe(before + 1); // un seul état réduit demandé
+    const served = stateOf(b, 'served_scope');
+    const signal = stateOf(b, 'scope_changed');
+    // Mesure consignée dans le bilan (L2-g, arbitrage 6) — relevée aussi pour le rapport du chantier.
+    expect(res.message).toMatch(/en \d+(?:[,.]\d+)? s \(état reçu .+, copie préparée .+\)/);
+    console.log(`MESURE-REALIGNEMENT ${res.message.match(/en \d+(?:[,.]\d+)? s \(état reçu [^)]+\)/)?.[0]}`);
+    // Cycle suivant : portée servie identique — le point ne re-signalise pas, pas de second réalignement.
+    const res2 = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; needsRealign?: boolean; message: string };
+    expect(res2.ok).toBe(true);
+    expect(res2.realigned).toBeUndefined();
+    expect(res2.needsRealign).toBeUndefined();
+    expect(res2.message).not.toContain('réalignement');
+    expect(snapshots()).toBe(before + 1);
+    expect(stateOf(b, 'served_scope')).toBe(served);
+    expect(stateOf(b, 'scope_changed')).toBe(signal); // signal clos, jamais réécrit
+    expect(stateOf(b, 'needs_realign')).toBeNull();
+    expect(b.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'sync.scope_changed'`)!.n).toBe(1);
+  });
+
+  it('reprise : reliquats retirés à l’ouverture quand l’espace est la copie cohérente', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-rep1', s.noorToken);
+    await b.call('workspace.close');
+    const { dir, prep, retired } = dirNeighbors('B-rep1');
+    // Reliquats d'un réalignement mort avant l'échange : préparation entamée + copie mise de côté restée.
+    mkdirSync(prep, { recursive: true });
+    writeFileSync(join(prep, 'fragment.txt'), 'x');
+    mkdirSync(retired, { recursive: true });
+    await b.call('workspace.open', { directory: dir });
+    expect(existsSync(prep)).toBe(false);
+    expect(existsSync(retired)).toBe(false);
+    expect(b.requireSession().db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
+  });
+
+  it('reprise : échange interrompu entre les renommages — la copie mise de côté est remise en place', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-rep2', s.noorToken);
+    const { dir, prep, retired } = dirNeighbors('B-rep2');
+    // Signal de portée encore ouvert dans la copie servie : il survit à la reprise (le cycle suivant reprend).
+    b.requireSession().db.run(`INSERT INTO sync_state (key, value) VALUES ('needs_realign', '1')`);
+    await b.call('workspace.close');
+    // Fenêtre entre « espace → .realign-ancien » et « .preparation-pos → espace » : processus mort ici.
+    renameSync(dir, retired);
+    mkdirSync(prep, { recursive: true });
+    writeFileSync(join(prep, 'fragment.txt'), 'x');
+    expect(existsSync(dir)).toBe(false);
+    // Redémarrage du poste (nouvelle application sur les mêmes réglages) : le balayage des reliquats au démarrage
+    // restaure la copie cohérente avant toute ouverture — l'espace rejoint est dans les récents.
+    const b2 = app('B-rep2');
+    await b2.call('workspace.open', { directory: dir });
+    // L'ancienne copie (cohérente) est de nouveau l'espace ; la préparation interrompue est retirée.
+    expect(existsSync(retired)).toBe(false);
+    expect(existsSync(prep)).toBe(false);
+    const db = b2.requireSession().db;
+    expect(db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
+    expect(stateOf(b2, 'needs_realign')).toBe('1');
+  });
+
+  it('reprise : préparation complète seule promue — « à envoyer » passées « à appliquer au retour »', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-rep3', s.noorToken);
+    const { dir, prep } = dirNeighbors('B-rep3');
+    const copyId = stateOf(b, 'copy_id');
+    const node = (await b.call('sync.node')).node!;
+    await b.call('workspace.close');
+    // Copie de préparation complète laissée par un arrêt entre la fin du report et l'échange : marque posée
+    // (comme `reportStationData` en fin de geste), une opération encore « à envoyer ».
+    cpSync(dir, prep, { recursive: true });
+    const pdb = new SqliteDb(join(prep, 'workspace.sqlite'));
+    pdb.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, hlc, node, state, reason, transactions, updated_at) VALUES ('op-reprise', 'items.update', '{}', '[]', '{}', ?, 'Noor', ?, ?, ?, 'pending', NULL, 1, ?)`,
+      s.noor.id,
+      new Date().toISOString(),
+      formatHlc(initialHlc(node)),
+      node,
+      new Date().toISOString(),
+    );
+    pdb.run(`INSERT INTO sync_state (key, value) VALUES (?, '7')`, REALIGN_PREPARED_KEY);
+    pdb.close();
+    rmSync(dir, { recursive: true });
+    // Redémarrage du poste (nouvelle application sur les mêmes réglages) : la copie préparée complète, seule
+    // restante, est promue à la place de l'espace par le balayage des reliquats au démarrage.
+    const b2 = app('B-rep3');
+    await b2.call('workspace.open', { directory: dir });
+    // Promue à la place de l'espace : identifiant de copie conservé, marque consommée, opération marquée
+    // « à appliquer au retour » (jamais sautée par la règle « connue » à sa remise du point).
+    expect(stateOf(b2, 'copy_id')).toBe(copyId);
+    expect(stateOf(b2, REALIGN_PREPARED_KEY)).toBeNull();
+    const op = b2.requireSession().db.get<{ state: string; reason: string | null }>(`SELECT state, reason FROM sync_ops WHERE id = 'op-reprise'`);
+    expect(op).toEqual({ state: 'pending', reason: 'at-return' });
+    expect(b2.requireSession().db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
+  });
+
+  it('le point avance pendant l’échange : last_seq := n ne masque pas le signal ni les opérations suivantes', async () => {
+    const s = await setup();
+    // Relais : après avoir servi l'état réduit demandé par le réalignement (nœud annoncé — la jonction ne le
+    // porte pas), il rend Beta à Noor au point : le point avance à n+1 pendant que la copie s'échange à n.
+    const up = new URL(s.url);
+    let advanced: Promise<unknown> | null = null;
+    const relay = createServer((req, res) => {
+      const realignFetch = (req.url ?? '').startsWith('/v1/snapshot') && typeof req.headers['x-pos-node'] === 'string';
+      const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode ?? 500, r.headers);
+        r.pipe(res);
+        if (realignFetch && !advanced) {
+          // L'état servi est figé (réponse terminée) : l'écriture au point prend seq n+1 pendant que la copie
+          // s'échange encore à n côté poste (restauration, report, renommages, réouverture).
+          advanced = new Promise<void>((done) => res.once('finish', done)).then(async () => {
+            await s.a.call('access.assign', { accountId: s.noor.id, roleId: s.collab.id, scope: { kind: 'project', projectId: s.beta } });
+            await s.a.call('sync.syncNow');
+            return true;
+          });
+        }
+      });
+      req.pipe(u);
+    });
+    relays.push(relay);
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    const relayUrl = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+    const { b } = await joinPoste(s, 'B-avance', s.noorToken, relayUrl);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    const db = () => b.requireSession().db;
+    // Noor perd Beta : le réalignement sert l'état à n ; pendant l'échange, Beta lui est rendue (n+1).
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const res = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; lastSeq: number | null };
+    expect(res.realigned).toBe(true);
+    expect(db().all<{ id: string }>('SELECT id FROM projects').map((r) => r.id)).toEqual([s.alpha]);
+    await advanced; // l'écriture du point est posée avant le cycle suivant
+    // `last_seq := n` n'a rien masqué : le cycle suivant voit le nouveau signal de portée et réaligne à n′.
+    const res2 = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
+    expect(res2.realigned).toBe(true);
+    expect(db().all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
+    expect(db().get('SELECT 1 AS x FROM items WHERE id = ?', s.itemB)).toBeTruthy();
+    expect(stateOf(b, 'needs_realign')).toBeNull();
+    // Le signal précédent reste clos ; le nouveau est clos par le second réalignement — jamais écrasé.
+    expect(JSON.parse(stateOf(b, 'scope_changed') ?? '{}')).toMatchObject({ resolvedAt: expect.any(String) });
+  });
+
+  it('concordance bornée : la copie réduite et le point concordent sur la portée servie — le plein tableau ne se réactive pas', async () => {
+    const s = await setup();
+    const { b } = await joinPoste(s, 'B-concord', s.noorToken);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    const modules = [...BACKEND_MODULES, temoin()];
+    const scope = JSON.parse(stateOf(b, 'served_scope')!) as { accountId: string; projects: string[] };
+    const view = { accountId: scope.accountId, readableProjects: new Set(scope.projects) };
+    // Bornée à la portée servie (mêmes lignes que l'état réduit) : aucune divergence — l'audit du réalignement
+    // garantit déjà « rien hors portée » ; les lignes en portée sont identiques ici et au point.
+    expect(differingTables(replicatedFingerprintsInScope(b.requireSession().db, modules, view), replicatedFingerprintsInScope(s.p.requireSession().db, modules, view))).toEqual([]);
+    // Plein tableau : les lignes hors portée du point divergent — preuve qu'elle ne doit jouer qu'à
+    // l'inscription d'origine (`last_seq === null`), jamais après un réalignement (last_seq posé ici).
+    expect(stateOf(b, 'last_seq')).not.toBeNull();
+    expect(differingTables(replicatedFingerprints(b.requireSession().db, modules), replicatedFingerprints(s.p.requireSession().db, modules)).length).toBeGreaterThan(0);
   });
 });
