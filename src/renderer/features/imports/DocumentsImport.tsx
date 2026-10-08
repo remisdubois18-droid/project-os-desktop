@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import type { DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BatchReport } from './BatchReport';
@@ -90,7 +91,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
       <section className="imports-card" aria-labelledby="imports-docs-done">
         <h2 id="imports-docs-done">Compte rendu de l’import de documents</h2>
         <p role="status">
-          {result.counts.created} document(s) importé(s), {result.counts.skipped} ignoré(s), {result.counts.error} en erreur.
+          {plural(result.counts.created, 'document importé', 'documents importés')}, {plural(result.counts.skipped, 'ignoré', 'ignorés')}, {plural(result.counts.error, 'en erreur', 'en erreur')}.
         </p>
         <BatchReport batch={result} />
         <div className="imports-actions">
@@ -174,7 +175,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
           )}
           <div className="imports-actions">
             <Button variant="primary" disabled={selected.size === 0 || !!progress} onClick={() => void run()}>
-              {`Importer ${selected.size} document(s)`}
+              {`Importer ${plural(selected.size, 'document', 'documents')}`}
             </Button>
             <Button onClick={onFinished}>Annuler</Button>
             {progress && <Spinner label={progress} />}

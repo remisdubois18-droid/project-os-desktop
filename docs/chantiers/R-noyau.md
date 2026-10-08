@@ -974,3 +974,30 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `REP-20260930-2130-MC11.md`) et appliquées le même jour (journal ci-dessus). Elles sont désormais consignées dans
   chaque demande. **R-13** (ton des écrans d'import, 2026-10-05) : répondue par la coordination le 2026-10-07
   (option a, autorisation bornée — `docs/coordination/reponses/REP-20261007-2300-R-13.md`).
+- 2026-10-08T07:00Z — **R-13 appliquée : ton des écrans d'import conforme à TON.md/GLOSSAIRE.md** (agent rôle R,
+  branche `devin/r-imports-ton`). Fait : « Type d'objet à importer » → « Type d'élément à importer » (intitulé et
+  titre de l'étape 1) ; « objet » remplacé par « élément » dans les textes visibles (colonne du compte rendu, motifs
+  d'annulation, messages du service) ; pluriels entre parenthèses supprimés au profit de `plural()` du noyau —
+  « N créé(s) », « N ligne(s) », « N document(s) », « N objet(s) », « N décision(s) », « N feuille(s) »,
+  « N ligne(s) vide(s) », « N importé(s) » — dans `src/renderer/features/imports/**` (`ImportWizard.tsx`,
+  `BatchReport.tsx`, `DocumentsImport.tsx`) et dans les messages et résumés d'historique de
+  `src/backend/modules/imports/service.ts`. Vouvoiement vérifié (aucun tutoiement) ; aucun renommage au-delà des
+  prescriptions. **P-6 — attentes adaptées (autorisation bornée R-13, aucune autre ligne touchée)** :
+  `tests/e2e/imports.spec.ts` (l. 63, 107, 109, 141, 144, 154, 193, 194, 220, 221, 232, 267, 268, 290, 297, 299,
+  302, 303) ; `tests/e2e/imports-formats-extra.spec.ts` (l. 63, 64) ; `tests/e2e/imports-refus.spec.ts`
+  (l. 4 commentaire, l. 36 : regex `/\d+ ligne\(s\) de données/` → `/\d+ lignes? de données/`, couvre singulier et
+  pluriel, même portée). **Vérifié** : `npm run check` — typecheck sortie 0, frontières conformes, chevauchements
+  statiques « Bloquants nouveaux (0) » ; Vitest 2912 réussis, 74 ignorés, **7 échoués** dont 3 attentes citant les
+  anciens libellés dans `tests/integration/imports.test.ts` (l. 225 « 2 créé(s), … 0 inchangé(s), 1 ignoré(s) »,
+  l. 303 « dont 1 décision(s) importée(s) comme prise(s) », l. 394 « 1 objet(s) supprimé(s), 1 remis à leurs valeurs
+  d'avant » — fichier attribué à H, hors de l'autorisation bornée : non modifié, voir blocage ci-dessous), 1 échec en
+  cascade (`tests/unit/formats-matrix.test.ts` : la preuve « formats:csv:import » citait ce même fichier) et 3 échecs
+  d'environnement (`openssl`/`unzip` absents du PATH : `access-review-m2.test.ts` ×2, `extensions-x3-securite.test.ts`
+  ×1 — rejoués **verts** avec `D:\Git\usr\bin` au PATH : 27 réussis, échecs préexistants sans rapport avec le lot).
+  E2E (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs tests/e2e/imports.spec.ts
+  tests/e2e/imports-refus.spec.ts tests/e2e/imports-formats-extra.spec.ts`, `ELECTRON_RUN_AS_NODE` retiré) : **7/7
+  réussis** (13,9 s). **Blocage pour la coordination** : `tests/integration/imports.test.ts` (H) et
+  `tests/qualite/import-utf16.spec.ts` (l. 53-54 « Importer 2 ligne(s) », « 2 créé(s) »),
+  `tests/qualite/import-mpx.spec.ts` (l. 57-58 « Importer 3 ligne(s) », « 3 créé(s) ») citent les anciens libellés
+  et échoueront tant que leurs attentes ne seront pas adaptées par leurs responsables (même traitement que R-13) ;
+  `verify` complet à l'assemblage par la coordination (REP-20261007-2300-R-13, point 4).

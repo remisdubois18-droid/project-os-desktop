@@ -60,7 +60,7 @@ test('planification MPX importée depuis l’assistant : table choisie, dates co
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   const counts = page.getByRole('list', { name: 'Synthèse de l’aperçu' });
   await expect(counts.locator('[data-count="create"]')).toHaveText('2 à créer');
-  await page.getByRole('button', { name: 'Importer 2 ligne(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
+  await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
   await app.close();
 });
