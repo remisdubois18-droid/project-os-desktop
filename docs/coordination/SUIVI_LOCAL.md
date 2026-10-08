@@ -222,3 +222,8 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **L4.1-4.3 lance** (agent `bd2bafff`, `devin/k-l4-reunions`, arbitrages `REP-20261008-1800-K-L4.md`) : meetings.0002 account_id, participant-compte, document invite deterministe + port `meetingGuests` — debloque `'guest'` de L3. Remise de copies/withdraw/fusion brouillon : apres L2-c.
 - `verify` complet relance sur l'assemblage (couvre MC98+correctifs+MC99+MC100 ; journal `$env:TEMP\verify-mc100.log`).
 - En cours : `c66760a1` (L2-c), `d37c46f8` (L5-1), `bd2bafff` (L4.1-4.3).
+
+### Controle des chevauchements : invocation locale corrigee
+
+- Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
+- Question a trancher ensuite : mettre a jour la branche COORD du registre vers `devin/preparation-locale` (fichier du registre, demande « Demandes au coordinateur ») ou documenter le `--base` dans la procedure — a reporter au proprietaire ou en EC suivant.
