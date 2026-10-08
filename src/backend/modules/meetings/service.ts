@@ -7,30 +7,30 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type {
-  AgendaPoint,
-  Attachment,
-  Attendance,
-  GuestMeetingDocument,
-  GuestMeetingSummary,
-  MeetingDetail,
-  MeetingProposal,
-  MeetingsConfigState,
-  MeetingSummary,
-  MeetingTypeConfig,
-  MinutesDraft,
-  MinutesSection,
-  MinutesVersion,
-  Participant,
-  Preparation,
-  ProposalAlert,
+import {
+  guestMeetingDocumentSchema,
+  type AgendaPoint,
+  type Attachment,
+  type Attendance,
+  type GuestMeetingDocument,
+  type GuestMeetingSummary,
+  type MeetingDetail,
+  type MeetingProposal,
+  type MeetingsConfigState,
+  type MeetingSummary,
+  type MeetingTypeConfig,
+  type MinutesDraft,
+  type MinutesSection,
+  type MinutesVersion,
+  type Participant,
+  type Preparation,
+  type ProposalAlert,
 } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { buildMinutes } from '../../../core/meetings/minutes';
@@ -447,7 +447,7 @@ export class MeetingService {
         this.s.db.run(
           `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
            VALUES (?, ?, ?, ?, NULL, '', 0, ?, ?, ?, ?)`,
-          newId(),
+          this.s.newEntityId(),
           item.id,
           i + 1,
           title,
@@ -522,7 +522,7 @@ export class MeetingService {
       }
       if (!title) throw new PosError('VALIDATION', 'L’intitulé du point est obligatoire.', [{ path: 'title', message: 'L’intitulé du point est obligatoire.' }]);
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_agenda WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
-      const id = newId();
+      const id = this.s.newEntityId();
       const now = this.s.now();
       this.s.db.run(
         `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
@@ -666,7 +666,7 @@ export class MeetingService {
       }
       this.assertUniqueName(c.meeting.id, name);
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
-      const id = newId();
+      const id = this.s.newEntityId();
       this.s.db.run(
         'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
@@ -765,7 +765,7 @@ export class MeetingService {
     if (size > MAX_ATTACHMENT_BYTES) {
       throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
     }
-    const id = newId();
+    const id = this.s.newEntityId();
     const fileName = safeFileName(basename(sourcePath));
     const relativePath = `files/meetings/${meetingId}/${id}-${fileName}`;
     const dir = join(workspacePaths(this.s.info.directory).files, 'meetings', meetingId);
@@ -1045,7 +1045,7 @@ export class MeetingService {
       if (last && JSON.stringify(last.sections) === JSON.stringify(draft.sections)) {
         throw new PosError('VALIDATION', `Le brouillon est identique à la version ${last.version} déjà publiée.`);
       }
-      const id = newId();
+      const id = this.s.newEntityId();
       const version = (last?.version ?? 0) + 1;
       this.s.db.run(
         'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1101,16 +1101,57 @@ export class MeetingService {
   }
 
   /**
-   * « Réunions où je suis invité » (R-48) : liste les **copies de réunion reçues** par ce poste. Aucune copie
-   * n'est encore remise ni tenue (livraison L4.4+, tables de copies L4.5) : refus lisible plutôt qu'une liste
-   * vide qui ferait croire qu'aucune invitation n'existe.
+   * Copies de réunion reçues par ce poste (R-48, lot L4.5) : lignes `sync_copy_documents` de genre `meeting`,
+   * table propre au poste écrite par la synchronisation seule (L2-f). Chaque document stocké est relu et
+   * validé par le contrat (`guestMeetingDocumentSchema`) ; une ligne illisible ou qui ne s'accorde pas à sa
+   * clé refuse la lecture (`INTERNAL` : donnée corrompue, jamais une absence silencieuse). Sans la table
+   * (espace sans module `sync`) : aucune copie.
    */
-  listInvited(_params: { from?: string | undefined; to?: string | undefined; limit?: number | undefined }): GuestMeetingSummary[] {
-    throw new PosError('VALIDATION', '« Réunions où vous êtes invité » arrive avec la remise des réunions invitées : ce poste n’en détient encore aucune copie.');
+  private guestCopies(): { id: string; doc: GuestMeetingDocument }[] {
+    if (!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`)) return [];
+    return this.s.db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = 'meeting' ORDER BY id`).map((row) => {
+      let doc: GuestMeetingDocument;
+      try {
+        doc = guestMeetingDocumentSchema.parse(JSON.parse(row.document));
+      } catch {
+        throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${row.id}).`, { meetingId: row.id });
+      }
+      if (doc.meetingId !== row.id) throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${row.id}).`, { meetingId: row.id });
+      return { id: row.id, doc };
+    });
   }
 
-  /** Copie de lecture d'une réunion invitée : aucune copie n'est remise à ce lot — document absent proprement. */
+  /**
+   * « Réunions où je suis invité » (R-48, L4.5) : les copies de réunion remises à ce poste, résumées.
+   * `from`/`to` bornent la date de la réunion (une réunion sans date ne répond à aucune borne) ; ordre
+   * déterministe : date puis identifiant (les réunions sans date d'abord, comme `list`) ; `limit` borne.
+   */
+  listInvited(params: { from?: string | undefined; to?: string | undefined; limit?: number | undefined }): GuestMeetingSummary[] {
+    const summaries = this.guestCopies().map(
+      ({ doc }): GuestMeetingSummary => ({
+        meetingId: doc.meetingId,
+        projectId: doc.projectId,
+        projectName: doc.projectName,
+        title: doc.title,
+        date: doc.date,
+        meetingTypeLabel: doc.meetingTypeLabel,
+        category: doc.category,
+        minutesVersion: doc.minutesVersions.at(-1)?.version ?? null,
+        computedAt: doc.computedAt,
+      }),
+    );
+    const filtered = summaries.filter((s) => (!params.from || (s.date !== null && s.date >= params.from)) && (!params.to || (s.date !== null && s.date <= params.to)));
+    filtered.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.meetingId.localeCompare(b.meetingId));
+    return params.limit === undefined ? filtered : filtered.slice(0, params.limit);
+  }
+
+  /**
+   * Copie de lecture d'une réunion invitée (L4.5) : le document reçu tel que stocké, validé à la lecture ;
+   * `NOT_FOUND` quand aucune copie de cette réunion n'est remise à ce poste.
+   */
   getGuestCopy(meetingId: string): GuestMeetingDocument {
-    throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.', { meetingId });
+    const found = this.guestCopies().find((c) => c.id === meetingId);
+    if (!found) throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.', { meetingId });
+    return found.doc;
   }
 }
