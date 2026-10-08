@@ -94,27 +94,31 @@ export function projectReach(input: ProjectReachInput): ProjectReach {
 }
 
 /**
- * Lectures qu'un invité peut recevoir par permission dérivée (liste positive, CTRL nº8, MC103-1) : seules les
- * méthodes rendant **l'objet lui-même** — l'objet `items` (la réunion, l'objet qu'elle a produit), ses
- * transitions et son historique, le document quand la production ou la pièce jointe en est un, le fichier de
- * l'espace. Les lectures `meetings.*` internes en sont exclues : `meetings.get` joint les identifiants de
- * comptes des participants, les `itemId` et titres réels des objets liés, l'`absolutePath` des pièces jointes ;
- * `meetings.preparation` rend le dossier de préparation de tout le projet ; `meetings.checkProposal` rend les
- * titres d'objets voisins — au-delà de la surface arbitrée (« la réunion elle-même », REP-20261004-2330 §17),
- * qui est pour l'invité la copie reçue (`meetings.listInvited`/`meetings.getGuestCopy`, capacités `always`).
- * Une variante masquée de `meetings.get` est un travail ultérieur possible.
+ * Lectures qu'un invité peut recevoir par permission dérivée (liste positive, CTRL nº8, MC103-1 ; resserrée à
+ * la contre-revue) : seules les lectures rendant **l'objet lui-même** — l'objet `items` (la réunion, l'objet
+ * qu'elle a produit) et le document quand la production en est un. Exclues :
+ * - les lectures `meetings.*` internes : `meetings.get` joint les identifiants de comptes des participants, les
+ *   `itemId` et titres réels des objets liés, l'`absolutePath` des pièces jointes ; `meetings.preparation` rend
+ *   le dossier de préparation de tout le projet ; `meetings.checkProposal` rend les titres d'objets voisins ;
+ * - `history.list` : les événements de la réunion portent `actor_id`/`accountId`, les `itemId` et titres réels
+ *   des objets liés, noms et empreintes des pièces — la neutralisation du document invité serait contournée ;
+ * - `documents.divergences` : résout les objets courants du projet désignés par le document (même famille que
+ *   le dossier de préparation) ;
+ * - `shell.openPath` : le chemin `files/recordings/<réunion>/…` résout la réunion — un invité y ouvrirait les
+ *   fichiers audio en contournant les lectures `recordings.*` (accords R-31) ; la remise des pièces jointes
+ *   aux invités n'est pas construite, rien n'est perdu côté poste invité.
+ * La surface invité de la réunion est la copie reçue (`meetings.listInvited`/`meetings.getGuestCopy`, capacités
+ * `always`) — les lectures listées rendent l'objet lui-même, borné à la surface arbitrée (« la réunion
+ * elle-même », REP-20261004-2330 §17). Une variante masquée de `meetings.get` est un travail ultérieur possible.
  */
 export const GUEST_READ_METHODS: ReadonlySet<string> = new Set([
   'items.get',
   'items.availableTransitions',
-  'history.list',
   'documents.get',
   'documents.pathToOpen',
   'documents.exportPdf',
   'documents.previewPdf',
   'documents.previewFile',
-  'documents.divergences',
-  'shell.openPath',
 ]);
 
 /**
