@@ -311,3 +311,22 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 |---|---|---|
 | `36d5fefb` | **L2-g** (relance de `a9a5d1a3`, annule) | `devin/k-l2g` / `k-afef7f9ea98c` |
 | `7360c057` | **L4.4+4.5** (relance de `5d9e6e7c`, annule) — **livre, integre** | `devin/k-l4-45` / `s-afef7f9ea98c` |
+
+### MC106 — L2-g : serialisation, reprise des reliquats, idempotence, concordance bornee (`f55f660b`)
+
+- Livraison `d770b486` (agent `36d5fefb`, branche `devin/k-l2g`, base `15ed58c3`) : 9 fichiers, +926/-21, perimetre K `modules/sync/**` respecte.
+- **D1 corrige** : garde en memoire `syncCycles` par dossier d'espace, partagee entre les instances du service (la session est remplacee pendant l'echange) ; second `syncNow` = `syncBusyResult` lisible, jamais de cycle concurrent ; meme refus au gestionnaire quand la session est absente (fenetre d'echange).
+- **Reprise** : scan au demarrage (`createSyncHandlers`) des reliquats `.<nom>.preparation-pos`/`.realign-ancien` sur les espaces connus + parents + dossier par defaut ; `onSessionOpen` pour un espace present ; `recoverRealignResidues` : espace present → reliquats retires ; espace absent + copie mise de cote → **remise en place** ; preparation marquee complete (`realign_prepared` pose en dernier du report, apres les fichiers) → promue (pending → `at-return`) ; incomplète → retiree. `realignDirsInProgress` empeche la reprise pendant un echange en cours.
+- **Idempotence** : second `syncNow` apres realignement sans nouveau `scopeChanged` ; marque `at-return` effacee sur le chemin « deja present » (exception P31-10) ; point qui avance pendant l'echange non masque (`last_seq` n'occulte pas le signal suivant).
+- **Concordance bornee** : `replicatedFingerprintsInScope` (meme verdict `rowVerdict` que l'etat reduit) — la concordance plein-tableau ne joue qu'a l'inscription (`last_seq === null`) ; pas de fausse divergence post-realignement.
+- **Mesure** : bilan `en 0,3 s (etat recu 34,7 Ko, copie preparee 1,1 Mo)` — consignee dans le message du cycle et le journal.
+- Controle sur l'assemblage : sync-realign 15/15, realign-reprise 8/8, concordance-portee 5/5, protocole 5/5, meetings-copies 2/2 — **39/39** ; typecheck + lint:boundaries exit 0. Agent : suite complete 3002/0 echec, e2e 105/1 (l'echec = l'attente `team-setup` deja corrigee par `872ab03f` — non reprise, fichier d'un autre chantier).
+- Conflit de fusion : `K-collaboration.md` (deux entrees datees au meme endroit) resolu en gardant les deux ; `service.ts` fusionne sans conflit (regions disjointes MC105/L2-g).
+
+### Vague 9 — L5-2 lance
+
+| Agent | Mission | Branche / worktree |
+|---|---|---|
+| (a lancer) | **L5-2** : extrémités de remplacement servies avec leur lien (verdict, tirage `link-end`, application directe) — bloquant CTRL n7 | `devin/k-l5-2` / `k-afef7f9ea98c` |
+
+- Arbitrage : `REP-20261008-2130-K-L5-2.md` (gel `REP-20261008-1715` applique, capacite annoncee au tirage precisee).
