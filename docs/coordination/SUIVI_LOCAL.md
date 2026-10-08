@@ -188,3 +188,17 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Livraison `4a6c33ee` (6 fichiers, perimetre Q seul — aides `tests/qualite/` et journal inclus) : N1 coupure par arret du processus point puis redemarrage meme dossier/port ; N2 DPAPI persistant apres fermeture applicative (quit propre requis — un kill dur peut rendre le coffre illisible, comportement sain) ; N3 droits retires/rendus propages ; N4 reinscription apres perte du noeud.
 - Revue orchestrateur levee ; **4/4 specs verts sur l'assemblage** (19,2 s). `verify` complet differe a la livraison K-L2 (assemblage test-only depuis `deb3565c` ; les specs qualite sont hors suite verify).
 - Livraison : `LIV-20261008-1615-Q`. Restent : agent K `4abeefb1` (L2 a/b en cours) ; L7 invite/compte partiel toujours bloques par L4/L5.
+
+### MC98 — L2 a/b (protocole 2 + detection de portee) integre
+
+- Livraison `9b29ba23` (18 fichiers, perimetre K ; fusion `b6cb1689`) : protocole 2 exige cote poste (`assertPointV2` avant register/syncNow/join ; refus v1 lisible UNSUPPORTED, espace utilisable) ; compatibilite v1 preservee (forme 1 aux demandes sans `x-pos-protocol`) ; `served_scope:<noeud>` au point (ecrit a l'inscription depuis `snap_scope`, consomme une fois ; efface a leave) ; tirage v2 a l'intersection servie∩courante, extension par `createdIds`, `scopeChanged` idempotent ; poste : `admitPulledOp` (garde de copie, « origine seule » retenue), `noteScopeChange` (signal point fait foi, comparaison locale `null`=non decidable), `needs_realign`, historique `sync.scope_changed`/`scope_restored` ; masquage MC38 applique a la porte de sante ; etats purges a la reinscription.
+- Revue orchestrateur levee (diff complet relu) ; revue CTRL nº6 en cours (`6958cab3`) ; `verify` complet en cours sur l'assemblage (`$env:TEMP\verify-mc98.log`).
+
+### Vague 6 lancee (5 agents)
+
+- K `c66760a1` : **L2-c** — copie preparee, transfert donnees station, echange (worktree k-afef7f9ea98c, branche K continue).
+- O `27452979` : **L6 a-d** — ecran d'hebergement dit+confirme, refus Q-17, sauvegarde planifiee (tick produit, JAMAIS de tache Windows), doc (worktree s-afef7f9ea98c, `devin/o-l6-hebergement`).
+- K `bb89ab65` : **L3-acces** — `projectReach` (entire/partial/guest par port `guestsOf` inatteignable avant L4), reach surfacte, permission derivee invite (worktree k-retrait, `devin/k-l3-droits`).
+- Q `80fe1bda` : **rejeu qualite complet sur l'assemblage L2** (worktree q-afef7f9ea98c, branche `devin/q-verify-l2` a `75954d47`) — regression possible du changement de protocole.
+- L5 `fe5fbe8f` : **proposition L5-0** (gel des contrats d'extremite de remplacement, lecture seule — reponses aux 8 questions [O] de `l5-liens.txt` §2.6).
+- Arbitrages consignes : `REP-20261008-1700-K-L3.md`, `REP-20261008-1700-O-L6.md`. L2 d-g, L4, L3-copies, L5-1+ suivent a la livraison de L2-c.
