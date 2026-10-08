@@ -15,7 +15,7 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { SYNC_LIMITS, transportMessage } from '../../src/backend/modules/sync/service';
 import { preparationDirOf } from '../../src/backend/modules/sync/station';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { openPointWorkspace, PointAuthority, type AuthorityAccount } from '../../src/backend/sync-server/authority';
 import { TransportError } from '../../src/core/providers/transport';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { newId } from '../../src/core/domain/ids';
@@ -490,8 +490,8 @@ describe('robustesse de la réception (LK4-5, LK4-6)', () => {
     const saved = { ...SYNC_LIMITS };
     SYNC_LIMITS.pullRounds = 15;
     const real = s.authority.pull.bind(s.authority);
-    s.authority.pull = async (after: number) => {
-      const r = await real(after);
+    s.authority.pull = async (_account: AuthorityAccount, after: number) => {
+      const r = await real(_account, after);
       const nodeX = 'noeud-defectueux';
       return {
         ops: [{ id: newId(), method: 'items.create', params: { projectId: 'inconnu', typeKey: 'action', title: 'x' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeX }), at: new Date().toISOString(), node: nodeX, seq: after + 1 }],

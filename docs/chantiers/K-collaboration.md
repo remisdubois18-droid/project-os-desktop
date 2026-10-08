@@ -11396,3 +11396,69 @@ couvert par l'essai) ; portée par opération non relevée/remise au point ; ré
 un `pull` post-jonction peut recevoir des opérations hors de la portée servie tant que le tirage par compte n'est
 pas fait. `served_scope` n'est pas encore lu par la synchronisation : il sert de base au tirage filtré et au
 réalignement réduit (suites de L1 et L2).
+
+### 2026-10-08T11:10Z - K-L1d (reprise locale Devin) : tirage filtré par compte (pull) et portée des objets disparus
+
+Suite du lot L1 de la mission 4 (R-48, ADR-K11 §B.1 ; protocole 2 §A : numéros sautés admis). `GET /v1/ops` ne sert
+au poste que les opérations dans la portée du compte du jeton — la fin de la dérive relevée à la jonction réduite
+(une opération sur un projet non lu était reçue puis refusée au rejeu, `receivedFailed`). Même calcul que l'état
+réduit : portées déclarées des tables (`scopedTables` partagé), verdicts de `rowVerdict`, projets lus par
+`accountReadsProject` au moment de la demande.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/sync-server/authority.ts` : `pull(account, after)` — l'interface `SyncAuthority` et le point reçoivent
+  le compte du jeton. Chaque opération appliquée est filtrée par `opWithinScope` : les identifiants des objets
+  touchés (colonne `entities` du journal), créés (`createdIds`), lus comme base (`baseRevs`) et les valeurs textuelles
+  de premier niveau des paramètres sont sondés dans les tables à portée déclarée (clé `id` ou clé primaire simple) ;
+  toute ligne non « remise » (projet non lu, « origine seule », autre compte, « sans compte ») retient l'opération
+  entière. Balayage par curseur sur tout le journal (une suite hors portée n'empêche pas de rendre la suite), bornes
+  inchangées (500 opérations servies, `pullTargetBytes`) ; `last` rend toujours le dernier numéro appliqué du point.
+- `journalInReplay` écrit `sync_entity_scope` (nouvelle table, migration `sync.0012_entity_scope`, déclarée propre au
+  point dans `stationTables`) : portée **résolue** de chaque objet touché, relevée dans la transaction du rejeu.
+  Une ligne supprimée franchement avant le tirage (`links.delete`, suppression d'un point d'ordre du jour,
+  désattribution…) ne répond plus aux sondes : sa dernière portée connue fait encore foi — la création d'un lien
+  Alpha↔Beta puis sa suppression sont retenues toutes les deux pour un compte qui ne lit pas Beta, et servies à
+  celui qui lit tout ; un lien Alpha↔Alpha créé puis retiré est servi entièrement. Un objet d'espace n'y laisse
+  rien (sa portée est « servi à tous ») ; un objet antérieur au journal, non résolu partout, reste servi (limite
+  dite ci-dessous).
+- `src/backend/modules/sync/scopes.ts` : `scopedTables` exporté ; `reduced.ts` l'importe (un seul calcul de la
+  liste des tables à portée, partagé entre l'état réduit et le tirage).
+- `src/backend/sync-server/server.ts` : le compte authentifié du jeton est passé à `pull` (en-tête
+  `x-pos-account` inchangé).
+- `src/backend/modules/sync/service.ts` : réception — une réponse sans opération mais dont `last` dépasse le
+  numéro local est adoptée (`last_seq` rejoint le dernier numéro du point : les numéros hors portée sont sautés,
+  jamais redemandés) ; une réponse avec opérations boucle comme avant. Inscription — `served_scope` enregistrée
+  sous un compte différent du compte confirmé est effacée (réinscription sous un autre compte : la portée décrivait
+  la copie de l'ancien compte ; une réinscription sous le même compte la conserve).
+- `src/backend/modules/sync/index.ts` : migration `sync.0012_entity_scope` ; `sync_entity_scope` ajoutée aux
+  `stationTables` (jamais copiée dans un état initial ni une jonction, comme `sync_authority_log`).
+
+**Essais** — `tests/integration/sync-pull-filtre.test.ts` (nouveau, 4 essais) : opérations d'un projet non lu
+retenues au point et servies au compte qui lit tout ; lien inter-projets exigeant les deux extrémités ; portées
+`account` et « origine seule » au tirage (lignes adressées dans le journal, module témoin — aucune méthode d'essai
+n'écrit ces tables) ; `last_seq` rejoint le dernier numéro du point quand tout ce qui suit est hors portée ;
+création puis suppression franche d'un lien avant le tirage (portée gardée par `sync_entity_scope`) ;
+`served_scope` périmée à la réinscription sous un autre compte, gardée sous le même.
+`sync-join-reduit.test.ts` : le bloc « dérive connue » vérifie désormais le tirage filtré (opération hors portée
+jamais reçue, aucun `receivedFailed`). `sync-relance-lk3.test.ts`, `sync-k14-contrat.test.ts` : doubles de `pull`
+passés à la signature `(account, after)` ; le double « point défectueux » de LK4-6 sert toujours son opération
+fabriquée (il n'appelle pas le filtre). `sync-etat-reduit.test.ts` : en-tête mis à jour.
+
+**Vérifié** (worktree, Node du projet) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` exit 0 ;
+`npm.cmd run lint:overlaps` (« aucun chevauchement trouvé », rappels registre préexistants) ; les 22 fichiers
+`tests/integration/sync-*.test.ts` : **264 essais réussis, 24 ignorés** (skips préexistants : gardes Windows, root ou OpenSSL ; sync-epinglage ignoré entier), 0 échec ; unitaires `capture-declarations`, `migrations-frozen`,
+`sync-portees`, `controle-chevauchements-portee`, `migration-traits` : 80/80 (la nouvelle migration est une
+**nouvelle** migration, règle 11 respectée — empreintes figées inchangées). `npm run verify` complet non exécuté
+(réservé à l'assemblage).
+
+**Limites et reste de L1** — la portée d'une opération est relevée par les objets qu'elle désigne : une opération
+qui n'en désigne aucun (écriture d'espace pure : compte, rôle, réglage) est servie à tous — voulu (portée espace).
+Un objet disparu **avant** que le journal n'en ait appris la portée (antérieur à `sync.0012`, ou touché par une
+écriture sans transaction rejouée) redevient « rien ne répond » : servi — cas résiduel d'un objet de portée espace,
+indistinguable ; la valeur du paramètre reste un identifiant. Une opération touchant des objets de portées
+différentes est retenue entière pour le compte qui n'en lit pas tous (ex. une assignation sur un projet non lu
+écrit aussi une ligne d'espace : elle est retenue ; la copie converge à la prochaine jonction) — compromis du
+filtrage à l'opération, les paramètres peuvent porter les données du refusé. Le réalignement réduit (L2) reste à
+faire ; `served_scope` sert désormais de témoin de la portée de la copie reçue, toujours pas relu par le tirage
+(la portée est calculée au point, à la demande). `recordings-shares.test.ts` (chantier M) non modifié.

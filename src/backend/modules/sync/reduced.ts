@@ -20,9 +20,9 @@ import { resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
-import { checkTableScopes, rowVerdict, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
 import { designatedContents, pruneUndesignatedContents, rmWithRetry } from './station';
-import type { BackendModule, ManagedFilesDeclaration, TableScope } from '../types';
+import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -43,20 +43,6 @@ export interface ScopeRemoval {
   contents: number;
   /** Fichiers gérés (`pathColumn` des lignes retirées) retirés de `files/` dans la copie. */
   files: number;
-}
-
-/** Tables à portée réductible (`project`, `link`, `account`), par nom ; portée espace : remise entière, jamais lue. */
-function scopedTables(modules: readonly BackendModule[]): Map<string, { scope: TableScope; module: string }> {
-  const out = new Map<string, { scope: TableScope; module: string }>();
-  for (const m of modules) {
-    for (const [table, scope] of Object.entries(m.tableScopes ?? {})) {
-      if (scope.kind === 'workspace') continue;
-      const other = out.get(table);
-      if (other) throw new PosError('INTERNAL', `Portée de « ${table} » déclarée par « ${other.module} » et « ${m.id} ».`);
-      out.set(table, { scope, module: m.id });
-    }
-  }
-  return out;
 }
 
 /** Déclarations `managedFiles` des modules, par table (C5 ; `pathColumn` lue pour le retrait des fichiers). */

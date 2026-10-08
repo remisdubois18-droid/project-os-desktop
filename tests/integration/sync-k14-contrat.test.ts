@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { openPointWorkspace, PointAuthority, type AuthorityAccount } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { bindSecret, readBoundSecret } from '../../src/core/providers/secret-binding';
 import { originOf } from '../../src/core/providers/endpoint';
@@ -246,9 +246,9 @@ describe('K-14 : contrat seul, sur un point réel', () => {
     const authority = new PointAuthority(p, join(env.root, 'point'));
     let probes = 0;
     const pull = authority.pull.bind(authority);
-    authority.pull = (after: number) => {
+    authority.pull = (account: AuthorityAccount, after: number) => {
       if (after === Number.MAX_SAFE_INTEGER) probes += 1;
-      return pull(after);
+      return pull(account, after);
     };
     server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
     await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));

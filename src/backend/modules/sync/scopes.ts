@@ -3,6 +3,7 @@
  * modules. Lot L0 : contrôle seulement ; le point s'en sert au lot L1 (portée par opération, état réduit), le poste au
  * lot L2, qui refuse alors une table répliquée ou reproduite sans portée (après les déclarations des autres modules).
  */
+import { PosError } from '../../../core/contracts/errors';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -85,6 +86,24 @@ function scopeProblems(table: string, scope: TableScope, columnsOf?: ColumnsOf):
 
 /** Chemin d'un objet vers son projet, réutilisé par les déclarations (objet du noyau : `items.project_id`). */
 export const viaItem = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
+
+/**
+ * Tables à portée réductible (`project`, `link`, `account`), par nom ; portée espace : remise entière, jamais lue.
+ * Employé par l'état réduit (`reduced.ts`) et par le tirage filtré par compte du point (lot L1, `authority.ts`). Une
+ * double déclaration est une erreur interne (même règle que `checkTableScopes`, qui la relève sans lever).
+ */
+export function scopedTables(modules: readonly BackendModule[]): Map<string, { scope: TableScope; module: string }> {
+  const out = new Map<string, { scope: TableScope; module: string }>();
+  for (const m of modules) {
+    for (const [table, scope] of Object.entries(m.tableScopes ?? {})) {
+      if (scope.kind === 'workspace') continue;
+      const other = out.get(table);
+      if (other) throw new PosError('INTERNAL', `Portée de « ${table} » déclarée par « ${other.module} » et « ${m.id} ».`);
+      out.set(table, { scope, module: m.id });
+    }
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ Résolution d'une ligne (lot L1) */
 
