@@ -41,7 +41,7 @@ import {
   stationDataOf,
   upgradeStationRangesForRealign,
 } from './station';
-import { checkTableScopes, rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SHA256_NAME = /^[0-9a-f]{64}$/;
@@ -79,6 +79,8 @@ export interface RealignReport {
   conflictsDropped: number;
   /** Divergences dont les objets n'ont plus que des portées perdues, retirées de même. */
   divergencesDropped: number;
+  /** Suivis `sync_content_copies` d'un partage disparu (projet perdu), retirés (L2-f). */
+  contentCopiesDropped: number;
   /** Lignes propres au poste retirées comme dépendantes orphelines (clé étrangère). */
   fkDropped: number;
   /** Contenus du magasin portés depuis l'ancienne copie (désignés par une ligne `managedFiles` locale). */
@@ -125,24 +127,6 @@ const stateSet = (db: Db, key: string, value: string): void => {
 
 function insertRow(db: Db, table: string, columns: readonly string[], row: Record<string, unknown>): void {
   db.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => row[c]));
-}
-
-/**
- * Tables à portée déclarée où retrouver un objet par identifiant (`id`, ou clé primaire simple), lues dans la
- * base `db` — même forme que `pullScopeTables` du point : portée d'une écriture du journal ou d'une divergence
- * jugée sur les objets qu'elle désigne.
- */
-function scopedLookup(db: Db, modules: readonly BackendModule[]): Map<string, { scope: TableScope; key: string }> {
-  const out = new Map<string, { scope: TableScope; key: string }>();
-  for (const [table, { scope }] of scopedTables(modules)) {
-    if (!IDENT.test(table)) continue;
-    const cols = db.all<{ name: string; pk: number }>(`SELECT name, pk FROM pragma_table_info(?)`, table);
-    if (!cols.length) continue;
-    const pk = cols.filter((c) => c.pk > 0);
-    const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
-    if (key !== null) out.set(table, { scope, key });
-  }
-  return out;
 }
 
 type Evidence = 'kept' | 'lost' | 'unknown' | null;
@@ -217,7 +201,15 @@ function opOutOfScope(
   }
   try {
     const params = op.params === null ? null : (JSON.parse(op.params) as Record<string, unknown>);
-    if (params && typeof params === 'object') for (const v of Object.values(params)) if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
+    // Paramètres textuels, un niveau d'objet inclus (`scope.projectId` des accès ; `service.opCandidateIds` fait de même).
+    if (params && typeof params === 'object') {
+      for (const v of Object.values(params)) {
+        if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
+        else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+          for (const v2 of Object.values(v)) if (typeof v2 === 'string' && v2.length <= ID_MAX_LENGTH) candidates.add(v2);
+        }
+      }
+    }
   } catch {
     /* idem */
   }
@@ -278,6 +270,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
     ops: { total: 0, pending: 0, outOfScope: 0 },
     conflictsDropped: 0,
     divergencesDropped: 0,
+    contentCopiesDropped: 0,
     fkDropped: 0,
     contentsCarried: 0,
   };
@@ -358,30 +351,56 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         }
         prepDb.run(`DELETE FROM sync_state WHERE key = 'needs_realign'`);
         // 3. Journal des opérations : nouveaux `local_seq` dans l'ordre du journal ; `pending` dont tous les
-        // objets sont d'une portée perdue → `local` / « hors de votre portée (accès retiré) » (§B.1).
+        // objets sont d'une portée perdue → `local` / « hors de votre portée (accès retiré) » (§B.1). Même marque
+        // pour une locale encore renvoyable (`old-node`, `not-registered`) entièrement perdue : jamais renvoyée.
         const opCols = common('sync_ops').filter((c) => c !== 'local_seq');
         if (opCols.length && oldPresent.has('sync_ops')) {
           for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_ops ORDER BY local_seq`)) {
             const row = { ...r };
-            if (row.state === 'pending') {
+            const resendable = row.state === 'local' && (row.reason === 'old-node' || row.reason === 'not-registered');
+            if (row.state === 'pending' || resendable) {
               if (opOutOfScope(oldDb, lookup, r as unknown as OpRowLike, kept, pointServed, accountId)) {
                 row.state = 'local';
                 row.reason = 'out-of-scope';
                 if (opCols.includes('updated_at')) row.updated_at = now;
                 report.ops.outOfScope += 1;
-              } else report.ops.pending += 1;
+              } else if (row.state === 'pending') report.ops.pending += 1;
             }
             insertRow(prepDb, 'sync_ops', opCols, row);
             report.ops.total += 1;
           }
         }
-        // 4. Réceptions, entités empruntées (EC-56) et contenus/file (§B.1 « copies de réunion et copies
-        // partielles gardées » ; le filtrage fin des copies est L2-f), verbatim ; conflits filtrés par projet
-        // encore en portée ; divergences retirées quand tous les objets désignés sont d'une portée perdue.
-        for (const t of ['sync_received', 'sync_received_entities', 'sync_content_deposits', 'sync_content_copies', 'sync_outbox_attempts']) {
+        // 4. Réceptions, entités empruntées (EC-56) et file (§B.1), verbatim ; conflits filtrés par projet encore
+        // en portée ; divergences retirées quand tous les objets désignés sont d'une portée perdue.
+        for (const t of ['sync_received', 'sync_received_entities', 'sync_content_deposits', 'sync_outbox_attempts']) {
           const cols = common(t);
           if (!cols.length || !oldPresent.has(t)) continue;
           for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) insertRow(prepDb, t, cols, r);
+        }
+        // 5. Copies de contenus partagés (L2-f, arbitrage 4) : `sync_content_copies` et les lignes
+        // `direction='received'` des tables de contenu déclarées ne sont reportées que si la ligne de partage est
+        // présente dans l'état réduit servi — un partage disparu avec le projet perdu retire la copie et son
+        // suivi (l'orpheline est retirée, jamais gardée). États et notices des copies gardées : préservés.
+        const servedShares = new Set<string>();
+        const contentShares = new Map<string, ReadonlySet<string>>();
+        for (const m of modules) {
+          const q = m.replication?.sharedContent;
+          if (!q || !IDENT.test(q.sharesTable) || !IDENT.test(q.contentTable)) continue;
+          const shares = prepPresent.has(q.sharesTable) ? new Set(prepDb.all<{ id: string }>(`SELECT id FROM ${q.sharesTable}`).map((r) => r.id)) : new Set<string>();
+          contentShares.set(q.contentTable, shares);
+          for (const id of shares) servedShares.add(id);
+        }
+        {
+          const cols = common('sync_content_copies');
+          if (cols.length && oldPresent.has('sync_content_copies')) {
+            for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM sync_content_copies`)) {
+              if (typeof r.share_id !== 'string' || !servedShares.has(r.share_id)) {
+                report.contentCopiesDropped += 1;
+                continue;
+              }
+              insertRow(prepDb, 'sync_content_copies', cols, r);
+            }
+          }
         }
         {
           const cols = common('sync_conflicts');
@@ -420,6 +439,13 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
           const hasProject = columnsOf(oldDb, t)!.has('project_id');
           for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) {
             if (hasProject && typeof r.project_id === 'string' && !kept.has(r.project_id)) {
+              dropped += 1;
+              continue;
+            }
+            // Copie reçue (L2-f) : reportée seulement si sa ligne de partage est présente dans l'état réduit servi
+            // — disparue avec le projet perdu, ou jamais servie : retirée, jamais gardée orpheline.
+            const shares = contentShares.get(t);
+            if (shares !== undefined && r.direction === 'received' && !shares.has(String(r.share_id))) {
               dropped += 1;
               continue;
             }
@@ -494,6 +520,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             ops: report.ops,
             conflictsDropped: report.conflictsDropped,
             divergencesDropped: report.divergencesDropped,
+            contentCopiesDropped: report.contentCopiesDropped,
             fkDropped: report.fkDropped,
           };
           const row: Record<string, unknown> = {
@@ -695,6 +722,7 @@ function realignMessage(report: RealignReport, reapply: { applied: number; atRet
   if (report.ops.outOfScope) parts.push(`${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal (jamais envoyées)`);
   if (report.stationEvents.count) parts.push(`${report.stationEvents.count} ligne(s) d’historique propre au poste reportée(s)`);
   if (report.conflictsDropped || report.divergencesDropped) parts.push(`${report.conflictsDropped + report.divergencesDropped} conflit(s)/divergence(s) de projet perdu retiré(s)`);
+  if (report.contentCopiesDropped) parts.push(`${report.contentCopiesDropped} copie(s) de contenus partagés retirée(s) (partage disparu)`);
   if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
   return parts.join(', ');
 }

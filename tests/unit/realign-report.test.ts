@@ -34,22 +34,30 @@ const tmp = () => {
   return r;
 };
 
-/** Module témoin des déclarations propres au poste (même forme que l'essai d'intégration). */
+/** Module témoin des déclarations propres au poste (même forme que l'essai d'intégration ; partages L2-f inclus). */
 function temoin(): BackendModule {
   return {
     id: 'temoin',
     migrations: [],
     replication: {
-      replicatedTables: ['temoin_cibles', 'temoin_joint', 'temoin_fichiers'],
-      stationTables: ['temoin_poste', 'temoin_station_fichiers'],
+      replicatedTables: ['temoin_cibles', 'temoin_joint', 'temoin_fichiers', 'temoin_shares'],
+      stationTables: ['temoin_poste', 'temoin_station_fichiers', 'temoin_contenus', 'temoin_file'],
       stationFileDirs: ['temoin-station'],
       stationEventKinds: ['temoin_evenement'],
       managedFiles: [{ table: 'temoin_fichiers', pathColumn: 'path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+      sharedContent: {
+        sharesTable: 'temoin_shares',
+        methods: { publish: ['tem.sharePublish'], stop: ['tem.shareStop'], purge: ['tem.sharePurge'] },
+        contentTable: 'temoin_contenus',
+        outboxTable: 'temoin_file',
+        outboxMethods: ['tem.conserve'],
+      },
     },
     tableScopes: {
       temoin_cibles: { kind: 'project', project: { column: 'project_id' } },
       temoin_joint: { kind: 'project', project: { column: 'cible_id', via: [{ table: 'temoin_cibles', key: 'id', column: 'project_id' }] } },
       temoin_fichiers: { kind: 'project', project: { column: 'project_id' } },
+      temoin_shares: { kind: 'project', project: { column: 'project_id' } },
     },
   };
 }
@@ -77,6 +85,9 @@ const SCHEMA = `
   CREATE TABLE temoin_fichiers (id TEXT PRIMARY KEY, project_id TEXT, path TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL);
   CREATE TABLE temoin_poste (id TEXT PRIMARY KEY, project_id TEXT, data TEXT);
   CREATE TABLE temoin_station_fichiers (id TEXT PRIMARY KEY, project_id TEXT, file_path TEXT NOT NULL, poste_id TEXT REFERENCES temoin_poste(id));
+  CREATE TABLE temoin_shares (id TEXT PRIMARY KEY, project_id TEXT, kind TEXT, author_account_id TEXT, sha256 TEXT, size INTEGER, state TEXT, state_at TEXT, state_by_account_id TEXT, retention_due_at TEXT, retention_auto INTEGER);
+  CREATE TABLE temoin_contenus (share_id TEXT NOT NULL, direction TEXT NOT NULL, account_id TEXT NOT NULL, project_id TEXT, kind TEXT, sha256 TEXT, size INTEGER, content BLOB, state TEXT NOT NULL, received_at TEXT, notice TEXT, PRIMARY KEY (share_id, direction, account_id));
+  CREATE TABLE temoin_file (id TEXT PRIMARY KEY, method TEXT, params TEXT, created_at TEXT, account_id TEXT, account_name TEXT);
 `;
 
 /** Dossier de base : le fichier SQLite est posé au nom attendu (`workspacePaths`), schéma exécuté. */
@@ -121,7 +132,8 @@ function prepAncienne(dir: string): void {
         ('op-gardee', 'items.update', '{"id":"i-1","rev":1}', '[]', '{}', 'acc-1', 'Noor', 't2', 'n1', 'pending', NULL, 't2'),
         ('op-perdue', 'items.update', '{"id":"c-b","rev":1}', '[]', '{"c-b":1}', 'acc-1', 'Noor', 't3', 'n1', 'pending', NULL, 't3'),
         ('op-fantome', 'items.update', '{"id":"introuvable","rev":1}', '[]', '{}', 'acc-1', 'Noor', 't4', 'n1', 'pending', NULL, 't4'),
-        ('op-locale', 'items.update', '{"id":"i-1","rev":1}', '[]', '{}', 'acc-1', 'Noor', 't5', 'n1', 'local', 'old-node', 't5');
+        ('op-locale', 'items.update', '{"id":"i-1","rev":1}', '[]', '{}', 'acc-1', 'Noor', 't5', 'n1', 'local', 'old-node', 't5'),
+        ('op-locale-perdue', 'items.update', '{"id":"c-b","rev":1}', '[]', '{"c-b":1}', 'acc-1', 'Noor', 't6', 'n9', 'local', 'not-registered', 't6');
       INSERT INTO sync_received (id, point_seq, method, account_name, outcome, received_at) VALUES ('op-appliquee', 1, 'items.create', 'Noor', 'own', 't');
       INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, detected_at) VALUES
         ('cf-garde', 'o1', 'reference', 'g', 'item', 'i-1', 'alpha', '[]', 't'),
@@ -132,6 +144,17 @@ function prepAncienne(dir: string): void {
         ('tsf-b', 'beta', 'files/temoin-station/perdu/note.txt', 'tp-b'),
         ('tsf-c', 'alpha', 'files/temoin-station/garde/autre.txt', 'tp-b');
       INSERT INTO temoin_fichiers (id, project_id, path, sha256, size) VALUES ('f-a', 'alpha', 'files/temoin-station/garde/note.txt', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 4);
+      INSERT INTO temoin_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_due_at, retention_auto) VALUES
+        ('s-a', 'alpha', 'fichier', 'acc-2', 'sa', 3, 'active', 't', 'acc-2', NULL, 0),
+        ('s-b', 'beta', 'fichier', 'acc-2', 'b', 3, 'active', 't', 'acc-2', NULL, 0);
+      INSERT INTO temoin_contenus (share_id, direction, account_id, project_id, kind, sha256, size, content, state, received_at, notice) VALUES
+        ('s-a', 'received', 'acc-1', 'alpha', 'fichier', 'ra', 3, NULL, 'masked', 't', 'notice-masquee'),
+        ('s-b', 'received', 'acc-1', 'beta', 'fichier', 'rb', 3, X'01', 'received', 't', NULL),
+        ('s-x', 'received', 'acc-1', 'alpha', 'fichier', 'rx', 3, X'02', 'received', 't', NULL),
+        ('s-a', 'published', 'acc-2', 'alpha', 'fichier', 'pa', 3, X'03', 'held', 't', NULL),
+        ('s-b', 'published', 'acc-2', 'beta', 'fichier', 'pb', 3, X'04', 'held', 't', NULL);
+      INSERT INTO sync_content_copies (share_id, account_id, first_seen_at) VALUES
+        ('s-a', 'acc-1', 't'), ('s-b', 'acc-1', 't'), ('s-x', 'acc-1', 't');
       INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, data) VALUES
         ('ev-partage', 't', 'acc-1', 'Noor', 'alpha', 'item', 'i-1', 'items.created', '{}'),
         ('ev-station-1', 't', 'acc-1', 'Noor', NULL, 'account', 'a', 'access.denied', '{}'),
@@ -145,11 +168,14 @@ describe('L2-c : report des données propres au poste dans la copie préparée',
     const oldDir = makeDir(SCHEMA);
     const prepDir = makeDir(SCHEMA);
     prepAncienne(oldDir);
-    // État réduit servi par le point : Alpha seulement ; tables propres au poste vides (retrait au point).
+    // État réduit servi par le point : Alpha seulement ; tables propres au poste vides (retrait au point) ; un
+    // seul partage servi (« s-a », projet gardé) — « s-b » disparaît avec Beta, « s-x » n'a jamais été servi.
     withDb(prepDir, (db) =>
       db.exec(`
         INSERT INTO projects (id, name) VALUES ('alpha', 'Alpha');
         INSERT INTO temoin_cibles (id, project_id) VALUES ('c-a', 'alpha');
+        INSERT INTO temoin_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_due_at, retention_auto) VALUES
+          ('s-a', 'alpha', 'fichier', 'acc-2', 'sa', 3, 'active', 't', 'acc-2', NULL, 0);
         INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, data) VALUES
           ('ev-partage', 't', 'acc-1', 'Noor', 'alpha', 'item', 'i-1', 'items.created', '{}');
       `),
@@ -165,9 +191,10 @@ describe('L2-c : report des données propres au poste dans la copie préparée',
     const report = reportStationData({ oldDirectory: oldDir, prepDirectory: prepDir, modules: [temoin()], accountId: 'acc-1', seq: 7, now: NOW });
     expect(report.keptProjects).toEqual(['alpha']);
     expect(report.removedProjects).toEqual(['beta']);
-    expect(report.ops).toMatchObject({ total: 5, pending: 2, outOfScope: 1 });
+    expect(report.ops).toMatchObject({ total: 6, pending: 2, outOfScope: 2 });
     expect(report.stationEvents.count).toBe(2);
     expect(report.conflictsDropped).toBe(1);
+    expect(report.contentCopiesDropped).toBe(2);
     // tsf-c (projet gardé) pointe vers tp-b (projet perdu) : orpheline par clé étrangère, retirée.
     expect(report.fkDropped).toBe(1);
     expect(report.stationFiles).toMatchObject({ copied: 1, dropped: 1 });
@@ -186,13 +213,24 @@ describe('L2-c : report des données propres au poste dans la copie préparée',
       expect(db.get('SELECT 1 AS x FROM sync_point WHERE id = ?', 'p1')).toBeTruthy();
       // Journal : ordre conservé, nouveaux numéros uniques croissants ; opérations attendues.
       const ops = db.all<{ id: string; local_seq: number; state: string; reason: string | null }>('SELECT id, local_seq, state, reason FROM sync_ops ORDER BY local_seq');
-      expect(ops.map((o) => o.id)).toEqual(['op-appliquee', 'op-gardee', 'op-perdue', 'op-fantome', 'op-locale']);
-      expect(new Set(ops.map((o) => o.local_seq)).size).toBe(5);
+      expect(ops.map((o) => o.id)).toEqual(['op-appliquee', 'op-gardee', 'op-perdue', 'op-fantome', 'op-locale', 'op-locale-perdue']);
+      expect(new Set(ops.map((o) => o.local_seq)).size).toBe(6);
       expect(ops.map((o) => o.local_seq)).toEqual([...ops.map((o) => o.local_seq)].sort((a, b) => a - b));
       expect(ops[2]).toMatchObject({ id: 'op-perdue', state: 'local', reason: 'out-of-scope' });
       expect(ops[1]).toMatchObject({ id: 'op-gardee', state: 'pending', reason: null });
       expect(ops[3]).toMatchObject({ id: 'op-fantome', state: 'pending', reason: null });
       expect(ops[4]).toMatchObject({ id: 'op-locale', state: 'local', reason: 'old-node' });
+      // Locale encore renvoyable mais entièrement sur Beta (L2-d) : marquée hors de portée, jamais renvoyable.
+      expect(ops[5]).toMatchObject({ id: 'op-locale-perdue', state: 'local', reason: 'out-of-scope' });
+      // Copies de contenus (L2-f) : la reçue du partage gardé est reportée avec son état « masquée » et sa notice ;
+      // la reçue du partage perdu, la reçue orpheline (s-x, jamais servi) et les suivis correspondants sont retirés.
+      const contenus = db.all<{ share_id: string; direction: string; state: string; notice: string | null }>('SELECT share_id, direction, state, notice FROM temoin_contenus ORDER BY share_id, direction');
+      expect(contenus).toEqual([
+        { share_id: 's-a', direction: 'published', state: 'held', notice: null },
+        { share_id: 's-a', direction: 'received', state: 'masked', notice: 'notice-masquee' },
+      ]);
+      expect(db.all<{ share_id: string }>('SELECT share_id FROM sync_content_copies').map((x) => x.share_id)).toEqual(['s-a']);
+      expect(report.stationTables.temoin_contenus).toEqual({ copied: 2, dropped: 3 });
       // Réceptions, conflits (projet perdu retiré), tables propres filtrées, dépendante orpheline retirée.
       expect(db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', 'op-appliquee')).toBeTruthy();
       expect(db.get('SELECT 1 AS x FROM sync_conflicts WHERE id = ?', 'cf-garde')).toBeTruthy();
@@ -201,9 +239,13 @@ describe('L2-c : report des données propres au poste dans la copie préparée',
       expect(db.all<{ id: string }>('SELECT id FROM temoin_station_fichiers').map((x) => x.id)).toEqual(['tsf-a']);
       // Historique propre : les deux lignes ajoutées à la suite, ordre gardé, plage « realign » relevée ;
       // l'événement partagé déjà servi n'est pas réinséré ; `sync.realigned` trace le geste.
-      const events = db.all<{ id: string; action: string; seq: number }>('SELECT id, action, seq FROM events ORDER BY seq');
+      const events = db.all<{ id: string; action: string; seq: number; data: string | null }>('SELECT id, action, seq, data FROM events ORDER BY seq');
       expect(events.map((e) => e.id)).toEqual(['ev-partage', 'ev-station-1', 'ev-station-2', expect.any(String)]);
       expect(events[3]!.action).toBe('sync.realigned');
+      const trace = JSON.parse(events[3]!.data!) as { removed: string[]; ops: { outOfScope: number }; contentCopiesDropped: number };
+      expect(trace.removed).toEqual(['beta']);
+      expect(trace.ops.outOfScope).toBe(2);
+      expect(trace.contentCopiesDropped).toBe(2);
       const ranges = retiredStationEventRanges(db).filter((x) => x.context === 'realign');
       expect(ranges).toEqual([{ first: events[1]!.seq, last: events[2]!.seq, count: 2, context: 'realign', removedAt: NOW }]);
       // Clés étrangères cohérentes dans la copie préparée.
