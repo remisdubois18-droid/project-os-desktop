@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import type { Db } from '../../db/sqlite';
 import type { BackendModule } from '../types';
-import { rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { linkEndStatus, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -51,6 +51,13 @@ export function replicatedFingerprints(db: Db, modules: readonly BackendModule[]
  * le point. Une table répliquée sans portée réductible (déclaration `workspace`, ou portée absente) est hachée
  * entière, comme `replicatedFingerprints`. Verdicts non remis exclus des deux côtés : `origin-only` et
  * `no-account` restent au point sans jamais diverger.
+ *
+ * Lot L5-2 (« remis avec extrémité », gel §D1) : une ligne `links` entre aussi quand elle est servie avec son
+ * extrémité de remplacement — au point quand sa cible vit dans un projet hors vue (l'extrémité est posée à la
+ * réduction, `linkServedWithEnd`), dans la copie quand la cible est non jointe et sa ligne `link_ends` posée
+ * (`linkEndStatus` = `with-end`) ; un lien incomplet (cible non jointe, extrémité absente) reste exclu — la copie
+ * qui le porte est de toute façon refusée par l'audit. `link_ends` elle-même n'est pas répliquée et n'entre
+ * jamais dans les empreintes.
  */
 export function replicatedFingerprintsInScope(db: Db, modules: readonly BackendModule[], view: ScopeView): Record<string, string> {
   const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
@@ -58,6 +65,9 @@ export function replicatedFingerprintsInScope(db: Db, modules: readonly BackendM
   const replicated = new Set(replicatedTablesOf(modules));
   const out: Record<string, string> = {};
   const cache: ViaCache = new Map();
+  const hasEnd = present.has('link_ends')
+    ? (linkId: unknown) => db.get<{ x: number }>(`SELECT 1 AS x FROM link_ends WHERE link_id = ?`, linkId) !== undefined
+    : () => false;
   for (const t of replicated) {
     if (!present.has(t)) continue;
     const scope = scoped.get(t)?.scope;
@@ -65,7 +75,13 @@ export function replicatedFingerprintsInScope(db: Db, modules: readonly BackendM
       out[t] = rowsFingerprint(db.all<Record<string, unknown>>(`SELECT * FROM ${t}`));
       continue;
     }
-    const rows = db.all<Record<string, unknown>>(`SELECT * FROM ${t}`).filter((r) => rowVerdict(db, scope, r, view, cache) === 'delivered');
+    const rows = db.all<Record<string, unknown>>(`SELECT * FROM ${t}`).filter((r) => {
+      if (rowVerdict(db, scope, r, view, cache) === 'delivered') return true;
+      if (t === 'links' && scope.kind === 'link') {
+        return linkServedWithEnd(db, scope, r, view, cache) || linkEndStatus(db, scope, r, view, hasEnd, cache) === 'with-end';
+      }
+      return false;
+    });
     out[t] = rowsFingerprint(rows);
   }
   return out;

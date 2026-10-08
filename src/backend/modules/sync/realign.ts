@@ -43,7 +43,7 @@ import {
   stationDataOf,
   upgradeStationRangesForRealign,
 } from './station';
-import { checkTableScopes, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, linkEndStatus, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SHA256_NAME = /^[0-9a-f]{64}$/;
@@ -560,11 +560,16 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
           insertRow(prepDb, 'events', eventCols, row);
         }
         // 10. Audit de portée (« rien hors portée », §B.1) : chaque ligne à portée déclarée de la copie doit être
-        // remise au compte — l'historique reporté (plage `realign`, poste seul) en est la seule exception.
+        // remise au compte — l'historique reporté (plage `realign`, poste seul) en est la seule exception, et un
+        // lien `links` dont la cible est absente d'`items` n'est complet qu'avec son extrémité de remplacement
+        // `link_ends` (complétude D1, lot L5-2 : « remis avec extrémité », jamais sans ; `rowVerdict` inchangé).
         {
           const view: ScopeView = { accountId, readableProjects: kept };
           const cache: ViaCache = new Map();
           const violations: string[] = [];
+          const hasEnd = prepPresent.has('link_ends')
+            ? (linkId: unknown) => prepDb.get<{ x: number }>(`SELECT 1 AS x FROM link_ends WHERE link_id = ?`, linkId) !== undefined
+            : () => false;
           for (const [table, { scope }] of scopedTables(modules)) {
             if (!prepPresent.has(table)) continue;
             const ddl = prepDb.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table)?.sql ?? '';
@@ -575,7 +580,9 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
               if (table === 'events' && report.stationEvents.first !== null && typeof row.seq === 'number' && row.seq >= report.stationEvents.first && row.seq <= report.stationEvents.last!) continue;
               const v = rowVerdict(prepDb, scope, row, view, cache);
               if (v !== 'delivered') {
-                violations.push(`${table} (${v})`);
+                const status = table === 'links' ? linkEndStatus(prepDb, scope, row, view, hasEnd, cache) : v;
+                if (status === 'with-end') continue;
+                violations.push(status === 'incomplete' ? 'links (cible absente sans extrémité de remplacement)' : `${table} (${status})`);
                 if (violations.length >= 8) break;
               }
             }

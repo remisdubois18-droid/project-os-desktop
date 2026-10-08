@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { FileRef, UncapturedReason } from '../../core/contracts/capture';
-import type { Actor, FieldValues, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Actor, FieldValues, LinkEnd, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
@@ -351,6 +351,20 @@ export interface MeetingGuestPorts {
   guestDocument(session: WorkspaceSession, meetingId: string): GuestMeetingDocument | null;
 }
 
+/**
+ * Port de lecture d'une extrémité de remplacement pour le point (lot L5-2, gel L5-0 §D8 ; précédent
+ * `MeetingGuestPorts` — écart borné consigné par REP-20261008-2130 point 5 : le fichier du module noyau qui la
+ * fournira est attribué à COORD ; la déclaration est posée ici en additif minimal). Lecture seule, dans la
+ * session donnée ; `null` : objet absent.
+ */
+export interface LinkEndPorts {
+  /**
+   * Charge D8 de l'extrémité de remplacement de `itemId` (cible `links.to_id` hors portée du poste) : référence,
+   * titre, état, catégorie, suppression, `computedAt` — jamais de nom ni de statut de projet, de type ni de dates.
+   */
+  linkEnd(session: WorkspaceSession, itemId: string): LinkEnd | null;
+}
+
 /* ------------------------------------------------------------------ Contenus : fichiers gérés (C5) et partages (ADR-K8) */
 
 /*
@@ -616,6 +630,8 @@ export interface BackendModule {
   tableScopes?: TableScopes;
   /** Ports des réunions pour R-48 (lot L0) ; fournis par le seul module des réunions, en L4. */
   meetingGuests?: MeetingGuestPorts;
+  /** Port de l'extrémité de remplacement des liens pour le point (lot L5-2, gel §D8) ; à fournir par le module noyau. */
+  linkEnds?: LinkEndPorts;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */
