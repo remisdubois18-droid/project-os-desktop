@@ -114,3 +114,25 @@ Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en
 | Conception | fb0fef30 | Plan Q-L7 preuve collab + recette matérielle | lecture seule | — |
 
 Règles de la vague : un commit ciblé par branche ; pas de `npm run verify` hors agent Q ; `ELECTRON_RUN_AS_NODE` retiré avant tout lancement Electron ; revue orchestrateur + CTRL avant chaque intégration.
+
+### Revue CTRL nº2 (rapport .git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue-2.txt)
+
+Verdicts : b851660d, 7eddfc80, 5a8cc062, 39b8add7, c65c8cb9, 4c189ad8, 87aa999c, 0dfc8e88 CONFORMES ; 9179b91e fond conforme mais ecart procedural.
+
+- **Ecart leve** : 9179b91e (garde N admis `reduced.ts`) modifiait un fichier du chantier N sans annonce au journal — consigne ici, a posteriori, conformement a la recommandation CTRL. La modification : ajout de `src/backend/modules/sync/reduced.ts` a la liste des fichiers admis a faire une suppression generique (retrait par portee dans une transaction, memes protections que station.ts).
+- Invariants du retrait reduit confirmes par relecture du code : transaction unique, declencheurs BEFORE DELETE leves/recreees, foreign_key_check, « origine seule » jamais remise, lien = intersection, copie seule reduite, opt-in `?reduced=1`.
+- EC-63 livre par l'agent 8702f05d (`788e9b63` sur `devin/ctrl-checkoverlaps-devin`), relu par l'orchestrateur et CTRL, integre par `65653654`. check-overlaps voit desormais les branches `devin/*` locales (convention de nommage + `--branche Id=ref`), exclut `devin/preparation-*`, dedouble par SHA, detecte reellement HORS_ATTRIBUTION/MODIF_CONCURRENTE/CONFLIT_FUSION (39/39 tests, tsc vert, `--statique` vert, `--base devin/preparation-locale` code 0).
+- EC-61 reste OUVERT (limite documentee, pas de fonctionnalite). Nit reduced.ts:117-118 a clarifier (reporte : fichier sous la main de l'agent K).
+
+### Livraisons recues apres la vague 3 (session interrompue par un crash, reprise orchestrateur)
+
+- **Q** (ffc06377, worktree q-afef7f9ea98c @ 0dfc8e88) : mission accomplie avant la coupure ; rapport finalise d'apres journaux dans `project-os-wt/rapports/q-0dfc8e88/rapport.txt`. `npm run verify` complet : **2921 tests vitest + 105 e2e verts**, VERIFY EXIT=0 ; rejeu nominal `POS_P_COFFRE=1` de `team-setup.spec.ts` et `point-sur-ce-poste.spec.ts` **sans contournement** (E1 resorbe) ; isolation des profils confirmee ; revue de l'admission `reduced.ts` au test-garde N : JUSTIFIEE. Deux annules intermediaires (`verify-ANNULE*.log`) = artefact de cwd PowerShell, pas un defaut.
+- **S captures** (109901c3, `devin/s-captures` @ `3fc7419b`) : integre `45f2583c` (MC93). 114 webp refaites sur `0dfc8e8` (barre sombre MC86, icones, Mon travail), 6 nouvelles citees, spec borne `tests/e2e/guide-captures.spec.ts`, verifier-guide vert chez l'agent puis relance verte sur l'assemblage apres un e2e dedie (s-*.png). e2e complet cote agent : 106 passes, 1 ignore attendu.
+- **EC-63** integre : voir ci-dessus (`65653654`).
+- **Dossiers de conception** verses dans `.git/devin-parallel/` : `q-l7-materiel.txt`, `o-l6.txt`, `l5-liens.txt`, `k-afef7f9ea98c/dossier-l2.txt`, `k-afef7f9ea98c/dossier-l3-l4.txt`. Rien d'implemente — alimentent les moments B ulterieurs.
+- **Reprise apres crash** : agents natifs tues par la coupure ; leurs modifications non committees sont conservees dans les worktrees. R-13 (worktree s-afef7f9ea98c : service.ts + 3 ecrans + 3 specs imports modifies) et K-L1 (worktree k-afef7f9ea98c : sync index/service/authority/server + protocol.ts + `sync-join-reduit.test.ts` nouveau) sont relances pour finir, verifier, commiter.
+
+| Agent | Mission | Etat |
+|---|---|---|
+| relance R-13 | finir le ton des ecrans d'import (modifs en cours conservees) | en cours |
+| relance K-L1 | finir le join reduit / pull filtre (modifs en cours conservees) | en cours |
