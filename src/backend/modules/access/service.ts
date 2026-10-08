@@ -15,9 +15,12 @@ import type {
   AccessStatus,
   AssignmentScope,
   EffectivePermissions,
+  ProjectReach,
+  ProjectReachEntry,
 } from '../../../core/contracts/api/access';
 import type { Actor, FieldValues } from '../../../core/contracts/entities';
 import type { DependencyOverview } from '../../../core/contracts/api/portfolio';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
@@ -46,8 +49,9 @@ import {
   type TargetLookup,
 } from '../../../core/access';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, ServiceWriteDecision, ServiceWriteInput } from '../types';
+import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWriteInput } from '../types';
 import { relativeWithin } from '../../util/paths';
+import { guestReadGranted, projectReach } from './reach';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
@@ -374,6 +378,21 @@ export class AccessService {
     const shownName = (id: string) => (visible(id) ? this.projectName(id) : '(projet non visible)');
     let decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     let refusedTarget = target;
+    // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
+    // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
+    // fourni au lot L4 seulement ; tant qu'aucun module ne le fournit, jamais accordée. `access` ne lit jamais les
+    // tables `meeting_*` : le port décide (réunion, objet produit ou pièce jointe).
+    if (!decision.allowed && target.objectId) {
+      const guests = this.guestPort(modules);
+      if (guests && guestReadGranted({ account, rule, target, guestsOf: (id) => guests.guestsOf(this.s, id) })) {
+        decision = {
+          allowed: true,
+          outcome: 'granted',
+          reasons: [],
+          message: `« ${rule.label} » (${rule.method}) accordée à « ${account!.name} » en tant qu’invité de cet élément (permission dérivée, lecture seule).`,
+        };
+      }
+    }
     // Fichiers sources copiés par la méthode (R2-K-5, R3-K-3, M2-K-1) : le fichier doit être couvert par une lecture de
     // l'élément dont il dépend (selon son dossier : document, réunion, lot d'import, connexion) ou par « Ouvrir un fichier
     // de l'espace » ; aucune autre lecture n'en tient lieu. Un fichier hors de l'espace (boîte de dialogue) reste permis.
@@ -556,13 +575,86 @@ export class AccessService {
     });
   }
 
+  /* ------------------------------------------------------------ Réception par le poste (R-48, lot L3) */
+
+  /**
+   * Port des invités, fourni par le seul module des réunions (lot L4) ; `null` tant qu'aucun module ne le déclare.
+   * C'est le seul chemin d'`access` vers les invitations : jamais de lecture directe des tables `meeting_*`.
+   */
+  private guestPort(modules: readonly BackendModule[] | undefined): MeetingGuestPorts | null {
+    for (const m of modules ?? []) if (m.meetingGuests) return m.meetingGuests;
+    return null;
+  }
+
+  /** Objets du projet qui sont des réunions (types à trait « réunion » de sa méthode) — sondés par `guestsOf`. */
+  private meetingIdsOf(projectId: string): string[] {
+    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const typeKeys = typesWithTrait(def, 'meeting').map((t) => t.key);
+    return typeKeys.length === 0 ? [] : this.s.items.list({ projectId, typeKeys }).map((i) => i.id);
+  }
+
+  /**
+   * Ce que le poste de ce compte recevrait du projet (R-48 ; arbitrage REP-20261008-1700-K-L3) : `projectReach`, même
+   * calcul qu'au point. Compte inconnu ou inactif : `none`. `guest` seulement si le port des invités est fourni (L4).
+   */
+  accountReach(accountId: string, projectId: string, modules?: readonly BackendModule[]): ProjectReach {
+    if (!this.lookup.isProject(projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const account = this.load().accounts.find((a) => a.id === accountId) ?? null;
+    return this.reachFor(account, projectId, this.guestPort(modules));
+  }
+
+  private reachFor(account: AccessAccount | null, projectId: string, guests: MeetingGuestPorts | null): ProjectReach {
+    return projectReach({
+      state: this.load(),
+      account,
+      projectId,
+      rules: ACCESS_RULES,
+      itemProject: (id) => this.lookup.item(id)?.projectId,
+      // Les réunions ne sont énumérées que si le port existe : avant L4, `guest` est inatteignable, sans coût.
+      meetingIds: guests ? this.meetingIdsOf(projectId) : [],
+      guestsOf: guests ? (objectId) => guests.guestsOf(this.s, objectId) : null,
+    });
+  }
+
+  /**
+   * Réception par projet, pour l'aperçu d'un compte (arbitrage point 5) : nom réel si le projet figure dans la liste
+   * du compte (même règle que `projects.list` et que le masquage d'un refus) ; projet masqué — « (projet non
+   * visible) », jamais d'identifiant — seulement s'il y recevrait quelque chose (partie, invitation) ; un projet
+   * masqué qui ne serait pas reçu n'est pas listé. Projets nommés d'abord, masqués ensuite.
+   */
+  private projectReaches(account: AccessAccount, guests: MeetingGuestPorts | null): ProjectReachEntry[] {
+    const rows = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id');
+    const visible: ProjectReachEntry[] = [];
+    const masked: ProjectReachEntry[] = [];
+    for (const p of rows) {
+      const listed = this.decideFor('projects.get', { projectId: p.id }, account).allowed || this.readsWithin(account, p.id);
+      const reach = this.reachFor(account, p.id, guests);
+      if (listed) visible.push({ projectId: p.id, projectName: p.name, reach });
+      else if (reach !== 'none') masked.push({ projectId: null, projectName: '(projet non visible)', reach });
+    }
+    return [...visible, ...masked];
+  }
+
   /**
    * Conséquences visibles pour un compte (M2R2-K-6) : règle de la liste des projets (même expression que le filtre de
    * `projects.list` et que le masquage d'un refus) et limite de l'extraction des actions (M2R3-K-1). Nombres seulement.
    */
-  private consequences(account: AccessAccount): string[] {
+  private consequences(account: AccessAccount, reach: ProjectReachEntry[]): string[] {
     const out: string[] = [];
     if (!account.active) return ['Compte désactivé : toutes ses opérations sont refusées, sa liste des projets est vide.'];
+    // Réception par le poste (R-48, lot L3 ; arbitrage point 5) : « partie en lecture seule » et « invité » sont dits.
+    const partial = reach.filter((e) => e.reach === 'partial').length;
+    const guest = reach.filter((e) => e.reach === 'guest').length;
+    if (partial > 0) {
+      out.push(
+        `${partial} projet${partial > 1 ? 's' : ''} reçu${partial > 1 ? 's' : ''} en partie, en lecture seule : le poste ne recevra que les éléments que ce compte peut lire ; les écritures qu’il y détient ne serviront pas d’un poste à l’autre.`,
+      );
+    }
+    if (guest > 0) {
+      out.push(
+        `${guest} projet${guest > 1 ? 's' : ''} reçu${guest > 1 ? 's' : ''} en invité : le poste ne recevra que les réunions où ce compte est invité, en lecture seule (invitations listées dans « reçu par le poste » ci-dessous).`,
+      );
+    }
     const state = this.load();
     const held = heldPermissions(state, account.id);
     const projects = this.s.db.all<{ id: string }>('SELECT id FROM projects').map((p) => p.id);
@@ -1073,8 +1165,11 @@ export class AccessService {
 
   /* ------------------------------------------------------------ Aperçu */
 
-  /** Aperçu d'un compte ; sans compte en mode individuel : le propriétaire a toutes les capacités. */
-  effective(accountId: string | null, projectId?: string): EffectivePermissions {
+  /**
+   * Aperçu d'un compte ; sans compte en mode individuel : le propriétaire a toutes les capacités. `modules` : modules
+   * installés (pour le port `guestsOf`, lot L4) — interne, hors du contrat d'appel.
+   */
+  effective(accountId: string | null, projectId?: string, modules?: readonly BackendModule[]): EffectivePermissions {
     const account = accountId ? this.load().accounts.find((a) => a.id === accountId) : null;
     if (accountId && !account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
     if (projectId && !this.lookup.isProject(projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
@@ -1087,13 +1182,15 @@ export class AccessService {
     );
     const counts = { always: 0, granted: 0, partial: 0, denied: 0 };
     for (const c of capabilities) counts[c.decision] += 1;
+    const reach = this.isTeam() && account ? this.projectReaches(account, this.guestPort(modules)) : [];
     return {
       notices: ACCESS_NOTICES,
-      consequences: this.isTeam() && account ? this.consequences(account) : [],
+      consequences: this.isTeam() && account ? this.consequences(account, reach) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
       capabilities,
       counts,
+      reach,
     };
   }
 }

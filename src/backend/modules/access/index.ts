@@ -48,10 +48,10 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.assignments': () => svc().assignments(),
     'access.assign': (p) => svc().assign(p.accountId, p.roleId, p.scope),
     'access.unassign': (p) => svc().unassign(p.id),
-    'access.effective': (p) => svc().effective(p.accountId, p.projectId),
+    'access.effective': (p) => svc().effective(p.accountId, p.projectId, ctx.app.modules),
     'access.myPermissions': (p) => {
       const s = svc();
-      return s.effective(s.isTeam() ? (s.currentAccount(profile().id)?.id ?? null) : null, p?.projectId);
+      return s.effective(s.isTeam() ? (s.currentAccount(profile().id)?.id ?? null) : null, p?.projectId, ctx.app.modules);
     },
     'access.projectReaderCount': (p) => svc().projectReaderCount(p.projectId),
   };

@@ -46,6 +46,19 @@ export const PROJECT_REACHES = ['entire', 'partial', 'guest', 'none'] as const;
 export type ProjectReach = (typeof PROJECT_REACHES)[number];
 
 /**
+ * Réception d'un projet sur le poste d'un compte, montrée dans l'aperçu d'accès (R-48, lot L3). Un projet absent de
+ * la liste du compte (masqué, même règle que « (projet non visible) ») n'y figure avec son identifiant ni son nom
+ * que s'il y recevrait quelque chose : `projectId` `null` et `projectName` « (projet non visible) » alors.
+ */
+export interface ProjectReachEntry {
+  /** Identifiant du projet ; `null` pour un projet masqué (jamais d'identifiant d'un projet non visible). */
+  projectId: string | null;
+  /** Nom du projet, ou « (projet non visible) » pour un projet masqué. */
+  projectName: string;
+  reach: ProjectReach;
+}
+
+/**
  * Ce qu'une permission accorde : une capacité (méthode), un groupe de capacités précisées, toutes les capacités
  * précisées d'une nature, ou toutes les capacités (y compris celles ajoutées plus tard). Une méthode sous la règle par
  * défaut (sans précision) n'est accordée que par son nom, par le groupe `default` ou par `all` (RC-03).
@@ -164,6 +177,14 @@ export interface EffectivePermissions {
    * l'extraction des actions (M2R3-K-1). Vide en mode individuel. Aucun nom de projet (nombres seulement).
    */
   consequences: string[];
+  /**
+   * Ce que le poste de ce compte recevra de chaque projet de l'espace (R-48, lot L3 ; `ProjectReach`, calcul
+   * `projectReach` du module `access` — même code au point) : une ligne par projet. Un projet masqué qui ne serait
+   * pas reçu (`none`) n'y figure pas ; un projet masqué reçu en partie ou en invité garde nom et identifiant masqués.
+   * Vide hors mode équipe ou sans compte. `guest` reste inatteignable tant que le module des réunions ne fournit pas
+   * le port `guestsOf` (lot L4) — les invitations y seront alors listées ici (« Membres et rôles »).
+   */
+  reach: ProjectReachEntry[];
 }
 
 export interface AccessStatus {
