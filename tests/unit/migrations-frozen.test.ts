@@ -196,6 +196,10 @@ const INTEGRATED: Record<string, string> = {
   // Moment C local (2026-10-08, K, suite L1 « tirage filtré par compte ») : mémoire des portées d'objets du journal
   // du point, propre au point (table station) ; CREATE TABLE simple, aucune lecture préalable.
   'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
+  // Moment C local (2026-10-08, coordination, sous-lot L5-1, gel L5-0 REP-20261008-1715 §D1) : extrémités de
+  // remplacement des liens — reconstruction de `links` (`to_id` sans clé étrangère) et table `link_ends` posée et
+  // retirée avec son lien ; INSERT SELECT dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
+  'core.0010_link_ends': 'c9c954433a411d69e23ef3a86c00e76ad247c22eb745273893d2efe6b2ab9d71',
 };
 
 /**
