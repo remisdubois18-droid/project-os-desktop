@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_REASON_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
 
@@ -269,11 +269,13 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return void reply(a.pull(after), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
         case 'snapshot': {
-          // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` ; défaut : état complet (avant L1).
+          // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut
+          // (demande sans le paramètre) : état complet. `x-pos-reduced` dit qu'un état réduit a été servi : un point
+          // ancien ignore le paramètre et sert l'état complet sans l'en-tête.
           const reduced = ['1', 'true', 'oui'].includes((new URLSearchParams(query ?? '').get('reduced') ?? '').toLowerCase());
           return void a.snapshot(account!, { reduced }).then(
-            ({ bytes, seq }) => {
-              res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq) });
+            ({ bytes, seq, reduced: served }) => {
+              res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq), ...(served ? { [POS_REDUCED_HEADER]: '1' } : {}) });
               res.end(bytes);
             },
             (e: unknown) => send(res, 500, { error: 'INTERNAL', message: PosError.is(e) ? e.message : 'État du point indisponible.' }),

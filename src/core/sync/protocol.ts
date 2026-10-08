@@ -220,6 +220,16 @@ export const POS_ACCOUNT_HEADER = 'x-pos-account';
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 
 /**
+ * État initial servi **réduit** à la portée du compte du jeton (R-48, ADR-K11 §B.1 ; lot L1) : en-tête de la réponse
+ * de `GET /v1/snapshot` demandée avec `?reduced=1`. En-tête, jamais un corps strict (leçon MC36-KS-1 ; le corps est de
+ * toute façon l'archive binaire) ; un point ancien ignore le paramètre, sert l'état complet et ne pose pas l'en-tête,
+ * ce qu'un poste nouveau lit « état complet ». La portée servie n'est pas transportée : elle se déduit de la copie
+ * reçue — la table `projects` d'une copie réduite contient exactement les projets lus par le compte (portée `project`
+ * sur sa clé) ; le compte est celui confirmé par l'inscription.
+ */
+export const POS_REDUCED_HEADER = 'x-pos-reduced';
+
+/**
  * Inscription : nœud attribué, numéro d'ordre courant, compte du jeton, **dernier événement de contenu** de l'espace du
  * point (écritures nommées dans un refus) et **empreintes des tables répliquées** du point (concordance vérifiée par le
  * poste d'origine sur les écritures répliquées, revues M3-K-6 et LK3-3).
