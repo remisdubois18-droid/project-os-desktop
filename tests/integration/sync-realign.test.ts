@@ -82,21 +82,33 @@ function temoin(): BackendModule {
             CREATE TABLE temoin_fichiers (id TEXT PRIMARY KEY, project_id TEXT, path TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL);
             CREATE TABLE temoin_poste (id TEXT PRIMARY KEY, project_id TEXT, data TEXT);
             CREATE TABLE temoin_station_fichiers (id TEXT PRIMARY KEY, project_id TEXT, file_path TEXT NOT NULL, poste_id TEXT REFERENCES temoin_poste(id));
+            CREATE TABLE temoin_shares (id TEXT PRIMARY KEY, project_id TEXT, kind TEXT, author_account_id TEXT, sha256 TEXT, size INTEGER, state TEXT, state_at TEXT, state_by_account_id TEXT, retention_due_at TEXT, retention_auto INTEGER);
+            CREATE TABLE temoin_contenus (share_id TEXT NOT NULL, direction TEXT NOT NULL, account_id TEXT NOT NULL, project_id TEXT, kind TEXT, sha256 TEXT, size INTEGER, content BLOB, state TEXT NOT NULL, received_at TEXT, notice TEXT, PRIMARY KEY (share_id, direction, account_id));
+            CREATE TABLE temoin_file (id TEXT PRIMARY KEY, method TEXT, params TEXT, created_at TEXT, account_id TEXT, account_name TEXT);
           `),
       },
     ],
     replication: {
-      replicatedTables: ['temoin_prefs', 'temoin_cibles', 'temoin_joint', 'temoin_fichiers'],
-      stationTables: ['temoin_poste', 'temoin_station_fichiers'],
+      replicatedTables: ['temoin_prefs', 'temoin_cibles', 'temoin_joint', 'temoin_fichiers', 'temoin_shares'],
+      stationTables: ['temoin_poste', 'temoin_station_fichiers', 'temoin_contenus', 'temoin_file'],
       stationFileDirs: ['temoin-station'],
       stationEventKinds: ['temoin_evenement'],
       managedFiles: [{ table: 'temoin_fichiers', pathColumn: 'path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+      // Contenus partagés (L2-f) : partages répliqués, copies propres au poste — filtrées au réalignement.
+      sharedContent: {
+        sharesTable: 'temoin_shares',
+        methods: { publish: ['temoin.sharePublish'], stop: ['temoin.shareStop'], purge: ['temoin.sharePurge'] },
+        contentTable: 'temoin_contenus',
+        outboxTable: 'temoin_file',
+        outboxMethods: [],
+      },
     },
     tableScopes: {
       temoin_prefs: { kind: 'account', column: 'account_id', noAccountValues: ['local'] },
       temoin_cibles: { kind: 'project', project: { column: 'project_id' } },
       temoin_joint: { kind: 'project', project: { column: 'cible_id', via: [{ table: 'temoin_cibles', key: 'id', column: 'project_id' }] } },
       temoin_fichiers: { kind: 'project', project: { column: 'project_id' } },
+      temoin_shares: { kind: 'project', project: { column: 'project_id' } },
     },
   };
 }
@@ -176,11 +188,11 @@ const stateOf = (b: BackendApp, key: string) => b.requireSession().db.get<{ valu
 /** Opération du journal façonnée pour l'essai (jamais envoyée si `node` n'est pas celui du poste). */
 function craftOp(
   b: BackendApp,
-  op: { id?: string; method?: string; params?: unknown; createdIds?: string[]; baseRevs?: Record<string, number>; accountId: string; accountName: string; node: string; reason?: string | null; hlc?: string },
+  op: { id?: string; method?: string; params?: unknown; createdIds?: string[]; baseRevs?: Record<string, number>; accountId: string; accountName: string; node: string; state?: 'pending' | 'local'; reason?: string | null; hlc?: string },
 ): string {
   const id = op.id ?? newId();
   b.requireSession().db.run(
-    `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, hlc, node, state, reason, transactions, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 1, ?)`,
+    `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, hlc, node, state, reason, transactions, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
     id,
     op.method ?? 'items.update',
     JSON.stringify(op.params ?? {}),
@@ -191,6 +203,7 @@ function craftOp(
     new Date().toISOString(),
     op.hlc ?? formatHlc(initialHlc(op.node)),
     op.node,
+    op.state ?? 'pending',
     op.reason ?? null,
     new Date().toISOString(),
   );
@@ -439,5 +452,160 @@ describe('R-48 lot L2-c : réalignement de la copie sur la portée du compte', (
     expect(db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
     expect(stateOf(b, 'needs_realign')).toBe('1');
     expect(existsSync(join(dir, '..', '.B-archive.preparation-pos'))).toBe(false);
+  });
+
+  it('L2-d/e/f : renvoi hors portée jamais fait, intégrité verte, copies de contenus filtrées au réalignement', async () => {
+    const s = await setup();
+    // Partages au point (table répliquée : l'état servi fait foi) — « s-alpha » projet gardé, « s-beta » projet
+    // retiré ensuite ; servis tous deux à la jonction (Noor lit encore Alpha et Beta), « s-beta » disparaît de
+    // l'état réduit servi après retrait de Beta.
+    s.p.requireSession().db.run(
+      `INSERT INTO temoin_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id) VALUES
+        ('s-alpha', ?, 'fichier', ?, 'sa', 3, 'active', 't', ?), ('s-beta', ?, 'fichier', ?, 'sb', 3, 'active', 't', ?)`,
+      s.alpha,
+      s.lou.id,
+      s.lou.id,
+      s.beta,
+      s.lou.id,
+      s.lou.id,
+    );
+    const { b } = await joinPoste(s, 'B-def', s.noorToken);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    const db = () => b.requireSession().db;
+    const nodeName = (await b.call('sync.node')).node!;
+    // Copies reçues propres au poste, dont une orpheline (« s-orpheline » : ligne de partage absente — retirée au
+    // cycle, jamais gardée ; L2-f).
+    db().run(
+      `INSERT INTO temoin_contenus (share_id, direction, account_id, project_id, kind, sha256, size, content, state, received_at, notice) VALUES
+        ('s-alpha', 'received', ?, ?, 'fichier', 'ca', 3, X'01', 'masked', 't', 'notice gardee'),
+        ('s-beta', 'received', ?, ?, 'fichier', 'cb', 3, X'02', 'received', 't', NULL),
+        ('s-orpheline', 'received', ?, ?, 'fichier', 'co', 3, X'03', 'received', 't', NULL)`,
+      s.noor.id,
+      s.alpha,
+      s.noor.id,
+      s.beta,
+      s.noor.id,
+      s.alpha,
+    );
+    db().run(`INSERT INTO sync_content_copies (share_id, account_id, first_seen_at) VALUES ('s-alpha', ?, 't'), ('s-beta', ?, 't'), ('s-orpheline', ?, 't')`, s.noor.id, s.noor.id, s.noor.id);
+    // Historique propre au poste reporté avec la plage `realign` (lue par le contrôle d'intégrité, L2-e).
+    db().run(
+      `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, ?, ?, NULL, 'temoin_evenement', 'te-def', 'temoin.action', '[]', '{}', NULL)`,
+      newId(),
+      new Date().toISOString(),
+      s.noor.id,
+      'Noor',
+    );
+    // Locales renvoyables sous un ancien nœud : l'une désignant un objet du projet perdu (→ hors de portée au
+    // réalignement), l'autre le projet gardé (reste renvoyable — « toute autre opération reste envoyable »).
+    const opOldBeta = craftOp(b, { method: 'items.update', params: { id: s.itemB, rev: 1 }, baseRevs: { [s.itemB]: 1 }, accountId: s.noor.id, accountName: 'Noor', node: nodeName, state: 'local', reason: 'old-node' });
+    const revA = db().get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', s.itemA)!.rev;
+    const opOldAlpha = craftOp(b, { method: 'items.update', params: { id: s.itemA, rev: revA, title: 'Renvoyée' }, baseRevs: { [s.itemA]: revA }, accountId: s.noor.id, accountName: 'Noor', node: nodeName, state: 'local', reason: 'old-node' });
+    // Perte de Beta pour Noor au point ; le poste synchronise : envoi, tirage, réalignement.
+    await s.a.call('access.unassign', { id: s.assignBeta.id });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const res = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
+    expect(res.ok).toBe(true);
+    expect(res.realigned).toBe(true);
+    // L'orpheline (copie sans ligne de partage) a été retirée au cycle — jamais gardée (L2-f, contents.ts).
+    expect(res.message).toContain('copie(s) retirée(s)');
+
+    // L2-f : la reçue du partage gardé est reportée avec son état « masquée » et sa notice ; la reçue du partage
+    // perdu, l'orpheline et leurs suivis `sync_content_copies` sont retirés.
+    expect(db().all<{ share_id: string }>('SELECT share_id FROM sync_content_copies').map((x) => x.share_id)).toEqual(['s-alpha']);
+    expect(db().all('SELECT share_id, direction, state, notice FROM temoin_contenus ORDER BY share_id')).toEqual([
+      { share_id: 's-alpha', direction: 'received', state: 'masked', notice: 'notice gardee' },
+    ]);
+    // La locale sur Beta est passée « hors de votre portée » au réalignement ; journal : `realigned` présenté.
+    expect(db().get<{ state: string; reason: string | null }>('SELECT state, reason FROM sync_ops WHERE id = ?', opOldBeta)).toEqual({ state: 'local', reason: 'out-of-scope' });
+    const journal = (await b.call('sync.journal')) as { realigned?: { removed: number; added: number; outOfScope: number } | null };
+    expect(journal.realigned).toMatchObject({ removed: 1, added: 0, outOfScope: 1 });
+
+    // L2-d : renvoi explicite d'une hors-portée — refusé : locale, marquée, jamais repartie.
+    const r1 = (await b.call('sync.syncNow', { resend: [opOldBeta] })) as { sent: number };
+    expect(r1.sent).toBe(0);
+    expect(db().get<{ state: string; reason: string | null }>('SELECT state, reason FROM sync_ops WHERE id = ?', opOldBeta)).toEqual({ state: 'local', reason: 'out-of-scope' });
+    // Renvoi d'une locale portant sur le projet retiré (non marquée au réalignement — objet non résolvable ici) :
+    // marquée « hors de votre portée », jamais envoyée ; l'autre renvoyable part et s'applique au point.
+    const opPost = craftOp(b, { method: 'projects.update', params: { id: s.beta, name: 'X' }, accountId: s.noor.id, accountName: 'Noor', node: nodeName, state: 'local', reason: 'old-node' });
+    const r2 = (await b.call('sync.syncNow', { resend: [opPost, opOldAlpha] })) as { sent: number };
+    expect(r2.sent).toBe(1);
+    expect(db().get<{ state: string; reason: string | null }>('SELECT state, reason FROM sync_ops WHERE id = ?', opPost)).toEqual({ state: 'local', reason: 'out-of-scope' });
+    // L'opération renvoyée a été appliquée au point (le propre renvoi n'est jamais rejoué sur sa copie).
+    expect(s.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', s.itemA)!.title).toBe('Renvoyée');
+    // Une « à envoyer » portant sur le projet retiré n'est jamais envoyée : marquée hors de portée au cycle.
+    const opPendingBeta = craftOp(b, { method: 'access.assign', params: { accountId: s.lou.id, roleId: 'r-x', scope: { kind: 'project', projectId: s.beta } }, accountId: s.noor.id, accountName: 'Noor', node: nodeName });
+    const r3 = (await b.call('sync.syncNow')) as { sent: number; message: string };
+    expect(r3.sent).toBe(0);
+    expect(db().get<{ state: string; reason: string | null }>('SELECT state, reason FROM sync_ops WHERE id = ?', opPendingBeta)).toEqual({ state: 'local', reason: 'out-of-scope' });
+    expect(r3.message).toContain('hors de votre portée');
+
+    // L2-e : contrôle d'intégrité de l'historique vert après réalignement — plages `initial-state`/`join`/`scope`/
+    // `realign` lues sans fausse lacune (Noor n'a la permission qu'en projet ; la lecture se fait sous l'admin).
+    await b.call('access.selectAccount', { accountId: s.camille.id });
+    const audit = (await b.call('backup.auditIntegrity')) as { ok: boolean; missing: number; protections: { noUpdate: boolean; noDelete: boolean } };
+    expect(audit).toMatchObject({ ok: true, missing: 0, protections: { noUpdate: true, noDelete: true } });
+  });
+
+  it('L2-f : documents de copie du protocole 2 au tirage — posés, remplacés, retirés par `withdraw`', async () => {
+    const s = await setup();
+    // Relais : injecte des `copies` dans chaque réponse de tirage du point (le point ne les sert pas encore :
+    // l'essai vérifie la réception seule — `authority.ts` rend `copies: []`).
+    const up = new URL(s.url);
+    let inject = false;
+    const copies = [
+      { kind: 'item', id: 'itm-copie-1', seq: 500, document: { id: 'itm-copie-1', projectId: 'p-x', ref: 'A-1', typeKey: 'action', title: 'Copie servie', fields: {}, rev: 3, updatedAt: '2026-10-08T00:00:00.000Z' } },
+      { kind: 'project', id: 'p-copie', seq: 501, document: { projectId: 'p-copie', name: 'Projet copié', methodPart: { key: 'builtin.simple' } } },
+      { kind: 'withdraw', copyKind: 'item', id: 'itm-copie-2', seq: 502 },
+    ];
+    const relay = createServer((req, res) => {
+      if (inject && (req.url ?? '').startsWith('/v1/ops') && req.method === 'GET') {
+        const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c) => chunks.push(c as Buffer));
+          r.on('end', () => {
+            try {
+              const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { copies?: unknown[] };
+              body.copies = copies;
+              const out = Buffer.from(JSON.stringify(body), 'utf8');
+              const headers = { ...r.headers, 'content-length': String(out.length) };
+              delete headers['transfer-encoding'];
+              res.writeHead(r.statusCode ?? 500, headers);
+              res.end(out);
+            } catch {
+              res.writeHead(500);
+              res.end();
+            }
+          });
+        });
+        req.pipe(u);
+        return;
+      }
+      const u = httpRequest({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode ?? 500, r.headers);
+        r.pipe(res);
+      });
+      req.pipe(u);
+    });
+    relays.push(relay);
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    const relayUrl = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+    const { b } = await joinPoste(s, 'B-copies', s.noorToken, relayUrl);
+    await b.call('access.selectAccount', { accountId: s.noor.id });
+    const db = () => b.requireSession().db;
+    // Une copie déjà gardée dont le point rend le `withdraw` : retirée au tirage.
+    db().run(`INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES ('item', 'itm-copie-2', 1, '{}', 't')`);
+    inject = true;
+    const res = (await b.call('sync.syncNow')) as { ok: boolean; message: string };
+    expect(res.ok).toBe(true);
+    expect(res.message).toContain('document(s) de copie du point appliqué(s)');
+    const kept = db().all<{ kind: string; id: string; seq: number; document: string }>('SELECT kind, id, seq, document FROM sync_copy_documents ORDER BY kind, id');
+    expect(kept.map((x) => `${x.kind}:${x.id}`)).toEqual(['item:itm-copie-1', 'project:p-copie']);
+    expect(kept[0]!.seq).toBe(500);
+    expect(JSON.parse(kept[0]!.document)).toMatchObject({ id: 'itm-copie-1', title: 'Copie servie' });
+    // Tirage suivant : `withdraw` rejoué — idempotent ; remplacement entier sans perte (même lignes).
+    const res2 = (await b.call('sync.syncNow')) as { ok: boolean };
+    expect(res2.ok).toBe(true);
+    expect(db().all<{ id: string }>('SELECT id FROM sync_copy_documents ORDER BY kind, id').map((x) => x.id)).toEqual(['itm-copie-1', 'p-copie']);
   });
 });

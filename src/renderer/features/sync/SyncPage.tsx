@@ -269,6 +269,13 @@ export function SyncPage() {
                       {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
                       et appliquée(s).
                     </p>
+                    {journal.data.realigned && (
+                      <p className="small muted">
+                        Copie réalignée le {formatDateTime(journal.data.realigned.at)} sur la portée du compte : {journal.data.realigned.removed} projet(s) retiré(s),{' '}
+                        {journal.data.realigned.added} ajouté(s)
+                        {journal.data.realigned.outOfScope ? ` ; ${journal.data.realigned.outOfScope} écriture(s) hors de votre portée gardée(s) ici` : ''}.
+                      </p>
+                    )}
                     {journal.data.entries.length === 0 && journal.data.received.failed.length === 0 ? (
                       <p className="muted">Aucune opération à présenter.</p>
                     ) : (
