@@ -323,10 +323,20 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Controle sur l'assemblage : sync-realign 15/15, realign-reprise 8/8, concordance-portee 5/5, protocole 5/5, meetings-copies 2/2 — **39/39** ; typecheck + lint:boundaries exit 0. Agent : suite complete 3002/0 echec, e2e 105/1 (l'echec = l'attente `team-setup` deja corrigee par `872ab03f` — non reprise, fichier d'un autre chantier).
 - Conflit de fusion : `K-collaboration.md` (deux entrees datees au meme endroit) resolu en gardant les deux ; `service.ts` fusionne sans conflit (regions disjointes MC105/L2-g).
 
-### Vague 9 — L5-2 lance
+### Vague 9 — L5-2 livré et intégré (MC107)
 
 | Agent | Mission | Branche / worktree |
 |---|---|---|
-| `2b349777` | **L5-2** : extrémités de remplacement servies avec leur lien (verdict, tirage `link-end`, application directe) — bloquant CTRL n7 | `devin/k-l5-2` / `k-afef7f9ea98c` |
+| `2b349777` | **L5-2** : extrémités de remplacement servies avec leur lien — bloquant CTRL n7 **levé** | `devin/k-l5-2` / `k-afef7f9ea98c` |
 
 - Arbitrage : `REP-20261008-2130-K-L5-2.md` (gel `REP-20261008-1715` applique, capacite annoncee au tirage precisee).
+
+### MC107 — L5-2 : « remis avec extrémité » (`a6eef74b`)
+
+- Livraison `c6c77da7` (agent `2b349777`, base `06750a34`, fusion directe) : 14 fichiers, +922/-38, perimetre K respecte (`types.ts` additif `LinkEndPorts` autorise par le REP, consigne).
+- **Verdict** : `rowVerdict` inchange ; `linkServedWithEnd` (decision au point : premiere extremite en vue, cible resolvable hors vue) + `linkEndStatus` (`with-end`/`incomplete` dans la copie servie) ; `reduceToScope` pose les `link_ends` par ecriture directe (charge D8 du point), orphelines enlevees, **completude D1 controlee avant `foreign_key_check`** — un lien garde sans cible ni extremite refuse l'etat. Meme regle a l'audit du realignement.
+- **Tirage v2** : capacite `link-end` annoncee par en-tete `x-pos-caps` (additif, point ancien = jamais servi, limite T1 assumee) ; `linkEndCopies` apres les copies de reunion dans la meme borne 1000 ; memoire `link_ends_served:<noeud>` liee au compte, semee par `snap_scope`/realignement, effacee au `leave`.
+- **Poste** : `link-end` route vers `sync_state.pending_link_ends` (jamais `sync_copy_documents` — contrainte `sync.0014` gelee) ; pose directe non captee a la fin du tirage (cles FK tenues : projet du lien + objet source) ; `withdraw` purge la file et retire `links` (CASCADE emporte l'extremite).
+- Attentes durcies : `sync-etat-reduit`/`sync-join-reduit` — le lien Alpha→Beta est desormais remis **avec** extremite (T1 depasse).
+- Controle assemblage : **115/116** (1 ignore attendu — link-ends-remise 4/4, etat-reduit, join-reduit, realign 15/15, reprise, concordance, portees, meetings-copies, empreintes) ; typecheck + lint:boundaries exit 0.
+- Limite consignee : la memoire marque « servi » a l'emission — un document perdu en vol n'est pas re-servi seul (le realignement recouvre, meme discipline que `meeting_copies`).
