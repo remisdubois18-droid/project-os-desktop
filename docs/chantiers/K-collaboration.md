@@ -11659,3 +11659,63 @@ gardés sans contenu ; ce n’est pas une lacune. » — une plage `realign` ne 
 lignes reportées sont renumérotées), elle n'explique donc jamais une absence ; si la coordination veut un libellé
 dédié au contexte `realign`, c'est son fichier. Restent L2-g et la prise en compte des documents de copie par les
 écrans.
+
+### 2026-10-08T19:00Z — K-L4.4 + K-L4.5 (reprise locale Devin) : réplication des réunions déclarée, copies de réunion servies au tirage v2, lectures des copies reçues
+
+Lots L4.4 et L4.5 de la mission 4 (R-48 ; arbitrage `REP-20261008-1945-K-L4-45.md`), sur la base MC103
+(L4.1–4.3 : invitations par participants liés aux comptes, port `meetingGuests`, document invité déterministe)
+et l'arbitrage `REP-20261008-1800-K-L4.md`. Le module des réunions déclare sa réplication, le point sert les
+documents invités aux nœuds des comptes invités qui ne lisent pas le projet, et le poste lit les copies reçues
+en lecture seule.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/meetings/index.ts` : `replication` déclarée — sept tables `meeting_*` répliquées ;
+  `meeting_attachments` en `managedFiles` (`relative_path`, `sha256`, `size`, colonnes en place depuis
+  `meetings.0001`) pour la règle de retrait des contenus au point quand le canal des fichiers gérés la servira.
+- `src/backend/modules/meetings/service.ts` : les cinq `newId()` des écritures captées passent à
+  `session.newEntityId()` (identifiants imposés au rejeu par `createdIds`, rejeu idempotent) — agendas,
+  participants, pièce jointe, version publiée. `meetings.addAttachment` garde `sourcePath` (paramètre chemin,
+  motif « chemin local », jamais captée). L4.5 : `guestCopies()` relit `sync_copy_documents` (genre `meeting`),
+  valide chaque document par `guestMeetingDocumentSchema` et sa clé — ligne illisible : `INTERNAL`, jamais une
+  absence silencieuse ; `listInvited` rend les résumés (bornes `from`/`to` sur la date, sans date hors bornes,
+  ordre date puis identifiant, `limit`) ; `getGuestCopy` rend le document ou `NOT_FOUND`.
+- `src/backend/sync-server/authority.ts` : `meetingCopies(account, node, seq)` au `finish()` du tirage v2 —
+  pour chaque réunion dont le compte du jeton est invité actif (`meetingGuests.guestsOf`, repli : requête
+  équivalente) **sans lire le projet** (`accountReadsProject`, mêmes règles que l'API), le document invité est
+  construit au point (`guestDocument`, heure du point) et remis **seulement si changé** (empreinte du document
+  hors `computedAt`, mémoire durable `sync_state.meeting_copies:<nœud>` liée au compte — comme `served_scope`).
+  Retraits : copie servie dont le compte n'est plus invité actif ou lit désormais le projet → `withdraw`
+  (jamais pour une remise inconnue). Borne 1000 documents par réponse : non émis = non notés servis (réémis au
+  tirage suivant). `leave` : la mémoire de remise du nœud est effacée avec `served_scope:<nœud>`.
+- `src/backend/modules/sync/service.ts` : commentaires du point d'application des copies (réception L2-f déjà
+  en place — `applyCopyDocuments` posait, remplaçait, retirait ; l'émission vient du point).
+- `src/core/access/catalog.ts` : `meetings.listInvited` et `meetings.getGuestCopy` inscrites en `always` —
+  copies propres au poste remplies pour le titulaire du jeton, lecture seule par construction (le filtrage du
+  point fait foi même sans droit du compte choisi dans l'espace).
+
+**Essais** — `tests/integration/meetings-copies.test.ts` (nouveau, 2 essais) : chaîne réelle poste → point →
+poste — ops `meetings.*` captées (17+ méthodes), rejouées sur un second espace à horloge fixe : mêmes
+identifiants imposés, sept tables et historiques identiques ; point : lignes rejouées identiques (hors heures
+d'écriture, liées à l'horloge hybride des opérations), copie remise à l'invitée non lectrice seulement, mémoire
+de remise écrite, jamais deux remises inchangées, remplacement entier au changement du document, retrait au
+déliage du compte puis au retrait du participant, ré-invitation qui remet, transition invitée → lectrice qui
+retire la copie (la réunion devient objet du projet distribué, réalignement) ; lecteur du projet : jamais de
+copie. Poste : `listInvited` (bornes, ordre, limite), `getGuestCopy` (`NOT_FOUND`), `meetings.get`/`updateNotes`
+restent `FORBIDDEN`. `sync-portees-declarees.test.ts` : sept tables + `managedFiles` déclarés, `schedule`
+captée, `addAttachment` « chemin local ». `sync-replication.test.ts` : témoin « module non déclaré » déplacé
+sur `portfolio.setCapacity`. `meetings-guests.test.ts` : liste vide et `NOT_FOUND` sans copie remise.
+
+**Vérifié** (worktree) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` conforme ;
+`node node_modules/vitest/vitest.mjs run` : `meetings-copies` 2/2, `meetings-guests` 7/7,
+`sync-portees-declarees` 1/1, `sync-replication` 4/4 ; régressions : `sync-pull-filtre` 4, `sync-etat-reduit` 2,
+`sync-join-reduit` 4, `sync-realign` 7, `sync-move-leave` 19, `sync-protocole-negocie` 5,
+`capture-precablage` 32, `meetings-access` 2, `sync-retrait-declencheurs` 2, `access` 10, `sync` 3,
+`sync-source-rejeu` 4, `access-reach` 2 — **0 échec**. `npm run verify` complet non exécuté (réservé à
+l'assemblage).
+
+**Limites** — la remise des fichiers gérés (`meeting_attachments`) n'est pas en place : déclaration seule
+(canal C5/FileRef) ; les copies `item`/`project` du protocole 2 restent vides côté point (L2-g, autres lots) ;
+`listInvited`/`getGuestCopy` lisent la table telle que servie — un poste qui perd son jeton garde les lignes
+reçues (comportement des copies déjà décrit au lot L2-f ; le masquage des contenus partagés n'est pas étendu
+aux documents de copie à ce lot) ; pas d'écran (ergonomie, chantier U).

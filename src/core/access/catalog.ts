@@ -247,6 +247,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.generateMinutes': w('Préparer le compte rendu', 'meetings', item('meetingId')),
   'meetings.saveMinutesDraft': w('Enregistrer le brouillon du compte rendu', 'meetings', item('meetingId')),
   'meetings.publishMinutes': w('Publier le compte rendu', 'meetings', item('meetingId')),
+  // R-48, lot L4.5 : copies de réunion reçues par ce poste pour le titulaire de son jeton (table propre au
+  // poste, remplies et filtrées par le point pour ce nœud — lecture seule par construction, jamais les
+  // tables du projet ; le filtrage fait foi même si le compte choisi n'a aucun droit dans l'espace).
+  'meetings.listInvited': always('Réunions où je suis invité (copies reçues)', 'meetings', 'Copies de réunion reçues par ce poste pour le titulaire de son jeton (table propre au poste), jamais les données du projet.'),
+  'meetings.getGuestCopy': always('Lire une copie de réunion invitée', 'meetings', 'Copie de réunion reçue par ce poste pour le titulaire de son jeton (table propre au poste), jamais les données du projet.'),
 
   /* ---------------------------------------------------------------- Modèles de documents */
   'documents.sources': r('Lire les sources de données des documents', 'templates', WS, { anyScope: true }),

@@ -1419,8 +1419,9 @@ export class SyncService {
 
   /**
    * Documents de copie du tirage (protocole 2, L2-f) : `copyDocument` est gardé ou remplacé entier par
-   * (genre, identifiant), `withdraw` retire ; table propre au poste, lecture seule. Le point ne sert pas encore
-   * ces documents (`copies: []` côté point) : la réception est prête, l'émission reste côté point.
+   * (genre, identifiant), `withdraw` retire ; table propre au poste, lecture seule. Les copies de réunion sont
+   * servies par le point depuis le lot L4.4 (`meetingCopies`, autorité) et lues par `meetings.listInvited` et
+   * `meetings.getGuestCopy` (L4.5).
    */
   private applyCopyDocuments(copies: readonly CopyDocument[]): void {
     this.s.tx(() => {
@@ -1850,7 +1851,7 @@ export class SyncService {
       // 2. Réception, par réponses bornées en octets par le point (revue LK3-1) : nouvelle demande tant que le numéro
       // d'ordre reçu avance et reste en deçà du dernier numéro du point ; bornée en nombre de réponses et en durée
       // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin). Forme du protocole 2 (L2-a) :
-      // `ops[].scopes` portée servie de chaque opération, `copies` (documents de copie — vides à ce lot), `scopeChanged`.
+      // `ops[].scopes` portée servie de chaque opération, `copies` (documents de copie servis par le point, L4.4), `scopeChanged`.
       const deadline = Date.now() + SYNC_LIMITS.pullMs;
       let pointSignal: ScopeChanged | null = null;
       for (let rounds = 0; ; rounds++) {
