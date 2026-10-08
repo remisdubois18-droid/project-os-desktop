@@ -104,6 +104,8 @@ describe('C7 (e) : sortie d’un poste inscrit', () => {
     expect(out.message).toMatch(/nœud détaché au point ; 1 opération\(s\) non envoyée\(s\) gardée\(s\) ici/);
     expect(out.status).toMatchObject({ point: null, node: { state: 'not-registered' } });
     expect(pointNodes().map((n) => n.node)).not.toContain(node);
+    // Détachement réel : la portée servie du nœud est effacée au point (protocole 2 — plus de nœud, plus de suivi).
+    expect(s.first.p.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = ?`, `served_scope:${node}`)).toBeFalsy();
     expect((await s.a.call('sync.journal')).entries).toEqual([expect.objectContaining({ state: 'local', reason: 'not-registered', resendable: true })]);
     await s.a.call('access.disableTeam', { reason: 'fin' });
     expect((await s.a.call('access.status')).team).toBe(false);
@@ -132,6 +134,9 @@ describe('C7 (e) : sortie d’un poste inscrit', () => {
     const res = await fetch(`${s.first.url}/v1/leave`, { method: 'POST', headers: { authorization: `Bearer ${louToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ node }) });
     expect([res.status, await res.json()]).toEqual([200, { node, left: false }]);
     expect(pointNodes()).toContainEqual(expect.objectContaining({ node, accountId: s.camille.id }));
+    // La portée suivie du nœud survit au « leave » étranger (revue CTRL nº6, §c : la suppression ne s'exécute que si
+    // le détachement a réellement eu lieu — sinon le tirage de la victime servirait hors copie et resterait en panne).
+    expect(s.first.p.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = ?`, `served_scope:${node}`)).toBeTruthy();
     // Le poste de Camille reste inscrit et synchronise.
     await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Après la tentative de Lou' });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
