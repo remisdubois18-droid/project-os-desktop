@@ -196,6 +196,10 @@ const INTEGRATED: Record<string, string> = {
   // Moment C local (2026-10-08, K, suite L1 « tirage filtré par compte ») : mémoire des portées d'objets du journal
   // du point, propre au point (table station) ; CREATE TABLE simple, aucune lecture préalable.
   'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
+  // Moment C local (2026-10-08, K, lot L2-c « réalignement de la copie ») : contexte `realign` admis dans le
+  // relevé des plages d'historique — la migration lit `sqlite_master` puis reconstruit seulement si besoin
+  // (empreinte « écriture » vide sur la base factice ; protégée par son empreinte « lectures » ci-dessous).
+  'sync.0013_realign_ranges': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
 };
 
 /**
@@ -210,6 +214,9 @@ const INTEGRATED_READS: Record<string, string> = {
   // Moment C MC34 (lit les extractions d'une transcription non vidée avant de copier leurs citations).
   'recordings.0005_old_excerpts': '96e7fc9686bdd046a288cf524efb28a73d466a3b1c8897319ec0a017ca8c193b',
   'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
+  // Moment C local (2026-10-08, K, lot L2-c) : la migration `sync.0013` ne fait qu'une lecture `sqlite_master`
+  // (puis une reconstruction conditionnelle) — son empreinte « lectures » est celle de cette seule requête.
+  'sync.0013_realign_ranges': '36ac8ce9278e2c49e4c2d1a42a1416dc65d0aeb7b4252653cbcbc9131b5d36fd',
 };
 
 /**

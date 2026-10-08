@@ -153,15 +153,17 @@ describe('C3 : deux postes et un point', () => {
     await a.call('access.unassign', { id: assignment.id });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
     const offline = await b.call('sync.syncNow');
-    expect(offline).toMatchObject({ ok: true, sent: 0, refused: 1, received: 1 });
+    expect(offline).toMatchObject({ ok: true, sent: 0, refused: 1, received: 1, realigned: true });
     const jB = await b.call('sync.journal');
     const refusedD = jB.entries.find((e) => e.id !== undefined && e.state === 'refused')!;
     expect(refusedD).toMatchObject({ method: 'items.create', accountName: 'Lou', error: { code: 'FORBIDDEN' } });
     expect(refusedD.stateLabel).toMatch(/refusée par le point/);
-    // Conservée ici (limite C3, présentée), jamais parvenue à A.
-    expect(b.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', itemD.id)?.title).toBe('Hors ligne');
+    // Jamais parvenue à A ; la portée de Lou étant vide, la copie de B est réalignée (R-48, L2-c) : Alpha et
+    // l'objet refusé quittent la copie — le refus reste au journal (présenté, limite C3).
+    expect(b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', itemD.id)).toBeUndefined();
+    expect(b.requireSession().db.get('SELECT 1 AS x FROM projects WHERE id = ?', alpha.id)).toBeUndefined();
     await expect(a.call('items.get', { id: itemD.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    // B a reçu le retrait : Lou ne peut plus écrire dans Alpha.
+    // Lou n'a plus aucun droit sur l'espace réaligné : écriture toujours refusée.
     await expect(b.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Refusée' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     // Idempotence (P31-10) : une opération déjà appliquée, renvoyée (réponse perdue), n'est jamais rejouée.

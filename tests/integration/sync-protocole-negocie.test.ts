@@ -10,13 +10,15 @@
  * (Compatibilité conservée côté point : une demande sans `x-pos-protocol: project-os-sync/2` reçoit la forme 1 —
  * couverte par `sync-compat-080` et `sync-pull-filtre`.)
  *
- * L2-b — changement de portée détecté, consigné, jamais réaligné ici :
+ * L2-b — changement de portée détecté, consigné, puis réaligné (L2-c) :
  * - perte : le compte du jeton perd la lecture d'un projet servi → le point rend `scopeChanged` dans la réponse v2
- *   (portée servie au nœud ∩ portée courante) ; le poste consigne le signal (`sync_state.scope_changed`), pose
- *   `needs_realign`, l'écrit à l'historique (`sync.scope_changed`) et le dit dans `sync.status` — sans rien retirer
- *   de la copie (le réalignement est L2-c) ;
- * - gain : attribution nouvelle lue au point → même signal, même consignation ;
- * - sans signal du point, la comparaison locale couvre la perte visible dans la copie (décision du dispatcher).
+ *   (portée servie au nœud ∩ portée courante) ; le poste consigne le signal (`sync_state.scope_changed`), l'écrit à
+ *   l'historique (`sync.scope_changed`), puis réaligne la copie : `needs_realign` retiré, signal clos
+ *   (`resolvedAt`), trace `sync.realigned`, projet retiré de la copie ;
+ * - gain : attribution nouvelle lue au point → même signal ; l'état réduit servi au réalignement fait entrer le
+ *   projet et l'opération jusque-là retenus dans la copie ;
+ * - sans signal du point, la comparaison locale couvre la perte visible dans la copie (décision du dispatcher) ;
+ *   le réalignement suit la portée du point — le projet y restant lisible est gardé.
  */
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';
@@ -162,8 +164,8 @@ describe('L2-a : protocole 2 exigé — un point « project-os-sync/1 » est ref
   });
 });
 
-describe('L2-b : changement de portée détecté et consigné — jamais réaligné ici', () => {
-  it('perte : l’attribution retirée au point produit `scopeChanged`, `needs_realign` et l’historique, sans retirer la copie', async () => {
+describe('L2-b : changement de portée détecté et consigné — réalignement L2-c au même cycle', () => {
+  it('perte : l’attribution retirée au point produit `scopeChanged` et l’historique ; la copie est réalignée', async () => {
     const s = await setup();
     const b = app('Lou');
     await b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'Lou') });
@@ -178,19 +180,24 @@ describe('L2-b : changement de portée détecté et consigné — jamais réalig
 
     const run = await b.call('sync.syncNow');
     expect(run.ok).toBe(true);
-    expect(run.needsRealign).toBe(true);
-    expect(run.message).toMatch(/portée de la copie différente/);
+    expect(run.realigned).toBe(true);
+    expect(run.message).toMatch(/réalignement effectué/);
     const st = scopeState(b);
-    expect(st.needsRealign).toBe(true);
-    expect(st.record).toMatchObject({ resolvedAt: null, source: 'point', served: { projects: [s.alpha] }, current: { projects: [] } });
-    // Consigné à l'historique (le compte restreint ne peut pas le relire : la table est interrogée directement).
-    expect(bdb.get(`SELECT 1 AS x FROM events WHERE action = 'sync.scope_changed'`)).toBeTruthy();
-    expect((await b.call('sync.status')).needsRealign).toBe(true);
-    // Jamais réaligné ici (L2-c) : le projet retiré au compte reste présent dans la copie.
-    expect(bdb.get('SELECT 1 AS x FROM projects WHERE id = ?', s.alpha)).toBeTruthy();
+    // Réalignement fait au même cycle (L2-c) : la demande est retirée et le signal clos (`resolvedAt` posé).
+    expect(st.needsRealign).toBe(false);
+    expect(st.record).toMatchObject({ source: 'point', served: { projects: [s.alpha] }, current: { projects: [] } });
+    expect(st.record!.resolvedAt).not.toBeNull();
+    // Consigné à l'historique (le compte restreint ne peut pas le relire : la table est interrogée directement) ;
+    // la trace du réalignement y est ajoutée dans la copie échangée.
+    const after = b.requireSession().db;
+    expect(after.get(`SELECT 1 AS x FROM events WHERE action = 'sync.scope_changed'`)).toBeTruthy();
+    expect(after.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
+    // (`sync.status` n'est pas appelée : sans aucune lecture restante, Lou n'a plus la permission « Voir le point ».)
+    // Copie réalignée : le projet retiré au compte n'est plus dans la copie.
+    expect(after.get('SELECT 1 AS x FROM projects WHERE id = ?', s.alpha)).toBeUndefined();
   });
 
-  it('gain : l’attribution nouvelle lue au point produit le même signal ; le projet non servi n’entre pas dans la copie', async () => {
+  it('gain : l’attribution nouvelle lue au point produit le même signal ; le réalignement fait entrer le projet dans la copie', async () => {
     const s = await setup();
     const b = app('Lou');
     await b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'Lou') });
@@ -205,20 +212,22 @@ describe('L2-b : changement de portée détecté et consigné — jamais réalig
 
     const run = await b.call('sync.syncNow');
     expect(run.ok).toBe(true);
-    expect(run.needsRealign).toBe(true);
+    expect(run.realigned).toBe(true);
     const st = scopeState(b);
-    expect(st.record).toMatchObject({ resolvedAt: null, source: 'point', served: { projects: [s.alpha] }, current: { projects: [s.alpha, s.beta].sort() } });
-    expect(b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.scope_changed'`)).toBeTruthy();
-    // Intersection « servie ∩ courante » au point : l'opération de Beta n'est pas remise — la copie ne gagne rien
-    // (réalignement L2-c seul l'apportera).
+    expect(st.needsRealign).toBe(false);
+    expect(st.record).toMatchObject({ source: 'point', served: { projects: [s.alpha] }, current: { projects: [s.alpha, s.beta].sort() } });
+    expect(st.record!.resolvedAt).not.toBeNull();
+    // Intersection « servie ∩ courante » au point : l'opération de Beta n'était pas remise au tirage — le
+    // réalignement (L2-c) sert l'état réduit à la portée courante : projet et opération entrent dans la copie.
     const bdb = b.requireSession().db;
-    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem)).toBeUndefined();
-    expect(bdb.get('SELECT 1 AS x FROM projects WHERE id = ?', s.beta)).toBeUndefined();
-    // L'opération est gardée au point : elle sera servie après réalignement (journal du point intact).
+    expect(bdb.get(`SELECT 1 AS x FROM events WHERE action = 'sync.scope_changed'`)).toBeTruthy();
+    expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem)).toBeTruthy();
+    expect(bdb.get('SELECT 1 AS x FROM projects WHERE id = ?', s.beta)).toBeTruthy();
+    // L'opération reste tracée au point (journal du point intact).
     expect(s.p.requireSession().db.get(`SELECT 1 AS x FROM sync_authority_log WHERE entities LIKE ?`, `%${betaItem}%`)).toBeTruthy();
   });
 
-  it('sans signal du point, la comparaison locale détecte la perte visible dans la copie ; aucune copie retirée', async () => {
+  it('sans signal du point, la comparaison locale détecte la perte visible dans la copie ; le réalignement suit la portée du point', async () => {
     const s = await setup();
     const b = app('Lou');
     await b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'Lou') });
@@ -242,9 +251,13 @@ describe('L2-b : changement de portée détecté et consigné — jamais réalig
 
     const run = await b.call('sync.syncNow');
     expect(run.ok).toBe(true);
+    expect(run.realigned).toBe(true);
     const st = scopeState(b);
-    expect(st.needsRealign).toBe(true);
-    expect(st.record).toMatchObject({ resolvedAt: null, source: 'poste', served: { projects: [s.alpha] }, current: { projects: [] } });
+    // Réalignement fait : la demande est retirée et le signal (source « poste ») clos ; Alpha y restant lisible au
+    // point, l'état réduit servi la garde — la copie la conserve.
+    expect(st.needsRealign).toBe(false);
+    expect(st.record).toMatchObject({ source: 'poste', served: { projects: [s.alpha] }, current: { projects: [] } });
+    expect(st.record!.resolvedAt).not.toBeNull();
     expect(b.requireSession().db.get('SELECT 1 AS x FROM projects WHERE id = ?', s.alpha)).toBeTruthy();
   });
 });
