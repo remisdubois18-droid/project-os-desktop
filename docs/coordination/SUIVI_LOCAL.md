@@ -94,3 +94,23 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 - 2026-10-07 vers 22:45Z : S livrée (`3f0da6f`, MC75) — relue (**levée**, attributions respectées), fusionnée `b851660d` ; `verifier-guide.mjs` corrigé par la coordination pour le CRLF des extractions Windows (`7eddfc80`) puis **vert**. MC92 consigné dans `LIVRAISONS.md`.
 - 2026-10-07 vers 22:10Z : revue CTRL (`063d66f5`) terminée — MC90 et K-L1a conformes ; N et M conformes avec réserve. Deux écarts : **EC-62** (empreintes de `connectors.0004`, `extensions.0008`, `connectors.0005` absentes de `migrations-frozen.test.ts`) **corrigé dans la foulée** — trois empreintes ajoutées à `INTEGRATED`, essai 62 réussis ; **EC-63** (`check-overlaps` aveugle aux branches `devin/*` : résolution par la colonne « Branche » du registre qui vise `claude/chantier-*` ; compensation = relecture complète des diffs + liste des fichiers autorisés) ouvert, consigné dans `ECARTS.md`. Rapport versé `.git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue.txt`.
 - 2026-10-07 vers 23:05Z : E1 corrigé et vérifié sous Git bash (`5a8cc062`) ; EC-61 : limite écrite à l'écran d'export (`BackupPage.tsx`) et dans `STATUS.md` UC-03 (`39b8add7`) ; agent de fond `0ea26ce3` lancé pour la consolidation documentaire (fiches P et R, guide) sur `devin/docs-consolidation-local`.
+
+## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
+
+Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
+
+| Rôle | Agent | Mission | Worktree | Branche |
+|---|---|---|---|---|
+| Q | ffc06377 | Validation de l'assemblage, rejeu nominal sans contournement | q-afef7f9ea98c | (détaché, lecture seule) |
+| OUTIL | 8702f05d | EC-63 : check-overlaps voit les branches devin/* | ctrl-afef7f9ea98c | devin/ctrl-checkoverlaps-devin |
+| R | 860431bc | R-13 : ton des écrans d'import, plural(), attentes bornées | s-afef7f9ea98c | devin/r-imports-ton |
+| S | 109901c3 | Captures du guide refaites sur l'assemblage | k-retrait | devin/s-captures |
+| K | 185f3ea1 | L1 suite : un sous-lot (pull filtré / join réduit / portée ops) | k-afef7f9ea98c | devin/chantier-k-collaboration-local-afef7f9ea98c |
+| CTRL | 55053e60 | Revue indépendante des intégrations MC92+ (lecture seule) | clone principal | — |
+| Conception | ae619ccf | Dossier K-L2 réalignement (pas de code) | lecture seule | — |
+| Conception | 61a19fbb | Dossiers K-L3 droits et K-L4 réunions | lecture seule | — |
+| Conception | f2dc4f70 | Dossier L5 liens hors portée (moment B) | lecture seule | — |
+| Conception | 937bdaf8 | Dossier O-L6 hébergement + restes Windows | lecture seule | — |
+| Conception | fb0fef30 | Plan Q-L7 preuve collab + recette matérielle | lecture seule | — |
+
+Règles de la vague : un commit ciblé par branche ; pas de `npm run verify` hors agent Q ; `ELECTRON_RUN_AS_NODE` retiré avant tout lancement Electron ; revue orchestrateur + CTRL avant chaque intégration.
