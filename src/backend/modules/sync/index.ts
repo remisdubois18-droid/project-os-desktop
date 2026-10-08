@@ -15,7 +15,8 @@ import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
-import { restoreWithoutStationData } from './station';
+import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
+import { realignWorkspace } from './realign';
 import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
@@ -257,6 +258,16 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0013_realign_ranges',
+    description:
+      'Relevé des lignes d’historique propres au poste reportées au réalignement de la copie (R-48, lot L2-c ; ADR-K11 §B.1, extension du contrat C-6) : contexte « realign » admis — plage des nouveaux numéros ajoutés en fin d’historique, sans contenu',
+    up(db) {
+      // Reconstruction comme sync.0011 (SQLite ne modifie pas un CHECK) ; idempotent : la copie préparée par le
+      // réalignement reconstruit la table elle-même quand l'archive du point est antérieure à cette migration.
+      upgradeStationRangesForRealign(db);
+    },
+  },
 ];
 
 /**
@@ -291,7 +302,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
           // autre espace que celui de ce service (revue MC37-KF-6).
           if (ctx.app.currentSession !== s) return Promise.reject(new PosError('CONFLICT', 'Espace changé pendant la synchronisation : élément gardé.'));
           return s.outsideOperation(() => ctx.app.call(method as never, params as never));
-        }),
+        }, () => realignWorkspace(ctx, serviceOf, s)),
     );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
