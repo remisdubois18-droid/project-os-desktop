@@ -1,0 +1,114 @@
+/**
+ * Ce qu'un poste reçoit d'un projet pour le compte qui le synchronise (R-48 ; type `ProjectReach` figé au lot L0,
+ * calcul arbitré par REP-20261008-1700-K-L3, point 1 — dossier §L3.3) :
+ *
+ * - `entire` : « Lire un projet » (`projects.get`) accordé par une permission **sans règle** de portée « espace » ou
+ *   « projet » couvrant le projet — même patron que `readsProjectDependencies` dans `service.ts` ; le poste reçoit le
+ *   projet entier ;
+ * - `partial` : sinon, une lecture couvrant une partie du projet — portée « type » ou « objet » dans le projet (même
+ *   examen que `readsWithin`), ou lecture **à règle** de portée « espace » ou « projet » couvrant — le poste reçoit
+ *   les copies des seuls éléments lisibles, **en lecture seule** (Q-10 (ii), Q-11 : les écritures détenues ne servent
+ *   pas d'un poste à l'autre) ;
+ * - `guest` : sinon, le compte est **invité** à au moins une réunion du projet — le poste reçoit les copies de ces
+ *   réunions ; le verdict passe par le port `guestsOf` du module des réunions (fourni au lot L4 seulement) : port
+ *   absent ou vide partout → jamais `guest` (comportement assumé avant L4, arbitrage point 1) ;
+ * - `none` : sinon — le poste ne reçoit rien du projet. Un compte en écriture seule, sans aucune lecture, reçoit
+ *   `none` (cohérent avec « aucun projet dans la liste »).
+ *
+ * Calcul pur et déterministe, sans accès aux données : l'appelant fournit l'état d'accès, le catalogue et les
+ * recherches. Partagé tel quel entre le poste et le point (ADR-K11 v4 §A.1 : une seule décision des deux côtés).
+ * Le module `access` ne lit jamais les tables `meeting_*` : l'invitation passe par le port, réunion par réunion
+ * (les réunions d'un projet sont ses objets des types à trait « réunion » — énumérées par le service).
+ */
+import type { AccessAccount, CapabilitySelector, ProjectReach } from '../../../core/contracts/api/access';
+import { heldPermissions, selectorCovers, type AccessState, type CallTarget, type CapabilityRule, type EffectiveScope } from '../../../core/access';
+
+/** Entrées du calcul de réception : données pures et recherches fournies par l'appelant (session du poste ou point). */
+export interface ProjectReachInput {
+  /** État d'accès de l'espace (comptes, rôles, attributions). */
+  state: AccessState;
+  /** Compte qui synchronise ; `null` ou inactif → `none` (rien n'est remis). */
+  account: AccessAccount | null;
+  projectId: string;
+  /** Catalogue des capacités (règles déduites de toutes les méthodes, RC-03). */
+  rules: ReadonlyMap<string, CapabilityRule>;
+  /** Projet d'un objet du noyau (table `items`), `null`/`undefined` si inconnu — pour les portées « objet ». */
+  itemProject: (objectId: string) => string | null | undefined;
+  /**
+   * Objets du projet portant le trait « réunion » (méthode du projet), sondés par `guestsOf` pour `guest`. Ne les
+   * fournir que si le port existe (avant L4 : inutile — jamais `guest`).
+   */
+  meetingIds?: readonly string[];
+  /**
+   * Port des invités relié à la session (`MeetingGuestPorts.guestsOf`, lot L4) : comptes invités de l'objet (réunion,
+   * objet produit, pièce jointe). Absent → jamais `guest`.
+   */
+  guestsOf?: ((objectId: string) => readonly string[]) | null;
+}
+
+/** Vrai si la portée effective couvre tout le projet (espace entier, ou ce projet). */
+function coversProject(scope: EffectiveScope, projectId: string): boolean {
+  return scope.kind === 'workspace' || (scope.kind === 'project' && scope.projectId === projectId);
+}
+
+export function projectReach(input: ProjectReachInput): ProjectReach {
+  const { state, account, projectId, rules, itemProject, meetingIds = [], guestsOf } = input;
+  if (!account || !account.active) return 'none';
+  const held = heldPermissions(state, account.id);
+  const reads = [...rules.values()].filter((r) => r.status !== 'always' && r.nature === 'read');
+  const grantsRead = (grant: CapabilitySelector) => reads.some((r) => selectorCovers(grant, r));
+
+  // (a) projet entier : « Lire un projet » par une permission sans règle de portée couvrante (espace ou ce projet).
+  const projectsGet = rules.get('projects.get');
+  if (projectsGet && held.some((h) => h.rule === null && coversProject(h.scope, projectId) && selectorCovers(h.grant, projectsGet))) {
+    return 'entire';
+  }
+
+  // (b) partie lisible : permission de lecture de portée « type » ou « objet » dans le projet (ruled ou non — même
+  // examen que `readsWithin`), ou permission de lecture à règle couvrant le projet. À la lettre de l'arbitrage : une
+  // lecture sans règle de portée couvrante qui ne vise pas « Lire un projet » n'ouvre pas `partial` (cas rare, à
+  // signaler à la coordination s'il se présente).
+  const partial = held.some((h) => {
+    if (!grantsRead(h.grant)) return false;
+    switch (h.scope.kind) {
+      case 'workspace':
+      case 'project':
+        return h.rule !== null && coversProject(h.scope, projectId);
+      case 'type':
+        return !h.scope.projectId || h.scope.projectId === projectId;
+      case 'object':
+        return (h.scope.projectId ?? itemProject(h.scope.objectId)) === projectId;
+    }
+  });
+  if (partial) return 'partial';
+
+  // (c) invité : le port `guestsOf` (lot L4) nomme le compte pour au moins une réunion du projet.
+  if (guestsOf) {
+    for (const meetingId of meetingIds) {
+      if (guestsOf(meetingId).includes(account.id)) return 'guest';
+    }
+  }
+
+  // (d) rien.
+  return 'none';
+}
+
+/**
+ * Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : une capacité de
+ * **lecture** dont la cible est un objet dont le compte est invité (réunion, objet qu'elle a produit, pièce jointe)
+ * est accordée — portée « objet », lecture seule, sans rôle ni attribution enregistrés. La décision est celle du
+ * port des réunions (lot L4) ; `access` ne lit jamais les tables `meeting_*`.
+ *
+ * Jamais accordée : compte absent ou désactivé ; capacité d'écriture ou d'administration ; appel dont la cible n'est
+ * pas un objet (projet, espace — un invité ne lit jamais le projet) ; objet dont le compte n'est pas invité.
+ */
+export function guestReadGranted(input: {
+  account: { id: string; active: boolean } | null;
+  rule: CapabilityRule;
+  target: CallTarget;
+  guestsOf: (objectId: string) => readonly string[];
+}): boolean {
+  const { account, rule, target, guestsOf } = input;
+  if (!account || !account.active || rule.nature !== 'read' || !target.objectId) return false;
+  return guestsOf(target.objectId).includes(account.id);
+}
