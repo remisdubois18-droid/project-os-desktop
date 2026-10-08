@@ -1371,6 +1371,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
 - Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
 
+### LIV-20261008-1615-Q — Moment C MC97 : variantes L7 N1–N4 (qualité, deux postes réels) (journal réduit, R-42)
+
+- Origine : sous-agent `14f57239`, commit `4a6c33ee` sur `devin/q-l7-variantes` (depuis `202dd57c`, fusion fast-forward).
+- Revue (orchestrateur, diff complet) : **levée** — 6 fichiers, tous dans le périmètre Q (`tests/qualite/**`, aides incluses, journal). Quatre specs nouveaux : **N1** coupure par arrêt du *processus* du point puis redémarrage même `POS_SYNC_DATA`/port (sync KO annoncée, `pending` conservé, reprise sans perte) ; **N2** persistance DPAPI après fermeture applicative complète (`page.close()` — quit propre, nécessaire : un kill dur empêche le flush de `os_crypt.encrypted_key` → coffre illisible au relancement, comportement produit sain) ; **N3** droits retirés puis rendus propagés (`FORBIDDEN` complet puis écriture retrouvée) ; **N4** réinscription après perte du nœud (`confirm` exigé, autre compte `FORBIDDEN`, nouveau nœud, `old-node`/`resend`). Aides étendues sans casse (`point.stop()/restart()`, `opts.port`, `attendreFin`, `proc` exposé).
+- Contrôle : **4/4 specs verts sur l'assemblage** (19,2 s) après `build` ; côté agent : typecheck vert, 4 specs + 22 specs deux-postes existants verts.
+- Intégration **locale** : fast-forward `4a6c33ee` sur `devin/preparation-locale`. Les 4 variantes L7 automatisables sont prouvées ; restent bloqués les scénarios invité/compte partiel (L4/L5) et les jalons matériels (humain).
+- Livraison : aucune session Cloud ; journal `docs/chantiers/Q-qualite.md` (entrée `2026-10-08T10:08Z`, passage 37).
+
 ### LIV-20261008-1530-K — Moment C MC96 : tirage filtré par compte (fin du lot L1) (journal réduit, R-42)
 
 - Origine : sous-agent `70b0d15b`, commit `869cfd1c` sur `devin/chantier-k-collaboration-local-afef7f9ea98c` (rebasé sur `66067a0a`, fusion fast-forward).
