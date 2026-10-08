@@ -114,8 +114,9 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
       }
       if (drop.rids.length) drops.set(table, drop);
     }
-    // Passe 2 : retraits dans une seule transaction ; déclencheurs d'ajout seul levés puis recréés à l'identique
-    // (même geste que le retrait propre au poste : la copie reste protégée après réduction).
+    // Passe 2 : retraits dans une seule transaction ; les déclencheurs `BEFORE DELETE` (garde-fous « ajout seul »
+    // des tables à portée) levés puis recréés à l'identique — même geste que le retrait propre au poste : la copie
+    // reste protégée après réduction.
     db.exec('PRAGMA foreign_keys = OFF');
     db.transaction(() => {
       for (const [table, drop] of drops) {
