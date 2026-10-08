@@ -1,7 +1,7 @@
 /**
  * QA-05, MC13-R-1 (lot R6 du chantier R) : un fichier refusé au chargement (octets nuls au motif ambigu : UTF-16 LE
  * sans BOM à majorité cyrillique) ne montre à l'écran que le refus : ni encodage ni séparateur « détectés », ni résumé
- * « N ligne(s) de données », ni invitation à associer une colonne. Garde de `npm run verify` (le test de Q est hors
+ * « N lignes de données », ni invitation à associer une colonne. Garde de `npm run verify` (le test de Q est hors
  * `verify`). UC-06.
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
@@ -33,7 +33,7 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
 
   const summary = page.locator('.imports-source');
   await expect(summary).toContainText('aucune ligne lue (voir le problème signalé)');
-  await expect(summary).not.toContainText(/\d+ ligne\(s\) de données/);
+  await expect(summary).not.toContainText(/\d+ lignes? de données/);
   await expect(page.getByText(/octets nuls/).first()).toBeVisible();
   await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
   await expect(page.getByText('Associez une colonne au titre', { exact: false })).toHaveCount(0);
