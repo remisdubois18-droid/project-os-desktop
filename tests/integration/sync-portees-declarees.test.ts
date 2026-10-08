@@ -1,6 +1,7 @@
 /**
  * R-48, lot L0 : portées déclarées par les modules de K (accès, synchronisation, réunions) contrôlées contre le schéma
- * réel de l'espace ; déclarer une portée n'active pas la capture (relectures MA48-1, MA48B-2).
+ * réel de l'espace ; déclarer une portée n'active pas la capture (relectures MA48-1, MA48B-2). Lot L4.4 : le module
+ * des réunions déclare désormais sa réplication (ses sept tables, `meeting_attachments` en fichiers gérés).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ let env: TestEnv;
 afterEach(() => env.cleanup());
 
 describe('portées déclarées sur un espace réel', () => {
-  it('aucun problème ; tables de K toutes couvertes ; le module des réunions reste non capté', async () => {
+  it('aucun problème ; tables de K toutes couvertes ; réplication des réunions déclarée (L4.4)', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -29,9 +30,21 @@ describe('portées déclarées sur un espace réel', () => {
     expect(Object.keys(meetings.tableScopes ?? {}).sort()).toEqual(
       db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'meeting\\_%' ESCAPE '\\'`).map((r) => r.name).sort(),
     );
-    expect(meetings.replication).toBeUndefined();
+    // Réplication déclarée (L4.4) : les sept tables `meeting_*`, pièces jointes en fichiers gérés.
+    expect([...(meetings.replication?.replicatedTables ?? [])]).toEqual([
+      'meeting_details',
+      'meeting_agenda',
+      'meeting_participants',
+      'meeting_attachments',
+      'meeting_proposals',
+      'meeting_minutes_drafts',
+      'meeting_minutes',
+    ]);
+    expect(meetings.replication?.managedFiles).toEqual([{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size' }]);
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
-    expect(dispatcher.uncapturedReason('meetings.schedule', { projectId: 'p', title: 't' })).toBe('undeclared');
+    // Captée désormais (L4.4) ; `addAttachment` garde le motif « chemin local » (`sourcePath`) : jamais rejouée.
+    expect(dispatcher.uncapturedReason('meetings.schedule', { projectId: 'p', title: 't' })).toBeNull();
+    expect(dispatcher.uncapturedReason('meetings.addAttachment', { meetingId: 'm', sourcePath: 'C:\\x.txt' })).toBe('local-path');
     expect(dispatcher.uncapturedReason('access.createRole', { name: 'r', permissions: [] })).toBeNull();
   });
 });
