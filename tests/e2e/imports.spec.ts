@@ -60,7 +60,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await stubOpenDialog(app, csv);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
   await expect(page.getByLabel('Fichier à importer (CSV ou XLSX)')).toHaveValue(csv);
-  await expect(page.getByLabel('Type d’objet à importer')).toHaveValue('action');
+  await expect(page.getByLabel('Type d’élément à importer')).toHaveValue('action');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
 
   // 2. Correspondances proposées : encodage et séparateur détectés, colonnes associées, valeurs de statut.
@@ -104,9 +104,9 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await shot(page, 'h02-apercu');
 
   // 4. Import confirmé → compte rendu, exporté en CSV (dialogue d'enregistrement simulé).
-  await page.getByRole('button', { name: 'Importer 4 ligne(s)' }).click();
+  await page.getByRole('button', { name: 'Importer 4 lignes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toHaveText(
-    'Import terminé : 4 créé(s), 0 mis à jour, 0 inchangé(s), 0 ignoré(s), 1 en erreur.',
+    'Import terminé : 4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 1 en erreur.',
   );
   await expect(page.locator('.imports-report tr[data-line="4"]')).toContainText('En erreur');
   await stubSaveDialog(app, reportPath);
@@ -138,10 +138,10 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   // 6. Lot tracé (onglet « Imports ») et historique lisible.
   await page.getByRole('tab', { name: 'Imports' }).click();
   const lot = page.locator('.imports-batch[data-batch="suivi-projet.csv"]');
-  await expect(lot).toContainText('4 créé(s), 0 mis à jour, 0 inchangé(s), 0 ignoré(s), 1 en erreur');
+  await expect(lot).toContainText('4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 1 en erreur');
   await expect(lot).toContainText('par Camille Test');
   await page.getByRole('tab', { name: 'Historique' }).click();
-  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Action) : 4 créé(s)');
+  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Action) : 4 créés');
 
   // 7. Fermer, relancer : tout est conservé.
   await app.close();
@@ -151,7 +151,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.locator('.view-list tbody tr')).toHaveCount(4);
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Terminée');
   await page.getByRole('tab', { name: 'Imports' }).click();
-  await expect(page.locator('.imports-batch[data-batch="suivi-projet.csv"]')).toContainText('4 créé(s)');
+  await expect(page.locator('.imports-batch[data-batch="suivi-projet.csv"]')).toContainText('4 créés');
   await page.getByRole('button', { name: 'Voir le détail' }).click();
   await expect(page.locator('.imports-report tr[data-line="2"]')).toContainText('A-1');
   await shot(page, 'h05-apres-redemarrage');
@@ -190,8 +190,8 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await expect(updated).toContainText('A-1 Rédiger le cahier des charges');
   await expect(updated).toContainText('Échéance : 30/09/2026 → 07/10/2026');
   await expect(page.getByLabel('Décision pour la ligne 2')).toHaveValue('update');
-  await page.getByRole('button', { name: 'Importer 2 ligne(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('1 créé(s), 1 mis à jour');
+  await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('1 créé, 1 mis à jour');
 
   // 2. Onglet « Imports » du projet : annulation du lot, motif obligatoire, valeurs d'avant remises.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
@@ -217,8 +217,8 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await expect(page.locator('tr[data-file="~$verrou.docx"]')).toContainText('Fichier temporaire');
   await expect(page.getByLabel('Importer ~$verrou.docx')).toBeDisabled();
   await expect(page.getByLabel('Importer Compte rendu de lancement.txt')).toBeChecked();
-  await page.getByRole('button', { name: 'Importer 1 document(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'document(s) importé(s)' })).toHaveText('1 document(s) importé(s), 1 ignoré(s), 0 en erreur.');
+  await page.getByRole('button', { name: 'Importer 1 document' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'document importé' })).toHaveText('1 document importé, 1 ignoré, 0 en erreur.');
   await page.getByRole('button', { name: 'Voir les documents' }).click();
   await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toContainText('Compte rendu de lancement');
   // Provenance « import » portée par le document (réponse H-3), visible dans sa fiche.
@@ -229,7 +229,7 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await fiche.getByRole('button', { name: 'Fermer' }).first().click();
   await expect(fiche).toBeHidden();
   await page.getByRole('tab', { name: 'Historique' }).click();
-  await expect(page.locator('.project-history')).toContainText('Import de documents du dossier « Documents existants » (Document) : 1 importé(s)');
+  await expect(page.locator('.project-history')).toContainText('Import de documents du dossier « Documents existants » (Document) : 1 document importé');
   await shot(page, 'h07-documents');
   await app.close();
 });
@@ -264,8 +264,8 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(page.locator('.imports-preview tr[data-line="2"]')).toContainText('12/10/2026');
   await expect(page.locator('.imports-preview tr[data-line="3"]')).toContainText('03/11/2026');
-  await page.getByRole('button', { name: 'Importer 2 ligne(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
+  await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('12/10/2026');
@@ -287,20 +287,20 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByLabel('Fichier à importer (CSV ou XLSX)').fill(csv);
-  await page.getByLabel('Type d’objet à importer').selectOption('decision');
+  await page.getByLabel('Type d’élément à importer').selectOption('decision');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   const taken = page.locator('.imports-preview tr[data-line="2"]');
   await expect(taken).toContainText('Décision importée comme prise');
   await expect(taken).toContainText('Statut : Prise (par le workflow)');
   await expect(page.locator('.imports-preview tr[data-line="3"]')).not.toContainText('Décision importée comme prise');
-  const importButton = page.getByRole('button', { name: 'Importer 2 ligne(s)' });
+  const importButton = page.getByRole('button', { name: 'Importer 2 lignes' });
   await expect(importButton).toBeDisabled();
-  await page.getByLabel(/Je confirme que les 1 décision\(s\) signalée\(s\)/).check();
+  await page.getByLabel(/1 décision signalée « décision importée comme prise »/).check();
   await expect(importButton).toBeEnabled();
   await importButton.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
-  await expect(page.locator('[data-decision-confirmation]')).toContainText('1 décision(s) importée(s) comme prise(s), confirmation distincte de Camille Test');
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
+  await expect(page.locator('[data-decision-confirmation]')).toContainText('1 décision importée comme prise, confirmation distincte de Camille Test');
   await expect(page.locator('.imports-report tr[data-line="2"]')).toContainText('Décision importée comme prise, confirmée par Camille Test.');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
   await page.getByRole('tab', { name: 'Historique' }).click();
