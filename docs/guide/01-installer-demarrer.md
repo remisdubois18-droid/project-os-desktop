@@ -65,6 +65,8 @@ propositions viennent des réunions, des assistants et des extensions : [chapitr
 Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
 être lu en entier, est signalé en bas de page.
 
+![Mon travail](images/u3-02-mon-travail.webp)
+
 Tant qu’aucun projet n’existe, l’écran affiche « Aucun projet pour l’instant » avec le bouton **Créer mon premier
 projet** ; ensuite le bouton **Nouveau projet** reste en haut de l’écran.
 
@@ -77,6 +79,8 @@ fournie.
 La barre latérale, sombre, donne le nom de l’espace puis les rubriques rangées par groupes (avec le modèle fourni
 « Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages**). Chaque entrée principale porte une
 petite icône, toujours à côté de son libellé ; la couleur ne remplace jamais le texte.
+
+![Menu latéral rangé en groupes, avec icônes](images/u2-charte-0-menu.webp)
 
 - **Projets** liste vos projets actifs sous son entrée (les douze premiers) ;
 - **Réunions** liste les réunions de tous les projets actifs que votre compte peut lire — par période (**Cette
@@ -93,8 +97,12 @@ insuffisant, nommé (« Vous n’avez pas le droit d’utiliser cette rubrique �
 droit, et l’application contrôle les droits à l’usage. **Ouvrir** reste toujours proposé ; **Remettre dans mon menu**
 replace une rubrique retirée par vous.
 
+![Toutes les rubriques, une rubrique retirée du menu signalée](images/u3-04-toutes-les-rubriques.webp)
+
 **Aide** propose deux pages : **Pour commencer** (repères) et **État de vérification**, qui affiche tel quel
 l’[annexe des états de ce guide](etats.md).
+
+![Aide : repères pour commencer](images/s-02-aide-pour-commencer.webp)
 
 ### Personnaliser le menu
 
@@ -116,6 +124,8 @@ l’[annexe des états de ce guide](etats.md).
 que votre disposition ne connaissait pas (par exemple un module ajouté depuis) est marquée « Nouveau » dans le menu,
 jusqu’au prochain enregistrement de votre menu. En espace d’équipe, l’enregistrement demande d’avoir choisi son
 compte ; sinon le dialogue le dit.
+
+![Personnaliser le menu](images/u3-05-personnaliser-le-menu.webp)
 
 > **Limite connue** : votre disposition (menu, page « Mon travail », tableaux de bord personnalisés) et les modèles
 > d’équipe ne sont pas encore synchronisés entre les postes ; les dispositions enregistrées sur un poste sont
