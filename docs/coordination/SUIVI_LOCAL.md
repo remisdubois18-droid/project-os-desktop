@@ -182,3 +182,9 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - `npm run verify` sur `deb3565c` (PATH `D:\Git\usr\bin`) : **2935 tests reussis, 72 ignores ; 107 e2e reussis ; sortie 0** (journal `$env:TEMP\verify-mc96-c.log`). La trace `FOREIGN KEY` du poste reduit a disparu : le tirage filtre ne sert plus les ops hors portee.
 - Arbitrages de moment B pour L2 : `docs/coordination/reponses/REP-20261008-1600-K-L2.md` (10 points tranches, d'apres les recommandations du dossier L2 ; L1 desormais complet).
 - Vague 5 lancee : K `4abeefb1` (L2 sous-lots a+b : protocole 2 cote poste + refus v1 + detection du changement de portee, worktree k-afef7f9ea98c) ; Q `14f57239` (variantes L7 N1-N4 : coupure par arret du point, persistance DPAPI, perte/regain de droits, reinscription — nouvelles specs qualite, worktree q-afef7f9ea98c, branche `devin/q-l7-variantes`).
+
+### MC97 — variantes L7 N1–N4 (Q) integrees
+
+- Livraison `4a6c33ee` (6 fichiers, perimetre Q seul — aides `tests/qualite/` et journal inclus) : N1 coupure par arret du processus point puis redemarrage meme dossier/port ; N2 DPAPI persistant apres fermeture applicative (quit propre requis — un kill dur peut rendre le coffre illisible, comportement sain) ; N3 droits retires/rendus propages ; N4 reinscription apres perte du noeud.
+- Revue orchestrateur levee ; **4/4 specs verts sur l'assemblage** (19,2 s). `verify` complet differe a la livraison K-L2 (assemblage test-only depuis `deb3565c` ; les specs qualite sont hors suite verify).
+- Livraison : `LIV-20261008-1615-Q`. Restent : agent K `4abeefb1` (L2 a/b en cours) ; L7 invite/compte partiel toujours bloques par L4/L5.
