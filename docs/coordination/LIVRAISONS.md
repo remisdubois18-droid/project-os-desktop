@@ -1371,6 +1371,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
 - Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
 
+### LIV-20261008-1745-K — Moment C MC100 : L3-accès (reach, invité par port, conséquences) (journal réduit, R-42)
+
+- Origine : sous-agent `bb89ab65`, commit `11f13d6e` sur `devin/k-l3-droits` (base `b6cb1689`, fusion `dd36076e`).
+- Revue (orchestrateur, diff complet) : **levée** — 9 fichiers, périmètre L3-accès exact (`access/**`, contrat `api/access.ts`, écran `PermissionsTable`/css, essais). `reach.ts` : calcul pur `entire`/`partial`/`guest`/`none` fidèle à l'arbitrage (a→d), partagé poste/point ; permission dérivée « invité » via le port `guestsOf` seulement (`access` ne lit jamais `meeting_*` ; port absent → jamais `guest`, comportement assumé avant L4) ; `reach` additif dans `EffectivePermissions` ; conséquences enrichies (« reçu en partie, en lecture seule ») ; attente `access-mission3` enrichie (nouvelle conséquence `partial` devant le droit masqué — comportement L3 voulu, rien de retiré).
+- Contrôle : typecheck 0, lint:boundaries conformes ; sur l'assemblage : 5 fichiers access ciblés **23 réussis** (access-reach unit 7 + intégration 2, mission3, access, service-writes) ; côté agent : 42/42 ciblés, build 0, suite complète 4 échecs environnementaux (unzip/openssl absents → 28/28 avec `D:\Git\usr\bin`).
+- Intégration **locale** : `dd36076e`. Limites assumées : `'guest'` inatteignable avant L4 (port non fourni) ; invitations non listées à « Membres et rôles » avant L4 ; L3-copies attend L2-c ; MC68-K-5 inchangé.
+- Livraison : aucune session Cloud ; journal K porté par la coordination (fichier non attribué à l'agent).
+
 ### LIV-20261008-1730-O — Moment C MC99 : L6 hébergement (a–d) (journal réduit, R-42)
 
 - Origine : sous-agent `27452979`, commit `2d65f802` sur `devin/o-l6-hebergement` (base `b6cb1689`, fusion `10bfcb3d`).
