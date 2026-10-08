@@ -901,7 +901,9 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     // paramètres captés ; seule ligne qui porte le texte sur B : la copie reçue, détenue, de la lectrice choisie.
     const replicated = new Set(BACKEND_MODULES.flatMap((m) => m.replication?.replicatedTables ?? []));
     for (const [who, x] of [['point', p], ['poste B', b], ['poste C', c]] as const) {
-      expect(x.requireSession().db.get<{ id: string; state: string }>('SELECT id, state FROM recording_shares'), who).toEqual({ id: first.id, state: 'active' });
+      // Poste C joint réduit (Max ne lit que Bêta) : pas de ligne de partage, le projet est hors portée ; l'opération
+      // reçue n'est pas applicable ici (tirage non filtré, reste de L1) et reste consignée en échec sans bloquer la file.
+      expect(x.requireSession().db.get<{ id: string; state: string }>('SELECT id, state FROM recording_shares'), who).toEqual(x === c ? undefined : { id: first.id, state: 'active' });
       // Texte : cherché sans aucune exclusion (MC40-M-1).
       expect(tablesWith(x, TEXT), `${who} texte`).toEqual(x === b ? ['recording_share_contents'] : []);
       // Titre : hors de l'objet réunion du noyau (`items`, `events` : limite écrite, MC32-M-7, R-48).
