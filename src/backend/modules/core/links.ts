@@ -3,7 +3,8 @@
  * l'objet source ; seuls les genres de `CROSS_PROJECT_LINK_KINDS` peuvent viser un autre projet (UC-21).
  */
 import { PosError } from '../../../core/contracts/errors';
-import { CROSS_PROJECT_LINK_KINDS, type Link } from '../../../core/contracts/entities';
+import { CROSS_PROJECT_LINK_KINDS, type Link, type LinkEnd } from '../../../core/contracts/entities';
+import type { StateCategory } from '../../../core/contracts/method';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -27,28 +28,81 @@ const toLink = (r: LinkRow): Link => ({
   createdBy: r.created_by,
 });
 
+/**
+ * Ligne `link_ends` (lot L5, gel L5-0 §D1) : la charge D8 est toujours renseignée par le port du point ;
+ * les colonnes restent sans contrainte dans le schéma et la lecture replie une valeur absente plutôt que de mentir
+ * sur le type (`''` / `null` / `false`).
+ */
+interface LinkEndRow {
+  link_id: string;
+  item_id: string;
+  project_id: string;
+  ref: string | null;
+  title: string | null;
+  state_label: string | null;
+  category: string | null;
+  deleted: number | null;
+  computed_at: string | null;
+}
+
+const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
+  itemId: r.item_id,
+  projectId: r.project_id,
+  ref: r.ref ?? '',
+  title: r.title ?? '',
+  stateLabel: r.state_label,
+  category: (r.category ?? null) as StateCategory | null,
+  deleted: r.deleted === 1,
+  computedAt: r.computed_at ?? '',
+});
+
 export const LINK_KIND_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)?$/;
 
 export class LinkService {
   constructor(private readonly s: WorkspaceSession) {}
 
   list(params: { projectId: string; itemId?: string | undefined; kind?: string | undefined; includeIncoming?: boolean | undefined }): Link[] {
-    return this.s.db
-      .all<LinkRow>(
-        `SELECT * FROM links
-         WHERE (project_id = ? OR (? = 1 AND to_id IN (SELECT id FROM items WHERE project_id = ?)))
-           AND (? IS NULL OR from_id = ? OR to_id = ?) AND (? IS NULL OR kind = ?)
-         ORDER BY created_at, id`,
-        params.projectId,
-        params.includeIncoming ? 1 : 0,
-        params.projectId,
-        params.itemId ?? null,
-        params.itemId ?? null,
-        params.itemId ?? null,
-        params.kind ?? null,
-        params.kind ?? null,
-      )
-      .map(toLink);
+    const rows = this.s.db.all<LinkRow>(
+      `SELECT * FROM links
+       WHERE (project_id = ? OR (? = 1 AND to_id IN (SELECT id FROM items WHERE project_id = ?)))
+         AND (? IS NULL OR from_id = ? OR to_id = ?) AND (? IS NULL OR kind = ?)
+       ORDER BY created_at, id`,
+      params.projectId,
+      params.includeIncoming ? 1 : 0,
+      params.projectId,
+      params.itemId ?? null,
+      params.itemId ?? null,
+      params.itemId ?? null,
+      params.kind ?? null,
+      params.kind ?? null,
+    );
+    const ends = this.replacementEnds(rows);
+    return rows.map((r) => {
+      const link = toLink(r);
+      const end = ends.get(link.id);
+      return end ? { ...link, toEnd: end } : link;
+    });
+  }
+
+  /**
+   * Extrémités de remplacement des liens donnés, par `link_id` (lot L5, §D8) : servie seulement quand l'objet
+   * `to_id` est absent d'`items` — le vrai objet prime dès qu'il est détenu (D4 : au réalignement, `to_id` le
+   * désigne déjà). Les extrémités des liens entrants visent des objets du projet, toujours présents.
+   */
+  private replacementEnds(rows: readonly LinkRow[]): Map<string, LinkEnd> {
+    const ends = new Map<string, LinkEnd>();
+    if (!rows.length) return ends;
+    const marks = rows.map(() => '?').join(', ');
+    const found = this.s.db.all<LinkEndRow>(
+      `SELECT e.link_id, e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
+       FROM link_ends e
+       JOIN links l ON l.id = e.link_id
+       LEFT JOIN items i ON i.id = l.to_id
+       WHERE i.id IS NULL AND e.link_id IN (${marks})`,
+      ...rows.map((r) => r.id),
+    );
+    for (const r of found) ends.set(r.link_id, toLinkEnd(r));
+    return ends;
   }
 
   /** Vrai si `toId` dépend déjà, directement ou non, de `fromId` (le nouveau lien fermerait un cycle). */
@@ -114,8 +168,12 @@ export class LinkService {
       const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
       this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
       // Projet de la cible lu avant la suppression, pour tracer une dépendance entre projets comme à sa création
-      // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet.
-      const target = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id);
+      // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet. Quand l'objet est
+      // hors de la copie détenue, l'extrémité de remplacement posée avec le lien le donne encore (lot L5, §D7) ;
+      // le DELETE emporte la ligne `link_ends` par CASCADE.
+      const target =
+        this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id) ??
+        this.s.db.get<{ project_id: string }>('SELECT project_id FROM link_ends WHERE link_id = ?', id);
       this.s.db.run('DELETE FROM links WHERE id = ?', id);
       this.s.record({
         projectId: row.project_id,

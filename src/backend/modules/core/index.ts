@@ -33,6 +33,9 @@ export const coreModule: BackendModule = {
    * Portées des tables du noyau (R-48, lot L0 de K ; portées proposées par K, déclarées par la coordination, moment C
    * MC86) : distinctes de `replication`, sans effet sur la capture. Un événement sans projet (`project_id` nul) est de
    * portée espace ; un lien a la portée de ses deux extrémités (projet de l'objet d'origine, projet de l'objet cible).
+   * `link_ends` (lot L5, gel L5-0 §D1) : lignes **posées**, jamais rejouées — hors `replicatedTables` (la concordance ne
+   * les compare pas : un poste ne détient que les extrémités des liens qui lui sont remis) et hors `stationTables` ;
+   * portée projet par le lien, remise et retirée exactement avec lui.
    */
   tableScopes: {
     workspace_meta: { kind: 'workspace' },
@@ -49,6 +52,7 @@ export const coreModule: BackendModule = {
       kind: 'link',
       ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }],
     },
+    link_ends: { kind: 'project', project: { column: 'link_id', via: [{ table: 'links', key: 'id', column: 'project_id' }] } },
     events: { kind: 'project', project: { column: 'project_id' } },
   },
 };
