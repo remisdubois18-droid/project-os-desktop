@@ -384,7 +384,7 @@ export class AccessService {
     // tables `meeting_*` : le port décide (réunion, objet produit ou pièce jointe).
     if (!decision.allowed && target.objectId) {
       const guests = this.guestPort(modules);
-      if (guests && guestReadGranted({ account, rule, target, guestsOf: (id) => guests.guestsOf(this.s, id) })) {
+      if (guests && guestReadGranted({ account, method, rule, target, guestsOf: (id) => guests.guestsOf(this.s, id) })) {
         decision = {
           allowed: true,
           outcome: 'granted',

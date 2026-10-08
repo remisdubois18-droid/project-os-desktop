@@ -84,20 +84,26 @@ describe('projectReach — ce qu’un poste reçoit d’un projet', () => {
   });
 });
 
-describe('guestReadGranted — permission dérivée « invité » (portée objet, lecture seule)', () => {
+describe('guestReadGranted — permission dérivée « invité » (portée objet, lecture seule, liste positive)', () => {
   const read = RULES.get('items.get')!;
   const write = RULES.get('items.update')!;
   const guestsOf = (objectId: string) => (objectId === 'm1' ? ['a'] : []);
 
   it('lecture d’un objet dont le compte est invité → accordée', () => {
-    expect(guestReadGranted({ account: alice, rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(true);
+    expect(guestReadGranted({ account: alice, method: 'items.get', rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(true);
+  });
+
+  it('lectures internes `meetings.*` hors liste positive : jamais accordées à un invité (CTRL nº8)', () => {
+    for (const m of ['meetings.get', 'meetings.preparation', 'meetings.checkProposal'] as const) {
+      expect(guestReadGranted({ account: alice, method: m, rule: RULES.get(m)!, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
+    }
   });
 
   it('jamais : écriture, cible sans objet, autre objet, compte désactivé ou absent', () => {
-    expect(guestReadGranted({ account: alice, rule: write, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
-    expect(guestReadGranted({ account: alice, rule: read, target: { projectId: P1 }, guestsOf })).toBe(false);
-    expect(guestReadGranted({ account: alice, rule: read, target: { projectId: P1, objectId: 'm2' }, guestsOf })).toBe(false);
-    expect(guestReadGranted({ account: { ...alice, active: false }, rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
-    expect(guestReadGranted({ account: null, rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
+    expect(guestReadGranted({ account: alice, method: 'items.update', rule: write, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
+    expect(guestReadGranted({ account: alice, method: 'items.get', rule: read, target: { projectId: P1 }, guestsOf })).toBe(false);
+    expect(guestReadGranted({ account: alice, method: 'items.get', rule: read, target: { projectId: P1, objectId: 'm2' }, guestsOf })).toBe(false);
+    expect(guestReadGranted({ account: { ...alice, active: false }, method: 'items.get', rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
+    expect(guestReadGranted({ account: null, method: 'items.get', rule: read, target: { projectId: P1, objectId: 'm1' }, guestsOf })).toBe(false);
   });
 });
