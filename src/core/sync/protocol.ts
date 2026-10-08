@@ -28,6 +28,7 @@
  */
 import { z } from 'zod';
 import { guestMeetingDocumentSchema } from '../contracts/api/meetings';
+import { STATE_CATEGORIES } from '../contracts/method';
 
 const id = z.string().min(1).max(64);
 
@@ -287,6 +288,20 @@ export const POS_PROTOCOL_HEADER = 'x-pos-protocol';
 export const POS_NODE_HEADER = 'x-pos-node';
 
 /**
+ * En-tête de demande portant les capacités du poste au tirage (`x-pos-caps`, liste à virgules ; lot L5-2, gel
+ * L5-0 §D2 [P] — choix de l'implémenteur consigné : la demande de tirage est un `GET` sans corps, le champ
+ * facultatif prend donc la forme d'un en-tête). Le point ne sert un document de copie de genre couvert que si le
+ * poste l'annonce ici — aujourd'hui `link-end` (`SYNC_CAP_LINK_END`). Champ additif : un poste qui ne l'annonce
+ * pas reste sur la voie « invisible jusqu'au réalignement » (limite T1 assumée) ; le poste post-L5-2 l'annonce
+ * toujours. Un point ancien ignore l'en-tête et ne sert jamais de document `link-end` — le poste les applique
+ * néanmoins s'ils arrivent (compatibilité descendante).
+ */
+export const POS_CAPS_HEADER = 'x-pos-caps';
+
+/** Capacité « extrémités de remplacement des liens » (lot L5-2) : annoncée par `POS_CAPS_HEADER` au tirage. */
+export const SYNC_CAP_LINK_END = 'link-end';
+
+/**
  * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
  * la table (`TableScope`). La portée d'une opération est la liste de ces portées, **jamais élargie par ses
  * événements** ; une liste vide = « origine seule » (A.5) : gardée au point, remise à aucun autre poste.
@@ -338,16 +353,51 @@ export const partialProjectDocumentSchema = z.strictObject({
 });
 
 /**
+ * Charge D8 de l'extrémité de remplacement d'un lien (lot L5, gel L5-0 §D8 — mêmes champs que `LinkEnd` des
+ * contrats ; jamais de nom ni de statut de projet, de type d'objet ni de dates).
+ */
+export const linkEndChargeSchema = z.strictObject({
+  itemId: id,
+  projectId: id,
+  ref: z.string().max(64),
+  title: z.string().max(500),
+  stateLabel: z.string().max(200).nullable(),
+  category: z.enum(STATE_CATEGORIES).nullable(),
+  deleted: z.boolean(),
+  computedAt: z.string().max(40),
+});
+export type LinkEndCharge = z.infer<typeof linkEndChargeSchema>;
+
+/** Ligne `links` complète servie dans un document `link-end` (lot L5-2, gel §D2 : `id` du document = `link_id`). */
+export const linkRowDocumentSchema = z.strictObject({
+  id,
+  projectId: id,
+  fromId: id,
+  toId: id,
+  kind: z.string().min(1).max(64),
+  createdAt: z.string().max(40),
+  createdBy: z.string().max(200),
+});
+
+/** Document `link-end` (lot L5-2, gel §D2) : la ligne `links` complète et la charge D8 de son extrémité. */
+export const linkEndDocumentSchema = z.strictObject({ link: linkRowDocumentSchema, end: linkEndChargeSchema });
+export type LinkEndDocument = z.infer<typeof linkEndDocumentSchema>;
+
+/**
  * Document de copie remis par le point (A.1) : remplace **entièrement** la copie précédente de même genre et même
  * identifiant ; `withdraw` la retire (invitation retirée, objet sorti d'une règle, accès perdu). Copies gardées en
  * lecture seule dans des tables de K propres au poste, jamais dans `items`, `projects` ni `meeting_*`. L'extrémité de
- * remplacement d'un lien (Q-13) vient au lot L5.
+ * remplacement d'un lien (Q-13, lot L5-2) vient en `link-end` — genre servi seulement aux nœuds annonçant la
+ * capacité `SYNC_CAP_LINK_END` (`POS_CAPS_HEADER`), posé directement dans `links` + `link_ends` au poste (§D3,
+ * jamais dans `sync_copy_documents` — la contrainte de la migration `sync.0014` n'admet pas ce genre), et retiré
+ * des deux tables par `withdraw`.
  */
 export const copyDocumentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('meeting'), id, seq: z.number().int(), document: guestMeetingDocumentSchema }),
   z.strictObject({ kind: z.literal('item'), id, seq: z.number().int(), document: partialItemDocumentSchema }),
   z.strictObject({ kind: z.literal('project'), id, seq: z.number().int(), document: partialProjectDocumentSchema }),
-  z.strictObject({ kind: z.literal('withdraw'), copyKind: z.enum(['meeting', 'item', 'project']), id, seq: z.number().int() }),
+  z.strictObject({ kind: z.literal('link-end'), id, seq: z.number().int(), document: linkEndDocumentSchema }),
+  z.strictObject({ kind: z.literal('withdraw'), copyKind: z.enum(['meeting', 'item', 'project', 'link-end']), id, seq: z.number().int() }),
 ]);
 export type CopyDocument = z.infer<typeof copyDocumentSchema>;
 
