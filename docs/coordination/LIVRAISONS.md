@@ -1371,6 +1371,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
 - Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
 
+### LIV-20261008-1730-O — Moment C MC99 : L6 hébergement (a–d) (journal réduit, R-42)
+
+- Origine : sous-agent `27452979`, commit `2d65f802` sur `devin/o-l6-hebergement` (base `b6cb1689`, fusion `10bfcb3d`).
+- Revue (orchestrateur, diff complet) : **levée** — 9 fichiers, périmètre O + empreinte `hosting.0002` (additive, `hosting.0001` figée). L6-a : bannière de responsabilité + case à cocher + `window.confirm` au premier lancement (confirmation portée par l'écran, PAS par le contrat `hosting.ts` — choix consigné, à revoir si la coordination veut `confirm` côté API). L6-b : refus de lancement si le compte a ouvert un **autre exemplaire du même espace** (interprétation bornée de « compte non réservé » — « machine réservée » non vérifiable, limite écrite §3 de la doc). L6-c : sauvegarde planifiée 24 h par tick interne (5 min, application ouverte, point arrêté seulement, jamais de `schtasks`/service ; WeakRef/unref, gabarit du planificateur N). L6-d : `docs/exploitation/POINT_SYNCHRONISATION.md` aligné (le nom sans `exploitation/` dans le REP était imprécis — fichier réel mis à jour).
+- Contrôle : typecheck 0, lint:boundaries conformes ; sur l'assemblage : hosting+point-package+migrations-frozen **84 réussis / 2 ignorés** (openssl présent dans le PATH — les skips restants sont Linux-only) ; e2e hosting 1/1 côté agent.
+- Intégration **locale** : `10bfcb3d`. Reste humain inchangé : HTTPS 2 machines, exploitant/WinSW, profil itinérant, « Fin de tâche » réel, acceptation Q-20.
+- Note d'environnement de l'agent : `ELECTRON_RUN_AS_NODE=1` traînait dans sa session — un e2e peut échouer « Process failed to launch » si elle est présente ; retirée avant l'essai. À re-vérifier avant chaque run e2e.
+- Livraison : aucune session Cloud ; journal `docs/chantiers/O-hebergement.md`.
+
 ### LIV-20261008-1615-Q — Moment C MC97 : variantes L7 N1–N4 (qualité, deux postes réels) (journal réduit, R-42)
 
 - Origine : sous-agent `14f57239`, commit `4a6c33ee` sur `devin/q-l7-variantes` (depuis `202dd57c`, fusion fast-forward).
