@@ -268,6 +268,23 @@ export const syncMigrations: Migration[] = [
       upgradeStationRangesForRealign(db);
     },
   },
+  {
+    id: 'sync.0014_copy_documents',
+    description:
+      'Documents de copie du protocole 2 (R-48, lot L2-f) : copies partielles servies au tirage (réunion, objet, projet) aux comptes qui ne lisent pas leur projet — table propre au poste, lecture seule ; `copyDocument` est gardé ou remplacé entier par (genre, identifiant), `withdraw` le retire',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_copy_documents (
+          kind TEXT NOT NULL CHECK (kind IN ('meeting', 'item', 'project')),
+          id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          document TEXT NOT NULL,
+          received_at TEXT NOT NULL,
+          PRIMARY KEY (kind, id)
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -629,6 +646,8 @@ export const syncModule: BackendModule = {
       'sync_content_deposits',
       'sync_content_copies',
       'sync_outbox_attempts',
+      // Documents de copie du protocole 2 (L2-f) : gardés à la copie, retirés par `withdraw` servi au tirage.
+      'sync_copy_documents',
     ],
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],

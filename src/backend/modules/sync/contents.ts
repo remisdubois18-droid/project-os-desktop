@@ -219,7 +219,17 @@ export class ContentFlows {
            LEFT JOIN ${q(d.sharesTable)} s ON s.id = c.share_id
           WHERE c.direction = 'received'`,
       )) {
-        if (c.line === null || c.line === 'active') continue;
+        if (c.line === 'active') continue;
+        if (c.line === null) {
+          // Partage absent de la copie (projet perdu au réalignement, ou écart plus ancien — L2-f, arbitrage 4) :
+          // la copie orpheline est retirée, jamais gardée — sa ligne reçue et son suivi sont supprimés.
+          this.s.tx(() => {
+            this.s.db.run(`DELETE FROM ${q(d.contentTable)} WHERE share_id = ? AND direction = 'received' AND account_id = ?`, c.share_id, c.account_id);
+            this.s.db.run('DELETE FROM sync_content_copies WHERE share_id = ? AND account_id = ?', c.share_id, c.account_id);
+          });
+          cycle.removed += 1;
+          continue;
+        }
         const effect = SHARED_CONTENT_STATE_EFFECTS[(SHARED_CONTENT_STATES as readonly string[]).includes(c.line) ? (c.line as SharedContentState) : 'purged'];
         // Copie jamais reçue (sans contenu) d'un partage qui n'est plus actif : rien à garder (MC37-KD-8).
         if (effect.copies === 'deleted' || !c.held) {

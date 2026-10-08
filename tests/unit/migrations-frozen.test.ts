@@ -209,6 +209,10 @@ const INTEGRATED: Record<string, string> = {
   // Moment C local (2026-10-08, K, lot L4.1 « réunions invitées ») : `account_id` NULL sur meeting_participants,
   // sans REFERENCES vers access_accounts ; ALTER + CREATE INDEX, aucune lecture (empreinte « lectures » identique).
   'meetings.0002_participant_account': 'c2d309786a65cff392ca9a9b117bb8f99756c2cdab8b1d62564e4ade34ea7feb',
+  // Moment C local (2026-10-08, K, lot L2-f « copies reçues ») : `sync_copy_documents`, table propre au poste des
+  // documents de copie du protocole 2 (réception prête ; le point ne les sert pas encore) ; CREATE TABLE simple,
+  // aucune lecture (empreinte « lectures » identique).
+  'sync.0014_copy_documents': '3cb9a3384e164e44ee3aee3f1cb9d6f9aadce17a2cb896f7aa78feb35f531795',
 };
 
 /**

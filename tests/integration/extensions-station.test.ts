@@ -389,7 +389,9 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     const generic = files.filter((f) => /DELETE\s+FROM\s+\$\{/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(/\\/g, '/').replace(/^.*\/src\//, 'src/')).sort();
     // `reduced.ts` : retrait par portée sur la copie d'état initial servie (R-48, lot L1) — même geste encadré que
     // `station.ts` (transaction unique, déclencheurs levés/recréés, clés étrangères contrôlées, jamais sur l'espace du point).
-    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/reduced.ts', 'src/backend/modules/sync/station.ts']);
+    // `realign.ts` (lot L2-c) : dépendantes orphelines des tables propres retirées dans la copie préparée fermée
+    // (même encadrement : transaction unique, déclencheurs levés puis recréés, rupture hors tables propres = refus).
+    expect(generic).toEqual(['src/backend/modules/sync/contents.ts', 'src/backend/modules/sync/realign.ts', 'src/backend/modules/sync/reduced.ts', 'src/backend/modules/sync/station.ts']);
   });
 
   it('(d) erreur de sync.node : jamais traitée comme le mode individuel — aucun accord en vigueur, aucun accord donné', async () => {

@@ -113,6 +113,30 @@ export interface ScopeReader {
   get<T>(sql: string, ...params: unknown[]): T | undefined;
 }
 
+/** Lecteur avec parcours (`all`) pour les sondages par identifiant (`scopedLookup`, L2-d). */
+export interface ScopeScanner extends ScopeReader {
+  all<T>(sql: string, ...params: unknown[]): T[];
+}
+
+/**
+ * Tables à portée déclarée où retrouver un objet par identifiant (`id`, ou clé primaire simple), lues dans la
+ * base `db` — même forme que `pullScopeTables` du point : portée d'une écriture du journal ou d'une divergence
+ * jugée sur les objets qu'elle désigne. Employée par le réalignement (`realign.ts`) et le garde-fou d'envoi
+ * (`service.opBearsOnlyOnAbsent`, L2-d).
+ */
+export function scopedLookup(db: ScopeScanner, modules: readonly BackendModule[]): Map<string, { scope: TableScope; key: string }> {
+  const out = new Map<string, { scope: TableScope; key: string }>();
+  for (const [table, { scope }] of scopedTables(modules)) {
+    if (!IDENT.test(table)) continue;
+    const cols = db.all<{ name: string; pk: number }>(`SELECT name, pk FROM pragma_table_info(?)`, table);
+    if (!cols.length) continue;
+    const pk = cols.filter((c) => c.pk > 0);
+    const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
+    if (key !== null) out.set(table, { scope, key });
+  }
+  return out;
+}
+
 /**
  * Cache des jonctions `via` pour une passe de résolution (clé `table\0clé\0valeur` → valeur lue ; `null` : jonction
  * absente ou valeur nulle). Plusieurs lignes partagent souvent leurs jointures (`items`, par exemple).
