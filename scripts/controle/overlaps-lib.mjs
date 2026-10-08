@@ -576,6 +576,28 @@ export function checkTracking({ statusText, readmeText, trackingDocs = [], regis
 
 /* ------------------------------------------------------------------------------------ Branches (git) */
 
+/** Nom réservé à l'assemblage local (`devin/preparation-…`) : jamais une branche de chantier (EC-63). */
+export const isLocalAssemblyBranch = (name) => /^devin\/preparation(?:-|$)/.test(String(name ?? '').trim());
+
+/**
+ * Chantier auquel se rattache une branche de livraison locale `devin/*`, par convention de nommage (EC-63) :
+ * `devin/chantier-<id>-…` ou `devin/<id>-…` pour le chantier `<id>` (`devin/chantier-k-collaboration-…`,
+ * `devin/k-retrait-declencheurs`), `devin/ctrl-…` ou `devin/controle-…` pour CTRL, `devin/docs-…`,
+ * `devin/coord-…` ou `devin/coordination-…` pour COORD. `ids` : identifiants du registre ; une lettre qui n'est
+ * pas un chantier connu ne rattache pas (`devin/z-…` → `null`), pas plus qu'un mot commençant par une lettre de
+ * chantier (`devin/multi-…` ≠ M). `null` aussi hors préfixe `devin/` et pour l'assemblage `devin/preparation-*`.
+ */
+export function localBranchChantier(name, ids) {
+  const rest = /^devin\/(.+)$/.exec(String(name ?? '').trim())?.[1];
+  if (!rest || isLocalAssemblyBranch(name)) return null;
+  const known = new Set(ids.map((i) => String(i).toUpperCase()));
+  if (/^(?:ctrl|controle)(?:-|$)/.test(rest) && known.has('CTRL')) return 'CTRL';
+  if (/^(?:docs|coord|coordination)(?:-|$)/.test(rest) && known.has(COORD)) return COORD;
+  const letter = /^chantier-([a-zA-Z])(?:-|$)/.exec(rest)?.[1] ?? /^([a-zA-Z])(?:-|$)/.exec(rest)?.[1];
+  const id = letter?.toUpperCase();
+  return id && known.has(id) ? id : null;
+}
+
 /**
  * Chemins touchés par une suite de commits, à partir de la sortie de `git log --no-merges --no-renames --format=
  * --name-status a..b` (commits les plus récents d'abord). Un chemin vaut `D` si son dernier changement est une
@@ -746,7 +768,9 @@ export function detectBranchOverlaps({ owners, branches, baseExports = new Map()
       for (const c of a.changed) {
         if (!bPaths.has(c.path)) continue;
         const both = c.status === 'A' && bPaths.get(c.path) === 'A';
-        out.push(finding(both ? 'AJOUT_DOUBLE' : 'MODIF_CONCURRENTE', isDoc(c.path) ? 'information' : 'bloquant', `\`${c.path}\` ${both ? 'créé' : 'modifié'} par ${a.id} et par ${b.id}, tous deux non intégrés.`, { owners: [a.id, b.id], paths: [c.path] }));
+        // Deux livraisons d'un même chantier sur des branches distinctes : la référence lève l'ambiguïté (EC-63).
+        const sides = a.id === b.id ? `${a.id} (${a.ref}) et ${b.id} (${b.ref})` : `${a.id} et ${b.id}`;
+        out.push(finding(both ? 'AJOUT_DOUBLE' : 'MODIF_CONCURRENTE', isDoc(c.path) ? 'information' : 'bloquant', `\`${c.path}\` ${both ? 'créé' : 'modifié'} par ${sides}, tous deux non intégrés.`, { owners: [...new Set([a.id, b.id])], paths: [c.path] }));
       }
       for (const [name, pathsA] of a.exports ?? new Map()) {
         if (IGNORED_SYMBOLS.has(name) || name.length < 4) continue;
@@ -835,12 +859,15 @@ export function applyKnown(findings, known, files = []) {
  * listé « à examiner ». Sans chemins dans le registre, l'entrée reste bloquante (la revue conclut).
  */
 export function relaxUntouched(findings, branch, files = []) {
-  if (!branch) return findings;
-  const touched = branch.changed.map((c) => c.path);
+  // `branch` : une branche, ou toutes les branches du chantier (livraisons locales multiples, EC-63).
+  const list = Array.isArray(branch) ? branch : branch ? [branch] : [];
+  if (list.length === 0) return findings;
+  const touched = list.flatMap((b) => b.changed.map((c) => c.path));
+  const label = list.length > 1 ? `les branches de ${list[0].id}` : `la branche de ${list[0].id}`;
   return findings.map((f) => {
     if (f.code !== 'CONNU_NON_RESOLU' || f.paths.length === 0) return f;
     const hit = f.paths.some((kp) => touched.some((p) => globsOverlap(kp, p, files)));
-    return hit ? f : { ...f, severity: 'à examiner', message: `${f.message} — chemins non touchés par la branche de ${branch.id} : n'en bloque pas l'intégration.` };
+    return hit ? f : { ...f, severity: 'à examiner', message: `${f.message} — chemins non touchés par ${label} : n'en bloque pas l'intégration.` };
   });
 }
 

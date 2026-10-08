@@ -2,11 +2,16 @@
 // aucun accès réseau (faire `git fetch --all --prune` avant pour comparer les dernières branches poussées).
 //
 // Usage :
-//   node scripts/controle/check-overlaps.mjs [--chantier <Id>] [--base <réf git>] [--registre <chemin>]
-//                                            [--racine <dossier>] [--sans-git | --statique] [--json]
+//   node scripts/controle/check-overlaps.mjs [--chantier <Id>] [--base <réf git>] [--branche <Id>=<réf git>]…
+//                                            [--registre <chemin>] [--racine <dossier>] [--sans-git | --statique] [--json]
 // Codes de sortie : 0 « aucun chevauchement trouvé », 1 « chevauchement à résoudre », 2 « vérification incomplète ».
 // --statique : registre, fiches et suivi seulement, sans git (garde-fou de `npm run check`) ; les chevauchements
 // connus y sont rappelés sans bloquer.
+// Branches contrôlées pour chaque chantier : la branche du registre (`origin/…` puis locale), plus les branches
+// locales `devin/*` rattachées par convention (`devin/chantier-<id>-…`, `devin/<id>-…`, `devin/ctrl-…` ou
+// `devin/controle-…` pour CTRL, `devin/docs-…`/`devin/coord-…` pour COORD) ou par `--branche` (répétable). La
+// branche d'assemblage locale `devin/preparation-*` n'est pas une branche de chantier : se passer par `--base`
+// (ex. `--base devin/preparation-locale`). Une branche `devin/*` non rattachée est signalée en note (EC-63).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -25,6 +30,8 @@ import {
   exitCodeOf,
   exportedNames,
   inScope,
+  isLocalAssemblyBranch,
+  localBranchChantier,
   mergeConflictFindings,
   relaxUntouched,
   parseFiche,
@@ -36,7 +43,7 @@ import {
 const DEFAULT_REGISTRY = 'docs/chantiers/controle/REGISTRE_RESPONSABILITES.md';
 
 function parseArgs(argv) {
-  const opts = { scope: null, base: null, registry: DEFAULT_REGISTRY, root: process.cwd(), git: true, json: false, static: false };
+  const opts = { scope: null, base: null, registry: DEFAULT_REGISTRY, root: process.cwd(), git: true, json: false, static: false, branches: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -47,6 +54,13 @@ function parseArgs(argv) {
     };
     if (a === '--chantier') opts.scope = value();
     else if (a === '--base') opts.base = value();
+    else if (a === '--branche') {
+      // Rattachement explicite `--branche <Id>=<réf>` : pour une référence hors convention `devin/*` (EC-63).
+      const v = value();
+      const m = /^([^=]+)=(.+)$/.exec(v);
+      if (!m || !m[1].trim() || !m[2].trim()) throw new Error(`--branche attend <Id>=<réf> (reçu « ${v} »).`);
+      opts.branches.push({ id: m[1].trim(), ref: m[2].trim() });
+    }
     else if (a === '--registre') opts.registry = value();
     else if (a === '--racine') opts.root = resolve(value());
     else if (a === '--sans-git') opts.git = false;
@@ -140,11 +154,16 @@ export function run(argv) {
   const registry = parseRegistry(registryText);
   incomplete.push(...registry.errors);
   // `--chantier l` vaut `--chantier L` ; une lettre inconnue est refusée, jamais un contrôle vide en silence (MC23-L-2).
+  const known = registry.chantiers.map((c) => c.id);
   if (opts.scope) {
-    const known = registry.chantiers.map((c) => c.id);
     const id = known.find((k) => k.toLowerCase() === opts.scope.toLowerCase());
     if (!id) throw new Error(`Chantier inconnu : ${opts.scope} (chantiers du registre : ${known.join(', ')}).`);
     opts.scope = id;
+  }
+  for (const b of opts.branches) {
+    const id = known.find((k) => k.toLowerCase() === b.id.toLowerCase());
+    if (!id) throw new Error(`Chantier inconnu : ${b.id} (chantiers du registre : ${known.join(', ')}).`);
+    b.id = id;
   }
 
   const gitOk = opts.git && git(root, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
@@ -162,42 +181,80 @@ export function run(argv) {
   const branches = [];
   const ahead = {};
   if (gitOk && base) {
+    // Livraisons locales : branches `devin/*` rattachées à chaque chantier par convention de nommage (EC-63).
+    const localNames = (git(root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads/']) ?? '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const localByChantier = new Map();
+    const stray = [];
+    for (const name of localNames) {
+      const id = localBranchChantier(name, known);
+      if (id) localByChantier.set(id, [...(localByChantier.get(id) ?? []), name]);
+      else if (name.startsWith('devin/') && name !== base.ref && !isLocalAssemblyBranch(name)) stray.push(name);
+    }
+    const overrides = new Map();
+    for (const b of opts.branches) overrides.set(b.id, [...(overrides.get(b.id) ?? []), b.ref]);
+
     for (const c of registry.chantiers) {
-      if (c.id === COORD || !c.branch) continue;
-      const r = resolveRef(root, c.branch);
-      if (!r) {
-        if (c.state === 'prévu' || c.state === 'clos') notes.push(`${c.id} : branche \`${c.branch}\` absente (chantier ${c.state}).`);
-        else incomplete.push(`${c.id} : branche \`${c.branch}\` introuvable (chantier ${c.state}) — faire \`git fetch --all --prune\``);
-        continue;
+      // Références contrôlées pour ce chantier : branche du registre, puis branches locales en complément (EC-63).
+      const refs = [];
+      const seen = new Set();
+      const pushRef = (ref, sha, how) => {
+        if (!seen.has(sha)) {
+          seen.add(sha);
+          refs.push({ ref, sha, how });
+        }
+      };
+      if (c.id !== COORD && c.branch) {
+        const r = resolveRef(root, c.branch);
+        if (!r) {
+          if (c.state === 'prévu' || c.state === 'clos') notes.push(`${c.id} : branche \`${c.branch}\` absente (chantier ${c.state}).`);
+          else incomplete.push(`${c.id} : branche \`${c.branch}\` introuvable (chantier ${c.state}) — faire \`git fetch --all --prune\``);
+        } else pushRef(r.ref, r.sha, 'registre');
       }
-      const mergeBase = git(root, ['merge-base', base.sha, r.sha])?.trim();
-      if (!mergeBase) {
-        incomplete.push(`${c.id} : aucune base commune avec l'assemblage`);
-        continue;
+      for (const name of localByChantier.get(c.id) ?? []) {
+        const sha = git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}^{commit}`])?.trim();
+        if (sha) pushRef(name, sha, 'branche locale');
       }
-      const count = Number(git(root, ['rev-list', '--count', `${base.sha}..${r.sha}`])?.trim() ?? 0);
-      ahead[c.id] = count;
-      const own = count > 0 ? commitChanges(root, base.sha, r.sha, mergeBase) : { changed: [], transients: [] };
-      const changed = own.changed;
-      const transients = own.transients;
-      const baseChanged = count > 0 ? commitChanges(root, r.sha, base.sha, mergeBase).changed : [];
-      const tsPaths = changed.filter((x) => x.status !== 'D' && /^src\/.*\.tsx?$/.test(x.path)).map((x) => x.path);
-      const conflicts = count > 0 ? trialMerge(root, base.sha, r.sha) : [];
-      if (conflicts === null) notes.push(`${c.id} : fusion à blanc non exécutée (git merge-tree --write-tree indisponible, git 2.38 ou plus requis).`);
-      branches.push({ id: c.id, ref: r.ref, sha: r.sha, mergeBase, ahead: count, changed, transients, baseChanged, conflicts: conflicts ?? [], exports: count > 0 ? exportsAt(root, r.sha, tsPaths) : new Map() });
-      notes.push(`${c.id} : \`${r.ref}\` ${r.sha.slice(0, 7)}, base commune ${mergeBase.slice(0, 7)}, ${count} commit(s) non intégré(s)${conflicts?.length ? `, ${conflicts.length} conflit(s) de fusion` : ''}.`);
+      for (const spec of overrides.get(c.id) ?? []) {
+        const r = resolveRef(root, spec.replace(/^origin\//, '')) ?? resolveRef(root, spec);
+        if (!r) incomplete.push(`${c.id} : référence \`${spec}\` introuvable (--branche)`);
+        else pushRef(r.ref, r.sha, '--branche');
+      }
+      for (const r of refs) {
+        const mergeBase = git(root, ['merge-base', base.sha, r.sha])?.trim();
+        if (!mergeBase) {
+          incomplete.push(`${c.id} : aucune base commune entre \`${r.ref}\` et l'assemblage`);
+          continue;
+        }
+        const count = Number(git(root, ['rev-list', '--count', `${base.sha}..${r.sha}`])?.trim() ?? 0);
+        ahead[c.id] = (ahead[c.id] ?? 0) + count;
+        const own = count > 0 ? commitChanges(root, base.sha, r.sha, mergeBase) : { changed: [], transients: [] };
+        const changed = own.changed;
+        const transients = own.transients;
+        const baseChanged = count > 0 ? commitChanges(root, r.sha, base.sha, mergeBase).changed : [];
+        const tsPaths = changed.filter((x) => x.status !== 'D' && /^src\/.*\.tsx?$/.test(x.path)).map((x) => x.path);
+        const conflicts = count > 0 ? trialMerge(root, base.sha, r.sha) : [];
+        if (conflicts === null) notes.push(`${c.id} : fusion à blanc non exécutée (git merge-tree --write-tree indisponible, git 2.38 ou plus requis).`);
+        branches.push({ id: c.id, ref: r.ref, sha: r.sha, mergeBase, ahead: count, changed, transients, baseChanged, conflicts: conflicts ?? [], exports: count > 0 ? exportsAt(root, r.sha, tsPaths) : new Map() });
+        notes.push(`${c.id} : \`${r.ref}\` ${r.sha.slice(0, 7)}, base commune ${mergeBase.slice(0, 7)}, ${count} commit(s) non intégré(s)${conflicts?.length ? `, ${conflicts.length} conflit(s) de fusion` : ''}${r.how === 'registre' ? '' : ` (${r.how})`}.`);
+      }
+    }
+    for (const name of stray) {
+      notes.push(`Branche locale \`${name}\` non rattachée à un chantier (conventions \`devin/chantier-<id>-…\`, \`devin/<id>-…\` ; sinon \`--branche <Id>=<réf>\`) : non contrôlée.`);
     }
   }
 
-  // Fiches : version de la branche si le chantier l'a modifiée, sinon arbre de travail.
+  // Fiches : version de la branche si le chantier l'a modifiée (n'importe laquelle de ses branches), sinon arbre de travail.
   const fiches = {};
   for (const c of registry.chantiers) {
     if (!c.fiche) continue;
-    const b = branches.find((x) => x.id === c.id);
+    const b = branches.find((x) => x.id === c.id && x.changed.some((y) => y.path === c.fiche && y.status !== 'D'));
     let text = null;
-    if (b && b.changed.some((x) => x.path === c.fiche && x.status !== 'D')) {
+    if (b) {
       text = git(root, ['show', `${b.sha}:${c.fiche}`]);
-      if (text !== null) notes.push(`${c.id} : fiche lue sur sa branche (modifiée depuis la base commune).`);
+      if (text !== null) notes.push(`${c.id} : fiche lue sur sa branche \`${b.ref}\` (modifiée depuis la base commune).`);
     }
     text ??= readText(root, c.fiche);
     if (text === null) {
@@ -234,7 +291,7 @@ export function run(argv) {
     findings = findings.map((f) => (f.code === 'CONNU_NON_RESOLU' ? { ...f, severity: 'information' } : f));
   }
   findings = inScope(findings, opts.scope);
-  if (opts.scope) findings = relaxUntouched(findings, branches.find((b) => b.id === opts.scope), fileList);
+  if (opts.scope) findings = relaxUntouched(findings, branches.filter((b) => b.id === opts.scope), fileList);
   const seen = new Set();
   findings = findings.filter((f) => {
     const key = `${f.code}|${f.message}`;
