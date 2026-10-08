@@ -34,6 +34,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
+import { plural } from '../../../core/domain/text';
 import {
   buildPlan,
   countStatuses,
@@ -548,13 +549,13 @@ export class ImportService {
     const a = this.analyse(p);
     if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
     if (a.preview.fingerprint !== p.fingerprint) {
-      throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les objets du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
+      throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les éléments du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
     }
     const decisionsTaken = a.preview.decisionsTaken;
     if (decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
       throw new PosError(
         'VALIDATION',
-        `${decisionsTaken} ligne(s) importent une décision comme prise : cochez la confirmation distincte avant d’importer. Rien n’a été importé.`,
+        `${plural(decisionsTaken, 'ligne importe', 'lignes importent')} une décision comme prise : cochez la confirmation distincte avant d’importer. Rien n’a été importé.`,
       );
     }
     const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: this.s.now() } : null;
@@ -626,7 +627,7 @@ export class ImportService {
             title: source.fileName,
             summary:
               `Import de « ${source.fileName} » (${a.context.type.label}) : ${this.countsText(counts)}` +
-              (decisionConfirmation ? ` — dont ${decisionConfirmation.count} décision(s) importée(s) comme prise(s), confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
+              (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
             decisionConfirmation,
             sha256: source.sha256,
             counts,
@@ -661,7 +662,7 @@ export class ImportService {
   }
 
   private countsText(c: Record<ImportOutcome, number>): string {
-    return `${c.created} créé(s), ${c.updated} mis à jour, ${c.unchanged} inchangé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`;
+    return `${plural(c.created, 'créé', 'créés')}, ${plural(c.updated, 'mis à jour', 'mis à jour')}, ${plural(c.unchanged, 'inchangé', 'inchangés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`;
   }
 
   private insertRow(o: RowRecord): void {
@@ -715,14 +716,14 @@ export class ImportService {
       if (r.outcome !== 'created' && r.outcome !== 'updated') continue;
       const current = r.item_id ? this.s.db.get<{ rev: number; deleted_at: string | null; ref: string }>('SELECT rev, deleted_at, ref FROM items WHERE id = ?', r.item_id) : undefined;
       if (!current) {
-        reasons.push(`L’objet de la ligne ${r.line} est introuvable.`);
+        reasons.push(`L’élément de la ligne ${r.line} est introuvable.`);
         continue;
       }
       if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
       else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
       const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
       if (before?.stateChanged) {
-        reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’objet.`);
+        reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’élément.`);
       }
       const refusal = this.revertRefusal(b, r, before);
       if (refusal) reasons.push(`${current.ref} : ${refusal}`);
@@ -837,7 +838,7 @@ export class ImportService {
         data: {
           ref: 'Import',
           title: b.file_name,
-          summary: `Import de « ${b.file_name} » annulé : ${deleted} objet(s) supprimé(s), ${restored} remis à leurs valeurs d’avant — motif : « ${reason.trim()} »`,
+          summary: `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')} — motif : « ${reason.trim()} »`,
           reason: reason.trim(),
         },
         correlationId: id,
@@ -912,7 +913,7 @@ export class ImportService {
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
         if (r.outcome === 'created') {
-          if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : objet créé non indiqué.`);
+          if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
@@ -952,7 +953,7 @@ export class ImportService {
         entityKind: IMPORT_ENTITY,
         entityId: batchId,
         action: 'created',
-        data: { ref: 'Import', title: folder, summary: `Import de documents du dossier « ${folder} » (${type.label}) : ${counts.created} importé(s), ${counts.skipped} ignoré(s), ${counts.error} en erreur`, counts },
+        data: { ref: 'Import', title: folder, summary: `Import de documents du dossier « ${folder} » (${type.label}) : ${plural(counts.created, 'document importé', 'documents importés')}, ${plural(counts.skipped, 'ignoré', 'ignorés')}, ${plural(counts.error, 'en erreur', 'en erreur')}`, counts },
         correlationId: batchId,
       });
     });

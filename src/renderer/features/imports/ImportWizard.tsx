@@ -1,6 +1,6 @@
 /**
  * Assistant d'import d'un projet déjà commencé (UC-06), en quatre étapes :
- * 1) projet (existant ou nouveau, créé seulement à l'exécution), fichier et type d'objet ;
+ * 1) projet (existant ou nouveau, créé seulement à l'exécution), fichier et type d'élément ;
  * 2) correspondances proposées puis modifiables (colonnes, statuts, options), encodage et séparateur ;
  * 3) aperçu ligne par ligne (valeurs converties, erreurs expliquées, rapprochements, décision par ligne) ;
  * 4) exécution confirmée puis compte rendu exportable.
@@ -19,6 +19,7 @@ import type {
 import type { MethodVersionSummary } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { latestPublishedMethods } from '../projects/method-choices';
@@ -182,7 +183,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             void analyse({}, 'mapping');
           }}
         >
-          <h2>1. Projet, fichier et type d’objet</h2>
+          <h2>1. Projet, fichier et type d’élément</h2>
           {!fixedProjectId && (
             <fieldset className="imports-fieldset">
               <legend>Projet cible</legend>
@@ -238,7 +239,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
                 <Button onClick={() => void browse()}>Parcourir…</Button>
               </div>
             </FormField>
-            <FormField label="Type d’objet à importer" htmlFor="imports-type" required>
+            <FormField label="Type d’élément à importer" htmlFor="imports-type" required>
               <select id="imports-type" value={selectedType} onChange={(e) => setTypeKey(e.target.value)} disabled={types.length === 0}>
                 {types.map((t) => (
                   <option key={t.key} value={t.key}>
@@ -266,8 +267,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         <section className="imports-card" aria-labelledby="imports-done-title">
           <h2 id="imports-done-title">4. Compte rendu</h2>
           <p role="status" className="imports-done">
-            Import terminé : {fr(result.counts.created)} créé(s), {fr(result.counts.updated)} mis à jour, {fr(result.counts.unchanged)} inchangé(s), {fr(result.counts.skipped)} ignoré(s),{' '}
-            {fr(result.counts.error)} en erreur.
+            Import terminé : {plural(result.counts.created, 'créé', 'créés')}, {plural(result.counts.updated, 'mis à jour', 'mis à jour')}, {plural(result.counts.unchanged, 'inchangé', 'inchangés')}, {plural(result.counts.skipped, 'ignoré', 'ignorés')},{' '}
+            {plural(result.counts.error, 'en erreur', 'en erreur')}.
           </p>
           <BatchReport batch={result} />
           <div className="imports-actions">
@@ -292,15 +293,15 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
         <strong>{s.fileName}</strong>
         {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' ? ` (${FORMAT_LABELS.vcf})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
           <>
-            {fr(s.dataRows)} ligne(s) de données (en-tête ligne {fr(s.headerLine)}
-            {s.emptyLines ? `, ${fr(s.emptyLines)} ligne(s) vide(s) ignorée(s)` : ''})
+            {plural(s.dataRows, 'ligne de données', 'lignes de données')} (en-tête ligne {fr(s.headerLine)}
+            {s.emptyLines ? `, ${plural(s.emptyLines, 'ligne vide ignorée', 'lignes vides ignorées')}` : ''})
           </>
         )} — projet « {preview.project.name} »
         {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
       </p>
       <div className="imports-grid imports-grid-3">
         {s.format === 'xlsx' ? (
-          <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${s.sheets.length} feuille(s) ; les valeurs lues sont celles enregistrées par le tableur.`}>
+          <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${plural(s.sheets.length, 'feuille', 'feuilles')} ; les valeurs lues sont celles enregistrées par le tableur.`}>
             <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
               {s.sheets.map((name) => (
                 <option key={name} value={name}>
@@ -667,12 +668,12 @@ function PreviewStep({
       </div>
       {rows.length > limit && (
         <Button size="sm" onClick={() => setLimit(limit + 500)}>
-          Afficher plus de lignes ({rows.length - limit} restantes)
+          Afficher plus de lignes ({plural(rows.length - limit, 'restante', 'restantes')})
         </Button>
       )}
       <div className="imports-confirm">
         <p>
-          Confirmer enregistre {fr(toWrite)} ligne(s) dans le projet « {preview.project.name} »
+          Confirmer enregistre {plural(toWrite, 'ligne', 'lignes')} dans le projet « {preview.project.name} »
           {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
           importées. Le fichier est conservé dans l’espace comme provenance.
         </p>
@@ -680,8 +681,9 @@ function PreviewStep({
           <div className="banner banner-warning imports-decisions-confirm">
             <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />
             <label htmlFor="imports-confirm-decisions">
-              Je confirme que les {preview.decisionsTaken} décision(s) signalée(s) « décision importée comme prise » ont bien été prises : elles entreront au
-              registre avec ce statut, et ma confirmation sera enregistrée avec le lot.
+              {plural(preview.decisionsTaken, 'décision signalée', 'décisions signalées')} « décision importée comme prise » : je confirme{' '}
+              {plural(preview.decisionsTaken, 'qu’elle a bien été prise', 'qu’elles ont bien été prises')} ; {plural(preview.decisionsTaken, 'elle entrera', 'elles entreront')} au registre avec
+              ce statut, et ma confirmation sera enregistrée avec le lot.
             </label>
           </div>
         )}
@@ -692,7 +694,7 @@ function PreviewStep({
             onClick={() => onConfirm(decisionsConfirmed)}
             disabled={busy || preview.problems.length > 0 || toWrite === 0 || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
           >
-            {`Importer ${fr(toWrite)} ligne(s)`}
+            {`Importer ${plural(toWrite, 'ligne', 'lignes')}`}
           </Button>
           {busy && <Spinner label="Traitement…" />}
         </div>
