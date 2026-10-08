@@ -12,7 +12,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { StreamZipReader } from '../../src/backend/modules/backup/stream-zip';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
+import { hostingBackupTick, stopAllLocalPoints } from '../../src/backend/modules/hosting';
+import type { HostingStatusWithBackup } from '../../src/backend/modules/hosting/service';
 import { newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -63,6 +64,11 @@ async function teamApp(name = 'Camille') {
   await a.call('workspace.create', { directory: join(root, 'espaces', name), name: 'Équipe' });
   const account = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
   return { a, account };
+}
+
+/** `hosting.localStatus` avec l'état de la sauvegarde planifiée joint par le module (L6-c). */
+async function statusOf(a: BackendApp): Promise<HostingStatusWithBackup> {
+  return (await a.call('hosting.localStatus')) as HostingStatusWithBackup;
 }
 
 describe('point lancé sur ce poste (`hosting.*`)', () => {
@@ -415,5 +421,112 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(created.status.point).toMatchObject({ tls: true, certificateSha256: expected });
     expect(created.status.point!.url).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
     expect(created.status.state).toBe('running');
+  }, 120_000);
+
+  it('lancement refusé sous un compte non réservé (L6-b, Q-17) : un autre exemplaire de l’espace ouvert par ce compte', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const ws = join(root, 'espaces', 'Camille');
+    // Second exemplaire du même espace (même identifiant de manifeste) ouvert par ce compte : non réservé à l'équipe.
+    const copie = join(root, 'autre-exemplaire');
+    mkdirSync(copie, { recursive: true });
+    writeFileSync(join(copie, 'project-os-workspace.json'), readFileSync(join(ws, 'project-os-workspace.json')));
+    a.settings.update((s) => {
+      s.recent.unshift({ directory: copie, name: 'Autre exemplaire', lastOpenedAt: new Date().toISOString() });
+    });
+
+    const dir = join(root, 'point');
+    let message = '';
+    try {
+      await a.call('hosting.createLocal', { directory: dir });
+    } catch (e) {
+      message = e instanceof Error ? e.message : String(e);
+    }
+    expect(message).toMatch(/Lancement refusé : ce compte a ouvert un autre exemplaire/);
+    expect(message).toMatch(/Autre exemplaire/);
+    expect(message).toMatch(/réservé/);
+    expect(await code(a.call('hosting.createLocal', { directory: dir }))).toBe('CONFLICT');
+    expect(existsSync(dir)).toBe(false);
+
+    // Un espace d'une autre équipe dans les récents ne bloque pas davantage (lecture stricte : même espace seulement).
+    const autreEquipe = join(root, 'espace-autre-equipe');
+    mkdirSync(autreEquipe, { recursive: true });
+    writeFileSync(join(autreEquipe, 'project-os-workspace.json'), JSON.stringify({ format: 'project-os/workspace', formatVersion: 1, id: 'autre-id', createdAt: '2026-10-08T00:00:00Z' }));
+    a.settings.update((s) => {
+      s.recent.unshift({ directory: autreEquipe, name: 'Autre équipe', lastOpenedAt: new Date().toISOString() });
+    });
+    expect(await code(a.call('hosting.createLocal', { directory: dir }))).toBe('CONFLICT');
+
+    // Refus levé quand l'autre exemplaire n'y est plus (retiré des récents) : création puis arrêt.
+    a.settings.update((s) => {
+      s.recent = s.recent.filter((r) => r.directory !== copie && r.directory !== autreEquipe);
+    });
+    await a.call('hosting.createLocal', { directory: dir });
+    await a.call('hosting.stopLocal');
+
+    // startLocal : re-détection à chaque lancement (les espaces récents du compte évoluent).
+    a.settings.update((s) => {
+      s.recent.unshift({ directory: copie, name: 'Autre exemplaire', lastOpenedAt: new Date().toISOString() });
+    });
+    expect(await code(a.call('hosting.startLocal'))).toBe('CONFLICT');
+    const refused = await statusOf(a);
+    expect(refused.state).toBe('failed');
+    expect(refused.lastError).toMatch(/autre exemplaire/);
+
+    // Le refus est levé quand l'autre exemplaire disparaît du disque (manifeste illisible : plus une preuve).
+    rmSync(copie, { recursive: true, force: true });
+    const again = await a.call('hosting.startLocal');
+    expect(again.state).toBe('running');
+    await a.call('hosting.stopLocal');
+  }, 120_000);
+
+  it('sauvegarde planifiée (L6-c) : échéance atteinte point arrêté → archive ; en marche → report « en retard »', async () => {
+    root = fresh();
+    let t = Date.parse('2026-10-08T12:00:00.000Z');
+    const a = env!.makeApp({ clock: () => new Date(t), settingsDir: join(root, 'reglages-Camille'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille' });
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'Camille'), name: 'Équipe' });
+    await a.call('access.enableTeam', { confirm: true });
+    const dir = join(root, 'point');
+    const created = await a.call('hosting.createLocal', { directory: dir });
+    const pointId = created.status.point!.pointId;
+
+    // Le plan est dit : prochaine échéance ≈ création + 24 h, aucune archive encore.
+    const s0 = await statusOf(a);
+    expect(s0.backup).toMatchObject({ everyHours: 24, overdue: false, lastAt: null, lastPath: null, lastError: null });
+    expect(s0.backup!.destinationDir).toBe(join(root, 'sauvegardes-du-point'));
+    expect(Date.parse(s0.backup!.nextDueAt!)).toBeGreaterThan(t);
+
+    await a.call('hosting.stopLocal');
+    // Avant l'échéance : rien ; sans espace ouvert non plus.
+    expect((await hostingBackupTick(a)).ran).toBe(false);
+    expect((await hostingBackupTick(env!.makeApp({ settingsDir: join(root, 'reglages-vide') }))).ran).toBe(false);
+
+    // Échéance atteinte, point arrêté : archive roulante écrite à côté du dossier du point.
+    t += 25 * 3_600_000;
+    const dest = join(root, 'sauvegardes-du-point', `point-${pointId}.zip`);
+    expect(await hostingBackupTick(a)).toMatchObject({ ran: true, overdue: false, error: null });
+    expect(existsSync(dest)).toBe(true);
+    expect(StreamZipReader.open(dest).entries.some((e) => e.name === 'project-os-point.json')).toBe(true);
+    const s1 = await statusOf(a);
+    expect(s1.backup).toMatchObject({ overdue: false, lastAt: new Date(t).toISOString(), lastPath: dest, lastError: null });
+    expect(Date.parse(s1.backup!.nextDueAt!)).toBeGreaterThan(t);
+
+    // En marche à l'échéance : reporté, affiché « en retard », jamais d'arrêt automatique du point.
+    await a.call('hosting.startLocal');
+    t += 25 * 3_600_000;
+    expect(await hostingBackupTick(a)).toMatchObject({ ran: false, overdue: true });
+    const s2 = await statusOf(a);
+    expect(s2.backup!.overdue).toBe(true);
+    expect(s2.state).toBe('running');
+
+    // Au prochain arrêt du point, l'échéance est honorée (archive réécrite, « en retard » levé).
+    await a.call('hosting.stopLocal');
+    expect(await hostingBackupTick(a)).toMatchObject({ ran: true, overdue: false });
+    expect((await statusOf(a)).backup!.overdue).toBe(false);
+
+    // Oubli : le plan disparaît avec le point ; l'archive est conservée (comme le dossier du point).
+    await a.call('hosting.forgetLocal', { confirm: true });
+    expect((await statusOf(a)).backup).toBeNull();
+    expect(existsSync(dest)).toBe(true);
   }, 120_000);
 });
